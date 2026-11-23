@@ -1644,8 +1644,49 @@ impl AnsiSqlRenderer for H2 {
 
     /// The runner streams the cells, one row's insert each (main's 2026-11-09): H2's `CSVREAD` takes no bound path,
     /// and a path written into the statement is a machine's path in the plan.
+    /// H2's own reader, `CSVREAD`, over the runner's copy (main's A3): the copy's path bound to a session variable
+    /// first (`SET @legend_csv = ?`), then read in the declared delimiter and quote, a quote doubled within a quoted cell,
+    /// every cell's text kept whole, the columns named so the header is skipped unread whatever its width, an empty cell
+    /// NULL; each cell cast into its column by the INSERT. One column more than the table's: a record with a cell there
+    /// is refused in the database. A delimiter or a quote that is white space is refused by name.
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
-        ansi::csv_streamed(self, load)
+        let l = ansi::load_csv(load)?;
+        for c in [l.delimiter, l.quote] {
+            let mut units = [0u16; 2];
+            if c.encode_utf16(&mut units)
+                .iter()
+                .any(|u| lite_javacompat::character::is_whitespace(*u))
+            {
+                return Err(Refusal::capability(
+                    "a CSV file whose delimiter or quote is white space: H2's CSVREAD takes none in its options",
+                ));
+            }
+        }
+        let width = l.columns.len();
+        // the names are split by the field separator (measured on 2.5.252: 'C0,C1,C2' under ';' is one column)
+        let names = (0..=width)
+            .map(|i| format!("C{i}"))
+            .collect::<Vec<_>>()
+            .join(&l.delimiter.to_string());
+        let options = format!(
+            "charset=UTF-8 fieldSeparator={} fieldDelimiter={} escape={} preserveWhitespace=true",
+            l.delimiter, l.quote, l.quote
+        );
+        crate::dialect::CsvLoad::new(
+            vec![
+                "SET @legend_csv = ?".to_owned(),
+                format!(
+                    "{} SELECT {} FROM (SELECT * FROM CSVREAD(@legend_csv, {}, {}) OFFSET 1 ROW) AS x WHERE {}",
+                    ansi::csv_insert_into(self, load)?,
+                    ansi::csv_cells(width),
+                    self.string_lit(&names)?,
+                    self.string_lit(&options)?,
+                    ansi::csv_record_check(self, width)?
+                ),
+            ],
+            // the session keeps no path of the runner's copy once the load has read it or failed to: run on every exit
+            vec!["SET @legend_csv = NULL".to_owned()],
+        )
     }
 }
 

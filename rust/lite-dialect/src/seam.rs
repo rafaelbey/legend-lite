@@ -248,7 +248,7 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
                 return Err(Refusal::illegal_argument("csvLoad's load is a loadCsv statement"));
             }
             let l = d.csv_load(&load)?;
-            object(vec![("readsFile", Node::Bool(l.reads_file)), ("sql", Node::Str(l.sql))])
+            object(vec![("statements", texts(l.statements)), ("after", texts(l.after))])
         }
         "deliver" => {
             let p = a.obj("payload").map_err(json)?;

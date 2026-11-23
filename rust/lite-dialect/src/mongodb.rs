@@ -796,6 +796,15 @@ impl AnsiSqlRenderer for MongoDb {
         Ok(())
     }
 
+    /// Refused by name: a MongoDB database is the connector's own, and a plan loads no file into it (Java's
+    /// `MongoDb.csvLoad`).
+    fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
+        let _ = load;
+        Err(Refusal::capability(
+            "a CSV file's load reached MongoDb: its databases are the connector's own, and a plan loads none",
+        ))
+    }
+
     /// A plan parameter: its pipeline variable ([`parameter`]).
     fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
         let bind = ansi::scalar_bind(p)?;

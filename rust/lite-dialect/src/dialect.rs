@@ -27,15 +27,37 @@ pub enum KeysSnapshot {
     None,
 }
 
-/// A CSV file's load as a dialect spells it (Java's `SqlDialect.CsvLoad`, main's 2026-11-09): its statement, and
-/// whether the database reads the file itself through the statement's one bound `?` (else the runner streams the
-/// cells, the statement one row's insert).
+/// A CSV file's load as a dialect spells it (Java's `SqlDialect.CsvLoad`, main's A3 of the data delivery design,
+/// merged 2026-11-23): the database's reader, its statements in order, each `?` the runner's copy's path; `after`, the
+/// statements that undo what they set on the session (H2's path variable), run on every exit, a failed load's too.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CsvLoad {
-    /// the database reads the runner's copy of the file through the statement's one `?`
-    pub reads_file: bool,
-    /// the statement
-    pub sql: String,
+    /// the reader's statements, in order
+    pub statements: Vec<String>,
+    /// the statements that undo what they set on the session
+    pub after: Vec<String>,
+}
+
+impl CsvLoad {
+    /// Java's canonical constructor: refused for no statement.
+    pub fn new(statements: Vec<String>, after: Vec<String>) -> Result<CsvLoad, Refusal> {
+        if statements.is_empty() {
+            return Err(Refusal::illegal_argument("a CSV load of no statement"));
+        }
+        Ok(CsvLoad { statements, after })
+    }
+}
+
+impl std::fmt::Display for CsvLoad {
+    /// Java's record `toString`: `CsvLoad[statements=[...], after=[...]]`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "CsvLoad[statements={}, after={}]",
+            crate::statement::list_text(&self.statements),
+            crate::statement::list_text(&self.after)
+        )
+    }
 }
 
 /// A `data:` payload as the planner hands it to the dialect (Java's `SqlDialect.DataPayload`, main's JSON pass of
@@ -255,7 +277,8 @@ pub trait SqlDialect {
     fn render_dml(&self, dml: &SqlDml) -> Result<String, Refusal>;
     /// Java's `renderStatement(SqlDml)`.
     fn render_dml_statement(&self, dml: &SqlDml) -> Result<RenderedStatement, Refusal>;
-    /// Java's `csvLoad(SqlDml.LoadCsv)` (main's 2026-11-09): how this dialect's database takes a CSV file's rows.
+    /// Java's `csvLoad(SqlDml.LoadCsv)` (main's A3, merged 2026-11-23): how this dialect's database READS a CSV file
+    /// into a table -- its own reader over the runner's verified copy -- or its refusal by name.
     fn csv_load(&self, load: &SqlDml) -> Result<CsvLoad, Refusal>;
     /// Java's `deliver(DataPayload)` (main's JSON pass, 2026-11-11, merged 2026-11-23): the source a statement reads
     /// `payload` from on this database -- one bound parameter the database splits ([`DataPayload::bound`]) or the

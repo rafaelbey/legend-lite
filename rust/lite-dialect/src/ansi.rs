@@ -2324,7 +2324,7 @@ pub fn render_dml<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Ref
         SqlDml::Update { .. } => d.update(dml)?.into_text(),
         SqlDml::DeleteWhere { .. } => d.delete_where(dml)?.into_text(),
         SqlDml::Merge { .. } => d.merge(dml)?.into_text(),
-        SqlDml::LoadCsv { .. } => Ok(d.csv_load(dml)?.sql),
+        SqlDml::LoadCsv { .. } => Ok(d.csv_load(dml)?.statements.join(";\n")),
         // main's (8e28de26d): a host's copy of a query's rows, each dialect's
         SqlDml::CreateTableAs { .. } => d.table_as(dml)?.into_text(),
     }
@@ -2336,62 +2336,103 @@ pub fn create_table_as_unreplayed() -> Refusal {
     Refusal::capability("a snapshot's copy (CREATE TABLE ... AS) is not yet replayed into the Rust dialects (stage A)")
 }
 
-/// Java's base `csvLoad` (main's 2026-11-09): refused, naming the dialect (a remote database's load is its bulk load,
-/// designed when its lane needs one).
+/// The base's CSV load (Java's `AnsiSqlRenderer.csvLoad`, main's A3): refused by name -- the database reads no file of
+/// the runner's (option 1, main's ruling of 2026-11-10); a database's native loader is added one at a time.
 pub fn csv_load<D: AnsiSqlRenderer>(d: &D, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
-    let _ = load;
+    let table = &load_csv(load)?.table;
     Err(Refusal::capability(format!(
-        "a CSV file's load reached {}: this dialect's database takes no file yet",
+        "a CSV file's load into {table} reached {}, whose database reads no file of the runner's: refused by name, not \
+         split by the platform",
         d.simple_name()
     )))
 }
 
-/// Java's `csvReadsFile`: `INSERT INTO t (columns) SELECT * FROM <reader>`, the reader the database's CSV reader over
-/// the statement's one `?`, the runner's copy of the file.
-pub fn csv_reads_file<D: AnsiSqlRenderer>(
-    d: &D,
-    load: &SqlDml,
-    reader: &str,
-) -> Result<crate::dialect::CsvLoad, Refusal> {
-    let (schema, table, quoting, columns, quoted) = load_csv(load)?;
-    Ok(crate::dialect::CsvLoad {
-        reads_file: true,
-        sql: format!(
-            "INSERT INTO {}{} SELECT * FROM {reader}",
-            ddl_qualified(d, schema, table, quoting),
-            dml_columns(d, columns, quoted)
-        ),
-    })
+/// A CSV reader's RECORD CHECK over its columns `C0..C<width>` (Java's `csvRecordCheck`, main's A3): one column past
+/// the table's, where a wide record shows -- a cell there refuses the load in the database, by its own raise. A
+/// condition for the read's WHERE: TRUE, or the raise; it binds no value.
+pub fn csv_record_check<D: AnsiSqlRenderer>(d: &D, width: usize) -> Result<String, Refusal> {
+    let column = crate::build::column_of(
+        None,
+        &OutputCol {
+            name: format!("C{width}"),
+            r#type: SqlType::Scalar(Scalar::Varchar),
+            nullable: true,
+            origin: Origin::Derived,
+        },
+    );
+    let check = crate::build::case(
+        vec![crate::build::when(
+            crate::build::call(SqlFn::IsNotNull, vec![SqlExpr::Column(column)]),
+            crate::build::call(
+                SqlFn::Error,
+                vec![crate::build::string_lit(&format!(
+                    "a record of the CSV file has more cells than its table's {width} column(s)"
+                ))],
+            ),
+        )],
+        Some(crate::build::bool_lit(true)),
+    );
+    let mut w = SqlWriter::new();
+    w.expr(d, &check, 0)?;
+    if w.bound() != 0 {
+        return Err(Refusal::illegal_state("a CSV load's record check binds no value"));
+    }
+    w.into_text()
 }
 
-/// Java's `csvStreamed`: one row's insert, a `?` per column.
-pub fn csv_streamed<D: AnsiSqlRenderer>(d: &D, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
-    let (schema, table, quoting, columns, quoted) = load_csv(load)?;
-    Ok(crate::dialect::CsvLoad {
-        reads_file: false,
-        sql: format!(
-            "INSERT INTO {}{} VALUES ({})",
-            ddl_qualified(d, schema, table, quoting),
-            dml_columns(d, columns, quoted),
-            vec!["?"; columns.len()].join(", ")
-        ),
-    })
+/// A CSV read's cells into the table's columns, in order (Java's `csvCells`): each `C<i>`, an empty cell NULL.
+pub fn csv_cells(width: usize) -> String {
+    (0..width)
+        .map(|i| format!("NULLIF(C{i}, '')"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
-/// A `SqlDml::LoadCsv`'s parts.
-#[allow(clippy::type_complexity)]
-fn load_csv(load: &SqlDml) -> Result<(Option<&str>, &str, NameQuoting, &[String], &[String]), Refusal> {
+/// `load`'s target as an INSERT names it: the table and its columns (Java's `csvInsertInto`).
+pub fn csv_insert_into<D: AnsiSqlRenderer>(d: &D, load: &SqlDml) -> Result<String, Refusal> {
+    let l = load_csv(load)?;
+    Ok(format!(
+        "INSERT INTO {}{}",
+        ddl_qualified(d, l.schema.as_deref(), &l.table, l.quoting),
+        dml_columns(d, &l.columns, &l.quoted_columns)
+    ))
+}
+
+/// A `SqlDml::LoadCsv`'s fields.
+pub struct LoadCsvParts {
+    pub schema: Option<String>,
+    pub table: String,
+    pub quoting: NameQuoting,
+    pub columns: Vec<String>,
+    pub quoted_columns: Vec<String>,
+    pub delimiter: char,
+    pub quote: char,
+    pub size_limit_megabytes: i32,
+}
+
+/// `load`'s fields, refused when it is no `SqlDml::LoadCsv`.
+pub fn load_csv(load: &SqlDml) -> Result<LoadCsvParts, Refusal> {
     match load {
-        // STAGE-A-REPLAY: SqlDialect.java:csvLoad and each dialect's (main's eb5ff81fd, 3322efce2, b68870762): a load's
-        // declared types, delimiter, quote and size limit, not yet read here
         SqlDml::LoadCsv {
             schema,
             table,
             quoting,
             columns,
             quoted_columns,
+            delimiter,
+            quote,
+            size_limit_megabytes,
             ..
-        } => Ok((schema.as_deref(), table, *quoting, columns, quoted_columns)),
+        } => Ok(LoadCsvParts {
+            schema: schema.clone(),
+            table: table.clone(),
+            quoting: *quoting,
+            columns: columns.clone(),
+            quoted_columns: quoted_columns.clone(),
+            delimiter: *delimiter,
+            quote: *quote,
+            size_limit_megabytes: *size_limit_megabytes,
+        }),
         _ => Err(Refusal::illegal_argument("a CSV file's load is a SqlDml.LoadCsv")),
     }
 }

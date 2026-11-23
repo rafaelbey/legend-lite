@@ -671,6 +671,8 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
         }
         // main's deliver (the JSON pass, merged 2026-11-23): the source answered, as MirJson writes it
         "deliver" => (text(delivered(d, mir)?), None),
+        // main's CsvLoad (A3, merged 2026-11-23): its record text
+        "csvLoad" => (text(d.csv_load(&read_dml(mir)?).map(|l| l.to_string())), None),
         other => panic!("unknown op {other}"),
     })
 }
@@ -1441,6 +1443,7 @@ fn input_key_of(op: &str) -> &'static str {
         "ddl.render" => "ddl",
         "dml.render" | "dml.renderStatement" => "dml",
         "deliver" => "payload",
+        "csvLoad" => "load",
         other => panic!("unknown op {other}"),
     }
 }
@@ -1477,6 +1480,13 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
             engine(d.as_ref()).in_temp_table_select(mir.as_str().unwrap()),
         )),
         "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
+        "csvLoad" => d.csv_load(&read_dml(obj()).unwrap()).map(|l| {
+            let texts = |v: &[String]| Node::Arr(v.iter().cloned().map(Node::Str).collect());
+            let mut o = Obj::new();
+            o.insert("statements", texts(&l.statements));
+            o.insert("after", texts(&l.after));
+            Direct::Json(to_compact(&Node::Obj(o)))
+        }),
         other => panic!("unknown op {other}"),
     };
     let differs = match (&seam, &direct) {

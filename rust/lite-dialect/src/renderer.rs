@@ -533,8 +533,8 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::catalog(self, w, catalog)
     }
 
-    /// A CSV file's load (Java's `csvLoad`, main's 2026-11-09): refused by the base, a database that takes a file
-    /// spelling its reader ([`ansi::csv_reads_file`]: DuckDB's) or its streamed insert ([`ansi::csv_streamed`]: H2's).
+    /// A CSV file's load (Java's `csvLoad`, main's A3): refused by the base; a database that reads a file spells its
+    /// reader over the runner's copy (DuckDB's `read_csv`, H2's `CSVREAD`).
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
         ansi::csv_load(self, load)
     }

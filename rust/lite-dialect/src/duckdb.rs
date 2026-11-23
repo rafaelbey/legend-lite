@@ -1343,13 +1343,29 @@ impl AnsiSqlRenderer for DuckDb {
         true
     }
 
-    /// DuckDB's own CSV reader over the runner's copy of the file, its path a bound parameter (main's 2026-11-06; the
-    /// path bound since 2026-11-09, measured): comma-separated, its first line a header, every cell text.
+    /// DuckDB's own reader over the runner's copy, its path the one `?` (main's A3): strict -- no detection, the header
+    /// read and dropped, each column named and text (the INSERT casts each cell into its column), a record of another
+    /// width refused (`strict_mode`), an empty or quoted empty cell NULL -- in the declared delimiter and quote, a quote
+    /// doubled within a quoted cell; a record as long as the load admits a file (`max_line_size`, the load's size
+    /// limit) and its read buffer the same size (main's PR #95 fix, 2026-11-12).
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
-        ansi::csv_reads_file(
-            self,
-            load,
-            "read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', all_varchar = true)",
+        let l = ansi::load_csv(load)?;
+        let mut columns = Vec::with_capacity(l.columns.len());
+        for i in 0..l.columns.len() {
+            columns.push(format!("{}: 'VARCHAR'", self.string_lit(&format!("c{i}"))?));
+        }
+        let delimiter = self.string_lit(&l.delimiter.to_string())?;
+        let quote = self.string_lit(&l.quote.to_string())?;
+        let size = i64::from(l.size_limit_megabytes) * 1024 * 1024;
+        crate::dialect::CsvLoad::new(
+            vec![format!(
+                "{} SELECT * FROM read_csv(?, header = true, delim = {delimiter}, quote = {quote}, escape = {quote}, \
+                 auto_detect = false, strict_mode = true, nullstr = '', max_line_size = {size}, buffer_size = {size}, \
+                 columns = {{{}}})",
+                ansi::csv_insert_into(self, load)?,
+                columns.join(", ")
+            )],
+            Vec::new(),
         )
     }
 }

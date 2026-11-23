@@ -1002,17 +1002,16 @@ fn duckdb_reads_its_other_and_distinct_columns_stored() {
 const LOAD_CSV: &str = r#"{"_type":"loadCsv","schema":null,"table":"T","quoting":{"schema":false,"table":false},"columns":["a","b"],"quotedColumns":[],"types":[{"_type":"plain","kind":"INTEGER"},{"_type":"plain","kind":"VARCHAR"}],"delimiter":",","quote":"\"","sizeLimitMegabytes":100}"#;
 
 #[test]
-fn a_csv_load_is_read_by_duckdb_and_streamed_on_h2() {
-    // main's csvLoad (2026-11-09), held to its Java's answers (rust/oracles/mir/merge-arms.jsonl's statements)
-    // STAGE-A-REPLAY: SqlDialect.java:csvLoad and each dialect's (main's eb5ff81fd, 3322efce2, b68870762): the answers
-    // below are c4a39e06d's, which read no type and no format; the dialect replay re-asks them of main's Java
+fn a_csv_load_is_read_by_duckdbs_read_csv_and_h2s_csvread() {
+    // main's answers at 4dfbb5b76 (asked of mainA, helpers/dialect1/reask/AskCsv.java): each database's reader, its
+    // statements and those that undo it; another database's refusal by name
     assert_eq!(
         ok("csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)),
-        r#"{"readsFile":true,"sql":"INSERT INTO T (a, b) SELECT * FROM read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', all_varchar = true)"}"#
+        r#"{"statements":["INSERT INTO T (a, b) SELECT * FROM read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', auto_detect = false, strict_mode = true, nullstr = '', max_line_size = 104857600, buffer_size = 104857600, columns = {'c0': 'VARCHAR', 'c1': 'VARCHAR'})"],"after":[]}"#
     );
     assert_eq!(
         dispatch(r#"{"dialect":"H2"}"#, "csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)).unwrap(),
-        r#"{"readsFile":false,"sql":"INSERT INTO T (a, b) VALUES (?, ?)"}"#
+        r#"{"statements":["SET @legend_csv = ?","INSERT INTO T (a, b) SELECT NULLIF(C0, ''), NULLIF(C1, '') FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0,C1,C2', 'charset=UTF-8 fieldSeparator=, fieldDelimiter=\" escape=\" preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE CASE WHEN \"C2\" IS NOT NULL THEN SIGNAL('45000', CHAR(31) || ('a record of the CSV file has more cells than its table''s 2 column(s)') || CHAR(31)) ELSE TRUE END"],"after":["SET @legend_csv = NULL"]}"#
     );
     let sqlite = dispatch(
         r#"{"dialect":"SQLite"}"#,
@@ -1024,7 +1023,8 @@ fn a_csv_load_is_read_by_duckdb_and_streamed_on_h2() {
         (sqlite.class, sqlite.message.as_str()),
         (
             Refusal::DIALECT_CAPABILITY,
-            "a CSV file's load reached SQLite: this dialect's database takes no file yet"
+            "a CSV file's load into T reached SQLite, whose database reads no file of the runner's: refused by name, \
+             not split by the platform"
         )
     );
     // its statement form is the runner's to bind: refused
