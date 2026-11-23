@@ -231,7 +231,14 @@ impl<'m> Model<'m> {
     ) -> Result<CheckedLayer, Thrown> {
         let arena = ModelArena::new();
         let alone = Model::from(&arena, normalized, index, None, None, registrations)?;
-        Ok(layer_of(alone.index()))
+        Ok(alone.layer_of())
+    }
+
+    /// `layerOf(alone)` (PMC:145, main's split of `checkLayer`, 4dfbb5b76): this model's elements as a layer a graph is
+    /// checked over -- every element its index holds, which the integrity check passed when the model was made (the
+    /// boot layer; in Java also a library over it, `Compiler.compileModel`'s two-argument form).
+    pub fn layer_of(&self) -> CheckedLayer {
+        layer_of(self.index())
     }
 
     /// The freeze (2026-11-15; census §4, Knowledge built at freeze, ruling 4): what Java's constructor (PMC:74-93)

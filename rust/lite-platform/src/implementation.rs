@@ -22,7 +22,7 @@ use crate::feature::Feature;
 pub enum Position {
     /// `Scalars.RULES`: a SQL expression.
     SCALAR,
-    /// `Aggregates.REDUCERS`: a SQL aggregate.
+    /// `Aggregates.REDUCERS`: a SQL aggregate (its membership `compiler.element.Reducers`', main's C5-J).
     AGGREGATE,
     /// `Windows.FNS`: a window function.
     WINDOW,
