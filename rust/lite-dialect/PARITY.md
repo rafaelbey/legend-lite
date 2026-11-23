@@ -1857,3 +1857,33 @@ ClickHouse's and BigQuery's four, 57 s before Snowflake's two, before MariaDB's 
 two) and 15 s in release; `//rust/lite-sql:mir_round_trip_test` in 70 s (cached: its inputs unchanged). A MIR at MirJson's depth limit (2,045 nested calls) needs between 32 and
 64 MB in a debug build and more than 1 MB in release; the seam's C export runs each call on a 256 MB thread (`SEAM.md`
 §1).
+
+# The merge of main at 4dfbb5b76 (stage A, ruling 46): the dialect replay, part 1 (2026-11-23)
+
+Main's statements, data delivery and setup, replayed into every dialect and held to main's Java at `4dfbb5b76` (its
+answers to the readable frozen inputs, the SQL helper's constructed arms, and the stage's own arms: inputs main's
+constructors make, answered by a fresh main dialect of each class; `deliver` and `csvLoad` answered as ops of their own).
+The numbers above are the c4a39e06d merge's; part A3 re-measures them and re-freezes the oracles.
+
+- **The statement** (P4, S181): a binding is main's `One(nullType, asText)`, `Array(elementSqlType, fraction)`, `Key`,
+  `Source(location)`, `Payload(json)`; the type hole is gone. A declared parameter is cast to its dialect's
+  `parameterType` (a date or date-time bound as its text), a slot of fewer than nine digits of a second raising on a
+  finer value in the statement (S181); BigQuery's Date `PARSE_DATE`, ClickHouse's range-or-raise placeholder,
+  MongoDB's pipeline variable `"$$lpN"`. A date-time literal keeps no digit past its database's
+  `literalFractionDigits` (`kept_fraction`: zeros dropped, any other refused by name), with Postgres's, BigQuery's and
+  Snowflake's cuts gone, ClickHouse's `DateTime64(9)`, DuckDB's `microsecondsOnly`, Trino's `parse_datetime` and
+  MongoDB's `keptMillis` refusals.
+- **Data delivery** (the JSON pass): `deliver(DataPayload)` on every dialect, each dialect's `data:` read over one bound
+  payload or the statement's own rows (`inline_rows`), `refuse_unread`, a `file:` source a bound pointer, H2's
+  `valuesColumn` and STRINGDECODE navigation, Databricks' and Snowflake's VALUES of JSON texts.
+- **A CSV file's load** (A3): `CsvLoad(statements, after)`; DuckDB's strict `read_csv`, H2's `CSVREAD` with its record
+  check; every other database refused by name.
+- **The host's operations**: main's records (a copy's catalog `convert`, `Synthesize`, a secret's fields bound, held
+  variables, a host's file, a remote location), read in `RustDialectJson`'s encoding; Postgres's refused.
+- **Tables and sessions**: DuckDB's `CREATE TABLE ... AS`, a temporary table's drop (ClickHouse's `DROP TEMPORARY
+  TABLE`), ClickHouse's Memory session tables and MergeTree tables, H2's `SET NON_KEYWORDS` session statement and the
+  words the engine frees quoted upper-case; `temporaryTables`, `sessionTable` and `loadsRowsInBulk` gone with main's.
+
+Every arm of these themes answers as main's Java but where another theme's change is on the same statement: ClickHouse's
+SETTINGS list and numbered raises, Trino's `TIMESTAMP(9)`, the root's result labels (`ansi::labeled`, marked
+STAGE-A-REPLAY), the computed frame bounds (marked), ClickHouse's backslash escape in an identifier.
