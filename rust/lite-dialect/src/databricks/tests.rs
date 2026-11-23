@@ -303,6 +303,7 @@ fn a_frame_offset_is_in_its_keys_type_and_an_interval_one_type() {
         kind: lite_sql::FrameKind::Range,
         from: lite_sql::Bound::Preceding { offset: n },
         to: lite_sql::Bound::CurrentRow,
+        checked: false,
     };
     let sum = || {
         SqlAgg::Reducer(build::reducer(

@@ -7,9 +7,10 @@
 //!
 //! - every record, field for field (`mir`, `stmt`), and every Java enum the MIR names, constant for constant, with
 //!   its `name()` (`names`);
-//! - MirJson's wire: its tags, its field names and their order, null written for an absent value, a long or an int
-//!   as a JSON integer, and a double, a BigDecimal and a window bound's number as the text Java wrote -- so for any
-//!   MirJson Java wrote, `write_x(&read_x(o)?)` is `o` again, byte for byte;
+//! - MirJson's wire: its tags, its field names and their order, null written for an absent value (but a frame's
+//!   `checked`, which main's MirJson writes only when set: merged 2026-11-23 at `4dfbb5b76`),
+//!   a long or an int as a JSON integer, and a double, a BigDecimal and a window bound's number as the text Java
+//!   wrote -- so for any MirJson Java wrote, `write_x(&read_x(o)?)` is `o` again, byte for byte;
 //! - its refusals: an unknown tag or constant is refused by name, worded as Java's `named` words it.
 //!
 //! A MirJson tree nests deep: parse it with `lite_json::parse_with_depth(text, MAX_DEPTH)`.

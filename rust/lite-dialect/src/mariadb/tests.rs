@@ -741,6 +741,7 @@ fn a_windowed_string_agg_over_rows_is_the_aggregate_of_its_frame() {
         kind: FrameKind::Rows,
         from: Bound::Preceding { offset: Offset::Int(1) },
         to: Bound::CurrentRow,
+        checked: false,
     };
     let w = window(
         string_agg(s()),
@@ -820,6 +821,7 @@ fn a_window_aggregate_the_pass_cannot_write_is_left_as_it_is() {
         kind: FrameKind::Range,
         from: Bound::Preceding { offset: Offset::Int(1) },
         to: Bound::CurrentRow,
+        checked: false,
     };
     let ranged = window(
         string_agg(s()),

@@ -572,6 +572,7 @@ impl Sqlite {
                     kind: FrameKind::Rows,
                     from: Bound::UnboundedPreceding,
                     to: Bound::UnboundedFollowing,
+                    checked: false,
                 };
                 return self.window_over(w, partition_by, &r.order_by, Some(&whole));
             }
@@ -753,6 +754,11 @@ impl Sqlite {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", interval_days(*n, unit, days)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", interval_days(*n, unit, days)?)),
+            // STAGE-A-REPLAY: SQLite.java:frameBound and AnsiSqlRenderer.java:writeBound (main's fa9ecbe27): SQLite
+            // takes an offset the database computes as its expression, written into the writer
+            Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => Err(Refusal::capability(
+                "a frame bound the database computes is not yet replayed into the Rust dialects (stage A)",
+            )),
             other => self.bound(other),
         }
     }

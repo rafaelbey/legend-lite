@@ -416,6 +416,12 @@ impl Databricks {
             Bound::Following { offset: n } => format!("{} FOLLOWING", self.offset(n, key)?),
             Bound::IntervalPreceding { n, unit } => format!("{} PRECEDING", interval(*n, unit)?),
             Bound::IntervalFollowing { n, unit } => format!("{} FOLLOWING", interval(*n, unit)?),
+            // main's Databricks.frameBound (fa9ecbe27): not measured there, refused until it is
+            Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
+                return Err(Refusal::capability(
+                    "a window frame offset the database computes reached Databricks, where it is not yet measured",
+                ));
+            }
         })
     }
 

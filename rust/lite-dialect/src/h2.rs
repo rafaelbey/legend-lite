@@ -1200,7 +1200,7 @@ impl AnsiSqlRenderer for H2 {
         Ok(match b {
             Bound::IntervalPreceding { n, unit } => format!("{} PRECEDING", h2_interval(*n, unit)),
             Bound::IntervalFollowing { n, unit } => format!("{} FOLLOWING", h2_interval(*n, unit)),
-            other => ansi::bound(self, other),
+            other => ansi::bound(self, other)?,
         })
     }
 

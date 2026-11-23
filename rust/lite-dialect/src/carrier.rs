@@ -246,7 +246,15 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
                     ..k.clone()
                 })
                 .collect();
-            build::window_call(f, pb, ks, frame.clone())
+            // the offsets the database computes, the children after the keys (main's fa9ecbe27)
+            let fr = match frame {
+                Some(fr) if fr.computed() => Some(
+                    fr.with_offsets(&mut std::iter::from_fn(|| Some(next())))
+                        .expect("as many children as children() names"),
+                ),
+                other => other.clone(),
+            };
+            build::window_call(f, pb, ks, fr)
         }
         SqlExpr::Lambda(l) => SqlExpr::Lambda(Lambda {
             params: l.params.clone(),

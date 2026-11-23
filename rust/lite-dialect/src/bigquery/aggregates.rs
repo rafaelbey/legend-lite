@@ -564,6 +564,10 @@ impl BigQuery {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", interval_offset(*n, unit, scale)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", interval_offset(*n, unit, scale)?)),
+            // main's BigQuery.frameBound (fa9ecbe27): not measured on BigQuery, refused until it is
+            Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => Err(Refusal::capability(
+                "a window frame offset the database computes reached BigQuery, where it is not yet measured",
+            )),
             other => self.bound(other),
         }
     }

@@ -208,6 +208,7 @@ fn frame_of(order_by: &[SortKey], frame: Option<&Frame>) -> Option<Frame> {
         kind: FrameKind::Range,
         from: Bound::UnboundedPreceding,
         to: Bound::CurrentRow,
+        checked: false,
     })
 }
 
@@ -249,6 +250,12 @@ fn bound(b: &Bound, row: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
         )),
         Bound::IntervalPreceding { .. } | Bound::IntervalFollowing { .. } => {
             return Err(Refusal::illegal_state("an interval bound passed rewritable()"));
+        }
+        // main's WindowAggregatesAsCorrelated.bound (fa9ecbe27): MariaDB takes no computed frame offset
+        Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
+            return Err(Refusal::capability(
+                "a window frame offset the database computes reached MariaDB's correlated window",
+            ));
         }
     })
 }

@@ -649,6 +649,7 @@ impl MariaDb {
                     kind: FrameKind::Rows,
                     from: Bound::UnboundedPreceding,
                     to: Bound::UnboundedFollowing,
+                    checked: false,
                 };
                 return self.window_over(w, partition_by, &r.order_by, Some(&whole_partition));
             }
@@ -923,6 +924,12 @@ impl MariaDb {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", self.interval_days(*n, unit, days)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", self.interval_days(*n, unit, days)?)),
+            // main's MariaDb.computedOffset (fa9ecbe27, measured 2026-10-31)
+            Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => Err(Refusal::capability(format!(
+                "a window frame offset the database computes reached {}, which takes a frame offset only as a \
+                 literal or a bare parameter (measured 2026-10-31)",
+                self.product()
+            ))),
             other => self.bound(other),
         }
     }

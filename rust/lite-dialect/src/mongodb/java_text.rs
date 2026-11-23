@@ -103,11 +103,20 @@ fn bound(b: &Bound) -> String {
         Bound::UnboundedFollowing => "UnboundedFollowing[]".to_owned(),
         Bound::IntervalPreceding { n, unit } => format!("IntervalPreceding[n={n}, unit={unit}]"),
         Bound::IntervalFollowing { n, unit } => format!("IntervalFollowing[n={n}, unit={unit}]"),
+        // main's computed bounds (fa9ecbe27, merged 2026-11-23)
+        Bound::ComputedPreceding { offset } => format!("ComputedPreceding[offset={}]", expr(offset)),
+        Bound::ComputedFollowing { offset } => format!("ComputedFollowing[offset={}]", expr(offset)),
     }
 }
 
 fn frame(f: &Frame) -> String {
-    format!("Frame[kind={}, from={}, to={}]", f.kind, bound(&f.from), bound(&f.to))
+    format!(
+        "Frame[kind={}, from={}, to={}, checked={}]",
+        f.kind,
+        bound(&f.from),
+        bound(&f.to),
+        f.checked
+    )
 }
 
 fn date_fmt(p: &DateFmt) -> String {

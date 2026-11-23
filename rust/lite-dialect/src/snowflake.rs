@@ -1836,7 +1836,7 @@ impl AnsiSqlRenderer for Snowflake {
         Ok(match b {
             Bound::IntervalPreceding { n, unit } => format!("INTERVAL '{n} {unit}' PRECEDING"),
             Bound::IntervalFollowing { n, unit } => format!("INTERVAL '{n} {unit}' FOLLOWING"),
-            other => ansi::bound(self, other),
+            other => ansi::bound(self, other)?,
         })
     }
 

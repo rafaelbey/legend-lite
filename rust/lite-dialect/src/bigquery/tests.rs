@@ -246,6 +246,7 @@ fn the_frame_offsets_and_parameter_types_answer_as_java() {
         kind: lite_sql::FrameKind::Range,
         from: lite_sql::Bound::IntervalPreceding { n, unit: unit.into() },
         to: lite_sql::Bound::CurrentRow,
+        checked: false,
     };
     let order = [build::sort_key(k, true, None, None)];
     let count = SqlAgg::Reducer(build::reducer(AggFn::Count, vec![int_lit(1)], false, vec![]));
@@ -276,6 +277,7 @@ fn the_frame_offsets_and_parameter_types_answer_as_java() {
         kind: lite_sql::FrameKind::Rows,
         from: lite_sql::Bound::Preceding { offset: Offset::Int(1) },
         to: lite_sql::Bound::UnboundedFollowing,
+        checked: false,
     };
     let mut w = SqlWriter::new();
     d.window_call(&mut w, &count, &[], &order, Some(&rows)).unwrap();

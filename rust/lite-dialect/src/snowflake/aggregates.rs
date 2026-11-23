@@ -75,6 +75,7 @@ fn whole() -> Frame {
         kind: FrameKind::Rows,
         from: Bound::UnboundedPreceding,
         to: Bound::UnboundedFollowing,
+        checked: false,
     }
 }
 
@@ -329,6 +330,13 @@ impl Snowflake {
         order_by: &[SortKey],
         frame: Option<&Frame>,
     ) -> Result<(), Refusal> {
+        // main's Snowflake.windowCall (fa9ecbe27): a frame's bound there is a literal or a session variable
+        if frame.is_some_and(Frame::computed) {
+            return Err(Refusal::capability(
+                "a window frame offset the database computes (a parameter, arithmetic) reached Snowflake, whose frame \
+                 bound is a literal or a session variable",
+            ));
+        }
         let mut frame = frame.cloned();
         if let Some(fr) = &frame
             && order_by.is_empty()
@@ -411,6 +419,7 @@ impl Snowflake {
                 kind: FrameKind::Range,
                 from: Bound::UnboundedPreceding,
                 to: Bound::CurrentRow,
+                checked: false,
             };
             win.with_frame(Some(cumulative))
         };

@@ -3633,7 +3633,7 @@ impl AnsiSqlRenderer for Postgres {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", frame_interval(*n, unit)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", frame_interval(*n, unit)?)),
-            other => Ok(ansi::bound(self, other)),
+            other => ansi::bound(self, other),
         }
     }
 

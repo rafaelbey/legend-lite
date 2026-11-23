@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Every tag family round-trips, text to MIR to text, byte for byte; an unknown tag or constant is refused by name.
-//! The samples are MirJson as Java's writer spells it: every field, in its order, null for an absent value.
+//! The samples are MirJson as Java's writer spells it: every field, in its order, null for an absent value (but a
+//! frame's checked, which main's MirJson writes only when set).
 
 use crate::*;
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
@@ -694,6 +695,7 @@ fn every_window_bound_and_number_class_round_trips() {
     )) else {
         panic!()
     };
+    assert!(!f.checked && !f.computed() && f.offsets().is_empty());
     assert_eq!(f.from, Bound::Preceding { offset: Offset::Int(7) });
     let Bound::Following { offset: Offset::Dec(d) } = f.to else {
         panic!()
@@ -1116,6 +1118,62 @@ fn a_parameter_is_typed_by_its_declared_kind() {
     let node = parse_with_depth(&frozen, MAX_DEPTH).unwrap();
     let read = read_expr(node.as_obj().unwrap()).unwrap();
     assert_eq!(to_compact(&write_expr(&read)), param("null"));
+}
+
+#[test]
+fn a_frame_bound_the_database_computes_round_trips() {
+    // main's fa9ecbe27: the computed bounds and the renderer's checked mark
+    let ranking = t("rankingFn", &[("fn", &s("ROW_NUMBER")), ("args", "[]")]);
+    let pre = t("computedPreceding", &[("offset", &param("null"))]);
+    let plus = e(
+        "call",
+        &bigint(),
+        &[("fn", &s("PLUS")), ("args", &a(&[&col("k"), &int_lit(1)]))],
+    );
+    let fol = t("computedFollowing", &[("offset", &plus)]);
+    let checked = |from: &str, to: &str| o(&[("kind", &s("RANGE")), ("from", from), ("to", to), ("checked", "true")]);
+    for f in [
+        frame(&pre, &t("currentRow", &[])),
+        frame(&t("currentRow", &[]), &fol),
+        checked(&pre, &fol),
+        checked(&t("unboundedPreceding", &[]), &t("currentRow", &[])),
+    ] {
+        expr(&window(&ranking, &f));
+    }
+    let SqlExpr::WindowCall { frame: Some(f), .. } = expr(&window(&ranking, &checked(&pre, &fol))) else {
+        panic!()
+    };
+    assert!(f.checked && f.computed());
+    let tags = |f: &Frame| f.offsets().into_iter().map(expr_tag).collect::<Vec<_>>();
+    assert_eq!(tags(&f), ["planParam", "call"]);
+    // withOffsets replaces the computed offsets in order, the plain bounds kept
+    let replaced = f
+        .with_offsets(&mut [expr(&int_lit(5)), expr(&int_lit(6))].into_iter())
+        .unwrap();
+    assert_eq!(tags(&replaced), ["intLit", "intLit"]);
+    assert!(replaced.checked);
+    assert_eq!(f.with_offsets(&mut [expr(&int_lit(5))].into_iter()), None);
+    let plain = Frame {
+        kind: FrameKind::Rows,
+        from: Bound::CurrentRow,
+        to: Bound::UnboundedFollowing,
+        checked: false,
+    };
+    assert!(!plain.computed() && plain.as_checked().checked);
+    assert_eq!(plain.with_offsets(&mut std::iter::empty()), Some(plain.clone()));
+    // a written false is read as unset, and written as Java writes it: not at all
+    let unset = o(&[
+        ("kind", &s("ROWS")),
+        ("from", &t("currentRow", &[])),
+        ("to", &t("currentRow", &[])),
+        ("checked", "false"),
+    ]);
+    let node = parse_with_depth(&window(&ranking, &unset), MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    assert_eq!(
+        to_compact(&write_expr(&read)),
+        window(&ranking, &frame(&t("currentRow", &[]), &t("currentRow", &[])))
+    );
 }
 
 #[test]

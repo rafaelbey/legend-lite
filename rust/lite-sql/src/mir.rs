@@ -526,24 +526,108 @@ pub struct JsonArrayAggKey {
     pub desc: bool,
 }
 
-/// Java's `SqlExpr.WindowCall.Frame`.
+/// Java's `SqlExpr.WindowCall.Frame`: `ROWS|RANGE BETWEEN <from> AND <to>`. `checked` (main's `fa9ecbe27`, merged
+/// 2026-11-23): the window is written inside the check of its computed bounds, set by the renderer that writes the
+/// check around it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frame {
     pub kind: FrameKind,
     pub from: Bound,
     pub to: Bound,
+    pub checked: bool,
+}
+
+impl Frame {
+    /// Java's `computed()`: whether a bound is an offset the database computes.
+    pub fn computed(&self) -> bool {
+        self.from.computed() || self.to.computed()
+    }
+
+    /// Java's `asChecked()`: this frame, written inside the check of its computed bounds.
+    pub fn as_checked(&self) -> Frame {
+        Frame {
+            checked: true,
+            ..self.clone()
+        }
+    }
+
+    /// Java's `offsets()`: the offsets the database computes, from then to.
+    pub fn offsets(&self) -> Vec<&SqlExpr> {
+        [&self.from, &self.to]
+            .into_iter()
+            .filter_map(Bound::computed_offset)
+            .collect()
+    }
+
+    /// Java's `withOffsets(values)`: this frame with its computed offsets replaced, in order, by `values`'s next ones;
+    /// `None` where `values` runs out first (Java's index out of bounds).
+    pub fn with_offsets(&self, values: &mut impl Iterator<Item = SqlExpr>) -> Option<Frame> {
+        let mut next = |b: &Bound| -> Option<Bound> {
+            Some(match b {
+                Bound::ComputedPreceding { .. } => Bound::ComputedPreceding {
+                    offset: Box::new(values.next()?),
+                },
+                Bound::ComputedFollowing { .. } => Bound::ComputedFollowing {
+                    offset: Box::new(values.next()?),
+                },
+                other => other.clone(),
+            })
+        };
+        let from = next(&self.from)?;
+        let to = next(&self.to)?;
+        Some(Frame {
+            kind: self.kind,
+            from,
+            to,
+            checked: self.checked,
+        })
+    }
 }
 
 /// Java's `SqlExpr.WindowCall.Frame.Bound`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Bound {
     UnboundedPreceding,
-    Preceding { offset: Offset },
+    Preceding {
+        offset: Offset,
+    },
     CurrentRow,
-    Following { offset: Offset },
+    Following {
+        offset: Offset,
+    },
     UnboundedFollowing,
-    IntervalPreceding { n: i64, unit: String },
-    IntervalFollowing { n: i64, unit: String },
+    IntervalPreceding {
+        n: i64,
+        unit: String,
+    },
+    IntervalFollowing {
+        n: i64,
+        unit: String,
+    },
+    /// `(offset) PRECEDING` (main's `fa9ecbe27`, merged 2026-11-23): an offset the database computes -- a parameter,
+    /// arithmetic over constants -- written as a bound `-(offset)`.
+    ComputedPreceding {
+        offset: Box<SqlExpr>,
+    },
+    /// `(offset) FOLLOWING`: an offset the database computes, written as a bound of any other shape.
+    ComputedFollowing {
+        offset: Box<SqlExpr>,
+    },
+}
+
+impl Bound {
+    /// Whether this bound is an offset the database computes.
+    pub fn computed(&self) -> bool {
+        matches!(self, Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. })
+    }
+
+    /// The offset the database computes, where this bound is one.
+    pub fn computed_offset(&self) -> Option<&SqlExpr> {
+        match self {
+            Bound::ComputedPreceding { offset } | Bound::ComputedFollowing { offset } => Some(offset),
+            _ => None,
+        }
+    }
 }
 
 /// Java's `SqlExpr.WindowCall.Frame.Bound.Offset`: a ROWS or RANGE frame side's offset, the number the program wrote

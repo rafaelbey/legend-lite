@@ -1389,6 +1389,7 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
             r#fn,
             partition_by,
             order_by,
+            frame,
             ..
         } => {
             let mut out = Vec::new();
@@ -1397,6 +1398,10 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
             }
             out.extend(partition_by.iter().map(b));
             out.extend(order_by.iter().map(|k| b(&k.expr)));
+            // the offsets the database computes, last (main's fa9ecbe27)
+            if let Some(f) = frame {
+                out.extend(f.offsets().into_iter().map(b));
+            }
             out
         }
         SqlExpr::Lambda(l) => vec![b(l.body.as_ref())],

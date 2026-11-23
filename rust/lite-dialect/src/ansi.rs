@@ -1419,6 +1419,13 @@ pub fn over<D: AnsiSqlRenderer>(
             .join(order_by, ", ", |w, k| d.sort_key(w, k))?;
     }
     if let Some(fr) = frame {
+        // STAGE-A-REPLAY: AnsiSqlRenderer.java:writeBound (main's fa9ecbe27): an offset the database computes,
+        // written as its expression, parenthesized, into the writer
+        if fr.computed() {
+            return Err(Refusal::capability(
+                "a frame bound the database computes is not yet replayed into the Rust dialects (stage A)",
+            ));
+        }
         let text = format!(
             " {} {} {} {} {}",
             kw(fr.kind.as_str()),
@@ -1434,8 +1441,8 @@ pub fn over<D: AnsiSqlRenderer>(
 }
 
 /// A window frame bound.
-pub fn bound<D: AnsiSqlRenderer>(d: &D, b: &Bound) -> String {
-    match b {
+pub fn bound<D: AnsiSqlRenderer>(d: &D, b: &Bound) -> Result<String, Refusal> {
+    Ok(match b {
         Bound::UnboundedPreceding => d.keyword("UNBOUNDED PRECEDING"),
         Bound::Preceding { offset: n } => format!("{} {}", number_text(n), d.keyword("PRECEDING")),
         Bound::CurrentRow => d.keyword("CURRENT ROW"),
@@ -1447,7 +1454,13 @@ pub fn bound<D: AnsiSqlRenderer>(d: &D, b: &Bound) -> String {
         Bound::IntervalFollowing { n, unit } => {
             format!("{} {n} {unit} {}", d.keyword("INTERVAL"), d.keyword("FOLLOWING"))
         }
-    }
+        // main's (fa9ecbe27): an offset the database computes is an expression, written into the writer
+        Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
+            return Err(Refusal::illegal_state(
+                "a computed frame offset is written by writeBound, into the writer",
+            ));
+        }
+    })
 }
 
 /// A Java `Number`'s `toString`.

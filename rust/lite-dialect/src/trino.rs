@@ -1193,7 +1193,7 @@ impl AnsiSqlRenderer for Trino {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", aggregates::interval(*n, unit)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", aggregates::interval(*n, unit)?)),
-            other => Ok(ansi::bound(self, other)),
+            other => ansi::bound(self, other),
         }
     }
 

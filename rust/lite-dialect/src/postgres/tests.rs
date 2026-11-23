@@ -808,6 +808,7 @@ fn a_window_casts_its_float_aggregates_and_refuses_an_ordered_set() {
         kind: lite_sql::FrameKind::Range,
         from: Bound::IntervalPreceding { n, unit: unit.into() },
         to: Bound::CurrentRow,
+        checked: false,
     };
     assert_eq!(
         render(&window(AggFn::Sum, Some(frame("weeks", 2)))),

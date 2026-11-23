@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The writer: MirJson's `query`, `source`, `expr`, ..., each object's fields in the order Java puts them. Every
-//! field is written, a nullable one absent as JSON null; a long or an int as a JSON integer; a double, a BigDecimal
-//! and a window bound's number as the text they were read from.
+//! field is written, a nullable one absent as JSON null -- but for the one Java writes only when set (main's, merged
+//! 2026-11-23): a frame's `checked` when true. A long or an int is a JSON integer; a double, a BigDecimal and a window
+//! bound's number the text they were read from.
 
 use crate::mir::{
     Bound, Column, DateFmt, Frame, Lambda, NameQuoting, Offset, OutputCol, Projection, Reducer, SortKey, SqlAgg,
@@ -609,6 +610,10 @@ fn frame(f: &Frame) -> Node {
     o.insert("kind", s(f.kind.as_str()));
     o.insert("from", bound(&f.from));
     o.insert("to", bound(&f.to));
+    if f.checked {
+        // a renderer's (FrameGuard): never a lowered plan's, kept if met
+        o.insert("checked", Node::Bool(true));
+    }
     Node::Obj(o)
 }
 
@@ -645,6 +650,15 @@ fn bound(b: &Bound) -> Node {
             let mut o = tagged(tag);
             o.insert("n", int(*n));
             o.insert("unit", s(unit));
+            o
+        }
+        Bound::ComputedPreceding { offset } | Bound::ComputedFollowing { offset } => {
+            let mut o = tagged(if matches!(b, Bound::ComputedPreceding { .. }) {
+                "computedPreceding"
+            } else {
+                "computedFollowing"
+            });
+            o.insert("offset", write_expr(offset));
             o
         }
     })

@@ -507,7 +507,7 @@ pub trait AnsiSqlRenderer: Sized {
 
     /// A window frame bound (a dialect may refuse one it cannot spell: Postgres's interval units).
     fn bound(&self, b: &Bound) -> Result<String, Refusal> {
-        Ok(ansi::bound(self, b))
+        ansi::bound(self, b)
     }
 
     /// Each dialect names every aggregate itself.

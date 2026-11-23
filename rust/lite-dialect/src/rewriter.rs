@@ -656,6 +656,17 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
             let f = rewrite_agg(r, *r#fn)?.take(c);
             let partition_by = exprs(r, partition_by, c)?;
             let order_by = keys(r, order_by, c)?;
+            // the offsets the database computes, rewritten as any expression (main's fa9ecbe27)
+            let frame = match frame {
+                Some(fr) if fr.computed() => {
+                    let offsets = exprs(r, fr.offsets().into_iter().cloned().collect(), c)?;
+                    Some(
+                        fr.with_offsets(&mut offsets.into_iter())
+                            .ok_or_else(|| Refusal::illegal_state("a frame's offsets rewritten fewer"))?,
+                    )
+                }
+                other => other,
+            };
             if *c {
                 build::window_call(f, partition_by, order_by, frame)
             } else {

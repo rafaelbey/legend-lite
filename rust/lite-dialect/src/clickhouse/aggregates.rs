@@ -650,6 +650,7 @@ impl ClickHouse {
                 kind: FrameKind::Range,
                 from,
                 to,
+                checked: false,
             });
         }
         if let Some(fr) = &frame

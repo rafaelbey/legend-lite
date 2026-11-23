@@ -628,6 +628,11 @@ fn frame(f: &Obj) -> Result<Frame, Error> {
         kind: named(FrameKind::from_name, f.str("kind")?, "frame kind")?,
         from: bound(f.obj("from")?)?,
         to: bound(f.obj("to")?)?,
+        // Java's `getBoolOr("checked", false)`: a renderer's mark, written only when set
+        checked: match f.get_or_null("checked") {
+            None => false,
+            Some(_) => f.bool("checked")?,
+        },
     })
 }
 
@@ -672,6 +677,12 @@ fn bound(o: &Obj) -> Result<Bound, Error> {
         "intervalFollowing" => Bound::IntervalFollowing {
             n: o.i64("n")?,
             unit: string(o, "unit")?,
+        },
+        "computedPreceding" => Bound::ComputedPreceding {
+            offset: boxed(o, "offset")?,
+        },
+        "computedFollowing" => Bound::ComputedFollowing {
+            offset: boxed(o, "offset")?,
         },
         other => return Err(unknown_tag("window bound", other)),
     })

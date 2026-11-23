@@ -1326,6 +1326,13 @@ fn windows(
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for i in 0..rewrite.found.len() {
         let c = parts(&rewrite.found[i]);
+        // STAGE-A-REPLAY: MongoDbPipeline.java:bound (main's fa9ecbe27) refuses a computed offset where it writes the
+        // bound; refused here, before any window is written, with main's words
+        if c.frame.is_some_and(Frame::computed) {
+            return Err(Refusal::capability(
+                "a window frame offset the database computes reached MongoDB, whose window bounds are numbers",
+            ));
+        }
         let mut placed = false;
         for group in groups.iter_mut() {
             let first = parts(&rewrite.found[group[0]]);
@@ -1670,6 +1677,10 @@ fn bound(b: &Bound, range: bool) -> String {
         Bound::Following { offset: n } => number_text(n),
         Bound::IntervalPreceding { n, .. } => format!("-{n}"),
         Bound::IntervalFollowing { n, .. } => n.to_string(),
+        // main's (fa9ecbe27): refused by name before a bound is written (the window groups' walk)
+        Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
+            unreachable!("a computed frame offset is refused before its window is written")
+        }
     }
 }
 
