@@ -127,9 +127,9 @@ impl Thrown {
         matches!(self, Thrown::Compile(e) if e.kind == ErrorKind::Resolution)
     }
 
-    /// `catch (NotImplementedException e)`: a `WalledBodyException` too (its subclass).
+    /// `catch (NotImplementedException e)`: a `WalledBodyException` and a `RawSqlRefusal` too (its subclasses).
     pub fn is_not_implemented(&self) -> bool {
-        matches!(self, Thrown::Compile(e) if matches!(e.kind, ErrorKind::NotImplemented | ErrorKind::WalledBody))
+        matches!(self, Thrown::Compile(e) if matches!(e.kind, ErrorKind::NotImplemented | ErrorKind::WalledBody | ErrorKind::RawSqlRefusal))
     }
 
     /// `catch (NotImplementedException | ModelException e)`, the per-set, per-class and per-association catches and
@@ -176,7 +176,12 @@ impl Thrown {
                     })
                 }
             }
-            Thrown::Compile(e) if matches!(e.kind, ErrorKind::NotImplemented | ErrorKind::WalledBody) => {
+            Thrown::Compile(e)
+                if matches!(
+                    e.kind,
+                    ErrorKind::NotImplemented | ErrorKind::WalledBody | ErrorKind::RawSqlRefusal
+                ) =>
+            {
                 Thrown::Compile(CompileError {
                     kind: ErrorKind::Model,
                     phase: Some(Phase::Normalize),

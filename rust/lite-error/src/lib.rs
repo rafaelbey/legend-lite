@@ -6,8 +6,8 @@
 //! query ([`CompileError`], with the [`Phase`] that rejected it), a feature not built ([`ErrorKind::NotImplemented`]),
 //! or our bug (a panic, Java's `IllegalStateException`)?
 //!
-//! One record for the package's eleven classes: the class is its [`ErrorKind`], each kind's fixed phase as Java's
-//! constructors fix it. Messages are UTF-16 units, as Java's are. The phases are the code's nine (`PARSE` ..
+//! One record for the package's twelve classes (main's `RawSqlRefusal` the twelfth, 4dfbb5b76): the class is its
+//! [`ErrorKind`], each kind's fixed phase as Java's constructors fix it. Messages are UTF-16 units, as Java's are. The phases are the code's nine (`PARSE` ..
 //! `EXECUTE`, `RENDER` among them). `RENDER` is declared but never raised; it is kept, as Java declares it (the owner,
 //! 2026-11-12: docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 24).
 
@@ -78,6 +78,9 @@ pub enum ErrorKind {
     NotImplemented,
     /// `WalledBodyException`, a `NotImplementedException`. No phase.
     WalledBody,
+    /// `RawSqlRefusal`, a `NotImplementedException`: a statement's own SQL text (an `executeInDb`'s read) refused by a
+    /// product door and by the root's lowering (main's C4 final fix round, 2026-11-14). No phase.
+    RawSqlRefusal,
     /// `AssertFailed`: a test body's assertion failed (no phase).
     AssertFailed,
     /// `DataError`: the data was wrong at execution (no phase).
@@ -96,6 +99,7 @@ impl ErrorKind {
             ErrorKind::IslandSyntax => "com.legend.error.IslandSyntaxException",
             ErrorKind::NotImplemented => "com.legend.error.NotImplementedException",
             ErrorKind::WalledBody => "com.legend.error.WalledBodyException",
+            ErrorKind::RawSqlRefusal => "com.legend.error.RawSqlRefusal",
             ErrorKind::AssertFailed => "com.legend.error.AssertFailed",
             ErrorKind::DataError => "com.legend.error.DataError",
         }
@@ -105,7 +109,11 @@ impl ErrorKind {
     pub fn is_compile_error(self) -> bool {
         !matches!(
             self,
-            ErrorKind::NotImplemented | ErrorKind::WalledBody | ErrorKind::AssertFailed | ErrorKind::DataError
+            ErrorKind::NotImplemented
+                | ErrorKind::WalledBody
+                | ErrorKind::RawSqlRefusal
+                | ErrorKind::AssertFailed
+                | ErrorKind::DataError
         )
     }
 }
@@ -172,6 +180,11 @@ impl CompileError {
     /// `new WalledBodyException(message)`.
     pub fn walled_body(message: Vec<u16>) -> CompileError {
         CompileError::of(ErrorKind::WalledBody, None, message)
+    }
+
+    /// `new RawSqlRefusal(message)`.
+    pub fn raw_sql_refusal(message: Vec<u16>) -> CompileError {
+        CompileError::of(ErrorKind::RawSqlRefusal, None, message)
     }
 
     /// `new AssertFailed(message)`.
@@ -249,6 +262,9 @@ mod tests {
         assert_eq!(CompileError::mapping_resolution(None, None).phase, Some(Phase::Mapping));
         assert_eq!(CompileError::not_implemented(vec![]).phase, None);
         assert!(!ErrorKind::WalledBody.is_compile_error());
+        assert_eq!(CompileError::raw_sql_refusal(vec![]).phase, None);
+        assert!(!ErrorKind::RawSqlRefusal.is_compile_error());
+        assert_eq!(ErrorKind::RawSqlRefusal.java_class(), "com.legend.error.RawSqlRefusal");
         assert!(ErrorKind::Model.is_compile_error());
         let a = CompileError::assert_unjudged(vec![u16::from(b'r')], vec![u16::from(b'm')]);
         assert_eq!(a.kind, ErrorKind::AssertFailed);
