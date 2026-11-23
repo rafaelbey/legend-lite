@@ -27,6 +27,7 @@
 // the board put at the page it makes (CubePage.sync); what the grids change of themselves (a view, a chart following
 // it) is kept as they leave it. Undo and Redo put the board at a step the same way.
 
+import type { TsReader } from '../timeseries-text.ts';
 import { CubePage, type FlowStep, type PageEdit, type SheetInfo, type SpawnOptions, type SpawnedGrid } from './cube-page.ts';
 import { MenuView } from '../ui/menu-view.ts';
 import type { FileHandle, HandleRead } from '../file-handles.ts';
@@ -34,7 +35,8 @@ import { chromeIcon } from '../ui/tile-icons.ts';
 import { SheetTabs } from '../ui/sheet-tabs.ts';
 import type { MenuGroup, MenuItem } from '../ui/menu.ts';
 import {
-  boxCubes, cubesHeld, filtersFor, keptFor, layoutTiles, newPage, NOTHING_TO_SAVE, pageFile, sheetLabel, writePageOf, type PageDocument,
+  boxCubes, cubesHeld, filtersFor, freshLinksWarning, keptFor, layoutTiles, newPage, NOTHING_TO_SAVE, pageFile, sheetLabel, writePageOf,
+  type PageDocument,
   type PageView,
   type PageViews,
 } from '../page-document.ts';
@@ -159,9 +161,14 @@ export interface PageAppOptions {
   readonly pageNow?: (name: string) => PageDocument | undefined;
   /** Say a refusal to the person (the host's way: a page of its own alerts). */
   readonly refuse?: (text: string) => void;
+  /** Say a warning to the person: a page file written without a remote file's link's query string (pageFile). */
+  readonly warn?: (text: string) => void;
   /** The grids of `cubes` opened together for a timeseries series that combines them (page/cube-page.ts
    *  CubePageOptions.together): where the page plans and runs its own SQL. */
   readonly together?: (cubes: readonly string[]) => Promise<TsTogether>;
+  /** Core's reader of a timeseries series' #TS text (page/cube-page.ts CubePageOptions.readText): the host's legend-lite
+   *  module. */
+  readonly readText?: TsReader;
   /**
    * The host's readout (where the planner runs, what went wrong), at the right of the page's FIRST grid's status bar
    * -- it moves when another grid becomes the first -- on each of that bar's renders.
@@ -1083,6 +1090,7 @@ export class PageApp {
           at?: FlowPoint, step?: FlowStep) => this.#options.onFlowTool?.(tool, after, sheet, this.#state.draft.page, editor, into, port, at, step),
       } : {}),
       ...(this.#options.together ? { together: this.#options.together } : {}),
+      ...(this.#options.readText ? { readText: this.#options.readText } : {}),
       unopenedCube: (cube) => this.#unopened.get(cube),
     });
   }
@@ -1737,6 +1745,8 @@ export class PageApp {
           return;
         }
         this.#options.download?.(`${made.name}.page.json`, 'application/json', made.file);
+        const warning = freshLinksWarning(made.freshLinks);
+        if (warning) this.#options.warn?.(warning);
         return;
       }
       case 'view.settings': {

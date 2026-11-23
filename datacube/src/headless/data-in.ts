@@ -5,12 +5,12 @@
 // reads them, and hands in only that path, the file's name and the table Python chose: the bytes never cross into the
 // engine, and the SQL is DataCube's, never the page's (R4).
 
-import { DuckDbEngine } from '../../../engine-client/src/duckdb.ts';
 import { LitePlanner } from '../lite-planner.ts';
-import { accessRemote, inferFormat, scanUrl, type S3Credentials } from '../remote.ts';
+import { accessRemote, bearerName, inferFormat, isBearer, scanUrl, type S3Credentials } from '../remote.ts';
 import { lastSegment } from '../cube-document.ts';
-import { dropFileTable, modelLanded, mountRemoteView, readFileInto, tableNameOf } from '../upload.ts';
-import { hostCalls, hostDatabase, hostWorker } from './host.ts';
+import { dropFileTable, modelLanded, mountedView, readFileInto, tableNameOf, uploadFileName } from '../upload.ts';
+import { hostCalls, hostWorker } from './host.ts';
+import { hostQueries } from './host-database.ts';
 import type { HostLeaf } from './host-tables.ts';
 
 /** A file as Python hands it in: where its DuckDB reads it, its name as picked (its format), the table to read it into
@@ -24,12 +24,12 @@ export interface IngestSpec {
 }
 
 /** The host's database and legend-lite's model writer over the host's planner, for one call. */
-async function using<T>(use: (o: { engine: DuckDbEngine; writer: LitePlanner }) => Promise<T>): Promise<T> {
+async function using<T>(use: (o: { engine: ReturnType<typeof hostQueries>; writer: LitePlanner }) => Promise<T>): Promise<T> {
   const calls = hostCalls();
   // the model writer needs no model of its own: it writes one (the worker's tableModel)
   const writer = new LitePlanner({ model: '', runtime: '', worker: () => hostWorker(calls) });
   try {
-    return await use({ engine: new DuckDbEngine(hostDatabase(calls).connection), writer });
+    return await use({ engine: hostQueries(calls), writer });
   } finally {
     writer.dispose();
   }
@@ -39,7 +39,11 @@ async function using<T>(use: (o: { engine: DuckDbEngine; writer: LitePlanner }) 
 export async function ingest(spec: string): Promise<string> {
   const s = JSON.parse(spec) as IngestSpec;
   return using(async ({ engine, writer }) => {
-    const read = await readFileInto(engine, { at: s.path, fileName: s.name, table: s.table }, writer);
+    // the plan names the file by the table's upload name, Python's SHA-256 and size of the bytes it wrote; Python's path
+    // is bound to the statement's ?, never written (B3: a planned load, the file a pointer)
+    const read = await readFileInto(engine, {
+      at: s.path, name: uploadFileName(s.table, s.name), digest: s.sha256, size: s.size, fileName: s.name, table: s.table,
+    }, writer);
     // the file as a page's cube names it (host-tables.ts HostLeaf): what the host serves the table by
     const leaf: HostLeaf = { _type: 'file', name: s.name, size: s.size, sha256: s.sha256 };
     return JSON.stringify({ ...read, leaf });
@@ -64,19 +68,22 @@ export async function landed(spec: string): Promise<string> {
   return using(async ({ engine, writer }) => JSON.stringify(await modelLanded(engine, writer, s.table)));
 }
 
-/** A remote file mounted as the view Python named, through the httpfs extension Python's DuckDB carries: its model,
- *  as the tab's mount says it, JSON. Python checked its URL is remote before anything ran. */
+/** A remote file mounted as the view Python named, through the httpfs extension Python's DuckDB carries, by its planned
+ *  load (B3's Q3): its model, as the tab's mount says it, the settings its mount made on the connection (a bearer
+ *  URL's session variable, its binds by name: Python replays them on each read's cursor) and -- a bearer URL -- the name
+ *  it is held under (`bearer`: Python binds the URL to that held bind alone, the tenets audit's LOW 6), JSON. Python
+ *  checked its URL is remote before anything ran. */
 export async function mount(spec: string): Promise<string> {
   const s = JSON.parse(spec) as { readonly url: string; readonly name: string; readonly s3?: S3Credentials };
   return using(async ({ engine, writer }) => {
-    const mounted = await mountRemoteView(engine, writer, { url: s.url, name: s.name, ...(s.s3 ? { s3: s.s3 } : {}) });
+    const { model, settings } = await mountedView(engine, writer, { url: s.url, name: s.name, ...(s.s3 ? { s3: s.s3 } : {}) });
     // the remote file as a page's cube names it (host-tables.ts HostLeaf): what the host serves the view by
     const leaf: HostLeaf = { _type: 'remoteFile', name: lastSegment(s.url), url: s.url };
-    return JSON.stringify({ ...mounted, leaf });
+    return JSON.stringify({ ...model, leaf, settings, ...(isBearer(s.url) ? { bearer: bearerName(s.name) } : {}) });
   });
 }
 
-/** A remote file's extensions and keys put in place, no view yet (remote.ts `accessOperations`), and what it is read as
+/** A remote file's extensions and keys put in place, no view yet (its planned load's access alone), and what it is read as
  *  and from where, JSON (`{"format", "url"}`): an Iceberg table's URL is its table's, whose metadata names every file
  *  it reads by path, which Python checks are remote too before it mounts the table (R4). */
 export async function remoteAccess(spec: string): Promise<string> {

@@ -36,7 +36,10 @@ final class PctPlanRoute {
     }
 
     static Answer execute(String model, String expression) throws IOException {
-        TypedQuery query = Compiler.query(Compiler.compileModel(PctBackend.withStorelessRuntime(model)), expression);
+        // the tests' planning options: as-of joins answer the same row on every database (PlanOption, off by default;
+        // the user, 2026-11-07: "our tests should use the option")
+        TypedQuery query = Compiler.query(Compiler.compileModel(PctBackend.withStorelessRuntime(model)), expression)
+                .withOptions(java.util.Set.of(com.legend.platform.PlanOption.DETERMINISTIC_AS_OF));
         com.legend.result.Collector collector = new com.legend.result.Collector();
         java.io.StringWriter json = new java.io.StringWriter();
         java.util.Set<com.legend.platform.Feature> features =
@@ -55,8 +58,9 @@ final class PctPlanRoute {
             // a relation crosses as legend-engine's PCT adapter reads one (the result boundary program's stage 1, step
             // 3): the server's own writer of the engine's answer, written from the rows the run collected, after it
             // (2026-11-09: a tee the run called back until then)
+            // made after the run for the execution that ran the SQL, its door's id as the run named it to the collector
             com.legend.result.ResultSink engine = new com.legend.result.Output.Engine(json,
-                    com.legend.server.PureV1Api.facts(query)).writerFor(plan);
+                    com.legend.server.PureV1Api.facts(query)).writerFor(plan, collector.execution());
             com.legend.result.Batcher batcher = new com.legend.result.Batcher(c.columns(), engine,
                     com.legend.result.Batcher.DEFAULT_CAPACITY);
             batcher.start();

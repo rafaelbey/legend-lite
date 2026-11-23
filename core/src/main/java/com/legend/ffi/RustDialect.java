@@ -12,7 +12,6 @@ import com.legend.sql.SqlDml;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlType;
-import com.legend.sql.ValueKind;
 import com.legend.sql.dialect.CatalogModel;
 import com.legend.sql.dialect.CatalogType;
 import com.legend.sql.dialect.HostOperation;
@@ -22,7 +21,6 @@ import com.legend.sql.dialect.RustDialects;
 import com.legend.sql.dialect.SqlDialect;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -198,15 +196,18 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
 
     @Override
     public CsvLoad csvLoad(SqlDml.LoadCsv load) {
+        // main's CsvLoad (merged 2026-11-23, 4dfbb5b76): the database's reader, its statements and those that undo it
         Json.Obj o = (Json.Obj) call("csvLoad", args("load", MirJson.dml(load)));
-        return new CsvLoad(o.getBool("readsFile"), o.getString("sql"));
+        return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")));
     }
 
     @Override
-    public List<String> sessionTable(SqlDdl.CreateTable table, SqlDml.@Nullable InsertValues rows) {
+    public com.legend.sql.SqlSource deliver(DataPayload payload) {
+        // main's deliver (merged 2026-11-23, 4dfbb5b76): the source a statement reads a data: payload from
         com.legend.base.RunScope.planning("render a statement");
-        return strings(call("sessionTable", args("table", MirJson.ddl(table), "rows", rows == null ? null
-                : MirJson.dml(rows))));
+        Map<String, Object> p = args("source", MirJson.source(payload.source()), "elements", payload.elements(),
+                "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
+        return MirJson.readSource((Json.Obj) call("deliver", args("payload", p)));
     }
 
     /** SEAM.md §4's STATEMENT, through the records' own constructors. */
@@ -232,24 +233,17 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
 
     private static RenderedStatement.Binding binding(Json.Obj o) {
         return switch (o.getString("_type")) {
+            // main's bindings (merged 2026-11-23, 4dfbb5b76): the type hole gone (P4), a date bound as its text
             case "one" -> new RenderedStatement.Binding.One(o.getString("nullType"),
-                    o.getOr("hole", null) instanceof Json.Obj hole ? typeHole(hole) : null);
-            case "array" -> new RenderedStatement.Binding.Array(o.getString("elementSqlType"));
+                    o.getOr("asText", null) instanceof Json.Obj t ? new RenderedStatement.AsText(
+                            t.getOr("fraction", null) instanceof Json.Num f ? (int) f.longValue() : null) : null);
+            case "array" -> new RenderedStatement.Binding.Array(o.getString("elementSqlType"),
+                    o.getOr("fraction", null) instanceof Json.Num f ? (int) f.longValue() : null);
             case "key" -> new RenderedStatement.Binding.Key(o.getInt("cell"));
+            case "source" -> new RenderedStatement.Binding.Source(o.getString("location"));
+            case "payload" -> new RenderedStatement.Binding.Payload(o.getString("json"));
             default -> throw new IllegalStateException("not a binding of the seam: " + o.getString("_type"));
         };
-    }
-
-    private static RenderedStatement.TypeHole typeHole(Json.Obj o) {
-        Map<ValueKind, RenderedStatement.TypeSpelling> types = new EnumMap<>(ValueKind.class);
-        for (Map.Entry<String, Json.Node> e : o.getObj("types").fields().entrySet()) {
-            Json.Obj s = (Json.Obj) e.getValue();
-            Json.Node fraction = s.getOr("fraction", null);
-            types.put(ValueKind.valueOf(e.getKey()), new RenderedStatement.TypeSpelling(s.getString("name"),
-                    RenderedStatement.Digits.valueOf(s.getString("digits")),
-                    fraction == null ? null : (int) ((Json.Num) fraction).longValue()));
-        }
-        return new RenderedStatement.TypeHole(o.getInt("at"), types, ValueKind.valueOf(o.getString("absent")));
     }
 
     // ---- the facts
@@ -260,8 +254,41 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     }
 
     @Override
-    public boolean temporaryTables() {
-        return facts().getBool("temporaryTables");
+    public int timestampColumnDigits() {
+        return (int) ((Json.Num) facts().get("timestampColumnDigits")).longValue();
+    }
+
+    @Override
+    public @Nullable RaiseReadBack raiseReadBack() {
+        Json.Node v = facts().get("raiseReadBack");
+        if (v instanceof Json.Obj o) {
+            return new RaiseReadBack(o.getString("read"), o.getString("reset"));
+        }
+        return null;
+    }
+
+    @Override
+    public @Nullable DatabaseSettings databaseSettings() {
+        Json.Node v = facts().get("databaseSettings");
+        if (v instanceof Json.Obj o) {
+            List<Setting> required = new ArrayList<>();
+            for (Json.Node n : o.getArr("required").items()) {
+                Json.Obj r = (Json.Obj) n;
+                required.add(new Setting(r.getString("name"), r.getString("value")));
+            }
+            return new DatabaseSettings(required, o.getString("readBack"));
+        }
+        return null;
+    }
+
+    @Override
+    public boolean writesEachReadOfAWithAgain() {
+        return facts().getBool("writesEachReadOfAWithAgain");
+    }
+
+    @Override
+    public boolean stagesSharedRelations() {
+        return facts().getBool("stagesSharedRelations");
     }
 
     @Override
@@ -276,11 +303,6 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     @Override
     public int fusedStatementBudget() {
         return (int) ((Json.Num) facts().get("fusedStatementBudget")).longValue();
-    }
-
-    @Override
-    public boolean loadsRowsInBulk() {
-        return facts().getBool("loadsRowsInBulk");
     }
 
     @Override
@@ -427,6 +449,17 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
             @Override
             public List<String> statements(HostOperation operation) {
                 return strings(call("host.statements", args("operation", RustDialectJson.operation(operation))));
+            }
+
+            // main's transaction statements (merged 2026-11-23, 4dfbb5b76): null where no host runs a plan here
+            @Override
+            public @Nullable TransactionStatements transaction() {
+                Json.Node t = call("host.transaction");
+                if (t instanceof Json.Obj o) {
+                    return new TransactionStatements(strings(o.getArr("begin")), strings(o.getArr("commit")),
+                            strings(o.getArr("rollback")));
+                }
+                return null;
             }
         };
     }

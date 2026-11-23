@@ -1465,8 +1465,8 @@ class Grid(Tile):
 
     def timeseries(self, *series: Any, title: str | None = None, **slots: Any) -> Timeseries:
         """A timeseries tile of this grid alone, under it (``Page.timeseries`` with this grid its one source): its date
-        and instrument columns DataCube's to choose (``date=``, ``key=`` say them), ``series`` each an expression
-        (``'close[AAPL]'``, ``'volatility(close[AAPL], 63)'``); none: DataCube's first series of it."""
+        and instrument columns DataCube's to choose (``date=``, ``key=`` say them), ``series`` each a #TS expression
+        (``"close['AAPL']"``, ``"volatility(close['AAPL'], w => 63)"``); none: DataCube's first series of it."""
         told = {k: slots.pop(k) for k in ('date', 'key', 'alias') if k in slots}
         return self._page.timeseries({'grid': self, **told}, series, title=title, **slots)
 
@@ -1593,7 +1593,7 @@ def _cube_spec(session: Any, cube: Mapping[str, Any], frames: Any, engine: Any,
 
 def _with_library(base: Mapping[str, Any], said: Mapping[str, Any]) -> Mapping[str, Any]:
     """A query's base with DataCube's Pure library beside its model, where DataCube says the query calls it
-    (headless ``library``: datacube/src/pure-library.ts, ``datacube::ts::mean`` and the rest), which the engine plans
+    (headless ``library``: datacube/src/pure-library.ts, ``timeseries::mean`` and the rest), which the engine plans
     it over after the model -- else the base as it is."""
     library = said.get('library')
     return base if library is None else {**base, 'library': library}
@@ -1945,10 +1945,13 @@ class Text(Tile):
         self._page._apply_page([_commands.page_set_text_files(tile=self._id, files=given)])
 
 
-def _series_told(expr: str, name: str | None, split: str | None, pane: int | None, axis: str | None,
+def _series_told(expr: Any, name: str | None, split: str | None, pane: int | None, axis: str | None,
                  style: Mapping[str, Any] | None) -> dict[str, Any]:
-    """A series as Python's plot and edit tell it: its expression's text (read by DataCube's parser) and the slots given."""
-    told = {'expr': expr, 'name': name, 'split': split, 'pane': pane, 'axis': axis, 'style': dict(style) if style is not None else None}
+    """A series as Python's plot and edit tell it: its #TS text (read by core, the one reader: A3 step 3), or a term of
+    the builder (legend_lite.timeseries: DataCube's builder writes its text, B3), and the slots given."""
+    from ._ts_terms import Term
+    said = {'term': expr._wire} if isinstance(expr, Term) else {'text': expr}
+    told = {**said, 'name': name, 'split': split, 'pane': pane, 'axis': axis, 'style': dict(style) if style is not None else None}
     return {k: v for k, v in told.items() if v is not None}
 
 
@@ -1980,9 +1983,9 @@ def _timeseries_sources(sources: Any) -> list[dict[str, Any]]:
 @_operations
 class Timeseries(Tile):
     """A timeseries tile -- DataCube's timeseries viewer (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md): series of any
-    number of the page's grids along one time axis, each an expression in gs-quant's vocabulary, PlotTool Pro's --
-    ``returns(px:close[SPX], 1, log)``, ``volatility($A, 63)``, ``correlation($A, $B, 126)``, ``$A / $B`` -- read by
-    DataCube's own parser; every figure the database's. Its spec is DataCube's page document's (``spec``); each change
+    number of the page's grids along one time axis, each a #TS expression in gs-quant's vocabulary, PlotTool Pro's --
+    ``returns(px.close['SPX'], 1, 'log')``, ``volatility(A, w => 63)``, ``correlation(A, B, w => 126)``, ``A / B`` --
+    read by core, the one reader (A3 step 3); every figure the database's. Its spec is DataCube's page document's (``spec``); each change
     is the command its viewer sends (page-commands.ts setTimeseries), judged by DataCube in its words."""
 
     _kind = 'timeseries'
@@ -2016,14 +2019,15 @@ class Timeseries(Tile):
     # its viewer's editors ask too (headless timeseriesEdit) -- and judged as a tile Python makes is: no rule of Python's
     # own (the review's A2, docs/TIMESERIES_REVIEW_2026_10_25.md).
 
-    def plot(self, expr: str, *, name: str | None = None, split: str | None = None, pane: int | None = None,
+    def plot(self, expr: Any, *, name: str | None = None, split: str | None = None, pane: int | None = None,
              axis: str | None = None, style: Mapping[str, Any] | None = None) -> Timeseries:
-        """A series more, after its others: ``expr`` in DataCube's expression language, its id the next letter (``$B``
-        reads it), a line per value of ``split`` (a text column of the grid it reads first), drawn in ``pane`` (0 the
-        main one) on ``axis`` as ``style`` says -- what the viewer's + Series adds."""
+        """A series more, after its others: ``expr`` its #TS text, or a term of the builder (``legend_lite.timeseries``:
+        ``volatility(column('close', 'SPX'), 22)``), its id the next letter (``B`` reads it), a line per value of
+        ``split`` (a text column of the grid it reads first), drawn in ``pane`` (0 the main one) on ``axis`` as ``style``
+        says -- what the viewer's + Series adds."""
         return self._edit({'kind': 'plot', 'series': _series_told(expr, name, split, pane, axis, style)})
 
-    def edit(self, id: str, expr: str, *, name: str | None = None, split: str | None = None, pane: int | None = None,
+    def edit(self, id: str, expr: Any, *, name: str | None = None, split: str | None = None, pane: int | None = None,
              axis: str | None = None, style: Mapping[str, Any] | None = None) -> Timeseries:
         """Series ``id`` written again, in place -- what the viewer's series editor's OK makes: its expression and how it is
         drawn, each as told (None: none), hidden if it was. Refused when it has no series ``id``."""
@@ -2156,7 +2160,6 @@ class Timeseries(Tile):
         series' points, or with ``table`` one of the tables its screen's statistics panel shows) -- of one grid, as the
         grid is read (its copy, snapped; a class's mapping; the page's filters on it: headless gridTimeseries), of several
         over one model of their tables. Called within a read of the frames (Frames.reading)."""
-        from . import compiler
         page = self._page
         session = page._session
         engine, frames = session.headless(), session.frames
@@ -2174,7 +2177,7 @@ class Timeseries(Tile):
         said = _json.loads(engine.call('gridTimeseries', spec, _json.dumps(asked)))
         if 'problems' in said:
             raise ValueError('; '.join(said['problems']))
-        return compiler.parse(said['query']), _with_library(spec, said), said
+        return said['query'], _with_library(spec, said), said
 
     def _rows(self, asked: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
         """The rows of one of the tile's queries (``_query``) as a pandas DataFrame, and its answer's words: planned and
@@ -2230,6 +2233,7 @@ class Timeseries(Tile):
         prints it, and ``sql``, the SQL its plan runs where its rows are; one refused has ``refused`` instead, in
         DataCube's or the planner's words. Over ``start`` to ``end`` (ISO days, either open); neither, the dates the
         screen shows (the tile's range). Planned, nothing run."""
+        from .compiler import LegendError
         page = self._page
         said = _json.loads(page._session.headless().call('timeseriesAsks', _json.dumps(page._doc), self._id))
         if 'problems' in said:
@@ -2250,7 +2254,9 @@ class Timeseries(Tile):
             row = {k: ask[k] for k in ('what', 'serves', 'kind', 'series', 'with', 'source', 'marks', 'projection') if k in ask}
             try:
                 row.update(self._planned(told))
-            except ValueError as e:
+            except (ValueError, LegendError) as e:
+                # DataCube's refusal or the planner's (a LegendError: the C5 follow-up's audit item 2, 2026-11-15 --
+                # until then a planner's refusal of one question raised out of every row)
                 row['refused'] = str(e)
             out.append(row)
         return out
@@ -2606,7 +2612,7 @@ class Timeseries(Tile):
         return pd.DataFrame([table[k] for k in keys], index=index, columns=[*months, 'Year'])
 
     def swap(self, instrument: Any, to: Any, *, source: str | None = None) -> Timeseries:
-        """Instrument ``instrument`` read as ``to`` in every series that reads it (``close[SPX]``: a match on its source's
+        """Instrument ``instrument`` read as ``to`` in every series that reads it (``close['SPX']``: a match on its source's
         instrument column) -- of source ``source`` alone when given -- a name that says it saying the other: the screen's
         Swap, by the tile's one rule (timeseries-edit.ts). An instrument column of numbers takes them as numbers
         (``swap(10, 20)``); the spaces round a name are not of it. Refused where no series reads it."""
@@ -2843,13 +2849,17 @@ class Sheet:
         """A timeseries tile on this sheet -- under ``near`` (a tile of this sheet), else a band of its own at its bottom
         -- reading ``sources`` (a grid, grids, or grids by alias: ``{'px': prices, 'rates': rates}``; each grid's date
         and instrument columns DataCube's to choose unless told: ``{'grid': rates, 'date': 'asof', 'key': 'tenor'}``),
-        plotting ``series`` (each an expression, ``'volatility(px:close[SPX], 63)'``, or a mapping of one and how it is
+        plotting ``series`` (each a #TS expression, ``"volatility(px.close['SPX'], w => 63)"``, or a mapping of its ``text`` and how it is
         drawn), with its other ``slots`` (``grain``, ``range``, ``view``, ``panes``, ``annotations``) -- as Create ▸
         Timeseries adds one (page-commands.ts addTimeseries), every word judged by DataCube."""
         _ = self._doc
         page = self._page
         # no series: DataCube's first series of its first grid (its price-like value, a line per instrument)
-        given = {'sources': _timeseries_sources(sources), **({'series': list(series)} if series else {}),
+        # a term of the builder (legend_lite.timeseries) told as one: DataCube's builder writes its text (B3)
+        from ._ts_terms import Term
+        told = [{'term': s._wire} if isinstance(s, Term)
+                else {**s, 'term': s['term']._wire} if isinstance(s, Mapping) and isinstance(s.get('term'), Term) else s for s in series]
+        given = {'sources': _timeseries_sources(sources), **({'series': told} if series else {}),
                  **{k: v for k, v in slots.items() if v is not None}}
         said = json.loads(page._session.headless().call('timeseriesMade', _json.dumps(page._doc), _json.dumps(given)))
         if 'problems' in said:
@@ -3647,6 +3657,9 @@ class Page:
                 raise ValueError('; '.join(said['problems']))
             # the file as DataCube writes it, byte for byte (the S7 audit's Y-4: Python added a newline)
             Path(path).write_text(said['file'], 'utf-8', newline='')
+            # a remote file's link written without its query string (a presigned link's token), said as DataCube says it
+            if 'warning' in said:
+                warnings.warn(said['warning'], stacklevel=2)
             return None
         return self._saved(name, as_new=False)
 
@@ -3665,6 +3678,9 @@ class Page:
                                                         as_new))
         if 'problems' in made:
             raise ValueError('; '.join(made['problems']))
+        # a remote file's link saved without its query string (a presigned link's token), said as DataCube's Save says it
+        if 'warning' in made:
+            warnings.warn(made['warning'], stacklevel=3)
         id, record = made['id'], made['record']
         # over the record it is saved as, else a new one, as the tab's Save decides (headless pageRecord's `over`:
         # page-document.ts pageSaving -- the S7 confirmation audit's Y2-5) -- a record deleted since (in DataCube's
@@ -3731,11 +3747,11 @@ class Page:
 
     @classmethod
     def open(cls, id: str, frames: Mapping[str, Any] | None = None, *,
-             files: Mapping[str, str | Path] | None = None) -> Page:
+             files: Mapping[str, str | Path] | None = None, links: Mapping[str, str] | None = None) -> Page:
         """A page saved in this user's saved pages (``ll.home()/pages``: what ``save()`` and DataCube's Save keep there,
         what Open… lists), by its id, opened as DataCube's Open… opens it (headless pageOfRecord: a page, or a cube saved
         alone before pages, a page of its one grid) and then as ``load`` opens a page -- its ``frames`` and ``files``
-        given as ``load`` takes them. Saved again, it saves over that record."""
+        given as ``load`` takes them, and its fresh ``links``. Saved again, it saves over that record."""
         from ._home import THIS_USER, pages_folder, store_call
         from .datacube import _current
         status, said = store_call('lite_saved_cubes', pages_folder(), 'GET', f'/{id}', '', '', THIS_USER)
@@ -3746,7 +3762,7 @@ class Page:
         opened = json.loads(_current().headless().call('pageOfRecord', said))
         if 'problems' in opened:
             raise ValueError('; '.join(opened['problems']))
-        page = cls.load(_plain(_json.loads(opened['page'])), frames, files=files)
+        page = cls.load(_plain(_json.loads(opened['page'])), frames, files=files, links=links)
         # the saved page it is, by its command (savedAs, no step: B13) -- a page loaded from a document is none (the S7
         # confirmation audit's Y2-3: a page loaded from another's document saved over that one's record)
         page._apply_page([_commands.page_saved_as(record=id)])
@@ -3754,24 +3770,43 @@ class Page:
 
     @classmethod
     def load(cls, document: str | Path | Mapping[str, Any], frames: Mapping[str, Any] | None = None, *,
-             files: Mapping[str, str | Path] | None = None) -> Page:
+             files: Mapping[str, str | Path] | None = None, links: Mapping[str, str] | None = None) -> Page:
         """A page document (a file, or its dict) as a page again: the document as DataCube reads it (its own version
         only; refused in its words when DataCube would not open it), each cube as DataCube opens it over what this host
         serves now -- what DataCube leaves out of it warned, in its words. Its grids read ``frames`` by their frame names
         (each cube's ``{"_type": "frame", "name": ...}``), each served; the files it reads given by their names
         (``files``: a file's name, its path -- docs/DATACUBE_ONE_API_PLAN_2026_10_21.md D14), each read in, one that is
         not the file a cube was saved over opened over all the same and said, as DataCube's tab says a file picked for
-        it; its remote files mounted again by their URLs. A frame or a file not given is refused in words. A grid saved
-        snapped opens live, said: its copy lasted only as long as the session that made it (``grid.snap()`` takes one
-        anew)."""
+        it; its remote files mounted again by their URLs -- one saved without its link's query string (a presigned link's
+        token is never saved: DataCube's Save strips it) given a fresh link by its address (``links``: its address, the
+        link). A frame, a file or a fresh link not given is refused in words. A grid saved snapped opens live, said: its
+        copy lasted only as long as the session that made it (``grid.snap()`` takes one anew)."""
         from .datacube import _current
         # read on the session the page will be made on (Page() takes the current one)
         doc = _read_page(_copied(document) if isinstance(document, Mapping) else Path(document).read_text('utf-8'),
                          _current())
         session = _current()
-        frames, files = frames or {}, files or {}
+        frames, files, links = frames or {}, files or {}, dict(links or {})
         # what it reads, as DataCube says (headless cubeLeaves: each leaf's kind, its name, a file's hash, a remote URL)
         leaves = [leaf for c in doc['cubes'] for leaf in _cube_leaves(session, c['cube'], doc, c['id'])]
+        # a remote file saved needing a fresh link given the one ``links`` holds for its address, as DataCube gives it
+        # (headless pageLinks); one not given refused in words, as a file not given is, and a link for no such address too
+        fresh = sorted({leaf['url'] for leaf in leaves if leaf.get('freshLink')})
+        unknown = sorted(set(links) - set(fresh))
+        if unknown:
+            raise ValueError(f'the page saved no remote file needing a fresh link at {", ".join(unknown)}'
+                             + (f': its files needing one are at {", ".join(fresh)}' if fresh else ''))
+        if fresh:
+            given = json.loads(session.headless().call('pageLinks', _json.dumps(doc), _json.dumps(links)))
+            if 'problems' in given:
+                raise ValueError('; '.join(given['problems']))
+            if given['needed']:
+                raise ValueError('the page reads the remote files '
+                                 + ', '.join(f"{n['name']} ({n['address']})" for n in given['needed'])
+                                 + ", saved without their links' query strings (a presigned link's token is never saved):"
+                                 + ' give fresh links, links={address: link}')
+            doc = _plain(_json.loads(given['page']))
+            leaves = [leaf for c in doc['cubes'] for leaf in _cube_leaves(session, c['cube'], doc, c['id'])]
         wanted = sorted({leaf['name'] for leaf in leaves if leaf['_type'] == 'frame'})
         missing = [n for n in wanted if n not in frames]
         if missing:

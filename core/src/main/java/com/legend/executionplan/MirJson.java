@@ -20,8 +20,6 @@ import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.SqlWith;
 import com.legend.sql.TypeFact;
-import com.legend.sql.ValueKind;
-import com.legend.sql.ValueTyping;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -63,7 +61,7 @@ public final class MirJson {
     enum FactTag { typed, bottom, raises, unknown }
 
     enum BoundTag { unboundedPreceding, preceding, currentRow, following, unboundedFollowing, intervalPreceding,
-        intervalFollowing }
+        intervalFollowing, computedPreceding, computedFollowing }
 
     enum FmtTag { part, text }
 
@@ -71,8 +69,9 @@ public final class MirJson {
 
     enum DdlTag { createTable, dropTable, createSchema, dropSchema }
 
-    enum DmlTag { insertValues, insertFromTable, deleteAll, createTempTableAs, insertSelect, update, deleteWhere, merge,
-        loadCsv }
+    // createTableAs: main's SqlDml.CreateTableAs (2026-11-12, merged into the port 2026-11-23 at 4dfbb5b76)
+    enum DmlTag { insertValues, insertFromTable, deleteAll, createTempTableAs, createTableAs, insertSelect, update,
+        deleteWhere, merge, loadCsv }
 
     // ---------------------------------------------------------------- writing
 
@@ -227,6 +226,10 @@ public final class MirJson {
                 o.put("columns", new ArrayList<Object>(v.columns()));
                 o.put("alias", v.alias());
                 o.put("outputs", outputCols(v.outputs()));
+                SqlSource.SourceUrl named = v.payload();
+                if (named != null) {
+                    o.put("payload", source(named));
+                }
             }
             case SqlSource.Dual d -> o.put("_type", SourceTag.dual.name());
             case SqlSource.SourceUrl u -> {
@@ -234,6 +237,7 @@ public final class MirJson {
                 o.put("url", u.url());
                 o.put("alias", u.alias());
                 o.put("outputs", outputCols(u.outputs()));
+                o.put("form", u.form().name());
             }
             case SqlSource.RawSql r -> {
                 o.put("_type", SourceTag.rawSql.name());
@@ -493,18 +497,7 @@ public final class MirJson {
         o.put("kind", p.kind().name());
         o.put("optional", p.optional());
         o.put("enumMapFn", p.enumMapFn());
-        if (p.byValue() == null) {
-            o.put("byValue", null);
-        } else {
-            Map<String, Object> v = new LinkedHashMap<>();
-            List<Object> kinds = new ArrayList<>();
-            for (ValueKind k : p.byValue().kinds()) {
-                kinds.add(k.name());
-            }
-            v.put("kinds", kinds);
-            v.put("absent", p.byValue().absent().name());
-            o.put("byValue", v);
-        }
+        o.put("declared", p.declared() == null ? null : p.declared().name());
     }
 
     private static void formatLit(Map<String, Object> o, SqlExpr.FormatLit f) {
@@ -581,6 +574,9 @@ public final class MirJson {
             fo.put("kind", w.frame().kind().name());
             fo.put("from", bound(w.frame().from()));
             fo.put("to", bound(w.frame().to()));
+            if (w.frame().checked()) {
+                fo.put("checked", true);   // a renderer's (FrameGuard): never a lowered plan's, kept if met
+            }
             o.put("frame", fo);
         }
     }
@@ -642,6 +638,14 @@ public final class MirJson {
                 o.put("_type", BoundTag.intervalFollowing.name());
                 o.put("n", f.n());
                 o.put("unit", f.unit());
+            }
+            case SqlExpr.WindowCall.Frame.Bound.ComputedPreceding c -> {
+                o.put("_type", BoundTag.computedPreceding.name());
+                o.put("offset", expr(c.offset()));
+            }
+            case SqlExpr.WindowCall.Frame.Bound.ComputedFollowing c -> {
+                o.put("_type", BoundTag.computedFollowing.name());
+                o.put("offset", expr(c.offset()));
             }
         }
         return o;
@@ -840,6 +844,12 @@ public final class MirJson {
                 o.put("columns", ct.columns());
                 o.put("staged", ct.staged());
             }
+            case SqlDml.CreateTableAs ca -> {
+                o.put("_type", DmlTag.createTableAs.name());
+                o.put("schema", ca.schema());
+                o.put("table", ca.table());
+                o.put("query", query(ca.query()));
+            }
             case SqlDml.InsertSelect is -> {
                 target(o, DmlTag.insertSelect, is.schema(), is.table(), is.quoting());
                 o.put("columns", is.columns());
@@ -881,6 +891,16 @@ public final class MirJson {
                 target(o, DmlTag.loadCsv, lc.schema(), lc.table(), lc.quoting());
                 o.put("columns", lc.columns());
                 o.put("quotedColumns", List.copyOf(lc.quotedColumns()));
+                // main's declared types and format (merged 2026-11-23 at 4dfbb5b76): each column's type, the file's
+                // delimiter and quote, its size limit
+                List<Object> types = new ArrayList<>();
+                for (SqlDdl.ColumnType t : lc.types()) {
+                    types.add(columnType(t));
+                }
+                o.put("types", types);
+                o.put("delimiter", String.valueOf(lc.delimiter()));
+                o.put("quote", String.valueOf(lc.quote()));
+                o.put("sizeLimitMegabytes", lc.sizeLimitMegabytes());
             }
         }
         return o;
@@ -1038,12 +1058,15 @@ public final class MirJson {
                 for (Json.Node n : o.getArr("rows").items()) {
                     rows.add(readExprs((Json.Arr) n));
                 }
+                Json.Obj named = o.getObjOr("payload", null);
                 yield new SqlSource.Values(rows, strings(o.getArr("columns")), o.getString("alias"),
-                        readOutputCols(o.getArr("outputs")));
+                        readOutputCols(o.getArr("outputs")),
+                        named == null ? null : (SqlSource.SourceUrl) readSource(named));
             }
             case dual -> new SqlSource.Dual();
             case sourceUrl -> new SqlSource.SourceUrl(o.getString("url"), o.getString("alias"),
-                    readOutputCols(o.getArr("outputs")));
+                    readOutputCols(o.getArr("outputs")), named(SqlSource.SourceUrl.Form.class, o.getString("form"),
+                            "form"));
             case rawSql -> new SqlSource.RawSql(o.getString("sql"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")), o.getString("writtenFor"));
             case gridReport -> new SqlSource.GridReport(readQuery(o.getObj("grid")),
@@ -1095,18 +1118,11 @@ public final class MirJson {
             case group -> new SqlExpr.Group(readExpr(o.getObj("inner")), type);
             case keyCell -> new SqlExpr.KeyCell(o.getInt("cell"), type);
             case planParam -> {
-                Json.Obj v = objOrNull(o, "byValue");
-                ValueTyping byValue = null;
-                if (v != null) {
-                    List<ValueKind> kinds = new ArrayList<>();
-                    for (String k : strings(v.getArr("kinds"))) {
-                        kinds.add(named(ValueKind.class, k, "value kind"));
-                    }
-                    byValue = new ValueTyping(kinds, named(ValueKind.class, v.getString("absent"), "value kind"));
-                }
+                String declared = o.getStringOr("declared", null);
                 yield new SqlExpr.PlanParam(o.getString("name"),
                         named(SqlExpr.PlanParam.Kind.class, o.getString("kind"), "parameter kind"),
-                        o.getBool("optional"), o.getStringOr("enumMapFn", null), type, byValue);
+                        o.getBool("optional"), o.getStringOr("enumMapFn", null), type,
+                        declared == null ? null : named(com.legend.sql.DeclaredKind.class, declared, "declared kind"));
             }
             case formatLit -> {
                 List<DateFmt> parts = new ArrayList<>();
@@ -1187,7 +1203,7 @@ public final class MirJson {
                 Json.Obj f = objOrNull(o, "frame");
                 SqlExpr.WindowCall.Frame frame = f == null ? null : new SqlExpr.WindowCall.Frame(
                         named(SqlExpr.WindowCall.Frame.Kind.class, f.getString("kind"), "frame kind"),
-                        readBound(f.getObj("from")), readBound(f.getObj("to")));
+                        readBound(f.getObj("from")), readBound(f.getObj("to")), f.getBoolOr("checked", false));
                 yield new SqlExpr.WindowCall(readAgg(o.getObj("fn")), readExprs(o.getArr("partitionBy")),
                         readSortKeys(o.getArr("orderBy")), frame, type);
             }
@@ -1227,6 +1243,10 @@ public final class MirJson {
                     o.getString("unit"));
             case intervalFollowing -> new SqlExpr.WindowCall.Frame.Bound.IntervalFollowing(o.getLong("n"),
                     o.getString("unit"));
+            case computedPreceding -> new SqlExpr.WindowCall.Frame.Bound.ComputedPreceding(
+                    readExpr(o.getObj("offset")));
+            case computedFollowing -> new SqlExpr.WindowCall.Frame.Bound.ComputedFollowing(
+                    readExpr(o.getObj("offset")));
         };
     }
 
@@ -1316,6 +1336,8 @@ public final class MirJson {
                     readQuoting(o.getObj("quoting")));
             case createTempTableAs -> new SqlDml.CreateTempTableAs(o.getString("table"), readQuery(o.getObj("query")),
                     strings(o.getArr("columns")), o.getBool("staged"));
+            case createTableAs -> new SqlDml.CreateTableAs(o.getStringOr("schema", null), o.getString("table"),
+                    readQuery(o.getObj("query")));
             case insertSelect -> new SqlDml.InsertSelect(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
                     readQuery(o.getObj("query")));
@@ -1341,9 +1363,24 @@ public final class MirJson {
                     readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
                     strings(o.getArr("keys")), readQuery(o.getObj("query")), o.getString("alias"),
                     o.getString("sourceAlias"));
-            case loadCsv -> new SqlDml.LoadCsv(o.getStringOr("schema", null), o.getString("table"),
-                    readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o));
+            case loadCsv -> {
+                List<SqlDdl.ColumnType> types = new ArrayList<>();
+                for (Json.Node n : o.getArr("types").items()) {
+                    types.add(readColumnType((Json.Obj) n));
+                }
+                yield new SqlDml.LoadCsv(o.getStringOr("schema", null), o.getString("table"),
+                        readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o), types,
+                        oneChar(o.getString("delimiter")), oneChar(o.getString("quote")), o.getInt("sizeLimitMegabytes"));
+            }
         };
+    }
+
+    /** A format character written as a one-character string. */
+    private static char oneChar(String s) {
+        if (s.length() != 1) {
+            throw new IllegalArgumentException("not one character: '" + s + "'");
+        }
+        return s.charAt(0);
     }
 
     private static java.util.Set<String> quotedColumns(Json.Obj o) {

@@ -13,7 +13,7 @@ here, with the reason. This file is data, so a BUILD file that checks its users 
 
 # name -> struct(coordinate, sha256, users): users are packages, or single targets "package:name".
 JARS = {
-    # core's DuckDB, through JDBC: //core:drivers, and //core:duckdb_load compiles its bulk loader against it.
+    # core's DuckDB, through JDBC: //core:drivers, and //core:duckdb_cells compiles its cell types against it.
     # 1.4.4.0 until 2026-10-29: 1.5.0 answered zero rows for the first() lowering's LIMIT shape (duckdb/duckdb#21160,
     # docs/SESSION_HANDOFF_2026_09_02.md). Bumped to 1.5.6.0 on the user's ask (the result boundary program, D60): the
     # LIMIT shapes answer correctly there (probes/duckdb_1_5_6.txt), and ASOF LEFT JOIN keeps its left rows against a
@@ -62,15 +62,22 @@ JARS = {
     # and BigQuery, on real accounts. Test-only until the server opens those databases; each is one self-contained
     # jar (Snowflake's and Databricks' POMs declare no dependency; BigQuery's is its shaded "all" jar). Apache-2.0,
     # each checked against Maven Central's sha1 on 2026-10-11.
+    # 2026-11-13 (the separation stream's item 4): core too, for one manual probe alone,
+    # //core:identifier_escaping_cloud_probe -- the dialects' identifier escaping asked of a live Databricks and
+    # Snowflake, its class beside the escaping tests it extends (core's dialect tests); no other core target names them.
     "databricks_jdbc": struct(
         coordinate = "com.databricks:databricks-jdbc:3.4.3",
         sha256 = "191917c5a45629d33f4734ff599f9a4d4f4bdfc82f159ed7dc9f2b285a1d35d2",
-        users = ["pct"],
+        users = ["core", "pct"],
     ),
     "snowflake_jdbc": struct(
         coordinate = "net.snowflake:snowflake-jdbc:4.4.0",
         sha256 = "eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0",
-        users = ["pct"],
+        # core: the manual //core:ts_island_snowflake_test, ts_replay_snowflake_test and ts_documents_snowflake_test,
+        # the #TS island, the gallery's replay and the documents' examples on a real account
+        # (docs/TS_DECISIONS_2026_11_07.md items 9, 9b and 10, 2026-11-07); and the manual
+        # //core:identifier_escaping_cloud_probe (2026-11-13, the separation stream's item 4: databricks_jdbc's note)
+        users = ["core", "pct"],
     ),
     # group:artifact:version:classifier -- the shaded jar; the plain one declares 109 runtime dependencies
     "bigquery_jdbc": struct(
@@ -84,7 +91,9 @@ JARS = {
     "mariadb_jdbc": struct(
         coordinate = "org.mariadb.jdbc:mariadb-java-client:3.5.10",
         sha256 = "919b8c1c771d9ee3465811462f242c9543ab401e140c64988ddbf1d8abcb18b2",
-        users = ["pct"],
+        # core: //core:data_source_servers_test, a data: source on each embedded server (2026-11-11, the user: JSON on
+        # every database); a test's runtime dependency, never shipped
+        users = ["core", "pct"],
     ),
     # Trino's JDBC driver (2026-10-12, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §18): the PCT Trino lanes' sessions on the
     # embedded server (@embedded_trino). Test-only; one shaded jar with no dependencies. Apache-2.0. Checked against
@@ -92,7 +101,9 @@ JARS = {
     "trino_jdbc": struct(
         coordinate = "io.trino:trino-jdbc:483",
         sha256 = "518062369fdfa937b35f11aa45276daa31cccaaad3c8c05eb51e674e23a419e3",
-        users = ["pct"],
+        # core: //core:data_source_servers_test, a data: source on each embedded server (2026-11-11, the user: JSON on
+        # every database); a test's runtime dependency, never shipped
+        users = ["core", "pct"],
     ),
     # ClickHouse's JDBC driver (2026-10-12, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §19): the PCT ClickHouse lanes'
     # sessions on the embedded server (@embedded_clickhouse), over its HTTP port. Test-only;
@@ -101,7 +112,11 @@ JARS = {
     "clickhouse_jdbc": struct(
         coordinate = "com.clickhouse:clickhouse-jdbc:0.10.0:all-dependencies",
         sha256 = "ba4325c59a8ff5ec6cb7cf85b206e4317e6be5d056512aadc7a6e6a4abbd3e81",
-        users = ["pct"],
+        # core: //core:ts_replay_clickhouse_test and ts_documents_clickhouse_test, the gallery's #TS and the documents'
+        # examples on the embedded ClickHouse (ClickHouse a v1 database, the user 2026-11-07: "All four";
+        # docs/TS_DECISIONS_2026_11_07.md items 9 and 9b); and //core:data_source_servers_test, a data: source on each
+        # embedded server (2026-11-11, the user: JSON on every database); a test's runtime dependency, never shipped
+        users = ["core", "pct"],
     ),
     "sqlite_jdbc": struct(
         coordinate = "org.xerial:sqlite-jdbc:3.47.1.0",

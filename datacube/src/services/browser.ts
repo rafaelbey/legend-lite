@@ -6,10 +6,10 @@
 // already used, built here once rather than at each use; the tab's entry hands in what only it knows (its plane, its
 // planner, its DuckDB, its configuration).
 
-import type { AsyncDuckDB } from '../../../engine-client/src/duckdb-wasm.ts';
-import type { DuckDbEngine } from '../../../engine-client/src/duckdb.ts';
-import type { ProjectDatabases, ProjectDataSource } from '../../../engine-client/src/project-data.ts';
-import type { WarehouseBinding } from '../../../engine-client/src/warehouse.ts';
+import type { TsItemAnswer } from '../lite-planner.ts';
+import type { openDuckDbInTab } from '../../../engine-client/src/doors/tab-duckdb.ts';
+import type { ProjectDoor } from '../../../engine-client/src/doors/project-data.ts';
+import type { ProjectDataSource } from '../../../engine-client/src/planner-sources.ts';
 import type { QueriesModule, QueryReader } from '../../../query-store/src/index.ts';
 import type { Planner } from '../cube.ts';
 import {
@@ -20,7 +20,7 @@ import type { TableModels } from '../infer.ts';
 import { writesModels, type ModelWriter } from '../model-writer.ts';
 import type { ModelOptions } from '../planner.ts';
 import { PlanThenRun } from '../runner.ts';
-import { forgetUpload, ingestFile, mountRemoteView } from '../upload.ts';
+import { forgetUpload, ingestFile, mountRemoteView, type DuckDbFiles } from '../upload.ts';
 import { browserBasics, tabTitle } from './browser-basics.ts';
 import type {
   ConfiguredProject,
@@ -35,6 +35,10 @@ import type {
 } from '../app/services.ts';
 import { lazily } from '../lazily.ts';
 
+/** The tab's DuckDB engine, as its door opens it (engine-client's doors/tab-duckdb.ts: the C5-T last round's T1, an app
+ *  reaches the run side through its doors alone). */
+type DuckDbEngine = Awaited<ReturnType<typeof openDuckDbInTab>>['engine'];
+
 // the saved queries' code, fetched the first time it is needed -- the Saved queries section, a query link -- as charts
 // are: a grid-only page never downloads it (test/bundle-budget.test.ts)
 const queryStores = () => lazily(() => import('../../../query-store/src/index.ts'));
@@ -46,6 +50,8 @@ export interface TabPlanner {
   readonly tables: TableModels;
   /** legend-lite's planner for a project's own database (C5, engine-client's project-data.ts). */
   readonly projects: ProjectDataSource;
+  /** A timeseries series' #TS text, read by legend-lite's module (A3 step 3): the same module as `tables`. */
+  tsItem(text: string): Promise<TsItemAnswer>;
   readonly models: {
     another(model: string, runtime: string, how?: ModelOptions): Planner;
     elements(text: string): Promise<unknown[]>;
@@ -67,13 +73,13 @@ export interface BrowserServicesOptions {
   readonly plane: PlaneService;
   readonly planner: TabPlanner;
   /** This tab's DuckDB: its connection's engine, the database files are registered on, and its other connections. */
-  readonly duckdb: { readonly engine: DuckDbEngine; readonly db: AsyncDuckDB; connect(): Promise<DuckDbEngine> };
+  readonly duckdb: { readonly engine: DuckDbEngine; readonly db: DuckDbFiles; connect(): Promise<DuckDbEngine> };
   readonly config: TabConfig;
   /** Where the page is, for the links it makes (Studio on a project). */
   readonly location: { readonly href: string };
 }
 
-/** The tab's services, built once as the page starts, over the tab's DuckDB as engine-client's `startDuckDbInTab`
+/** The tab's services, built once as the page starts, over the tab's DuckDB as engine-client's `openDuckDbInTab`
  *  started it (its session set up, its extensions the site's). */
 export async function browserServices(o: BrowserServicesOptions): Promise<Services> {
   const { config } = o;
@@ -87,13 +93,17 @@ export async function browserServices(o: BrowserServicesOptions): Promise<Servic
       stores = undefined;
       throw e;
     }));
-  let projectKeeper: Promise<ProjectDatabases> | undefined;
+  let projectKeeper: Promise<ProjectDoor> | undefined;
   return {
     engine: {
       plane: o.plane,
       label: o.planner.label,
       // the page's own planner reads a saved query and its project's model
-      reading: { parse: (text) => o.planner.planner.parse(text), elements: (text) => o.planner.models.elements(text) },
+      reading: {
+        parse: (text) => o.planner.planner.parse(text), elements: (text) => o.planner.models.elements(text),
+        // a series' #TS text: legend-lite's module, beside whichever planner the page chose (the one reader, A3)
+        tsItem: (text) => o.planner.tsItem(text),
+      },
       // planned here and run here: a planner over the source's own model, on this tab's DuckDB
       rows: (model, runtime, how) => ({ planner: o.planner.models.another(model, runtime, how), engine: o.duckdb.engine }),
       database: tabDatabase(o.duckdb, o.planner.tables),
@@ -106,10 +116,10 @@ export async function browserServices(o: BrowserServicesOptions): Promise<Servic
         tables: o.planner.tables,
         // a project's own rows, in a database of their own inside this tab's DuckDB (C5): the keeper fetched with the
         // first saved query a page opens by name, never with the grid's start
-        projects: () => (projectKeeper ??= lazily(() => import('../../../engine-client/src/project-data.ts')).then(({ ProjectDatabases: Keeper }) =>
+        projects: () => (projectKeeper ??= lazily(() => import('../../../engine-client/src/doors/project-data.ts')).then(({ ProjectDoor: Keeper }) =>
           new Keeper({
             databaseType: o.duckdb.engine.databaseType,
-            run: (sql) => o.duckdb.engine.run(sql, 0),
+            engine: o.duckdb.engine,
             connect: () => o.duckdb.connect(),
           }, o.planner.projects))),
         engine: o.duckdb.engine,
@@ -134,7 +144,7 @@ function tabModelWriting(writer: ModelWriter, engine: DuckDbEngine): ModelWritin
 }
 
 /** DuckDB in this tab: every grid's rows, and where a file, a remote file or a Snap goes. */
-function tabDatabase(duck: { readonly engine: DuckDbEngine; readonly db: AsyncDuckDB }, tables: TableModels): DatabaseService {
+function tabDatabase(duck: { readonly engine: DuckDbEngine; readonly db: DuckDbFiles }, tables: TableModels): DatabaseService {
   const { engine, db } = duck;
   return {
     ingestFile: (file, options) => ingestFile(engine, db, file, tables, options),
@@ -229,18 +239,16 @@ function depotHome(sdlc: string, vendor: string, location: { readonly href: stri
 const REMEMBERED = 'datacube.warehouse.url';
 
 function warehouseService(config: TabConfig, location: { readonly href: string }): WarehouseService {
-  // THE WAREHOUSE'S DRIVER AND ITS API: the driver (engine-client's warehouse.ts) and the one binding
-  // (vendor/warehouse/, docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C3), both fetched at the first sign-in (a load that
-  // failed is tried again at the next): a page that never signs in to a warehouse loads neither. A table is opened only
-  // once signed in, so its live engine finds them loaded
-  type Driver = typeof import('../../../engine-client/src/warehouse.ts');
-  let ready: { readonly driver: Driver; readonly binding: WarehouseBinding } | undefined;
-  let loading: Promise<{ readonly driver: Driver; readonly binding: WarehouseBinding }> | undefined;
-  const loaded = (): Promise<{ readonly driver: Driver; readonly binding: WarehouseBinding }> => (loading ??=
-    lazily(() => import('../../../engine-client/src/warehouse.ts'))
-      .then(async (driver) => (ready = {
-        driver, binding: await driver.loadWarehouseBinding(new URL(`${config.vendor}warehouse/`, location.href).href),
-      }))
+  // THE WAREHOUSE'S DRIVER AND ITS API: the driver (engine-client's warehouse.ts, through its door, doors/warehouse.ts:
+  // the C5-T last round's T1) and the one binding (vendor/warehouse/, docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C3), both
+  // fetched at the first sign-in (a load that failed is tried again at the next): a page that never signs in to a
+  // warehouse loads neither. A table is opened only once signed in, so its live engine finds them loaded
+  type Warehouse = Awaited<ReturnType<typeof import('../../../engine-client/src/doors/warehouse.ts')['warehouseAt']>>;
+  let ready: Warehouse | undefined;
+  let loading: Promise<Warehouse> | undefined;
+  const loaded = (): Promise<Warehouse> => (loading ??=
+    lazily(() => import('../../../engine-client/src/doors/warehouse.ts'))
+      .then(async (door) => (ready = await door.warehouseAt(new URL(`${config.vendor}warehouse/`, location.href).href)))
       .catch((e: unknown) => {
         loading = undefined;
         throw e;
@@ -261,19 +269,14 @@ function warehouseService(config: TabConfig, location: { readonly href: string }
         // storage refused: not remembered, nothing else changes
       }
     },
-    connect: async (url, user, password) => {
-      const { driver, binding } = await loaded();
-      return driver.connect(binding, url, user, password);
-    },
+    connect: async (url, user, password) => (await loaded()).connect(url, user, password),
     signInWithKey: async (key) => {
       if (!config.warehouse) throw new Error('this page was not served by a warehouse: its config.json names none');
-      const { driver, binding } = await loaded();
-      const session = await driver.signInWithKey(binding, config.warehouse, key);
-      return { session, objects: await driver.listObjects(binding, session) };
+      return (await loaded()).signInWithKey(config.warehouse, key);
     },
     live: (session, catalog, databaseType) => {
       if (ready === undefined) throw new Error('the warehouse is read once signed in: sign in first');
-      return new ready.driver.WarehouseEngine(ready.binding, session, catalog, databaseType);
+      return ready.live(session, catalog, databaseType);
     },
   };
 }

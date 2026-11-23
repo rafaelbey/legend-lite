@@ -90,6 +90,14 @@ class OwnCorpusConformanceTest {
             // connection type the engine's DatabaseType enum lacks
             return "LITE-DESIGN-sqlite-backend";
         }
+        if (msg.contains("Unsupported column data type 'TIMESTAMP_NS'")) {
+            // the TIMESTAMP_NS column type (2026-11-13, REVIEWED, the final
+            // audit's item 2; docs/SEMANTICS_REGISTER.md S64): a lite
+            // ###Relational grammar extension the engine's column types
+            // lack -- a nanosecond key's test needs one
+            // (TestDataRoutesTest.aNanosecondKeyFindsItsOwnRow)
+            return "LITE-DESIGN-timestamp-ns";
+        }
         // mappings-as-functions (the standing design exception): a
         // CLEAN-SHEET mapping body parses to MappingDefinition (function
         // form) — the engine's grammar has no arm for it. Also covers the
@@ -264,10 +272,15 @@ class OwnCorpusConformanceTest {
                 // 9 -> 10 (2026-10-27, REVIEWED, S112's return check, the A4 review's 3): test::notATable<T>, a
                 // function declared to answer a table whose body answers a number, refused by name
                 // (UserFunctionIntegrationTest.aBodyOfNoTableIsRefused)
+                // 10 -> 12 (2026-11-03, REVIEWED, docs/SEMANTICS_REGISTER.md S146, the user's 2a: overloads by a relation's
+                // column type, lite's dialect, ruled): RelationGeneric's aColumnsTypePicksTheOverload (test::pick<K> beside
+                // test::pick of key:All) and SignatureMangleTest's fixture of the same two
                 // 10 -> 11 (2026-11-16, REVIEWED, ruling 29's policy 2, the typer slice's stage 1a item 5):
                 // ExtensionGrammarRefusalsTest's t::sf<T>, a generic function whose expanded body sorts static keys of
                 // two kinds, StaticFold's ClassCastException refused by name (a MARKED extension-test host)
-                Map.entry("PURE-DIALECT-generics", 11),
+                // 12 and 11 -> 13 (2026-11-23, the merge of main at 4dfbb5b76 into the Rust port, measured by the test on
+                // the merged tree: main's two rows above and the port's one, each host's)
+                Map.entry("PURE-DIALECT-generics", 13),
                 Map.entry("DIALECT-milestoning-range", 1),
                 Map.entry("ENGINE-TEST-SCOPED-section", 1),
                 Map.entry("LITE-DESIGN-inline-association", 2),
@@ -285,9 +298,12 @@ class OwnCorpusConformanceTest {
                 // PURE-DIALECT-diagram 1 -> row deleted (2026-11-06, the Rust port's phase 2 step 6b): its one row,
                 // lexer/LexerTest#40 (a Diagram with legend-pure's geometry attributes, the lexer's raw-skip fixture),
                 // left with its host, retired with the Java lexer (docs/OWN_CORPUS_DECISIONS.md §10)
+                // 0 -> 1 (2026-11-13, REVIEWED, the final audit's item 2; S64): the TIMESTAMP_NS column of
+                // TestDataRoutesTest.aNanosecondKeyFindsItsOwnRow, lite's grammar extension
+                Map.entry("LITE-DESIGN-timestamp-ns", 1),
                 // 16 -> 17 (2026-10-26, REVIEWED, docs/SEMANTICS_REGISTER.md S112): UserFunctionIntegrationTest
                 // $RelationGeneric's columns-by-name library (test::mean<T,X,Z,V,O>, ColSpec<X⊆T>: DataCube's
-                // datacube::ts form), a function generic over relations
+                // timeseries form), a function generic over relations
                 // 17 -> 18 (2026-10-27, REVIEWED, docs/SEMANTICS_REGISTER.md S113): RelationGeneric's
                 // dropsItsWorkingColumns (test::fromMean<T,X,V,O>, ColSpec<X⊆T>), a generic function that drops the
                 // working column it made with without
@@ -306,7 +322,9 @@ class OwnCorpusConformanceTest {
                 // 23 -> 24 (2026-10-28, REVIEWED, the user's "enums that have mappings like in the database its 'A'"):
                 // RelationGeneric's anEnumerationMappedToTheDatabasesCodes (test::ofFamily<T,F>, ColSpec<F⊆T>), an
                 // enumeration's value a generic body compares a mapped column to, read as the database's code
-                Map.entry("PURE-DIALECT-signatures", 24),
+                // 24 -> 25 (2026-11-03, REVIEWED, S146, the user's 2a): RelationGeneric's
+                // aColumnSpecificationsColumnTypePicksTheOverload (ColSpec<(?:All)⊆T> beside ColSpec<L⊆T>)
+                Map.entry("PURE-DIALECT-signatures", 25),
                 Map.entry("PURE-DIALECT-xstore-tolerance", 1),
                 Map.entry("TEST-MACHINERY-fixture", 1)));
         // F3.7: EXACT accounting, both directions (the FixtureCorpusParity

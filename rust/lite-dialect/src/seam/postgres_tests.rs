@@ -32,7 +32,7 @@ fn facts_are_postgres() {
         r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647}"#
+            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
     );
     // an engine-text dialect's configuration is no Postgres's
     assert_eq!(

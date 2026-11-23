@@ -10,8 +10,13 @@ js_library(
     name = "legend_art",
     srcs = glob(["src/**/*.ts"]) + ["package.json"],
     visibility = [
+        # (2026-11-15, C5-T: //datacube:__pkg__ went with the interim run wall, datacube/test/run-wall.test.ts, which
+        # read Studio's and Query's imports, these icons included; the layers' rule replaced it, //tools/deps)
         "//query:__pkg__",
         "//studio:__pkg__",
+        # the apps' census follows a re-export through every package an app imports (2026-11-15, the C5-T final audit's
+        # item 6: //tools/deps:app_runs_test)
+        "//tools/deps:__pkg__",
     ],
 )
 

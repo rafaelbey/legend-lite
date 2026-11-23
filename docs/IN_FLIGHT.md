@@ -85,3 +85,6 @@ session is not running one (a browser test, `//studio:verify_test`, times out un
 > under the rules. Full text: `git show de2745351:docs/IN_FLIGHT.md`. `main`'s announcements and landings of
 > 2026-11-01 to 2026-11-10 (the planner-driver seam program's S2 to S5, the test-is-the-product plan's M0 to M10,
 > the walker deletion, the plan-as-data slices), written after the cut: `git show c4a39e06d:docs/IN_FLIGHT.md`.
+> `main`'s announcements and landings of 2026-11-10 to 2026-11-15 (the total wall, the timeseries platform's #81 and
+> its adversarial fixture, C4 and C5), as merged into the port at `4dfbb5b76` (2026-11-23, the owner's ruling 46,
+> stage A): `git show 4dfbb5b76:docs/IN_FLIGHT.md`.

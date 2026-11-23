@@ -1474,6 +1474,21 @@ impl DuckDb {
 }
 
 impl crate::dialect::SqlDialect for DuckDb {
+    /// 6 digits of a second (main's DuckDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn timestamp_column_digits(&self) -> i32 {
+        6
+    }
+
+    /// None: its errors carry a raise's text (main's DuckDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
+        None
+    }
+
+    /// None the database must have that a session statement cannot set (main's DuckDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
+        None
+    }
+
     fn dialect_name(&self) -> &'static str {
         AnsiSqlRenderer::simple_name(self)
     }

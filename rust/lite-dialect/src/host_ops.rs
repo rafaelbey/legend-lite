@@ -212,6 +212,20 @@ pub trait HostOperations {
     fn close_database(&self, name: &str) -> Result<Vec<String>, Refusal>;
     /// A named operation's statements, in order (none when it has nothing to do), or a refusal naming it.
     fn statements(&self, operation: &HostOperation) -> Result<Vec<String>, Refusal>;
+    /// The statements that open, commit and roll back a transaction as a host sends them (Java's `transaction()`,
+    /// main's re-audit S8 of 2026-11-12, merged 2026-11-23 at `4dfbb5b76`): none where no host runs a plan on the
+    /// database (main's `HostOperations.Refused` answers null). Default: none.
+    fn transaction(&self) -> Result<Option<TransactionStatements>, Refusal> {
+        Ok(None)
+    }
+}
+
+/// A transaction's statements, each step's in order (Java's `HostOperations.TransactionStatements`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransactionStatements {
+    pub begin: Vec<String>,
+    pub commit: Vec<String>,
+    pub rollback: Vec<String>,
 }
 
 /// `operation` refused on `database`: not written for it (Java's `HostOperations.refusal`).
@@ -317,6 +331,16 @@ const CREDENTIALS: [&str; 7] = [
 ];
 
 impl HostOperations for DuckDbHostOperations {
+    /// The three steps' statements (main's `DuckDbHostOperations.transaction`, merged 2026-11-23).
+    fn transaction(&self) -> Result<Option<TransactionStatements>, Refusal> {
+        let step = |step| self.statements(&HostOperation::Transaction { step });
+        Ok(Some(TransactionStatements {
+            begin: step(Step::Begin)?,
+            commit: step(Step::Commit)?,
+            rollback: step(Step::Rollback)?,
+        }))
+    }
+
     fn open_database(&self, name: &str) -> Result<Vec<String>, Refusal> {
         Ok(vec![format!("ATTACH '{IN_MEMORY}' AS {}", quoted(name))])
     }

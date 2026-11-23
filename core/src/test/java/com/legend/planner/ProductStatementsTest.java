@@ -25,9 +25,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The product's statement road (the test-is-the-product plan's M2, B11): a query's and a program's statements planned
  * by the test road's front half. A String or a Boolean literal answer is the plan's own value, a CONSTANT node that
- * sends nothing (D26, step 6); a raw grid's rows or column names are a KEYED result whose keys are the grid's
- * reported columns, as the test road plans them (D29, step 7; until then the product refused them, "per-key regions
- * are a keyed result's body").
+ * sends nothing (D26, step 6). A raw grid ({@code executeInDb}'s read) is the TEST road's alone since 2026-11-13 (the
+ * user's ruling (a) on the orchestrator's item 5): its keyed result is pinned on the test door (TestDoorTest), its
+ * refusal on the product's doors (QueryDoorTest).
  */
 class ProductStatementsTest {
 
@@ -59,8 +59,8 @@ class ProductStatementsTest {
     private static List<List<Object>> rows(ExecutionPlan plan) throws Exception {
         try (Connection c = TestBackends.platform().open()) {
             return PlanRunner.rows(plan, Map.of(), plan.sendsTheAnswer()
-                    ? PlanSessions.setUp(TestSessions.over(c), plan.answerSql().target())
-                    : PlanSessions.of(TestSessions.over(c))).rows();
+                    ? PlanSessions.acquired(TestSessions.over(c), plan.answerSql().target())
+                    : PlanSessions.of(TestSessions.over(c)), java.util.UUID.randomUUID()).rows();
         }
     }
 
@@ -88,38 +88,6 @@ class ProductStatementsTest {
         assertInstanceOf(ExecutionPlan.Update.class, seq.steps().get(0));
         ExecutionPlan.Constant last = assertInstanceOf(ExecutionPlan.Constant.class, seq.steps().get(1));
         assertEquals(List.of(List.of("done")), last.cells());
-    }
-
-    @Test
-    void aRawGridsRowsAreAKeyedResult() throws Exception {
-        ExecutionPlan values = plan("{|" + CONN
-                + "meta::relational::metamodel::execute::executeInDb('select 7 as A', $c).rows->map(r|$r.values);}");
-        assertInstanceOf(ExecutionPlan.Keyed.class, values.root());
-        // a value read off the grid answers as a value, not a relation (M2's audit: a writer chooses its layout by the
-        // answer's shape, and the server refuses a value's answer by name)
-        assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, values.answerShape());
-        // the test road's own answer to the same statement (its rows plan, JudgePlans.rowsPlan, keyed the same way)
-        try (Connection c = TestBackends.platform().open()) {
-            assertEquals(com.legend.testing.Program.last(StorelessRuntime.with("", Databases.PLATFORM), "{|" + CONN
-                    + "meta::relational::metamodel::execute::executeInDb('select 7 as A', $c).rows->map(r|$r.values);}",
-                    StorelessRuntime.RUNTIME, c).rows(), rows(values));
-        }
-        // the column names too: the grid's reported columns are the keys
-        ExecutionPlan names = plan("{|" + CONN
-                + "meta::relational::metamodel::execute::executeInDb('select 7 as A, 8 as B', $c).columnNames;}");
-        assertInstanceOf(ExecutionPlan.Keyed.class, names.root());
-        assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, names.answerShape());
-        try (Connection c = TestBackends.platform().open()) {
-            assertEquals(com.legend.testing.Program.last(StorelessRuntime.with("", Databases.PLATFORM), "{|" + CONN
-                    + "meta::relational::metamodel::execute::executeInDb('select 7 as A, 8 as B', $c).columnNames;}",
-                    StorelessRuntime.RUNTIME, c).rows(), rows(names));
-        }
-        assertEquals(List.of(List.of("A"), List.of("B")), rows(names));
-        // the grid itself is a relation of the columns its result reports, as before
-        ExecutionPlan grid = plan("{|" + CONN
-                + "meta::relational::metamodel::execute::executeInDb('select 7 as A', $c, 0, 1000);}");
-        ExecutionPlan.TdsResult result = assertInstanceOf(ExecutionPlan.TdsResult.class, grid.root());
-        assertEquals(List.of(), result.columns());
     }
 
     @Test
@@ -159,10 +127,121 @@ class ProductStatementsTest {
         assertTrue(c.cells().get(0).get(0).startsWith("select "), c.cells().toString());
     }
 
+    /** The test-data seed's one entry (the user's ruling of 2026-11-13, option (b): it replaces TypedQuery.lower for the
+     *  generator's two callers) refuses a query reaching a statement's own SQL text by name, inside itself, as every
+     *  product door refuses it; the same query without that read is lowered. */
+    @Test
+    void theTestDataSeedsEntryRefusesRawSqlInsideItself() {
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(WRITES);
+        com.legend.TypedQuery raw = Compiler.query(ctx, "{|" + CONN + "let n = meta::relational::metamodel::execute"
+                + "::executeInDb('select 7 as A', $c).columnNames;\n#>{s::DB.T}#->select(~[ID]);}");
+        com.legend.error.NotImplementedException refused = assertThrows(
+                com.legend.error.NotImplementedException.class, () -> ProductStatements.lowerTestDataSeed(raw, "s::RT"));
+        assertTrue(refused.getMessage().startsWith("an executeInDb's SQL in a query"), refused.getMessage());
+        com.legend.sql.SqlQuery lowered = ProductStatements.lowerTestDataSeed(Compiler.query(ctx,
+                "|#>{s::DB.T}#->select(~[ID])"), "s::RT");
+        assertInstanceOf(com.legend.sql.SqlSelect.class, lowered);
+    }
+
+    /** The lowering's own steps are the planner's (the C4 audit's M5, 2026-11-13; the follow-up audit's G1,
+     *  2026-11-14): ProductStatements' {@code planned}, {@code lower}, both {@code lowerer}s and {@code storeWrite},
+     *  BodyPlanner's {@code lowerAndPrepare}s, {@code lowererFor}, {@code prepare} and {@code bare}, PlanMaker's
+     *  {@code copyInto} and EnginePlans' {@code engineSql}s, {@code engineTestSql} and {@code planModel}, package-private;
+     *  the public lowering statics that remain, and the Lowerer's constructors, pinned to the planners by
+     *  ArchitectureTest.PLANNER_ENTRIES_ONLY (default-deny: a listed entry point alone). A class past the
+     *  planner reaches a lowering by these public routes alone, each refusing an executeInDb's read by name first or
+     *  pinned to its callers: the query doors (TypedQuery's plans, Execution's runs, QueryDoor first);
+     *  {@code ProductStatements.prepare}, whose callers ArchitectureTest pins to the planner and the test planner; the
+     *  seed's one entry ({@code lowerTestDataSeed}); and {@code Compiler.lowerResolved}, which refuses inside itself
+     *  ({@link #theRootsLowerResolvedRefusesRawSqlInsideItself}). The tests' helper {@link Lowered} refuses raw SQL
+     *  first, as the product's doors and the seed's entry do. */
+    @Test
+    void theLoweringsStepsArePackagePrivateAndTheTestsHelperRefusesRawSql() {
+        java.util.Set<String> open = new java.util.TreeSet<>();
+        for (java.lang.reflect.Method m : ProductStatements.class.getDeclaredMethods()) {
+            if (java.util.Set.of("planned", "lower", "lowerer", "configured", "storeWrite").contains(m.getName())
+                    && java.lang.reflect.Modifier.isPublic(m.getModifiers())) {
+                open.add("ProductStatements." + m.getName());
+            }
+        }
+        // the follow-up audit's G1, its second part (2026-11-14): the snapshot's copy, the engine text's lowerings and the
+        // body planner's bare lowering, whose callers are the planner's own
+        Map<Class<?>, java.util.Set<String>> narrowed = Map.of(
+                BodyPlanner.class, java.util.Set.of("lowerAndPrepare", "lowererFor", "prepare", "bare"),
+                PlanMaker.class, java.util.Set.of("copyInto"),
+                // the final audit of 9af16fbe58's J1 (2026-11-14): their callers the planner's own
+                SidePlanner.class, java.util.Set.of("prepare"),
+                PlanAllocations.class, java.util.Set.of("node"),
+                EnginePlans.class, java.util.Set.of("engineSql", "engineTestSql", "planModel"));
+        narrowed.forEach((owner, names) -> {
+            for (java.lang.reflect.Method m : owner.getDeclaredMethods()) {
+                if (names.contains(m.getName()) && java.lang.reflect.Modifier.isPublic(m.getModifiers())) {
+                    open.add(owner.getSimpleName() + "." + m.getName());
+                }
+            }
+        });
+        assertEquals(java.util.Set.of(), open, "the lowering's steps reachable past the planner");
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(WRITES);
+        com.legend.TypedQuery raw = Compiler.query(ctx, "{|" + CONN + "let n = meta::relational::metamodel::execute"
+                + "::executeInDb('select 7 as A', $c).columnNames;\n#>{s::DB.T}#->select(~[ID]);}");
+        com.legend.error.NotImplementedException refused = assertThrows(
+                com.legend.error.NotImplementedException.class, () -> Lowered.lower(raw, "s::RT", false));
+        assertTrue(refused.getMessage().startsWith("an executeInDb's SQL in a query"), refused.getMessage());
+        // the zoned helper too (the final audit of 9af16fbe58's J6: it handed out a bare Lowerer), and it hands out
+        // no Lowerer at all
+        assertTrue(QueryDoor.isRawSqlRefusal(assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Lowered.lowerInZone(raw, "EST", List.of()))));
+        for (java.lang.reflect.Method m : Lowered.class.getDeclaredMethods()) {
+            assertTrue(m.getReturnType() != com.legend.lowering.Lowerer.class, m.toString());
+        }
+    }
+
+    /** The root's {@code Compiler.lowerResolved} types, resolves and lowers on its own; it refuses an executeInDb's
+     *  read by name inside itself, as the seed's entry does (the follow-up audit's G1, 2026-11-14: until then it lowered
+     *  one, reproduced from a class past the planner); the same query without the read is lowered. */
+    @Test
+    void theRootsLowerResolvedRefusesRawSqlInsideItself() {
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(WRITES);
+        com.legend.protocol.spec.ValueSpecification raw = Compiler.parseQuery("{|" + CONN
+                + "let n = meta::relational::metamodel::execute::executeInDb('select 7 as A', $c).columnNames;\n"
+                + "#>{s::DB.T}#->select(~[ID]);}");
+        com.legend.protocol.spec.ValueSpecification resolved = Compiler.resolveQuery(
+                ((com.legend.protocol.spec.LambdaFunction) raw).body(), com.legend.model.ImportScope.empty(), ctx);
+        com.legend.error.NotImplementedException refused = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Compiler.lowerResolved(resolved, ctx, "s::RT", false));
+        assertTrue(refused.getMessage().startsWith("an executeInDb's SQL in a query"), refused.getMessage());
+        com.legend.protocol.spec.ValueSpecification plain = Compiler.resolveQuery(((com.legend.protocol.spec.LambdaFunction)
+                Compiler.parseQuery("|#>{s::DB.T}#->select(~[ID])")).body(), com.legend.model.ImportScope.empty(), ctx);
+        assertInstanceOf(com.legend.sql.SqlSelect.class, Compiler.lowerResolved(plain, ctx, "s::RT", false));
+    }
+
+    /** The plan handles' scans answer "no rows" for a lowering's failure, but never for the raw-SQL refusal, which
+     *  propagates by name (the final audit of 9af16fbe58's J7, 2026-11-14: the catch swallowed lowerResolved's). */
+    @Test
+    void theLineageScansLetTheRawSqlRefusalThrough() {
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(WRITES);
+        com.legend.protocol.spec.ValueSpecification resolved = Compiler.resolveQuery(((com.legend.protocol.spec
+                .LambdaFunction) Compiler.parseQuery("{|" + CONN + "let n = meta::relational::metamodel::execute"
+                + "::executeInDb('select 7 as A', $c).columnNames;\n#>{s::DB.T}#->select(~[ID]);}")).body(),
+                com.legend.model.ImportScope.empty(), ctx);
+        com.legend.error.NotImplementedException refusal = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Compiler.lowerResolved(resolved, ctx, "s::RT", false));
+        assertTrue(QueryDoor.isRawSqlRefusal(refusal));
+        assertInstanceOf(com.legend.error.RawSqlRefusal.class, refusal);
+        assertEquals(false, PlanAllocations.noLineageRows(refusal));
+        assertEquals(true, PlanAllocations.noLineageRows(new com.legend.error.NotImplementedException("a wall")));
+        assertEquals(true, PlanAllocations.noLineageRows(new IllegalStateException("a wall")));
+        // the same words from another refusal are not it, of either class: the refusal's own class alone (the C4 final
+        // fix round's nit, 2026-11-14: until then the words were matched)
+        assertEquals(true, PlanAllocations.noLineageRows(new IllegalStateException(refusal.getMessage())));
+        assertEquals(true, PlanAllocations.noLineageRows(new com.legend.error.NotImplementedException(
+                refusal.getMessage())));
+    }
+
     @Test
     void aDdlTextIsThePlansConstantAndHasNoSqlText() {
         // D17: a DDL text generator's text is the model's, answered with nothing sent; the query's SQL text (the
-        // lowering, TypedQuery.lower) has none, refused by name
+        // lowering, the planner's road: Lowered.lower in tests) has none, refused by name
         String query = "|meta::relational::functions::toDDL::createTableStatement(test::DB, 'T')";
         com.legend.TypedQuery typed = Compiler.query(Compiler.compileModel(StorelessRuntime.with(LEGACY,
                 Databases.PLATFORM)), query);
@@ -171,7 +250,7 @@ class ProductStatementsTest {
         assertTrue(c.cells().get(0).get(0).toUpperCase(java.util.Locale.ROOT).startsWith("CREATE TABLE"),
                 c.cells().toString());
         com.legend.error.NotImplementedException none = assertThrows(com.legend.error.NotImplementedException.class,
-                () -> typed.lower(StorelessRuntime.RUNTIME, false));
+                () -> Lowered.lower(typed, StorelessRuntime.RUNTIME, false));
         assertTrue(none.getMessage().contains("DDL text"), none.getMessage());
     }
 
@@ -202,7 +281,7 @@ class ProductStatementsTest {
                     public void end() throws java.io.IOException {
                         collector.end();
                     }
-                });
+                }, java.util.UUID.randomUUID());
         assertEquals(List.of(List.of("alone")), collector.collected().rows());
     }
 

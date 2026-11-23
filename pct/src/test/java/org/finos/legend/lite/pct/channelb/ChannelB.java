@@ -264,12 +264,12 @@ public final class ChannelB {
                     com.legend.testbackend.StorelessRuntime.RUNTIME, com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), null, null,
                     com.legend.ExecuteOptions.NONE.withFeatures(java.util.Set.of(
                             com.legend.platform.Feature.CORRECT_SQL_SUBSTRING_INDEXING))
+                            // the tests' planning options: as-of joins the same row on every database (PlanOption)
+                            .withOptions(java.util.Set.of(com.legend.platform.PlanOption.DETERMINISTIC_AS_OF))
                             // the walker-deletion program's measurement (2026-11-02): -Dpct.channelb.judge runs the
                             // bodies under one judge, to read which shapes the program road plans for it
                             .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.valueOf(
                                     System.getProperty("pct.channelb.judge", "BOTH")))
-                            // a server lane's system connection, as channel A's (PctBackend)
-                            .withSystemConnections(org.finos.legend.lite.pct.extension.PctBackend.systemConnections())
                             // backwards-compatibility mode: the judges' leniencies that meet legend-engine's goldens
                             // (the user, 2026-11-04: lite's own runs exact, PCT and the corpus in compat mode)
                             .withEngineCompat(true));

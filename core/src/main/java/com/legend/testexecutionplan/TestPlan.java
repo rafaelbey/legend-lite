@@ -36,10 +36,12 @@ import java.util.Objects;
  */
 public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> steps, Judge judge,
         Map<Integer, List<Extension>> extensionsByStep, Map<Integer, List<Extension>> extensionsByVerdict,
-        boolean answersLastVerdict, ExecutionPlan.Target session) {
+        boolean answersLastVerdict, ExecutionPlan.Target session, BodyFacts facts) {
 
     public TestPlan {
         Objects.requireNonNull(session, "session");
+        // the body's facts (C5-J item 2, 2026-11-15): what a runner reads of the body, data the plan carries
+        Objects.requireNonNull(facts, "facts");
         parameters = List.copyOf(parameters);
         steps = List.copyOf(steps);
         Objects.requireNonNull(judge, "judge");
@@ -55,7 +57,7 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
 
     /** The same plan carrying {@code byVerdict}, its verdicts' records (the appeals they name). */
     public TestPlan withExtensionsByVerdict(Map<Integer, List<Extension>> byVerdict) {
-        return new TestPlan(parameters, steps, judge, extensionsByStep, byVerdict, answersLastVerdict, session);
+        return new TestPlan(parameters, steps, judge, extensionsByStep, byVerdict, answersLastVerdict, session, facts);
     }
 
     private static Map<Integer, List<Extension>> copied(Map<Integer, List<Extension>> m) {
@@ -240,6 +242,20 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
                 Objects.requireNonNull(set, "set");
                 Objects.requireNonNull(rollbackTo, "rollbackTo");
                 Objects.requireNonNull(release, "release");
+            }
+
+            /** The three statements, as the test plan holds them: what a session sends
+             *  ({@link com.legend.executionplan.PlannedSql}). */
+            public com.legend.executionplan.PlannedSql plannedSet() {
+                return com.legend.executionplan.PlannedSql.fromPlan(set);
+            }
+
+            public com.legend.executionplan.PlannedSql plannedRollbackTo() {
+                return com.legend.executionplan.PlannedSql.fromPlan(rollbackTo);
+            }
+
+            public com.legend.executionplan.PlannedSql plannedRelease() {
+                return com.legend.executionplan.PlannedSql.fromPlan(release);
             }
         }
     }

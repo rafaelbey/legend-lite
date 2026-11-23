@@ -81,6 +81,7 @@ pub const OPS: &[&str] = &[
     "host.useDatabase",
     "host.closeDatabase",
     "host.statements",
+    "host.transaction",
     "duckdb.tables",
     "duckdb.readsStored",
     "readsStored",
@@ -284,6 +285,14 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             };
             texts(d.host_operations().statements(&host_ops::read_operation(operation)?)?)
         }
+        // main's transaction statements (merged 2026-11-23 at 4dfbb5b76): null where no host runs a plan here
+        "host.transaction" => d.host_operations().transaction()?.map_or(Node::Null, |t| {
+            object(vec![
+                ("begin", texts(t.begin)),
+                ("commit", texts(t.commit)),
+                ("rollback", texts(t.rollback)),
+            ])
+        }),
         other => return Err(Refusal::illegal_argument(format!("unknown dialect op '{other}'"))),
     })
 }
@@ -356,6 +365,38 @@ fn facts(d: &dyn SqlDialect) -> Node {
             }),
         ),
         ("fusedStatementBudget", number(i64::from(d.fused_statement_budget()))),
+        // main's SqlDialect facts of 2026-11-10 to 2026-11-12 (merged 2026-11-23 at 4dfbb5b76)
+        ("timestampColumnDigits", number(i64::from(d.timestamp_column_digits()))),
+        (
+            "raiseReadBack",
+            d.raise_read_back().map_or(Node::Null, |r| {
+                object(vec![("read", Node::Str(r.read)), ("reset", Node::Str(r.reset))])
+            }),
+        ),
+        (
+            "databaseSettings",
+            d.database_settings().map_or(Node::Null, |s| {
+                object(vec![
+                    (
+                        "required",
+                        Node::Arr(
+                            s.required
+                                .into_iter()
+                                .map(|(name, value)| {
+                                    object(vec![("name", Node::Str(name)), ("value", Node::Str(value))])
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    ("readBack", Node::Str(s.read_back)),
+                ])
+            }),
+        ),
+        (
+            "writesEachReadOfAWithAgain",
+            Node::Bool(d.writes_each_read_of_a_with_again()),
+        ),
+        ("stagesSharedRelations", Node::Bool(d.stages_shared_relations())),
     ])
 }
 

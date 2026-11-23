@@ -141,7 +141,7 @@ public final class BodyPlanner {
     /** LOWER → post-process → two-phase dynamic pivot → deferred
      * relation-toString resolution: the whole plan-preparation ladder
      * (split from executeTyped at the 250-line shape guard). */
-    public static SqlQuery lowerAndPrepare(
+    static SqlQuery lowerAndPrepare(
             List<TypedSpec> body, PlanEnv env, ModelContext ctx,
             SqlDialect dialect, boolean identity) {
         return lowerAndPrepare(body, env, ctx, dialect, identity, false);
@@ -151,7 +151,7 @@ public final class BodyPlanner {
      *  boolean)}; {@code named}: the query's columns named in its select, in its relation's
      *  order (Lowerer.namedColumns: a staged table takes them by position). The two schema reads here (a static
      *  pivot's keys, a deferred relation's columns) go through the session seam (track B's B1a, 2026-10-29). */
-    public static SqlQuery lowerAndPrepare(
+    static SqlQuery lowerAndPrepare(
             List<TypedSpec> body, PlanEnv env, ModelContext ctx,
             SqlDialect dialect, boolean identity, boolean named) {
         Lowerer lowerer = lowererFor(body, env, ctx, identity);
@@ -179,7 +179,7 @@ public final class BodyPlanner {
 
     /** The Lowerer a statement's body lowers with (lowerAndPrepare's and the store write's): the model's layouts,
      *  keys, time zone and the body's features. */
-    public static Lowerer lowererFor(List<TypedSpec> body, PlanEnv env,
+    static Lowerer lowererFor(List<TypedSpec> body, PlanEnv env,
             ModelContext ctx, boolean identity) {
         // F13: the verdict-side lane's layouts carry the canon rider too;
         // the value lane's are the object layout (docs/OBJECT_IDENTITY_2026_10_20.md
@@ -189,7 +189,7 @@ public final class BodyPlanner {
                 t -> identity ? ClassLayouts.layoutOf(ctx, t, true)
                         : ClassLayouts.objectLayoutOf(ctx, t),
                 f -> ctx.findClass(f).isPresent(), ctx.implementations()).withEngineExistsJoinForm()
-                .withDbTimeZone(env.timeZone());
+                .withDbTimeZone(env.timeZone()).sharingRelations(!env.postProcessors().extractCtes());
         // D91: the <<equality.Key>> resolver rides EVERY lane — equal()
         // over keyed instances is the key relation on the execute path
         // too (the structural fallback erased class identity and read
@@ -198,7 +198,7 @@ public final class BodyPlanner {
         lowerer = identity ? lowerer.withInstanceIds(env.instanceIds()::idOf)
                 : lowerer.withObjectIdentity(env.instanceIds()::idOf).withDeclaredEgress();
         // the query's feature flags: a LOWERING concern (Lowerer.withFeatures)
-        lowerer = lowerer.withFeatures(featuresOf(env, body));
+        lowerer = lowerer.withFeatures(featuresOf(env, body)).withOptions(env.options());
         // the trace stamps the environment's frames carry as activity cells (M9c): each a String plan parameter the
         // statement binds, as the program road binds every stamp it minted (PlanMaker.withStamps)
         for (String stamp : env.stamps()) {
@@ -265,7 +265,7 @@ public final class BodyPlanner {
     /** A statement's body PREPARED over {@code env} (already routed: {@link SystemRoutes}): framed by the execute call
      *  it runs under and ready to plan, or the kind of answer it is given with no plan ({@link Prepared}; the shared
      *  preparation, 2026-10-31: the body driver's prelude decided both while it ran the answers). */
-    public static Prepared prepare(List<TypedSpec> body, PlanEnv env) {
+    static Prepared prepare(List<TypedSpec> body, PlanEnv env) {
         ModelContext ctx = env.ctx();
         // a late-bound grid is never pinned here: its columns are the ones its result reports, read when the plan
         // runs (the seam program's S3c, 2026-10-30; until then RawGridSchema.stamp took GridProbe's LIMIT-0 roster)
@@ -470,38 +470,38 @@ public final class BodyPlanner {
     }
 
     /** {@code value}'s plan as a side reads it (the lets spliced, the user calls inlined, the natives staged, the stores
-     *  resolved, the system route's tables named, the body prepared and lowered on the identity lane), or null when
+     *  resolved, the system route's catalog's dialect taken, the body prepared and lowered on the identity lane), or null when
      *  the value is answered with no plan ({@link Prepared}). The driver's {@code planBare} with no rider, no splice
      *  hook and no session: nothing opened, nothing run (the frame's planned CTE reads it). */
-    public static @Nullable Bare bare(TypedSpec value, List<TypedSpec> letPrefix,
+    static @Nullable Bare bare(TypedSpec value, List<TypedSpec> letPrefix,
             SpecCompiler specs, PlanEnv env) {
         List<TypedSpec> body = sideBody(value, letPrefix, specs, env, null);
         SystemRoutes.Route route = SystemRoutes.of(body, env);
-        PlanEnv routed = route == null ? env : SystemRoutes.routed(env, SystemRoutes.renames(route));
+        PlanEnv routed = route == null ? env : SystemRoutes.onCatalog(env, route);
         if (!(prepare(body, routed) instanceof Prepared.Planned p)) {
             return null;
         }
         return new Bare(lowerAndPrepare(p.body(), p.env(), p.env().ctx(), p.env().writtenIn(), true), p.root());
     }
 
-    /** The test-data generator's VIEW fetch SQL: the view's lifted function (E.5, reached through the include closure
-     *  like a table) as the compiler's relation -- the same node a user's accessor inlines to -- planned like any
-     *  query with no session (the resolver materializes its joins), the fetched base tables renamed to their
-     *  temporary tables (the replaceTables pass, the engine's {@code fixTables}), rendered in the lane's own dialect
-     *  (the text runs on this connection). The generator's package never reaches the lowering: the driver hands it
-     *  this (the seam program's S2j, 2026-10-31: planned here; the body driver's {@code planBare} until then). */
-    public static String viewSql(String db, String view, Map<String, String> tableToTemp,
+    /** The test-data generator's VIEW fetch (B2d.3 of the total-wall program, 2026-11-11; the design's §2.3): the view's
+     *  lifted function (E.5, reached through the include closure like a table) as the compiler's relation -- the same
+     *  node a user's read of the view inlines to -- each table it reads, by physical name, read from {@code tables}
+     *  (the generator's clause that fetched it) for each identity of {@code reads}: the reload's swap
+     *  ({@link com.legend.compiler.spec.typed.TypedTableSwap}, upstream's {@code fixTables} over its temporary tables),
+     *  planned like any query with no session. Planning only: the statement is the generator's to send. */
+    public static SqlQuery viewFetch(String db, String view, java.util.Set<String> reads, Map<String, SqlQuery> tables,
             SpecCompiler specs, PlanEnv env) {
         TypedFunction fn = env.ctx().findViewFunction(db, view)
                 .orElseThrow(() -> new NotImplementedException(
                         "testDataGen: view '" + view + "' is not a view of '" + db + "'"));
-        Bare b = bare(specs.viewRelation(fn), List.of(), specs, env);
+        TypedSpec relation = specs.viewRelation(fn);
+        Bare b = bare(com.legend.compiler.spec.GeneratorSplice.overSlice(relation, reads, tables), List.of(), specs,
+                env);
         if (b == null) {
             throw new NotImplementedException(
                     "testDataGen: view '" + view + "' planned to a host answer, not a query");
         }
-        SqlQuery plan = SqlPostProcessors.apply(
-                b.plan(), t -> tableToTemp.getOrDefault(t, t));
-        return env.writtenIn().render(plan);
+        return b.plan();
     }
 }

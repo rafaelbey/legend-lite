@@ -20,47 +20,19 @@
 import { UI_LOCALE } from './locale.ts';
 import { Table, tableFromIPC, type RecordBatch } from 'apache-arrow';
 
-import { QueryError, typedByPlan, type QueryEngine, type RawTable } from './engine.ts';
+import { QueryError, typedByPlan, type RawTable } from './engine.ts';
 import type { Plan } from './relation-type.ts';
 import { toRawTable, type ArrowishTable } from './duckdb.ts';
 import { hostOf, type Receipt } from './receipt.ts';
 import type { ResultTable } from './result.ts';
 import { SessionExpired } from './warehouse-session.ts';
+import type { PlannedSql } from './planned-sql.ts';
+import { sending } from './run-frame.ts';
 
-/** A signed-in session: where the warehouse is, and the bearer token. */
-export interface WarehouseSession {
-  /** e.g. `https://warehouse.example.com` (no trailing slash needed). */
-  readonly baseUrl: string;
-  readonly token: string;
-  /** Who the server says the token is. */
-  readonly principal: string;
-  readonly expiresAt: string;
-}
-
-/** One table or view the user may read (the catalog call; W2 filters it). */
-export interface CatalogObject {
-  readonly schema: string;
-  readonly name: string;
-  readonly kind: string;
-  /** The warehouse catalog it is in. */
-  readonly catalog: string;
-  /** That catalog's database type, as a Pure connection names it (`DuckDB`, `Postgres`): what its model declares. */
-  readonly databaseType: string;
-  /**
-   * Its columns, as the warehouse's DuckDB catalog reports them: `type` its own name, and
-   * STRUCTURED (as the catalog question reads one, DuckDb.CATALOG_COLUMNS_SQL) its canonical type and a
-   * DECIMAL's precision and scale.
-   */
-  readonly columns: readonly {
-    readonly name: string;
-    readonly type: string;
-    readonly logicalType: string | null;
-    readonly precision: number | null;
-    readonly scale: number | null;
-    /** The catalog says it holds no NULL. */
-    readonly notNull: boolean;
-  }[];
-}
+// a signed-in session and a catalog's object: records since the C5-T last round's T1 (warehouse-session.ts), read here
+// by their importers
+export type { CatalogObject, WarehouseSession } from './warehouse-session.ts';
+import type { CatalogObject, LiveWarehouse, WarehouseSession } from './warehouse-session.ts';
 
 interface ApiError {
   readonly code: string;
@@ -125,20 +97,13 @@ export class WarehouseBinding {
   }
 }
 
-/** The binding's module, from the directory holding its `classes.wasm` and TeaVM's runtime (`<vendor>warehouse/`). */
-export async function loadWarehouseBinding(base: string, load?: (runtimeUrl: string) => Promise<unknown>): Promise<WarehouseBinding> {
-  const dir = base.endsWith('/') ? base : `${base}/`;
-  const runtimeUrl = `${dir}wasm-gc-module-runtime.js`;
-  const runtime = (load ? await load(runtimeUrl) : await import(/* @vite-ignore */ runtimeUrl)) as {
-    load(src: string, options?: unknown): Promise<SqlApiModule>;
-  };
-  return new WarehouseBinding(await runtime.load(`${dir}classes.wasm`, {
-    stackDeobfuscator: { enabled: false },
-    installImports(imports: Record<string, unknown>) {
-      imports.teavmConsole = { putcharStdout() {}, putcharStderr() {} };
-    },
-  }));
-}
+/** What TeaVM's runtime loads the binding's module with: no stack deobfuscator, its console silenced. */
+export const BINDING_OPTIONS = {
+  stackDeobfuscator: { enabled: false },
+  installImports(imports: Record<string, unknown>): void {
+    imports.teavmConsole = { putcharStdout() {}, putcharStderr() {} };
+  },
+};
 
 /** A refusal: an error and no step (a statement's failed step carries its error too, and is an answer). */
 const refused = (said: unknown): said is Refusal => typeof said === 'object' && said !== null && 'error' in said
@@ -239,7 +204,16 @@ export const SYSTEM_CLOCK: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-export class WarehouseEngine implements QueryEngine {
+/** A statement that binds values (a plan's data: payloads, M3) is not sent to the warehouse, which runs SQL text alone:
+ *  refused by name, never sent without them. */
+function refuseParams(sql: string, params: readonly string[] | undefined): void {
+  if (params !== undefined && params.length > 0) {
+    throw new QueryError(`this statement binds ${params.length} value(s) (a data: source's payload), which the warehouse does not take: `
+      + 'it runs on the tab\'s own database or legend-lite\'s server', sql);
+  }
+}
+
+export class WarehouseEngine implements LiveWarehouse {
   readonly name = 'warehouse';
   /** Its catalog's database type (`DuckDB`, `Postgres`): what a statement run on it is written for (Snap's count). */
   readonly databaseType: string;
@@ -333,7 +307,7 @@ export class WarehouseEngine implements QueryEngine {
    * cancelled on the server.
    */
   async execute(plan: Plan, epoch: number, signal?: AbortSignal): Promise<ResultTable> {
-    return typedByPlan(await this.run(plan.sql, epoch, signal), plan);
+    return typedByPlan(await this.run(plan.sql, epoch, signal, plan.params), plan);
   }
 
   /** A planned query's rows chunk by chunk, as the server wrote them (its Arrow chunks). */
@@ -343,6 +317,7 @@ export class WarehouseEngine implements QueryEngine {
     onChunk: (chunk: ResultTable) => void,
     signal?: AbortSignal,
   ): Promise<void> {
+    refuseParams(plan.sql, plan.params);
     const started = performance.now();
     try {
       for await (const bytes of this.arrowChunks(plan.sql, signal)) {
@@ -355,7 +330,8 @@ export class WarehouseEngine implements QueryEngine {
     }
   }
 
-  async run(sql: string, epoch: number, signal?: AbortSignal): Promise<RawTable> {
+  async run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: readonly string[]): Promise<RawTable> {
+    refuseParams(sql, params);
     const started = performance.now();
     const batches: RecordBatch[] = [];
     let receipt: Receipt | undefined;
@@ -393,10 +369,12 @@ export class WarehouseEngine implements QueryEngine {
    * The statement is closed once every chunk is read, so the server frees it.
    */
   async *arrowChunks(
-    sql: string,
+    sql: PlannedSql,
     signal?: AbortSignal,
     onReceipt?: (receipt: Receipt) => void,
   ): AsyncGenerator<Uint8Array> {
+    // a run's, on Node (run-frame.ts sending): the warehouse's one submit
+    sending("the warehouse's submit");
     let step = await this.#call<Step>('submit', { sql, catalog: this.#catalog }, signal);
     const id = step.statementId;
     // where a read that ends early leaves its statement: still running, cancelled; done, its result closed; read to the

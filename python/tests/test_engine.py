@@ -13,6 +13,8 @@ import tempfile
 import threading
 import time
 import unittest
+
+from legend_lite._planned import Database, from_plan, plan_from_answer
 import unittest.mock
 from unittest import mock
 from pathlib import Path
@@ -37,6 +39,25 @@ def trades():
         'desk': ['FX', 'EQ', 'FX', 'RATES', 'EQ'],
         'qty': [10.5, 20.0, 30.25, 1.0, 7.5],
     })
+
+
+
+# A snapshot's pull as its request carries it (the user's ruling of 2026-11-12): the model, its runtime and the query,
+# which the planner plans in the call -- never the statement the plane runs
+_SNAP_MODEL = """###Relational
+Database s::DB ( Table t ( id INTEGER, desk VARCHAR(8), qty DOUBLE ) )
+
+###Connection
+RelationalDatabaseConnection s::Conn { type: DuckDB; specification: DuckDB { }; auth: Test; }
+
+###Runtime
+Runtime s::RT { mappings: []; connections: [ s::DB: [ c: s::Conn ] ]; }
+"""
+
+
+def _snap_pull() -> dict:
+    return {'model': _SNAP_MODEL, 'runtime': 's::RT',
+            'lambda': json.dumps(ll.compiler.parse('|#>{s::DB.t}#->select(~[id, desk, qty])'))}
 
 
 class Served(unittest.TestCase):
@@ -84,6 +105,60 @@ def read_arrow(body):
     """An ARROW_IPC answer read as upstream writes it: one zstd frame around an Arrow IPC stream."""
     with pa.input_stream(pa.py_buffer(body), compression='zstd') as stream:
         return pyarrow.ipc.open_stream(stream).read_all()
+
+
+class UnexpectedFailures(Served):
+    """The C5 follow-up's audit item 3 (2026-11-15): a failure no route answers is still an answer -- a 500 naming it,
+    its words with every value the engine holds taken out -- never a socket closed with the error on stderr alone."""
+
+    def broken(self):
+        """A live frame that fails as it is read again, its words holding a value the engine holds (a bearer URL's)."""
+        calls = []
+
+        def frame():
+            calls.append(1)
+            if len(calls) > 1:
+                raise RuntimeError('the live frame could not be read: X-Amz-Signature=held-0123456789')
+            return trades()
+
+        table = self.frames.register('broken', frame)
+        original = self.frames.held_values
+        self.frames.held_values = lambda: (*original(), 'X-Amz-Signature=held-0123456789')
+        return table
+
+    def test_a_planner_calls_and_a_cubes_unexpected_failure_say_no_held_value(self):
+        # the C5 follow-up's check (2026-11-15): a page's planner call (plan-and-run reads the frames, a live one read
+        # again) and a cube (GET cube.json) answered a failure's raw words; the engine's one unexpected answer now
+        table = self.broken()
+        asked = {'lambda': json.dumps(ll.parse('|' + table.accessor + '->select(~[desk])')), 'model': table.model,
+                 'runtime': table.runtime}
+        for said in (self.server.engine.answer('POST', '/plan-and-run.json', '', json.dumps(asked)),
+                     self.server.engine.answer('GET', '/cube.json', 'table=broken', None)):
+            text = said.body.decode('utf-8')
+            self.assertEqual(said.status, 500, text)
+            self.assertIn('RuntimeError: the live frame could not be read', text)
+            self.assertNotIn('held-0123456789', text)
+
+    def test_an_executes_unexpected_failure_says_no_held_value(self):
+        calls = []
+
+        def frame():
+            calls.append(1)
+            if len(calls) > 1:
+                raise RuntimeError('the live frame could not be read: X-Amz-Signature=held-0123456789')
+            return trades()
+
+        self.frames.register('broken', frame)
+        # a value the engine holds (a bearer URL's): never in an answer's words
+        held = 'X-Amz-Signature=held-0123456789'
+        original = self.frames.held_values
+        self.frames.held_values = lambda: (*original(), held)
+        status, _, body = self.post('/api/pure/v1/execution/execute?serializationFormat=ARROW_IPC',
+                                    self.execute_input(self.query('->select(~[desk])')))
+        # answered by the API's own catch (the server's refusal), its words with the held value taken out
+        said = body.decode('utf-8')
+        self.assertIn('RuntimeError: the live frame could not be read', said)
+        self.assertNotIn('held-0123456789', said)
 
 
 class Calls(Served):
@@ -231,6 +306,126 @@ class ProjectQueries(Served):
                            'model': {'_type': 'text', 'code': model},
                            'context': {'_type': 'BaseExecutionContext', 'queryTimeOutInSeconds': 60}})
 
+    def test_a_projects_load_is_the_plans_and_its_data_is_checked_by_digest(self):
+        # B3 (2026-11-11): a project's rows are the plan's ONCE load, run by Python as the tab runs it; a blob that is not
+        # the data planned is refused by name before a statement of it runs
+        import duckdb
+        from legend_lite import compiler, projects
+        p = compiler.project_data(PARTY, 'DuckDB')
+        load = p['load']
+        con = duckdb.connect()
+        for sql in [*p['open'], *p['use']]:
+            con.execute(sql)
+        projects.run_load(load, con.execute)
+        self.assertEqual(con.execute('SELECT count(*) FROM PARTY.PARTY').fetchone()[0], 2)
+        tampered = json.loads(load)
+        digest = next(iter(tampered['root']['content']))
+        tampered['root']['content'][digest] = tampered['root']['content'][digest].replace('Meridian', 'Kestrel')
+        with self.assertRaisesRegex(projects.LoadRefused, 'is not the data it was planned against'):
+            # tampered by the test, typed as the planner's answer is (the re-audit's M1), so the runner's digest check runs
+            projects.run_load(plan_from_answer(json.dumps(tampered)), duckdb.connect().execute)
+
+    def test_the_load_runners_shared_conformance_fixture(self):
+        # B3 (2026-11-11): Python's run_load and the tab's runLoad (engine-client plan_runner_test) run one fixture --
+        # the same plan's load, the same rows, the same tampered blob refused in the same words
+        import duckdb
+        from legend_lite import compiler, projects
+        with open(os.environ['LEGEND_LITE_RUN_LOAD_FIXTURE'], encoding='utf-8') as f:
+            fixture = json.load(f)
+        p = compiler.project_data(fixture['model'], fixture['databaseType'])
+        con = duckdb.connect()
+        for sql in [*p['open'], *p['use']]:
+            con.execute(sql)
+        projects.run_load(p['load'], con.execute)
+        self.assertEqual([list(r) for r in con.execute(fixture['check']).fetchall()], fixture['rows'])
+        tampered = json.loads(p['load'])
+        digest = next(iter(tampered['root']['content']))
+        tampered['root']['content'][digest] = tampered['root']['content'][digest].replace(fixture['tamper']['from'],
+                                                                                       fixture['tamper']['to'])
+        sent = []
+        with self.assertRaises(projects.LoadRefused) as refused:
+            projects.run_load(plan_from_answer(json.dumps(tampered)), sent.append)
+        self.assertEqual(str(refused.exception), fixture['refused'])
+        self.assertFalse(any('INSERT' in s.upper() for s in sent), sent)
+        # a plan of another format version, refused in the same words before anything runs (the tenets audit's LOW 1)
+        stale = json.loads(compiler.project_data(fixture['model'], fixture['databaseType'])['load'])
+        words = fixture['version']['refused'].replace('{VERSION}', str(stale['version']))
+        stale['version'] = fixture['version']['given']
+        sent = []
+        with self.assertRaises(projects.LoadRefused) as refused:
+            projects.run_load(plan_from_answer(json.dumps(stale)), sent.append)
+        self.assertEqual(str(refused.exception), words)
+        self.assertEqual(sent, [])
+
+    def test_a_snaps_stream_lands_exactly_in_one_transaction_and_a_cut_or_tampered_one_rolls_back(self):
+        # the user's ruling of 2026-11-11: a snapshot from a remote plane is a planned load whose source is a stream --
+        # the plan names the plane, its statement and the table; the chunks are read as one Arrow stream by the
+        # database's own import, kept only when the stream completed and the table holds the rows the plane counted
+        import duckdb
+        from legend_lite import compiler, projects
+
+        def chunk(start, n):
+            rows = pa.table({'id': pa.array(range(start, start + n), pa.int32()), 'desk': [f'D{i}' for i in range(start, start + n)],
+                             'qty': pa.array([i / 4 for i in range(start, start + n)], pa.float64())})
+            sink = pa.BufferOutputStream()
+            with pyarrow.ipc.new_stream(sink, rows.schema) as w:
+                w.write_table(rows)
+            return sink.getvalue().to_pybytes()
+
+        class Plane:
+            def __init__(self, chunks, counted=7, cut_after=None, silent=False):
+                self.chunks, self.counted, self.cut_after, self.silent, self.asked = chunks, counted, cut_after, silent, []
+
+            def arrow_chunks(self, sql, on_receipt=None):
+                self.asked.append(sql)
+                if on_receipt is not None and not self.silent:
+                    on_receipt({'statementId': 's1', 'serverRows': self.counted, 'as': 'rita', 'where': 'a stand-in'})
+                for i, c in enumerate(self.chunks):
+                    if self.cut_after is not None and i >= self.cut_after:
+                        raise ConnectionResetError('the connection was reset')
+                    yield c
+
+        def plan(table, schema='main'):
+            # the pull, which the planner plans in the call (the user's ruling of 2026-11-12): never the statement
+            return compiler.snap_stream({'databaseType': 'DuckDB', 'plane': 'warehouse', **_snap_pull(), 'schema': schema,
+                                         'table': table})
+
+        con = duckdb.connect()
+        exists = lambda t: con.execute('SELECT count(*) FROM duckdb_tables() WHERE table_name = ?', [t]).fetchone()[0]
+        step = json.loads(plan('snap'))['root']['steps'][0]
+        self.assertEqual(sorted(step), ['_type', 'count', 'plane', 'prepare', 'schema', 'sql', 'table', 'transaction'],
+                         'the plan names the plane, its statement and the table: never a row')
+        source = Plane([chunk(1, 4), chunk(5, 3)])
+        (made,) = projects.run_host_load(plan('snap', 'copies'), Database(con), planes={'warehouse': source}).landed
+        self.assertEqual((made.rows, made.receipt['statementId'], source.asked), (7, 's1', [step['sql']]),
+                         "the plane ran the planner's own statement of the pull")
+        self.assertEqual(con.execute("SELECT column_name, data_type FROM duckdb_columns() WHERE table_name = 'snap' "
+                                     'ORDER BY column_index').fetchall(),
+                         [('id', 'INTEGER'), ('desk', 'VARCHAR'), ('qty', 'DOUBLE')])
+        self.assertEqual(con.execute('SELECT * FROM copies.snap ORDER BY id').fetchall(),
+                         [(i, f'D{i}', i / 4) for i in range(1, 8)])
+        # cut short: nothing left, and a table of that name there before as it was (its drop rolled back with it)
+        with self.assertRaisesRegex(Exception, 'the connection was reset'):
+            projects.run_host_load(plan('cut'), Database(con), planes={'warehouse': Plane([chunk(1, 4), chunk(5, 3)], cut_after=1)})
+        self.assertEqual(exists('cut'), 0)
+        con.execute("CREATE TABLE kept AS SELECT 1 AS id, 'D1' AS desk, 0.25 AS qty")
+        with self.assertRaisesRegex(Exception, 'the connection was reset'):
+            projects.run_host_load(plan('kept'), Database(con), planes={'warehouse': Plane([chunk(1, 4), chunk(5, 3)], cut_after=1)})
+        self.assertEqual(con.execute('SELECT id, desk FROM kept').fetchall(), [(1, 'D1')])
+        # tampered: fewer rows than the plane counted; a plane that never said it was done
+        with self.assertRaises(projects.LoadRefused) as refused:
+            projects.run_host_load(plan('tampered'), Database(con), planes={'warehouse': Plane([chunk(1, 4), chunk(5, 2)])})
+        self.assertEqual(str(refused.exception), "the stream from 'warehouse' landed 6 rows in main.tampered, where its "
+                                                 'plane counted 7: nothing of it is kept')
+        self.assertEqual(exists('tampered'), 0)
+        with self.assertRaisesRegex(projects.LoadRefused, 'ended before its plane said it was done'):
+            projects.run_host_load(plan('unsaid'), Database(con), planes={'warehouse': Plane([chunk(1, 7)], silent=True)})
+        self.assertEqual(exists('unsaid'), 0)
+        # a plane this host does not hold, refused by name, nothing run
+        with self.assertRaisesRegex(projects.LoadRefused, "'warehouse' is not a remote plane this host holds"):
+            projects.run_host_load(plan('t'), Database(con), planes={})
+        self.assertEqual(exists('t'), 0)
+
     def test_a_projects_query_answers_its_own_rows(self):
         status, _, body = self.post('/api/pure/v1/execution/execute', self.project_input())
         self.assertEqual(status, 200, body)
@@ -244,7 +439,7 @@ class ProjectQueries(Served):
         _, rows = self.arrow('->select(~[desk])->distinct()->sort(~desk->ascending())')
         self.assertEqual(rows.column('desk').to_pylist(), ['EQ', 'FX', 'RATES'])
         # nothing of the project's beside the frames: its table is in its own database alone
-        main = self.frames.connection.execute(
+        main = self.frames.connection._con.execute(
             "SELECT count(*) FROM duckdb_tables() WHERE database_name = current_database() AND table_name = 'PARTY'")
         self.assertEqual(main.fetchone()[0], 0)
 
@@ -278,6 +473,81 @@ class ProjectQueries(Served):
             self.assertEqual(status, 200, body)
             self.assertRegex(json.loads(body)['plan'], r'reads only the tables it serves.*it reads PARTY\.PARTY, which it '
                                                        r'does not serve now', path)
+
+    def test_a_saved_querys_model_that_is_no_model_is_refused_by_the_compiler(self):
+        # the C5 follow-up's held item (the user's ruling of 2026-11-10: a product error carries its kind and where): a
+        # project's model that does not parse was answered "this model has none" (no Data rows); its plan is the
+        # compiler's own refusal now, by the run and the dry run alike
+        broken = PARTY + '\n###Pure\nClass demo::party::Broken {\n'
+        asked = {'lambda': json.dumps(ll.parse(PARTY_QUERY)), 'model': broken, 'runtime': 'demo::party::Runtime',
+                 'project': True}
+        for path in ('/plan-and-run.json', '/plan.json'):
+            status, _, body = self.post(path, json.dumps(asked))
+            self.assertEqual(status, 200, body)
+            plan = json.loads(body)['plan']
+            self.assertTrue(plan.startswith('ERR\nPARSER\n'), plan)
+            self.assertNotIn('this model has none', plan)
+
+    def test_a_page_model_that_does_not_compile_is_refused_by_the_compiler(self):
+        # the C5 follow-up's held item: a page's model of the tables this engine serves, which does not compile, was
+        # answered "reads only the tables it serves", naming none; its plan is the compiler's own refusal now
+        broken = self.table.model + '\n###Pure\nClass trades::A\n{\n  x: trades::Nope[1];\n}\n'
+        asked = {'lambda': json.dumps(self.query('->select(~[desk])')), 'model': broken, 'runtime': self.table.runtime}
+        for path in ('/plan-and-run.json', '/plan.json'):
+            status, _, body = self.post(path, json.dumps(asked))
+            self.assertEqual(status, 200, body)
+            plan = json.loads(body)['plan']
+            self.assertTrue(plan.startswith('ERR\nCOMPILATION\n'), plan)
+            self.assertIn('trades::Nope', plan)
+            self.assertNotIn('reads only the tables it serves', plan)
+
+    def test_a_page_model_that_does_not_parse_is_refused_by_the_compiler(self):
+        # the C5 follow-up's check (2026-11-15): a page's model that does not PARSE was still "reads only the tables it
+        # serves", naming none (Frames._tables_of read the parser's refusal as no model); the compiler's words now, as a
+        # project's model's are
+        broken = self.table.model + '\n###Pure\nClass trades::A {'
+        asked = {'lambda': json.dumps(self.query('->select(~[desk])')), 'model': broken, 'runtime': self.table.runtime}
+        for path in ('/plan-and-run.json', '/plan.json'):
+            status, _, body = self.post(path, json.dumps(asked))
+            self.assertEqual(status, 200, body)
+            plan = json.loads(body)['plan']
+            self.assertTrue(plan.startswith('ERR\nPARSER\n'), plan)
+            self.assertNotIn('reads only the tables it serves', plan)
+
+    def test_a_compilers_own_failure_reading_a_model_is_no_refusal_of_it(self):
+        # the C5 follow-up's staging check (2026-11-15): a failure of the compiler's own (no PARSER or COMPILATION: a
+        # '500', its parser failing) is no refusal of the model -- the engine's unexpected 500, never `ERR 500 ...` as
+        # if the model were refused
+        from legend_lite.compiler import LegendError
+
+        def failing(text):
+            raise LegendError('IllegalArgumentException: the parser failed', '500')
+
+        model = self.table.model.replace('trades::DB', 'proj0::store::DB')
+        asked = {'lambda': json.dumps(ll.parse('|#>{proj0::store::DB.trades}#->select(~[desk])')), 'model': model,
+                 'runtime': self.table.runtime}
+        with mock.patch.object(ll.compiler, 'model_elements', failing):
+            for path in ('/plan-and-run.json', '/plan.json'):
+                status, _, body = self.post(path, json.dumps(asked))
+                self.assertEqual(status, 500, body)
+                self.assertIn('IllegalArgumentException: the parser failed', body.decode())
+
+    def test_a_planning_failure_over_a_served_model_is_no_refusal_of_the_model(self):
+        # the C5 follow-up's check (2026-11-15): the catch around plan_over is the model's refusal alone (ModelRefused),
+        # never a failure of what is planned over it (a model compiling alone but not over DataCube's library): that one
+        # stays the unexpected failure it is, a 500, never answered as the model's own refusal
+        from legend_lite.compiler import LegendError
+
+        def failing(asked, held):
+            raise LegendError('the library could not be held over the model', 'COMPILATION')
+
+        asked = {'lambda': json.dumps(self.query('->select(~[desk])')), 'model': self.table.model,
+                 'runtime': self.table.runtime}
+        with mock.patch.object(self.server.engine, '_plan_with', failing):
+            for path in ('/plan-and-run.json', '/plan.json'):
+                status, _, body = self.post(path, json.dumps(asked))
+                self.assertEqual(status, 500, body)
+                self.assertIn('LegendError: the library could not be held over the model', body.decode())
 
     def test_kept_for_the_process_and_named_by_what_it_holds(self):
         for _ in range(2):
@@ -412,17 +682,33 @@ class PlanAndRunRoutes(Served):
 
     def test_a_model_that_declares_a_table_it_does_not_serve_is_refused_and_nothing_runs(self):
         # a table of this database Python never showed the page (a person's own): never read, whatever the model says
-        self.frames.connection.execute("CREATE TABLE salaries AS SELECT 'Ada' AS name, 100 AS amount")
-        self.addCleanup(self.frames.connection.execute, 'DROP TABLE IF EXISTS salaries')
+        self.frames.connection._con.execute("CREATE TABLE salaries AS SELECT 'Ada' AS name, 100 AS amount")
+        self.addCleanup(self.frames.connection._con.execute, 'DROP TABLE IF EXISTS salaries')
         model = self.table.model.replace('    Table trades', '    Table salaries\n    (\n        name VARCHAR(10),\n'
                                          '        amount BIGINT\n    )\n    Table trades', 1)
         self.assertIn('Table salaries', model)
         status, headers, body = self.plan_and_run_over(model, '|#>{trades::DB.salaries}#->select(~[name])')
         self.assertEqual((status, headers['Content-Type']), (200, 'application/json'))
         self.assertTrue(json.loads(body)['plan'].startswith('ERR\nMODEL\n'), body)
-        # nor one that does not read as a model at all
+        # nor one that does not read as a model at all -- refused in the compiler's words, its kind PARSER (2026-11-15,
+        # the C5 follow-up's check: until then ERR MODEL, "reads only the tables it serves", naming none)
         status, _, body = self.plan_and_run_over('not a model', '|1')
-        self.assertTrue(json.loads(body)['plan'].startswith('ERR\nMODEL\n'), body)
+        self.assertTrue(json.loads(body)['plan'].startswith('ERR\nPARSER\n'), body)
+
+    def test_a_plan_and_run_over_a_read_its_failure_ended_is_answered_422_with_its_plan(self):
+        # the C4 audit's M4, 2026-11-13: a read a failing query ended refuses its later queries in the database's own
+        # error class, so the plan-and-run answers {plan, error} 422 -- until then a RuntimeError, a 500
+        from legend_lite._planned import PlannedSql
+        with self.frames.reading() as read:
+            with self.assertRaises(Exception):
+                read.execute(PlannedSql("SELECT CAST('x' AS INTEGER) AS n"))
+            answer = self.server.engine._plan_and_run(json.dumps({
+                'lambda': json.dumps(ll.parse('|' + self.table.accessor + '->select(~[desk])')),
+                'model': self.table.model, 'runtime': self.table.runtime}), over=read)
+        self.assertEqual(answer.status, 422, answer.body[:300])
+        said = json.loads(answer.body)
+        self.assertTrue(said['plan'].startswith('OK\n'), said)
+        self.assertRegex(said['error'], r'^TransactionException: this read ended at the failure that aborted its transaction \(Conversion')
 
     def test_sql_the_database_refuses_is_answered_with_its_plan(self):
         status, headers, body = self.plan_and_run("->extend(~[n: x|$x.desk->toOne()->parseInteger()])")
@@ -450,7 +736,8 @@ class PlanAndRunRoutes(Served):
         # never run, and only over the models this engine serves (R4): another is the planner's refusal, in its words
         refused = json.loads(self.post('/plan.json', json.dumps({
             'lambda': lam, 'model': 'unserved', 'runtime': self.table.runtime}))[2])
-        self.assertTrue(refused['plan'].startswith('ERR\nMODEL\n'), refused)
+        # a text that is no model: the compiler's own refusal (2026-11-15, the C5 follow-up's check: until then ERR MODEL)
+        self.assertTrue(refused['plan'].startswith('ERR\nPARSER\n'), refused)
 
     def test_the_planner_worker_tunnel_is_gone(self):
         # a page asks Python as it asks any host: legend-engine's own routes, and the host's compute -- never the tab's
@@ -1046,6 +1333,25 @@ class Page(Cube):
         self.assertEqual(self.get('/page.json?page=q3')[0], 401)
         self.assertEqual(self.get('/version.json?page=q3')[0], 401)
 
+    def test_a_pages_write_that_fails_unexpectedly_says_no_held_value(self):
+        # the C5 follow-up's staging check (2026-11-15): a page's write the keeper fails on (DataCube's code, over a page
+        # that may name a remote file by its URL) answered its raw words; it is the engine's one unexpected answer now
+        engine = self.server.engine
+        self.serve_page('q3', self.DOC)
+        token = 'X-Amz-Signature=held-0123456789'
+        self.frames.held_values = lambda: (token,)
+
+        def failing(*_args, **_kw):
+            raise RuntimeError(f'DataCube could not rebase the page over https://bucket/f.parquet?{token}')
+
+        written = json.dumps({'edits': [{'page': {'kind': 'renamePage', 'name': 'Q5'}}], 'writer': 'w1', 'seq': 1})
+        with mock.patch.object(engine, '_headless', lambda: None), mock.patch.object(engine.keeper, 'settle', failing):
+            said = engine.answer('POST', '/page.json', 'page=q3&version=1', written)
+        text = said.body.decode('utf-8')
+        self.assertEqual(said.status, 500, text)
+        self.assertIn('RuntimeError: DataCube could not rebase the page', text)
+        self.assertNotIn('held-0123456789', text)
+
     def test_an_open_pages_write_is_read_by_datacubes_own_reader(self):
         # (docs/DATACUBE_PAGE_KEEPER_2026_10_20.md) an engine with no DataCube code to read a page with keeps no page an
         # open page writes; one with it: test_page.py Live
@@ -1087,6 +1393,14 @@ class WarehouseOnPython(unittest.TestCase):
         self.warehouse = warehouse
         outer = self
         self.count, self.expired, self.principal, self.pulls = 3, False, 'rita', 0
+        # a stream tampered (the warehouse counts a row more than it sends) or cut short (its read fails after a chunk)
+        self.tampered, self.cut = False, False
+        # a count the warehouse answers with no row (G7: never read as no rows to copy)
+        self.uncounted = False
+        # a slow stream: said when its rows begin, held until let go (the final audit's item 3)
+        self.streaming, self.slow = threading.Event(), None
+        # every statement the warehouse was handed, in order
+        self.asked = []
 
         class Reader:
             def __init__(self, session, catalog='main', clock=None):
@@ -1107,14 +1421,22 @@ class WarehouseOnPython(unittest.TestCase):
                 if outer.expired:
                     raise warehouse.SessionExpired(outer.URL, self.principal)
                 if on_receipt is not None:
-                    on_receipt({'statementId': 's1', 'serverRows': 3, 'as': self.principal, 'where': 'the warehouse at wh'})
+                    on_receipt({'statementId': 's1', 'serverRows': 4 if outer.tampered else 3, 'as': self.principal,
+                                'where': 'the warehouse at wh'})
                 outer.pulls += 1
-                rows = (pa.table({'n': pa.array([outer.count], pa.int64())}) if sql.startswith('SELECT count(*)')
+                outer.asked.append(str(sql))
+                rows = (pa.table({'n': pa.array([] if outer.uncounted else [outer.count], pa.int64())})
+                        if 'COUNT(*)' in str(sql).upper()
                         else pa.table({'desk': ['FX', 'EQ', 'FX'], 'qty': pa.array([10, 5, 3], pa.int32())}))
                 sink = pa.BufferOutputStream()
                 with pyarrow.ipc.new_stream(sink, rows.schema) as w:
                     w.write_table(rows)
+                if outer.slow is not None and 'COUNT(*)' not in str(sql).upper():
+                    outer.streaming.set()
+                    outer.slow.wait(60)
                 yield sink.getvalue().to_pybytes()
+                if outer.cut and 'COUNT(*)' not in str(sql).upper():
+                    raise warehouse.WarehouseError('the connection was reset', 'RESET')
 
         def connect(url, user, password):
             if password != 'pw':
@@ -1150,7 +1472,7 @@ class WarehouseOnPython(unittest.TestCase):
 
     def query(self, m):
         spec = {'table': 'POSITIONS', 'schema': 'trading', 'convertible': False, 'databaseType': 'DuckDB',
-                'columns': [{**c, 'dataType': c['type']} for c in self.OBJECTS[0]['columns']]}
+                'columns': [{('dataType' if k == 'type' else k): v for k, v in c.items()} for c in self.OBJECTS[0]['columns']]}
         accessor = ll.table_model(spec)['accessor']
         return json.dumps(ll.parse(f'|{accessor}->select(~[desk, qty])'))
 
@@ -1193,6 +1515,60 @@ class WarehouseOnPython(unittest.TestCase):
         self.assertEqual(status, 409, body)
         self.assertIn('open already as rita', body.decode())
 
+    def test_a_failure_no_route_answers_is_a_500_naming_it(self):
+        # the C5 follow-up's audit item 3 (2026-11-15): a snap over a served frame reads the frames as they are now
+        # (Frames.serving), outside any route's catch; a live frame failing there closed the socket ("Failed to fetch"),
+        # the error on stderr alone. It is a 500 naming it, its words with every held value taken out
+        calls = []
+
+        def frame():
+            calls.append(1)
+            if len(calls) > 1:
+                raise RuntimeError('the live frame could not be read: X-Amz-Signature=held-0123456789')
+            return pd.DataFrame({'desk': ['FX'], 'qty': [1]})
+
+        table = self.frames.register('broken', frame)
+        self.frames.held_values = lambda: ('X-Amz-Signature=held-0123456789',)
+        pull = json.dumps(ll.parse('|' + table.accessor + '->select(~[desk, qty])'))
+        server = WebServer(self.engine)
+        self.addCleanup(server.close)
+        request = urllib.request.Request(server.url + '/snap.json', json.dumps(
+            {'op': 'snap', 'model': table.model, 'runtime': table.runtime, 'pull': pull}).encode('utf-8'),
+            {'Content-Type': 'application/json', 'Authorization': server.authorization}, method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=60) as r:
+                status, body = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            status, body = e.code, e.read()
+        said = body.decode('utf-8')
+        self.assertEqual(status, 500, said)
+        self.assertIn('RuntimeError: the live frame could not be read', said)
+        self.assertNotIn('held-0123456789', said)
+
+    def test_a_served_snaps_count_and_copy_say_no_held_value(self):
+        # the C5 follow-up's audit item 1 (2026-11-15): a served snap's count and its copy failed with DuckDB's own words,
+        # which repeat a presigned link's URL (its signature) -- answered as they were. Each failure's words now have
+        # every value the engine holds taken out
+        import duckdb
+        from legend_lite import engine as engine_module
+        token = 'https://bucket.example/f.parquet?X-Amz-Signature=sig-0123456789abcdef'
+        self.frames.held_values = lambda: (token,)
+        table = self.frames.register('served', pd.DataFrame({'desk': ['FX', 'EQ'], 'qty': [1, 2]}))
+        pull = json.dumps(ll.parse('|' + table.accessor + '->select(~[desk, qty])'))
+        asked = json.dumps({'op': 'snap', 'model': table.model, 'runtime': table.runtime, 'pull': pull})
+
+        def failing(*_args, **_kw):
+            raise duckdb.IOException(f'HTTP Error: 403 (Forbidden) reading {token}')
+
+        for name in ('count_of', 'run_write'):
+            with self.subTest(failing=name), mock.patch.object(engine_module, name, failing):
+                answer = self.engine.answer('POST', '/snap.json', '', asked)
+                said = answer.body.decode()
+                self.assertEqual(answer.status, 422, said)
+                self.assertIn('HTTP Error: 403', said)
+                self.assertNotIn('sig-0123456789abcdef', said)
+                self.assertNotIn('bucket.example', said)
+
     def snapped(self, m):
         status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
         self.assertEqual(status, 200, body)
@@ -1205,6 +1581,35 @@ class WarehouseOnPython(unittest.TestCase):
         a = self.engine.answer('POST', '/plan-and-run.json', '', json.dumps(
             {'lambda': lam, 'model': copy['model'], 'runtime': copy['runtime']}))
         return a.status, a.body
+
+    def test_a_warehouse_snap_lands_exactly_through_its_planned_stream(self):
+        # the user's ruling of 2026-11-11: the copy is a planned load whose source is the warehouse's stream, its rows
+        # and types exactly the warehouse's, its count the copy's own as its database counted it
+        m = self.opened()
+        copy = self.snapped(m)
+        self.assertEqual((copy['table'], copy['rowCount'], copy['pulledBy']['serverRows']), ('snap', 3, 3))
+        con = self.frames.connection._con
+        self.assertEqual(con.execute("SELECT column_name, data_type FROM duckdb_columns() WHERE table_name = 'snap' "
+                                     'ORDER BY column_index').fetchall(), [('desk', 'VARCHAR'), ('qty', 'INTEGER')])
+        self.assertEqual(sorted(con.execute('SELECT desk, qty FROM main.snap').fetchall()), [('EQ', 5), ('FX', 3), ('FX', 10)])
+
+    def test_a_tampered_or_cut_warehouse_stream_rolls_back_and_leaves_no_copy(self):
+        m = self.opened()
+        exists = lambda t: self.frames.connection._con.execute(
+            'SELECT count(*) FROM duckdb_tables() WHERE table_name = ?', [t]).fetchone()[0]
+        self.tampered = True
+        status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
+        self.assertEqual(status, 422, body)
+        self.assertIn("the stream from 'warehouse' landed 3 rows in main.snap, where its plane counted 4: nothing of it is "
+                      'kept', body.decode())
+        self.assertEqual(exists('snap'), 0)
+        self.tampered, self.cut = False, True
+        status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
+        self.assertEqual(status, 422, body)
+        self.assertIn('the connection was reset', body.decode())
+        self.assertEqual(exists('snap_2'), 0)
+        self.cut = False
+        self.assertEqual(self.snapped(m)['rowCount'], 3, 'a whole stream lands again')
 
     def test_each_snap_a_copy_of_its_own_read_through_its_own_model_and_released_by_its_table(self):
         # docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.3: the warehouse table's own name was every grid's copy, so a
@@ -1229,7 +1634,7 @@ class WarehouseOnPython(unittest.TestCase):
         self.assertEqual(self.call({'op': 'held', 'table': 'snap'}, '/snap.json')[0], 404, 'let go: held no more')
         self.assertEqual(self.call({'op': 'held', 'table': 'POSITIONS'}, '/snap.json')[0], 404, 'no copy a snap made')
         self.assertEqual(self.copy_rows(second)[0], 200, 'the other grid still reads its own')
-        self.assertEqual(self.frames.connection.execute(
+        self.assertEqual(self.frames.connection._con.execute(
             "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'snap'").fetchone()[0], 0, 'the copy is dropped')
         self.assertIsNone(self.frames.file_table('snap'), 'and served no more')
         # only a copy a snap made is let go of this way; one let go already is gone (a late release, a tab's closing
@@ -1330,7 +1735,7 @@ class WarehouseOnPython(unittest.TestCase):
         status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
         self.assertEqual(status, 422, body)
         self.assertIn('could not be copied', body.decode())
-        self.assertEqual(self.frames.connection.execute(
+        self.assertEqual(self.frames.connection._con.execute(
             "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'snap'").fetchone()[0], 0, 'no copy left')
         self.assertIsNone(self.frames.file_table('snap'))
 
@@ -1370,6 +1775,67 @@ class WarehouseOnPython(unittest.TestCase):
         status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
         self.assertEqual((status, body.decode()), (422, '10,000,001 rows exceeds the 10,000,000 row snap limit. Narrow the '
                                                           'filter, or stay live.'))
+
+    def test_a_second_read_and_snap_are_served_while_a_slow_warehouse_snap_streams(self):
+        # the final audit's item 3 (2026-11-12): the warehouse snap streamed holding the frames' lock and DataCube's
+        # turn, so a slow warehouse held every read of the frames and every call into DataCube's code meanwhile
+        m = self.opened()
+        frame = self.frames.register('books', pa.table({'title': ['a', 'b'], 'pages': pa.array([10, 20], pa.int64())}))
+        self.slow = threading.Event()
+        snapped: dict = {}
+        streaming = threading.Thread(target=lambda: snapped.update(answer=self.call(
+            {'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')))
+        streaming.start()
+        try:
+            self.assertTrue(self.streaming.wait(60), 'the snap never began streaming')
+            served: dict = {}
+
+            def second():
+                pull = json.dumps(ll.parse('|' + frame.accessor + '->select(~[title, pages])'))
+                served['read'] = self.engine.answer('POST', '/plan-and-run.json', '', json.dumps(
+                    {'lambda': pull, 'model': frame.model, 'runtime': frame.runtime}))
+                served['snap'] = self.call({'op': 'snap', 'model': frame.model, 'runtime': frame.runtime, 'pull': pull},
+                                           '/snap.json')
+
+            reader = threading.Thread(target=second)
+            reader.start()
+            reader.join(60)
+            self.assertFalse(reader.is_alive(), 'a read of the frames waited on the warehouse snap streaming')
+            self.assertEqual(served['read'].status, 200, served['read'].body[:300])
+            status, body = served['snap']
+            self.assertEqual((status, json.loads(body)['rowCount']), (200, 2), body)
+            self.assertTrue(streaming.is_alive(), 'the warehouse snap was still streaming meanwhile')
+            # its name is reserved while it streams: the frame's copy took another
+            self.assertNotEqual(json.loads(body)['table'], 'snap')
+        finally:
+            self.slow.set()
+            streaming.join(60)
+        status, body = snapped['answer']
+        self.assertEqual((status, json.loads(body)['table'], json.loads(body)['rowCount']), (200, 'snap', 3), body)
+
+    def test_a_snaps_count_is_the_planners_plan_of_the_pulls_size(self):
+        # the final audit's item 1 (2026-11-12): the pull's statement was handed back to the planner as a host
+        # operation's query to count; the count is now the planner's own plan of the pull's size()
+        from legend_lite.engine import _count_of
+        m = self.opened()
+        pull = self.query(m)
+        status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': pull}, '/snap.json')
+        self.assertEqual(status, 200, body)
+        counted = ll.plan(m['model'], json.loads(_count_of(pull)), m['runtime'])
+        self.assertEqual(self.asked[0], counted.sql)
+        self.assertIn('COUNT(*)', counted.sql)
+        with self.assertRaises(ValueError) as refused:
+            _count_of(json.dumps({'_type': 'lambda', 'parameters': [], 'body': [{'_type': 'integer', 'value': 1}] * 2}))
+        self.assertEqual(str(refused.exception), "a snap's pull is one expression, not 2")
+
+    def test_a_count_the_warehouse_did_not_answer_copies_nothing(self):
+        # G7 (the final audit's item 4, 2026-11-12): a count of no row was read as 0 rows -- under the limit, copied on
+        m = self.opened()
+        self.uncounted = True
+        status, body = self.call({'op': 'snap', 'model': m['model'], 'runtime': m['runtime'], 'pull': self.query(m)}, '/snap.json')
+        self.assertEqual((status, body.decode()), (422, "the snap could not be counted: the warehouse answered 0 row(s), "
+                                                          "not its rows' count"))
+        self.assertEqual(self.pulls, 1, 'the count alone was read: nothing streamed')
 
     def test_an_expired_session_said_as_one(self):
         m = self.opened()

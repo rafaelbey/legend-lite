@@ -219,6 +219,14 @@ public final class Lowerer {
     private java.util.Set<com.legend.platform.Feature> features = java.util.Set.of();
     private boolean legacyNullUnsafeEquals;
 
+    /** Lite's own planning options (PlanOption): DETERMINISTIC_AS_OF keeps one right row per as-of match. */
+    private boolean deterministicAsOf;
+
+    public Lowerer withOptions(java.util.Set<com.legend.platform.PlanOption> options) {
+        this.deterministicAsOf = options.contains(com.legend.platform.PlanOption.DETERMINISTIC_AS_OF);
+        return this;
+    }
+
     public Lowerer withFeatures(java.util.Set<com.legend.platform.Feature> features) {
         FeatureRules.requireConsumed(features);
         this.features = features.isEmpty() ? java.util.Set.of() : java.util.EnumSet.copyOf(features);
@@ -230,6 +238,51 @@ public final class Lowerer {
     public Lowerer withEngineText() {
         this.engineText = true;
         return this;
+    }
+
+    /** A RELATION READ MORE THAN ONCE IS WRITTEN ONCE (2026-11-04, {@link SharedRelations}): a let's value is one node
+     *  of the statement's tree wherever its name is read, and it lowers once, a common table expression ({@code
+     *  __let<n>}) at the statement's head that each read names. Off in engine-text mode (legend-engine's own SQL, which
+     *  pastes it) and where the frame extracts the statement's subqueries as its own expressions (the engine's
+     *  cteExtractionPostProcessor: {@link #sharingRelations}). */
+    private boolean shareRelations = true;
+    /** While a statement lowers ({@link #lower(List)}): its shared relations; null between statements. */
+    private @com.legend.base.Nullable SharedRelations.Frame sharing;
+
+    /** Whether a relation the statement reads more than once is written once ({@code on}), or at each read as
+     *  legend-engine writes it: a frame whose post-processor extracts the statement's subqueries as common table
+     *  expressions of its own spelling. */
+    public Lowerer sharingRelations(boolean on) {
+        this.shareRelations = on;
+        return this;
+    }
+
+    /** {@code spec}, a relation the statement reads more than once: lowered the first time it is read, its rows a
+     *  common table expression of the statement's head; each read the expression by name. Written where it stands at
+     *  each read instead: a relation whose order the statement keeps (an ORDER BY at its top: a sort before a
+     *  positional read; a union's members, which a graph envelope serializes in their order, {@link
+     *  UnionSerialOrder}; a common table expression carries no order), and a bare read of one source (a raw grid, a
+     *  table: no larger than a reference to it, and a raw grid's report reads the grid as it is written). */
+    private SqlSelect sharedRead(SharedRelations.Frame frame, TypedSpec spec) {
+        SqlSource.Cte cte = frame.read.get(spec);
+        if (cte == null) {
+            SqlSelect body;
+            frame.lowering.add(spec);
+            try {
+                body = relation(spec);
+            } finally {
+                frame.lowering.remove(spec);
+            }
+            if (!body.orderBy().isEmpty() || UnionSerialOrder.surfaces(body) || SharedRelations.bare(body)) {
+                frame.nodes.remove(spec);
+                return body;
+            }
+            String name = SqlWith.SHARED_PREFIX + frame.written.size();
+            frame.written.add(new SqlWith.Cte(name, body));
+            cte = new SqlSource.Cte(name, name, body.outputs());
+            frame.read.put(spec, cte);
+        }
+        return SqlSelect.starOf(new SqlSource.Cte(cte.name(), nextAlias(), cte.outputs()));
     }
 
     /** Engine-parity join-distinct exists (ExistsJoinForm) — DRIVER
@@ -377,6 +430,31 @@ public final class Lowerer {
     }
 
     /**
+     * {@code bound}, a DateTime parameter read on a connection with a time zone, as that zone's wall time: upstream's
+     * {@code processDatePlaceHolder} wraps such a placeholder in {@code GMTtoTZ} (dbExtension.pure, a value converted
+     * from GMT to the connection's zone, as a literal is: {@link MatchFold#dateLit}) -- here the database converts it
+     * ({@code TIMEZONE(zone, TIMEZONE('UTC', p))}, the local-in rule), planned once (the re-audit's B-2, 2026-11-09). A
+     * Date parameter there is refused by name: upstream converts a date-time value and leaves a date-only one
+     * ({@code PlanDateParameterDateFormat}: the value's shape decides), which one placeholder of a declared type cannot
+     * tell apart. Any other expression, and every parameter on a GMT or UTC connection, as it is.
+     */
+    private @com.legend.base.Nullable SqlExpr zoned(@com.legend.base.Nullable SqlExpr bound) {
+        String zone = dbTimeZone;
+        if (!(bound instanceof SqlExpr.PlanParam p) || p.declared() == null || zone == null || zone.equals("GMT")
+                || zone.equals("UTC")) {
+            return bound;
+        }
+        return switch (p.declared()) {
+            case FLOAT, DECIMAL, NUMBER -> bound;
+            case DATE -> throw new com.legend.error.NotImplementedException("the Date parameter '" + p.name()
+                    + "' on a connection whose time zone is " + zone + ": upstream converts a date-time value to it and"
+                    + " leaves a date-only one, which a placeholder of the declared type cannot tell apart");
+            case DATE_TIME -> new SqlExpr.Call(SqlFn.TIMEZONE, List.of(new SqlExpr.StringLit(zone),
+                    new SqlExpr.Call(SqlFn.TIMEZONE, List.of(new SqlExpr.StringLit("UTC"), bound))));
+        };
+    }
+
+    /**
      * Lower a typed QUERY BODY: leading {@code let} statements bind their
      * lowered values into query scope (substitution — the lean output has no
      * trace of the lets); the final statement is the query.
@@ -386,9 +464,27 @@ public final class Lowerer {
         if (cellGrids == null) {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
+        TypedSpec root = withQueryLets(body);
+        SqlQuery q;
+        if (sharing == null && shareRelations && !engineText) {
+            // a relation read more than once, written once (SharedRelations): the statement's own names are its
+            // query lets and plan parameters, which its head reads as every part of it does
+            SharedRelations.Frame frame =
+                    new SharedRelations.Frame(SharedRelations.of(root, new java.util.HashSet<>(letBindings.keySet())));
+            sharing = frame;
+            try {
+                SqlQuery reads = lower(root);   // first: the reads write the expressions
+                q = SqlWith.prepend(List.copyOf(frame.written), reads);
+            } finally {
+                sharing = null;
+            }
+        } else {
+            q = lower(root);
+        }
         // J-tail: demand-driven subselect column pruning (engine parity —
         // isolated composites enumerate only consumed columns)
-        return SubselectPrune.prune(lower(withQueryLets(body)));
+        // a count of rows a declared key makes one is 1 (KeyedCounts: the time model's D2), then the unread pruned
+        return SubselectPrune.prune(engineText ? q : KeyedCounts.fold(q, tableKeys), !engineText);
     }
 
     /**
@@ -443,7 +539,7 @@ public final class Lowerer {
     /** The rows a write or a merge writes: {@code source} lowered, each of its columns one of {@code t}'s (the checker
      *  types them so, by name: WriteChecker). */
     private SqlQuery writtenRows(TypedSpec source, TypedTableReference t, String op) {
-        SqlQuery rows = namedColumns(SubselectPrune.prune(lower(source)));
+        SqlQuery rows = namedColumns(SubselectPrune.prune(lower(source), !engineText));
         java.util.Set<String> declared = new java.util.LinkedHashSet<>();
         java.util.Objects.requireNonNull(Type.schemaView(t.info().type()), "a store table's type is a relation")
                 .columns().forEach(c -> declared.add(c.name()));
@@ -498,6 +594,61 @@ public final class Lowerer {
         }
         throw new IllegalStateException(op + ": the table's scan reads " + scan.from().getClass().getSimpleName()
                 + ", not the table");
+    }
+
+    /** The read-only reload's swap being lowered (B2d.2), at most one: its source's tables read from the slice. */
+    private final ArrayDeque<com.legend.compiler.spec.typed.TypedTableSwap> swaps = new ArrayDeque<>();
+
+    /** The swap's scans, by alias: the rows each is read from. */
+    private final Map<String, SqlQuery> swappedScans = new HashMap<>();
+
+    /** {@code ts}'s source lowered with each table it reads by its typed reference swapped ({@link TableSwaps}). */
+    private SqlSelect overSlice(com.legend.compiler.spec.typed.TypedTableSwap ts) {
+        if (!swaps.isEmpty()) {
+            throw TableSwaps.refused("another reloaded slice");
+        }
+        swaps.push(ts);
+        try {
+            return TableSwaps.swapped(relation(ts.source()), ts, swappedScans);
+        } finally {
+            swaps.pop();
+            swappedScans.clear();
+        }
+    }
+
+    /** {@code source}, a read the reloaded slice cannot answer ({@code what}): itself, or refused by name under a
+     *  swap. */
+    private <T> T unswapped(T source, String what) {
+        if (!swaps.isEmpty()) {
+            throw TableSwaps.refused(what + (source instanceof String url ? url : ""));
+        }
+        return source;
+    }
+
+    /** The scan of the typed table {@code t}: a planned frame's CTE where its rows are a frame's (rung 12: the CTE's
+     *  columns keep the table's declared spelling, a quoted one quoted at every reader), else the table; under a
+     *  reloaded slice's swap, the slice's rows for it ({@link TableSwaps#read}). */
+    private SqlSelect tableRead(TypedTableReference t) {
+        if (t.frame() != null) {
+            unswapped(t, "a planned frame");
+            return SqlSelect.starOf(new SqlSource.Cte(t.frame(),
+                    com.legend.sql.AliasPrefix.frameReader(t.frame(), nextAlias()),
+                    OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns())));
+        }
+        if (t.call()) {
+            unswapped(t, "the tabular function " + t.table());
+        }
+        // its declared key noted under its alias (keyed: KeyedCounts, PR #81's final review, 2026-11-09)
+        SqlSource.Table table = keyed(t, new SqlSource.Table(t.table(), nextAlias(),
+                OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns()), t.call(),
+                t.storedTypes(), new com.legend.sql.NameQuoting(t.quotedSchema(), t.quotedTable())));
+        if (!swaps.isEmpty()) {
+            SqlQuery rows = TableSwaps.rows(t, swaps.peek());
+            if (rows != null) {
+                swappedScans.put(table.alias(), rows);
+            }
+        }
+        return SqlSelect.starOf(table);
     }
 
     private static @com.legend.base.Nullable String schemaOf(TypedTableReference t) {
@@ -942,7 +1093,23 @@ public final class Lowerer {
     // Relation ops
     // ==================================================================
 
+    /** Each table read's declared primary key, by the alias it is read under ({@link KeyedCounts}). */
+    private final java.util.Map<String, List<String>> tableKeys = new java.util.HashMap<>();
+
+    /** {@code table}, its key noted under its alias ({@link #tableKeys}). */
+    private SqlSource.Table keyed(TypedTableReference t, SqlSource.Table table) {
+        if (!t.key().isEmpty()) {
+            tableKeys.put(table.alias(), t.key());
+        }
+        return table;
+    }
+
     SqlSelect relation(TypedSpec spec) {
+        // a relation the statement reads more than once: written once, read by name (SharedRelations)
+        SharedRelations.Frame frame = sharing;
+        if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
+            return sharedRead(frame, spec);
+        }
         // POSITIONAL reads over a relation: at(n) IS slice(n, n+1);
         // first()/head() IS limit 1 — row selection, not value extraction
         if (spec instanceof TypedNativeCall pc
@@ -975,18 +1142,10 @@ public final class Lowerer {
         }
         return switch (spec) {
             case TypedSourceUrl su -> SqlSelect.starOf(
-                    new SqlSource.SourceUrl(su.url(), nextAlias(), outputsOf(su.info(), OutputCol.Origin.PHYSICAL)));
-            case TypedTableReference t -> t.frame() != null
-                    // rung 12: the class extent's rows are a planned frame's CTE
-                    // (its body reads the table, so the CTE's columns keep the table's
-                    // declared spelling: a quoted one stays quoted at every reader)
-                    ? SqlSelect.starOf(new SqlSource.Cte(t.frame(),
-                            com.legend.sql.AliasPrefix.frameReader(t.frame(), nextAlias()),
-                            OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns())))
-                    : SqlSelect.starOf(
-                    new SqlSource.Table(t.table(), nextAlias(),
-                            OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns()), t.call(),
-                            t.storedTypes(), new com.legend.sql.NameQuoting(t.quotedSchema(), t.quotedTable())));
+                    new SqlSource.SourceUrl(unswapped(su.url(), "the source URL "), nextAlias(),
+                            outputsOf(su.info(), OutputCol.Origin.PHYSICAL),
+                            su.records() ? SqlSource.SourceUrl.Form.RECORDS : SqlSource.SourceUrl.Form.ELEMENTS));
+            case TypedTableReference t -> tableRead(t);
 
             case TypedTds tds -> tdsLiteral(tds);
             // a VIEW at relation position: the engine plans it as an inline
@@ -997,11 +1156,14 @@ public final class Lowerer {
                     ? SqlSelect.starOf(new SqlSource.Subselect(relation(v.body()), nextAlias(), v.view()))
                     : relation(v.body());
 
-            case com.legend.compiler.spec.typed.TypedRawSqlRelation raw -> rawGrid(raw);   // Phase 1c
-            case com.legend.compiler.spec.typed.TypedCatalogGrid g -> catalogGrid(g);
+            case com.legend.compiler.spec.typed.TypedRawSqlRelation raw -> rawGrid(unswapped(raw, "a raw SQL relation"));
+            case com.legend.compiler.spec.typed.TypedCatalogGrid g -> catalogGrid(unswapped(g, "a catalog grid"));
 
             // leg 3.4 step 2: a planned frame, referenced by name (FrameRefs)
-            case com.legend.compiler.spec.typed.TypedFrameRef fr -> FrameRefs.reference(this, fr);
+            case com.legend.compiler.spec.typed.TypedFrameRef fr -> FrameRefs.reference(this,
+                    unswapped(fr, "a planned frame"));
+            // a relation read over a reloaded slice's rows (B2d.2): each table it reads by its typed reference swapped
+            case com.legend.compiler.spec.typed.TypedTableSwap ts -> overSlice(ts);
 
             case TypedFilter f -> filter(f);
 
@@ -1648,6 +1810,10 @@ public final class Lowerer {
                                     || neg.args().get(0) instanceof TypedCFloat
                                     || neg.args().get(0) instanceof TypedCDecimal)) {
                 extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
+            } else if (argSpec instanceof TypedNativeCall && rowFree(argSpec)) {
+                // a constant the database computes (a library word's parameter made into one, 90 / 100: the frame
+                // offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1) -- it reads no row
+                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
             } else if (argSpec instanceof TypedCast vc
                     && vc.source() instanceof TypedVariable) {
                 // $x->cast(@T)->plus(): the grouped VALUES cast before
@@ -1848,7 +2014,7 @@ public final class Lowerer {
         if (a2 != null) {
             return a2;
         }
-        throw new IllegalStateException("extend/project columns "
+        throw new IsolationWall("extend/project columns "
                 + columns.stream().map(TypedFuncCol::name).toList()
                 + " reference names unresolvable even after isolation"
                 + (miss[0] == null ? "" : " [col='" + miss[0] + "' ref='" + miss[1] + "']")
@@ -1952,6 +2118,12 @@ public final class Lowerer {
                     return null;
                 }
             }
+        }
+        // the copies the columns write, their rules' included (Fold.overCopied): past the budget, and where the base
+        // isolated reads as it did, the retry over the isolated base reads the projection by name (no miss to report:
+        // the retry's reads are a subselect's columns)
+        if (Fold.overCopied(base, ps) != null) {
+            return null;
         }
         return target.withProjections(ps);
     }
@@ -2097,7 +2269,7 @@ public final class Lowerer {
             // row set, a window's, which no scope may write in place) is the enclosing boundary's to cure: it isolates
             // its select, the column becomes a plain one, and the correlated read resolves
             case Resolution.Unfoldable u when u.enclosing() -> throw new UnfoldableRef(u.column(), true);
-            case Resolution.Unfoldable u -> throw new IllegalStateException(
+            case Resolution.Unfoldable u -> throw new IsolationWall(
                     op + " predicate references column '" + u.column()
                             + "', unresolvable even after isolation [param="
                             + lambda.parameters().get(0) + "; pred="
@@ -2274,6 +2446,20 @@ public final class Lowerer {
      * throw {@link UnfoldableRef}; callers at TRY boundaries convert via
      * {@link #attempt} (the ONE catch site).
      */
+    /** AN ISOLATION WALL (C5-J item 4, 2026-11-15: named, until then an IllegalStateException, so that a caller that
+     *  means this condition catches it alone, G7 -- the test road's plan rows, {@code planner.PlanAllocations
+     *  .registerPlanRows}): a reference the lowering cannot resolve even after isolating its select -- a computed
+     *  column a filter, an extend or project, a group, a select, a rename, a sort ({@code Sorts}, the C5-J audit's
+     *  nit) or a relation cast reads, or a join condition's variable that neither side nor an enclosing row holds. Its
+     *  message is the wall's, unchanged. */
+    public static final class IsolationWall extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        IsolationWall(String message) {
+            super(message);
+        }
+    }
+
     /**
      * The RELATION-LEVEL try boundary: build the op over the folded select;
      * a computed-column reference (extend'ed expression, window column) is
@@ -2288,7 +2474,7 @@ public final class Lowerer {
             try {
                 return build.apply(isolate(base));
             } catch (UnfoldableRef second) {
-                throw new IllegalStateException(op + " reference '"
+                throw new IsolationWall(op + " reference '"
                         + second.getMessage() + "' cannot be resolved even after"
                         + " isolation");
             }
@@ -2326,7 +2512,7 @@ public final class Lowerer {
             base = isolate(base);
             ps = Fold.tryProjectAll(base, columns, contract);
             if (ps == null) {
-                throw new IllegalStateException("select/distinct columns " + columns
+                throw new IsolationWall("select/distinct columns " + columns
                         + " cannot all be resolved even after isolation");
             }
         }
@@ -2412,7 +2598,7 @@ public final class Lowerer {
             String from = sourceOf.apply(c.name());
             SqlExpr e = Fold.resolveInto(base, from);
             if (e == null) {
-                throw new IllegalStateException("rename source column '" + from
+                throw new IsolationWall("rename source column '" + from
                         + "' cannot be resolved after isolation");
             }
             ps.add(new SqlSelect.Projection(e, c.name().equals(
@@ -2605,7 +2791,7 @@ public final class Lowerer {
                 String parameter = tds.parameterAt(r, i);
                 if (parameter != null) {
                     // a cell bound when the plan runs (an activity's trace stamp, M3f): the statement's own parameter
-                    SqlExpr bound = letBindings.get(parameter);
+                    SqlExpr bound = zoned(letBindings.get(parameter));
                     if (bound == null) {
                         throw new IllegalStateException("a TDS cell is the plan parameter '" + parameter + "', which"
                                 + " the statement's lowering does not bind (bindPlanParam)");
@@ -2758,10 +2944,145 @@ public final class Lowerer {
         if (aj.condition().isPresent()) {
             on = SqlExpr.Call.of(SqlFn.AND, sideCondition(aj.condition().get(), left, right), on);
         }
+        if (deterministicAsOf) {
+            right = oneRowPerMatch(right, on);
+        }
         Set<String> leftNames = new HashSet<>();
         Type.requireRelationSchema(aj.left().info().type()).columns().forEach(c -> leftNames.add(c.name()));
         return joined(new SqlSource.Join(left, right, SqlSource.Join.Kind.ASOF_LEFT, on),
                 aj.prefix(), aj.right(), aj.info(), null, leftNames::contains);
+    }
+
+    /**
+     * AS-OF, DETERMINISTIC, AN OPTION (PlanOption.DETERMINISTIC_AS_OF; the user, 2026-11-07: "Can we make as of
+     * deterministic?" -- "I would have option to not take this cost penalty by default but then our tests should use the
+     * option"; docs/SEMANTICS_REGISTER.md): an
+     * as-of join matches each left row with ONE right row, as every as-of join does (DuckDB's, Snowflake's, kdb+'s aj,
+     * pandas' merge_asof) -- but where right rows tie on the match (the same keys, the same as-of value), DuckDB and
+     * Snowflake answer any one of them and the emulation of a database without one answered every one. Here the right
+     * side keeps one row per match before the join -- by ROW_NUMBER over its own operands of the ON's equalities and
+     * inequality, the greatest row by its columns in order, descending, an absent value last ("the last", as kdb+ and
+     * pandas keep it) -- so every database answers the same row. The side keeps its alias, the ON reads it as before;
+     * an ON with no inequality between the sides, or a side that is no single source, is left as it is.
+     */
+    private SqlSource oneRowPerMatch(SqlSource right, SqlExpr on) {
+        if (right instanceof SqlSource.Join) {
+            return right;
+        }
+        String ra = right.alias();
+        List<SqlExpr> conjuncts = new ArrayList<>();
+        conjunctsOf(on, conjuncts);
+        List<SqlExpr> keys = new ArrayList<>();
+        // a conjunct of the right side alone (q.venue != 'DARK') filters its rows before the rank, so the row kept is
+        // one the ON takes; a conjunct of the left side alone chooses no right row; any other that reads both sides
+        // and is no equality or inequality of one side's operand with the other's (an OR, a function of both) leaves
+        // the side as it is -- the rank cannot keep the row it would take (the final review of PR #81, 2026-11-09: a
+        // tied row the ON then refused had been kept, its left row matching an older one or none)
+        List<SqlExpr> rightOnly = new ArrayList<>();
+        boolean inequality = false;
+        for (SqlExpr c : conjuncts) {
+            if (!reads(c, ra)) {
+                continue;
+            }
+            if (readsOnly(c, ra)) {
+                rightOnly.add(c);
+                continue;
+            }
+            if (!(c instanceof SqlExpr.Call call) || call.args().size() != 2) {
+                return right;
+            }
+            boolean equality = call.fn() == SqlFn.EQUAL || call.fn() == SqlFn.NULL_SAFE_EQUAL;
+            boolean ordering = call.fn() == SqlFn.GREATER || call.fn() == SqlFn.GREATER_EQUAL
+                    || call.fn() == SqlFn.LESS || call.fn() == SqlFn.LESS_EQUAL;
+            if (!equality && !ordering) {
+                return right;
+            }
+            SqlExpr a = call.args().get(0);
+            SqlExpr b = call.args().get(1);
+            SqlExpr own = readsOnly(a, ra) && !reads(b, ra) ? a : readsOnly(b, ra) && !reads(a, ra) ? b : null;
+            if (own == null) {
+                return right;
+            }
+            keys.add(own);
+            inequality |= ordering;
+        }
+        if (!inequality) {
+            return right;
+        }
+        List<SqlSelect.Projection> columns = new ArrayList<>();
+        List<SqlSelect.SortKey> greatest = new ArrayList<>();
+        for (OutputCol oc : right.outputs()) {
+            SqlExpr.Column col = SqlExpr.Column.of(ra, oc);
+            columns.add(new SqlSelect.Projection(col, oc.name(), oc));
+            // every column a database orders: a scalar's (not JSON's) and a decimal's -- two tied rows that differ in a
+            // price alone had kept the one the database chose (the tenet audit of PR #81, 2026-11-13)
+            if (oc.type() instanceof SqlType.Scalar sc && sc != SqlType.Scalar.JSON
+                    || oc.type() instanceof SqlType.Decimal) {
+                greatest.add(new SqlSelect.SortKey(col, false, SqlSelect.SortKey.NullOrder.NULLS_LAST, null));
+            }
+        }
+        OutputCol rankOut = new OutputCol("__asof_rank", SqlType.Scalar.BIGINT, false);
+        List<SqlSelect.Projection> ranked = new ArrayList<>(columns);
+        ranked.add(new SqlSelect.Projection(new SqlExpr.WindowCall(
+                new SqlAgg.RankingFn(SqlAgg.Fn.ROW_NUMBER, List.of()), keys, greatest, null), rankOut.name(), rankOut));
+        String inner = nextAlias();
+        SqlSelect rankedSelect = SqlSelect.starOf(right).withProjections(ranked);
+        if (!rightOnly.isEmpty()) {
+            SqlExpr filter = rightOnly.get(0);
+            for (SqlExpr c : rightOnly.subList(1, rightOnly.size())) {
+                filter = SqlExpr.Call.of(SqlFn.AND, filter, c);
+            }
+            rankedSelect = rankedSelect.withWhere(filter);
+        }
+        SqlSource rankedSource = new SqlSource.Subselect(rankedSelect, inner, null);
+        List<SqlSelect.Projection> kept = new ArrayList<>();
+        for (OutputCol oc : right.outputs()) {
+            kept.add(new SqlSelect.Projection(SqlExpr.Column.of(inner, oc), oc.name(), oc));
+        }
+        SqlSelect one = SqlSelect.starOf(rankedSource).withProjections(kept).withWhere(
+                SqlExpr.Call.of(SqlFn.EQUAL, SqlExpr.Column.of(inner, rankOut), new SqlExpr.IntLit(1)));
+        return new SqlSource.Subselect(one, ra, null);
+    }
+
+    /** {@code e}'s conjuncts: an AND's, a parenthesized one's, else itself. */
+    private static void conjunctsOf(SqlExpr e, List<SqlExpr> out) {
+        if (e instanceof SqlExpr.Group g) {
+            conjunctsOf(g.inner(), out);
+        } else if (e instanceof SqlExpr.Call c && c.fn() == SqlFn.AND) {
+            c.args().forEach(a -> conjunctsOf(a, out));
+        } else {
+            out.add(e);
+        }
+    }
+
+    /** Whether {@code e} reads a column of {@code alias}. */
+    private static boolean reads(SqlExpr e, String alias) {
+        if (e instanceof SqlExpr.Column c && alias.equals(c.table())) {
+            return true;
+        }
+        for (SqlExpr k : e.children()) {
+            if (reads(k, alias)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code e} reads columns of {@code alias} and of no other source. */
+    private static boolean readsOnly(SqlExpr e, String alias) {
+        Set<String> tables = new HashSet<>();
+        tablesRead(e, tables);
+        return tables.equals(Set.of(alias));
+    }
+
+    /** The sources {@code e}'s columns are of ({@code "null"} for an unqualified one). */
+    private static void tablesRead(SqlExpr e, Set<String> out) {
+        if (e instanceof SqlExpr.Column c) {
+            out.add(String.valueOf(c.table()));
+        }
+        for (SqlExpr k : e.children()) {
+            tablesRead(k, out);
+        }
     }
 
     /**
@@ -2885,7 +3206,7 @@ public final class Lowerer {
                         return found.expr();
                     }
                 }
-                throw new IllegalStateException("join condition reads '$" + var
+                throw new IsolationWall("join condition reads '$" + var
                         + "', neither of its sides nor an enclosing row");
             }
             boolean isLeft = leftVar.equals(var);
@@ -2941,6 +3262,11 @@ public final class Lowerer {
                                 over.frame()),
                         a.name(), Fold.named(contract, a.name())));
             }
+            // the copies the window columns write (Fold.overCopied): past the budget, and where the base isolated reads as it
+            // did, isolated and read by name
+            if (Fold.overCopied(b, ps) instanceof String copied) {
+                throw new UnfoldableRef(copied);
+            }
             return b.withProjections(ps);
         });
         // a class-extent window closes its select (TypedExtendWindow
@@ -2959,6 +3285,9 @@ public final class Lowerer {
                 ps.add(new SqlSelect.Projection(
                         Windows.windowize(aggValue(b, a), List.of(), List.of(), null),
                         a.name(), Fold.named(contract, a.name())));
+            }
+            if (Fold.overCopied(b, ps) instanceof String copied) {
+                throw new UnfoldableRef(copied);
             }
             return b.withProjections(ps);
         });
@@ -2993,7 +3322,10 @@ public final class Lowerer {
                             : k.ascending() ? SqlSelect.SortKey.NullOrder.NULLS_LAST
                                     : SqlSelect.SortKey.NullOrder.NULLS_FIRST, null));
         }
-        return new Over(parts, keys, over.frame().map(Windows::sqlFrame).orElse(null));
+        // a bound the database computes (a parameter, arithmetic over one) lowered as any scalar: it reads no row
+        ColumnResolver none = scopedResolver(base, null);
+        return new Over(parts, keys, over.frame().map(f -> Windows.sqlFrame(f, v -> scalar(refusingFail(v), none)))
+                .orElse(null));
     }
 
     /**
@@ -3033,7 +3365,7 @@ public final class Lowerer {
                 // an ALIAS whose defining expression must substitute (a raw
                 // FROM-qualified ref binds to nothing).
                 args.add(resolveOrThrow(base, p.property()));
-                trailingIntArgs(call, args);
+                trailingIntArgs(call, args, base);
                 return new SqlExpr.WindowCall(new SqlAgg.ValueFn(fn.sqlName(), args),
                         over.partitionBy(), over.orderBy(), fn.readsFrame() ? over.frame() : null);
             }
@@ -3097,7 +3429,7 @@ public final class Lowerer {
                             + "' needs a property access naming its column");
                 }
                 List<SqlExpr> args = new ArrayList<>();
-                trailingIntArgs(call, args);
+                trailingIntArgs(call, args, base);
                 // a ranking reads the partition, never a frame (WindowFn.readsFrame)
                 return new SqlExpr.WindowCall(new SqlAgg.RankingFn(fn.sqlName(), args),
                         over.partitionBy(), over.orderBy(), null);
@@ -3162,14 +3494,52 @@ public final class Lowerer {
         return e;
     }
 
+    /** {@code spec}, a value that reads no row (a frame's or a lag's offset), refused when planned where it fails
+     *  unconditionally -- a {@code fail(message)} outside any {@code if}'s branches (in its condition, or none), which
+     *  would raise on every row: its
+     *  message the refusal's (a library's word that tables its parameters, a decomposition's cycle of a SAMPLE BY's
+     *  period, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md S1d). */
+    private static TypedSpec refusingFail(TypedSpec spec) {
+        if (spec instanceof TypedNativeCall nc
+                && com.legend.builtin.Pure.AT_ASSERTS_FAIL.contains(nc.callee().id())) {
+            String message = !nc.args().isEmpty() && nc.args().get(0) instanceof TypedCString m ? m.value() : "fail";
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.TYPE, message);
+        }
+        if (spec instanceof com.legend.compiler.spec.typed.TypedIf ti) {
+            // its condition is evaluated whatever it answers; its branches are not
+            refusingFail(ti.condition());
+        } else {
+            spec.children().forEach(Lowerer::refusingFail);
+        }
+        return spec;
+    }
+
+    /** Whether {@code spec} reads no row: literals, and functions of them (a lambda of no parameter among them, an
+     *  {@code if}'s branch) -- a value the database computes once for every row. */
+    private static boolean rowFree(TypedSpec spec) {
+        return switch (spec) {
+            case TypedVariable ignored -> false;
+            case com.legend.compiler.spec.typed.TypedLambda l -> l.parameters().isEmpty()
+                    && l.children().stream().allMatch(Lowerer::rowFree);
+            case com.legend.compiler.spec.typed.TypedPropertyAccess ignored -> false;
+            default -> spec.children().stream().allMatch(Lowerer::rowFree);
+        };
+    }
+
     /**
      * Literal Integer args (ntile n, lag/lead offset) ride along; variable
-     * refs are the window params; anything else is LOUD, never dropped.
+     * refs are the window params; a value that reads no row (a library word's
+     * parameter, arithmetic over one: the frame offset's rule,
+     * docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1, S1d) lowered as
+     * any scalar, the database's to compute; anything else is LOUD, never
+     * dropped.
      */
-    private static void trailingIntArgs(TypedNativeCall call, List<SqlExpr> args) {
+    private void trailingIntArgs(TypedNativeCall call, List<SqlExpr> args, SqlSelect base) {
         for (TypedSpec a : call.args()) {
             if (a instanceof TypedCInteger c) {
                 args.add(new SqlExpr.IntLit(c.value().longValue()));
+            } else if (a instanceof TypedNativeCall && rowFree(a)) {
+                args.add(scalar(refusingFail(a), scopedResolver(base, null)));
             } else if (!(a instanceof TypedVariable)) {
                 throw new IllegalStateException("window function argument of kind "
                         + a.getClass().getSimpleName() + " is not supported (literals only)");
@@ -3217,6 +3587,8 @@ public final class Lowerer {
                     : new SqlExpr.IntLit(c.value().longValue());
             case TypedCString c -> new SqlExpr.StringLit(c.value());
             case TypedCBoolean c -> new SqlExpr.BoolLit(c.value());
+            // a value a planned statement answers (B2d.2, 2026-11-11): its statement, read where the value stands
+            case com.legend.compiler.spec.typed.TypedPlannedValue v -> new SqlExpr.ScalarSubquery(v.statement());
             // B8: exact digits emit as DecimalLit under the Float label (see CFloat)
             case TypedCFloat c -> c.exact() != null
                     ? new SqlExpr.DecimalLit(c.exact())
@@ -3562,7 +3934,7 @@ public final class Lowerer {
             // A bare variable: a query-level let binding substitutes; else a
             // lambda variable (a list element inside exists/forAll etc.).
             case TypedVariable v -> {
-                SqlExpr bound = letBindings.get(v.name());
+                SqlExpr bound = zoned(letBindings.get(v.name()));
                 yield bound != null ? bound
                         : Objects.requireNonNull(columns.resolve(v.name(), null),
                                 () -> "unresolvable variable '$" + v.name() + "'");
@@ -3874,6 +4246,11 @@ public final class Lowerer {
                 yield ie;
             }
             case TypedNativeCall n when formatOverSlots(n) -> formatted(n, columns);
+            // isEmpty/isNotEmpty over read(row, ~[a, b]) (2026-11-02): the rule takes the read's cells, each column
+            // read as the row's column is, and tests them -- no list is made (Scalars.overCells)
+            case TypedNativeCall n when Scalars.overCells(n) -> NullSemantics.verbatim(
+                    verbatimEquality || legacyNullUnsafeEquals, Scalars.lower(n, n.args().get(0).children().stream()
+                            .map(c -> scalar(c, columns)).toList(), features, implementations));
             // arg lowering rides the unary-lambda binding convention
             // (LambdaBinding — M4's replacement for the parked branch's
             // LambdaWire ThreadLocal): a unary lambda param carries the
@@ -4282,7 +4659,7 @@ public final class Lowerer {
             out = tryRelationCast(isolate(first), src, tgtRow, c);
         }
         if (out == null) {
-            throw new IllegalStateException("relation cast columns unresolvable"
+            throw new IsolationWall("relation cast columns unresolvable"
                     + " even after isolation: " + tgtRow.typeName());
         }
         return out;

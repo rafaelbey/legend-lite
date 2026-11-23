@@ -462,8 +462,19 @@ final class Scalars {
         Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.forEach(f -> RULES.put(f, (n, args) -> listValued(n.args().get(0))   // col unless empty
                 ? new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.Call(SqlFn.EQUAL, List.of(SqlExpr.Call.of(SqlFn.COALESCE,
                         SqlExpr.Call.of(SqlFn.LIST_LENGTH, args.get(0)), new SqlExpr.IntLit(0)), new SqlExpr.IntLit(0))), args.get(1))), args.get(0)) : SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1))));
+        // read(row, ~[a, b]) (2026-11-02): the row's values in several columns. It is no SQL list: isEmpty and
+        // isNotEmpty over it read the cells themselves (the Lowerer hands them over, Lowerer.overCells), no column
+        // with a value / some column with one, which every database spells; any other use is refused by name
+        RULES.put(com.legend.model.FunctionId.of(Pure.READ__T_1__COL_SPEC_ARRAY_1), (n, args) -> {
+            throw new com.legend.error.NotImplementedException("read over several columns, " + n.args().size()
+                    + " of them, is read by isEmpty or isNotEmpty over a row's cells (a filter's or an extend's row);"
+                    + " read each column with read(row, ~name) for any other use");
+        });
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_IS_EMPTY) {
-            RULES.put(f, (n, args) -> args.get(0) instanceof SqlExpr.TaggedList tl
+            RULES.put(f, (n, args) -> overCells(n)
+                    ? args.stream().<SqlExpr>map(c -> SqlExpr.Call.of(SqlFn.IS_NULL, c))
+                            .reduce((a, b) -> SqlExpr.Call.of(SqlFn.AND, a, b)).orElseThrow()
+                    : args.get(0) instanceof SqlExpr.TaggedList tl
                     ? SqlExpr.Call.of(SqlFn.EQUAL, TaggedLists.size(tl), new SqlExpr.IntLit(0))   // track L
                     : listValued(n.args().get(0))
                     ? new SqlExpr.Call(SqlFn.EQUAL, List.of(
@@ -474,7 +485,10 @@ final class Scalars {
                     : new SqlExpr.Call(SqlFn.IS_NULL, args));
         }
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_IS_NOT_EMPTY) {
-            RULES.put(f, (n, args) -> args.get(0) instanceof SqlExpr.TaggedList tl
+            RULES.put(f, (n, args) -> overCells(n)
+                    ? args.stream().<SqlExpr>map(c -> SqlExpr.Call.of(SqlFn.IS_NOT_NULL, c))
+                            .reduce((a, b) -> SqlExpr.Call.of(SqlFn.OR, a, b)).orElseThrow()
+                    : args.get(0) instanceof SqlExpr.TaggedList tl
                     ? SqlExpr.Call.of(SqlFn.GREATER, TaggedLists.size(tl), new SqlExpr.IntLit(0))   // track L
                     : listValued(n.args().get(0))
                     ? new SqlExpr.Call(SqlFn.GREATER, List.of(
@@ -1254,6 +1268,10 @@ final class Scalars {
                             ? ma.tagged(SqlExpr.Call.of(SqlFn.LIST_MIN, ma.valList()))
                             : new SqlExpr.Call(SqlFn.LEAST, args);
                 }
+                SqlExpr fused = reducedOverRelation(args.get(0), SqlAgg.Fn.MIN);
+                if (fused != null) {
+                    return fused;
+                }
                 return isToOne(n.args().get(0))
                         ? args.get(0)
                         : SqlExpr.Call.of(SqlFn.LIST_MIN, emptyConformed(args.get(0), n.args().get(0)));
@@ -1276,6 +1294,10 @@ final class Scalars {
                     return ma != null
                             ? ma.tagged(SqlExpr.Call.of(SqlFn.LIST_MAX, ma.valList()))
                             : new SqlExpr.Call(SqlFn.GREATEST, args);
+                }
+                SqlExpr fused = reducedOverRelation(args.get(0), SqlAgg.Fn.MAX);
+                if (fused != null) {
+                    return fused;
                 }
                 return isToOne(n.args().get(0))
                         ? args.get(0)
@@ -2730,6 +2752,16 @@ final class Scalars {
         return arg.info().multiplicity().isMany();
     }
 
+    /** Is {@code call} an {@code isEmpty} or {@code isNotEmpty} over a {@code read(row, ~[a, b])}? Its lowered
+     *  arguments are then the read's cells, one per column ({@link Lowerer}'s arm for it), not the read. */
+    static boolean overCells(TypedNativeCall call) {
+        return (Pure.AT_COLLECTION_IS_EMPTY.contains(call.callee().id())
+                        || Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(call.callee().id()))
+                && call.args().size() == 1
+                && call.args().get(0) instanceof TypedNativeCall read
+                && read.callee().id().equals(com.legend.model.FunctionId.of(Pure.READ__T_1__COL_SPEC_ARRAY_1));
+    }
+
 
 
 
@@ -2859,6 +2891,11 @@ final class Scalars {
         // type is known HERE, the spelling is each dialect's.
         if (t == Type.Primitive.BOOLEAN) {
             return SqlExpr.Call.of(SqlFn.BOOL_TO_TEXT, x);
+        }
+        // a Decimal's or a Number's text is a SEMANTIC node too (the tenets audit's M-6, A6, 2026-11-10): the operand's
+        // Pure type is known HERE, its plain digits each dialect's to spell
+        if (t == Type.Primitive.DECIMAL || t == Type.Primitive.NUMBER) {
+            return SqlExpr.Call.of(SqlFn.DECIMAL_TO_TEXT, x);
         }
         return new SqlExpr.Cast(x, PureSql.type(Type.Primitive.STRING));
     }
@@ -2990,6 +3027,29 @@ final class Scalars {
                 ? cell.substring(0, cell.length() - 1) : cell;
     }
 
+    /** A TDS cell's date, in its ISO shape (the final audit, 2026-11-12: the class of the test-data routes' literal). */
+    private static final Pattern TDS_DATE = Pattern.compile("[+-]?\\d{1,9}-\\d{2}-\\d{2}");
+
+    /** A TDS cell's date or date-time, in its ISO shape: a date, then optionally a time (to the second, a fraction of up
+     *  to nine digits) and an offset. */
+    private static final Pattern TDS_DATE_TIME = Pattern.compile("[+-]?\\d{1,9}-\\d{2}-\\d{2}"
+            + "([T ]\\d{2}(:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?)?)?([+-]\\d{2}(:?\\d{2})?|Z)?");
+
+    /**
+     * {@code text}, a TDS literal's cell for a column of {@code type}, where it has {@code shape}: a typed literal's text
+     * is written into the statement as it is ({@code DATE '<text>'}), so a cell of any other shape -- a quote above all,
+     * which would end the literal -- is refused by name, never written (the final audit, 2026-11-12: a query's own
+     * {@code #TDS} cell for an annotated StrictDate, Date or DateTime column reached the literal unchecked).
+     */
+    private static String isoCell(String text, Pattern shape, Type type) {
+        if (!shape.matcher(text).matches()) {
+            throw new IllegalArgumentException("a TDS cell '" + text + "' of a " + type.typeName() + " column is no"
+                    + " ISO " + (shape == TDS_DATE ? "date (yyyy-MM-dd)" : "date or date-time (yyyy-MM-dd[THH:mm[:ss[.f]]]"
+                    + "[offset])") + ": refused, never written into a statement");
+        }
+        return text;
+    }
+
     static SqlExpr tdsCell(String cell, Type type) {
         if (cell == null || cell.isEmpty()
                 || cell.equals(PlatformTypes.TDS_NULL_CELL)
@@ -3025,7 +3085,7 @@ final class Scalars {
             return new SqlExpr.BoolLit(Boolean.parseBoolean(cell));
         }
         if (type == Type.Primitive.STRICT_DATE) {
-            return new SqlExpr.DateLit(cell.startsWith("%") ? cell.substring(1) : cell);
+            return new SqlExpr.DateLit(isoCell(cell.startsWith("%") ? cell.substring(1) : cell, TDS_DATE, type));
         }
         if (type == Type.Primitive.DATE_TIME || type == Type.Primitive.DATE) {
             String v = cell.startsWith("%") ? cell.substring(1) : cell;
@@ -3038,6 +3098,7 @@ final class Scalars {
             if (frac.find()) {
                 v = v.substring(0, frac.start()) + "." + frac.group(1).substring(0, 6);
             }
+            v = isoCell(v, TDS_DATE_TIME, type);
             // pure Date is VALUE-polymorphic (cluster 40 companion): a
             // date-only cell stays a DATE literal — without this a
             // Date[1] column of date-only cells would render
@@ -3300,10 +3361,9 @@ final class Scalars {
             }
             var typed = argIdx - 1 < typedElems.size() ? typedElems.get(argIdx - 1) : null;
             if (d == 't' && i + 2 < fmt.length() && fmt.charAt(i + 2) == '{') {
-                int close = fmt.indexOf('}', i + 3);
-                if (close < 0) {
-                    throw new IllegalStateException("unterminated %t{ in format: " + fmt);
-                }
+                // the pattern's end found as pure finds it, quotes read; never ending, refused with pure's words
+                // (C5-J item 5, 2026-11-15: until then the first brace, and a bare IllegalStateException without one)
+                int close = DateFormats.endOfPattern(fmt, i + 2);
                 spread.set(argIdx, dateWithPattern(fmt.substring(i + 3, close), spread.get(argIdx)));
                 out.append("%s");
                 argIdx++;
@@ -3388,12 +3448,15 @@ final class Scalars {
         int zb = pattern.indexOf(']');
         String zone = pattern.substring(1, zb);
         String pat = pattern.substring(zb + 1);
-        boolean offsetSuffix = pat.endsWith("Z");
+        // the offset is an UNQUOTED Z: a quoted one is text, as in pure (C5-J item 5, 2026-11-15)
+        boolean offsetSuffix = pat.endsWith("Z") && DateFormats.unquoted(pat, 'Z').contains(pat.length() - 1);
         if (offsetSuffix) {
             pat = pat.substring(0, pat.length() - 1);
         }
-        if (pat.contains("Z")) {
-            throw new IllegalStateException(
+        if (!DateFormats.unquoted(pat, 'Z').isEmpty()) {
+            // a construct not implemented, refused by name as DateFormats refuses an unsupported token (the C4 final fix
+            // round's B4, 2026-11-14: until then a bare IllegalStateException, which the server answered 500 as a bug)
+            throw new NotImplementedException(
                     "a zone-shifted date pattern supports Z only as a suffix: " + pattern);
         }
         SqlExpr wall = SqlExpr.Call.of(SqlFn.TIMEZONE, new SqlExpr.StringLit(zone),
@@ -3660,6 +3723,30 @@ final class Scalars {
      *  database's print of a Number or a Date refuses (BigQuery: []->cast(@Number)->max() compared a STRING with a
      *  FLOAT64, []->cast(@Date)->max() was a FORMAT_DATETIME of a STRING; on the lane 2026-10-21). A typed list passes
      *  untouched. */
+    /**
+     * A REDUCTION OF A RELATION'S MAP, {@code $px->map(r|$r.date)->max()}: the relation's values aggregated where they
+     * are, {@code (SELECT MAX(value) FROM ...)}, never collected into a list first -- the list a database without
+     * lists cannot hold (decision 8 of docs/TS_DECISIONS_2026_11_07.md, 2026-11-07: the data's last date as a
+     * scalar). {@code arg} is {@link ValueCollections#collectAsList}'s subquery, its nulls dropped (CompactList) or
+     * not; MAX and MIN skip NULLs and answer NULL over no rows, as the list's reduction does.
+     * Null where {@code arg} is no such list.
+     */
+    private static @com.legend.base.Nullable SqlExpr reducedOverRelation(SqlExpr arg, SqlAgg.Fn fn) {
+        SqlExpr list = arg instanceof SqlExpr.CompactList c ? c.list() : arg;
+        if (!(list instanceof SqlExpr.ScalarSubquery q) || !(q.subquery() instanceof com.legend.sql.SqlSelect s)
+                || s.projections().size() != 1 || !(s.projections().get(0).expr() instanceof SqlAgg.Reducer r)
+                || r.fn() != SqlAgg.Fn.LIST || r.args().size() != 1 || r.distinct() || !r.orderBy().isEmpty()
+                || r.args().get(0) instanceof SqlExpr.ArrayLit || !s.groupBy().isEmpty()) {
+            return null;
+        }
+        SqlAgg.Reducer reduced = new SqlAgg.Reducer(fn, r.args(), false, List.of());
+        if (!(reduced.type() instanceof com.legend.sql.TypeFact.Typed t)) {
+            return null;
+        }
+        return new SqlExpr.ScalarSubquery(s.withProjections(List.of(new com.legend.sql.SqlSelect.Projection(reduced,
+                null, new com.legend.sql.OutputCol("value", t.type(), true)))));
+    }
+
     private static SqlExpr emptyConformed(SqlExpr list, TypedSpec arg) {
         return list.type() instanceof com.legend.sql.TypeFact.Bottom
                 ? PureSql.typedList(list, arg.info().type())

@@ -1265,6 +1265,31 @@ impl AnsiSqlRenderer for MongoDb {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for MongoDb {
+    /// 3 digits of a second (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn timestamp_column_digits(&self) -> i32 {
+        3
+    }
+
+    /// None: its errors carry a raise's text (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
+        None
+    }
+
+    /// None the database must have that a session statement cannot set (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
+        None
+    }
+
+    /// It writes each read of a WITH again (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn writes_each_read_of_a_with_again(&self) -> bool {
+        true
+    }
+
+    /// A shared relation is not staged: no temporary table of a query here (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
+    fn stages_shared_relations(&self) -> bool {
+        false
+    }
+
     fn dialect_name(&self) -> &'static str {
         AnsiSqlRenderer::simple_name(self)
     }

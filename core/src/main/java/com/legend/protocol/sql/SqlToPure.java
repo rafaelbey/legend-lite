@@ -87,6 +87,12 @@ public final class SqlToPure {
         default void variables(java.util.function.Consumer<String> names) {
         }
 
+        /** Whether the Pure type {@code type} (a column's) is an enumeration of the model: its values read as their
+         *  names by a cast to text, as Postgres's cast of an enum gives its label (A6, Show #TS, 2026-11-03). */
+        default boolean isEnumeration(String type) {
+            return false;
+        }
+
         /** IQ island, 2026-10-16: {@code relation}, a derived table's or a common table expression's whose own query
          *  computes window functions, as an inline view -- its windows computed over all of its rows, before the
          *  enclosing query's WHERE, as SQL computes them (the compiler's marker, Pure.Lite.INLINE_VIEW; Pure's
@@ -245,14 +251,16 @@ public final class SqlToPure {
         }
     }
 
-    /** The Pure relation expression {@code sql}, a query in {@code dialect}, means: read by the dialect's parse and
-     *  its rules; {@link SqlTranslationException} when it has none (its kind says whether the text is not SQL, the
-     *  translation is not built yet, or the dialect's database rejects the query too). A statement that writes a table
-     *  (the writes design's leg 4, docs/WRITES_DESIGN_2026_10_18.md §5) means L1's write, update, delete or merge, its
-     *  value the database's count of the rows it wrote; one that returns them (RETURNING) is a program of statements,
-     *  {@link #program}, which no expression is. */
-    public static ValueSpecification translate(String sql, Sources sources, InputDialect dialect) {
-        SqlAst.Statement statement = parsed(sql, dialect);
+    /** The Pure relation expression {@code statement}, a query {@code dialect} read, means: by the dialect's rules;
+     *  {@link SqlTranslationException} when it has none (its kind says whether the translation is not built yet, or
+     *  the dialect's database rejects the query too). A statement that writes a table (the writes design's leg 4,
+     *  docs/WRITES_DESIGN_2026_10_18.md §5) means L1's write, update, delete or merge, its value the database's count
+     *  of the rows it wrote; one that returns them (RETURNING) is a program of statements, {@link #program}, which no
+     *  expression is. The statement is read by the same dialect -- an island's through the parse doors
+     *  ({@code door.Parse.sqlIsland}, C5-J's last round, 2026-11-15: until then this took the text and read it here,
+     *  where no question of the run's wall could be asked), the #TS reader's plain SQL over its series queries by its
+     *  own reader ({@code TsParser.plain}) -- and a text that does not read is {@link #refusal}'s. */
+    public static ValueSpecification translate(SqlAst.Statement statement, Sources sources, InputDialect dialect) {
         InputDialect reading = dialect.reading(statement);
         SqlToPure translation = new SqlToPure(sources, reading, new Env(Map.of(), null, null, 0));
         if (statement instanceof SqlAst.Write w) {
@@ -276,37 +284,58 @@ public final class SqlToPure {
         return translation.inlineView(translated, statement).vs();
     }
 
-    /** Whether {@code sql} is a statement that writes a table in more than one statement, a program of them
-     *  ({@link #program}): one that returns the rows it wrote (RETURNING), or an ON CONFLICT DO UPDATE, whose rows are
-     *  first held to one each of their key ({@link #onceEach}). One that does not parse is none: its error is
-     *  {@link #translate}'s. */
-    public static boolean isProgram(String sql, InputDialect dialect) {
-        try {
-            return dialect.parse(sql) instanceof SqlAst.Write w && (!returning(w).isEmpty()
-                    || w instanceof SqlAst.Insert i && i.onConflict() != null && i.onConflict().update() != null);
-        } catch (SqlSyntaxException e) {
-            return false;
-        }
+    /**
+     * THE {@code #TS{...}#} ISLAND'S PER-POINT SQL (the user, 2026-10-30, docs/TS_LANGUAGE_BUILD_2026_10_30.md: every
+     * per-point expression and condition means what Postgres means, through this translator): {@code e}, a Postgres
+     * expression over the columns of {@code relation} (typed by {@code sources}, as a FROM source's are), read by
+     * {@code dialect} (the island seam's, from its language's registry), as the lambda over the relation's row whose
+     * body it is -- a value, or for {@code condition} the case where it is TRUE. An aggregate, a window or a subquery
+     * in it is this translator's to refuse, in the clause {@code clause} names.
+     */
+    /** A source's column as the translation reads it: its kind and its detail the dialect's, an enumeration's its
+     *  type ({@link InputDialect.Enumeration}). */
+    OutCol outCol(String name, String type, boolean nullable, @com.legend.base.Nullable String storeType) {
+        InputDialect.TypeDetail detail = dialect.detailOf(type, storeType);
+        return new OutCol(name, dialect.kindOf(type, storeType), nullable,
+                detail == null && sources.isEnumeration(type) ? new InputDialect.Enumeration(type) : detail);
     }
 
-    /** The statements {@code sql}, a statement that writes a table, means: the rows it writes staged
-     *  ({@code let s = rows->stage()}, computed once before the write), the write, and last the rows it returns, read
-     *  from the staged rows. */
-    public static List<ValueSpecification> program(String sql, Sources sources, InputDialect dialect) {
-        SqlAst.Statement statement = parsed(sql, dialect);
+    public static LambdaFunction rowLambda(SqlAst.Expr e, ValueSpecification relation, Sources sources,
+            InputDialect dialect, boolean condition, String clause) {
+        SqlToPure t = new SqlToPure(sources, dialect, new Env(Map.of(), null, null, 0));
+        List<OutCol> cols = new ArrayList<>();
+        sources.columns(relation, (name, type, nullable, storeType) -> cols.add(t.outCol(name, type, nullable,
+                storeType)));
+        Source source = t.bound(new Rel(relation, cols), null, List.of(), e.pos());
+        Input input = t.new Input(source.bindings(), source.star(), clause);
+        ValueSpecification body = condition ? t.condition(e, input, clause) : held(t.tx(e, input, t.row));
+        return lambda(t.row, body);
+    }
+
+    /** Whether {@code statement} writes a table in more than one statement, a program of them ({@link #program}): one
+     *  that returns the rows it wrote (RETURNING), or an ON CONFLICT DO UPDATE, whose rows are first held to one each
+     *  of their key ({@link #onceEach}). A text that does not read is none: its error is {@link #translate}'s (its
+     *  caller's, {@link #refusal}). */
+    public static boolean isProgram(SqlAst.Statement statement) {
+        return statement instanceof SqlAst.Write w && (!returning(w).isEmpty()
+                || w instanceof SqlAst.Insert i && i.onConflict() != null && i.onConflict().update() != null);
+    }
+
+    /** The statements {@code statement}, one that writes a table read by {@code dialect}, means: the rows it writes
+     *  staged ({@code let s = rows->stage()}, computed once before the write), the write, and last the rows it
+     *  returns, read from the staged rows. */
+    public static List<ValueSpecification> program(SqlAst.Statement statement, Sources sources, InputDialect dialect) {
         if (!(statement instanceof SqlAst.Write w)) {
             throw new IllegalStateException("a program of statements is a statement that writes a table's");
         }
         return new SqlToPure(sources, dialect.reading(statement), new Env(Map.of(), null, null, 0)).write(w);
     }
 
-    private static SqlAst.Statement parsed(String sql, InputDialect dialect) {
-        try {
-            return dialect.parse(sql);
-        } catch (SqlSyntaxException e) {
-            throw new SqlTranslationException(e.unsupported() ? SqlTranslationException.Kind.UNSUPPORTED
-                    : SqlTranslationException.Kind.SYNTAX, e.reason(), e.line(), e.column());
-        }
+    /** A dialect's refusal to read a text ({@link InputDialect#parse}) as the translation's refusal of the kind it
+     *  says: the text is not SQL, or a reading not built yet. */
+    public static SqlTranslationException refusal(SqlSyntaxException e) {
+        return new SqlTranslationException(e.unsupported() ? SqlTranslationException.Kind.UNSUPPORTED
+                : SqlTranslationException.Kind.SYNTAX, e.reason(), e.line(), e.column());
     }
 
     // ------------------------------------------------------------------ INSERT, UPDATE, DELETE (writes leg 4)
@@ -371,7 +400,7 @@ public final class SqlToPure {
         List<String> pureTypes = new ArrayList<>();
         List<@com.legend.base.Nullable String> storeTypes = new ArrayList<>();
         sources.columns(table, (name, type, nullable, storeType) -> {
-            columns.add(new OutCol(name, dialect.kindOf(type, storeType), nullable, dialect.detailOf(type, storeType)));
+            columns.add(outCol(name, type, nullable, storeType));
             pureTypes.add(type);
             storeTypes.add(storeType);
         });
@@ -2251,8 +2280,8 @@ public final class SqlToPure {
                     ValueSpecification table = own == null ? dialect.table(t, sources) : null;
                     if (table != null) {
                         List<OutCol> columns = new ArrayList<>();
-                        sources.columns(table, (name, type, nullable, storeType) -> columns.add(new OutCol(name,
-                                dialect.kindOf(type, storeType), nullable, dialect.detailOf(type, storeType))));
+                        sources.columns(table, (name, type, nullable, storeType) -> columns.add(outCol(name, type,
+                                nullable, storeType)));
                         own = read(new Rel(table, columns), t.pos());
                     }
                     if (own == null) {
@@ -2272,8 +2301,8 @@ public final class SqlToPure {
             case SqlAst.TableFunction f -> {
                 ValueSpecification relation = tableFunction(f);
                 List<OutCol> columns = new ArrayList<>();
-                sources.columns(relation, (name, type, nullable, storeType) -> columns.add(new OutCol(name,
-                        dialect.kindOf(type, storeType), nullable, dialect.detailOf(type, storeType))));
+                sources.columns(relation, (name, type, nullable, storeType) -> columns.add(outCol(name, type,
+                        nullable, storeType)));
                 SqlAst.Ident alias = f.alias();
                 yield bound(read(new Rel(relation, columns), f.pos()),
                         alias != null ? alias : dialect.functionName(f), f.columnAliases(), f.pos());

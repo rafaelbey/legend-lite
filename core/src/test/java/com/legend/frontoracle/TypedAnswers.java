@@ -81,7 +81,8 @@ import java.util.TreeSet;
  *   A TAB [Declared]               TypedQuery.parameters() (or R ...)
  *   I TAB [typed statements]       new UserCallInliner(specs).inlineBody(body), no splice hook (ruling 42, ASK 13)
  *   L TAB {name: typed}            its queryLets()
- *   K TAB ProgramFacts             Compiler.programFacts(resolved, ctx) (or R ...)
+ *   K TAB ProgramFacts             ProgramFacts.of(specs.typeQueryBody(resolved), specs) (or R ...; until 2026-11-23
+ *                                  Compiler.programFacts, the same pass, which main's e31b8a2bb removed)
  * </pre>
  * Each query ask is tagged island (the parsed query holds a {@code #SQL}, {@code #IQ} or {@code #Cypher} island: the
  * first met, pre-order) or island-free ({@code -}): the Rust differential marks the island asks "awaiting the islands"
@@ -419,7 +420,11 @@ public final class TypedAnswers {
         long t2 = System.nanoTime();
         out.append("\nK\t");
         try {
-            out.append(new TypedCodec(places).write(com.legend.Compiler.programFacts(tq.resolved(), ctx),
+            // Compiler.programFacts went with main's e31b8a2bb (C5-J's last round, A3; merged 2026-11-23): the same
+            // one typing pass, as main's Compiler.hasStatementEffects states it
+            com.legend.compiler.spec.SpecCompiler specs = new com.legend.compiler.spec.SpecCompiler(ctx);
+            out.append(new TypedCodec(places).write(com.legend.planner.ProgramFacts.of(specs.typeQueryBody(
+                    tq.resolved()), specs),
                     com.legend.planner.ProgramFacts.class));
         } catch (NoRule e) {
             throw e;
@@ -913,7 +918,8 @@ public final class TypedAnswers {
             return;
         }
         if (o instanceof SqlIsland si) {
-            out.add(si.language());
+            // main's IslandLanguage (merged 2026-11-23): its opener is the string the oracle froze (SQL, IQ, Cypher)
+            out.add(si.language().opener());
             return;
         }
         if (o instanceof List<?> l) {

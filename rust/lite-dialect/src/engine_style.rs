@@ -3464,6 +3464,21 @@ fn arg_query(branches: &[SqlQuery]) -> Result<&SqlQuery, Refusal> {
 }
 
 impl SqlDialect for EngineStyle {
+    /// 6 digits of a second (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23).
+    fn timestamp_column_digits(&self) -> i32 {
+        6
+    }
+
+    /// None: its errors carry a raise's text (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23).
+    fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
+        None
+    }
+
+    /// H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23: `H2.DATABASE_SETTINGS`).
+    fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
+        Some(crate::h2::database_settings())
+    }
+
     fn dialect_name(&self) -> &'static str {
         self.profile.simple_name()
     }

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { PlanError } from '../src/planner.ts';
 import { fromElement, toJson } from '../../pure-protocol/src/index.ts';
@@ -8,6 +12,7 @@ import {
   LitePlanner,
 } from '../src/lite-planner.ts';
 import type { PlannerWorker } from '../../engine-client/src/legend/planner-protocol.ts';
+import { frameKept, inRun } from '../../engine-client/src/run-frame.ts';
 
 /** A module's OK answer: the SQL and its result type (here, typing nothing). */
 function ok(sql: string): string {
@@ -39,15 +44,18 @@ function fakeExports(
   let next = 1;
   const over = (h: number, q: string, r: string): string =>
     (models.has(h) ? answer(models.get(h)!, q, r) : `ERR\n500\nno model is held under handle ${h}`);
+  const hold = (m: string): string => {
+    onWarm?.(m);
+    log.holds.push(m);
+    if (m === 'does not compile') return 'ERR\nCOMPILATION\nthe model does not compile';
+    const handle = next++;
+    models.set(handle, m);
+    return `OK\n${handle}`;
+  };
   return {
-    holdModelOrError: (m: string) => {
-      onWarm?.(m);
-      log.holds.push(m);
-      if (m === 'does not compile') return 'ERR\nCOMPILATION\nthe model does not compile';
-      const handle = next++;
-      models.set(handle, m);
-      return `OK\n${handle}`;
-    },
+    holdModelOrError: hold,
+    // a model over a library held as the one text, as the module holds it (HeldModels.hold(model, library))
+    holdModelOverOrError: (m: string, l: string) => hold(`${m}\n${l}`),
     releaseModelOrError: (h: number) => { log.releases.push(h); models.delete(h); return 'OK\n'; },
     planHeldOrError: over,
     planJsonHeldOrError: over,
@@ -56,7 +64,13 @@ function fakeExports(
     tableModelOrError: () => 'ERR\nfake\nnot in this fake',
     catalogColumnsSqlOrError: () => 'ERR\nfake\nnot in this fake',
     pureV1OrError: () => 'ERR\nfake\nnot in this fake',
-    testDataSqlOrError: () => 'ERR\nfake\nnot in this fake',
+    fileLoadOrError: () => 'ERR\nfake\nnot in this fake',
+    remoteMountOrError: () => 'ERR\nfake\nnot in this fake',
+    snapStreamOrError: () => 'ERR\nfake\nnot in this fake',
+    snapCopyOrError: () => 'ERR\nfake\nnot in this fake',
+    outputPlanOrError: () => 'ERR\nfake\nnot in this fake',
+    synthesizeOrError: () => 'ERR\nfake\nnot in this fake',
+    authoredOrError: () => 'ERR\nfake\nnot in this fake',
     sessionSetupOrError: () => 'ERR\nfake\nnot in this fake',
     projectDataOrError: () => 'ERR\nfake\nnot in this fake',
     hostOperationsOrError: () => 'ERR\nfake\nnot in this fake',
@@ -65,6 +79,33 @@ function fakeExports(
     executeJsonAnswerOrError: () => 'ERR\nfake\nnot in this fake',
     warmModelOrError: () => 'OK\n',
   };
+}
+
+/** A stand-in TeaVM runtime: what the module at its folder's `wasm-gc-module-runtime.js` answers. */
+interface FakeRuntime { load(): Promise<{ exports: ReturnType<typeof fakeExports> }> }
+
+/** The stand-in runtimes, by folder: LitePlanner loads its runtime from its asset folder alone, no loader handed in (the
+ *  C5-T review's S1, 2026-11-15), so each planner here is given a folder whose runtime module answers with its own. */
+const FAKES = new Map<string, () => Promise<FakeRuntime>>();
+(globalThis as { __litePlannerFakes?: typeof FAKES }).__litePlannerFakes = FAKES;
+const FOLDERS = mkdtempSync(join(tmpdir(), 'lite-planner-'));
+writeFileSync(join(FOLDERS, 'package.json'), '{"type":"module"}\n');
+after(() => rmSync(FOLDERS, { recursive: true, force: true }));
+let folders = 0;
+
+/** A folder for a planner's runtime, as the URL LitePlanner takes (`assetBaseUrl`), its module written now when `runtime`
+ *  is given; `serve` writes it later (a runtime missing first, then there). */
+function runtimeFolder(runtime?: () => Promise<FakeRuntime>): { url: string; serve(r: () => Promise<FakeRuntime>): void } {
+  const id = String(folders++);
+  const dir = join(FOLDERS, id);
+  mkdirSync(dir);
+  const serve = (r: () => Promise<FakeRuntime>): void => {
+    FAKES.set(id, r);
+    writeFileSync(join(dir, 'wasm-gc-module-runtime.js'), 'export const load = async (...args) =>'
+      + ` (await globalThis.__litePlannerFakes.get(${JSON.stringify(id)})()).load(...args);\n`);
+  };
+  if (runtime) serve(runtime);
+  return { url: pathToFileURL(`${dir}/`).href, serve };
 }
 
 function fakeRuntime(
@@ -95,7 +136,7 @@ function planner(
     model: extra.model ?? '###Relational\nDatabase trades::DB ( Table T ( a VARCHAR(1) ) )',
     runtime: 'trades::RT',
     ...(extra.cache === undefined ? {} : { cache: extra.cache }),
-    loadRuntime: fakeRuntime(answer, extra.onLoad, extra.onWarm, extra.log),
+    assetBaseUrl: runtimeFolder(fakeRuntime(answer, extra.onLoad, extra.onWarm, extra.log)).url,
   });
 }
 
@@ -319,10 +360,11 @@ describe('LitePlanner', () => {
       // PlanError means "your query is wrong" and is shown to the
       // user. A missing asset is an operational fault; conflating
       // them files every failed deploy as a bad query.
+      // a folder with no runtime in it
       const p = new LitePlanner({
         model: 'm',
         runtime: 'r',
-        loadRuntime: () => Promise.reject(new Error('404')),
+        assetBaseUrl: runtimeFolder().url,
       });
       await assert.rejects(() => p.planText('g'), (e: unknown) => {
         assert.ok(e instanceof PlannerUnavailableError);
@@ -333,23 +375,21 @@ describe('LitePlanner', () => {
     });
 
   it('lets a retry succeed after a transient load failure', async () => {
-    let attempt = 0;
+    // the runtime missing at the first ask, then there
+    const folder = runtimeFolder();
     const p = new LitePlanner({
       model: 'm',
       runtime: 'r',
-      loadRuntime: async () => {
-        attempt++;
-        if (attempt === 1) throw new Error('network blip');
-        return {
-          async load() {
-            return {
-              exports: fakeExports(() => ok('SELECT 1')),
-            };
-          },
-        };
-      },
+      assetBaseUrl: folder.url,
     });
     await assert.rejects(() => p.planText('g'), PlannerUnavailableError);
+    folder.serve(async () => ({
+      async load() {
+        return {
+          exports: fakeExports(() => ok('SELECT 1')),
+        };
+      },
+    }));
     assert.equal((await p.planText('g')).sql, 'SELECT 1');
   });
 
@@ -404,7 +444,10 @@ describe('LitePlanner off the main thread: the models its worker holds', () => {
     }
     postMessage(msg: Record<string, unknown>): void {
       const x = this.exports;
-      const answer = msg['kind'] === 'hold' ? (this.holds.push(msg['model'] as string), x.holdModelOrError(msg['model'] as string))
+      const answer = msg['kind'] === 'hold' && msg['library'] !== undefined
+        ? (this.holds.push(`${msg['model'] as string}\n${msg['library'] as string}`),
+          x.holdModelOverOrError(msg['model'] as string, msg['library'] as string))
+        : msg['kind'] === 'hold' ? (this.holds.push(msg['model'] as string), x.holdModelOrError(msg['model'] as string))
         : msg['kind'] === 'release' ? (this.releases.push(msg['handle'] as number), this.told.push('release'), x.releaseModelOrError(msg['handle'] as number))
         : msg['kind'] === 'plan' ? x.planHeldOrError(msg['handle'] as number, msg['query'] as string, msg['runtime'] as string)
         : 'ERR\nfake\nnot in this fake';
@@ -461,6 +504,36 @@ describe('LitePlanner off the main thread: the models its worker holds', () => {
     p.dispose();
     await new Promise((done) => setTimeout(done, 0));
     assert.equal(FakeWorker.made[0]!.terminated, true, 'and let go with the planner');
+  });
+
+  // the witness (run-frame.ts, 2026-11-13): the planner's one dispatch, on a worker or in the thread, is refused inside a
+  // run of its flow, by name -- and answers the same call made outside one
+  it('refuses a call inside a run of its flow, on a host\'s worker and in the thread, and answers it outside one', async () => {
+    // the headless V8 keeps no flow's frame: the witness's named gap there (run-frame.ts frameKept)
+    if (!frameKept) return;
+    FakeWorker.made = [];
+    const onWorker = new LitePlanner({ model: 'm', runtime: 'r', worker: () => new FakeWorker() as unknown as PlannerWorker, cache: false });
+    const inThread = planner(() => ok('SELECT 1'), { cache: false });
+    for (const p of [onWorker, inThread]) {
+      await assert.rejects(inRun('a test\'s run', async () => p.planText('a')),
+        /the planner was asked '\w+' inside a run \(a test's run\)/);
+      assert.equal((await p.planText('a')).sql, 'SELECT 1', 'outside the run, planned');
+      p.dispose();
+    }
+  });
+
+  // the C4 second small round's item 4, 2026-11-14: #handle is not async, so the hold's refusal must be the promise it
+  // returns (#call async), never a throw -- relationType (and tsStatement) catch a failed hold (`.catch(() =>
+  // undefined)`: a model that does not hold says why in the request after it), so inside a run the refusal that reaches
+  // the caller is that request's, 'pureV1'. Were #call's planning() a throw, it would escape #handle past the catch,
+  // named 'hold'
+  it('a hold refused inside a run is its promise\'s, caught where a failed hold is: relationType is refused at its own request', async () => {
+    if (!frameKept) return;
+    const p = planner(() => ok('SELECT 1'), { cache: false });
+    const query = fromElement('trades::T').select(['a']).lambda();
+    await assert.rejects(inRun('a test\'s run', async () => p.relationType(query)),
+      /the planner was asked 'pureV1' inside a run \(a test's run\)/);
+    p.dispose();
   });
 
   // the Phase 6 review's 3: a host's worker (Python's) keeps the models it holds in the host, not in itself -- a typer's

@@ -24,12 +24,12 @@
 import { ExactNumber, type Lambda, type ValueSpecification } from '../../pure-protocol/src/index.ts';
 import type { PrintStyle } from '../../engine-client/src/pure-v1.ts';
 import type { QueryEngine } from '../../engine-client/src/engine.ts';
-import type { Planner } from './cube.ts';
+import type { Planner, TsShown } from './planner-types.ts';
 import type { RemoteExecutor } from '../../engine-client/src/engine-remote.ts';
-import type { CubeSnapshot } from './snapshot.ts';
-import type { LevelScope } from './query.ts';
+import type { CubeSnapshot, LevelScope } from './snapshot.ts';
 import type { ResultTable } from '../../engine-client/src/result.ts';
 import type { Plan, PlanColumn } from '../../engine-client/src/relation-type.ts';
+import { inRun } from '../../engine-client/src/run-frame.ts';
 
 export interface RunOutcome {
   readonly rows: ResultTable;
@@ -95,6 +95,8 @@ export interface QueryRunner {
   parse(text: string, signal?: AbortSignal): Promise<Lambda>;
   /** A query as Pure text for a person to read: the compiler's print (E4 or its twin). */
   print(query: Lambda, style?: PrintStyle, signal?: AbortSignal): Promise<string>;
+  /** A #TS query over grids as one statement (D12): its planner's, where it has one (legend-lite's). */
+  tsStatement?(query: Lambda, signal?: AbortSignal): Promise<TsShown>;
 }
 
 /**
@@ -116,6 +118,7 @@ export function lensed(runner: QueryRunner, lens: QueryLens): QueryRunner {
     relationType: (query, signal) => runner.relationType(lens(query), signal),
     parse: (text, signal) => runner.parse(text, signal),
     print: (query, style, signal) => runner.print(query, style, signal),
+    ...(runner.tsStatement ? { tsStatement: (query: Lambda, signal?: AbortSignal) => runner.tsStatement!(query, signal) } : {}),
   };
 }
 
@@ -163,6 +166,7 @@ export function rebased(runner: QueryRunner, live: ValueSpecification, copy: Val
     relationType: (query, signal) => runner.relationType(rebase(query, live, copy), signal),
     parse: (text, signal) => runner.parse(text, signal),
     print: (query, style, signal) => runner.print(query, style, signal),
+    ...(runner.tsStatement ? { tsStatement: (query: Lambda, signal?: AbortSignal) => runner.tsStatement!(query, signal) } : {}),
   };
 }
 
@@ -227,6 +231,11 @@ export class PlanAndRun implements QueryRunner {
   print(query: Lambda, style?: PrintStyle, signal?: AbortSignal): Promise<string> {
     return this.host.planner.print(query, style, signal);
   }
+
+  tsStatement(query: Lambda, signal?: AbortSignal): Promise<TsShown> {
+    const planner = this.host.planner;
+    return planner.tsStatement ? planner.tsStatement(query, signal) : Promise.resolve({ refused: 'this grid\'s planner is legend-engine\'s, which has no #TS' });
+  }
 }
 
 /** A step's failure as the runner says it: the plan's (no SQL yet), or the run's (with the SQL that ran). */
@@ -246,12 +255,13 @@ export function localHost(planner: Planner, engine: QueryEngine): PlanAndRunHost
     planner,
     async planAndRun(query, epoch, signal) {
       const plan = await step(query, undefined, signal, () => planner.plan(query, signal));
-      // the engine types every column by the plan (engine.ts typedByPlan)
-      return { plan, rows: await step(query, plan.sql, signal, () => engine.execute(plan, epoch, signal)) };
+      // the engine types every column by the plan (engine.ts typedByPlan); its run a run, which plans nothing
+      // (run-frame.ts: the grid road's run marker, the witness's first, 2026-11-13)
+      return { plan, rows: await step(query, plan.sql, signal, () => inRun('a grid query', () => engine.execute(plan, epoch, signal))) };
     },
     async stream(query, epoch, onChunk, signal) {
       const plan = await step(query, undefined, signal, () => planner.plan(query, signal));
-      await step(query, plan.sql, signal, () => engine.stream(plan, epoch, onChunk, signal));
+      await step(query, plan.sql, signal, () => inRun('a grid query, streamed', () => engine.stream(plan, epoch, onChunk, signal)));
     },
   };
 }

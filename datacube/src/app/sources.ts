@@ -11,12 +11,13 @@
 // a file's table goes with its last grid. A Python host's frame is a source too, its model Python's.
 
 import { UI_LOCALE } from '../../../engine-client/src/locale.ts';
-import type { QueryEngine } from '../../../engine-client/src/engine.ts';
-import type { CatalogObject, WarehouseEngine, WarehouseSession } from '../../../engine-client/src/warehouse.ts';
+import type { QueryEngine } from '../../../engine-client/src/query-engine.ts';
+import type { CatalogObject, LiveWarehouse, WarehouseSession } from '../../../engine-client/src/warehouse-session.ts';
 import type { Query, QueryReader } from '../../../query-store/src/index.ts';
 import { from, fromJson, lambda, type ValueSpecification } from '../../../pure-protocol/src/index.ts';
 import type { ClassAt, ClassElement, ClassGiven } from '../class-source.ts';
 import type { ClassOf } from '../class-tree.ts';
+import { loadLibrary, withLibrary } from '../pure-library.ts';
 import type { HeldCopy } from '../app.ts';
 import type { CubeConfiguration } from '../config.ts';
 import type { HostSnap, Planner, SnapTarget } from '../cube.ts';
@@ -51,7 +52,7 @@ import type { GridMaker } from '../page/page-app.ts';
 import type { PageModelRef } from '../page-model.ts';
 import type { ModelOptions } from '../planner.ts';
 import { inferFormat, type S3Credentials } from '../remote.ts';
-import type { PlanAndRun, QueryRunner } from '../runner.ts';
+import { localHost, type PlanAndRun, type QueryRunner } from '../runner.ts';
 import { SAMPLES, sampleById, sampleFileName, type Sample } from '../samples.ts';
 import type { CubeSnapshot } from '../snapshot.ts';
 import { sourceColumns } from '../source-columns.ts';
@@ -73,7 +74,7 @@ const joinSources = () => lazily(() => import('./join-app.ts'));
 export type GridPlace = {
   // A warehouse source: Live runs on it, Snap copies into the host's database, and the
   // snap lands under the source's own name so one model reads both.
-  readonly live?: WarehouseEngine;
+  readonly live?: LiveWarehouse;
   readonly snapTarget?: SnapTarget;
   /** A warehouse table its host reads (Python's): Snap copies into the host's database, planned and run there (C3). */
   readonly hostSnap?: HostSnap;
@@ -509,8 +510,8 @@ export function pageSources(d: SourcesOf): PageSources {
   // -- a warehouse table ---------------------------------------------------------------------------------------------
 
   /** The cubes live on a warehouse: renewed when the same user signs in again (P2-297). */
-  const liveEngines = new Set<WarehouseEngine>();
-  const track = (live: WarehouseEngine): WarehouseEngine => {
+  const liveEngines = new Set<LiveWarehouse>();
+  const track = (live: LiveWarehouse): LiveWarehouse => {
     liveEngines.add(live);
     return live;
   };
@@ -558,7 +559,9 @@ export function pageSources(d: SourcesOf): PageSources {
 
   /** A warehouse table's model: its own runtime, of the catalog's database type. */
   const warehouseModel = (l: LocalEngine, o: CatalogObject): Promise<InferredModel> => l.tables.tableModel(
-    o.columns.map((c) => ({ ...c, dataType: c.type })),
+    // the catalog's `type` renamed, never carried beside it: the planner's tableModel refuses a key it has not
+    // (2026-11-13, every request door closed by only(...))
+    o.columns.map(({ type, ...c }) => ({ ...c, dataType: type })),
     { table: o.name, schema: o.schema, convertible: false, databaseType: o.databaseType });
   /**
    * WHERE A GRID SNAPS IN THE TAB (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.3), for a grid whose rows are not in the
@@ -1080,20 +1083,28 @@ export function pageSources(d: SourcesOf): PageSources {
 
   /**
    * A saved (or shared) cube over a REMOTE FILE, reopened: read straight away when the file is public; refused (a
-   * private bucket), the Remote section asks for its keys, the URL filled in.
+   * private bucket), the Remote section asks for its keys, the URL filled in. One saved needing a fresh link (its link's
+   * query string -- a presigned link's token -- never saved: the user's ruling of 2026-11-11) asks for that link first,
+   * its address filled in, and reads the file from the link given (its token bound by name, as every mount's is).
    */
   async function reopenRemote(src: RemoteSource, saved: CubeDocument, several = false): Promise<Opened | undefined> {
-    let refusal: string;
-    try {
-      return await openedRemote(src.url, undefined, saved, several);
-    } catch (e) {
-      refusal = e instanceof Error ? e.message : String(e);
+    let reason: string;
+    if (src.freshLink) {
+      reason = `“${saved.name}” reads ${src.name}, whose link was saved without its query string (a presigned link's token`
+        + ' is never saved): give a fresh link to it.';
+    } else {
+      try {
+        return await openedRemote(src.url, undefined, saved, several);
+      } catch (e) {
+        const refusal = e instanceof Error ? e.message : String(e);
+        reason = `“${saved.name}” reads ${src.name}, which did not open without its keys (${refusal.slice(0, 160)}).`;
+      }
     }
     let got: Opened | undefined;
     const done = await pickSource<boolean>(document, {
       purpose: 'open',
       start: 'remote',
-      reason: `“${saved.name}” reads ${src.name}, which did not open without its keys (${refusal.slice(0, 160)}).`,
+      reason,
       sections: {
         remote: {
           detect: detectFormat,
@@ -1150,10 +1161,14 @@ export function pageSources(d: SourcesOf): PageSources {
     // rules 1-4, the one rule (saved-queries.ts savedQueryOpened), typed over its rows where the host reads them; the
     // project's elements read once for every query of it
     let rows: GridRows | undefined;
+    // planned over DataCube's Pure library from the start (docs/TS_DECISIONS_2026_11_07.md item 8b): a timeseries tile
+    // over its grid plans on the one hold, its 4 MB model compiled once; its elements read from the model alone
+    const library = await loadLibrary();
+    const planned = withLibrary(model, library);
     const elements = once(projectElements, key, () => reading.elements(model));
     const read = { parse: (text: string) => reading.parse(text), elements: (text: string) => (text === model ? elements : reading.elements(text)) };
     const { runtime, how, source } = await savedQueryOpened(q, model, read, (at, options) => {
-      rows = services.engine.rows(model, at, options);
+      rows = services.engine.rows(planned, at, { ...options, overLibrary: { model, library } });
       return typer(rows);
     });
     if (rows === undefined) throw new Error('unreachable: a saved query is typed over its rows');
@@ -1163,7 +1178,7 @@ export function pageSources(d: SourcesOf): PageSources {
     // own. On Python, Python runs a project's model in its own (the host's runner). Asked once the query is typed: its
     // model held then, the planner reads it as held (Boundary.projectData), compiled no more.
     const versioned: QueryEngine | undefined = local
-      ? (await (await local.projects()).engineFor(model, local.engine)).engine : undefined;
+      ? (await (await local.projects()).engineFor(planned, local.engine)).engine : undefined;
     const { sharedPart } = await queryStores();
     const cubeSource: QuerySource = {
       _type: 'savedQuery', name: q.name, query: sharedPart(q), columns: columns.map((c) => ({ name: c.name, type: c.type })),
@@ -1201,14 +1216,19 @@ export function pageSources(d: SourcesOf): PageSources {
     const { model, left, source, tree, measures, supertypes } = await classOpened(at,
       await home.client.pure({ project: at.project, workspace: at.workspace, revision: at.revision }),
       async (text) => await services.engine.reading.elements(text) as ClassElement[]);
-    const rows = services.engine.rows(model, at.runtime, { mapping: at.mapping });
+    // over DataCube's Pure library from the start, as a saved query's (item 8b)
+    const library = await loadLibrary();
+    const rows = services.engine.rows(withLibrary(model, library), at.runtime, { mapping: at.mapping, overLibrary: { model, library } });
     try {
       const columns = await sourceColumns(typer(rows), source);
-      // its rows, asked for once: a table its store names that is not open in this tab is said now, by the database
+      // its rows, asked for once: a table its store names that is not open in this tab is said now, by the database.
+      // Both branches take the grid's own road, a door that plans, then runs typed by the plan (runner.ts planAndRun) --
+      // the runner's branch did before C5-T, the other ran its statement untyped until then (C5-T, 2026-11-15; the
+      // audit's nit): so a class's probe refuses only what its grid's first query would, at open, by the class's name.
       const first = lambda([], from(source).limit(1).node);
       try {
         if (rows.runner) await rows.runner.host.planAndRun(first, 0);
-        else await rows.engine.run((await rows.planner.plan(first)).sql, 0);
+        else await localHost(rows.planner, rows.engine).planAndRun(first, 0);
       } catch (e) {
         throw new Error(`“${name}” cannot read its rows here (${e instanceof Error ? e.message : String(e)}): a class reads `
           + 'the tables the page that made it opened -- open that page, or its file, first');

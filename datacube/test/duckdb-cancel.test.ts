@@ -18,6 +18,7 @@ import { describe, it } from 'node:test';
 
 import { DuckDbEngine, type ArrowishTable } from '../../engine-client/src/duckdb.ts';
 import { isSuperseded, Superseded } from '../src/epoch.ts';
+import { unplanned, asTest } from '../../engine-client/test/unplanned.ts';
 
 function batch(regions: string[], amounts: number[]): ArrowishTable {
   const cols: Record<number, unknown[]> = { 0: regions, 1: amounts };
@@ -63,7 +64,7 @@ describe('DuckDB streaming and cancellation', () => {
     });
 
     await assert.rejects(
-      () => engine.run('SELECT 1', 1, ac.signal),
+      () => asTest(engine).run(unplanned('SELECT 1'), 1, ac.signal),
       (e: unknown) => isSuperseded(e),
     );
     assert.equal(cancelled, true, 'the pending query was cancelled');
@@ -78,10 +79,10 @@ describe('DuckDB streaming and cancellation', () => {
     // than the waste streaming was added to remove, so they are
     // compared directly on the same rows.
     const whole = batch(['EMEA', 'AMER', 'APAC'], [1, 2, 3]);
-    const viaQuery = await new DuckDbEngine({ query: () => whole })
-      .run('SELECT 1', 7);
+    const viaQuery = await asTest(new DuckDbEngine({ query: () => whole }))
+      .run(unplanned('SELECT 1'), 7);
 
-    const viaStream = await new DuckDbEngine({
+    const viaStream = await asTest(new DuckDbEngine({
       query: () => whole,
       async send() {
         return {
@@ -96,7 +97,7 @@ describe('DuckDB streaming and cancellation', () => {
       async cancelSent() {
         return false;
       },
-    }).run('SELECT 1', 7, new AbortController().signal);
+    })).run(unplanned('SELECT 1'), 7, new AbortController().signal);
 
     assert.deepEqual(
       viaStream.columns.map((c) => ({ name: c.name, values: c.values })),
@@ -122,8 +123,8 @@ describe('DuckDB streaming and cancellation', () => {
         return false;
       },
     });
-    const out = await engine.run(
-      'SELECT 1',
+    const out = await asTest(engine).run(
+      unplanned('SELECT 1'),
       1,
       new AbortController().signal,
     );
@@ -156,7 +157,7 @@ describe('DuckDB streaming and cancellation', () => {
       },
     });
 
-    const out = await engine.run('SELECT 1', 1); // no signal
+    const out = await asTest(engine).run(unplanned('SELECT 1'), 1); // no signal
     assert.equal(streamed, true, 'a streaming connection always streams');
     assert.equal(usedQuery, false, 'and never takes the other path');
     assert.equal(out.rowCount, 1);
@@ -170,8 +171,8 @@ describe('DuckDB streaming and cancellation', () => {
         return batch(['EMEA'], [1]);
       },
     });
-    const out = await engine.run(
-      'SELECT 1',
+    const out = await asTest(engine).run(
+      unplanned('SELECT 1'),
       1,
       new AbortController().signal,
     );
@@ -201,7 +202,7 @@ describe('DuckDB streaming and cancellation', () => {
     });
 
     await assert.rejects(
-      () => engine.run('SELECT 1', 1, ac.signal),
+      () => asTest(engine).run(unplanned('SELECT 1'), 1, ac.signal),
       (e: unknown) => isSuperseded(e),
     );
   });

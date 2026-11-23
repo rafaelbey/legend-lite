@@ -32,16 +32,26 @@ public final class TestPlanner {
     /** {@code typed} PLANNED whole for a session of its runtime's database (the door's {@code planBody}): the
      *  runtime's dialect chosen, an unread let made the statement it binds (the user's ruling, 2026-11-02), then
      *  {@link #plan(TypedQuery, String, SqlDialect, PlanningOptions)}. */
-    public static TestPlan plan(TypedQuery typed, @Nullable String runtimeFqn, PlanningOptions options) {
-        return plan(withUnreadLets(typed), runtimeFqn, com.legend.database.Databases.dialect(com.legend.Compiler.executesOn(typed.context(), runtimeFqn).type()),
-                options);
-    }
-
-    /** {@code typed} planned AHEAD, to run later (the door's {@code planProgram}): as {@link #plan} plans it, or null
-     *  for a body that cannot be planned ahead ({@link #planned}). */
-    public static @Nullable TestPlan planAhead(TypedQuery typed, @Nullable String runtimeFqn, PlanningOptions options) {
-        return planned(withUnreadLets(typed), runtimeFqn, com.legend.database.Databases.dialect(com.legend.Compiler.executesOn(typed.context(), runtimeFqn).type()),
-                options);
+    public static TestPlan plan(TypedQuery typed, @Nullable String given, PlanningOptions options) {
+        // the body's facts over the body as given, BEFORE any rewrite below (the generator's planning, the unread lets
+        // made statements, the lift): the record the test door's facts state, carried by the plan (the C5-J audit's
+        // SHOULD 1, 2026-11-15: until then stated over the rewritten body, so an unread let or a generator's effect
+        // read differently at the door and in the plan)
+        com.legend.testexecutionplan.BodyFacts facts = facts(typed);
+        // none given: the one runtime the body's from()s name (A5, PlanMaker.runtimeOf)
+        String runtimeFqn = com.legend.planner.PlanMaker.runtimeOf(typed, given);
+        SqlDialect dialect = com.legend.database.Databases.dialect(com.legend.Compiler.executesOn(typed.context(),
+                runtimeFqn).type());
+        // a test-data generator the body binds planned first (B2d.2, 2026-11-11): its reads the values they are, so the
+        // body is classed and planned as any other
+        // its texts print a timestamp as the body is judged (L9, the user's ruling of 2026-11-12): lite's own rules the
+        // clean form, the compatibility rules upstream's
+        com.legend.testdatagen.TestDataPlanner.Printing printing = options.judgingRules()
+                == com.legend.testexecutionplan.TestPlan.JudgingRules.COMPILED_PURE_COMPAT
+                ? com.legend.testdatagen.TestDataPlanner.Printing.COMPAT
+                : com.legend.testdatagen.TestDataPlanner.Printing.CLEAN;
+        return plan(withUnreadLets(GeneratedTestData.planned(typed, dialect, runtimeFqn, printing)), runtimeFqn,
+                dialect, options, facts);
     }
 
     /** {@code typed} with each unread let the statement it binds: it runs at its turn, on every road. */
@@ -59,7 +69,7 @@ public final class TestPlanner {
      * plan's data, at its turn in the run). A body the program road does not plan is refused by name.
      */
     static TestPlan plan(TypedQuery given, @Nullable String runtimeFqn, SqlDialect dialect,
-            PlanningOptions options) {
+            PlanningOptions options, com.legend.testexecutionplan.BodyFacts facts) {
         PlanningOptions.JudgeMode mode = options.judgeMode();
         TypedQuery typed;
         BodyClass bodyClass;
@@ -97,10 +107,11 @@ public final class TestPlanner {
                 BodyDriver.ExecEnv on = java.util.Objects.requireNonNull(bodyEnv);
                 com.legend.planner.SystemRoutes.Route route = BodyDriver.systemRouteOf(typed.context(),
                         java.util.Objects.requireNonNull(runtimeFqn));
-                // named, never opened at planning: the run opens the system database's session, and the program's
-                // seed step writes the store (a server engine is refused by the class rule before this, so the tables
-                // keep their names)
-                env = on.withTarget(BodyDriver.systemTarget(route, dialect));
+                // named, never opened at planning: the run opens the catalog's session, and the program's seed step
+                // registers the model's rows; the body written in the catalog's dialect (B4, 2026-11-11: DuckDB's for a
+                // body on a server, whose engine-text appeals still read the user's tables on the body's own
+                // environment, bodyEnv)
+                env = on.onCatalogBody(route);
             }
             if (assertsPlanned) {
                 // the body's own environment, the walk's: an engine-text assert of a system-routed body has its ARM
@@ -140,7 +151,7 @@ public final class TestPlanner {
         try (var p = com.legend.base.RunScope.plans("a test body's program")) {
             plan = TestDoor.planned(typed, runtimeFqn, options.features(),
                     asserts == null ? TestDoor.Asserts.NONE : asserts, systemRouted, options.stores(),
-                    options.edge());
+                    options.edge(), facts);
         }
         // the caller's sink for an answer a statement sends is asked for before anything is sent, as the walk asks
         // for it before its last statement runs (M5f's audit S1: a caller may refuse the shape); a constant's when the
@@ -167,6 +178,19 @@ public final class TestPlanner {
         return plan;
     }
 
+    /** The body's facts as data (C5-J item 2, 2026-11-15): the planner's {@link com.legend.planner.ProgramFacts}
+     *  over the body as its caller gave it, before any rewrite -- a test-data generator's planning, an unread let made
+     *  the statement it binds, an assert lifted -- what a test runner reads of a body. {@link #plan(TypedQuery,
+     *  String, PlanningOptions)} states them first and the test plan carries that record
+     *  ({@link com.legend.testexecutionplan.TestPlan#facts}), so a runner choosing the body's session before it is
+     *  planned reads the same record here (the C5-J audit's SHOULD 1, 2026-11-15). */
+    public static com.legend.testexecutionplan.BodyFacts facts(TypedQuery given) {
+        // planning, refused inside a run on its own -- never by the typing it happens to start (the C5-J audit's nit)
+        com.legend.base.RunScope.planning("state a test body's facts");
+        com.legend.planner.ProgramFacts f = com.legend.planner.ProgramFacts.of(given.body(), given.specs());
+        return new com.legend.testexecutionplan.BodyFacts(f.effects(), f.seedsInlineCsv(), f.verdicts(), f.shape());
+    }
+
     /** {@code given} as every road sees it: the lift (the asserts-as-plan-nodes program, step 4: an assert in a value's
      *  position is a statement of its own at its place, true where it stood), and register S137 (the user's ruling,
      *  2026-11-05: a relation passed to assertSize, assertEmpty or assertNotEmpty is ONE value upstream -- lite's own
@@ -178,36 +202,16 @@ public final class TestPlanner {
         } else {
             lifted = com.legend.compiler.spec.RelationCountAsserts.countedAsOne(lifted);
         }
-        return lifted == given.body() ? given : given.withBody(lifted);
-    }
-
-    /**
-     * {@code given} PLANNED NOW, to run later on a session of the same database (zero exemptions, the owner,
-     * 2026-11-05): a runner's fixture program planned with the assert whose compatibility appeal provides it, and run
-     * by the caller between the body's plan and its run (hole 4, 2026-11-08: {@code PlannedAppeals.stores}). A body
-     * that judges nothing (an effect or query program, no assert) planned whole by the test door as {@link #plan} plans
-     * it; null for any other (an assert's, a system-routed body's), which the caller cannot plan ahead.
-     */
-    public static @Nullable TestPlan planned(TypedQuery given, @Nullable String runtimeFqn,
-            SqlDialect dialect, PlanningOptions options) {
-        TypedQuery typed = lifted(given, options);
-        BodyClass bodyClass = runtimeFqn == null ? null : BodyClass.of(typed, runtimeFqn, true);
-        if (runtimeFqn == null || bodyClass == null || bodyClass == BodyClass.ASSERT_PROGRAM
-                || BodyClass.anAssert(typed, runtimeFqn)) {
-            return null;
+        TypedQuery out = lifted == given.body() ? given : given.withBody(lifted);
+        // the run's planning options reach the body's own statements (its lets, checks and answer, which
+        // ProductStatements plans by the query's options) as they reach its asserts (the planner's env): the final
+        // review of PR #81, 2026-11-09 -- DETERMINISTIC_AS_OF had reached only the asserts
+        if (out.options().containsAll(options.options())) {
+            return out;
         }
-        // counted where it is planned, as a body is (plan; until hole 4 a program planned ahead counted when it ran)
-        Census.inc(Census.Key.BODIES_MOVED);
-        TestPlan planned;
-        try (var p = com.legend.base.RunScope.plans("a program planned ahead")) {
-            planned = TestDoor.planned(typed, runtimeFqn, options.features(), TestDoor.Asserts.NONE, false,
-                    options.stores(), options.edge());
-        }
-        com.legend.testexecutionplan.TestPlanJson.requireRoundTrip(planned);
-        TestPlan ahead = com.legend.diagnostics.Diagnostics.on("decoded-plan")
-                // guard 3 in report mode on a program planned ahead too (the slice 1 audit, 2026-11-08)
-                ? com.legend.testexecutionplan.TestPlanJson.read(com.legend.testexecutionplan.TestPlanJson.write(planned))
-                : planned;
-        return ahead;
+        java.util.Set<com.legend.platform.PlanOption> all = java.util.EnumSet.noneOf(com.legend.platform.PlanOption.class);
+        all.addAll(out.options());
+        all.addAll(options.options());
+        return out.withOptions(all);
     }
 }

@@ -3,10 +3,17 @@ host (each thread that calls it stays attached to its isolate), so opening engin
 no new threads. On Python's standard library alone: the compiler-only install (``pip install legend-lite``) calls the
 native library through it too -- a model home's calls, the saved pages and queries (_home.py) -- and
 DataCube's engine (engine.py) through the same pool. A connection is read and written on a thread of its own, which
-never calls the compiler: an idle connection holds no compiler thread."""
+never calls the compiler: an idle connection holds no compiler thread.
+
+A call's CONTEXT: ``_on_compiler_threads`` alone runs a call in a copy of the caller's context, so a run's frame
+(_runframe) reaches the pool's thread and a planner entry asked through it inside a run is refused there. The engine's
+direct ``_workers().submit`` sites (engine.py: its request entries -- the HTTP routes it answers, a served snap) start a
+call of their own, outside any run, and hand the pool's thread no context (the follow-up audit's G4, 2026-11-14: the
+doc said the pool carried the context for every call)."""
 
 from __future__ import annotations
 
+import contextvars
 import queue
 import threading
 from collections.abc import Callable
@@ -27,8 +34,11 @@ class _Pool:
             threading.Thread(target=self._serve, name=f'legend-lite-compiler-{i}', daemon=True).start()
 
     def submit(self, call: Any, *args: Any) -> Future[Any]:
+        """``call(*args)`` on a pool thread, in a copy of the caller's context -- so the run frame it is in reaches the
+        pool's thread, for every caller (C5-P's audit S4, 2026-11-15: until then _on_compiler_threads copied it, and a
+        caller submitting directly did not)."""
         future: Future[Any] = Future()
-        self._calls.put((future, call, args))
+        self._calls.put((future, contextvars.copy_context().run, (call, *args)))
         return future
 
     def _serve(self) -> None:
@@ -63,6 +73,9 @@ def _on_compiler_threads(call: Callable[[], Any]) -> Any:
     would wait on itself; DataCube's engine's thread, ``library_thread``), else on the pool."""
     if threading.current_thread().name.startswith('legend-lite-compiler-') or getattr(_library, 'is_one', False):
         return call()
+    # run in a copy of the caller's context (the pool's submit makes it, C5-P's S4), so the run frame it is in
+    # (_runframe) reaches the pool's thread: a planner entry asked through the pool inside a run is refused there as it
+    # would be here (the C4 audit's M4, 2026-11-13: a pool thread's context was its own, empty, and saw no run)
     return _workers().submit(call).result()
 
 

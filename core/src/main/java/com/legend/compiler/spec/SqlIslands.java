@@ -10,14 +10,13 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.protocol.SourceInfo;
+import com.legend.protocol.spec.IslandLanguage;
 import com.legend.protocol.spec.SqlIsland;
 import com.legend.protocol.spec.ValueSpecification;
 import com.legend.protocol.sql.InputDialect;
 import com.legend.protocol.sql.InputLanguages;
 import com.legend.protocol.sql.SqlToPure;
 import com.legend.protocol.sql.SqlTranslationException;
-import com.legend.protocol.sql.iq.IqDialect;
-import com.legend.protocol.sql.iq.IqProfile;
 
 import java.util.function.Function;
 
@@ -25,8 +24,9 @@ import java.util.function.Function;
  * THE ONE PLACE a SQL island becomes a Relation expression (docs/LEGEND_SQL_STUDY_2026_10_11.md §3,
  * docs/IQ_SQL_STUDY_2026_10_13.md §5): {@code #SQL{...}#} read as Postgres
  * ({@link com.legend.protocol.sql.PostgresDialect}), {@code #IQ{...}#} as SAP IQ under its profile
- * ({@link IqDialect}). The protocol layer's translator ({@link SqlToPure}) reads the SQL through the island's dialect
- * and builds the Pure a person would write; this seam answers its one question, what a FROM source's columns are
+ * ({@link IqDialect}). The island's dialect reads the SQL, through the parse door that asks the run's wall
+ * ({@code door.Parse.sqlIsland}), and the protocol layer's translator ({@link SqlToPure}) builds the Pure a person
+ * would write from what it read; this seam answers its one question, what a FROM source's columns are
  * (each column's declared store type too, when the source is a table), by typing the source;
  * it resolves the result's names as the resolver resolves any query, and the Typer then types it once, like any query.
  * A refusal becomes the compile error its kind says, placed in the enclosing source.
@@ -36,20 +36,29 @@ final class SqlIslands {
     private SqlIslands() {
     }
 
-    /** The relation expression {@code island} means, names resolved; {@code typeSource} types a resolved source.
-     *  IQ island, 2026-10-14 (M1e): {@code model}'s tables are the ones a dialect may name without a source function
-     *  (an IQ owner's), and {@code env}'s variables the ones it may read (IQ's host variables); Postgres's reads
-     *  neither. */
-    static ValueSpecification desugar(SqlIsland island, Function<ValueSpecification, TypedSpec> typeSource,
-            ModelContext model, Env env) {
-        if (island.language().equals(SqlIsland.CYPHER)) {
+    /** The relation expression {@code island} means, names resolved; {@code typer} types a resolved source in
+     *  {@code env}. IQ island, 2026-10-14 (M1e): {@code model}'s tables are the ones a dialect may name without a
+     *  source function (an IQ owner's), and {@code env}'s variables the ones it may read (IQ's host variables);
+     *  Postgres's reads neither. */
+    static ValueSpecification desugar(SqlIsland island, Typer typer, ModelContext model, Env env) {
+        return switch (island.language()) {
             // the Cypher island (docs/CYPHER_STUDY_2026_10_15.md §5.3): its own seam, over the class model
-            return CypherIslands.desugar(island, model);
-        }
+            case CYPHER -> CypherIslands.desugar(island, model);
+            // the timeseries language (docs/TS_LANGUAGE_BUILD_2026_10_30.md): its own builder, the library's calls
+            case TS -> TsIslands.desugar(island, typer, model, env);
+            // SQL read through its language's dialect: Postgres's, IQ's under the island's profile
+            case SQL, IQ -> translated(island, source -> typer.synth(source, env), model, env);
+        };
+    }
+
+    /** {@code island}, a SQL island, as the relation expression the translator reads it to mean. */
+    private static ValueSpecification translated(SqlIsland island, Function<ValueSpecification, TypedSpec> typeSource,
+            ModelContext model, Env env) {
         java.util.Set<String> read = new java.util.TreeSet<>();
         SqlToPure.Sources sources = sources(island, typeSource, model, env, read);
         try {
-            ValueSpecification pure = SqlToPure.translate(island.sql(), sources, dialect(island));
+            InputDialect dialect = dialect(island);
+            ValueSpecification pure = SqlToPure.translate(read(island, dialect), sources, dialect);
             String hidden = read.isEmpty() ? null : hidden(pure, read);
             if (hidden != null) {
                 throw new com.legend.error.NotImplementedException(island.opening() + "...}# at "
@@ -66,8 +75,15 @@ final class SqlIslands {
      *  with RETURNING, the writes design's leg 4, 2026-10-20; an ON CONFLICT DO UPDATE, PR #67's second review,
      *  2026-10-24): a program of statements ({@link #statements}), as a Cypher statement that updates the graph is. */
     static boolean isProgram(SqlIsland island) {
-        return island.language().equals(SqlIsland.SQL) && island.profile() == null
-                && SqlToPure.isProgram(island.sql(), dialect(island));
+        if (island.language() != IslandLanguage.SQL) {
+            return false;
+        }
+        // a text that does not read is none: its error is the expression's reading's
+        try {
+            return SqlToPure.isProgram(com.legend.door.Parse.sqlIsland(island.sql(), dialect(island)));
+        } catch (com.legend.protocol.sql.SqlSyntaxException e) {
+            return false;
+        }
     }
 
     /** The statements a {@code #SQL{...}#} statement that returns the rows it writes means (the staged rows' let, the
@@ -77,16 +93,28 @@ final class SqlIslands {
             Function<ValueSpecification, TypedSpec> typeSource, ModelContext model) {
         SqlToPure.Sources sources = sources(island, typeSource, model, Env.empty(), new java.util.TreeSet<>());
         try {
-            return SqlToPure.program(island.sql(), sources, dialect(island)).stream().map(NameResolver::resolveQuery)
+            InputDialect dialect = dialect(island);
+            return SqlToPure.program(read(island, dialect), sources, dialect).stream().map(NameResolver::resolveQuery)
                     .toList();
         } catch (SqlTranslationException e) {
             throw refusal(island, e);
         }
     }
 
+    /** {@code island}'s text read by {@code dialect}, through the parse door that asks the run's wall
+     *  ({@code door.Parse.sqlIsland}, C5-J's last round, 2026-11-15); a text the dialect does not read is the
+     *  translation's refusal of its kind ({@link SqlToPure#refusal}). */
+    private static com.legend.protocol.sql.SqlAst.Statement read(SqlIsland island, InputDialect dialect) {
+        try {
+            return com.legend.door.Parse.sqlIsland(island.sql(), dialect);
+        } catch (com.legend.protocol.sql.SqlSyntaxException e) {
+            throw SqlToPure.refusal(e);
+        }
+    }
+
     /** What the translator asks of the model for {@code island}: a source's columns, the model's tables, a table's
      *  primary key, the variables of {@code env} (each one read added to {@code read}), the inline-view marker. */
-    private static SqlToPure.Sources sources(SqlIsland island, Function<ValueSpecification, TypedSpec> typeSource,
+    static SqlToPure.Sources sources(SqlIsland island, Function<ValueSpecification, TypedSpec> typeSource,
             ModelContext model, Env env, java.util.Set<String> read) {
         return new SqlToPure.Sources() {
             @Override
@@ -97,6 +125,11 @@ final class SqlIslands {
             @Override
             public void tables(SqlToPure.Table table) {
                 model.derived(Catalog.class, Catalog::of).tables().forEach(t -> table.table(t[0], t[1], t[2]));
+            }
+
+            @Override
+            public boolean isEnumeration(String type) {
+                return model.findEnum(type).isPresent();
             }
 
             @Override
@@ -231,28 +264,25 @@ final class SqlIslands {
         return true;
     }
 
-    /** The island's dialect: its language's ({@link InputLanguages}), IQ under the island's profile for
-     *  {@code #IQ{}}. */
+    /** The island's dialect: its language's ({@link InputLanguages}), under the island's profile for one that takes
+     *  one; a profile outside the language's closed set refused by name. */
     private static InputDialect dialect(SqlIsland island) {
-        InputDialect plain = island.profile() == null ? InputLanguages.plain(island.language()) : null;
-        if (plain != null) {
-            return plain;
+        String profile = island.profile();
+        String unknown = profile == null ? null : island.language().unknownProfile(profile);
+        if (unknown != null) {
+            throw new TypeInferenceException(unknown);
         }
-        if (!island.language().equals(SqlIsland.IQ)) {
-            throw new TypeInferenceException("an island of language " + island.language() + (island.profile() == null
-                    ? "" : " and profile " + island.profile()) + " has no SQL dialect");
+        InputDialect dialect = InputLanguages.of(island.language(), profile);
+        if (dialect == null) {
+            throw new TypeInferenceException("an island of language " + island.language().opener() + " has no SQL"
+                    + " dialect");
         }
-        String named = island.profile();
-        IqProfile profile = named == null ? IqProfile.DEFAULT : IqProfile.named(named);
-        if (profile == null) {
-            throw new TypeInferenceException(IqProfile.unknown(java.util.Objects.requireNonNull(named)));
-        }
-        return IqDialect.of(profile.settings());
+        return dialect;
     }
 
     /** A FROM source's columns, as the translator reads them: each column's name, its type's name, whether it may hold
      *  no value, and, when the source is a table, its declared store type, spelled as the store spells it. */
-    private static void columns(TypedSpec source, SqlIsland island, SqlToPure.Column column) {
+    static void columns(TypedSpec source, SqlIsland island, SqlToPure.Column column) {
         Type.RelationType schema = Type.relationSchema(source.info().type());
         if (schema == null || !schema.dynamicColumns().isEmpty()) {
             throw new TypeInferenceException(island.opening() + "...}# at " + position(island, 1, 1) + ": a FROM"

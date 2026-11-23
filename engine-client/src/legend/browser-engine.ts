@@ -13,12 +13,14 @@
 
 import { findAll, isFunction, type Lambda } from '../../../pure-protocol/src/index.ts';
 import type { QueryEngine } from '../engine.ts';
+import { planParams } from '../plan-params.ts';
 import type { PureModelContextData } from './pmcd.ts';
 import { EngineError, type Engine } from './engine.ts';
 import type { WasmGrammar } from './wasm-grammar.ts';
 import type { CompileResult, ExecuteInput, ExecutionResult, PureModelContext, RelationTypeAnswer } from './wire.ts';
 import type { RawTable } from '../engine.ts';
 import type { Scalar } from '../result.ts';
+import { inRun } from '../run-frame.ts';
 
 /** The runtime a query runs on: the last argument of its `->from(...)`. */
 export function runtimeOf(lambda: Lambda): string {
@@ -62,8 +64,10 @@ export class BrowserEngine implements Engine {
   /** `execute`'s answer as its text: planned, run on the engine, and written by the server's own writer. */
   async executeText(input: ExecuteInput, signal?: AbortSignal): Promise<string> {
     const { plan, text } = await this.#planner.executePlan(input);
-    // the plan's one statement, its rows handed back as the engine's decoder read them
-    const raw = await this.#engine.run(plan.run, 0, signal);
+    // the plan's one statement, its values (a data: payload: plan-params.ts, M3) bound to its `?`s, its rows handed back
+    // as the engine's decoder read them
+    // run as a run (run-frame.ts: a run plans nothing): the planner asked before it, and after it for the answer's text
+    const raw = await inRun('a query', () => this.#engine.run(plan.run, 0, signal, planParams(plan.plan)));
     return this.#planner.executeAnswer(text, hostRows(raw));
   }
 

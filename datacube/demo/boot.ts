@@ -11,12 +11,13 @@ import type { HeldCopy } from '../src/app.ts';
 import { DEFAULT_CONFIGURATION, type CubeConfiguration } from '../src/config.ts';
 import type { Planner } from '../src/cube.ts';
 import type { ModelOptions } from '../src/planner.ts';
-import type { DuckDbEngine } from '../../engine-client/src/duckdb.ts';
-import { startDuckDbInTab } from '../../engine-client/src/duckdb-tab.ts';
-import { DESK_TRADES, DESK_TRADES_FILE, SAMPLE_TRADES, sampleTrades } from '../src/sample-trades.ts';
-import type { HostOperationsSource } from '../../engine-client/src/host-operations.ts';
-import type { ProjectDataSource } from '../../engine-client/src/project-data.ts';
-import { mountRemote } from '../src/remote.ts';
+import type { TsItemAnswer } from '../src/lite-planner.ts';
+import { openDuckDbInTab, synthesizedInTab } from '../../engine-client/src/doors/tab-duckdb.ts';
+// the tab's engine, as its door hands it (the C5-T last round's T4, 2026-11-15: a page names no run module's type)
+type DuckDbEngine = Awaited<ReturnType<typeof openDuckDbInTab>>['engine'];
+import { DESK_TRADES, DESK_TRADES_FILE, SAMPLE_TRADES, sampleTradesRequest } from '../src/sample-trades.ts';
+import type { ProjectDataSource, SynthesizeSource } from '../../engine-client/src/planner-sources.ts';
+import { mountRemote, shownAddress } from '../src/remote.ts';
 import { isPageFragment } from '../src/share/link.ts';
 import type { TableModels } from '../src/infer.ts';
 import { pageConfig } from './page-config.ts';
@@ -192,6 +193,8 @@ export interface Engine {
    * that make, fill and drop it (engine-client's project-data.ts) -- the same module as `tables`.
    */
   readonly projects: ProjectDataSource;
+  /** A timeseries series' #TS text, read by core (A3 step 3): the same module as `tables`. */
+  tsItem(text: string): Promise<TsItemAnswer>;
   /**
    * A file opened in this tab: the planner repointed at the model written for it from DuckDB's
    * catalog (`tables`, infer.ts). Every planner takes one (planners.ts).
@@ -242,13 +245,13 @@ export async function loadModel(): Promise<string> {
 // -- sample data ----------------------------------------------------
 
 /**
- * The demo's trades, generated in this tab as the table the model reads (src/sample-trades.ts: Arrow data, put in by
- * DuckDB's Arrow reader -- the page spells no SQL), a table of that name dropped first (the planner's operation).
+ * The demo's trades, made by this tab's DuckDB in the table the model declares (src/sample-trades.ts): the planner's
+ * SYNTHESIZE plan for the demo's request -- TRADES made as declared, then one statement over range(N), every value the
+ * database's (register S303) -- asked and run through the tab's DuckDB's door (doors/tab-duckdb.ts synthesizedInTab;
+ * 2026-11-15, the C5-T fold-in). The page spells no SQL and makes no row; the plan holds none.
  */
-export async function generateTrades(engine: DuckDbEngine, host: HostOperationsSource): Promise<void> {
-  const stream = sampleTrades();
-  const [drop] = await host.hostOperations(engine.databaseType, [{ op: 'drop', kind: 'table', target: { name: 'trades' } }]);
-  await engine.loadArrow({ table: 'trades' }, (async function* () { yield stream; })(), drop);
+export async function synthesizeTrades(engine: DuckDbEngine, planner: SynthesizeSource, model: string): Promise<void> {
+  await synthesizedInTab(engine, planner, sampleTradesRequest(model, engine.databaseType));
 }
 
 /**
@@ -281,6 +284,9 @@ async function startPage(makePlanner: MakePlanner, settled: { show: (reason: str
   performance.mark('dc:boot-start');
   const engineReady = makePlanner(status);
   void engineReady.then(() => performance.mark('dc:planner-ready'));
+  // the model's text, which the sample's request names its table in (fetched as main.ts fetched it for the planner)
+  const sampleModel = loadModel();
+  sampleModel.catch(() => {});
   // Await happens below; this only stops an early rejection being
   // reported as unhandled in the window before that.
   engineReady.catch(() => {});
@@ -291,7 +297,7 @@ async function startPage(makePlanner: MakePlanner, settled: { show: (reason: str
   configured.catch(() => {});
   status.textContent = 'starting DuckDB and the planner…';
 
-  // the one start of a tab's DuckDB (engine-client's startDuckDbInTab): its files and extensions from ./vendor/, its
+  // the one start of a tab's DuckDB (engine-client's openDuckDbInTab): its files and extensions from ./vendor/, its
   // session set up by the planner's rules before anything uses it. So the database is ready once the planner is too:
   // DuckDB's start still overlaps the planner's (above), but the sample's rows and a remote mount below come after
   // both -- before a value is written, the session is the planner's (C1), not the browser's zone.
@@ -300,8 +306,12 @@ async function startPage(makePlanner: MakePlanner, settled: { show: (reason: str
     sessionSetup: (databaseType: string) => engineReady.then((p) => p.tables.sessionSetup(databaseType)),
     hostOperations: (databaseType: string, operations: Parameters<TableModels['hostOperations']>[1]) =>
       engineReady.then((p) => p.tables.hostOperations(databaseType, operations)),
+    // a remote file's mount, as a planned load (B3's Q3)
+    remoteMount: (request: Parameters<TableModels['remoteMount']>[0]) => engineReady.then((p) => p.tables.remoteMount(request)),
+    // the sample's rows, made by the database as a planned load (SYNTHESIZE, S303)
+    synthesize: (request: Parameters<TableModels['synthesize']>[0]) => engineReady.then((p) => p.tables.synthesize(request)),
   };
-  const duck = await startDuckDbInTab((await configured).vendor, planned);
+  const duck = await openDuckDbInTab((await configured).vendor, planned);
   performance.mark('dc:database-ready');
 
   // A REMOTE SOURCE, when one is named.
@@ -320,7 +330,7 @@ async function startPage(makePlanner: MakePlanner, settled: { show: (reason: str
   /** Generated rows are a copy in this tab from the start; a mounted remote file is live. */
   let generated: HeldCopy | undefined;
   if (start.kind === 'sample' && remote) {
-    status.textContent = `mounting ${remote}…`;
+    status.textContent = `mounting ${shownAddress(remote)}…`;
     const format = params.get('format');
     await mountRemote(duck.engine, planned, {
       sources: [{
@@ -336,12 +346,12 @@ async function startPage(makePlanner: MakePlanner, settled: { show: (reason: str
       // embedding application.
     });
     // said on every receipt: this tab's DuckDB answers, reading the file over HTTP
-    duck.engine.readsRemote(remote);
-    status.textContent = `reading ${remote}`;
+    duck.engine.readsRemote(shownAddress(remote));
+    status.textContent = `reading ${shownAddress(remote)}`;
   } else if (start.kind === 'sample') {
 
   status.textContent = `generating ${SAMPLE_TRADES.toLocaleString(UI_LOCALE)} rows…`;
-  await generateTrades(duck.engine, planned);
+  await synthesizeTrades(duck.engine, planned, await sampleModel);
   generated = { label: 'trades (generated in this tab)', takenAt: new Date(), rowCount: SAMPLE_TRADES };
   }
 

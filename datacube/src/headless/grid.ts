@@ -78,7 +78,6 @@ import { handedOnTable, outputCsv, outputQuery } from '../flow-output.ts';
 import { outputProblem, readOutput } from '../layout/flow.ts';
 import { writeTable } from '../table-output.ts';
 import { pureSteps } from '../pure-import.ts';
-import { DuckDbEngine } from '../../../engine-client/src/duckdb.ts';
 import { lackingCheck, lackingWords } from '../cross-tab.ts';
 import { lensed, type PlanAndRun, type QueryLens, type QueryRunner } from '../runner.ts';
 import { classSamples } from '../model-plans.ts';
@@ -93,7 +92,8 @@ import {
 } from '../snapshot.ts';
 import { sourceColumns } from '../source-columns.ts';
 import { pythonRunner } from '../services/python-host.ts';
-import { hostCalls, hostDatabase, hostEngine, hostWords, hostWorker } from './host.ts';
+import { hostCalls, hostEngine, hostWords, hostWorker } from './host.ts';
+import { hostQueries } from './host-database.ts';
 import { leafOnHost, leafTables, onHost, type HostBase, type HostLeaf, type HostTables } from './host-tables.ts';
 import { inputRows, openedLeaves } from '../join-open.ts';
 import { boxRows, pureChecked, pureFrom, pureInput, pureShown, pureText } from '../pure-box.ts';
@@ -328,7 +328,7 @@ export async function sourceCube(model: string | null, given: string, host: Host
  * WHAT A CUBE READS, as its host names it (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.3): its source's leaves
  * (cube-document.ts leavesOf, a join's in its order), each its kind and its name -- a frame's name its table in the
  * host's database -- and what a host reads it by (a file's bytes' hash, a remote file's URL). JSON: `[{_type, name,
- * sha256?, url?}]`.
+ * sha256?, url?, freshLink?}]`.
  */
 // `page`, `id`: the page it is on and its cube there -- a grid over another grid's rows reads what that grid reads (onPage)
 export function cubeLeaves(cube: string, page: string | null = null, id: string | null = null, opened = false): string {
@@ -338,10 +338,13 @@ export function cubeLeaves(cube: string, page: string | null = null, id: string 
   if (opened) {
     return JSON.stringify(openedLeaves(source).map((l) => (l._type === 'copy' ? { _type: 'copy', name: l.table } : {
       _type: l._type, name: l.name, ...(l._type === 'file' ? { sha256: l.sha256 } : {}), ...(l._type === 'remoteFile' ? { url: l.url } : {}),
+      ...(l._type === 'remoteFile' && l.freshLink ? { freshLink: true } : {}),
     })));
   }
   return JSON.stringify(leavesOf(source).map((l) => ({
     _type: l._type, name: l.name, ...(l._type === 'file' ? { sha256: l.sha256 } : {}), ...(l._type === 'remoteFile' ? { url: l.url } : {}),
+    // a remote file saved needing a fresh link (its link's token never saved): the host asks for one by its address
+    ...(l._type === 'remoteFile' && l.freshLink ? { freshLink: true } : {}),
   })));
 }
 
@@ -1301,8 +1304,9 @@ function readSetUp(given: unknown): GridSetUp | string {
   const pairs = (key: 'measures' | 'sorts', what: string): readonly (readonly [string, string])[] | string => {
     const v = o[key];
     if (!Array.isArray(v)) return `its ${key} are a list of pairs`;
-    const odd = v.find((x) => !Array.isArray(x) || x.length !== 2 || !x.every((y) => typeof y === 'string'));
-    return odd === undefined ? v : `a ${what}, not ${JSON.stringify(odd)}`;
+    const isPair = (x: unknown): x is readonly [string, string] =>
+      Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === 'string');
+    return v.every(isPair) ? v : `a ${what}, not ${JSON.stringify(v.find((x) => !isPair(x)))}`;
   };
   const dimensions = names('dimensions');
   const rows = names('rows');
@@ -1629,22 +1633,13 @@ export async function gridWriteTable(spec: GridSpec, output: string, query: stri
       if (problem !== undefined) throw new CubeRefusal(problem);
       const given = JSON.parse(tables) as { readonly tables: readonly { readonly table: string; readonly pkg?: string }[]; readonly held: readonly string[] };
       const calls = hostCalls();
-      const engine = new DuckDbEngine(hostDatabase(calls).connection);
+      const engine = hostQueries(calls);
       const rows = await writeTable(fromJson(query) as unknown as Lambda, out, {
         databaseType: engine.databaseType,
         sources: given.tables.map((t) => ({ table: t.table, convertible: true, ...(t.pkg !== undefined ? { pkg: t.pkg } : {}) })),
         held: (t) => given.held.some((h) => h.toLowerCase() === t.toLowerCase()),
         models: o.planner,
         hold: (work) => engine.exclusive(work),
-        sqlOf: async (q) => (await o.planner.plan(q)).sql,
-        executionPlan: async (model, runtime, program) => {
-          const p = new LitePlanner({ model, runtime, worker: () => hostWorker(calls) });
-          try {
-            return await p.executionPlan(program);
-          } finally {
-            p.dispose();
-          }
-        },
       });
       return JSON.stringify({ rows });
     } catch (e) {
@@ -1659,32 +1654,34 @@ export async function gridWriteTable(spec: GridSpec, output: string, query: stri
  * P1): `spec` the grid over its base as every grid call has it -- its copy, snapped (baseOnHost); a class's mapping; the
  * page's filters on it (its lens) -- and `asked` (JSON `{page, tile, series, window}`) the series of a tile of the page.
  * Its query written over the grid as the grid is (timeseries-query.ts seriesQuery, every point of the window: the
- * drawing's limit is the drawing's), through the page's filters, composed as it is sent to be planned, as gridRelation
- * is -- what the tab's viewer reads through the grid's own runner. JSON: `{query, columns, unit, band, candles, split,
- * name, library?}`, the query Pure text (`library`: DataCube's Pure library, which a query calling it is planned over after
- * the grid's model), or `{problems}`, in DataCube's words.
+ * drawing's limit is the drawing's), through the page's filters, as it is sent to be planned -- what the tab's viewer
+ * reads through the grid's own runner. JSON: `{query, columns, unit, band, candles, split, name, library?}`, the query
+ * the protocol's tree, which its host plans as it is (`library`: DataCube's Pure library, which a query calling it is
+ * planned over after the grid's model), or `{problems}`, in DataCube's words. The tree, never its text: a text the host
+ * parsed back would go through the engine-exact grammar, which refuses a #TS{...}# island as legend-engine refuses an
+ * island it does not know (2026-10-31, the #TS switch's Python reds: the query had been printed here and parsed there).
  */
 export async function gridTimeseries(spec: GridSpec, asked: string): Promise<string> {
   try {
     return await using(spec, async ({ planner, lens, state }) => {
       const a = JSON.parse(asked) as { readonly page: unknown; readonly tile: string; readonly series?: string; readonly window?: TsWindow; readonly table?: TsTable | 'bounds' | 'marks' | 'projection'; readonly with?: string; readonly source?: string; readonly marks?: number; readonly projection?: number; readonly anchor?: string; readonly years?: number; readonly bins?: number; readonly dates?: readonly string[] };
-      const compose = async (said: Record<string, unknown>): Promise<string> => {
+      const sent = (said: Record<string, unknown>): string => {
         const query = fromJson(JSON.stringify(said['query'])) as Lambda;
-        const text = await planner.compose(planner.sent(lens ? lens(query) : query), 'STANDARD');
         // a query calling DataCube's Pure library: its text, which the host plans it over after the grid's model
-        return JSON.stringify({ ...said, query: text, ...(callsLibrary(query) ? { library: DATACUBE_LIBRARY } : {}) });
+        return JSON.stringify({ ...said, query: JSON.parse(toJson(planner.sent(lens ? lens(query) : query))) as unknown,
+          ...(callsLibrary(query) ? { library: DATACUBE_LIBRARY } : {}) });
       };
       // a source's bounds, over the grid as it is read (headless timeseries.ts timeseriesWindow reads the tile's range from them)
       if (a.table === 'bounds') {
         const view = readPage(a.page, { empty: true }).views.find((v) => v.id === a.tile);
         if (!view || view.kind !== 'timeseries') throw new Problem(`'${a.tile}' is no timeseries tile of the page`);
-        return await compose(JSON.parse(`{${boundsOf(view.spec, a.source ?? '', { snapshot: state.snapshot, filter: state.snapshot.filter })}}`) as Record<string, unknown>);
+        return sent(JSON.parse(`{${boundsOf(view.spec, a.source ?? '', { snapshot: state.snapshot, filter: state.snapshot.filter })}}`) as Record<string, unknown>);
       }
       // marks from the grid's rows (TsMarks), over the grid as it is read, as its bounds are
       if (a.table === 'marks') {
         const view = readPage(a.page, { empty: true }).views.find((v) => v.id === a.tile);
         if (!view || view.kind !== 'timeseries') throw new Problem(`'${a.tile}' is no timeseries tile of the page`);
-        return await compose(JSON.parse(`{${marksAsked(view.spec, a.marks, { snapshot: state.snapshot, filter: state.snapshot.filter })}}`) as Record<string, unknown>);
+        return sent(JSON.parse(`{${marksAsked(view.spec, a.marks, { snapshot: state.snapshot, filter: state.snapshot.filter })}}`) as Record<string, unknown>);
       }
       const { ts, series } = seriesOf(readPage(a.page, { empty: true }), a.tile, a.series);
       const { table, ...rest } = a;
@@ -1694,8 +1691,8 @@ export async function gridTimeseries(spec: GridSpec, asked: string): Promise<str
         throw new Problem(`series ${series.id} reads ${aliases.length} grids: it is read over their tables together (timeseriesQuery)`);
       }
       const inputs: TsInputs = new Map([[aliases[0]!, { snapshot: state.snapshot, filter: state.snapshot.filter }]]);
-      // its points, or one of its tables (headless timeseries.ts askedOf): the query composed as it is sent
-      return await compose(JSON.parse(`{${askedOf(told, inputs, ts, series)}}`) as Record<string, unknown>);
+      // its points, or one of its tables (headless timeseries.ts askedOf): the query as it is sent
+      return sent(JSON.parse(`{${askedOf(told, inputs, ts, series)}}`) as Record<string, unknown>);
     });
   } catch (e) {
     if (e instanceof Problem || e instanceof CubeRefusal) return JSON.stringify({ problems: [e.message] });

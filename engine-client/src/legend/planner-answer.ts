@@ -4,11 +4,13 @@
 // functions, each delegating to the same Boundary function as the export here (legend_lite/_planner.py).
 
 import type { RequestBody } from './planner-protocol.ts';
+import { planning } from '../plan-guard.ts';
 
 /** The module's exports the protocol's kinds name (planner.TabExports). */
 export interface PlannerModule {
   readonly exports: {
     holdModelOrError(model: string): string;
+    holdModelOverOrError(model: string, library: string): string;
     releaseModelOrError(handle: number): string;
     planHeldOrError(handle: number, query: string, runtime: string): string;
     relationTypeHeldOrError(handle: number, query: string): string;
@@ -23,7 +25,13 @@ export interface PlannerModule {
     pureV1OrError(path: string, rawQuery: string, body: string): string;
     executeJsonPlanOrError(body: string, modelsJson: string): string;
     executeJsonAnswerOrError(plan: string, rows: string): string;
-    testDataSqlOrError(model: string, database: string, tablesJson: string): string;
+    fileLoadOrError(request: string): string;
+    remoteMountOrError(request: string): string;
+    snapStreamOrError(request: string): string;
+    snapCopyOrError(request: string): string;
+    outputPlanOrError(request: string): string;
+    synthesizeOrError(request: string): string;
+    authoredOrError(request: string): string;
     sessionSetupOrError(databaseType: string): string;
     projectDataOrError(model: string, databaseType: string): string;
     hostOperationsOrError(databaseType: string, operations: string): string;
@@ -33,8 +41,11 @@ export interface PlannerModule {
 
 /** One request, answered by the module's export of the same name: the export's own tagged answer, every kind folded. */
 export function answer(m: PlannerModule, r: RequestBody): string {
+  // every in-thread call of the planner comes here: refused inside a run of its flow (run-frame.ts, the witness)
+  planning(r.kind);
   switch (r.kind) {
-    case 'hold': return m.exports.holdModelOrError(r.model);
+    case 'hold': return r.library === undefined ? m.exports.holdModelOrError(r.model)
+      : m.exports.holdModelOverOrError(r.model, r.library);
     case 'release': return m.exports.releaseModelOrError(r.handle);
     case 'plan': return m.exports.planHeldOrError(r.handle, r.query, r.runtime);
     case 'relationType': return m.exports.relationTypeHeldOrError(r.handle, r.query);
@@ -46,7 +57,13 @@ export function answer(m: PlannerModule, r: RequestBody): string {
     case 'pureV1': return m.exports.pureV1OrError(r.path, r.query, r.body);
     case 'executePlan': return m.exports.executeJsonPlanOrError(r.body, r.models);
     case 'executeAnswer': return m.exports.executeJsonAnswerOrError(r.plan, r.rows);
-    case 'testData': return m.exports.testDataSqlOrError(r.model, r.database, r.tables);
+    case 'fileLoad': return m.exports.fileLoadOrError(r.request);
+    case 'remoteMount': return m.exports.remoteMountOrError(r.request);
+    case 'snapStream': return m.exports.snapStreamOrError(r.request);
+    case 'snapCopy': return m.exports.snapCopyOrError(r.request);
+    case 'outputPlan': return m.exports.outputPlanOrError(r.request);
+    case 'synthesize': return m.exports.synthesizeOrError(r.request);
+    case 'authored': return m.exports.authoredOrError(r.request);
     case 'sessionSetup': return m.exports.sessionSetupOrError(r.databaseType);
     case 'projectData': return m.exports.projectDataOrError(r.model, r.databaseType);
     case 'hostOperations': return m.exports.hostOperationsOrError(r.databaseType, r.operations);

@@ -50,6 +50,28 @@ pub struct VerdictSavepoint {
     pub release: String,
 }
 
+/// How a raise this dialect keeps in the SESSION is read back after a statement fails (Java's
+/// `SqlDialect.RaiseReadBack`, main's C2 of 2026-11-12, merged 2026-11-23 at `4dfbb5b76`): `read` selects the one text,
+/// `reset` clears it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RaiseReadBack {
+    /// selects the held raise's text (one row, one column; null where none is held)
+    pub read: String,
+    /// clears it
+    pub reset: String,
+}
+
+/// The settings a database this dialect writes for must have (Java's `SqlDialect.DatabaseSettings`, main's of
+/// 2026-11-12, merged 2026-11-23 at `4dfbb5b76`): each a name and its value as the database reports them, and the
+/// statement answering each it has otherwise.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatabaseSettings {
+    /// each required setting's name and value, in order
+    pub required: Vec<(String, String)>,
+    /// the statement reading back each required setting the database has otherwise
+    pub read_back: String,
+}
+
 impl KeysSnapshot {
     /// The constant's Java `name()`.
     pub fn as_str(self) -> &'static str {
@@ -141,6 +163,30 @@ pub trait SqlDialect {
     /// The statements a session runs before its first (Java's `sessionSetup`). Default: none.
     fn session_setup(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// The digits of a second a `TIMESTAMP` column keeps, as this dialect's DDL declares one (Java's
+    /// `timestampColumnDigits`, main's S181, merged 2026-11-23 at `4dfbb5b76`): each dialect states its own.
+    fn timestamp_column_digits(&self) -> i32;
+
+    /// How a raise kept in the session is read back after a statement fails (Java's `raiseReadBack`, merged
+    /// 2026-11-23): none where the database's errors carry the raise. Each dialect answers.
+    fn raise_read_back(&self) -> Option<RaiseReadBack>;
+
+    /// The settings a database this dialect writes for must have (Java's `databaseSettings`, merged 2026-11-23):
+    /// none where it needs none. Each dialect answers.
+    fn database_settings(&self) -> Option<DatabaseSettings>;
+
+    /// Whether the database writes each read of a common table expression again (Java's
+    /// `writesEachReadOfAWithAgain`, merged 2026-11-23). Default: it does not.
+    fn writes_each_read_of_a_with_again(&self) -> bool {
+        false
+    }
+
+    /// Whether a relation read more than once is staged as a temporary table where the database writes each read
+    /// of a WITH again (Java's `stagesSharedRelations`, merged 2026-11-23). Default: whenever it writes them again.
+    fn stages_shared_relations(&self) -> bool {
+        self.writes_each_read_of_a_with_again()
     }
 
     /// Whether this database has a table only one session sees. Default: it has.

@@ -7,7 +7,8 @@ import './install-url.ts';
 
 import { DATACUBE_LIBRARY } from '../pure-library-text.ts';
 import { REQUEST_KINDS, type PlannerWorker } from '../../../engine-client/src/legend/planner-protocol.ts';
-import { hostCalls, hostDatabase, hostWorker, type HostDatabase } from './host.ts';
+import { hostCalls, hostWorker } from './host.ts';
+import { hostConnection } from './host-database.ts';
 import {
   chartOwnGrid, cubeLeaves, gridAddFilter, gridApply, gridBaseOn, gridChart, gridColumn, gridCube, gridExport,
   gridFilter, gridGesture, gridMeasure, gridModelMeasure, gridOpened, gridPreset, gridRelated, leafCube, gridRelation, gridSetUp, gridSnapPull,
@@ -17,13 +18,13 @@ import { forget, ingest, landed, mount, remoteAccess, tableFor } from './data-in
 import { modelAssociation, modelClass, modelDataSpace } from './model.ts';
 import { layoutBands, layoutTiles } from './layout.ts';
 import {
-  chartDrill, chartPick, cubeOpensAgain, flowRun, gridCopied, pageGesture, pageNoneOpened, gridSnapped, nameGiven, pageApply, pageFile, pageFilter, pageNew, pageOfRecord, pageOpenedLive, pageRead,
+  chartDrill, chartPick, cubeOpensAgain, flowRun, gridCopied, pageGesture, pageNoneOpened, gridSnapped, nameGiven, pageApply, pageFile, pageFilter, pageLinks, pageNew, pageOfRecord, pageOpenedLive, pageRead,
   pageReads, pageRebase, pageRecord, pageSaved, pageSearch, pageWithCube,
 } from './page.ts';
 import { joinCube, joinQuestions, joinSides, joinTogether } from './join.ts';
 import {
   timeseriesAsks, timeseriesCode, timeseriesCurveOrder, timeseriesEdit, timeseriesLineNames, timeseriesMade, timeseriesNotes, timeseriesQuery, timeseriesStatNotes, timeseriesTables,
-  timeseriesWindow,
+  timeseriesTermText, timeseriesWindow,
 } from './timeseries.ts';
 
 /** The request kinds this bundle's planner sends: the host checks, before anything runs, that it answers each (§7). */
@@ -105,7 +106,7 @@ export { layoutBands, layoutTiles };
  *  record), or as a page file (pageFile: Export ▸ Page File's rule). And a new page as
  *  DataCube starts one: what Python's ll.Page() asks. And a
  *  page edited by commands (page-commands.ts): what Python's page edits send. */
-export { pageApply, pageFile, pageNew, pageOpenedLive, pageRead, pageRecord, pageSaved };
+export { pageApply, pageFile, pageLinks, pageNew, pageOpenedLive, pageRead, pageRecord, pageSaved };
 
 /** The commands between two pages, and between two states of a grid (page-between.ts, grid-between.ts;
  *  docs/DATACUBE_LIVE_EDITING_2026_10_24.md §3): what a page open on Python's undoes by -- the tab's history's own
@@ -152,13 +153,15 @@ export { nameGiven };
  *  Join window shows them -- the tab's Join…, with no screen, and its answers for a tab on the host's page (B11). */
 export { joinCube, joinQuestions, joinSides, joinTogether };
 
-/** A timeseries tile's spec as Python tells it, made by DataCube's own rules -- its expressions by DataCube's parser, a
+/** A timeseries tile's spec as Python tells it, made by DataCube's own rules -- its series' #TS texts read by core, a
  *  source's columns by its defaults -- and read by the tile's one reader (timeseriesMade: Python's page.timeseries and
  *  Timeseries's setters; docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §7). */
 export { timeseriesMade };
 /** A timeseries tile changed by its one rule (timeseries-edit.ts editTimeseries, which its viewer asks): Python's
  *  Timeseries methods. */
 export { timeseriesEdit };
+/** A term of Python's builder as its #TS text, written by this builder and read by core (B3's Python twin). */
+export { timeseriesTermText };
 /** A timeseries tile's series as its query (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §5), over the host's tables, for
  *  the host to plan and run where the rows are: Python's Timeseries.frame. */
 export { timeseriesQuery };
@@ -197,11 +200,11 @@ export { gridTimeseries } from './grid.ts';
 /** What DataCube's code runs on in this host: its planner's worker, and the database. */
 export interface Headless {
   readonly worker: () => PlannerWorker;
-  readonly database: HostDatabase;
+  readonly database: ReturnType<typeof hostConnection>;
 }
 
 /** The planner's worker and the database, over the host's calls (`legendLiteHost`, defined before the bundle loads). */
 export function start(): Headless {
   const calls = hostCalls();
-  return { worker: () => hostWorker(calls), database: hostDatabase(calls) };
+  return { worker: () => hostWorker(calls), database: hostConnection(calls) };
 }

@@ -1,19 +1,21 @@
 // The planner client: Pure grammar out, SQL back, over legend-engine's own
 // API (docs/UPSTREAM_ENDPOINTS_DESIGN_2026_09_27.md).
 //
-// Upstream's cached path, through the one `pure/v1` client (pure-v1.ts):
+// Upstream's cached path, through the one `pure/v1` client's planning half (pure-v1-planning.ts):
 // the query parsed (`grammarToJson/lambda`), then `execution/generatePlan`,
 // whose SQL node carries the query the tab then runs. The SAME requests go to
 // legend-lite and to legend-engine: lite serves those calls exactly and
 // nothing of its own (the made-up `/engine/plan` this replaced was deleted,
 // 2026-09-27).
 
-import type { Planner } from './cube.ts';
-import { PureV1Client, type PrintStyle, type PureV1Options } from '../../engine-client/src/pure-v1.ts';
+import type { Planner } from './planner-types.ts';
+import { PureV1Planning, type PrintStyle, type PureV1Options } from '../../engine-client/src/pure-v1-planning.ts';
 import { relationColumns, tdsColumns, type Plan, type PlanColumn } from '../../engine-client/src/relation-type.ts';
 import { toJson, type Lambda } from '../../pure-protocol/src/index.ts';
 import type { GridSource } from './model-writer.ts';
 import { callsLibrary, loadLibrary, withLibrary } from './pure-library.ts';
+import { fromPlan } from '../../engine-client/src/planned-sql.ts';
+import { planning } from '../../engine-client/src/plan-guard.ts';
 
 export interface UpstreamPlannerOptions extends PureV1Options {
   /**
@@ -39,6 +41,14 @@ export interface ModelOptions {
    * a project's through its project databases, by the source it opens.
    */
   readonly project?: true;
+  /**
+   * Its model held over DataCube's Pure library from the start (docs/TS_DECISIONS_2026_11_07.md item 8b, 2026-11-07):
+   * the text this planner is given is `withLibrary(model, library)`, the module holds the two apart (A5) under that
+   * text, and a query calling the library plans on it -- a project's model compiled once where a timeseries tile reads
+   * its grid, not again under the library (the trading model, 1.4-1.6 s in the tab). A planner that holds nothing (the
+   * server's, Python's) plans over `model` alone and adds the library as before.
+   */
+  readonly overLibrary?: { readonly model: string; readonly library: string };
 }
 
 export class PlanError extends Error {
@@ -57,7 +67,7 @@ export class PlanError extends Error {
  * cube built. E1 and E4 only at the human edges (`parse`, `print`).
  */
 export class UpstreamPlanner implements Planner {
-  readonly #client: PureV1Client;
+  readonly #client: PureV1Planning;
   readonly #useCache: boolean;
   readonly #cache = new Map<string, Plan>();
   readonly #types = new Map<string, PlanColumn[]>();
@@ -79,7 +89,7 @@ export class UpstreamPlanner implements Planner {
     this.#options = options;
     this.#now = { model: options.model, runtime: options.runtime, how: {} };
     this.#useCache = options.cache !== false;
-    this.#client = new PureV1Client(options, (m, subject) => new PlanError(m, subject));
+    this.#client = new PureV1Planning(options, (m, subject) => new PlanError(m, subject));
   }
 
   /** Where this planner's queries are planned from: its model, and the runtime they run on. */
@@ -92,8 +102,10 @@ export class UpstreamPlanner implements Planner {
    * of its own. Every request carries its model, so the server holds nothing for either.
    */
   withModel(model: string, runtime: string, how: ModelOptions = {}): UpstreamPlanner {
-    const other = new UpstreamPlanner({ ...this.#options, model, runtime });
-    other.useModel(model, runtime, how);
+    // the server holds no model: over its model alone, the library added where a query calls it (#over)
+    const own = how.overLibrary?.model ?? model;
+    const other = new UpstreamPlanner({ ...this.#options, model: own, runtime });
+    other.useModel(own, runtime, how);
     return other;
   }
 
@@ -130,6 +142,9 @@ export class UpstreamPlanner implements Planner {
   }
 
   async plan(query: Lambda, signal?: AbortSignal): Promise<Plan> {
+    // an upstream server's planner: refused inside a run of the caller's flow (run-frame.ts; the final audit of
+    // 9af16fbe58's T2: it asked nothing)
+    planning('plan');
     const over = await this.#over(query);
     if (over !== this) return over.plan(query, signal);
     const key = toJson(query);
@@ -142,6 +157,7 @@ export class UpstreamPlanner implements Planner {
 
   /** E5 `lambdaRelationType`, cached by the query's JSON. */
   async relationType(query: Lambda, signal?: AbortSignal): Promise<PlanColumn[]> {
+    planning('relationType');
     const over = await this.#over(query);
     if (over !== this) return over.relationType(query, signal);
     const key = toJson(query);
@@ -183,7 +199,7 @@ export class UpstreamPlanner implements Planner {
  */
 export function serverPlan(body: unknown, query: Lambda, bitColumns: ReadonlySet<string> = new Set(),
   database = 'DuckDB'): Plan {
-  return { sql: sqlNode(body, query, database), columns: tdsColumns(body, bitColumns) };
+  return { sql: fromPlan(sqlNode(body, query, database)), columns: tdsColumns(body, bitColumns) };
 }
 
 interface PlanNode {

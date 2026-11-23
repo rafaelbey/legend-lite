@@ -33,9 +33,8 @@
 // plane (a host plans in process: Python's own planner is its one plane, the program's §1.1). A share link needs an
 // address others can open; Python's is this machine's loopback.
 
-import { arrowIpcAnswer } from '../../../engine-client/src/arrow-ipc.ts';
-import { toRawTable } from '../../../engine-client/src/duckdb.ts';
-import { typedByPlan } from '../../../engine-client/src/engine.ts';
+import { hostAnswer } from '../../../engine-client/src/doors/host-answer.ts';
+import { typedByPlan } from '../../../engine-client/src/query-engine.ts';
 import type { Plan } from '../../../engine-client/src/relation-type.ts';
 import { hostOf, type Receipt } from '../../../engine-client/src/receipt.ts';
 import type { ResultTable } from '../../../engine-client/src/result.ts';
@@ -59,7 +58,7 @@ import type {
   QueryService, Services, Versions, WarehouseService, HostCopy, HostOpened,
 } from '../app/services.ts';
 import { LiveRefused } from '../app/services.ts';
-import type { CatalogObject, WarehouseSession } from '../../../engine-client/src/warehouse.ts';
+import type { CatalogObject, WarehouseSession } from '../../../engine-client/src/warehouse-session.ts';
 import type { QueryReader } from '../../../query-store/src/index.ts';
 import { SessionExpired } from '../../../engine-client/src/warehouse-session.ts';
 import { lazily } from '../lazily.ts';
@@ -195,7 +194,13 @@ const NOT_ASKED: Readonly<Record<Exclude<RequestKind, 'hold' | 'release' | 'pure
   catalogColumnsSql: "a catalog's reading is the tab's own database's",
   executePlan: "execute's halves are the tab's: a Python host plans and runs in one call (plan-and-run)",
   executeAnswer: "execute's halves are the tab's: a Python host plans and runs in one call (plan-and-run)",
-  testData: "a model's test data is the tab's own database's",
+  fileLoad: "a host's own file is read into the tab's own database",
+  remoteMount: "a remote file is mounted on the tab's own database (Python mounts its own: remote.json)",
+  snapStream: "a snap of a remote plane streams into the tab's own database (Python snaps its own: snap.json)",
+  snapCopy: "a snap's copy is the tab's own database's (Python snaps its own: snap.json)",
+  outputPlan: "a table Output is written into the tab's own database (Python's flow.run writes its own)",
+  synthesize: "rows made for a declared table are the tab's own database's (SYNTHESIZE, DuckDB alone)",
+  authored: "a person's own statement is Studio's SQL playground's, on the tab's own database",
   sessionSetup: "a session's setup is the tab's own database's",
   projectData: "a project's Data rows are held by Python itself (C5)",
   hostOperations: "a host's operations are the tab's own database's",
@@ -212,7 +217,7 @@ const NOT_ASKED: Readonly<Record<Exclude<RequestKind, 'hold' | 'release' | 'pure
  * holds of that text.
  */
 function pythonWorker(link: PythonLink, project = false): PlannerWorker {
-  const held = new Map<number, string>();
+  const held = new Map<number, { readonly model: string; readonly library?: string }>();
   let next = 1;
   let alive = true;
   const worker: PlannerWorker = {
@@ -245,7 +250,7 @@ function pythonWorker(link: PythonLink, project = false): PlannerWorker {
       switch (body.kind) {
         case 'hold': {
           const handle = next++;
-          held.set(handle, body.model);
+          held.set(handle, body.library === undefined ? { model: body.model } : { model: body.model, library: body.library });
           reply({ id, ok: true, answer: `OK\n${handle}` });
           return;
         }
@@ -260,14 +265,15 @@ function pythonWorker(link: PythonLink, project = false): PlannerWorker {
             ({ id, ok: true, answer: `OK\n${answer.status}\n${answer.headers.get('content-type') ?? ''}\n${text}` }));
           return;
         case 'planJson': {
-          const model = held.get(body.handle);
-          if (model === undefined) {
+          const kept = held.get(body.handle);
+          if (kept === undefined) {
             reply({ id, ok: true, answer: `ERR\nMODEL\nno model held as ${body.handle} on this page` });
             return;
           }
           // the dry run: plan-and-run's planning half, over the model Python holds of that text, never run -- a project's
           // own (a saved query's: ModelOptions.project) said so, as plan-and-run says it
-          call('/plan.json', JSON.stringify({ lambda: body.lambda, model, runtime: body.runtime, ...(project ? { project } : {}) }), (answer, text) =>
+          call('/plan.json', JSON.stringify({ lambda: body.lambda, model: kept.model, runtime: body.runtime,
+            ...(kept.library === undefined ? {} : { library: kept.library }), ...(project ? { project } : {}) }), (answer, text) =>
             (answer.ok
               ? { id, ok: true, answer: (JSON.parse(text) as { plan: string }).plan }
               : { id, ok: false, error: `the engine answered ${answer.status}: ${text}` }));
@@ -331,7 +337,7 @@ export function pythonRunner(link: PythonLink, model: string, runtime: string, h
       throw new QueryFailure(cause, query, plan.sql);
     }
     // a body cut short or not Arrow: said as every other failure here is, never thrown raw at the cube
-    const { table, metadata } = await answer.arrayBuffer().then((bytes) => arrowIpcAnswer(new Uint8Array(bytes))).catch((e: unknown) => {
+    const { metadata, rows: read } = await answer.arrayBuffer().then((bytes) => hostAnswer(new Uint8Array(bytes))).catch((e: unknown) => {
       if (signal?.aborted) throw e;
       throw new QueryFailure(new Error(`the engine's rows could not be read: ${e instanceof Error ? e.message : String(e)}`), query);
     });
@@ -343,7 +349,7 @@ export function pythonRunner(link: PythonLink, model: string, runtime: string, h
     const receipt: Receipt = theirs !== undefined ? JSON.parse(theirs) as Receipt
       : { plane: 'engine', where: `the engine at ${hostOf(link.baseUrl)}` };
     try {
-      const rows = typedByPlan(toRawTable(table, epoch, performance.now() - started), plan);
+      const rows = typedByPlan(read(epoch, performance.now() - started), plan);
       return { plan, rows: { ...rows, receipt } };
     } catch (e) {
       throw new QueryFailure(e, query, plan.sql);
@@ -569,7 +575,7 @@ export function pythonDatabase(link: PythonLink, offers: PythonOffers): Database
       release: async (table: string) => { await posted(link, 'snap.json', { op: 'release', table }, true); },
       // a copy Python made for its page (grid.snap(), §18.8): what the page follows the snap command with
       held: async (table: string) =>
-        JSON.parse(await posted(link, 'snap.json', { op: 'held', table })) as InferredModel & { readonly table: string },
+        JSON.parse(await posted(link, 'snap.json', { op: 'held', table })) as PythonModel & { readonly table: string },
     } : {}),
     ...(offers.files ? {
       ingestFile: async (file: File, options: { readonly table: string }) => {
@@ -595,7 +601,7 @@ export function pythonDatabase(link: PythonLink, offers: PythonOffers): Database
     // remote URL, never from its own machine's files
     ...(offers.remote ? {
       mountRemote: async (url: string, s3: S3Credentials | undefined, name: string) =>
-        JSON.parse(await posted(link, 'remote.json', { url, name, ...(s3 ? { s3 } : {}) })) as InferredModel,
+        JSON.parse(await posted(link, 'remote.json', { url, name, ...(s3 ? { s3 } : {}) })) as PythonModel,
     } : {}),
   };
 }
@@ -616,9 +622,13 @@ function pythonWarehouse(link: PythonLink): WarehouseService {
     signInWithKey: () => Promise.reject(new Error('a page on Python signs in to a warehouse by its user and password')),
     table: async (session, object) => JSON.parse(await posted(link, 'warehouse.json', {
       op: 'table', url: session.baseUrl, catalog: object.catalog, schema: object.schema, name: object.name,
-    })) as InferredModel,
+    })) as PythonModel,
   };
 }
+
+/** A table's model as Python's page answers it: the model Python wrote and holds. It holds no plan's statement (the
+ *  final audit's item 1(d), 2026-11-12: a model carries no copy select list; a copy's conversions are the platform's). */
+type PythonModel = InferredModel;
 
 /** A fetch of Python's that carries the engine's token, for the clients of what it serves. */
 function tokened(link: PythonLink): typeof fetch {
@@ -757,7 +767,8 @@ export function pythonServices(o: PythonServicesOptions): Services {
         // with Data rows in that project's own database (C5), and refuses any other.
         // PlanAndRun on Python (§15): planned against the model Python holds, by Python's own planner, and run on its
         // DuckDB, in one call
-        return { runner: pythonRunner(link, model, runtime, how ?? {}) };
+        // Python holds its own models, the library with them (A5): over the model alone (item 8b's overLibrary is the tab's)
+        return { runner: pythonRunner(link, how?.overLibrary?.model ?? model, runtime, how ?? {}) };
       },
       database: pythonDatabase(link, o.offers),
       // the model actions: Python's native library writes, a project's facts planned and run in Python (PlanAndRun)
@@ -767,7 +778,7 @@ export function pythonServices(o: PythonServicesOptions): Services {
         rows: (model, runtime) => pythonRunner(link, model, runtime),
       },
       // Python's native library reads a saved query and its project's model (C5)
-      reading: { parse: (text) => compiler.parse(text), elements: (text) => compiler.modelElements(text) },
+      reading: { parse: (text) => compiler.parse(text), elements: (text) => compiler.modelElements(text), tsItem: (text) => compiler.tsItem(text) },
     },
     pages: Promise.resolve(pythonPages(link, o.offers)),
     queries: pythonQueries(link, o.offers),

@@ -55,22 +55,184 @@ exports_files(
         "test/fixtures/pages/trades.page.json",
         # the screen's and Python's one document for one edit (test/parity-screen.test.ts, //python:headless_test)
         "test/fixtures/parity/parity.json",
+        # every gallery series as Python's builder code, with its text (timeseries-builder.test.ts holds it, Python's
+        # //python:ts_builder_test runs it: B4's Show Python)
+        "test/fixtures/timeseries/builder-python.json",
+        # the markets project's own elements (the macro class, its table, the copies' mapping and runtime), which its
+        # Data fills (:markets_data) -- the project Python's test_markets.py opens as the site's config.json lists it
+        "tools/markets-data/markets-model.pure",
     ],
     visibility = ["//python:__pkg__"],
+)
+
+# every gallery series' Show #TS statement, held by the parity test (test/timeseries-ts-parity.test.ts) and replayed
+# on the other databases by //core:ts_replay_test (docs/TS_DECISIONS_2026_11_07.md item 9)
+exports_files(
+    ["test/fixtures/timeseries/show-ts.txt"],
+    visibility = ["//core:__pkg__"],
 )
 
 
 # the app's sources as the tests read them; package.json carries
 # "type": "module" (the sources are ES modules)
+# DATACUBE'S LAYERS (C5-T, 2026-11-15: the TypeScript split of plan and run, engine-client's shape): its files stay where
+# they are; the planner, the run side and the records both read are carved out of the app by name, each pinned in
+# tools/deps/ts-layers.txt, and the run and the planner each typechecked alone (:layer_typecheck_tests). The app (:src)
+# is the rest. 2026-11-15 (the C5-T audit's MUST 2): DataCube's doors are a target of their own (:doors) -- runner.ts,
+# whose one import of the query model (LevelScope) moved to snapshot.ts, and the doors that ask the planner, then run
+# its answer: doors.ts, remote.ts, upload.ts, table-output.ts -- over the app's model records they read (:model); the
+# app's own plan-and-run sites, outside every door and run target, are a shrink-only census
+# (//tools/deps:app_runs_test).
+_RECORDS = [
+    # the calls the bridge's host answers, and the web platform a headless bundle is given: shapes and helpers alone
+    "src/headless/calls.ts",
+    "src/headless/web.ts",
+]
+
+_RUN = [
+    # the host's database: the bridge's one connection that sends a plan's statement (headless/host.ts's until C5-T)
+    "src/headless/connection.ts",
+]
+
+# the cube's snapshot and the tree's keys, which the doors read beside the app: shapes and pure helpers, no send, no plan
+_MODEL = [
+    "src/layout/flow.ts",
+    "src/snapshot.ts",
+    "src/tree.ts",
+]
+
+# DataCube's doors: each asks the planner, then runs its answer in a run frame (run-frame.ts) -- the runner (a page's
+# queries; localHost, a class's first row), a query planned and run once (doors.ts planAndRunOnce), a remote file's
+# mount, a person's file read in, and a table written (the multi-step doors of the orchestrator's note 3)
+_DOORS = [
+    "src/doors.ts",
+    # the host's database, through its door (the C5-T last round's T1): DataCube's headless code reaches it here alone
+    "src/headless/host-database.ts",
+    "src/remote.ts",
+    "src/runner.ts",
+    "src/table-output.ts",
+    "src/upload.ts",
+]
+
+_PLANNER = [
+    "src/infer.ts",
+    "src/lazily.ts",
+    "src/lite-planner.ts",
+    "src/model-writer.ts",
+    "src/planner-types.ts",
+    "src/planner.ts",
+    "src/pure-library.ts",
+    # the library's text, which pure-library.ts loads on first use
+    "src/pure-library-text.ts",
+]
+
+_LAYERED = _RECORDS + _RUN + _MODEL + _DOORS + _PLANNER
+
+[fail("datacube/%s is listed twice in datacube/BUILD.bazel's layers" % f) for i, f in enumerate(_LAYERED) if f in _LAYERED[:i]]
+
+js_library(
+    name = "records",
+    srcs = _RECORDS,
+    visibility = ["//tools/deps:__pkg__"],
+    deps = ["//engine-client:records"],
+)
+
+js_library(
+    name = "run",
+    srcs = _RUN,
+    visibility = ["//tools/deps:__pkg__"],
+    deps = [
+        ":records",
+        "//engine-client:records",
+        "//engine-client:run",
+    ],
+)
+
+js_library(
+    name = "model",
+    srcs = _MODEL,
+    visibility = ["//tools/deps:__pkg__"],
+    deps = [
+        "//engine-client:records",
+        "//pure-protocol:pure_protocol",
+    ],
+)
+
+js_library(
+    name = "doors",
+    srcs = _DOORS,
+    visibility = ["//tools/deps:__pkg__"],
+    deps = [
+        ":model",
+        ":planner",
+        ":records",
+        ":run",
+        "//engine-client:doors",
+        # the run frame (inRun) and the engines' interfaces (2026-11-15, the C5-T final audit's MUST 1)
+        "//engine-client:engine_api",
+        "//engine-client:planner",
+        "//engine-client:records",
+        "//engine-client:run",
+        "//engine-client:server",
+        "//pure-protocol:pure_protocol",
+    ],
+)
+
+js_library(
+    name = "planner",
+    srcs = _PLANNER,
+    visibility = ["//tools/deps:__pkg__"],
+    deps = [
+        "//engine-client:planner",
+        "//engine-client:records",
+        "//model-changes:records",
+        "//pure-protocol:pure_protocol",
+    ],
+)
+
+# every source of the app, its layers' too, as files, for a scanner that reads them by $(rlocationpaths) (_SCANNED): the
+# layers' files are each layer's, so :src's own are not all of them (C5-T, 2026-11-15). A js_library, as a scanner's
+# data must be; no product target depends on it (tools/deps/ts-layers.txt pins the layers)
+js_library(
+    name = "sources",
+    srcs = glob(["src/**/*.ts"]),
+    data = glob(["src/**/*.d.ts"]),
+    # the apps' plan-and-run census reads them (//tools/deps:app_runs_test, the C5-T audit's MUST 2)
+    visibility = ["//tools/deps:__pkg__"],
+)
+
 js_library(
     name = "src",
-    srcs = glob(["src/**/*.ts"]),
+    srcs = glob(["src/**/*.ts"], exclude = _LAYERED),
     # its declarations as files too (a `.d.ts` in srcs is passed on as types alone): a program that compiles a source
     # referring to one (chart-render.ts: ECharts' painters, src/echarts-renderers.d.ts) finds it -- Query's, Studio's
     data = glob(["src/**/*.d.ts"]),
-    # the Query app runs its planned SQL on DataCube's engines (DuckDB-WASM, the warehouse)
-    visibility = ["//query:__pkg__"],
-    deps = [":src_base"],
+    # the Query app runs its planned SQL on DataCube's engines (DuckDB-WASM, the warehouse); the layers' test reads its
+    # files, as a layer must never hold one (tools/deps:*_alone_test)
+    visibility = ["//query:__pkg__", "//tools/deps:__pkg__"],
+    # 2026-11-15 (the C5-T last round's T1): no :run -- the app reaches the run side through its doors alone
+    deps = [
+        ":doors",
+        ":model",
+        ":planner",
+        ":records",
+        ":src_base",
+    ],
+)
+
+# each layer's direct deps, as Bazel resolves them: //tools/deps:ts_layering_test holds them to tools/deps/ts-layers.txt
+[genquery(
+    name = "layer_" + layer,
+    expression = "labels(deps, //datacube:%s)" % layer,
+    scope = [":" + layer],
+) for layer in ["records", "run", "model", "doors", "planner", "src", "src_base"]]
+
+# (2026-11-15, the C5-T last round's T1: the app and what it builds on, src_base, pinned beside its layers -- an app
+# reaches no run layer, tools/deps/ts-layers.txt)
+filegroup(
+    name = "layer_queries",
+    srcs = [":layer_" + layer for layer in ["records", "run", "model", "doors", "planner", "src", "src_base"]],
+    visibility = ["//tools/deps:__pkg__"],
 )
 
 # what every source file needs beside itself: the package's module settings and the libraries the sources import. A
@@ -96,10 +258,16 @@ js_library(
         # and src/app/sources.ts reads a project's model text, both by a dynamic import that every bundle of the app
         # inlines or splits off
         "//depot-client:depot_client",
-        # where a query runs: the engine interface, results, the type reader, DuckDB, the warehouse,
-        # pure/v1 (engine-client/README.md; moved out of here 2026-10-04)
-        "//engine-client:engine_client",
-        "//engine-client:node_modules/@duckdb/duckdb-wasm",
+        # where a query runs (engine-client/README.md; moved out of here 2026-10-04) -- THROUGH ITS DOORS ALONE (the C5-T
+        # last round's T1, 2026-11-15: an app reaches no run layer, tools/deps/ts-layers.txt): the records it reads, the
+        # planner, legend-engine's API clients and the doors, which reach the run side (DuckDB, the warehouse) themselves
+        "//engine-client:doors",
+        # the engines' interfaces an app is handed by the doors (2026-11-15, the C5-T final audit's MUST 1: out of the
+        # records, which the planner and the server reach)
+        "//engine-client:engine_api",
+        "//engine-client:planner",
+        "//engine-client:records",
+        "//engine-client:server",
         # fflate: the share link's deflate WITH A PRESET DICTIONARY (src/share/link.ts), which the
         # browser's own CompressionStream cannot take. MIT, no dependencies of its own.
         ":node_modules/fflate",
@@ -113,6 +281,18 @@ js_library(
 )
 
 # the cube's stylesheets, for the Query app, which shows its results in a CubeApp
+# the host sources the data mechanism census reads (DataMechanismCensusTest: a deleted mechanism's host spellings read
+# zero here too -- the B checkpoint's tenets audit, M4, 2026-11-11)
+filegroup(
+    name = "census_src",
+    # the demo's page code too (2026-11-12: its sample was the last load outside a plan, the census's M14)
+    srcs = glob([
+        "src/**/*.ts",
+        "demo/**/*.ts",
+    ]),
+    visibility = ["//core:__pkg__"],
+)
+
 filegroup(
     name = "styles",
     srcs = glob(["src/**/*.css"]),
@@ -125,12 +305,13 @@ _TESTS = glob(["test/*.test.ts"])
 # the files named here, passed in SOURCES by $(rlocationpaths) and read through //tools/js:runfiles' Sources: no
 # scanner walks a directory or reads from the working directory, and a file it should see is one it declares.
 _SCANNED = {
-    "config-readers": [":src"],
+    "config-readers": [":sources"],
     # the shipped trees: the app, the engine client (DataCube's until 2026-10-04) and the demo, and the
     # differentials behind the second planner transport
     "guardrails": [
-        ":src",
-        "//engine-client:engine_client",
+        ":sources",
+        # its files (the aggregate's are its layers', C5-T, 2026-11-15)
+        "//engine-client:sources",
         ":scanned_demo",
         "test/wasm-differential/compare.ts",
         "//wasm:differential",
@@ -139,15 +320,15 @@ _SCANNED = {
         "src/grid/grid.css",
         "src/theme.css",
     ],
-    "menu-ids": [":src"],
+    "menu-ids": [":sources"],
     # everything a build or a person runs from this package
-    "portability": [":src", ":scanned_scripts"],
-    "state-guardrail": [":src"],
+    "portability": [":sources", ":scanned_scripts"],
+    "state-guardrail": [":sources"],
     # THE ONE API LEDGERS (docs/DATACUBE_ONE_API_PLAN_2026_10_21.md §3): the grid's, the page's and the host's sources,
     # Python's (a command each kind is made by), the plan's register, and the ledger files it is held to -- and every
     # test file, DataCube's and Python's, where L12 finds the tests each ability on both hosts is proved by
     "one-api-ledger": [
-        ":src",
+        ":sources",
         ":scanned_test_code",
         "//docs:one_api_plan",
         "//python:legend_lite_sources",
@@ -168,6 +349,14 @@ _SCANNED = {
 filegroup(
     name = "scanned_demo",
     srcs = glob(["demo/**/*.ts"]) + ["demo/index.html"],
+)
+
+# the pages' own modules (demo/), read by //tools/deps:app_runs_test as app code: each page is an app's entry, bundled
+# beside src/ (the C5-T last round's T4, 2026-11-15). A js_library, as a scanner's data must be; nothing depends on it
+js_library(
+    name = "pages",
+    srcs = glob(["demo/**/*.ts"]),
+    visibility = ["//tools/deps:__pkg__"],
 )
 
 filegroup(
@@ -208,6 +397,26 @@ _EXTRA_ENV = {
     "stress-markets": {
         "DEMO_CONFIG": "$(rlocationpath demo/config.json)",
         "MARKETS_PROJECT": "$(rlocationpath :markets_project)",
+        # every series of the class page, its answer frozen (test/timeseries-frozen.ts; docs/TS_ONE_TREE_PLAN_2026_10_31.md)
+        "TS_ANSWERS": "$(rlocationpath test/fixtures/timeseries/markets-classes-answers.json)",
+        # the copies over classes answer every series as the pages over the samples froze it (2026-11-07, a')
+        "GALLERY_ANSWERS": "$(rlocationpath test/fixtures/timeseries/gallery-answers.json)",
+    },
+    # gs-quant's own signatures, which the builder's words are held to (the order's step 2)
+    "timeseries-builder": {
+        "GS_QUANT_SIGNATURES": "$(rlocationpath :gs_quant_signatures)",
+        "BUILDER_PYTHON": "$(rlocationpath test/fixtures/timeseries/builder-python.json)",
+        # the gs-quant oracle's cases, and each as Show Python prints it: the call snap.py runs (item 14f, step 2)
+        "GS_ORACLE_MAPPING": "$(rlocationpath :gs_oracle_mapping)",
+        "GS_ORACLE_CALLS": "$(rlocationpath :gs_oracle_calls)",
+    },
+    # every gallery and markets series, its answer frozen (test/timeseries-frozen.ts)
+    "timeseries-ts-parity": {
+        "TS_ANSWERS": "$(rlocationpath test/fixtures/timeseries/gallery-answers.json)",
+        # every series' Show #TS statement, held: //core:ts_replay_test replays them (2026-11-07, item 9)
+        "TS_STATEMENTS": "$(rlocationpath test/fixtures/timeseries/show-ts.txt)",
+        # every series as the one gs-quant oracle reads it, held (item 14f, step 4b)
+        "GS_ORACLE_GALLERY": "$(rlocationpath :gs_oracle_gallery)",
     },
     "bundle-budget": {
         "BUNDLE": "$(rlocationpath :demo/bundle.js)",
@@ -235,6 +444,9 @@ _EXTRA_ENV = {
     "chart-rules": {
         "CHART_RULES": "$(rlocationpath test/fixtures/chart-rules.json)",
     },
+    "sample-trades": {
+        "TRADES_MODEL": "$(rlocationpath demo/trades.pure)",
+    },
     "parity-screen": {
         "PARITY": "$(rlocationpath test/fixtures/parity/parity.json)",
     },
@@ -250,6 +462,8 @@ _EXTRA_ENV = {
 # DuckDB-WASM's users load it from node_modules by name, so they declare it (DC-N3.6)
 _DUCKDB_USERS = [
     "timeseries-queries",
+    # every gallery series both ways, the tile's writer and #TS (docs/TS_LANGUAGE_BUILD_2026_10_30.md P5)
+    "timeseries-ts-parity",
     # the timeseries over the trading model's classes, its rows the markets sample's (2026-10-27, Phase 6)
     "stress-markets",
     # the Pure library spike: one function of each family against today's writer (2026-10-27)
@@ -286,10 +500,49 @@ _DUCKDB_USERS = [
 _BINDING_TESTS = ["warehouse-session-http"]
 
 _EXTRA_DATA = {
+    # the brand's casts, read by TypeScript's own checker (the re-audit's S5, 2026-11-12): the three programs' sources and
+    # their configs, the pinned compiler's API, and the planted violators with their own config
+    "brand-casts": [
+        "package.json",
+        "tsconfig.json",
+        "test/brand-casts.ts",
+        "test/fixtures/brand-casts/planted.ts",
+        "test/fixtures/brand-casts/tsconfig.json",
+        # every product source of the package, which the census reads (its imports are none of them)
+        ":src",
+        ":node_modules/typescript",
+        "//depot-client:depot_client",
+        # (the engine client's union: every test's own, the node_tests' common data, since the C5-T last round's T1)
+        "//engine-client:typescript_sources",
+        # (legend-art, Studio's and Query's icons: theirs, carried by //query:src and //studio:src)
+        "//model-changes:model_changes",
+        "//pure-protocol:typescript_sources",
+        "//query:src",
+        "//query-store:typescript_sources",
+        "//sdlc-client:sdlc_client",
+        "//studio:src",
+    ],
     "warehouse-session-http": ["//warehouse:sqlapi_page_dir"],
+    # the demo's model, whose TRADES the sample's plan fills (src/sample-trades.ts, SYNTHESIZE)
+    "sample-trades": ["demo/trades.pure"],
     "stress-markets": [
         "demo/config.json",
         ":markets_project",
+        "test/fixtures/timeseries/gallery-answers.json",
+        "test/fixtures/timeseries/markets-classes-answers.json",
+        "test/timeseries-frozen.ts",
+    ],
+    "timeseries-builder": [
+        ":gs_quant_signatures",
+        "test/fixtures/timeseries/builder-python.json",
+        ":gs_oracle_mapping",
+        ":gs_oracle_calls",
+    ],
+    "timeseries-ts-parity": [
+        "test/fixtures/timeseries/gallery-answers.json",
+        "test/fixtures/timeseries/show-ts.txt",
+        "test/timeseries-frozen.ts",
+        ":gs_oracle_gallery",
     ],
     # the page's own bundle and its lazy chunks, measured against their budget (plan F7)
     "bundle-budget": [
@@ -329,6 +582,8 @@ _EXTRA_DATA = {
     "live-channel": ["test/cube-fixture.ts", "test/gate.ts", "test/fixtures/pages/make.ts", "test/fake-keeper.ts"],
     "live-soak": ["test/cube-fixture.ts", "test/gate.ts", "test/fixtures/pages/make.ts", "test/fake-keeper.ts", "test/page-same.ts"],
     "one-api-gestures": ["test/cube-fixture.ts", "test/gate.ts", "test/page-same.ts"],
+    # a snap's pull and its held connection, the fixture's (the final audit's item 1, 2026-11-12)
+    "app-dom": ["test/cube-fixture.ts", "test/gate.ts"],
     # DataCube's app on a page Python serves, over a stand-in editor (the S4 audit's 1, 4 and 5)
     "datacube-app-live": ["test/cube-fixture.ts", "test/gate.ts", "test/fixtures/pages/make.ts", "test/fake-keeper.ts"],
     "one-api-ledger": ["test/one-api/scan.ts"],
@@ -364,6 +619,15 @@ _EXTRA_DATA = {
 # own WASM module, loaded by test/catalog-builder.ts
 _WASM_TESTS = [
     "timeseries-queries",
+    # the builder's every word's call read back by core (docs/TS_DECISIONS_2026_11_07.md §4, the order's step 2)
+    "timeseries-builder",
+    "timeseries-ts-parity",
+    # the example pages' series are #TS text, which core alone reads (A3 step 3, 2026-11-07); a page's timeseries tile
+    # reads its series' texts by core before it is drawn, and its editor what is typed
+    "examples",
+    "timeseries-code",
+    "cube-page-shell",
+    "one-api-gestures",
     "stress-markets",
     "pure-library-spike",
     "timeseries-view-dom",
@@ -410,6 +674,8 @@ _WASM_TESTS = [
     "remote",
     "plane",
     "app-dom",
+    # (one-api-gestures, above: also a grid's snap, its copy the planner's plan of the pull -- snapCopy, the final
+    # audit's item 1, 2026-11-12)
     "parity-screen",
     # the start's trades read in as the sample file a saved start page rebuilds, by the tab's own ingest (2026-10-23)
     "sample-trades",
@@ -431,6 +697,36 @@ _SLOW_WALK_TESTS = [
     "page-between",
 ]
 
+# The small tests near `small`'s 60 s on CI, sized `medium` as a class (2026-11-14, the C4 last two rulings' round: PR
+# #101's gates run 43641250351 at 4a8e448917 timed //datacube:brand_casts_test out on Windows at 60.1 s, the second
+# Windows small-test timeout in a row after //python:run_wall_test). Measured from the lanes' test.xml in three CI runs
+# -- main 3a217086a (43529139053), 5fdeb94d54 (43629433980) and 4a8e448917 (43641250351) -- over every test whose
+# timeout is `short` (368): a test is here when CI's Linux took 12 s or more in either Linux run, or CI's Windows 20 s
+# or more in any of the three. CI's Windows is no fixed multiple of CI's Linux in the same run: 0.9-1.0x at the median,
+# 1.6-2.0x at the 90th percentile, up to 6x; and one test's Windows time moves 2x to 6x between two runs of identical
+# inputs (brand_casts 30 s then 60 s+; python:planned_guard 34 s then 6 s). Nine tests, each "CI Linux main/now; CI
+# Windows main/5fdeb94d54/now" in seconds (2026-11-15, C5-T: //datacube:run_wall_test, the tenth, deleted with the
+# interim run wall for the layers' rule, //tools/deps:layers_alone):
+#   //datacube:brand_casts_test         21.0/10.0;   32/30/60.1 TIMEOUT
+#   //datacube:page_app_test            30.0/19.0;   31/30/25
+#   //datacube:live_channel_test        17.0/15.0;   21/22/19
+#   //datacube:chart_tiles_test         17.0/8.0;    -/13/15
+#   //datacube:cube_transactions_test   11.0/8.0;    12/21/10
+#   //engine-client:plan_runner_test    24.0/24.0;   17/-/22
+#   //engine-client:model_data_test     12.0/12.0;   11/-/9
+#   //tools/guards:planned_sql_test     13.0/24.7;   16.9/22.3/25.1
+#   //python:planned_guard_test         5.0/8.0;     28/34/6
+# None grew by C4: brand_casts' inputs are byte-identical at 5fdeb94d54 and 4a8e448917 (11.8 s and 12.0 s here, three
+# runs each), and planned_sql_test is 6.9 s on main and 7.3 s here (its CI 13.0 -> 24.7 s is the runner: the same lane's
+# untouched //scripts/corpus:stacking_gate went 14 -> 29 s). The next ones stay small: join_dialog (CI at most 14 s).
+_SLOW_ON_CI_TESTS = [
+    "brand-casts",
+    "page-app",
+    "live-channel",
+    "chart-tiles",
+    "cube-transactions",
+]
+
 # node:test files, each its own node_test (tools/js/defs.bzl: types stripped, the spec and strict reporters, a
 # pinned locale and clock). Each finds its inputs through //tools/js:runfiles.
 [node_test(
@@ -438,13 +734,20 @@ _SLOW_WALK_TESTS = [
     # The tests that load the WebAssembly planner compile it first: seconds on a desk (infer: 6 s), but past
     # `small`'s 60 s on CI's Windows runner while the same lane builds the native image (main's CI run
     # 37214692462, 2026-10-04). Those get `medium` (300 s); the rest stay `small`.
-    size = "medium" if t[len("test/"):-len(".test.ts")] in _WASM_TESTS + _SLOW_DOM_TESTS + _SLOW_WALK_TESTS else "small",
+    size = "medium" if t[len("test/"):-len(".test.ts")] in (
+        _WASM_TESTS + _SLOW_DOM_TESTS + _SLOW_WALK_TESTS + _SLOW_ON_CI_TESTS
+    ) else "small",
     # a scanner reads every source; any other test, the files its imports reach (a test not yet in the generated
     # list takes them all until //datacube:update_generated adds it)
     data = [
         ":node_modules/jsdom",
         "test/fake-engine.ts",
         "test/fake-planner.ts",
+        # a test's own statement, typed as a plan's by name (the total wall's C3, 2026-11-12)
+        "//engine-client:unplanned",
+        # the run side a test drives itself (DuckDB in Node, the plan runner): no app carries it since the C5-T last
+        # round's T1 (2026-11-15), the apps reaching it through their doors alone
+        "//engine-client:engine_client",
     ] + _EXTRA_DATA.get(t[len("test/"):-len(".test.ts")], []) + [f for f in _SCANNED.get(t[len("test/"):-len(".test.ts")], []) if f != ":src"] + (
         [":src"] if t[len("test/"):-len(".test.ts")] in _SCANNED or t[len("test/"):-len(".test.ts")] not in TEST_IMPORTS else [":src_base"] + TEST_IMPORTS[t[len("test/"):-len(".test.ts")]]
     ) + (
@@ -558,6 +861,8 @@ _HEADLESS_TESTS = [
     "timeseries-option",
     # its changes, one rule its viewer and Python ask (2026-10-25, docs/TIMESERIES_REVIEW_2026_10_25.md A2)
     "timeseries-edit",
+    # the chart face, the rule's third front: a tile built in code (B3, docs/TS_DECISIONS_2026_11_07.md §4, 2026-11-08)
+    "timeseries-chart",
     # a text box's files (§8 step 1, 2026-10-25): the one rule, pure
     "text-files",
     # round trips as seeded properties (docs/DATACUBE_COMMAND_API_HOMEWORK_2026_10_17.md §11, part 2)
@@ -593,7 +898,6 @@ _HEADLESS_TESTS = [
     "table-output",
     "json-shape",
     "lazily",
-    "lite-planner",
     # a grid over another grid's rows, and its live input (docs/DATACUBE_FLOW_MODE_2026_10_24.md §3.1): pure
     "live-inputs",
     "menu",
@@ -637,9 +941,13 @@ _HEADLESS_TESTS = [
 # headless_roster_test reads. A file that mixed them is split in two: its screen or Node half `<name>-dom` or
 # `<name>-node`, the rest in the lane under its own name.
 _HEADLESS_LEFT_OUT = {
-    # rows put in by DuckDB-WASM's Arrow reader (insertArrowFromIPCStream), the tab's: a headless host's database has
-    # none
-    "sample-trades": "the tab's Arrow reader",
+    # 2026-11-15 (the C5-T review's S1): LitePlanner loads its in-thread runtime from its asset folder alone, no loader
+    # handed in, so its test serves a stand-in runtime from a folder it writes (node:fs) and LitePlanner imports it: the
+    # host runs no import(). The headless product plans on its host's worker, which //datacube:headless_test drives
+    "lite-planner": "a stand-in runtime imported from a folder the test writes",
+    # the demo's sample made by the tab's planner and DuckDB-WASM, and its file read in by the tab's reader (upload.ts
+    # ingestFile): the tab's
+    "sample-trades": "the tab's planner and file reader",
     # DataCube's HTTP clients against a stubbed fetch: the host has no fetch API (nothing headless speaks HTTP: §3)
     "cancel-http": "the planner client's HTTP",
     "engine-remote-http": "the engine executor's HTTP",
@@ -659,6 +967,9 @@ _HEADLESS_LEFT_OUT = {
     # a timeseries tile's queries against gs-quant's figures, their rows read in as chart-queries' are (2026-10-25, the
     # timeseries tile, docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md; dated by the review's A9)
     "timeseries-queries": "a picked File, read as the page's stream",
+    # every gallery series' tile query against its #TS answer, the samples read in as timeseries-queries' are
+    # (2026-10-30, docs/TS_LANGUAGE_BUILD_2026_10_30.md P5)
+    "timeseries-ts-parity": "a picked File, read as the page's stream",
     # the Pure library spike's prices read in as timeseries-queries' are (2026-10-27)
     "pure-library-spike": "a picked File, read as the page's stream",
     # the lane's own stand-ins and web layer, held to Node's built-ins: they need the Node they compare against
@@ -675,6 +986,9 @@ esbuild_bundle(
         ":node_modules/fflate",
         ":node_modules/echarts",
         ":src",
+        # a test's own statement, typed as a plan's by name (the total wall's C3, 2026-11-12): the headless bundles
+        # import it as the node tests do (linux-arm's sandbox found it missing, CI run 43269720233)
+        "//engine-client:unplanned",
     ],
     out_dirs = ["headless-tests"],
     args = ["test/%s.test.ts" % t for t in _HEADLESS_TESTS] + [
@@ -738,6 +1052,53 @@ node_test(
     wasm = True,
 )
 
+# A MEASUREMENT, not a test (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §5.6): the SQL a timeseries tile's queries
+# plan to -- its bytes, its CASEs copied, its windows -- and DuckDB's time to run it. Manual: `bazel test
+# //datacube:timeseries_sql_measure --test_output=all` prints its numbers; each query's SQL is in its undeclared outputs.
+node_test(
+    name = "timeseries_sql_measure",
+    size = "large",
+    tags = ["manual"],
+    data = [
+        ":src",
+        "//engine-client:node_modules/@duckdb/duckdb-wasm",
+        # Node's host, which test/host/node.ts imports (2026-11-15, the C5-T last round's T1)
+        "//engine-client:node_host",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/lite-compiler.ts",
+    ],
+    entry_point = "test/timeseries-sql.measure.ts",
+    wasm = True,
+)
+
+# Real examples of the timeseries language over the markets project's classes (docs/TS_LANGUAGE_BUILD_2026_10_30.md;
+# the user, 2026-10-30): each #TS query's design beside the tile's writer drawing the same chart over the page's saved
+# grids (MarketQuote and Trade through stress::AllMapping), planned and answered on DuckDB-WASM. Manual, in //gates:heavy:
+# `bazel test //datacube:ts_examples_measure --test_output=all` prints each query's Pure and its last rows.
+node_test(
+    name = "ts_examples_measure",
+    size = "large",
+    tags = ["manual"],
+    data = [
+        ":src",
+        ":markets_project",
+        "demo/config.json",
+        "//engine-client:node_modules/@duckdb/duckdb-wasm",
+        # Node's host, which test/host/node.ts imports (2026-11-15, the C5-T last round's T1)
+        "//engine-client:node_host",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/lite-compiler.ts",
+    ],
+    env = {
+        "DEMO_CONFIG": "$(rlocationpath demo/config.json)",
+        "MARKETS_PROJECT": "$(rlocationpath :markets_project)",
+    },
+    entry_point = "test/ts-examples.measure.ts",
+    wasm = True,
+)
+
 test_suite(
     name = "tests",
     tests = [t[len("test/"):-len(".test.ts")].replace("-", "_") + "_test" for t in _TESTS] + [
@@ -792,6 +1153,8 @@ typescript.tsc_test(
         ":node_modules/@types/node",
         ":node_modules/jsdom",
         ":node_modules/playwright",
+        # the pinned compiler's own API, which test/brand-casts.ts reads the brand's casts with (the re-audit's S5)
+        ":node_modules/typescript",
     ],
 )
 
@@ -917,6 +1280,151 @@ java_run(
     deps = [":offer_facts_main"],
 )
 
+# THE CATALOG, EXPORTED (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md S5): the library's enumerations, its words
+# and the guide's page of them, read from the library as core compiles it (TsCatalogExport) -- never parsed from its
+# text by a tool of their own; diff-tested below
+legend_java_library(
+    name = "ts_catalog_main",
+    srcs = ["tools/ts-catalog/TsCatalogExport.java"],
+    deps = [
+        "//core:compiler",
+        "//core:planner",
+        "//core:protocol",
+        "//json",
+    ],
+)
+
+java_run(
+    name = "ts_catalog",
+    srcs = [
+        ":timeseries_model",
+        # gs-quant's signatures as gs-quant reads them (tools/ts-oracle/signatures.py): its defaults beside the library's
+        "//projects:timeseries/gs-quant-signatures.json",
+    ],
+    outs = [
+        "generated/library-enums.gen.ts",
+        "generated/ts-words.gen.ts",
+        "generated/ts-words.gen.md",
+        "generated/ts-signatures.gen.ts",
+        "generated/ts-facts.gen.ts",
+    ],
+    arguments = [
+        "$(execpath :timeseries_model)",
+        "$(execpath generated/library-enums.gen.ts)",
+        "$(execpath generated/ts-words.gen.ts)",
+        "$(execpath generated/ts-words.gen.md)",
+        "$(execpath //projects:timeseries/gs-quant-signatures.json)",
+        "$(execpath generated/ts-signatures.gen.ts)",
+        "$(execpath generated/ts-facts.gen.ts)",
+    ],
+    main_class = "tscatalog.TsCatalogExport",
+    visibility = ["//docs:__pkg__"],
+    deps = [":ts_catalog_main"],
+)
+
+# THE #TS DOCUMENTS' EXAMPLES, WRITTEN FROM THEIR ONE SOURCE (docs/TS_V1_PROGRAM_2026_11_01.md A9): each marked sql
+# block of the spec and of the guide rewritten from docs/timeseries/examples.sql, which //core:ts_documents_test runs
+# (bazel run //docs:update_ts_examples writes them back)
+legend_java_library(
+    name = "ts_examples_doc_main",
+    srcs = ["tools/ts-catalog/TsExamplesDoc.java"],
+)
+
+java_run(
+    name = "ts_examples_doc",
+    srcs = [
+        "//docs:TIMESERIES_GUIDE_FOR_QUANTS_2026_10_30.md",
+        "//docs:TIMESERIES_LANGUAGE_2026_10_29.md",
+        "//docs:timeseries/examples.sql",
+    ],
+    outs = [
+        "generated/TIMESERIES_GUIDE_FOR_QUANTS_2026_10_30.gen.md",
+        "generated/TIMESERIES_LANGUAGE_2026_10_29.gen.md",
+    ],
+    arguments = [
+        "$(execpath //docs:timeseries/examples.sql)",
+        "$(execpath //docs:TIMESERIES_LANGUAGE_2026_10_29.md)",
+        "$(execpath generated/TIMESERIES_LANGUAGE_2026_10_29.gen.md)",
+        "$(execpath //docs:TIMESERIES_GUIDE_FOR_QUANTS_2026_10_30.md)",
+        "$(execpath generated/TIMESERIES_GUIDE_FOR_QUANTS_2026_10_30.gen.md)",
+    ],
+    main_class = "tscatalog.TsExamplesDoc",
+    visibility = ["//docs:__pkg__"],
+    deps = [":ts_examples_doc_main"],
+)
+
+# THE #TS BUILDER'S WORDS (docs/TS_DECISIONS_2026_11_07.md §4, the builders; the order's step 2): each word a tile draws
+# as a typed function of gs-quant 2.2.3's name, parameters, order and defaults, generated from core's catalog (the
+# signatures and words above) and gs-quant's own signatures (tools/ts-oracle/signatures.py); the tile's words its own
+# (src/timeseries-words.ts). src/generated/ts-builder-words.ts is its committed copy, diff-tested by update_generated.
+js_binary(
+    name = "ts_builder_tool",
+    data = ["src/timeseries-words.ts"],
+    entry_point = "tools/ts-builder/make.mts",
+    node_options = [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+    ],
+)
+
+# gs-quant's signatures copied into this package (js_run_binary takes no input from another package)
+copy_file(
+    name = "gs_quant_signatures",
+    src = "//projects:timeseries/gs-quant-signatures.json",
+    out = "gs-quant-signatures.json",
+)
+
+# the gs-quant oracle's cases and its held calls, copied into this package for //datacube:timeseries_builder_test, which
+# prints each case as Show Python and holds calls.tsv (item 14f, step 2; rules_js takes no data from another package)
+copy_file(
+    name = "gs_oracle_mapping",
+    src = "//tools/gs-quant-oracle:mapping.yaml",
+    out = "gs-oracle/mapping.yaml",
+)
+
+copy_file(
+    name = "gs_oracle_calls",
+    src = "//tools/gs-quant-oracle:calls.tsv",
+    out = "gs-oracle/calls.tsv",
+)
+
+# and its gallery (each series as gs-quant's call), which //datacube:timeseries_ts_parity_test writes and holds (item
+# 14f, step 4b)
+copy_file(
+    name = "gs_oracle_gallery",
+    src = "//tools/gs-quant-oracle:gallery.jsonl",
+    out = "gs-oracle/gallery.jsonl",
+)
+
+js_run_binary(
+    name = "ts_builder",
+    srcs = [
+        "generated/ts-signatures.gen.ts",
+        "generated/ts-words.gen.ts",
+        ":gs_quant_signatures",
+    ],
+    # and Python's twin of the same words (B3): python/legend_lite/_ts_words.py, //python:update_generated
+    outs = [
+        "generated/ts-builder-words.gen.ts",
+        "generated/ts_words.gen.py",
+    ],
+    args = [
+        package_name() + "/generated/ts-builder-words.gen.ts",
+        "$(rootpath generated/ts-signatures.gen.ts)",
+        "$(rootpath generated/ts-words.gen.ts)",
+        "$(rootpath :gs_quant_signatures)",
+        package_name() + "/generated/ts_words.gen.py",
+    ],
+    tool = ":ts_builder_tool",
+)
+
+# the builder's words for Python (B3's twin), checked in by //python:update_generated
+filegroup(
+    name = "python_ts_words",
+    srcs = ["generated/ts_words.gen.py"],
+    visibility = ["//python:__pkg__"],
+)
+
 # THE TESTS' IMPORT CLOSURES (P3-34): test_imports.bzl, generated from the imports themselves, diff-tested below
 js_binary(
     name = "test_imports_tool",
@@ -957,10 +1465,50 @@ js_run_binary(
     tool = ":test_imports_tool",
 )
 
+# the timeseries project's library copied into this package: js_run_binary copies its inputs to the output tree, and
+# takes none from another package
+copy_file(
+    name = "timeseries_model",
+    src = "//projects:timeseries/model.pure",
+    out = "timeseries_model.pure",
+)
+
+
+# THE LIBRARY, A PURE FILE (the platform step's B, docs/TIMESERIES_ON_THE_PLATFORM_2026_10_28.md): the timeseries
+# project's model (//projects:timeseries/model.pure, package timeseries::; the user, 2026-10-30: not DataCube's) the
+# source, which the platform loads as it is; the page's module of it (src/pure-library-text.ts) written from it,
+# diff-tested below
+
+js_binary(
+    name = "library_text_tool",
+    entry_point = "tools/library-text.mts",
+    node_options = [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+    ],
+)
+
+js_run_binary(
+    name = "library_text",
+    srcs = [":timeseries_model"],
+    outs = ["library_text_generated.ts"],
+    args = [
+        "$(rootpath :timeseries_model)",
+        package_name() + "/library_text_generated.ts",
+    ],
+    tool = ":library_text_tool",
+)
+
 write_source_files(
     name = "update_generated",
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nlegend-lite changed a fact this cube mirrors — regenerate: bazel run //datacube:update_generated, then read the diff (a changed Pure kind or pivot separator changes what the grid shows; a changed offer fact changes what a column is offered)",
     files = {
+        "src/generated/library-enums.ts": "generated/library-enums.gen.ts",
+        "src/generated/ts-words.ts": "generated/ts-words.gen.ts",
+        "src/generated/ts-signatures.ts": "generated/ts-signatures.gen.ts",
+        "src/generated/ts-facts.ts": "generated/ts-facts.gen.ts",
+        "src/generated/ts-builder-words.ts": "generated/ts-builder-words.gen.ts",
+        "src/pure-library-text.ts": ":library_text",
         "src/generated/offer-facts.ts": ":offer_facts",
         "test_imports.bzl": ":test_imports",
     },
@@ -1040,6 +1588,10 @@ node_test(
     size = "medium",
     data = [
         "test/pivot-rows/pivot-rows.ts",
+        # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
+        # round's T1), and a test starts DuckDB on Node itself
+        "//engine-client:node_host",
+        "//engine-client:unplanned",
         "test/wasm-differential/cases.ts",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
@@ -1056,6 +1608,10 @@ node_test(
     size = "medium",
     data = [
         "test/json-read/json-read.ts",
+        # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
+        # round's T1), and a test starts DuckDB on Node itself
+        "//engine-client:node_host",
+        "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1071,6 +1627,9 @@ node_test(
     size = "medium",
     data = [
         "test/cube-open/cube-open.ts",
+        # Node's host (node-require.ts): :src reaches the run side through the doors alone (2026-11-15, the C5-T last
+        # round's T1), and a test starts DuckDB on Node itself
+        "//engine-client:node_host",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1089,6 +1648,9 @@ node_test(
     size = "medium",
     data = [
         "test/typed-values/typed-values.ts",
+        # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
+        "//engine-client:node_host",
+        "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1104,6 +1666,9 @@ node_test(
     size = "medium",
     data = [
         "test/typed-values/typed-values.ts",
+        # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
+        "//engine-client:node_host",
+        "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1119,6 +1684,9 @@ node_test(
     size = "medium",
     data = [
         "test/typed-values/typed-values.ts",
+        # Node's host (node-require.ts), as pivot_rows_test's (2026-11-15, the C5-T last round's T1)
+        "//engine-client:node_host",
+        "//engine-client:unplanned",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         ":node_modules/jsdom",
         ":src",
@@ -1137,6 +1705,7 @@ esbuild_bundle(
     testonly = True,
     srcs = [
         "test/live-snap/page.ts",
+        "//engine-client:unplanned",
         "test/wasm-differential/cases.ts",
         ":src",
     ],
@@ -1182,6 +1751,7 @@ esbuild_bundle(
     testonly = True,
     srcs = [
         "test/python-engine/page.ts",
+        "//engine-client:unplanned",
         "test/wasm-differential/cases.ts",
         ":src",
     ],
@@ -1337,6 +1907,7 @@ node_test(
     name = "python_execute_test",
     size = "medium",
     data = [
+        "//engine-client:unplanned",
         "test/host/node.ts",
         "test/python-engine/execute.test.ts",
         ":dist",
@@ -1344,6 +1915,9 @@ node_test(
         ":headless_bundle",
         ":src",
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
+        # Node's host (node-require.ts), which test/host/node.ts imports: :src reaches the run side through the doors
+        # alone (2026-11-15, the C5-T last round's T1; CI's warehouse lanes found it, run 43731081412)
+        "//engine-client:node_host",
         "//native:compiler",
         "//rust/lite-ffi:lite_ffi",
     ],
@@ -1703,6 +2277,27 @@ js_run_binary(
     visibility = ["//python:__pkg__"],
 )
 
+# The gallery's samples as the pages make them (tools/ts-replay/samples.ts: the prices, the rates and the macro series,
+# one JSON object of their CSV texts), which //core:ts_replay_test loads into each database it replays the gallery's
+# Show #TS statements on (docs/TS_DECISIONS_2026_11_07.md item 9)
+js_binary(
+    name = "emit_ts_replay_samples",
+    data = [":src"],
+    entry_point = "tools/ts-replay/samples.ts",
+    node_options = [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+    ],
+)
+
+js_run_binary(
+    name = "ts_replay_samples",
+    srcs = ["tools/ts-replay/samples.ts"],
+    stdout = "generated/ts-replay-samples.json",
+    tool = ":emit_ts_replay_samples",
+    visibility = ["//core:__pkg__"],
+)
+
 # The example over the project as a saved page (tools/markets-data/page.ts), for Python's test of it
 js_binary(
     name = "emit_markets_page",
@@ -1726,23 +2321,27 @@ copy_to_directory(
     name = "markets_project",
     srcs = [
         ":markets_data",
+        # the project's own elements: the macro class, its table, the mapping and runtime of the copies over classes
+        # (docs/TS_DECISIONS_2026_11_07.md §4, 2026-11-07)
+        "tools/markets-data/markets-model.pure",
         "//scripts/corpus:trading_model",
     ],
     out = "demo/projects/markets",
     root_paths = [
         "datacube/generated",
+        "datacube/tools/markets-data",
         "scripts/corpus",
     ],
 )
 
-# The trading rows' other two copies, for the test that holds them equal to the project's Data (saved-queries): the
-# warehouse's fixture and the H2 connection's setup, copied as :projects is (a test's data is its own package's).
+# The trading rows' other copy, for the test that holds it equal to the project's Data (saved-queries): the H2
+# connection's setup, copied as :projects is (a test's data is its own package's). (2026-11-12: the warehouse's own SQL
+# file went; the warehouse is made by the project's Data load.)
 copy_to_directory(
     name = "trading_copies",
     testonly = True,
     srcs = [
         "//query:demo/models/runtime-h2.pure",
-        "//query:demo/models/trading-seed.sql",
     ],
     out = "test/trading-copies",
     root_paths = ["query/demo/models"],
@@ -1889,6 +2488,9 @@ _HARNESS_HELPERS = [
     "demo/trades-h2.pure",
     "demo/typed-view.mjs",
     "demo/warehouse-source.mjs",
+    # Node's host (node-require.ts), which harnesses that start DuckDB on Node import: :src reaches the run side through
+    # the doors alone (2026-11-15, the C5-T last round's T1), so it no longer carries it
+    "//engine-client:node_host",
 ]
 
 _HARNESSES = [
@@ -1943,6 +2545,13 @@ _BROWSER_TESTS = {
     "verify-upload": "large",
     "verify-wasm-browser": "large",
 }
+
+# THE BROWSER TESTS THAT ASSERT A WALL-CLOCK BUDGET, each measured alone (Bazel's "exclusive": no other test runs
+# beside it). 2026-11-13, CI's run 43433798750 (linux / datacube): verify-layout's "no task over 100 ms, nor two over
+# 50 ms, while a tile is dragged" read 127 ms with three other tests on the runner's four CPUs -- a budget of the
+# page's own work, measured while the machine's CPUs were shared. The budget stays; the measurement is made alone.
+# The other harnesses read the page's clock only to wait for quiet (settle), which asserts no time.
+_TIMED_BROWSER_TESTS = ["verify-layout"]
 
 [js_binary(
     name = h.replace("-", "_"),
@@ -2008,8 +2617,9 @@ browser_test(
     entry_point = "demo/" + h + ".mjs",
     env = _SITE_ENV,
     # CI runs these on Linux only (gates-run.yml filters the tag on macOS and Windows): the same on every platform,
-    # and live-vs-snap already checks x86_64 against the arm64 desks (the build rebuild's L1b, 2026-10-07)
-    tags = ["ci-linux-only"],
+    # and live-vs-snap already checks x86_64 against the arm64 desks (the build rebuild's L1b, 2026-10-07); a test
+    # that asserts a wall-clock budget runs alone (_TIMED_BROWSER_TESTS)
+    tags = ["ci-linux-only"] + (["exclusive"] if h in _TIMED_BROWSER_TESTS else []),
     wasm = True,
 ) for h, size in _BROWSER_TESTS.items()]
 

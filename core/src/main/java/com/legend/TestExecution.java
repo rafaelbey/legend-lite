@@ -21,6 +21,11 @@ import com.legend.testplan.TestPlanner;
  * ({@code ArchitectureTest.onlyTheDoorSeesBothHalves}); each method is one planning call and one run call, or one of
  * them -- no logic, no state ({@code ArchitectureTest.theDoorsOnlyCompose}). Its own library
  * ({@code //core:test_execution}): the product's door ({@link Execution}) carries none of the test's machinery.
+ *
+ * <p>EACH CALL IS ONE EXECUTION (a body run, or a fixture run; the user's ruling of 2026-11-12, "Do the exec id as part
+ * of C"): the door mints its id ({@code java.util.UUID.randomUUID}) and hands it to exec, which binds it to the
+ * statements' stamps and tells it to the listener, and makes no value of its own
+ * ({@code ArchitectureTest.execMakesNoValueOfItsOwn}). No caller supplies an id.
  */
 public final class TestExecution {
 
@@ -40,7 +45,7 @@ public final class TestExecution {
             @Nullable AssertListener listener, @Nullable SqlReplayReferee referee, ExecuteOptions options,
             @Nullable Output answer) {
         TestRunner.runOpening(TestPlanner.plan(typed, runtimeFqn, options.planning()), sessions,
-                options.systemConnections(), options.stores(), options.edge(), listener, referee, answer);
+                options.stores(), options.edge(), listener, referee, answer, java.util.UUID.randomUUID());
     }
 
     /** {@link #runProgram(TypedQuery, String, SessionSource, AssertListener, SqlReplayReferee, ExecuteOptions, Output)}
@@ -51,17 +56,19 @@ public final class TestExecution {
         runProgram(typed, runtimeFqn, sessions, listener, referee, options, null);
     }
 
+    /** A test body's FACTS, data, as the test planner states them over the body as given, before any rewrite (C5-J
+     *  item 2, 2026-11-15; the C5-J audit's SHOULD 1): the same record the body's plan carries, for a caller that
+     *  chooses the body's session before it is planned. Planning only, refused inside a run: the facts planner asks
+     *  the run's wall first ({@code TestPlanner.facts}), since a door holds one planning call and no other statement
+     *  ({@code ArchitectureTest.theDoorsOnlyCompose}). */
+    public static com.legend.testexecutionplan.BodyFacts facts(TypedQuery typed) {
+        return TestPlanner.facts(typed);
+    }
+
     /** A test body PLANNED WHOLE, with no session and nothing told to anyone (hole 4, 2026-11-08): run by
      *  {@link #runBody}. A body the program road does not plan is refused by name. */
     public static TestPlan planBody(TypedQuery typed, @Nullable String runtimeFqn, ExecuteOptions options) {
         return TestPlanner.plan(typed, runtimeFqn, options.planning());
-    }
-
-    /** A program PLANNED NOW to run later (a test runner's fixture, run before the body whose appeal names its store:
-     *  {@link #runFixture}); null for a body that cannot be planned ahead (one holding an assert). */
-    public static @Nullable TestPlan planProgram(TypedQuery typed, @Nullable String runtimeFqn,
-            ExecuteOptions options) {
-        return TestPlanner.planAhead(typed, runtimeFqn, options.planning());
     }
 
     /** {@code plan} RUN on {@code session} (the run half of {@link #runProgram}): its data alone decides what is sent
@@ -69,14 +76,14 @@ public final class TestExecution {
      *  {@code referee}; the last statement's answer, where wanted, streamed to {@code answer} (a format and a stream, or the caller's receiver: data, 2026-11-09). */
     public static void runBody(TestPlan plan, Sessions.Session session, @Nullable AssertListener listener,
             @Nullable SqlReplayReferee referee, ExecuteOptions options, @Nullable Output answer) {
-        TestRunner.run(plan, session, options.systemConnections(), options.stores(), options.edge(), listener,
-                referee, answer, StatementOrigin.OTHER);
+        TestRunner.run(plan, session, options.stores(), options.edge(), listener, referee, answer,
+                StatementOrigin.OTHER, java.util.UUID.randomUUID());
     }
 
-    /** A fixture's {@code plan} ({@link #planProgram}) run on {@code session}, its statements counted as seeding (the
-     *  census's SEED). */
+    /** A fixture's {@code plan} (a package's setup, planned by {@link #planBody}) run on {@code session}, its
+     *  statements counted as seeding (the census's SEED). */
     public static void runFixture(TestPlan plan, Sessions.Session session, ExecuteOptions options) {
-        TestRunner.run(plan, session, options.systemConnections(), options.stores(), options.edge(), null, null,
-                null, StatementOrigin.SEED);
+        TestRunner.run(plan, session, options.stores(), options.edge(), null, null, null, StatementOrigin.SEED,
+                java.util.UUID.randomUUID());
     }
 }

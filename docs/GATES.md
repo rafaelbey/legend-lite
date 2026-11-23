@@ -383,3 +383,7 @@ landing's program.
 > plan's M0 to M10c, the seam program's S1a to S4a, the walker deletion, the plan-as-data slices, the
 > lane sessions' rounds), written after this file's cut in the entry shape the cleanup retired, and its
 > table of measurements: `git show c4a39e06d:docs/GATES.md`.
+> Kept by pointer at `main`'s merge into the Rust port at `4dfbb5b76` (2026-11-23, the owner's ruling 46, stage A):
+> `main`'s own per-landing entries of 2026-11-10 to 2026-11-15 (the total wall's phases A to F, the timeseries
+> platform's #81, C4's #101, C5's #105) and its table of measurements, written in the long shape the cleanup
+> retired: `git show 4dfbb5b76:docs/GATES.md`.

@@ -36,7 +36,7 @@ final class ArchitectureTest {
 
     /**
      * Imports exactly the production classes: the product's jars, as core/BUILD.bazel's {@code :product_jars} declares
-     * them (every core library, //base, //json and {@code :duckdb_load}; Bazel workplan P3-27). Nothing is found from
+     * them (every core library, //base, //json and {@code :duckdb_cells}; Bazel workplan P3-27). Nothing is found from
      * a class's code source or excluded by where it sits: this test tree and the test support on the classpath are
      * simply not in the list. All structural rules apply to production code; tests may use whatever helpers they need
      * without piercing the production import boundary. {@link #theImportIsEveryProductLibrary} pins that every
@@ -106,7 +106,8 @@ final class ArchitectureTest {
             // read the Java lexer's tokens, and ModelIndex was theirs alone)
             java.util.Map.entry("test", "com.legend.test.PureTestRunner"),
             java.util.Map.entry("server_lib", "com.legend.server.ConnectionResolver"),
-            java.util.Map.entry("duckdb_load", "com.legend.exec.DuckDbAppenderLoad"),
+            // DuckDB's cell types (:duckdb_load, with its Appender, until A2, 2026-11-10)
+            java.util.Map.entry("duckdb_cells", "com.legend.exec.DuckDbCells"),
             // MongoDB's connector, beside the drivers (2026-10-17, docs/MONGODB_PLAN_2026_10_16.md D12)
             java.util.Map.entry("mongodb_connector", "com.legend.exec.MongoDbConnector"),
             // Postgres's JSON cells, beside its driver (the plan path program's step 9, 2026-10-19): on the product
@@ -592,15 +593,24 @@ final class ArchitectureTest {
      */
     @Test
     void plannerIsExecutionFree() {
-        noClasses()
+        PLANNER_IS_EXECUTION_FREE.check(CORE_PROD_CLASSES);
+    }
+
+    /** STEP C (the rule of {@link #plannerIsExecutionFree}). */
+    static final com.tngtech.archunit.lang.ArchRule PLANNER_IS_EXECUTION_FREE = noClasses()
             .that().resideInAPackage("com.legend.planner")
             .or().haveFullyQualifiedName("com.legend.Compiler")
             .or().haveFullyQualifiedName("com.legend.TypedQuery")
             .or().haveFullyQualifiedName("com.legend.HeldModels")
             .should().dependOnClassesThat().resideInAnyPackage("com.legend.testplan", "com.legend.exec..",
                     "com.legend.testexec")
-            .as("step C: planning never touches the test's planner, the runtime or the test's run")
-            .check(CORE_PROD_CLASSES);
+            .as("step C: planning never touches the test's planner, the runtime or the test's run");
+
+    /** {@link #plannerIsExecutionFree} fails on a planner class that runs a plan ({@code planner.PlantedPlanRun}, a test
+     *  class planted for this alone; C's self-audit, check 6, 2026-11-12: until then the rule had none). */
+    @Test
+    void thePlannerRuleBitesAPlantedRun() {
+        bites(PLANNER_IS_EXECUTION_FREE, com.legend.planner.PlantedPlanRun.class);
     }
 
     /**
@@ -630,15 +640,715 @@ final class ArchitectureTest {
      */
     @Test
     void theProgramRoadsTestEntryIsTheTestDoors() {
-        noClasses()
+        PROGRAM_ROAD_TEST_ENTRY.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@link #theProgramRoadsTestEntryIsTheTestDoors} over the hosts' doors as well (the final audit of 9af16fbe58's J2,
+     *  2026-11-14: a class in the boundary's package {@code planner} called PlanMaker.testProgram and had raw SQL
+     *  planned, the rule reading core alone). */
+    @Test
+    void theHostsDoorsReachNotTheProgramRoadsTestEntry() {
+        PROGRAM_ROAD_TEST_ENTRY.check(coreAndTheHostsDoors());
+    }
+
+    /** The plan handles' scans each ask {@code PlanAllocations.noLineageRows} before answering "no rows" for a
+     *  lowering's failure, so the raw-SQL refusal propagates by name (the final audit of 9af16fbe58's J7, 2026-11-14:
+     *  the catches swallowed Compiler.lowerResolved's refusal). The predicate is ProductStatementsTest's
+     *  theLineageScansLetTheRawSqlRefusalThrough (the refusal told apart by its class, com.legend.error.RawSqlRefusal);
+     *  that the refusal is rethrown, BodyRouterParityTest's theColumnLineageScanLetsTheRawSqlRefusalThroughAsItself
+     *  (a body's failure is the refusal itself, under both judges; the C4 final fix round's nit, 2026-11-14). */
+    @Test
+    void thePlanHandlesScansLetTheRawSqlRefusalThrough() {
+        com.tngtech.archunit.core.domain.JavaClass allocations = CORE_PROD_CLASSES.get(
+                com.legend.planner.PlanAllocations.class);
+        for (String scan : java.util.List.of("registerPlanRows", "registerColumnLineageRows")) {
+            org.junit.jupiter.api.Assertions.assertTrue(allocations.getMethods().stream()
+                    .filter(m -> m.getName().equals(scan))
+                    .flatMap(m -> m.getMethodCallsFromSelf().stream())
+                    .anyMatch(c -> c.getName().equals("noLineageRows")), scan + " answers no rows without asking");
+        }
+        // registerLineageRows answers no rows for no failure since C5-J item 4 (2026-11-15, G7): it catches nothing, so
+        // every failure -- the raw-SQL refusal among them -- propagates as itself
+        org.junit.jupiter.api.Assertions.assertTrue(allocations.getMethods().stream()
+                .filter(m -> m.getName().equals("registerLineageRows"))
+                .allMatch(m -> m.getTryCatchBlocks().isEmpty()), "registerLineageRows catches a failure");
+    }
+
+    /** {@link #PROGRAM_ROAD_TEST_ENTRY} fails on a planted caller outside the test door ({@code server.PlantedTestProgram},
+     *  the final audit of 9af16fbe58's J2: until then no planted violator held it). */
+    @Test
+    void theProgramRoadRuleBitesAPlantedCaller() {
+        bites(PROGRAM_ROAD_TEST_ENTRY, com.legend.server.PlantedTestProgram.class);
+    }
+
+    /** B12 item 1 (the rule of {@link #theProgramRoadsTestEntryIsTheTestDoors}): a call or a reference
+     *  ({@link #invokesWhere}). */
+    static final com.tngtech.archunit.lang.ArchRule PROGRAM_ROAD_TEST_ENTRY = noClasses()
             .that().resideOutsideOfPackage("com.legend.testplan")
-            .should().callMethodWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                    com.tngtech.archunit.core.domain.AccessTarget.Predicates.declaredIn(
-                            com.legend.planner.PlanMaker.class))
-                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasName.Predicates.name("testProgram"))))
-            .as("B12 item 1: the program road's test entry is the test door's")
-            .check(CORE_PROD_CLASSES);
+            .should().accessTargetWhere(invokesWhere("PlanMaker.testProgram",
+                    a -> a.getTargetOwner().isEquivalentTo(com.legend.planner.PlanMaker.class)
+                            && a.getName().equals("testProgram")))
+            .as("B12 item 1: the program road's test entry is the test door's");
+
+    /**
+     * <strong>A product statement is prepared by the planners alone (the C4 audit's M5, 2026-11-13).</strong>
+     * {@code ProductStatements.prepare} is the first step of the product's road (the inliner, the resolver, the
+     * cross-store and raw-SQL guards before the lowering); its plan and lowering steps ({@code planned}, {@code lower},
+     * {@code lowerer}) are package-private to the planner. Only the planner's own package and the test planner's call
+     * it, by a call or a reference. {@link #thePrepareRuleBitesAPlantedCaller} shows it bites.
+     */
+    @Test
+    void aProductStatementIsPreparedByThePlannersAlone() {
+        PREPARE_IS_THE_PLANNERS.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@link #aProductStatementIsPreparedByThePlannersAlone} over the hosts' doors as well (the follow-up audit's G1,
+     *  2026-11-14): the boundary ({@code //wasm:boundary}, its package {@code planner}, outside the planners'), the
+     *  tab's adapter ({@code //wasm:tab}) and the native entry ({@code //native:entry}) prepare no product statement
+     *  either. */
+    @Test
+    void theHostsDoorsPrepareNoProductStatement() {
+        JavaClasses classes = coreAndTheHostsDoors();
+        // each host's door is held by the rule: none resides in the planners' packages, which the rule exempts
+        for (String door : java.util.List.of("planner.Boundary", "planner.TabExports", "com.legend.nativelib.Compiler")) {
+            org.junit.jupiter.api.Assertions.assertFalse(classes.get(door).getPackageName().matches(
+                    "com\\.legend\\.(planner|testplan)(\\..*)?"), door + " is exempt from the rule");
+        }
+        PREPARE_IS_THE_PLANNERS.check(classes);
+    }
+
+    /**
+     * <strong>A MODEL'S RECORDS ARE READ BY THE CHECKED DOORS ALONE (the final audit of 9af16fbe58's J5,
+     * 2026-11-14).</strong> The model's door ({@code model.ModelFromProtocol}: records in, the compiler's parsed model
+     * out) is pure data -- its package reaches protocol, values and error alone (invariant 6j, {@link #modelIsPureData})
+     * -- so it cannot ask the run's wall itself. Its callers do, and are these alone, default-deny: the parse doors,
+     * {@code door.Parse} (whose {@code model} asks first; until C5-J item 1, 2026-11-15, the root's {@code Compiler}
+     * called it directly, asking in {@code compileModel(records)}) and {@code door.ModelFromText} (whose {@code parse}
+     * and {@code element} ask first). A new caller is named here the day it is written; since C5-J item 1 the wider
+     * {@link #everyParseIsReachedThroughADoorThatAsks} holds every parse entry, this door's among them.
+     */
+    @Test
+    void aModelsRecordsAreReadByTheCheckedDoorsAlone() {
+        MODEL_RECORDS_BY_THE_CHECKED_DOORS.check(coreAndTheHostsDoors());
+    }
+
+    /** {@link #aModelsRecordsAreReadByTheCheckedDoorsAlone} fails on a class that reads a model's records past the
+     *  checked doors, by a call and by a reference ({@code server.PlantedModelRead}, planted for this alone). */
+    @Test
+    void theModelRecordsRuleBitesAPlantedCaller() {
+        bites(MODEL_RECORDS_BY_THE_CHECKED_DOORS, com.legend.server.PlantedModelRead.class);
+        bites(MODEL_RECORDS_BY_THE_CHECKED_DOORS, com.legend.server.PlantedModelRead.ByReference.class);
+    }
+
+    /** The rule of {@link #aModelsRecordsAreReadByTheCheckedDoorsAlone}. */
+    static final com.tngtech.archunit.lang.ArchRule MODEL_RECORDS_BY_THE_CHECKED_DOORS = noClasses()
+            .that().resideOutsideOfPackage("com.legend.model")
+            .and().doNotHaveFullyQualifiedName("com.legend.door.Parse")
+            .and().doNotHaveFullyQualifiedName("com.legend.door.ModelFromText")
+            .should().accessTargetWhere(invokesWhere("ModelFromProtocol.of or element",
+                    a -> a.getTargetOwner().isEquivalentTo(com.legend.model.ModelFromProtocol.class)
+                            && (a.getName().equals("of") || a.getName().equals("element"))))
+            .as("J5 (2026-11-14): a model's records are read by the doors that ask the run's wall alone");
+
+    /**
+     * <strong>EVERY PARSE IS REACHED THROUGH A DOOR THAT ASKS (C5-J item 1, 2026-11-15: a wider Java witness).</strong>
+     * The lexer (phase A) is JDK-only (invariant 7a), the parser (the parser half of B, and C) depends on nothing above
+     * it (7c), and the model's records door ({@code ModelFromProtocol}) is pure data (6j): none can ask the run's wall.
+     * So outside them they are reached through the parse doors alone ({@link #PARSE_DOORS}: {@code door.Parse},
+     * {@code door.ModelFromText} and the IDE's {@code ide.DocumentParse}), default-deny, by a call or a reference ({@link #PARSE_BY_THE_DOORS}); and every door
+     * method that reaches one asks FIRST ({@link #parseDoorViolations}: a call of {@code RunScope.planning} on an
+     * earlier line than its first parse), holds no lambda, makes no reference, and the doors hold no nested class --
+     * ArchUnit reads a lambda's calls as its enclosing method's, so a question asked when a callback is MADE would pass
+     * for one asked when it RUNS. A parse entry ({@link #isParseEntry}) is a constructor or a method of a lexer or
+     * parser class that is not data the parse made or names (an exception, an enum, a record, the token stream), and
+     * {@code ModelFromProtocol}'s {@code of} and {@code element}; the IDE's indexer reads a lexed document's tokens with
+     * two of the parser's token helpers ({@link #TOKEN_READERS}), named. The embedded languages' readers are entries
+     * too (C5-J's last round, A1, 2026-11-15): every method of an island's reader but a word's test it names
+     * ({@link #ISLAND_READERS}, {@link #ISLAND_READER_HELPERS}), and a dialect's parse ({@code InputDialect#parse}); they
+     * sit in the protocol layer, which cannot ask (7b), so their callers are the readers and dialects themselves
+     * ({@link #ISLAND_DIALECTS}) and the door ({@code door.Parse}: {@code sqlIsland}, {@code tsIsland},
+     * {@code tsItem}, {@code cypherIsland}), and the translators take the tree. Invariant 6i's sanctioned users of the grammar
+     * parsers became the doors with it ({@link #parseMachineryIsUsedOnlyWhereSanctioned}). {@code PhaseEntriesRefusedInsideARunTest} pins
+     * each door's refusal by its phase; {@link #theParseRulesBiteAPlantedCaller} shows both halves bite.
+     */
+    @Test
+    void everyParseIsReachedThroughADoorThatAsks() {
+        JavaClasses classes = coreAndTheHostsDoors();
+        for (String door : PARSE_DOORS) {
+            org.junit.jupiter.api.Assertions.assertTrue(classes.contain(door), "the import holds " + door);
+        }
+        // the SDLC's door to the compiler, which parses a model's text, is read too (the C5-J audit's nit, 2026-11-15)
+        org.junit.jupiter.api.Assertions.assertTrue(classes.contain("com.legend.sdlc.grammar.CoreGrammar"),
+                "the import holds the SDLC's grammar");
+        PARSE_BY_THE_DOORS.check(classes);
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), parseDoorViolations(classes, PARSE_DOORS));
+    }
+
+    /**
+     * <strong>THE BUILD-TIME CODE PARSES THROUGH THE DOORS, OR IS NAMED (C5-J's last round, A2, 2026-11-15).</strong>
+     * Code outside the product reads Pure text too: the generators that write the platform's declarations
+     * ({@code //spec:generators}), the render census's hand tool ({@code RenderCensus}) and the engine runner's parse
+     * probe ({@code perf.LiteParseMain}). Until now the parse rule read the product's jars and the hosts' doors alone,
+     * so these were unscanned, silently. They are read now ({@code //core:build_time_jars}), each held to
+     * {@link #PARSE_BY_THE_DOORS} -- the census and the probe parse through {@code door.Parse} -- but for the ones named
+     * in {@link #BUILD_TIME_READERS}, each with its reason; and each named one is shown to read past the doors still,
+     * so a name does not outlive its reason.
+     */
+    @Test
+    void theBuildTimeCodeParsesThroughTheDoorsOrIsNamed() {
+        JavaClasses build = buildTimeCode();
+        for (String tool : java.util.List.of("com.legend.generators.PreludeGenerator", "RenderCensus",
+                "perf.LiteParseMain")) {
+            org.junit.jupiter.api.Assertions.assertTrue(build.contain(tool), "the import holds " + tool);
+        }
+        PARSE_BY_THE_DOORS.check(build.that(com.tngtech.archunit.base.DescribedPredicate.describe(
+                "are no named build-time reader", c -> !BUILD_TIME_READERS.containsKey(topLevel(c)))));
+        for (String named : BUILD_TIME_READERS.keySet()) {
+            JavaClasses one = build.that(com.tngtech.archunit.base.DescribedPredicate.describe(named,
+                    c -> topLevel(c).equals(named)));
+            org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class, () -> PARSE_BY_THE_DOORS.check(one),
+                    named + " is named as reading past the doors, and reads through them: drop its name");
+        }
+    }
+
+    /** The build-time code that reads Pure text past the parse doors, by class, with its reason
+     *  ({@link #theBuildTimeCodeParsesThroughTheDoorsOrIsNamed}). */
+    static final java.util.Map<String, String> BUILD_TIME_READERS = java.util.Map.of(
+            "com.legend.generators.PreludeGenerator",
+            "it writes the platform's declarations (prelude.pure) from upstream's .pure sources as a build action"
+                    + " (//spec:gen_prelude, under //:update_generated and its diff test), reading each declaration at"
+                    + " its token with the parser's cursor (ElementParser.at over a token stream it lexed): a cursor no"
+                    + " door offers, in a process no plan runs in -- never in a query, never in the product");
+
+    /** The build-time code's classes ({@code //core:build_time_jars}): the generators, the render census, the engine
+     *  runner. */
+    private static JavaClasses buildTimeCode() {
+        java.util.List<java.util.jar.JarFile> jars = new java.util.ArrayList<>();
+        try {
+            for (java.nio.file.Path jar : com.legend.testing.Runfile.listed("legend.build_time.jars")) {
+                jars.add(new java.util.jar.JarFile(jar.toFile()));
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return new ClassFileImporter().importJars(jars);
+    }
+
+    /** {@link #everyParseIsReachedThroughADoorThatAsks} fails on a class that parses past the doors -- by a call, by a
+     *  reference, a token stream's range lexed again ({@code lexRange}), and a model's records read
+     *  ({@code server.PlantedParse}, {@code server.PlantedModelRead}); an island's text read by each embedded
+     *  language's reader, by a dialect, through the dialects' interface and by a reference
+     *  ({@code compiler.spec.PlantedIslandParse}, C5-J's last round) -- and on a
+     *  door that parses without asking, asks after it parses, or parses in a lambda ({@code door.PlantedUnaskedDoor},
+     *  {@code PlantedLateDoor}, {@code PlantedLambdaDoor}): test classes planted for this alone. */
+    @Test
+    void theParseRulesBiteAPlantedCaller() {
+        bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedParse.class);
+        // (main's two lexer plants, PlantedParse.ByReference and LexesARange, are not here: the Java lexer was deleted
+        // on the Rust port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
+        bites(PARSE_BY_THE_DOORS, com.legend.server.PlantedModelRead.class);
+        // the embedded languages' readers (C5-J's last round, A1, 2026-11-15): one per reader, through a dialect, the
+        // dialects' interface and a reference
+        for (Class<?> island : com.legend.compiler.spec.PlantedIslandParse.class.getDeclaredClasses()) {
+            bites(PARSE_BY_THE_DOORS, island);
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(8,
+                com.legend.compiler.spec.PlantedIslandParse.class.getDeclaredClasses().length);
+        // the last round's re-check (2026-11-15): a model-package class past the doors, and a dialect's parse called on
+        // an anonymous subclass, whose compiled owner sits in the caller's package
+        bites(PARSE_BY_THE_DOORS, com.legend.model.PlantedModelIslandRead.class);
+        bites(PARSE_BY_THE_DOORS, com.legend.sql.dialect.PlantedDialectSubclassParse.class);
+        java.util.Map<Class<?>, String> doors = java.util.Map.of(
+                com.legend.door.PlantedUnaskedDoor.class, "parses without asking the run's wall",
+                com.legend.door.PlantedLateDoor.class, "parses before it asks the run's wall",
+                com.legend.door.PlantedLambdaDoor.class, "holds a lambda");
+        doors.forEach((door, said) -> {
+            java.util.List<String> found = parseDoorViolations(new ClassFileImporter().importClasses(door),
+                    java.util.Set.of(door.getName()));
+            org.junit.jupiter.api.Assertions.assertTrue(found.stream().anyMatch(f -> f.contains(said)),
+                    door.getName() + ": " + found);
+        });
+    }
+
+    /** The parse doors: each method asks the run's wall, then parses ({@link #everyParseIsReachedThroughADoorThatAsks}). */
+    static final java.util.Set<String> PARSE_DOORS = java.util.Set.of("com.legend.door.Parse",
+            // (main's third, the IDE's ide.DocumentParse, is not here: the ide package was deleted on the Rust port,
+            // phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
+            "com.legend.door.ModelFromText");
+
+    /** The token stream's readers (C5-J audit's SHOULD 2, 2026-11-15), by name, default-deny: each reads the tokens a
+     *  lex made -- a count, a token's type, text, offsets or position, a slice of them, the source, the sections --
+     *  and lexes nothing. {@code lexRange} lexes again, so it is a parse entry; a new method is one until it is named
+     *  here. */
+    static final java.util.Set<String> TOKEN_STREAM_READERS = java.util.Set.of("count", "source", "type", "start", "end",
+            "text", "lineOf", "columnOf", "startLine", "startColumn", "endLine", "endColumn", "at", "asList", "slice",
+            "sectionHeaders", "skippedSections", "sectionContentLine");
+
+    /** The parser's token helpers the IDE's indexer ({@code ide.ModelIndexer}) reads a lexed document with, by owner and
+     *  name (C5-J item 1, 2026-11-15): a lookahead and an error at a token, over tokens the door lexed (its caller,
+     *  {@code ide.ModelOrchestrator}, lexes through {@code ide.DocumentParse.tokens}) -- reads, never a parse. */
+    static final java.util.Set<String> TOKEN_READERS = java.util.Set.of(
+            "com.legend.parser.ElementParser#looksLikeTaggedValueBlock", "com.legend.parser.TokenStreamCursor#throwAt");
+
+    /** Whether {@code a} enters the lexer, the parser or the model's records door ({@link #everyParseIsReachedThroughADoorThatAsks}). */
+    static boolean isParseEntry(com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> a) {
+        com.tngtech.archunit.core.domain.JavaClass owner = a.getTargetOwner();
+        if (owner.getName().equals("com.legend.model.ModelFromProtocol")) {
+            return a.getName().equals("of") || a.getName().equals("element");
+        }
+        String p = owner.getPackageName();
+        // the embedded languages' readers (C5-J's last round, A1, 2026-11-15): every method and constructor of a reader
+        // class is an entry, default-deny, but a word's test it names (ISLAND_READER_HELPERS); a dialect's parse
+        // (InputDialect#parse, Postgres's and IQ's) is one too -- a nested class of a reader is the data its parse made
+        if (ISLAND_READERS.contains(owner.getName())) {
+            return !ISLAND_READER_HELPERS.contains(owner.getName() + "#" + a.getName());
+        }
+        // any dialect's parse, whatever the call's owner -- an anonymous or other subclass of a dialect outside the
+        // protocol layer included (the last round's re-check, 2026-11-15: `new <a dialect>(){}.parse(sql)` compiles to an
+        // owner in the caller's own package, which a check of the protocol's packages alone let through)
+        if (a.getName().equals("parse") && p.startsWith("com.legend.")
+                && com.legend.protocol.sql.InputDialect.class.isAssignableFrom(owner.reflect())) {
+            return true;
+        }
+        if (!(p.equals("com.legend.lexer") || p.startsWith("com.legend.lexer.") || p.equals("com.legend.parser")
+                || p.startsWith("com.legend.parser."))) {
+            return false;
+        }
+        // data the parse made or names: its error, an enum, a record -- read off the class itself, since an import of
+        // the product's jars holds no JDK supertype to read a Throwable by -- and the token stream's READERS by name
+        // (the C5-J audit's SHOULD 2, 2026-11-15: the whole stream was exempt, its lexRange, which lexes, with it)
+        Class<?> k = owner.reflect();
+        if (Throwable.class.isAssignableFrom(k) || k.isEnum() || k.isRecord()) {
+            return false;
+        }
+        // (main's TokenStream readers' arm, by TOKEN_STREAM_READERS, is not here: the Java lexer was deleted on the Rust
+        // port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
+        return !(TOKEN_READERS.contains(owner.getName() + "#" + a.getName())
+                && topLevel(a.getOriginOwner()).equals("com.legend.ide.ModelIndexer"));
+    }
+
+    /** The embedded languages' readers (C5-J's last round, A1, 2026-11-15), by class: each reads an island's text --
+     *  {@code #SQL}'s Postgres, {@code #IQ}'s SAP IQ (its SET prefix too), {@code #TS} (whose per-point SQL is
+     *  Postgres's, read by the SQL reader), {@code #Cypher} -- in the protocol layer, which depends on values and the
+     *  JSON module alone (invariant 7b) and so cannot ask the run's wall. Each reaches the others it composes. */
+    static final java.util.Set<String> ISLAND_READERS = java.util.Set.of(
+            "com.legend.protocol.sql.SqlLexer", "com.legend.protocol.sql.SqlParser",
+            "com.legend.protocol.sql.iq.IqLexer", "com.legend.protocol.sql.iq.IqParser",
+            "com.legend.protocol.sql.iq.IqSetPrefix",
+            "com.legend.protocol.ts.TsParser",
+            "com.legend.protocol.cypher.CypherLexer", "com.legend.protocol.cypher.CypherParser");
+
+    /** What the island readers hold that reads no text, by owner and name (C5-J's last round, A1, 2026-11-15): a word's
+     *  test (is it reserved, its lower case) and a test of a tree the parse made -- the translators' and the printers'
+     *  to ask. A new method of a reader is an entry until it is named here. */
+    static final java.util.Set<String> ISLAND_READER_HELPERS = java.util.Set.of(
+            "com.legend.protocol.sql.SqlParser#reservedWord",
+            "com.legend.protocol.sql.iq.IqLexer#reserved", "com.legend.protocol.sql.iq.IqLexer#lower",
+            "com.legend.protocol.sql.iq.IqParser#nullValue", "com.legend.protocol.sql.iq.IqParser#cannotRaise");
+
+    /** The island dialects that read with the readers, by class (C5-J's last round, A1, 2026-11-15): Postgres's and
+     *  SAP IQ's parse ({@code InputDialect#parse}, the reading the parse door {@code door.Parse.sqlIsland} calls), and
+     *  the IQ dialect's own re-reading of a select item's text, which it keeps as written, for the name SQL Anywhere
+     *  gives the item by how it was written ({@code IqDialect}'s bare column, {@code IqNames.name}): inside the
+     *  translation of a statement the door read, never a text of its own. */
+    static final java.util.Set<String> ISLAND_DIALECTS = java.util.Set.of(
+            "com.legend.protocol.sql.PostgresDialect", "com.legend.protocol.sql.iq.IqDialect",
+            "com.legend.protocol.sql.iq.IqNames");
+
+    /** The rule of {@link #everyParseIsReachedThroughADoorThatAsks}: no class but the lexer's, the parser's, the model's
+     *  records door ({@code ModelFromProtocol}; the whole model package until the last round's re-check, 2026-11-15),
+     *  the island readers and dialects ({@link #ISLAND_READERS}, {@link #ISLAND_DIALECTS}) and the parse doors reaches a
+     *  parse entry. */
+    static final com.tngtech.archunit.lang.ArchRule PARSE_BY_THE_DOORS = noClasses()
+            .that().resideOutsideOfPackages("com.legend.lexer..", "com.legend.parser..")
+            // the model package's records door alone (the last round's re-check, 2026-11-15): the whole package was
+            // exempt, harmless until the island readers it may reach (:protocol) became parse entries
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("are not the model's records door",
+                    c -> !topLevel(c).equals("com.legend.model.ModelFromProtocol")))
+            .and().doNotHaveFullyQualifiedName("com.legend.door.Parse")
+            .and().doNotHaveFullyQualifiedName("com.legend.door.ModelFromText")
+            .and().doNotHaveFullyQualifiedName("com.legend.ide.DocumentParse")
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("are no island's reader or dialect",
+                    c -> !ISLAND_READERS.contains(topLevel(c)) && !ISLAND_DIALECTS.contains(topLevel(c))))
+            .should().accessTargetWhere(reachesCodeUnitWhere("a parse entry (the lexer's, the parser's, the model's"
+                    + " records door, or an island's reader)", ArchitectureTest::isParseEntry))
+            .as("C5-J item 1 (2026-11-15): the lexer, the parser and the model's records door are reached through the"
+                    + " parse doors alone, each asking the run's wall first; and since its last round (A1, 2026-11-15)"
+                    + " the embedded languages' readers too");
+
+    /** What a parse door does past asking, then parsing ({@link #everyParseIsReachedThroughADoorThatAsks}): a nested
+     *  class, a lambda (read through reflection: ArchUnit folds a lambda's body into its enclosing method), a reference,
+     *  a method that parses before it asks or without asking. */
+    static java.util.List<String> parseDoorViolations(JavaClasses classes, java.util.Set<String> doors) {
+        java.util.List<String> found = new java.util.ArrayList<>();
+        for (com.tngtech.archunit.core.domain.JavaClass c : classes) {
+            String top = topLevel(c);
+            if (!doors.contains(top)) {
+                continue;
+            }
+            if (!c.getName().equals(top)) {
+                found.add("a nested class " + c.getName());
+                continue;
+            }
+            for (java.lang.reflect.Method m : c.reflect().getDeclaredMethods()) {
+                if (m.isSynthetic() && m.getName().startsWith("lambda$")) {
+                    found.add(c.getName() + " holds a lambda, " + m.getName());
+                }
+            }
+            for (com.tngtech.archunit.core.domain.JavaCodeUnit u : c.getCodeUnits()) {
+                if (!u.getMethodReferencesFromSelf().isEmpty() || !u.getConstructorReferencesFromSelf().isEmpty()) {
+                    found.add(u.getFullName() + " makes a reference");
+                }
+                int asks = Integer.MAX_VALUE;
+                int parses = Integer.MAX_VALUE;
+                for (com.tngtech.archunit.core.domain.JavaCall<?> call : u.getCallsFromSelf()) {
+                    if (call.getTargetOwner().getName().equals("com.legend.base.RunScope")
+                            && call.getName().equals("planning")) {
+                        asks = Math.min(asks, call.getLineNumber());
+                    } else if (isParseEntry(call)) {
+                        parses = Math.min(parses, call.getLineNumber());
+                    }
+                }
+                if (parses != Integer.MAX_VALUE && asks >= parses) {
+                    found.add(u.getFullName() + (asks == Integer.MAX_VALUE ? " parses without asking the run's wall"
+                            : " parses before it asks the run's wall"));
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * <strong>THE TEST ROAD'S PLAN ROWS CATCH NAMED CONDITIONS ALONE (C5-J item 4, 2026-11-15, G7).</strong> The plan
+     * walk's rows and activities ({@code planner.PlanAllocations}) and the frames ({@code planner.FramePlanner}) caught
+     * and continued: any IllegalStateException, TypeInferenceException, MappingResolutionException or
+     * LegendCompileException registered nothing and the body went on. Measured over core's suites, PCT's channels and
+     * both corpora, the 140 swallows were three named conditions -- a shape not planned yet (NotImplementedException),
+     * a reduction a dialect cannot encode (DialectCapability) and a reference the lowering cannot resolve even after
+     * isolation ({@code Lowerer.IsolationWall}, named for it, the orchestrator's ruling (A)) -- and every other catch
+     * fails by name now. Each try/catch in those classes catches {@link #TEST_ROAD_CATCHES} alone;
+     * {@link #theNamedCatchRuleBitesAPlantedCatch} shows it bites.
+     */
+    @Test
+    void theTestRoadsPlanRowsCatchNamedConditionsAlone() {
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), broadCatches(CORE_PROD_CLASSES,
+                java.util.Set.of("com.legend.planner.PlanAllocations", "com.legend.planner.FramePlanner")));
+    }
+
+    /** {@link #theTestRoadsPlanRowsCatchNamedConditionsAlone} fails on a catch of an IllegalStateException
+     *  ({@code planner.PlantedBroadCatch}, a test class planted for this alone). */
+    @Test
+    void theNamedCatchRuleBitesAPlantedCatch() {
+        org.junit.jupiter.api.Assertions.assertFalse(broadCatches(new ClassFileImporter().importClasses(
+                com.legend.planner.PlantedBroadCatch.class), java.util.Set.of("com.legend.planner.PlantedBroadCatch"))
+                .isEmpty());
+    }
+
+    /** The conditions the test road's plan rows may catch and continue past (C5-J item 4, 2026-11-15). */
+    static final java.util.Set<String> TEST_ROAD_CATCHES = java.util.Set.of(
+            "com.legend.error.NotImplementedException", "com.legend.sql.DialectCapability",
+            "com.legend.lowering.Lowerer$IsolationWall");
+
+    /** Each catch in {@code owners} (and their nested classes) of a type outside {@link #TEST_ROAD_CATCHES}. */
+    static java.util.List<String> broadCatches(JavaClasses classes, java.util.Set<String> owners) {
+        java.util.List<String> found = new java.util.ArrayList<>();
+        for (com.tngtech.archunit.core.domain.JavaClass c : classes) {
+            if (!owners.contains(topLevel(c))) {
+                continue;
+            }
+            for (com.tngtech.archunit.core.domain.JavaCodeUnit u : c.getCodeUnits()) {
+                for (com.tngtech.archunit.core.domain.TryCatchBlock b : u.getTryCatchBlocks()) {
+                    for (com.tngtech.archunit.core.domain.JavaClass t : b.getCaughtThrowables()) {
+                        if (!TEST_ROAD_CATCHES.contains(t.getName())) {
+                            found.add(u.getFullName() + " catches " + t.getName());
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    /** The rule of {@link #aProductStatementIsPreparedByThePlannersAlone}. */
+    static final com.tngtech.archunit.lang.ArchRule PREPARE_IS_THE_PLANNERS = noClasses()
+            .that().resideOutsideOfPackages("com.legend.planner", "com.legend.testplan")
+            .should().accessTargetWhere(invokesWhere("ProductStatements.prepare",
+                    a -> a.getTargetOwner().isEquivalentTo(com.legend.planner.ProductStatements.class)
+                            && a.getName().equals("prepare")))
+            .as("M5 (2026-11-13): a product statement is prepared by the planner and the test planner alone");
+
+    /**
+     * <strong>THE PLANNER'S ENTRY POINTS, DEFAULT-DENY (the final audit of 9af16fbe58's J1, 2026-11-14; until then
+     * LOWERING_IS_THE_PLANNERS listed what was forbidden, and a probe in the server's package reached five public routes
+     * it did not name).</strong> Outside the planner, the test planner and the lowering's own packages (each with its
+     * subpackages), a class -- core's, the root's {@code Compiler} among them (exempt until the C4 final fix round's T3,
+     * 2026-11-14), the boundary's, the tab's adapter's, the native entry's -- reaches a member of those packages (a
+     * call, a reference, a constructor, a field: an enum's constant too) ONLY if that member, by its full signature, is
+     * listed in {@link #PLANNER_ENTRIES} with the class among its callers. Anything else -- a Lowerer constructed, a
+     * lowering static, a frame's chain or CTE, an activity's SQL, a seed's planning, a routine table, a new overload of
+     * a listed name, a listed entry from a class not its caller -- is refused, so a new route is named the day it is
+     * called. Narrowed first, so no allowlist entry was needed for them: ProductStatements'
+     * {@code planned}, {@code lower}, {@code lowerer} and {@code storeWrite}; BodyPlanner's {@code lowerAndPrepare},
+     * {@code lowererFor}, {@code prepare} and {@code bare}; {@code PlanMaker.copyInto}; EnginePlans' {@code engineSql},
+     * {@code engineTestSql} and {@code planModel}; {@code SidePlanner.prepare} and {@code PlanAllocations.node}. The
+     * list moves only with a dated note naming the task. {@link #thePlannerEntriesRuleBitesAPlantedCaller} shows it
+     * bites, on ten planted callers ({@code server.PlantedLowering}): the audit's five probes, a Lowerer constructed by
+     * a call and by a reference, a view's fetch, a side's staging by its reference and the seedable lets' prefix.
+     */
+    @Test
+    void thePlannersAreReachedByTheirListedEntriesAlone() {
+        PLANNER_ENTRIES_ONLY.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@link #thePlannersAreReachedByTheirListedEntriesAlone} over the hosts' doors as well (//wasm:boundary,
+     *  //wasm:tab, //native:entry). */
+    @Test
+    void theHostsDoorsReachThePlannersByTheirListedEntriesAlone() {
+        PLANNER_ENTRIES_ONLY.check(coreAndTheHostsDoors());
+    }
+
+    /** THE PLANNER'S ENTRY POINTS from outside it, each by its owner (its binary name past {@code com.legend.}), its
+     *  member and, for a method or a constructor, its parameters ({@link #entryKey}), with the classes that reach it
+     *  (each a top-level class's binary name: its nested and anonymous classes are its own), measured over core's
+     *  classes and the hosts' doors, 2026-11-14 (the final audit of 9af16fbe58's J1). Since the C4 final fix round's T3
+     *  (2026-11-14) an entry is its full signature, so a new overload of a listed name is no entry until it is listed,
+     *  and its callers are listed with it, so a listed entry reached from another class is refused; the root's Compiler
+     *  is checked as every class is, its own entries listed (QueryDoor's (List, SpecCompiler) overload among them, which
+     *  the key by name admitted to every caller). {@link #thePlannerEntriesAreTheMeasuredOnesExactly} pins the list to
+     *  what is reached, so an entry no class reaches any more goes. Moves only with a dated note naming the task.
+     *  2026-11-15 (C5-J item 6): 70 entries -> 61, still exactly what is measured over core and the hosts' doors. Item 3
+     *  took out the resolver's 7 (its reads of the lowering's helpers moved below both); item 2 took out 4 (the PCT
+     *  runner's reads of ProgramFacts' seedsInlineCsv, shape and verdicts, and the constructor's entry; effects() keeps
+     *  its Compiler caller alone) and added 2, ProgramFacts#of (Compiler) and TestPlanner#facts (the test door). */
+    static final java.util.Map<String, java.util.Set<String>> PLANNER_ENTRIES = entries(
+            // the query door, from the root's TypedQuery: a query's plan (QueryDoor first), its runtime, its parameters
+            "planner.PlanMaker#plan(com.legend.TypedQuery, java.lang.String, java.util.Set, boolean)",
+            "com.legend.TypedQuery",
+            "planner.PlanMaker#runtimeOf(com.legend.TypedQuery, java.lang.String)", "com.legend.TypedQuery",
+            "planner.QueryParameters$Declared#<init>(java.lang.String, com.legend.compiler.element.type.Type, "
+                    + "com.legend.compiler.element.type.Multiplicity)", "com.legend.TypedQuery",
+            // the test door, from the root's TestExecution: a test body's plan, and its facts (C5-J item 2, 2026-11-15:
+            // the facts a runner reads before a body is planned, the record the body's plan carries)
+            "testplan.TestPlanner#plan(com.legend.TypedQuery, java.lang.String, com.legend.testplan.PlanningOptions)",
+            "com.legend.TestExecution",
+            "testplan.TestPlanner#facts(com.legend.TypedQuery)", "com.legend.TestExecution",
+            // the test door's options, from the root's ExecuteOptions: planning's half, a record of closed words
+            "testplan.PlanningOptions#<init>(com.legend.testexecutionplan.Edge, com.legend.executionplan.DataStores, "
+                    + "java.util.Set, com.legend.testplan.PlanningOptions$JudgeMode, "
+                    + "com.legend.testexecutionplan.TestPlan$JudgingRules, java.util.Set)", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#edge()", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#judgeMode()", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#judgingRules()", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#rules(boolean)", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#withEngineCompat(boolean)", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#withFeatures(java.util.Set)", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#withJudgeMode(com.legend.testplan.PlanningOptions$JudgeMode)",
+            "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions#withOptions(java.util.Set)", "com.legend.ExecuteOptions",
+            "testplan.PlanningOptions$JudgeMode#HOST", "com.legend.ExecuteOptions",
+            // the test-data routes (server.TestDataRoutes): the raw-SQL refusal of a typed query, and the seed's one
+            // entry, which refuses
+            "planner.ProductStatements#lowerTestDataSeed(com.legend.TypedQuery, java.lang.String)",
+            "com.legend.server.TestDataRoutes",
+            "planner.QueryDoor#refuseRawSql(com.legend.TypedQuery)", "com.legend.server.TestDataRoutes",
+            // the root's Compiler, the lowering of a resolved query (lowerResolved): QueryDoor's refusal of a typed
+            // body's executeInDb read (its (List, SpecCompiler) overload, the G1 follow-up audit's, 2026-11-14), the
+            // cross-store guard, the Lowerer and its object sites, the platform's registrations, and a program's facts
+            // (stated by ProgramFacts.of since C5-J item 2, 2026-11-15; the PCT runner reads the test plan's instead)
+            "lowering.Lowerer#<init>(java.util.function.Function, java.util.function.Predicate, "
+                    + "com.legend.platform.ImplementationTable)", "com.legend.Compiler",
+            "lowering.Lowerer#lower(java.util.List)", "com.legend.Compiler",
+            "lowering.Lowerer#withEngineExistsJoinForm()", "com.legend.Compiler",
+            "lowering.Lowerer#withInstanceKeys(java.util.function.Function)", "com.legend.Compiler",
+            "lowering.Lowerer#withObjectIdentity(java.util.function.Function)", "com.legend.Compiler",
+            "lowering.ObjectSites#<init>()", "com.legend.Compiler",
+            "lowering.ObjectSites#idOf(java.lang.Object)", "com.legend.Compiler",
+            "lowering.PlatformRegistrations#current()", "com.legend.Compiler com.legend.probe.Shadow",
+            "planner.CrossStoreGuard#check(java.util.List, com.legend.compiler.element.ModelContext, "
+                    + "java.lang.String)", "com.legend.Compiler",
+            "planner.ProgramFacts#of(java.util.List, com.legend.compiler.spec.SpecCompiler)", "com.legend.Compiler",
+            "planner.ProgramFacts#effects()", "com.legend.Compiler",
+            "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",
+            "com.legend.Compiler",
+            // (the PCT runner's reads of ProgramFacts -- effects, seedsInlineCsv, shape, verdicts -- went 2026-11-15, C5-J
+            // item 2: it reads a test body's facts as data, testexecutionplan.BodyFacts, from the test door and from the
+            // body's test plan)
+            // the boundary's doors (//wasm:boundary's planner.Boundary, its anonymous classes included): each request
+            // door's planner
+            "lowering.LiteralSpelling#inZone(java.lang.String, java.lang.String)", "planner.Boundary",
+            "planner.Authored#plan(com.legend.sql.dialect.SqlDialect, com.legend.executionplan.DatabaseType, "
+                    + "java.lang.String)", "planner.Boundary",
+            "planner.ConnectionPlans#type(com.legend.model.ConnectionDefinition$DatabaseType)", "planner.Boundary",
+            "planner.LoadPlanner#frameLoad(com.legend.sql.dialect.SqlDialect, com.legend.executionplan.DatabaseType, "
+                    + "com.legend.planner.LoadPlanner$FrameLoad)", "planner.Boundary",
+            "planner.LoadPlanner#hostFile(com.legend.sql.dialect.SqlDialect, com.legend.executionplan.DatabaseType, "
+                    + "com.legend.executionplan.DataRef, com.legend.planner.LoadPlanner$HostFileInto)",
+            "planner.Boundary",
+            "planner.LoadPlanner#projectData(com.legend.compiler.element.ModelContext, "
+                    + "com.legend.sql.dialect.SqlDialect, com.legend.executionplan.DatabaseType)", "planner.Boundary",
+            "planner.LoadPlanner#remoteMount(com.legend.sql.dialect.SqlDialect, "
+                    + "com.legend.executionplan.DatabaseType, com.legend.planner.LoadPlanner$RemoteMount)",
+            "planner.Boundary",
+            "planner.LoadPlanner#snapStream(com.legend.sql.dialect.SqlDialect, "
+                    + "com.legend.executionplan.DatabaseType, com.legend.planner.LoadPlanner$SnapStream)",
+            "planner.Boundary",
+            "planner.LoadPlanner$BearerLocation#<init>(java.lang.String, java.lang.String)", "planner.Boundary",
+            "planner.LoadPlanner$DeclaredTable#<init>(com.legend.compiler.element.ModelContext, java.lang.String, "
+                    + "java.lang.String, java.lang.String)", "planner.Boundary",
+            "planner.LoadPlanner$FrameLoad#<init>(java.lang.String, java.lang.String, boolean, java.lang.String, "
+                    + "java.lang.String)", "planner.Boundary",
+            "planner.LoadPlanner$NewTable#<init>(java.lang.String)", "planner.Boundary",
+            "planner.LoadPlanner$PlainLocation#<init>(java.lang.String)", "planner.Boundary",
+            "planner.LoadPlanner$RemoteCredentials#<init>(java.lang.String, java.util.List)", "planner.Boundary",
+            "planner.LoadPlanner$RemoteMount#<init>(java.lang.String, com.legend.planner.LoadPlanner$RemoteLocation, "
+                    + "com.legend.sql.dialect.HostOperation$RemoteFormat, "
+                    + "com.legend.planner.LoadPlanner$RemoteCredentials)", "planner.Boundary",
+            "planner.LoadPlanner$SnapStream#<init>(java.lang.String, java.lang.String, java.lang.String, "
+                    + "java.lang.String)", "planner.Boundary",
+            "planner.OutputPlan#make(com.legend.compiler.element.ModelContext, java.lang.String, java.lang.String, "
+                    + "com.legend.planner.OutputPlan$Mode, java.lang.String, com.legend.sql.dialect.SqlDialect)",
+            "planner.Boundary",
+            "planner.OutputPlan#write(com.legend.compiler.element.ModelContext, java.lang.String, java.lang.String, "
+                    + "com.legend.planner.OutputPlan$Mode)", "planner.Boundary",
+            "planner.OutputPlan$Mode#APPEND", "planner.Boundary",
+            "planner.OutputPlan$Mode#CREATE", "planner.Boundary",
+            "planner.OutputPlan$Mode#DELETE_APPEND", "planner.Boundary",
+            "planner.OutputPlan$Mode#MERGE", "planner.Boundary",
+            "planner.OutputPlan$Mode#OVERWRITE", "planner.Boundary",
+            "planner.OutputPlan$Mode#makes()", "planner.Boundary",
+            "planner.OutputPlan$Mode#named(java.lang.String)", "planner.Boundary",
+            "planner.OutputPlan$Mode#ordinal()", "planner.Boundary",
+            "planner.OutputPlan$Mode#spelled()", "planner.Boundary",
+            "planner.OutputPlan$Mode#values()", "planner.Boundary",
+            "planner.SnapCopy#plan(com.legend.TypedQuery, java.lang.String, com.legend.sql.dialect.SqlDialect, "
+                    + "com.legend.executionplan.DatabaseType, java.lang.String, java.lang.String)", "planner.Boundary",
+            "planner.Synthesize#plan(com.legend.sql.dialect.SqlDialect, com.legend.executionplan.DatabaseType, "
+                    + "com.legend.planner.LoadPlanner$DeclaredTable, long, java.util.Map)", "planner.Boundary",
+            "planner.Synthesize$Knob$Range#<init>(java.lang.String, java.lang.String, java.lang.Integer)",
+            "planner.Boundary",
+            "planner.Synthesize$Knob$Values#<init>(java.util.List)", "planner.Boundary"
+            // 2026-11-15 (C5-J item 3): the resolver's seven reads of the lowering's helpers left this list -- the
+            // reducer table moved to compiler.element.Reducers and the object reference's protocol to model.AsorRef, below
+            // both; the resolver reaches the lowering no more (tools/deps/core-layers.txt)
+    );
+
+    /** {@link #PLANNER_ENTRIES} from its pairs: an entry, then its callers separated by a space; an entry twice is
+     *  refused. */
+    private static java.util.Map<String, java.util.Set<String>> entries(String... pairs) {
+        java.util.Map<String, java.util.Set<String>> out = new java.util.TreeMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            if (out.put(pairs[i], java.util.Set.of(pairs[i + 1].split(" "))) != null) {
+                throw new IllegalStateException("an entry listed twice: " + pairs[i]);
+            }
+        }
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
+    /** The class that makes an access, as {@link #PLANNER_ENTRIES} names a caller: its top-level class's binary name. */
+    static String callerOf(com.tngtech.archunit.core.domain.JavaAccess<?> a) {
+        String name = a.getOriginOwner().getName();
+        int nested = name.indexOf('$');
+        return nested < 0 ? name : name.substring(0, nested);
+    }
+
+    /** Every entry of the planners that a class outside them reaches in {@code classes}, with the classes reaching it. */
+    static java.util.Map<String, java.util.Set<String>> reachedEntries(JavaClasses classes) {
+        java.util.Map<String, java.util.Set<String>> out = new java.util.TreeMap<>();
+        for (com.tngtech.archunit.core.domain.JavaClass c : classes) {
+            if (plannersPackage(c.getPackageName())) {
+                continue;
+            }
+            for (com.tngtech.archunit.core.domain.JavaAccess<?> a : c.getAccessesFromSelf()) {
+                if (plannersPackage(a.getTargetOwner().getPackageName())) {
+                    out.computeIfAbsent(entryKey(a), k -> new java.util.TreeSet<>()).add(callerOf(a));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** {@link #PLANNER_ENTRIES} is what core's classes and the hosts' doors reach, exactly: no entry unlisted (as
+     *  {@link #thePlannersAreReachedByTheirListedEntriesAlone} holds) and none listed that no class reaches (the C4
+     *  final fix round's T3, 2026-11-14), so the list shrinks as the entries go. */
+    @Test
+    void thePlannerEntriesAreTheMeasuredOnesExactly() {
+        org.junit.jupiter.api.Assertions.assertEquals(PLANNER_ENTRIES, reachedEntries(coreAndTheHostsDoors()));
+    }
+
+    /** Whether {@code packageName} is the planner's, the test planner's or the lowering's, or a subpackage of one. */
+    static boolean plannersPackage(String packageName) {
+        return packageName.matches("com\\.legend\\.(planner|testplan|lowering)(\\..*)?");
+    }
+
+    /** An access's entry, as {@link #PLANNER_ENTRIES} lists it: its owner's binary name past {@code com.legend.}, then
+     *  {@code #} and the member's name, and for a method or a constructor its parameters' binary names in parentheses --
+     *  the full signature, so a new overload of a listed name is no entry until it is listed (the C4 final fix round's
+     *  T3, 2026-11-14: until then the key was the owner and the name, admitting every overload). */
+    static String entryKey(com.tngtech.archunit.core.domain.JavaAccess<?> a) {
+        String entry = a.getTargetOwner().getName().substring("com.legend.".length()) + "#" + a.getName();
+        if (a.getTarget() instanceof com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget unit) {
+            entry += unit.getRawParameterTypes().stream().map(com.tngtech.archunit.core.domain.JavaClass::getName)
+                    .collect(java.util.stream.Collectors.joining(", ", "(", ")"));
+        }
+        return entry;
+    }
+
+    /** The rule of {@link #thePlannersAreReachedByTheirListedEntriesAlone}. */
+    static final com.tngtech.archunit.lang.ArchRule PLANNER_ENTRIES_ONLY = noClasses()
+            .that(com.tngtech.archunit.base.DescribedPredicate.describe("are outside the planners",
+                    (com.tngtech.archunit.core.domain.JavaClass c) -> !plannersPackage(c.getPackageName())))
+            .should().accessTargetWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                    "a member of the planner, the test planner or the lowering not listed in PLANNER_ENTRIES for its"
+                            + " caller, by its full signature",
+                    (com.tngtech.archunit.core.domain.JavaAccess<?> a) -> plannersPackage(a.getTargetOwner().getPackageName())
+                            && !PLANNER_ENTRIES.getOrDefault(entryKey(a), java.util.Set.of()).contains(callerOf(a))))
+            .as("J1 (2026-11-14), T3 (2026-11-14): the planners are reached from outside by their listed entry points"
+                    + " alone, each by its full signature from its listed callers");
+
+    /** {@link #thePlannersAreReachedByTheirListedEntriesAlone} fails on each planted outside caller
+     *  ({@code server.PlantedLowering}): a Lowerer constructed by a call and by a reference, the three lowering statics
+     *  G1 pinned, and the final audit's five probes (an activity's SQL, a frame's chain and its CTE, the routine table, a
+     *  seed's planning). */
+    @Test
+    void thePlannerEntriesRuleBitesAPlantedCaller() {
+        for (Class<?> planted : com.legend.server.PlantedLowering.class.getDeclaredClasses()) {
+            if (!planted.isInterface()) {
+                bites(PLANNER_ENTRIES_ONLY, planted);
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(10, java.util.Arrays.stream(
+                com.legend.server.PlantedLowering.class.getDeclaredClasses()).filter(c -> !c.isInterface()).count());
+    }
+
+    /** T3 (the C4 final fix round, 2026-11-14): an entry is its full signature and its callers. The rule fails on an
+     *  overload of a listed name that is not listed for its caller ({@code server.PlantedOverload.AnotherOverload}:
+     *  QueryDoor's {@code refuseRawSql(List, SpecCompiler)}, which the key by name admitted to every class, the test-data
+     *  routes' {@code refuseRawSql(TypedQuery)} being listed), and on a listed entry reached from a class not its caller
+     *  ({@code server.PlantedOverload.AnotherCaller}). */
+    @Test
+    void thePlannerEntriesRuleBitesAnUnlistedOverloadAndAnUnlistedCaller() {
+        String byQuery = "planner.QueryDoor#refuseRawSql(com.legend.TypedQuery)";
+        String byBody = "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)";
+        // the test-data routes may refuse a typed query, never a typed body: the overload is the root Compiler's alone
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Set.of("com.legend.server.TestDataRoutes"),
+                PLANNER_ENTRIES.get(byQuery));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Set.of("com.legend.Compiler"), PLANNER_ENTRIES.get(byBody));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Map.of(byBody, java.util.Set.of(
+                "com.legend.server.PlantedOverload")), reachedEntries(new ClassFileImporter().importClasses(
+                        com.legend.server.PlantedOverload.AnotherOverload.class)));
+        bites(PLANNER_ENTRIES_ONLY, com.legend.server.PlantedOverload.AnotherOverload.class);
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Map.of(byQuery, java.util.Set.of(
+                "com.legend.server.PlantedOverload")), reachedEntries(new ClassFileImporter().importClasses(
+                        com.legend.server.PlantedOverload.AnotherCaller.class)));
+        bites(PLANNER_ENTRIES_ONLY, com.legend.server.PlantedOverload.AnotherCaller.class);
+    }
+
+    /** {@link #aProductStatementIsPreparedByThePlannersAlone} fails on a class that prepares a statement past the
+     *  planners, by a call and by a reference ({@code server.PlantedPrepare}, test classes planted for this alone). */
+    @Test
+    void thePrepareRuleBitesAPlantedCaller() {
+        bites(PREPARE_IS_THE_PLANNERS, com.legend.server.PlantedPrepare.class);
+        bites(PREPARE_IS_THE_PLANNERS, com.legend.server.PlantedPrepare.ByReference.class);
     }
 
     @Test
@@ -911,12 +1621,14 @@ final class ArchitectureTest {
      */
     @Test
     void theProductBorrowsNoConnection() {
-        noClasses()
-            .that().resideInAPackage("com.legend..")
-            .should().callMethod(com.legend.exec.Sessions.class, "borrowed", java.sql.Connection.class)
-            .as("D70: Sessions.borrowed is the test side's door; a product session owns its connection")
-            .check(CORE_PROD_CLASSES);
+        PRODUCT_BORROWS_NO_CONNECTION.check(CORE_PROD_CLASSES);
     }
+
+    /** D70 (the rule of {@link #theProductBorrowsNoConnection}): a call or a reference ({@link #invokes}). */
+    static final com.tngtech.archunit.lang.ArchRule PRODUCT_BORROWS_NO_CONNECTION = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .should().accessTargetWhere(invokes(com.legend.exec.Sessions.class, "borrowed", java.sql.Connection.class))
+            .as("D70: Sessions.borrowed is the test side's door; a product session owns its connection");
 
     /** Public or protected: what a class offers beyond its package. */
     private static boolean exposed(com.tngtech.archunit.core.domain.JavaMember m) {
@@ -1018,7 +1730,8 @@ final class ArchitectureTest {
         // RowDecode (2026-10-18, the plan path program's step 6): the runner's typed-row decode, by the plan's columns;
         // since 2026-10-27 (the result boundary program's phase 3) in the plan side's result package, where a host's
         // rows are decoded by the same rule, and held model-free there too
-        String runner = "com\\.legend\\.(exec\\.(PlanRunner|PlanParameters|PlanSessions|BulkLoads?)|result\\.RowDecode)"
+        // BulkLoads went with DuckDB's Appender (A2, 2026-11-10)
+        String runner = "com\\.legend\\.(exec\\.(PlanRunner|PlanParameters|PlanSessions)|result\\.RowDecode)"
                 + "(\\$.*)?";
         noClasses()
             .that().haveNameMatching(runner)
@@ -1031,19 +1744,22 @@ final class ArchitectureTest {
             .as("the plan runner reaches no compiler, lowering, SQL tree, dialect or plan side: it runs the plan's"
                     + " statement as the plan says")
             .check(CORE_PROD_CLASSES);
-        noClasses()
+        runnerTypesNothing(runner).check(CORE_PROD_CLASSES);
+    }
+
+    /** The plan runner's one use of the SQL typing owner is a Float's binding, over the classes {@code runner} names:
+     *  a call or a reference ({@link #invokesWhere}); {@link #theMethodRulesBiteAReference} names a planted class. */
+    static com.tngtech.archunit.lang.ArchRule runnerTypesNothing(String runner) {
+        return noClasses()
             .that().haveNameMatching(runner)
-            .should().callMethodWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                    com.tngtech.archunit.core.domain.AccessTarget.Predicates.declaredIn(com.legend.sql.SqlTyping.class))
-                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.base.DescribedPredicate.not(
-                                    com.tngtech.archunit.core.domain.properties.HasName.Predicates.name("floatDecimal")))))
+            .should().accessTargetWhere(invokesWhere("a SqlTyping method but floatDecimal",
+                    a -> a.getTargetOwner().isEquivalentTo(com.legend.sql.SqlTyping.class)
+                            && !a.getName().equals("floatDecimal")))
             .orShould().accessFieldWhere(com.tngtech.archunit.core.domain.JavaFieldAccess.Predicates.target(
                     com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
                             com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo(
                                     com.legend.sql.SqlTyping.class))))
-            .as("the plan runner's one use of the SQL typing owner is a Float's binding (Rule 1, floatDecimal)")
-            .check(CORE_PROD_CLASSES);
+            .as("the plan runner's one use of the SQL typing owner is a Float's binding (Rule 1, floatDecimal)");
     }
 
     /** The packages an exec class may reach inside {@code com.legend}: exactly {@code //core:exec}'s dependency list
@@ -1122,8 +1838,9 @@ final class ArchitectureTest {
     void execPluginsAreExecClasses() throws Exception {
         java.util.List<String> outside = new java.util.ArrayList<>();
         int providers = 0;
-        for (Class<?> spi : java.util.List.of(com.legend.exec.DatabaseConnector.class, com.legend.exec.DriverCells.class,
-                com.legend.exec.BulkLoad.class)) {
+        // the BulkLoad seam went with DuckDB's Appender (A2, 2026-11-10: the model's data is statements in the plan)
+        for (Class<?> spi : java.util.List.of(com.legend.exec.DatabaseConnector.class,
+                com.legend.exec.DriverCells.class)) {
             java.util.Enumeration<java.net.URL> files =
                     ArchitectureTest.class.getClassLoader().getResources("META-INF/services/" + spi.getName());
             while (files.hasMoreElements()) {
@@ -1229,7 +1946,10 @@ final class ArchitectureTest {
     private static final java.util.Set<String> PLANNING_API = java.util.Set.of("com.legend.Compiler",
             "com.legend.TypedQuery", "com.legend.HeldModels", "com.legend.compiler.element.ModelContext",
             "com.legend.compiler.element.PureModelContext", "com.legend.planner.ProgramFacts",
-            "com.legend.testplan.PlanningOptions", "com.legend.platform.Feature");
+            "com.legend.testplan.PlanningOptions", "com.legend.platform.Feature",
+            // lite's own planning options beside the engine's flags (PlanOption: the tests' deterministic as-of), a
+            // planning input as Feature is (the timeseries branch's, S156; added at main's merge (#92), 2026-11-09)
+            "com.legend.platform.PlanOption");
 
     /** Planning's INPUT a caller builds and hands the compiler (R4): the parsed program, Pure's protocol values (a test
      *  runner composes a test body's call; the full audit's widening of R4 to every planning library, 2026-11-09). */
@@ -1413,9 +2133,21 @@ final class ArchitectureTest {
     private static final java.util.Set<String> DOOR_PLANNING_CALLS = java.util.Set.of(
             "com.legend.Compiler#compileModel", "com.legend.Compiler#query", "com.legend.TypedQuery#executionPlan",
             "com.legend.TypedQuery#projectPlan",
-            "com.legend.testplan.TestPlanner#plan", "com.legend.testplan.TestPlanner#planAhead",
+            "com.legend.testplan.TestPlanner#plan",
+            // a test body's facts, data (C5-J item 2, 2026-11-15): the test door's facts method is one planning call
+            // and no run
+            "com.legend.testplan.TestPlanner#facts",
             "com.legend.ExecuteOptions#planning", "com.legend.ExecuteOptions#edge",
-            "com.legend.ExecuteOptions#systemConnections", "com.legend.ExecuteOptions#stores");
+            // (com.legend.ExecuteOptions#systemConnections gone 2026-11-11, B4: every statement reading the system
+            // metamodel store runs on the process's in-process catalog; the host's system connections deleted)
+            "com.legend.ExecuteOptions#stores");
+
+    /** The one value a door makes (2026-11-12, the user's ruling "Do the exec id as part of C"; the C4 exec-id item):
+     *  its execution's id, minted once per method and passed into the run -- exec makes none
+     *  ({@link #execMakesNoValueOfItsOwn}). */
+    /** A door's one mint: its run's id (2026-11-12, the user's ruling: one execution id per plan run, a test body's as
+     *  a product query's -- the test door's mint of one id per execute(), ExecutionIds.minted, went with it). */
+    private static final java.util.Set<String> DOOR_MINT_CALLS = java.util.Set.of("java.util.UUID#randomUUID");
 
     private static final java.util.Set<String> DOOR_RUN_CALLS = java.util.Set.of("com.legend.exec.ProductRun#run",
             "com.legend.exec.ProductRun#onProjectDatabases", "com.legend.testexec.TestRunner#run",
@@ -1429,6 +2161,8 @@ final class ArchitectureTest {
      * overload. It reads no field but an enum's constant. Its source is one statement per method, with no branch, loop,
      * lambda or {@code new} ({@code JavaEvalLedgerTest.theDoorsHoldNoLogic}: the bytecode shows neither a branch nor
      * which call comes first in one expression) -- so the run is the statement's outermost call, its plan an argument. A line cap would only measure it; this says what it may do.
+     * Since 2026-11-12 (the exec-id item, C4) a method may also mint ONCE ({@link #DOOR_MINT_CALLS}): the run's id --
+     * the door is where an execution starts, so its id is made there and nowhere in exec.
      */
     @Test
     void theDoorsOnlyCompose() {
@@ -1450,16 +2184,22 @@ final class ArchitectureTest {
                     continue;
                 }
                 int runs = 0;
+                int mints = 0;
                 for (com.tngtech.archunit.core.domain.JavaCall<?> call : u.getCallsFromSelf()) {
                     String target = call.getTargetOwner().getName() + "#" + call.getName();
                     if (DOOR_RUN_CALLS.contains(target) || call.getTargetOwner().getName().equals(top)) {
                         runs++;
+                    } else if (DOOR_MINT_CALLS.contains(target)) {
+                        mints++;
                     } else if (!DOOR_PLANNING_CALLS.contains(target)) {
                         found.add(u.getFullName() + " calls " + target);
                     }
                 }
                 if (runs > 1) {
                     found.add(u.getFullName() + " runs " + runs + " times");
+                }
+                if (mints > 1) {
+                    found.add(u.getFullName() + " mints " + mints + " execution ids: one run, one id");
                 }
                 if (!u.getMethodReferencesFromSelf().isEmpty() || !u.getConstructorReferencesFromSelf().isEmpty()) {
                     found.add(u.getFullName() + " makes a method reference");
@@ -1563,9 +2303,11 @@ final class ArchitectureTest {
             "com.legend.exec.PlanSessions#projectDatabase");
 
     /** Where planning begins: the router's planning halves and the doors'. */
+    // TestPlanner#planned, #planAhead and TestExecution#planProgram left 2026-11-10 with the on-demand fixtures they
+    // planned (census M9)
+    // TestExecution#facts joined 2026-11-15 (C5-J item 2): a test body's facts, stated by the test planner
     private static final java.util.Set<String> PLANNING_ENTRIES = java.util.Set.of("com.legend.testplan.TestPlanner#plan",
-            "com.legend.testplan.TestPlanner#planned", "com.legend.testplan.TestPlanner#planAhead",
-            "com.legend.TestExecution#planBody", "com.legend.TestExecution#planProgram");
+            "com.legend.TestExecution#planBody", "com.legend.TestExecution#facts");
 
     /** Every code unit of the product reached from {@code entries} ({@code Class#method}, every overload) by calls and
      *  by method references (a reference is a call made later: the slice 3 follow-up audit, 2026-11-08): a target's
@@ -1749,8 +2491,27 @@ final class ArchitectureTest {
 
     @Test
     void execReachesNoPlanning() {
+        java.util.Map<String, java.util.Set<String>> reached = planningReachedFromExec(CORE_PROD_CLASSES);
+        org.junit.jupiter.api.Assertions.assertTrue(reached.isEmpty(), "the runtime reaches planning (the wall, D72):"
+                + " move the work to the plan side or the driver, or carry the fact in the plan records -- " + reached);
+    }
+
+    /** {@link #execReachesNoPlanning} finds a class of exec's package that reaches the planner
+     *  ({@code exec.PlantedPlanningReach}, a test class planted for this alone; the third re-audit, 2026-11-12: until
+     *  then the rule had none). */
+    @Test
+    void theWallRuleFindsAPlantedReach() {
+        java.util.Map<String, java.util.Set<String>> reached = planningReachedFromExec(new ClassFileImporter()
+                .importClasses(com.legend.exec.PlantedPlanningReach.class));
+        org.junit.jupiter.api.Assertions.assertTrue(reached.getOrDefault("PlantedPlanningReach", java.util.Set.of())
+                .contains("com.legend.planner.Targets"), "the planner reached: " + reached);
+    }
+
+    /** Each class of exec's package (by its simple top-level name) and the classes of a package exec may not reach
+     *  ({@link #EXEC_MAY_REACH}) it depends on. */
+    private static java.util.Map<String, java.util.Set<String>> planningReachedFromExec(JavaClasses classes) {
         java.util.Map<String, java.util.Set<String>> reached = new java.util.TreeMap<>();
-        for (com.tngtech.archunit.core.domain.JavaClass c : CORE_PROD_CLASSES) {
+        for (com.tngtech.archunit.core.domain.JavaClass c : classes) {
             if (!c.getPackageName().equals("com.legend.exec")) {
                 continue;
             }
@@ -1762,8 +2523,38 @@ final class ArchitectureTest {
                 }
             }
         }
-        org.junit.jupiter.api.Assertions.assertTrue(reached.isEmpty(), "the runtime reaches planning (the wall, D72):"
-                + " move the work to the plan side or the driver, or carry the fact in the plan records -- " + reached);
+        return reached;
+    }
+
+    /**
+     * <strong>No exec class parses data</strong> (docs/DATA_DELIVERY_DESIGN_2026_11_10.md §5; the A checkpoint's tenets
+     * audit's 4b, 2026-11-10: the guard the design named was not built). A load's data reaches the database as the
+     * plan's statements or as a file its database reads; exec delivers bytes and statements and reads none of the data's
+     * cells: no exec class depends on a reader of a load's data -- today's, the CSV reader ({@code setup.CsvSeed}: its
+     * blocks, records and cells) and the data payloads' reader ({@code planner.DataSources}), each with its nested
+     * classes. Moved 2026-11-12 (the final audit: the rule named {@code base.CsvCells}, deleted in B2b, 2026-11-11, so it
+     * could not fail); the wall ({@link #execReachesNoPlanning}) keeps exec from both packages as well, and this names
+     * the data readers whatever package they move to. Its one reach until B2b, the size check
+     * ({@code DataLoads.stage}), moved to {@code base.DataSize}, which parses nothing.
+     * {@link #theDataRuleBitesAPlantedRead} shows it bites.
+     */
+    @Test
+    void execParsesNoData() {
+        EXEC_PARSES_NO_DATA.check(CORE_PROD_CLASSES);
+    }
+
+    /** No exec class parses data (the rule of {@link #execParsesNoData}). */
+    static final com.tngtech.archunit.lang.ArchRule EXEC_PARSES_NO_DATA = noClasses()
+            .that().resideInAPackage("com.legend.exec..")
+            .should().dependOnClassesThat().haveNameMatching(
+                    "com\\.legend\\.(setup\\.CsvSeed|planner\\.DataSources)(\\$.*)?")
+            .as("exec parses no data: a load's cells are the database's to read (design §5)");
+
+    /** {@link #execParsesNoData} fails on a class of exec's package that reads a CSV's blocks
+     *  ({@code exec.PlantedDataRead}, a test class planted for this alone; the final audit, 2026-11-12). */
+    @Test
+    void theDataRuleBitesAPlantedRead() {
+        bites(EXEC_PARSES_NO_DATA, com.legend.exec.PlantedDataRead.class);
     }
 
     /**
@@ -1844,7 +2635,12 @@ final class ArchitectureTest {
      */
     @Test
     void rawSqlSourceIsConstructedOnlyAtTheCharteredSeam() {
-        noClasses()
+        RAW_SQL_AT_THE_SEAM.check(CORE_PROD_CLASSES);
+    }
+
+    /** The RawSql quarantine (the rule of {@link #rawSqlSourceIsConstructedOnlyAtTheCharteredSeam}): a construction by
+     *  a call or by a reference ({@link #constructs}). */
+    static final com.tngtech.archunit.lang.ArchRule RAW_SQL_AT_THE_SEAM = noClasses()
             .that().haveNameNotMatching(
                     // sql.AliasPrefix (leg 3.4 step 2): re-aliases an EXISTING RawSql
                     // node — the authored text rides through verbatim (RawSqlAdapt is gone, 2026-10-13: the
@@ -1854,24 +2650,20 @@ final class ArchitectureTest {
                     // (GridProbe's LIMIT-0 probe deleted 2026-10-30, the planner-driver seam program's S3c: a raw grid's
                     // columns are the ones its result reports, read when the plan runs)
                     "com\\.legend\\.(lowering\\.Lowerer|sql\\.AliasPrefix|executionplan\\.MirJson)(\\$.*)?")
-            .should().callConstructorWhere(
-                    com.tngtech.archunit.core.domain.JavaCall.Predicates
-                            .target(com.tngtech.archunit.core.domain
-                                    .properties.HasOwner.Predicates.With
-                                    .owner(com.tngtech.archunit.core
-                                            .domain.properties.HasName
-                                            .Predicates.name(
-                                                    "com.legend.sql.SqlSource$RawSql"))))
+            .should().accessTargetWhere(constructs("com\\.legend\\.sql\\.SqlSource\\$RawSql"))
             .as("Phase 1 quarantine: SqlSource.RawSql is constructed"
                     + " ONLY by the chartered seam (the Lowerer's"
                     + " TypedRawSqlRelation case) — it carries authored text, never"
-                    + " platform-composed SQL")
-            .check(CORE_PROD_CLASSES);
-    }
+                    + " platform-composed SQL");
 
     @Test
     void reflectionIsBannedInProduction() {
-        noClasses()
+        REFLECTION_BANNED.check(CORE_PROD_CLASSES);
+    }
+
+    /** F1.11 (the rule of {@link #reflectionIsBannedInProduction}): a Class method's call or reference
+     *  ({@link #invokesWhere}). */
+    static final com.tngtech.archunit.lang.ArchRule REFLECTION_BANNED = noClasses()
             .that().resideInAPackage("com.legend..")
             // 2026-11-03 (docs/rust-port/ROADMAP.md, the shim; rust/RETIRED_TESTS.md): com.legend.ffi.Lite calls the
             // Rust library through java.lang.foreign, whose downcalls ARE java.lang.invoke.MethodHandles
@@ -1882,24 +2674,16 @@ final class ArchitectureTest {
             .resideInAnyPackage("java.lang.reflect..", "java.lang.invoke..")
             // and the reflective doors on Class itself (no java.lang.reflect
             // import needed to open them)
-            .orShould().callMethodWhere(new com.tngtech.archunit.base.DescribedPredicate<
-                    com.tngtech.archunit.core.domain.JavaMethodCall>(
+            .orShould().accessTargetWhere(invokesWhere(
                     "a reflective Class method (forName, getRecordComponents, getDeclared*,"
-                    + " getMethod*, getField*, getConstructor*, newInstance)") {
-                @Override
-                public boolean test(com.tngtech.archunit.core.domain.JavaMethodCall call) {
-                    var target = call.getTarget();
-                    return target.getOwner().isEquivalentTo(Class.class)
-                            && target.getName().matches(
+                    + " getMethod*, getField*, getConstructor*, newInstance)",
+                    a -> a.getTargetOwner().isEquivalentTo(Class.class)
+                            && a.getName().matches(
                                     "forName|getRecordComponents|getDeclared\\w*|getMethods?"
-                                    + "|getFields?|getConstructors?|newInstance");
-                }
-            })
+                                    + "|getFields?|getConstructors?|newInstance")))
             .as("F1.11: NO reflection in production — the product never discovers or"
                     + " invokes its own types by name: walk typed children, switch on"
-                    + " node kinds, register plugins through the SPI seam")
-            .check(CORE_PROD_CLASSES);
-    }
+                    + " node kinds, register plugins through the SPI seam");
 
     /**
      * TeaVM's class library (0.15, the tab's WebAssembly build) answers {@code String.isBlank()} differently: it counts
@@ -1911,12 +2695,14 @@ final class ArchitectureTest {
      */
     @Test
     void textTheTabWritesDifferentlyIsWrittenPortably() {
-        noClasses()
-            .that().resideInAPackage("com.legend..")
-            .should().callMethod(String.class, "isBlank")
-            .as("String.isBlank() is TeaVM's ' ' only in the tab: write s.strip().isEmpty()")
-            .check(CORE_PROD_CLASSES);
+        TEXT_WRITTEN_PORTABLY.check(CORE_PROD_CLASSES);
     }
+
+    /** The rule of {@link #textTheTabWritesDifferentlyIsWrittenPortably}: a call or a reference ({@link #invokes}). */
+    static final com.tngtech.archunit.lang.ArchRule TEXT_WRITTEN_PORTABLY = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .should().accessTargetWhere(invokes(String.class, "isBlank"))
+            .as("String.isBlank() is TeaVM's ' ' only in the tab: write s.strip().isEmpty()");
 
     // F1.3b, rootJavaSqlSurfaceIsPinned (2026-10-03 to 2026-10-30), DELETED with the java.sql revamp's step 3 (D69,
     // the audit's finding): it pinned the root package's java.sql surface to an enumerated set while the funnel
@@ -1970,47 +2756,611 @@ final class ArchitectureTest {
      */
     @Test
     void theRunnerIsTheOneCallerOfTheSessionsStatements() {
-        // ProgramRunner since 2026-11-08 (the plan-as-data design's step 3, the user's ruling): the runner's program half, its
-        // own target -- the program's transaction bracket and snapshot, as the runner took them before the split
-        String seam = "com\\.legend\\.exec\\.(PlanRunner|ProgramRunner|PlanSessions|Sessions|JdbcStatements|MongoDbStatements|Statements)(\\$.*)?";
-        noClasses()
-            .that().haveNameNotMatching(seam)
-            .should().callMethodWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                    com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
-                            com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo(
-                                    com.legend.exec.Statements.class))))
-            .orShould().callMethodWhere(new com.tngtech.archunit.base.DescribedPredicate<
-                    com.tngtech.archunit.core.domain.JavaMethodCall>("a session's statements (Sessions.Session"
-                    + ".statements)") {
-                @Override
-                public boolean test(com.tngtech.archunit.core.domain.JavaMethodCall call) {
-                    // statementsOf: the session's own unguarded form, package-private (THE WALL, 2026-11-06: the
-                    // final audit -- a class of the seam's package calling it would pass the name check alone)
-                    return call.getTarget().getOwner().isAssignableTo(com.legend.exec.Sessions.Session.class)
-                            && (call.getTarget().getName().equals("statements")
-                                    || call.getTarget().getName().equals("statementsOf"));
-                }
-            })
-            .as("the doors: the plan runner is the one caller of a session's statements (Statements, "
-                    + "Sessions.Session.statements)")
-            .check(CORE_PROD_CLASSES);
+        RUNNER_IS_THE_ONE_CALLER.check(CORE_PROD_CLASSES);
     }
 
-    /** Grammar cursors and section parsers are parse-time machinery. */
+    /** The seam: the runners, the session owners and the implementations (ProgramRunner since 2026-11-08, the
+     *  plan-as-data design's step 3, the user's ruling: the runner's program half, its own target -- the program's
+     *  transaction bracket and snapshot, as the runner took them before the split). */
+    private static final String SESSION_SEAM = "com\\.legend\\.exec\\.(PlanRunner|ProgramRunner|PlanSessions|Sessions"
+            + "|JdbcStatements|MongoDbStatements|Statements)(\\$.*)?";
+
+    /** THE DOORS (the rule of {@link #theRunnerIsTheOneCallerOfTheSessionsStatements}). */
+    static final com.tngtech.archunit.lang.ArchRule RUNNER_IS_THE_ONE_CALLER = noClasses()
+            .that().haveNameNotMatching(SESSION_SEAM)
+            .should().accessTargetWhere(invokesWhere("a Statements method",
+                    a -> a.getTargetOwner().isAssignableTo(com.legend.exec.Statements.class)))
+            // statementsOf: the session's own unguarded form, package-private (THE WALL, 2026-11-06: the final audit --
+            // a class of the seam's package calling it would pass the name check alone)
+            .orShould().accessTargetWhere(invokesWhere("a session's statements (Sessions.Session.statements)",
+                    a -> a.getTargetOwner().isAssignableTo(com.legend.exec.Sessions.Session.class)
+                            && (a.getName().equals("statements") || a.getName().equals("statementsOf"))))
+            .as("the doors: the plan runner is the one caller of a session's statements (Statements, "
+                    + "Sessions.Session.statements)");
+
+    /** {@link #theRunnerIsTheOneCallerOfTheSessionsStatements} fails on a class of exec's package, outside the seam,
+     *  that sends through a session's statements and one that takes them from a session ({@code exec.PlantedSessionCaller},
+     *  test classes planted for this alone; the third re-audit, 2026-11-12: until then the rule had none). */
+    @Test
+    void theDoorsRuleBitesAPlantedCaller() {
+        bites(RUNNER_IS_THE_ONE_CALLER, com.legend.exec.PlantedSessionCaller.Sends.class);
+        bites(RUNNER_IS_THE_ONE_CALLER, com.legend.exec.PlantedSessionCaller.Takes.class);
+    }
+
+    /** EXEC MAKES NO VALUE OF ITS OWN (the rule of {@link #execMakesNoValueOfItsOwn}). */
+    static final com.tngtech.archunit.lang.ArchRule EXEC_MAKES_NO_VALUE = noClasses()
+            // the test's run and the result library since 2026-11-12 (the C final audit's J5: the result's writer minted
+            // an id until the exec-id item, unseen by this rule)
+            .that().resideInAnyPackage("com.legend.exec..", "com.legend.base..", "com.legend.testexec..",
+                    "com.legend.result..")
+            // each method by a call or a reference (invokes; the next PR's item 1, 2026-11-13)
+            .should().accessTargetWhere(invokes(java.util.UUID.class, "randomUUID"))
+            // an id made any other way (the re-audit's note 6, 2026-11-12: the rule caught randomness alone, so an id
+            // built from two longs, parsed from text or named from bytes passed it)
+            // by a call or a reference (UUID::new; 2026-11-13, the orchestrator's completion B)
+            .orShould().accessTargetWhere(constructs("java\\.util\\.UUID"))
+            .orShould().accessTargetWhere(invokes(java.util.UUID.class, "fromString", String.class))
+            .orShould().accessTargetWhere(invokes(java.util.UUID.class, "nameUUIDFromBytes", byte[].class))
+            .orShould().accessTargetWhere(invokes(Math.class, "random"))
+            .orShould().accessTargetWhere(invokes(StrictMath.class, "random"))
+            // SecureRandom and ThreadLocalRandom are Randoms
+            .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            .as("exec makes no value of its own: an execution's id is its door's (Execution, TestExecution), passed in"
+                    + " and bound, never made by exec, the test's run, the result library or the run's scope -- not"
+                    + " drawn at random, built, parsed nor named");
+
+    /**
+     * EXEC MAKES NO VALUE OF ITS OWN (the user's ruling of 2026-11-12, "Do the exec id as part of C"; earlier, no
+     * caller-supplied ids): an execution's id is minted by the DOOR that starts the run ({@code Execution}'s methods,
+     * the server's routes through them, {@code TestExecution}'s), one per plan run, and passed into exec explicitly
+     * ({@code PlanRunner.stream}, {@code ProgramRunner.run}), which binds it ({@code Sql.stamp}) and names it to the
+     * listener ({@code ResultSink.execution}). No class of exec or of base (the run's scope, {@code RunScope}, which
+     * minted it until then) calls {@code UUID.randomUUID} or {@code Math.random}, or reaches a {@code Random}
+     * ({@code SecureRandom}, {@code ThreadLocalRandom}). {@link #theNoValueRuleBitesAPlantedRandomUuid} shows it bites.
+     */
+    @Test
+    void execMakesNoValueOfItsOwn() {
+        EXEC_MAKES_NO_VALUE.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@code rule} BITES {@code planted}: it fails on it BY A VIOLATION, never because no class of the import matched
+     *  its {@code that()} -- ArchUnit fails an empty rule too, so an {@code AssertionError} alone proves nothing (the C
+     *  final audit's J5 revert check, 2026-11-12: the no-value rule narrowed back to exec and base still "bit" the
+     *  planted classes of the test's run and of the result library, by its empty-rule failure). */
+    private static void bites(com.tngtech.archunit.lang.ArchRule rule, Class<?> planted) {
+        AssertionError failed = org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class,
+                () -> rule.check(new ClassFileImporter().importClasses(planted)), planted.getName());
+        org.junit.jupiter.api.Assertions.assertTrue(failed.getMessage().contains("was violated"),
+                planted.getName() + " is not a violation of the rule: " + failed.getMessage());
+    }
+
+    /** The planning side for {@link #planningMakesNoValueOfItsOwn} (G10): the planning libraries (R4's
+     *  {@link #PLANNING_PACKAGES}) and the records a plan is made of (the MIR, the plan's and the test plan's records,
+     *  the model), each with its subpackages. */
+    private static final String[] VALUE_FREE_PLANNING = java.util.stream.Stream.concat(PLANNING_PACKAGES.stream(),
+            java.util.stream.Stream.of("com.legend.sql", "com.legend.executionplan", "com.legend.testexecutionplan",
+                    "com.legend.model")).map(p -> p + "..").toArray(String[]::new);
+
+    /** The plan side's classes in the root package (AGENTS.md: the planner's doors, {@code //core:planner}), each with
+     *  its nested classes: the planning no-value rule reads them as it reads the planning packages (the re-audit's note
+     *  6, 2026-11-12: until then the root's planning doors were outside it). {@link #theRootsPlanSideClassesExist} pins
+     *  that each names a product class. */
+    private static final java.util.List<String> PLAN_SIDE_ROOT = java.util.List.of("com.legend.Compiler",
+            "com.legend.TypedQuery", "com.legend.HeldModels");
+
+    /** A class of the planning side: in a planning package, or one of {@code roots} or nested in one. */
+    private static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaClass>
+            planningSide(java.util.List<String> roots) {
+        return new com.tngtech.archunit.base.DescribedPredicate<>("a planning-side class (the planning packages, "
+                + roots + ")") {
+            @Override
+            public boolean test(com.tngtech.archunit.core.domain.JavaClass c) {
+                for (String p : VALUE_FREE_PLANNING) {
+                    String pkg = p.substring(0, p.length() - 2);
+                    if (c.getPackageName().equals(pkg) || c.getPackageName().startsWith(pkg + ".")) {
+                        return true;
+                    }
+                }
+                for (String root : roots) {
+                    if (c.getName().equals(root) || c.getName().startsWith(root + "$")) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        };
+    }
+
+    /** PLANNING MAKES NO VALUE OF ITS OWN (the rule of {@link #planningMakesNoValueOfItsOwn}). */
+    static final com.tngtech.archunit.lang.ArchRule PLANNING_MAKES_NO_VALUE = planningMakesNoValue(PLAN_SIDE_ROOT);
+
+    /** The rule over the planning packages and the root classes {@code roots}: the product's are
+     *  {@link #PLAN_SIDE_ROOT}; {@link #theNoValueRuleBitesAPlantedPlanningClock} adds a planted root class. */
+    private static com.tngtech.archunit.lang.ArchRule planningMakesNoValue(java.util.List<String> roots) {
+        return noClasses()
+            .that(planningSide(roots))
+            // each method by a call or a reference (invokes; the next PR's item 1, 2026-11-13)
+            .should().accessTargetWhere(invokes(java.util.UUID.class, "randomUUID"))
+            .orShould().accessTargetWhere(invokes(Math.class, "random"))
+            .orShould().accessTargetWhere(invokes(StrictMath.class, "random"))
+            .orShould().accessTargetWhere(invokes(System.class, "nanoTime"))
+            .orShould().accessTargetWhere(invokes(System.class, "currentTimeMillis"))
+            .orShould().accessTargetWhere(invokesWhere("a java.time now()",
+                    a -> a.getName().equals("now") && a.getTargetOwner().getPackageName().equals("java.time")))
+            // SecureRandom and ThreadLocalRandom are Randoms
+            .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            .as("planning makes no value of its own: the same model and query plan to the same plan, byte for byte");
+    }
+
+    /**
+     * PLANNING MAKES NO VALUE OF ITS OWN (G10 determinism; the C checkpoint's follow-up, 2026-11-12): the same model and
+     * query plan to the same plan, so no planning-side class ({@link #VALUE_FREE_PLANNING}) calls
+     * {@code UUID.randomUUID}, {@code Math.random}, {@code System.nanoTime} or {@code currentTimeMillis}, or a
+     * {@code java.time} {@code now()}, or reaches a {@code Random} -- a value planning would make is a value the plan
+     * would carry. Until then the test planner minted the activity comment of a body's fused statement
+     * ({@code testplan.ActivityComments}), so a body planned twice wrote two plans
+     * ({@code BodyRouterParityTest.aBodyPlannedTwiceIsTheSamePlan}). An execution's id is the run's door's
+     * ({@link #execMakesNoValueOfItsOwn}). {@link #theNoValueRuleBitesAPlantedPlanningClock} shows it bites.
+     */
+    @Test
+    void planningMakesNoValueOfItsOwn() {
+        PLANNING_MAKES_NO_VALUE.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@link #planningMakesNoValueOfItsOwn} fails on a planning class that mints an id, and on one that reads the
+     *  clock ({@code planner.PlantedPlanningValue}, a test class planted for this alone). */
+    @Test
+    void theNoValueRuleBitesAPlantedPlanningClock() {
+        bites(PLANNING_MAKES_NO_VALUE, com.legend.planner.PlantedPlanningValue.class);
+        bites(PLANNING_MAKES_NO_VALUE, com.legend.planner.PlantedPlanningValue.Clock.class);
+        // the root's arm (the re-audit's note 6, 2026-11-12): the rule as built for the product's root classes, with a
+        // planted root class named beside them -- it and its nested class bitten
+        java.util.List<String> roots = new java.util.ArrayList<>(PLAN_SIDE_ROOT);
+        roots.add(com.legend.PlantedRootPlanningValue.class.getName());
+        bites(planningMakesNoValue(roots), com.legend.PlantedRootPlanningValue.class);
+        bites(planningMakesNoValue(roots), com.legend.PlantedRootPlanningValue.Nested.class);
+    }
+
+    /** Each of {@link #PLAN_SIDE_ROOT} names a product class: a door renamed or moved is a red build here, never a
+     *  class the planning no-value rule silently stops reading. */
+    @Test
+    void theRootsPlanSideClassesExist() {
+        for (String root : PLAN_SIDE_ROOT) {
+            org.junit.jupiter.api.Assertions.assertTrue(CORE_PROD_CLASSES.contain(root), root);
+        }
+    }
+
+    /** {@link #execMakesNoValueOfItsOwn} fails on a class of exec's package that mints an id
+     *  ({@code exec.PlantedRandomUuid}, a test class planted for this alone), and on one of the test's run's and of the
+     *  result library's (2026-11-12, J5: {@code testexec.PlantedRunValue}, {@code result.PlantedWriterValue}). */
+    @Test
+    void theNoValueRuleBitesAPlantedRandomUuid() {
+        for (Class<?> planted : java.util.List.of(com.legend.exec.PlantedRandomUuid.class,
+                com.legend.testexec.PlantedRunValue.class, com.legend.result.PlantedWriterValue.class,
+                // an id built, parsed or named (the re-audit's note 6, 2026-11-12)
+                com.legend.exec.PlantedRandomUuid.Built.class, com.legend.exec.PlantedRandomUuid.Parsed.class,
+                com.legend.exec.PlantedRandomUuid.Named.class,
+                // an id built by the constructor's reference (2026-11-13, the orchestrator's completion B)
+                com.legend.exec.PlantedRandomUuid.BuiltByReference.class)) {
+            bites(EXEC_MAKES_NO_VALUE, planted);
+        }
+    }
+
+    /** The server's door mints (the rule of {@link #theServersMintsAreItsHostDoorsAlone}): its method names, with the
+     *  lambdas javac makes of their bodies. */
+    private static final String SERVER_DOOR_MINTS = "(jsonPlan|arrowPlan)|lambda\\$(jsonPlan|arrowPlan)\\$\\d+";
+
+    /** THE SERVER'S MINTS (the rule of {@link #theServersMintsAreItsHostDoorsAlone}). */
+    static final com.tngtech.archunit.lang.ArchRule SERVER_MINTS_AT_ITS_HOST_DOORS = noClasses()
+            .that().resideInAPackage("com.legend.server..")
+            .should().accessTargetWhere(invokesWhere("UUID.randomUUID outside PureV1Api's jsonPlan and arrowPlan",
+                    a -> a.getTargetOwner().isEquivalentTo(java.util.UUID.class) && a.getName().equals("randomUUID")
+                            && !(a.getOriginOwner().getName().equals("com.legend.server.PureV1Api")
+                                    && a.getOrigin().getName().matches(SERVER_DOOR_MINTS))))
+            .as("the server mints an execution's id at its two host doors alone (PureV1Api.jsonPlan, arrowPlan)");
+
+    /**
+     * THE SERVER'S MINTS ARE ITS HOST DOORS' (the C final audit's J5, 2026-11-12): {@code PureV1Api.jsonPlan} and
+     * {@code arrowPlan} answer a HOST that runs the plan's statement itself (Python's engine), so no run of the
+     * platform's has a door to mint the execution's id: each mints the one id its plan half reports (jsonPlan's, which
+     * {@code jsonAnswer} and {@code arrowAnswer} report back with the host's rows; arrowPlan's, in its activities).
+     * They were outside every rule; now they are door mints, one call each, and no other class of
+     * {@code com.legend.server} calls {@code UUID.randomUUID} -- a route that runs on the platform goes through
+     * {@code Execution}, whose methods mint ({@link #theDoorsOnlyCompose}). {@link #theServerMintRuleBitesAPlantedMint}
+     * shows it bites.
+     */
+    @Test
+    void theServersMintsAreItsHostDoorsAlone() {
+        SERVER_MINTS_AT_ITS_HOST_DOORS.check(CORE_PROD_CLASSES);
+        // and each door mints once
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Map.of("arrowPlan", 1, "jsonPlan", 1),
+                doorMints(CORE_PROD_CLASSES.get("com.legend.server.PureV1Api")),
+                "the server's two host doors, one mint each");
+    }
+
+    /** Each method's mints of {@code c} -- a call of {@code UUID.randomUUID} AND a method reference to it (the C4
+     *  audit's M3, 2026-11-13: the count read the calls alone, so a door minting twice, once by {@code UUID::randomUUID},
+     *  counted one) -- a lambda's counted as its method's. */
+    static java.util.Map<String, Integer> doorMints(com.tngtech.archunit.core.domain.JavaClass c) {
+        java.util.Map<String, Integer> mints = new java.util.TreeMap<>();
+        java.util.List<com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?>> accesses = new java.util.ArrayList<>();
+        accesses.addAll(c.getMethodCallsFromSelf());
+        accesses.addAll(c.getMethodReferencesFromSelf());
+        for (com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> a : accesses) {
+            if (a.getTargetOwner().isEquivalentTo(java.util.UUID.class) && a.getName().equals("randomUUID")) {
+                mints.merge(a.getOrigin().getName().replaceAll("^lambda\\$(\\w+)\\$\\d+$", "$1"), 1,
+                        Integer::sum);
+            }
+        }
+        return mints;
+    }
+
+    /** The one-mint count sees a method reference: {@code server.PlantedDoorMints}'s jsonPlan mints once by a call and
+     *  once by {@code UUID::randomUUID}, and is counted twice. */
+    @Test
+    void theDoorMintCountSeesAMethodReference() {
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.Map.of("jsonPlan", 2), doorMints(
+                new com.tngtech.archunit.core.importer.ClassFileImporter().importClass(
+                        com.legend.server.PlantedDoorMints.class)));
+    }
+
+    /** {@link #theServersMintsAreItsHostDoorsAlone} fails on another class of the server's package that mints an id
+     *  ({@code server.PlantedServerMint}, a test class planted for this alone). */
+    @Test
+    void theServerMintRuleBitesAPlantedMint() {
+        bites(SERVER_MINTS_AT_ITS_HOST_DOORS, com.legend.server.PlantedServerMint.class);
+    }
+
+    /**
+     * THE BRAND'S MINT (the C checkpoint's MUST-FIX 1, 2026-11-12, the user's "are we provably totally separated?"): a
+     * {@link com.legend.executionplan.PlannedSql} -- the only text a session's statements take ({@code exec.Statements}:
+     * {@link #aSessionsStatementsTakeNoText}) -- is minted where a plan is READ, and nowhere else: by the plan's own
+     * records ({@code com.legend.executionplan}: a statement, a target's session statements and error read-back, a
+     * load's statements and a file's reading, a script's bracket and abort), by the test plan's
+     * ({@code com.legend.testexecutionplan}: a savepoint's), and by the runner's keyed expansion
+     * ({@code PlanRunner.expand}: a keyed body's regions once per key, the charter's A3(a), the one sanctioned writing at
+     * run). So exec sends a plan's text and nothing else, by type: a runner that writes a statement, or a comment in
+     * front of one, must mint it, and this rule names everyone who may. A call and a method reference alike.
+     */
+    @Test
+    void onlyThePlansReadersMintPlannedSql() {
+        ONLY_THE_PLANS_READERS_MINT.check(CORE_PROD_CLASSES);
+    }
+
+    /** THE BRAND'S MINT (the rule of {@link #onlyThePlansReadersMintPlannedSql}). */
+    static final com.tngtech.archunit.lang.ArchRule ONLY_THE_PLANS_READERS_MINT = noClasses()
+            .should().accessTargetWhere(new com.tngtech.archunit.base.DescribedPredicate<
+                    com.tngtech.archunit.core.domain.JavaAccess<?>>("a PlannedSql minted outside the plan's readers"
+                    + " (com.legend.executionplan, com.legend.testexecutionplan) and PlanRunner.expand") {
+                @Override
+                public boolean test(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+                    if (!access.getTargetOwner().isEquivalentTo(com.legend.executionplan.PlannedSql.class)
+                            || !(access.getName().equals("fromPlan") || access.getName().equals("allFromPlan"))) {
+                        return false;
+                    }
+                    com.tngtech.archunit.core.domain.JavaCodeUnit origin = access.getOrigin();
+                    String pkg = origin.getOwner().getPackageName();
+                    if (pkg.equals("com.legend.executionplan") || pkg.equals("com.legend.testexecutionplan")) {
+                        return false;
+                    }
+                    return !(origin.getOwner().isEquivalentTo(com.legend.exec.PlanRunner.class)
+                            && origin.getName().equals("expand"));
+                }
+            })
+            .as("the brand's mint: a PlannedSql, the one text a session is sent, is minted by the plan's readers and the"
+                    + " keyed expansion alone");
+
+    /** {@link #onlyThePlansReadersMintPlannedSql} fails on a class of exec's package that mints a PlannedSql, by a call
+     *  and by a method reference ({@code exec.PlantedPlanText}, a test class planted for this alone; the C final
+     *  audit's J2, 2026-11-12: until then the rule had no planted violator). */
+    @Test
+    void theMintRuleBitesAPlantedMint() {
+        bites(ONLY_THE_PLANS_READERS_MINT, com.legend.exec.PlantedPlanText.Mints.class);
+        bites(ONLY_THE_PLANS_READERS_MINT, com.legend.exec.PlantedPlanText.MintsByReference.class);
+    }
+
+    /** A JDBC member that sends a statement: one made, prepared or called ({@code Connection.createStatement},
+     *  {@code prepareStatement}, {@code prepareCall}), or one executed in any form or batched ({@code Statement}'s and its
+     *  subtypes' {@code execute*}, {@code addBatch}). */
+    private static boolean jdbcSend(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+        com.tngtech.archunit.core.domain.JavaClass owner = access.getTargetOwner();
+        String name = access.getName();
+        if (owner.isAssignableTo(java.sql.Connection.class)) {
+            return name.equals("createStatement") || name.startsWith("prepare");
+        }
+        return owner.isAssignableTo(java.sql.Statement.class) && (name.startsWith("execute") || name.equals("addBatch"));
+    }
+
+    /** THE JDBC CHOKE POINT (the rule of {@link #jdbcSendsAtOneChokePoint}). */
+    static final com.tngtech.archunit.lang.ArchRule JDBC_SENDS_AT_ONE_POINT = noClasses()
+            .should().accessTargetWhere(new com.tngtech.archunit.base.DescribedPredicate<
+                    com.tngtech.archunit.core.domain.JavaAccess<?>>("a JDBC statement made, prepared, executed or"
+                    + " batched outside JdbcStatements.send") {
+                @Override
+                public boolean test(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+                    return jdbcSend(access)
+                            && !(access.getOriginOwner().getName().equals("com.legend.exec.JdbcStatements")
+                                    && access.getOrigin().getName().equals("send"));
+                }
+            })
+            .as("JDBC sends from JdbcStatements.send alone, which takes the plan's statement");
+
+    /**
+     * JDBC SENDS AT ONE CHOKE POINT (the third re-audit's MUST-FIX 1, 2026-11-12, as MongoDB's
+     * {@link #theMongoDbDriverSendsAtOneChokePoint}): every statement made, prepared or called on a JDBC connection, and
+     * every execution or batch of one ({@code jdbcSend}), is in {@code JdbcStatements.send} and nowhere else of the
+     * product, by a call or a reference; and {@code send} takes the plan's statement ({@code PlannedSql}). Until then
+     * each act of {@code JdbcStatements} prepared and executed for itself, so a private helper beside them could run
+     * {@code c.createStatement().execute("SET search_path TO x")} -- the version check's shape, on JDBC -- with every
+     * guard green: {@link #aSessionsStatementsTakeNoText} reflected over the interface alone, and the census's SENDS
+     * act is per file. {@link #theJdbcRuleBitesAPlantedSend} shows it bites.
+     */
+    @Test
+    void jdbcSendsAtOneChokePoint() {
+        JDBC_SENDS_AT_ONE_POINT.check(CORE_PROD_CLASSES);
+        java.util.List<String> sends = new java.util.ArrayList<>();
+        for (com.tngtech.archunit.core.domain.JavaMethod m : CORE_PROD_CLASSES.get("com.legend.exec.JdbcStatements")
+                .getMethods()) {
+            if (m.getName().equals("send")) {
+                sends.add(m.getRawParameterTypes().get(1).getName());
+                for (com.tngtech.archunit.core.domain.JavaClass p : m.getRawParameterTypes()) {
+                    org.junit.jupiter.api.Assertions.assertFalse(p.isAssignableTo(CharSequence.class),
+                            "send takes no text: " + m.getFullName());
+                }
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("com.legend.executionplan.PlannedSql"), sends,
+                "one send, its statement the plan's");
+    }
+
+    /** {@link #jdbcSendsAtOneChokePoint} fails on a class of exec's package that sends a statement of its own -- made
+     *  and executed, prepared, and by a method reference ({@code exec.PlantedJdbcSend}, test classes planted for this
+     *  alone). */
+    @Test
+    void theJdbcRuleBitesAPlantedSend() {
+        for (Class<?> planted : java.util.List.of(com.legend.exec.PlantedJdbcSend.Executes.class,
+                com.legend.exec.PlantedJdbcSend.Prepares.class, com.legend.exec.PlantedJdbcSend.ByReference.class)) {
+            bites(JDBC_SENDS_AT_ONE_POINT, planted);
+        }
+    }
+
+    /** Whether {@code access} is made from {@code owner}'s method {@code method}, or from a lambda javac made of its
+     *  body. */
+    private static boolean madeFrom(com.tngtech.archunit.core.domain.JavaAccess<?> access, String owner, String method) {
+        return access.getOriginOwner().getName().equals(owner)
+                && access.getOrigin().getName().matches(method + "|lambda\\$" + method + "\\$\\d+");
+    }
+
+    /** THE AUTHORED DOOR'S REACH (the rule of {@link #theAuthoredDoorIsReachedFromTheBoundaryAlone}): the planner's
+     *  {@code Authored.plan} from {@code planner.Boundary.authored} alone, and that from the tab's export
+     *  ({@code TabExports.authoredOrError}) alone: the native entry's door went with the hosts' 23a6882cf (the merge of
+     *  2026-11-12 drops its allowance; the import still holds the native entry, so the rule proves it reaches neither). */
+    static final com.tngtech.archunit.lang.ArchRule AUTHORED_DOOR = noClasses()
+            .should().accessTargetWhere(new com.tngtech.archunit.base.DescribedPredicate<
+                    com.tngtech.archunit.core.domain.JavaAccess<?>>("the authored door reached past the boundary") {
+                @Override
+                public boolean test(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+                    String target = access.getTargetOwner().getName() + "#" + access.getName();
+                    if (target.equals("com.legend.planner.Authored#plan")) {
+                        return !madeFrom(access, "planner.Boundary", "authored");
+                    }
+                    if (target.equals("planner.Boundary#authored")) {
+                        return !madeFrom(access, "planner.TabExports", "authoredOrError");
+                    }
+                    return false;
+                }
+            })
+            .as("a person's own statement is planned through the boundary alone: Authored.plan from Boundary.authored,"
+                    + " that from the tab's export alone");
+
+    /**
+     * THE AUTHORED DOOR IS REACHED FROM THE BOUNDARY ALONE (the third re-audit's SHOULD-FIX 5, 2026-11-12): a statement
+     * a person wrote (Studio's SQL playground) is planned by {@code Authored.plan}, which only
+     * {@code planner.Boundary.authored} calls, which only the tab's {@code authoredOrError} calls (the native entry's
+     * door deleted, 2026-11-12) --
+     * by a call or a reference, read from the classes of core, the boundary, the tab's adapter and the native entry
+     * ({@code //core:authored_door_jars}). Until then the pin was a source regex
+     * ({@code PlannedSqlTest.AUTHORED_JAVA_REFERENCE}), which {@code Authored::plan} or a static import passed.
+     * {@link #theAuthoredDoorRuleBitesAPlantedCaller} shows it bites.
+     */
+    @Test
+    void theAuthoredDoorIsReachedFromTheBoundaryAlone() {
+        AUTHORED_DOOR.check(coreAndTheHostsDoors());
+    }
+
+    /** The classes of core and of the hosts' doors ({@code //core:product_jars} and {@code //core:authored_door_jars}:
+     *  the boundary, the tab's adapter and the native entry), the import checked to hold each door. */
+    private static JavaClasses coreAndTheHostsDoors() {
+        java.util.List<java.util.jar.JarFile> jars = new java.util.ArrayList<>();
+        try {
+            for (String property : java.util.List.of("legend.product.jars", "legend.authored.jars")) {
+                for (java.nio.file.Path jar : com.legend.testing.Runfile.listed(property)) {
+                    jars.add(new java.util.jar.JarFile(jar.toFile()));
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        JavaClasses classes = new ClassFileImporter().importJars(jars);
+        for (String door : java.util.List.of("planner.Boundary", "planner.TabExports", "com.legend.nativelib.Compiler")) {
+            org.junit.jupiter.api.Assertions.assertTrue(classes.contain(door), "the import holds " + door);
+        }
+        return classes;
+    }
+
+    /** {@link #theAuthoredDoorIsReachedFromTheBoundaryAlone} fails on a class that plans a person's statement past the
+     *  boundary, by a call and by a reference ({@code planner.PlantedAuthoredCaller}, test classes planted for this
+     *  alone). */
+    @Test
+    void theAuthoredDoorRuleBitesAPlantedCaller() {
+        bites(AUTHORED_DOOR, com.legend.planner.PlantedAuthoredCaller.Calls.class);
+        bites(AUTHORED_DOOR, com.legend.planner.PlantedAuthoredCaller.ByReference.class);
+    }
+
+    /** The MongoDB driver's types whose methods reach the server (a command, a cursor's opening, a session): the
+     *  synchronous driver's and the reactive one's, by name -- the driver is not imported, a call's owner is named.
+     *  {@code MongoClient}'s {@code getDatabase} and {@code close} are the connector's opening and closing, pinned in
+     *  {@link #MONGODB_DRIVER_REGISTER}. */
+    private static final String MONGODB_SENDS = "com\\.mongodb\\.(client|reactivestreams\\.client)\\.(MongoDatabase"
+            + "|MongoCollection|MongoCluster|MongoClient|ClientSession|\\w*Iterable|\\w*Publisher)|com\\.mongodb\\.(DB"
+            + "|DBCollection)";
+
+    /** THE MONGODB CHOKE POINT (the rule of {@link #theMongoDbDriverSendsAtOneChokePoint}). */
+    static final com.tngtech.archunit.lang.ArchRule MONGODB_SENDS_AT_ONE_POINT = noClasses()
+            .should().accessTargetWhere(new com.tngtech.archunit.base.DescribedPredicate<
+                    com.tngtech.archunit.core.domain.JavaAccess<?>>("a MongoDB driver call that reaches the server,"
+                    + " outside MongoDbStatements.send") {
+                @Override
+                public boolean test(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+                    String owner = access.getTargetOwner().getName();
+                    if (!owner.matches(MONGODB_SENDS)) {
+                        return false;
+                    }
+                    if (owner.endsWith(".MongoClient")
+                            && java.util.Set.of("getDatabase", "close").contains(access.getName())) {
+                        return false;
+                    }
+                    return !(access.getOriginOwner().getName().equals("com.legend.exec.MongoDbStatements")
+                            && access.getOrigin().getName().equals("send"));
+                }
+            })
+            .as("the MongoDB driver reaches the server from MongoDbStatements.send alone, which takes the plan's"
+                    + " statement");
+
+    /**
+     * THE MONGODB DRIVER SENDS AT ONE CHOKE POINT (the C final audit's J3, the user's question of 2026-11-12: "how do we
+     * stop this from actually being able to be added without loud alarm bells?"): every call of the MongoDB driver that
+     * reaches the server -- a database's or a collection's command, aggregate, find, insert, update, delete, bulk write,
+     * an iterable's opening, a client's session ({@link #MONGODB_SENDS}) -- is made in {@code MongoDbStatements.send}
+     * and nowhere else, by a call or a reference; and {@code send} takes the plan's statement ({@code PlannedSql}),
+     * never a document exec built. Until then the session's check sent {@code buildInfo}, a command of its own, and
+     * nothing noticed. {@link #theMongoDbDriverIsUsedAsTheRegisterSays} pins every other call into the driver, class by
+     * class; {@link #theMongoDbRuleBitesAPlantedCommand} shows this bites.
+     */
+    @Test
+    void theMongoDbDriverSendsAtOneChokePoint() {
+        MONGODB_SENDS_AT_ONE_POINT.check(CORE_PROD_CLASSES);
+        // the one method takes the plan's statement
+        java.util.List<String> sends = new java.util.ArrayList<>();
+        for (com.tngtech.archunit.core.domain.JavaMethod m : CORE_PROD_CLASSES.get("com.legend.exec.MongoDbStatements")
+                .getMethods()) {
+            if (m.getName().equals("send")) {
+                sends.add(m.getRawParameterTypes().get(0).getName());
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("com.legend.executionplan.PlannedSql"), sends,
+                "one send, taking the plan's statement");
+    }
+
+    /** {@link #theMongoDbDriverSendsAtOneChokePoint} fails on a class of exec's package that sends a command of its own
+     *  ({@code exec.PlantedMongoCommand}: the version check, compiled against the driver in {@code //core:mongodb_planted},
+     *  read from this test's classpath by its class file). */
+    @Test
+    void theMongoDbRuleBitesAPlantedCommand() {
+        java.net.URL planted = ArchitectureTest.class.getClassLoader().getResource(
+                "com/legend/exec/PlantedMongoCommand.class");
+        org.junit.jupiter.api.Assertions.assertNotNull(planted, "the planted class is on the classpath");
+        AssertionError failed = org.junit.jupiter.api.Assertions.assertThrows(AssertionError.class,
+                () -> MONGODB_SENDS_AT_ONE_POINT.check(new ClassFileImporter().importUrl(planted)));
+        org.junit.jupiter.api.Assertions.assertTrue(failed.getMessage().contains("was violated"), failed.getMessage());
+    }
+
+    /** Every product class's calls into the MongoDB driver ({@code com.mongodb..}), pinned: the connector opens and
+     *  closes a client, the statements send (at {@code send} alone) and read their cursor, the decoder reads nothing of
+     *  the driver's. A new call is a new line here, dated -- never an edit in passing. */
+    private static final java.util.Map<String, java.util.Set<String>> MONGODB_DRIVER_REGISTER = java.util.Map.of(
+            // opens a client on the declared server (its settings, its credential) and closes it
+            "com.legend.exec.MongoDbConnector", java.util.Set.of("MongoClientSettings#builder",
+                    "MongoClientSettings$Builder#applyToClusterSettings", "MongoClientSettings$Builder#build",
+                    "MongoClientSettings$Builder#credential", "MongoCredential#createCredential", "ServerAddress#<init>",
+                    "client.MongoClient#close", "client.MongoClient#getDatabase", "client.MongoClients#create",
+                    "connection.ClusterSettings$Builder#hosts", "connection.ClusterSettings$Builder#serverSelectionTimeout"),
+            // sends the plan's statement (send alone: theMongoDbDriverSendsAtOneChokePoint), closes its cursor, reads a
+            // failure's text
+            "com.legend.exec.MongoDbStatements", java.util.Set.of("MongoException#getMessage",
+                    "client.AggregateIterable#iterator", "client.AggregateIterable#let", "client.MongoCollection#aggregate",
+                    "client.MongoCursor#close", "client.MongoDatabase#aggregate", "client.MongoDatabase#getCollection",
+                    "client.MongoDatabase#runCommand"));
+
+    /**
+     * THE MONGODB DRIVER'S CENSUS (the C final audit's J3, 2026-11-12; as {@code JdbcSurfaceCensusTest} is JDBC's):
+     * every call of a product class into {@code com.mongodb..} -- the driver, not BSON's values -- by class, held equal
+     * to {@link #MONGODB_DRIVER_REGISTER}.
+     */
+    @Test
+    void theMongoDbDriverIsUsedAsTheRegisterSays() {
+        java.util.Map<String, java.util.Set<String>> found = new java.util.TreeMap<>();
+        for (com.tngtech.archunit.core.domain.JavaClass c : CORE_PROD_CLASSES) {
+            for (com.tngtech.archunit.core.domain.JavaAccess<?> a : c.getAccessesFromSelf()) {
+                String owner = a.getTargetOwner().getName();
+                if (owner.startsWith("com.mongodb.")) {
+                    found.computeIfAbsent(c.getName().replaceAll("\\$.*", ""), k -> new java.util.TreeSet<>())
+                            .add(owner.substring("com.mongodb.".length()) + "#" + a.getName());
+                }
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(new java.util.TreeMap<>(MONGODB_DRIVER_REGISTER), found,
+                "the MongoDB driver's census");
+    }
+
+    /**
+     * A SESSION'S STATEMENTS TAKE NO TEXT BUT THE PLAN'S (the C checkpoint's MUST-FIX 1, 2026-11-12): every method of
+     * {@code exec.Statements} that sends a statement takes a {@link com.legend.executionplan.PlannedSql}, and none takes
+     * a {@code String} -- but {@code readsFile}'s second argument, the runner's verified copy's path, which the
+     * statement's one {@code ?} binds (a value, never text sent). An overload taking a {@code String} would let a runner
+     * send its own text past {@link #onlyThePlansReadersMintPlannedSql}.
+     */
+    @Test
+    void aSessionsStatementsTakeNoText() {
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), textParameters(com.legend.exec.Statements.class),
+                "a session's statements take a PlannedSql, never text");
+    }
+
+    /** {@link #aSessionsStatementsTakeNoText} finds a seam whose method takes a {@code String}, and one whose method
+     *  takes another text ({@code exec.PlantedTextStatements}, a test interface planted for this alone; the third
+     *  re-audit, 2026-11-12: until then the check had none, and read {@code String} alone). The implementations' own
+     *  sends are {@link #jdbcSendsAtOneChokePoint}'s and {@link #theMongoDbDriverSendsAtOneChokePoint}'s. */
+    @Test
+    void theNoTextCheckFindsAPlantedTextParameter() {
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("execute#0", "executeText#0"),
+                textParameters(com.legend.exec.PlantedTextStatements.class));
+    }
+
+    /** Each method of {@code seam} and the index of each parameter that is text (a {@code CharSequence}), sorted --
+     *  but {@code readsFile}'s second, the runner's verified copy's path, which the statement's one {@code ?} binds (a
+     *  value, never text sent). */
+    private static java.util.List<String> textParameters(Class<?> seam) {
+        java.util.List<String> textual = new java.util.ArrayList<>();
+        for (java.lang.reflect.Method m : seam.getMethods()) {
+            Class<?>[] ps = m.getParameterTypes();
+            for (int i = 0; i < ps.length; i++) {
+                if (CharSequence.class.isAssignableFrom(ps[i]) && !(m.getName().equals("readsFile") && i == 1)) {
+                    textual.add(m.getName() + "#" + i);
+                }
+            }
+        }
+        java.util.Collections.sort(textual);
+        return textual;
+    }
+
+    /** Grammar cursors and section parsers are parse-time machinery. Since C5-J item 1 (2026-11-15) their users outside
+     *  the parser are the parse doors ({@code com.legend.door}, which asks the run's wall) and the IDE (its document door
+     *  and its indexer's token readers): the root's driver, the platform's bootstrap parse and the server shell, each a
+     *  sanctioned user until then, reach the parser through a door ({@link #everyParseIsReachedThroughADoorThatAsks}). */
     @Test
     void parseMachineryIsUsedOnlyWhereSanctioned() {
         noClasses()
             // com.legend.ide.. left the list 2026-11-06 with the package (step 6b)
             .that().resideOutsideOfPackages(
                     "com.legend.parser..",
-                    "com.legend.builtin", "com.legend",
-                    // the server shell receives RAW PURE TEXT over HTTP —
-                    // a parse ENTRY like the driver (LSP diagnostics,
-                    // diagram extraction, runtime->connection resolution)
-                    "com.legend.server..")
+                    // the parse doors (C5-J item 1, 2026-11-15): until then the root's driver, the platform's
+                    // bootstrap parse (builtin) and the server shell, which receives raw Pure text over HTTP, were
+                    // sanctioned here; each parses through a door now
+                    "com.legend.door")
             // 2026-11-09 (docs/rust-port/PHASE2.md section 6, ruling 2, this rule widened to PmcdParser): three classes
             // outside the listed packages are parse entries by role, the only dependents the widened rule found (11
-            // dependencies): door.ModelFromText calls the model door to make the compiler's ParsedModel, and the
+            // dependencies): door.ModelFromText calls the model door to make the compiler's ParsedModel (in main's
+            // sanctioned door package since the merge of main at 4dfbb5b76, 2026-11-23; its name kept here), and the
             // generated reader (ffi.FrontReader, FrontRecords) builds the door's result records. Named as classes so
             // that a new class in either package still trips the rule
             .and().haveNameNotMatching("com\\.legend\\.(door\\.ModelFromText|ffi\\.Front(Reader|Records))(\\$.*)?")
@@ -2022,8 +3372,7 @@ final class ArchitectureTest {
             .should().dependOnClassesThat().haveNameMatching(
                     "com\\.legend\\.parser\\.(SpecParser|PmcdParser)(\\$.*)?")
             .as("Invariant 6i: grammar parsers/cursors live and die at parse"
-              + " time (builtin's bootstrap parse + the driver are the two"
-              + " sanctioned exceptions)")
+              + " time (the parse doors and the IDE are the sanctioned users)")
             .check(CORE_PROD_CLASSES);
     }
 
@@ -2180,6 +3529,11 @@ final class ArchitectureTest {
             java.util.Map.entry("com.legend.base.RunScope.DEPTH", StaticKind.RUN_GUARD),
             java.util.Map.entry("com.legend.base.RunScope.PLANNING", StaticKind.RUN_GUARD),
             java.util.Map.entry("com.legend.base.RunScope.JUDGING", StaticKind.RUN_GUARD),
+            // 2026-11-12 (C1's second half, the C checkpoint's code audit SHOULD-FIX 4): the running execution's id, set
+            // as a run enters and cleared as it closes -- the run scope's own state, beside its depth. Kept the same day
+            // (the exec-id item, C4): it now holds the id the run's DOOR minted and passed in (RunScope.enter(id)), read
+            // three calls deep by the statements' stamps and the trace; it mints none (execMakesNoValueOfItsOwn)
+            java.util.Map.entry("com.legend.base.RunScope.EXECUTION", StaticKind.RUN_GUARD),
             // the databases the process keeps: the server's project databases, the plans' own and named ones
             java.util.Map.entry("com.legend.exec.PlanSessions.SHARED", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.PlanSessions.NAMED", StaticKind.RESOURCE),
@@ -2191,6 +3545,9 @@ final class ArchitectureTest {
             java.util.Map.entry("com.legend.exec.H2Connector.PRIVATE_IDS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
+            // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM
+            // A5; registered at main's merge (#92) into it, 2026-11-09): an answer kept is the answer computed again
+            java.util.Map.entry("com.legend.Compiler.LIBRARIES", StaticKind.CACHE),
             java.util.Map.entry("com.legend.compiler.BareNames.REFERENTS", StaticKind.CACHE),
             java.util.Map.entry("com.legend.compiler.NameResolver.BUILT", StaticKind.CACHE),
             java.util.Map.entry("com.legend.diagnostics.Census.COUNTS", StaticKind.MEASUREMENT),
@@ -2404,21 +3761,7 @@ final class ArchitectureTest {
      */
     @Test
     void normalizerNeverWritesIntoTheModelIndex() {
-        noClasses()
-            .that().resideInAPackage("com.legend.normalizer..")
-            .should().callCodeUnitWhere(
-                    com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasOwner
-                                    .Predicates.With.<com.tngtech.archunit.core
-                                            .domain.JavaClass>owner(
-                                    com.tngtech.archunit.core.domain.JavaClass
-                                            .Predicates.simpleName("ModelBuilder")))
-                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasName
-                                    .Predicates.nameMatching(
-                                            "add|retainLegacySurface|registerMappedClass"))))
-            .as("T4.1 invariant 5: the normalizer performs no write into the model index")
-            .check(CORE_PROD_CLASSES);
+        NORMALIZER_WRITES_NO_INDEX.check(CORE_PROD_CLASSES);
         com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields()
             .that().areDeclaredIn(com.legend.compiler.ModelBuilder.class)
             .should().bePublic()
@@ -2426,30 +3769,34 @@ final class ArchitectureTest {
             .check(CORE_PROD_CLASSES);
     }
 
+    /** T4.1 invariant 5 (the rule of {@link #normalizerNeverWritesIntoTheModelIndex}'s first half): a call or a
+     *  reference ({@link #reachesCodeUnitWhere}). */
+    static final com.tngtech.archunit.lang.ArchRule NORMALIZER_WRITES_NO_INDEX = noClasses()
+            .that().resideInAPackage("com.legend.normalizer..")
+            .should().accessTargetWhere(reachesCodeUnitWhere("ModelBuilder's add, retainLegacySurface or"
+                    + " registerMappedClass", a -> a.getTargetOwner().getSimpleName().equals("ModelBuilder")
+                            && a.getName().matches("add|retainLegacySurface|registerMappedClass")))
+            .as("T4.1 invariant 5: the normalizer performs no write into the model index");
+
     @Test
     void typedNodesAreMintedOnlyByCompilerLayers() {
-        noClasses()
+        TYPED_NODES_MINTED_BY_THE_COMPILER.check(CORE_PROD_CLASSES);
+    }
+
+    /** Invariant 7 (the rule of {@link #typedNodesAreMintedOnlyByCompilerLayers}): a typed node's constructor by a
+     *  call or a reference ({@link #reachesCodeUnitWhere}; B of the A/B/C PR missed this callCodeUnitWhere rule). */
+    static final com.tngtech.archunit.lang.ArchRule TYPED_NODES_MINTED_BY_THE_COMPILER = noClasses()
             .that().resideOutsideOfPackages(
                     "com.legend.compiler..",
                     "com.legend.resolver..",
                     "com.legend.normalizer..",
                     "com.legend.lowering..")
-            .should().callCodeUnitWhere(
-                    com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasName
-                                    .Predicates.name("<init>"))
-                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasOwner
-                                    .Predicates.With.<com.tngtech.archunit.core
-                                            .domain.JavaClass>owner(
-                                    com.tngtech.archunit.core.domain.JavaClass
-                                            .Predicates.resideInAPackage(
-                                                    "com.legend.compiler.spec.typed")))))
+            .should().accessTargetWhere(reachesCodeUnitWhere("a typed node's constructor",
+                    a -> a.getName().equals("<init>")
+                            && a.getTargetOwner().getPackageName().equals("com.legend.compiler.spec.typed")))
             .as("Invariant 7: typed-HIR nodes are minted only by the compiler"
                     + " layers (compiler/resolver/normalizer/lowering) — the"
-                    + " pinned exceptions only shrink; see the rule javadoc")
-            .check(CORE_PROD_CLASSES);
-    }
+                    + " pinned exceptions only shrink; see the rule javadoc");
 
     /**
      * <strong>THE PROGRAM IS PARSED ONCE.</strong> Protocol nodes
@@ -2526,12 +3873,480 @@ final class ArchitectureTest {
                     // 17 -> 16 (2026-11-17, the typer slice's stage 1c, typing each subtree once: a TDS row cell's
                     // property read is built once and typed once, REPEAT-16, where it was built twice)
                     java.util.Map.entry("com.legend.compiler.spec.Typer", 16),
+                    // 2026-11-01 (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md M3): the #TS model's facts -- a word's
+                    // overloads and parameters (TsToPure.Overload, Parameter), records of the model's signatures that
+                    // TsToPure reads, no program: the protocol package holds the #TS translator they are the input of
+                    java.util.Map.entry("com.legend.compiler.spec.TsIslands", 2),
                     java.util.Map.entry("com.legend.lineage.ScanRelations", 2),
                     java.util.Map.entry("com.legend.model.MappingFromProtocol", 4),
                     java.util.Map.entry("com.legend.test.PureTestRunner", 2),
                     java.util.Map.entry("com.legend.test.ServiceTestRunner", 2),
                     java.util.Map.entry("com.legend.validation.ValidateDesugar", 22)
             ));
+
+    /**
+     * <strong>P2, one constructor (docs/DATA_IN_THE_PLAN_2026_11_09.md 6; turned on 2026-11-09 after the M1 tenets
+     * audit's finding 3).</strong> A plan's {@code ExecutionPlan.Load} is made by {@code planner.LoadPlanner} alone, with
+     * its one identity scheme; the plan's JSON reader rebuilds what a writer wrote. (Until L4a, 2026-11-09,
+     * {@code planner.SystemRoutes}' system store load was a dated exception, named by a constant; it is the load
+     * planner's now, named by its content.) Its steps are guarded by {@link #onlyThePlannersMakersMakeALoadStep}, exec
+     * by {@link #execMakesNoLoad}. {@code LoadPlanner.load} is public: the test planner's load makers
+     * ({@code testplan.EffectPlanner}, {@code testplan.TestKinds}) call it across the package line; what this guards is
+     * that every load takes the one constructor call and the one identity scheme.
+     */
+    @Test
+    void onlyTheLoadPlannerMakesALoad() {
+        ONLY_THE_LOAD_PLANNER_MAKES_A_LOAD.check(CORE_PROD_CLASSES);
+    }
+
+    /** The classes that make a plan's {@code Load}: the load planner, and the JSON reader that rebuilds one. Each makes
+     *  one ({@link #everyLoadMakerOnTheListMakesOne}). */
+    private static final java.util.List<String> LOAD_MAKERS = java.util.List.of("com.legend.planner.LoadPlanner",
+            "com.legend.executionplan.PlanJson");
+
+    /** The classes that make a load's {@code LoadStep}: every table's rows a blob of statements ({@code setup.LoadSteps},
+     *  A2, 2026-11-10), a test body's effects ({@code testplan.EffectPlanner}), and the JSON reader that rebuilds one.
+     *  Shrunk 2026-11-12 (the final audit) from nine names, six of which made none; each makes one
+     *  ({@link #everyLoadMakerOnTheListMakesOne}). */
+    private static final java.util.List<String> LOAD_STEP_MAKERS = java.util.List.of("com.legend.setup.LoadSteps",
+            "com.legend.testplan.EffectPlanner", "com.legend.executionplan.PlanJson");
+
+    /** P2, a load (the rule of {@link #onlyTheLoadPlannerMakesALoad}). */
+    static final com.tngtech.archunit.lang.ArchRule ONLY_THE_LOAD_PLANNER_MAKES_A_LOAD = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .and().haveNameNotMatching(makers(LOAD_MAKERS))
+            .should().accessTargetWhere(constructs("com\\.legend\\.executionplan\\.ExecutionPlan\\$Load"))
+            .as("P2: a plan's load is made by the load planner alone (one identity scheme); the JSON reader rebuilds");
+
+    /** A pattern matching each of {@code classes} and the classes nested in it. */
+    private static String makers(java.util.List<String> classes) {
+        return "(" + String.join("|", classes.stream().map(java.util.regex.Pattern::quote).toList()) + ")(\\$.*)?";
+    }
+
+    /**
+     * An access that CONSTRUCTS a class {@code owner} matches: a constructor's call, or its reference ({@code X::new}),
+     * which {@code callConstructorWhere} and {@code callConstructor} do not see -- ArchUnit reads a constructor's
+     * reference as an access of its own ({@code JavaConstructorReference}), so a maker writing
+     * {@code SqlExpr.DateLit::new} passed every constructor rule (2026-11-13, the orchestrator's completion B, found on
+     * item 2's fix). Every rule that keeps a constructor to its makers reads its accesses through this, and
+     * {@link #theConstructorRulesBiteAReference} plants a reference for each.
+     */
+    static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaAccess<?>> constructs(
+            String owner) {
+        return com.tngtech.archunit.base.DescribedPredicate.describe("construct " + owner + " (by a call or a ::new"
+                + " reference)", a -> (a instanceof com.tngtech.archunit.core.domain.JavaConstructorCall
+                        || a instanceof com.tngtech.archunit.core.domain.JavaConstructorReference)
+                        && a.getTargetOwner().getName().matches(owner));
+    }
+
+    /**
+     * An access that INVOKES a method {@code which} accepts: its call, or its reference ({@code Type::method}), which
+     * {@code callMethod}, {@code callMethodWhere} and {@code callCodeUnitWhere} do not see -- ArchUnit reads a method's
+     * reference as an access of its own ({@code JavaMethodReference}), so {@code UUID::randomUUID} as a Supplier passed
+     * every method rule (C4's finding, 2026-11-13; the next PR's item 1, "separation made foolproof"). Every method
+     * rule reads its accesses through this, and {@link #theMethodRulesBiteAReference} plants a reference per clause.
+     */
+    static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaAccess<?>> invokesWhere(
+            String description,
+            java.util.function.Predicate<com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?>> which) {
+        return com.tngtech.archunit.base.DescribedPredicate.describe("invoke " + description
+                + " (by a call or a ::reference)", a -> (a instanceof com.tngtech.archunit.core.domain.JavaMethodCall
+                        || a instanceof com.tngtech.archunit.core.domain.JavaMethodReference)
+                        && which.test((com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?>) a));
+    }
+
+    /** {@link #invokesWhere} of one method: {@code owner}'s {@code name} taking exactly {@code parameters}, as
+     *  {@code callMethod(owner, name, parameters)} named it. */
+    static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaAccess<?>> invokes(
+            Class<?> owner, String name, Class<?>... parameters) {
+        java.util.List<String> params = java.util.Arrays.stream(parameters).map(Class::getName).toList();
+        return invokesWhere(owner.getName() + "." + name + params, a -> a.getTargetOwner().isEquivalentTo(owner)
+                && a.getName().equals(name) && a.getTarget().getRawParameterTypes().stream()
+                        .map(com.tngtech.archunit.core.domain.JavaClass::getName).toList().equals(params));
+    }
+
+    /** A code unit's call or reference -- a method's or a constructor's -- that {@code which} accepts: the
+     *  {@code callCodeUnitWhere} rules', each seeing a reference as a call (the next PR's item 1, 2026-11-13). */
+    static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaAccess<?>> reachesCodeUnitWhere(
+            String description,
+            java.util.function.Predicate<com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?>> which) {
+        return com.tngtech.archunit.base.DescribedPredicate.describe(description + " (by a call or a ::reference)",
+                a -> a instanceof com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> u && which.test(u));
+    }
+
+    /** Whether {@code c} constructs a class {@code owner} matches, by a call or a reference ({@link #constructs}). */
+    private static boolean constructsAny(com.tngtech.archunit.core.domain.JavaClass c, String owner) {
+        com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaAccess<?>> made =
+                constructs(owner);
+        return c.getAccessesFromSelf().stream().anyMatch(made::test);
+    }
+
+    /** No name on the makers' lists is dead (the final audit, 2026-11-12: the step makers' list named six classes that
+     *  made no step, any of which a new maker could have hidden in): each listed class, or one nested in it, calls a
+     *  constructor of what its list makes. */
+    @Test
+    void everyLoadMakerOnTheListMakesOne() {
+        java.util.Map<java.util.List<String>, String> lists = java.util.Map.of(
+                LOAD_MAKERS, "com\\.legend\\.executionplan\\.ExecutionPlan\\$Load",
+                LOAD_STEP_MAKERS, "com\\.legend\\.executionplan\\.ExecutionPlan\\$LoadStep\\$.*");
+        lists.forEach((names, made) -> {
+            for (String name : names) {
+                boolean makes = false;
+                for (com.tngtech.archunit.core.domain.JavaClass c : CORE_PROD_CLASSES) {
+                    if (c.getName().equals(name) || c.getName().startsWith(name + "$")) {
+                        makes |= constructsAny(c, made);
+                    }
+                }
+                org.junit.jupiter.api.Assertions.assertTrue(makes, name + " is on the makers' list of " + made
+                        + " and makes none");
+            }
+        });
+    }
+
+    /**
+     * <strong>A TYPED TEMPORAL LITERAL IS MADE FROM CHECKED TEXT (the final audit, 2026-11-12: the class of the
+     * test-data routes' literal, closed).</strong> A {@code DateLit}, {@code TimestampLit} or {@code TimeLit} is written
+     * into its statement as its text is ({@code DATE '<text>'}), so it is constructed only where that text is the lexer's,
+     * a constant's, a shape checked first, or a plan's own -- the classes of {@link #TEMPORAL_LITERAL_MAKERS}, each with
+     * its reason; a text a person typed reaches a statement as an escaped string cast to its type, or is refused by name.
+     * {@link #theTemporalLiteralRuleBitesAPlantedMaker} shows it bites; {@link #everyListedMakerMakesOne} that no name on
+     * the list is dead.
+     */
+    @Test
+    void onlyCheckedSitesMakeATemporalLiteral() {
+        ONLY_CHECKED_SITES_MAKE_A_TEMPORAL_LITERAL.check(CORE_PROD_CLASSES);
+    }
+
+    /** The classes that construct a typed temporal literal, each from text it may write as it is. */
+    private static final java.util.List<String> TEMPORAL_LITERAL_MAKERS = java.util.List.of(
+            // a Pure date the lexer parsed, in its own spelling (PureDate)
+            "com.legend.lowering.MatchFold",
+            // the epoch's and the week's constants, a lexer-parsed year or year-month, and a TDS cell's text checked
+            // against its ISO shape first (isoCell)
+            "com.legend.lowering.Scalars",
+            // a model CSV cell matched against its ISO shape first
+            "com.legend.setup.RowLoad",
+            // the engine-text seed: quoted by EngineStyleH2.seedCell -- a date's and a timestamp's cell (a
+            // TIMESTAMP_NS's too) a string literal, its quotes doubled; a TIME cell refused by name -- the one dialect
+            // every caller of Ddl.setUpDataSqlsText passes (EngineText.engineText()). 2026-11-13, the orchestrator's
+            // item 3: "checked first" was wrong (its TIME and TIMESTAMP_NS literals come from unchecked text), and the
+            // finding-B refusal it named guarded nothing
+            "com.legend.setup.Ddl",
+            // a milestoning date: a date literal the lexer parsed (TestDataGenerationNatives.dateField)
+            "com.legend.testdatagen.TestDataGenerator",
+            // a row identifier's value checked against its column type's ISO shape first (iso: digits, separators and
+            // an offset, never a quote), so a TIMESTAMP_NS key keeps its nanoseconds (2026-11-13, the orchestrator's
+            // item 2: it was cast to TIMESTAMP, truncated to the microsecond)
+            "com.legend.testdatagen.TestDataPlanner",
+            // a plan's own literal, read back from the plan's JSON
+            "com.legend.executionplan.MirJson");
+            // (main's com.legend.sql.dialect.MongoDb, a literal's own text re-spelled to the millisecond, is not here: the
+            // Rust port's MongoDB renderer is the Rust library's, its Java class a shim that makes none -- the MongoDB
+            // switch, 2026-11-04; the merge of main at 4dfbb5b76, 2026-11-23)
+
+    /** The temporal literals' records. */
+    private static final String TEMPORAL_LITERAL = "com\\.legend\\.sql\\.SqlExpr\\$(DateLit|TimestampLit|TimeLit)";
+
+    /** The rule of {@link #onlyCheckedSitesMakeATemporalLiteral}. */
+    static final com.tngtech.archunit.lang.ArchRule ONLY_CHECKED_SITES_MAKE_A_TEMPORAL_LITERAL = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .and().haveNameNotMatching(makers(TEMPORAL_LITERAL_MAKERS))
+            // the records' own constructors, delegating one to another
+            .and().haveNameNotMatching(TEMPORAL_LITERAL)
+            .should().accessTargetWhere(constructs(TEMPORAL_LITERAL))
+            .as("a typed temporal literal is made from checked text: the lexer's, a constant's, a checked shape's or a"
+                    + " plan's own (the final audit, 2026-11-12)");
+
+    /** {@link #onlyCheckedSitesMakeATemporalLiteral} fails on a class that makes a date literal of a text it was handed
+     *  ({@code lowering.PlantedTemporalLiteral}, a test class planted for this alone; the final audit, 2026-11-12). */
+    @Test
+    void theTemporalLiteralRuleBitesAPlantedMaker() {
+        bites(ONLY_CHECKED_SITES_MAKE_A_TEMPORAL_LITERAL, com.legend.lowering.PlantedTemporalLiteral.class);
+    }
+
+    /** No name on the temporal literals' makers' list is dead: each listed class, or one nested in it, makes one. */
+    @Test
+    void everyListedMakerMakesOne() {
+        for (String name : TEMPORAL_LITERAL_MAKERS) {
+            assertMakes(name, TEMPORAL_LITERAL, "the temporal literals' makers");
+        }
+    }
+
+    /** {@code name}, or a class nested in it, calls a constructor of a class {@code made} matches. */
+    private static void assertMakes(String name, String made, String list) {
+        boolean makes = false;
+        for (com.tngtech.archunit.core.domain.JavaClass c : CORE_PROD_CLASSES) {
+            if (c.getName().equals(name) || c.getName().startsWith(name + "$")) {
+                makes |= constructsAny(c, made);
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(makes, name + " is on " + list + " list and makes none");
+    }
+
+    /** {@link #onlyTheLoadPlannerMakesALoad} and {@link #onlyThePlannersMakersMakeALoadStep} fail on a planner class
+     *  that makes a load and one of its steps ({@code planner.PlantedLoadMaker}, a test class planted for this alone; the
+     *  final audit, 2026-11-12: until then neither rule had one). */
+    @Test
+    void theLoadMakersRulesBiteAPlantedMaker() {
+        bites(ONLY_THE_LOAD_PLANNER_MAKES_A_LOAD, com.legend.planner.PlantedLoadMaker.class);
+        bites(ONLY_THE_PLANNERS_MAKERS_MAKE_A_LOAD_STEP, com.legend.planner.PlantedLoadMaker.class);
+    }
+
+    /** Every rule that keeps a constructor to its makers fails on a class that names the constructor BY REFERENCE
+     *  ({@code X::new}) and never calls it (2026-11-13, the orchestrator's completion B: {@code callConstructorWhere}
+     *  saw calls alone; the planted classes {@code planner.PlantedConstructorReference}, {@code exec.PlantedLoad
+     *  .ByReference} and {@code exec.PlantedRandomUuid.BuiltByReference}, test classes planted for this alone). */
+    @Test
+    void theConstructorRulesBiteAReference() {
+        java.util.Map<com.tngtech.archunit.lang.ArchRule, Class<?>> planted = new java.util.LinkedHashMap<>();
+        planted.put(ONLY_CHECKED_SITES_MAKE_A_TEMPORAL_LITERAL,
+                com.legend.planner.PlantedConstructorReference.TemporalLiteral.class);
+        planted.put(ONLY_THE_LOAD_PLANNER_MAKES_A_LOAD, com.legend.planner.PlantedConstructorReference.Load.class);
+        planted.put(ONLY_THE_PLANNERS_MAKERS_MAKE_A_LOAD_STEP,
+                com.legend.planner.PlantedConstructorReference.LoadStep.class);
+        planted.put(EXEC_MAKES_NO_LOAD, com.legend.exec.PlantedLoad.ByReference.class);
+        planted.put(RAW_SQL_AT_THE_SEAM, com.legend.planner.PlantedConstructorReference.RawSql.class);
+        planted.put(CALLS_BUILT_BY_THE_BUILDER, com.legend.planner.PlantedConstructorReference.Call.class);
+        planted.put(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedRandomUuid.BuiltByReference.class);
+        // every rule tried, each that does not bite named
+        java.util.List<String> blind = new java.util.ArrayList<>();
+        planted.forEach((rule, violator) -> {
+            try {
+                bites(rule, violator);
+            } catch (AssertionError e) {
+                blind.add(violator.getName());
+            }
+        });
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), blind,
+                "a constructor rule blind to a ::new reference");
+    }
+
+    /** Every method rule fails on a class that names its method BY REFERENCE ({@code Type::method}) and never calls it,
+     *  one planted class per clause (the next PR's item 1, "separation made foolproof", 2026-11-13; C4's finding: the
+     *  rules read calls alone; {@code planner}, {@code exec}, {@code normalizer}{@code .PlantedMethodReference} and
+     *  {@code server.PlantedServerMint.ByReference}, test classes planted for this alone). Every rule is tried and each
+     *  that does not bite is named. */
+    @Test
+    void theMethodRulesBiteAReference() {
+        java.util.List<java.util.Map.Entry<com.tngtech.archunit.lang.ArchRule, Class<?>>> planted = java.util.List.of(
+                java.util.Map.entry(PROGRAM_ROAD_TEST_ENTRY, com.legend.planner.PlantedMethodReference.TestEntry.class),
+                java.util.Map.entry(PRODUCT_BORROWS_NO_CONNECTION, com.legend.exec.PlantedMethodReference.Borrows.class),
+                java.util.Map.entry(runnerTypesNothing(java.util.regex.Pattern.quote(
+                        com.legend.exec.PlantedMethodReference.RunnerTyping.class.getName())),
+                        com.legend.exec.PlantedMethodReference.RunnerTyping.class),
+                java.util.Map.entry(REFLECTION_BANNED, com.legend.planner.PlantedMethodReference.Reflects.class),
+                java.util.Map.entry(TEXT_WRITTEN_PORTABLY, com.legend.planner.PlantedMethodReference.Blank.class),
+                java.util.Map.entry(RUNNER_IS_THE_ONE_CALLER, com.legend.exec.PlantedMethodReference.Sends.class),
+                java.util.Map.entry(RUNNER_IS_THE_ONE_CALLER, com.legend.exec.PlantedMethodReference.Takes.class),
+                java.util.Map.entry(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedMethodReference.RandomUuid.class),
+                java.util.Map.entry(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedMethodReference.ParsedUuid.class),
+                java.util.Map.entry(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedMethodReference.NamedUuid.class),
+                java.util.Map.entry(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedMethodReference.MathRandom.class),
+                java.util.Map.entry(EXEC_MAKES_NO_VALUE, com.legend.exec.PlantedMethodReference.StrictMathRandom.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE,
+                        com.legend.planner.PlantedMethodReference.PlanningRandomUuid.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE,
+                        com.legend.planner.PlantedMethodReference.PlanningMathRandom.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE,
+                        com.legend.planner.PlantedMethodReference.PlanningStrictMathRandom.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE,
+                        com.legend.planner.PlantedMethodReference.PlanningNanoTime.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE,
+                        com.legend.planner.PlantedMethodReference.PlanningCurrentTimeMillis.class),
+                java.util.Map.entry(PLANNING_MAKES_NO_VALUE, com.legend.planner.PlantedMethodReference.PlanningNow.class),
+                java.util.Map.entry(SERVER_MINTS_AT_ITS_HOST_DOORS, com.legend.server.PlantedServerMint.ByReference.class),
+                java.util.Map.entry(NORMALIZER_WRITES_NO_INDEX, com.legend.normalizer.PlantedMethodReference.class),
+                java.util.Map.entry(TYPED_NODES_MINTED_BY_THE_COMPILER,
+                        com.legend.planner.PlantedMethodReference.TypedNode.class),
+                java.util.Map.entry(CALLS_BUILT_BY_THE_BUILDER,
+                        com.legend.planner.PlantedMethodReference.CallFactory.class));
+        java.util.List<String> blind = new java.util.ArrayList<>();
+        for (var p : planted) {
+            try {
+                bites(p.getKey(), p.getValue());
+            } catch (AssertionError e) {
+                blind.add(p.getValue().getName());
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), blind,
+                "a method rule blind to a ::method reference");
+    }
+
+    /**
+     * <strong>P2, a load's steps (the tenets re-audit's A-5, 2026-11-09: until then named in a javadoc, guarded only
+     * inside exec).</strong> A plan's {@code LoadStep} -- a statement, rows, a file and its delivery -- is made by the
+     * planner's makers alone: {@code setup.LoadSteps} (2026-11-10, A2: every table's rows a content blob of statements,
+     * made in one place) and {@code testplan.EffectPlanner}; the plan's JSON reader rebuilds what a writer wrote. Shrunk
+     * 2026-11-12 (the final audit): the allowlist still named {@code setup.CsvSeed}, {@code Ddl}, {@code RowLoad},
+     * {@code planner.PlanMaker}, {@code SystemCatalog} and {@code DataSources}, none of which makes a step since A2 --
+     * entries that would have let a new maker in unseen. {@link #theLoadMakersRulesBiteAPlantedMaker} shows it bites.
+     */
+    @Test
+    void onlyThePlannersMakersMakeALoadStep() {
+        ONLY_THE_PLANNERS_MAKERS_MAKE_A_LOAD_STEP.check(CORE_PROD_CLASSES);
+    }
+
+    /** P2, a load's steps (the rule of {@link #onlyThePlannersMakersMakeALoadStep}). */
+    static final com.tngtech.archunit.lang.ArchRule ONLY_THE_PLANNERS_MAKERS_MAKE_A_LOAD_STEP = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .and().haveNameNotMatching(makers(LOAD_STEP_MAKERS))
+            .should().accessTargetWhere(constructs("com\\.legend\\.executionplan\\.ExecutionPlan\\$LoadStep\\$.*"))
+            .as("P2: a load's steps are made by the planner's makers (LoadSteps, EffectPlanner); the JSON reader rebuilds");
+
+    /** Exec makes no load and no load step: it runs the plan's (the wall's data half; P2, 2026-11-09). */
+    @Test
+    void execMakesNoLoad() {
+        EXEC_MAKES_NO_LOAD.check(CORE_PROD_CLASSES);
+    }
+
+    /** P2 (the rule of {@link #execMakesNoLoad}). */
+    static final com.tngtech.archunit.lang.ArchRule EXEC_MAKES_NO_LOAD = noClasses()
+            .that().resideInAnyPackage("com.legend.exec..", "com.legend.testexec..")
+            .should().accessTargetWhere(constructs("com\\.legend\\.executionplan\\.ExecutionPlan\\$(Load|LoadStep\\$.*)"))
+            .as("P2: exec runs a plan's loads and makes none");
+
+    /** {@link #execMakesNoLoad} fails on a class of exec's package that makes a load's step ({@code exec.PlantedLoad},
+     *  a test class planted for this alone; C's self-audit, check 6, 2026-11-12: until then the rule had none). */
+    @Test
+    void theLoadRuleBitesAPlantedLoad() {
+        bites(EXEC_MAKES_NO_LOAD, com.legend.exec.PlantedLoad.class);
+    }
+
+    /** The run side (core-layers' run-side libraries: exec, the test's run, the result library, and the base and
+     *  switchboards they stand on), each package with its subpackages. */
+    private static final String[] RUN_SIDE = {"com.legend.exec..", "com.legend.testexec..", "com.legend.result..",
+            "com.legend.base..", "com.legend.values..", "com.legend.cache..", "com.legend.diagnostics..",
+            "com.legend.error.."};
+
+    /** The plan's records that carry statement text: a statement, a target (its session statements), its settings and
+     *  error read-back, a keyed node and its regions, an effect's script, a load and its steps, a test plan's
+     *  savepoint. */
+    private static final String TEXT_CARRYING_RECORD = "com\\.legend\\.(executionplan\\.ExecutionPlan\\$(Sql|Target"
+            + "|DatabaseSettings|Setting|RaiseReadBack|Keyed|Region|Effect\\$Script|Load|LoadStep(\\$.*)?)"
+            + "|testexecutionplan\\.TestPlan\\$Verdicts\\$Savepoint)";
+
+    /** The plan's text readers: a plan, or one of its records, made from JSON text. */
+    private static final String PLAN_TEXT_READER = "com\\.legend\\.(executionplan\\.PlanJson"
+            + "|testexecutionplan\\.TestPlanJson)";
+
+    /** What a plan reader makes that carries statement text: a plan, a test plan, or one of their text records. */
+    private static final String READ_PLAN_TEXT = "com\\.legend\\.(executionplan\\.ExecutionPlan"
+            + "|testexecutionplan\\.TestPlan)|" + TEXT_CARRYING_RECORD;
+
+    /** A plan, a test plan, or one of a plan's nodes: what a static that makes one returns. */
+    private static final String PLAN_OR_NODE = "com\\.legend\\.(executionplan\\.ExecutionPlan(\\$(Node|Sequence|TdsResult"
+            + "|Keyed|Update|Check|Effect|Load|Constant))?|testexecutionplan\\.TestPlan)";
+
+    /** The statics that make a plan or a node that the run side may call, each with why (the third re-audit's
+     *  SHOULD-FIX 3, 2026-11-12). */
+    private static final java.util.Map<String, String> PLAN_MAKERS_THE_RUN_SIDE_CALLS = java.util.Map.of(
+            "com.legend.executionplan.ExecutionPlan#reading",
+            "wraps a node the plan holds -- an appeal's side, read again after the body's run (Appeals.reader) -- as a"
+                    + " plan of its own to stream it: no statement made, the node the plan's");
+
+    /** Whether {@code c} is a class of the run side ({@link #RUN_SIDE}): its statics hand back the nodes they were
+     *  handed (a side's statement, a run's plan), never make one. */
+    private static boolean onTheRunSide(com.tngtech.archunit.core.domain.JavaClass c) {
+        for (String p : RUN_SIDE) {
+            String pkg = p.substring(0, p.length() - 2);
+            if (c.getPackageName().equals(pkg) || c.getPackageName().startsWith(pkg + ".")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code m} is its record's accessor of its own component: no parameter, and a field of its name and type. */
+    private static boolean isComponentAccessor(com.tngtech.archunit.core.domain.JavaCodeUnit m) {
+        return m instanceof com.tngtech.archunit.core.domain.JavaMethod && m.getParameters().isEmpty()
+                && m.getOwner().tryGetField(m.getName()).map(f -> f.getRawType().equals(m.getRawReturnType()))
+                        .orElse(false);
+    }
+
+    /** THE RUN SIDE WRITES NO PLAN TEXT (the rule of {@link #theRunSideMakesNoPlanRecordThatCarriesText}). */
+    static final com.tngtech.archunit.lang.ArchRule RUN_SIDE_MAKES_NO_PLAN_TEXT = noClasses()
+            .that().resideInAnyPackage(RUN_SIDE)
+            .should().accessTargetWhere(new com.tngtech.archunit.base.DescribedPredicate<
+                    com.tngtech.archunit.core.domain.JavaAccess<?>>("a constructor or a method of a plan record that"
+                    + " carries statement text making another, or a plan read from its JSON") {
+                @Override
+                public boolean test(com.tngtech.archunit.core.domain.JavaAccess<?> access) {
+                    if (!(access.getTarget() instanceof com.tngtech.archunit.core.domain.AccessTarget
+                                    .CodeUnitAccessTarget unit)) {
+                        return false;
+                    }
+                    String owner = access.getTargetOwner().getName();
+                    // a plan, a test plan or a node made by a static (the third re-audit's SHOULD-FIX 3, 2026-11-12: a
+                    // plan the run side made would carry statements it chose) -- a static of the plan's side, but those
+                    // the run side may call, named with why; one that cannot be resolved is refused, never passed
+                    if (unit.getRawReturnType().getName().matches(PLAN_OR_NODE)
+                            && !onTheRunSide(access.getTargetOwner())
+                            && unit.resolveMember().map(m -> m.getModifiers().contains(
+                                    com.tngtech.archunit.core.domain.JavaModifier.STATIC)).orElse(true)
+                            && !PLAN_MAKERS_THE_RUN_SIDE_CALLS.containsKey(owner + "#" + unit.getName())) {
+                        return true;
+                    }
+                    if (owner.matches(PLAN_TEXT_READER)) {
+                        // a plan READ from text on the run side (the re-audit's note 7, 2026-11-12): its statements are
+                        // text the run made into a plan, the brand minted by the reader; the run side is handed its plan
+                        // (a door reads one, the server's), and reads none
+                        return unit.getName().startsWith("read") && unit.getRawReturnType().getName()
+                                .matches(READ_PLAN_TEXT);
+                    }
+                    if (!owner.matches(TEXT_CARRYING_RECORD)) {
+                        return false;
+                    }
+                    if (unit.getName().equals(com.tngtech.archunit.core.domain.JavaConstructor.CONSTRUCTOR_NAME)) {
+                        return true;
+                    }
+                    // a method that returns such a record, static or not: a factory (Sql.of), or a record derived from
+                    // the plan's (Sql.stamped, Sql.unstamped, Target.bare: none rewrites text today, and the run side
+                    // calls none; the re-audit's note 7, 2026-11-12: until then a static factory alone) -- never the
+                    // record's accessor of its own component (Keyed.keys, Sql.target), which reads the plan's. One
+                    // that cannot be resolved is refused, never passed. (Load.canonical, the text a load's identity
+                    // digests, returns a String no session is sent: exec verifies an identity with it.)
+                    return unit.getRawReturnType().getName().matches(TEXT_CARRYING_RECORD)
+                            && !unit.resolveMember().map(ArchitectureTest::isComponentAccessor).orElse(false);
+                }
+            })
+            .as("the run side makes no plan record that carries statement text: a statement, a target, its settings and"
+                    + " read-back, a keyed node, a region, a script, a load and a savepoint are the plan's, read from it"
+                    + " -- never built, derived, nor read from the plan's JSON on the run side");
+
+    /**
+     * THE RUN SIDE MAKES NO PLAN RECORD THAT CARRIES TEXT (the C final audit's J2, 2026-11-12): the brand
+     * ({@link #onlyThePlansReadersMintPlannedSql}) is minted by the plan's records, so a run-side class that built one
+     * -- {@code ExecutionPlan.Sql.of}, a {@code Target} with session statements, a {@code DatabaseSettings} with a
+     * read-back, a {@code RaiseReadBack} -- would mint a statement through it. No class of exec, the test's run, the
+     * result library, base or the switchboards ({@link #RUN_SIDE}) calls a constructor or a static factory of one
+     * ({@link #TEXT_CARRYING_RECORD}), by a call or a reference; a load and its steps are {@link #execMakesNoLoad}'s
+     * too. Until then {@code PlanSessions.projectKey} built a {@code Target} to write a project database's key (now
+     * {@code PlanJson.writeHeldDatabase}). {@link #theRunSideRuleBitesAPlantedPlanText} shows it bites.
+     */
+    @Test
+    void theRunSideMakesNoPlanRecordThatCarriesText() {
+        RUN_SIDE_MAKES_NO_PLAN_TEXT.check(CORE_PROD_CLASSES);
+    }
+
+    /** {@link #theRunSideMakesNoPlanRecordThatCarriesText} fails on a class of exec's package that builds a statement
+     *  by its factory, one that constructs a target, and one that names a read-back's constructor by reference
+     *  ({@code exec.PlantedPlanText}, test classes planted for this alone). */
+    @Test
+    void theRunSideRuleBitesAPlantedPlanText() {
+        for (Class<?> planted : java.util.List.of(com.legend.exec.PlantedPlanText.Factory.class,
+                com.legend.exec.PlantedPlanText.Constructs.class, com.legend.exec.PlantedPlanText.ByReference.class,
+                // the re-audit's note 7, 2026-11-12: a record derived by an instance method, by call and by reference,
+                // and a plan and a test plan read from JSON
+                com.legend.exec.PlantedPlanText.Derives.class, com.legend.exec.PlantedPlanText.DerivesByReference.class,
+                com.legend.exec.PlantedPlanText.ReadsAPlan.class, com.legend.exec.PlantedPlanText.ReadsATestPlan.class,
+                // the third re-audit's SHOULD-FIX 3, 2026-11-12: a node read from JSON, and a plan made by a static
+                com.legend.exec.PlantedPlanText.ReadsANode.class, com.legend.exec.PlantedPlanText.MakesAPlan.class)) {
+            bites(RUN_SIDE_MAKES_NO_PLAN_TEXT, planted);
+        }
+        // and passes a class that reads the plan's records by their accessors alone
+        RUN_SIDE_MAKES_NO_PLAN_TEXT.check(new ClassFileImporter().importClasses(
+                com.legend.exec.PlantedPlanText.ReadsOnly.class));
+    }
 
     /**
      * <strong>L7 "resolve once", step 3 (2026-10-10).</strong> A call built after the name resolver is born with
@@ -2541,7 +4356,12 @@ final class ArchitectureTest {
      */
     @Test
     void callsAreBuiltOnlyByTheBuilder() {
-        noClasses()
+        CALLS_BUILT_BY_THE_BUILDER.check(CORE_PROD_CLASSES);
+    }
+
+    /** L7 step 3 (the rule of {@link #callsAreBuiltOnlyByTheBuilder}): a call's construction by a call or a reference
+     *  ({@link #constructs}). */
+    static final com.tngtech.archunit.lang.ArchRule CALLS_BUILT_BY_THE_BUILDER = noClasses()
             .that().resideInAPackage("com.legend..")
             // the parser and the protocol readers build calls before resolution; the test runners spell a test
             // call before resolveQuery; the resolver records; the builder is the one place after the resolver
@@ -2550,23 +4370,14 @@ final class ArchitectureTest {
             // the Rust parser's answer read into the records the Java parser builds -- a protocol reader, generated
             // (the Rust port's phase 2 shim, docs/rust-port/PHASE2.md §3, 2026-11-05): it builds before resolution
             .and().doNotHaveFullyQualifiedName("com.legend.ffi.FrontRecords")
-            .should().callConstructorWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                    com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
-                            com.tngtech.archunit.core.domain.properties.HasName.Predicates
-                                    .name("com.legend.protocol.spec.AppliedFunction"))))
-            .orShould().callMethodWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                    com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
-                            com.tngtech.archunit.core.domain.properties.HasName.Predicates
-                                    .name("com.legend.protocol.spec.AppliedFunction")))
-                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
-                            com.tngtech.archunit.core.domain.properties.HasName.Predicates
-                                    .nameMatching("infixRun|list|tableReference"))))
+            .should().accessTargetWhere(constructs("com\\.legend\\.protocol\\.spec\\.AppliedFunction"))
+            .orShould().accessTargetWhere(invokesWhere("AppliedFunction's parser-side factories",
+                    a -> a.getTargetOwner().getName().equals("com.legend.protocol.spec.AppliedFunction")
+                            && a.getName().matches("infixRun|list|tableReference")))
             .as("L7 step 3: a call built after the resolver is built by com.legend.compiler.spec.Calls, with its"
                     + " record; no other class constructs an AppliedFunction or calls its parser-side factories"
                     + " (infixRun, list, tableReference), the parser, the protocol readers and the test runners"
-                    + " excepted (they build before resolution) and the resolver excepted (it records)")
-            .check(CORE_PROD_CLASSES);
-    }
+                    + " excepted (they build before resolution) and the resolver excepted (it records)");
 
     @Test
     void protocolNodesAreConstructedOnlyByTheParserAndTheNormalizer() {
@@ -2586,10 +4397,12 @@ final class ArchitectureTest {
                 continue;
             }
             int n = 0;
-            for (com.tngtech.archunit.core.domain.JavaConstructorCall call
-                    : c.getConstructorCallsFromSelf()) {
-                String target = call.getTargetOwner().getPackageName();
-                if (target.equals("com.legend.protocol") || target.startsWith("com.legend.protocol.")) {
+            // a construction by a call or a reference (constructs; 2026-11-13, the orchestrator's completion B: no
+            // protocol node is named by ::new outside these packages, so the pins did not move)
+            for (com.tngtech.archunit.core.domain.JavaAccess<?> access : c.getAccessesFromSelf()) {
+                String target = access.getTargetOwner().getPackageName();
+                if (constructs(".*").test(access)
+                        && (target.equals("com.legend.protocol") || target.startsWith("com.legend.protocol."))) {
                     n++;
                 }
             }

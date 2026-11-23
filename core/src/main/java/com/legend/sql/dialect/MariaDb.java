@@ -52,13 +52,23 @@ public class MariaDb implements SqlDialect {
     }
 
     @Override
-    public boolean temporaryTables() {
-        return rust.temporaryTables();
+    public int timestampColumnDigits() {
+        return rust.timestampColumnDigits();
     }
 
     @Override
-    public List<String> sessionTable(SqlDdl.CreateTable table, SqlDml.@Nullable InsertValues rows) {
-        return rust.sessionTable(table, rows);
+    public @Nullable RaiseReadBack raiseReadBack() {
+        return rust.raiseReadBack();
+    }
+
+    @Override
+    public @Nullable DatabaseSettings databaseSettings() {
+        return rust.databaseSettings();
+    }
+
+    @Override
+    public com.legend.sql.SqlSource deliver(DataPayload payload) {
+        return rust.deliver(payload);
     }
 
     @Override
@@ -72,8 +82,13 @@ public class MariaDb implements SqlDialect {
     }
 
     @Override
-    public boolean loadsRowsInBulk() {
-        return rust.loadsRowsInBulk();
+    public boolean writesEachReadOfAWithAgain() {
+        return rust.writesEachReadOfAWithAgain();
+    }
+
+    @Override
+    public boolean stagesSharedRelations() {
+        return rust.stagesSharedRelations();
     }
 
     @Override

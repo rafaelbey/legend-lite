@@ -4238,7 +4238,7 @@ final class FrontRecords {
         return FrontRead.close(r, "SqlIsland", new com.legend.protocol.spec.SqlIsland(
                 FrontRead.component(r, "SqlIsland.sql", tagged ? ",\"sql\":" : "\"sql\":", c -> FrontRead.string(c)),
                 FrontRead.nullableComponent(r, "SqlIsland.pos", ",\"pos\":", c -> readSourceInfo(c, false)),
-                FrontRead.component(r, "SqlIsland.language", ",\"language\":", c -> FrontRead.string(c)),
+                FrontRead.component(r, "SqlIsland.language", ",\"language\":", c -> com.legend.protocol.spec.IslandLanguage.valueOf(FrontRead.string(c))),
                 FrontRead.nullableComponent(r, "SqlIsland.profile", ",\"profile\":", c -> FrontRead.string(c))));
     }
 

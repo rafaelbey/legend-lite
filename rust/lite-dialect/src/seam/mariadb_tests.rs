@@ -30,7 +30,7 @@ const BOTH: [(&str, &str); 2] = [(MARIA, "MariaDb"), (MY, "MySql")];
 
 #[test]
 fn facts_are_each_databases() {
-    let tail = r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":4096,"verdictSavepoint":null,"fusedStatementBudget":2147483647}"#;
+    let tail = r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":4096,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":{"read":"SELECT @legend_raise","reset":"SET @legend_raise = NULL"},"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#;
     let head = r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
         + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
         + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["#;

@@ -8,11 +8,14 @@ compiled once and planned against many times, for as long as it is open.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from . import _json
 from ._library import library
+from ._planned import PlannedSql, PlanText, all_from_plan, from_plan, plan_from_answer
+# the plan's records and its own data's readers, theirs since C5-P (2026-11-15): named here as they always were
+from ._plans import Column, Plan, PlanParamsRefused, host_rows, plan_params, statement_params  # noqa: F401
 
 Tree = dict[str, Any]
 
@@ -30,22 +33,6 @@ class LegendError(Exception):
 
 
 @dataclass(frozen=True)
-class Column:
-    """A result column as the compiler typed it."""
-
-    name: str
-    type: str
-    raw: dict[str, Any] = field(hash=False, compare=False)
-
-    @property
-    def sql_type(self) -> str | None:
-        """Its SQL type, when the plan says it (a server's ``tdsColumns`` carry ``relationalType``: the one typing
-        table's pair, the program's G9)."""
-        found = self.raw.get('relationalType') if isinstance(self.raw, dict) else None
-        return found if isinstance(found, str) else None
-
-
-@dataclass(frozen=True)
 class Answer:
     """An HTTP answer of legend-engine's ``pure/v1`` API, as legend-lite's server gives it: its status, media
     type and body."""
@@ -53,14 +40,6 @@ class Answer:
     status: int
     content_type: str
     body: str
-
-
-@dataclass(frozen=True)
-class Plan:
-    """A query planned: the SQL to run, and the compiler's type of what it returns."""
-
-    sql: str
-    columns: tuple[Column, ...]
 
 
 def _answer(text: str) -> str:
@@ -124,10 +103,11 @@ def read_planned(answer: str) -> Plan:
 
 
 def read_plan(answer: str) -> Plan:
-    """The planner's plan (``{"sql", "type"}``, the answer after its ``OK`` tag) as a Plan: the one reading of it, as
-    DataCube's planner reads it (lite-planner.ts ``readPlan``)."""
+    """The planner's plan (``{"sql", "type", "plan"?}``, the answer after its ``OK`` tag) as a Plan: the one reading of
+    it, as DataCube's planner reads it (lite-planner.ts ``readPlan``) -- the values its statement binds read once, here
+    (``plan_params``)."""
     out = _json.loads(answer)
-    return Plan(out['sql'], _columns(out['type']))
+    return Plan(from_plan(out['sql']), _columns(out['type']), plan_params(out.get('plan')))
 
 
 def plan(model: str, tree: Tree, runtime: str) -> Plan:
@@ -144,11 +124,15 @@ class HeldModel:
     """A model the compiler holds: compiled once, when it is made, and planned and typed against as often as asked,
     each time paying for the query alone (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §9). The same text held twice is
     the one model, compiled once. Held until ``close()`` (or the end of a ``with`` block); a model that does not compile
-    is refused when it is made, and nothing is held. Safe from several threads: one plans against it at a time."""
+    is refused when it is made, and nothing is held. Safe from several threads: one plans against it at a time.
+    ``over``: a library the model is compiled over (DataCube's Pure library), held by the compiler as a layer of its own,
+    compiled once for every model held over it (docs/TS_V1_PROGRAM_2026_11_01.md A5); the answer is the one text's."""
 
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, over: str | None = None) -> None:
         self.model = model
-        self._handle: str | None = _answer(library().call('lite_hold_model', model))
+        self.over = over
+        self._handle: str | None = _answer(library().call('lite_hold_model', model) if over is None
+                                           else library().call('lite_hold_model_over', model, over))
 
     def _held(self) -> str:
         if self._handle is None:
@@ -209,36 +193,77 @@ def table_model(table: dict[str, Any]) -> dict[str, Any]:
     "local"), "convertible", "columns"}]}`` instead, the model of SEVERAL tables of one database (a join's inputs, read
     in one place): each package's Database declaring its tables as each one's own model does, one connection, and a
     runtime binding every Database to it. Returns ``{"model", "runtime", "tables": [{"source", "accessor",
-    "conversions", "excluded"}]}``, the tables in the order given; a table given twice is refused."""
+    "conversions", "excluded"}]}``, the tables in the order given; a table given twice is refused.
+"""
     return _json.loads(_answer(library().call('lite_table_model', _json.dumps(table))))
 
 
-def catalog_columns_sql(schema: str, table: str) -> str:
+def catalog_columns_sql(schema: str, table: str) -> PlannedSql:
     """The catalog question for one table of a DuckDB: SQL whose rows (``column_name``, ``data_type``,
     ``logical_type``, ``numeric_precision``, ``numeric_scale``, ``not_null``) describe its columns."""
-    return _answer(library().call('lite_catalog_columns_sql', schema, table))
+    return from_plan(_answer(library().call('lite_catalog_columns_sql', schema, table)))
 
 
-def session_setup(database_type: str) -> list[str]:
+def session_setup(database_type: str) -> list[PlannedSql]:
     """What a session of the given database runs before it is queried, so that it answers as the planner's
     SQL expects: the dialect's own setup (a DuckDB session in UTC)."""
-    return _json.loads(_answer(library().call('lite_session_setup', database_type)))
+    return all_from_plan(_json.loads(_answer(library().call('lite_session_setup', database_type))))
 
 
-def host_operations(database_type: str, operations: list[dict[str, Any]]) -> list[list[str]]:
+def host_operations(database_type: str, operations: list[dict[str, Any]]) -> list[list[PlannedSql]]:
     """A host's named operations on its own database of the given type (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5):
     each operation's statements, in order -- what Python's host runs instead of spelling SQL (engine-client's
-    host-operations.ts writes the same operations). One the database has not is refused by name."""
-    return _json.loads(_answer(library().call('lite_host_operations', database_type, _json.dumps(operations))))
+    host-operations.ts writes the same operations). One the database has not is refused by name, and so is one carrying
+    SQL -- a source ``query``, a ``selectList``, a ``replacing`` expression -- by the platform (the final audit's item 1,
+    2026-11-12: a host operation takes no SQL; a copy's conversions are the platform's, from its columns' catalog,
+    ``convert``)."""
+    answered = _json.loads(_answer(library().call('lite_host_operations', database_type, _json.dumps(operations))))
+    return [all_from_plan(statements) for statements in answered]
+
+
+def snap_stream(request: dict[str, Any]) -> PlanText:
+    """A SNAPSHOT FROM A REMOTE PLANE, as a plan (the native library's Boundary.snapStream; the user's ruling of
+    2026-11-11, "This is the right plan"): ``request`` is ``{"databaseType", "plane", "model", "runtime", "lambda",
+    "schema"?, "table"}`` -- the name this host holds the remote plane under, the PULL (the model's text, its runtime and
+    the query as a lambda's protocol JSON, which the planner plans in this call for the plane's own database: the user's
+    ruling of 2026-11-12, "that is a real off platform problem" -- a request carries no statement), and the table of this
+    database it lands in; never a row, never SQL (any other key is refused by name). The plan: one HOST_SESSION load
+    whose stream step ``projects.run_host_load`` runs in one transaction."""
+    # the plan as the planner answered it (the re-audit's M1): what run_host_load takes, and nothing else does
+    return plan_from_answer(_answer(library().call('lite_snap_stream', _json.dumps(request))))
+
+
+def snap_copy(request: dict[str, Any]) -> PlanText:
+    """A SNAPSHOT'S LOCAL COPY, as a plan (the native library's Boundary.snapCopy; the final audit's item 1(b),
+    2026-11-12): ``request`` is ``{"databaseType", "model", "runtime", "lambda", "schema"?, "table"}`` -- the PULL, which
+    the planner plans in this call, and the table it is copied into; never SQL (any other key is refused by name). The
+    plan: one write -- the table there before dropped, the table made from the pull, its data: payloads bound by digest
+    -- in its target's transaction, which ``projects.run_write`` runs."""
+    return plan_from_answer(_answer(library().call('lite_snap_copy', _json.dumps(request))))
+
+
+def frame_load(request: dict[str, Any]) -> PlanText:
+    """A HOST'S VALUE READ AS A RELATION, as a plan (the native library's Boundary.frameLoad; the user's ruling of
+    2026-11-11: a frame named, attached at run): ``request`` is ``{"databaseType", "held", "as", "live", "schema"?,
+    "relation"}`` -- the name this host holds the frame under, the relation it is attached as, whether it is read at each
+    query (a view) or once (a table), and the relation it is read through; never its bytes. The plan: one HOST_SESSION
+    load whose attach step ``projects.run_host_load`` runs, binding the value this host holds by that name."""
+    return plan_from_answer(_answer(library().call('lite_frame_load', _json.dumps(request))))
 
 
 def project_data(model: str, database_type: str) -> dict[str, Any]:
     """A project's own database on a database of the given type (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5): where
     ``model``'s Data rows live on this host, named by what it holds (the model's Databases and Data rows: an edited row
     is a fresh database). ``name``, and the statements of each step in order: ``open`` makes it, ``use`` points a
-    connection of its own at it, ``fill`` makes and fills every table a relational Data element fills (on that
-    connection), ``close`` drops it. A database without the operations is refused by name."""
-    return _json.loads(_answer(library().call('lite_project_data', model, database_type)))
+    connection of its own at it, ``close`` drops it; and ``load``, the plan whose root is the ONCE load that makes and
+    fills every table a relational Data element fills (on that connection; ``projects.run_load``), absent for a model
+    with no Data rows (B3, 2026-11-11: until then ``fill``, its statements as text). A database without the operations
+    is refused by name."""
+    answered = _json.loads(_answer(library().call('lite_project_data', model, database_type)))
+    # each step's statements as the planner wrote them (_planned.py); the load, the plan the planner answered (M1),
+    # its steps typed as it runs
+    load = {} if answered.get('load') is None else {'load': plan_from_answer(_json.dumps(answered['load']))}
+    return {**answered, **load, **{step: all_from_plan(answered[step]) for step in ('open', 'use', 'close')}}
 
 
 
@@ -270,50 +295,6 @@ def execute_json_answer(plan: str, rows: str) -> Answer:
     :func:`host_rows`), decoded by the plan's columns and written by legend-lite's server's own writer -- the server's
     answer text."""
     return _http(library().call('lite_execute_json_answer', plan, rows))
-
-
-def host_rows(names: list[str], rows: list[tuple]) -> str:
-    """A result's rows as the compiler reads a host's rows back (``PureV1Api.jsonAnswer``): a JSON array of objects,
-    each a column's name and its cell exactly as the driver read it -- an integer's digits, a float's shortest digits
-    (a non-finite one as its name in a string), a decimal, a date, a time and a date-time as their text, a text, a
-    boolean, null, a structure as its JSON with the same rules. The plan's columns say how each reads."""
-    return '[' + ','.join('{' + ','.join(_json.dumps(n) + ':' + _cell(v) for n, v in zip(names, row)) + '}'
-                          for row in rows) + ']'
-
-
-def _cell(v) -> str:
-    import datetime
-    import decimal
-    import math
-    import uuid
-    if v is None:
-        return 'null'
-    if isinstance(v, bool):
-        return 'true' if v else 'false'
-    if isinstance(v, int):
-        return str(v)
-    if isinstance(v, float):
-        if math.isfinite(v):
-            return repr(v)
-        return _json.dumps('NaN' if math.isnan(v) else ('Infinity' if v > 0 else '-Infinity'))
-    if isinstance(v, decimal.Decimal):
-        return _json.dumps(str(v))
-    if isinstance(v, datetime.datetime):
-        # a zoned value at UTC, its offset dropped: the plan's session is UTC (Boundary.sessionSetup)
-        if v.tzinfo is not None:
-            v = v.astimezone(datetime.timezone.utc).replace(tzinfo=None)
-        return _json.dumps(v.isoformat())
-    if isinstance(v, (datetime.date, datetime.time)):
-        return _json.dumps(v.isoformat())
-    if isinstance(v, str):
-        return _json.dumps(v)
-    if isinstance(v, uuid.UUID):
-        return _json.dumps(str(v))
-    if isinstance(v, (list, tuple)):
-        return '[' + ','.join(_cell(x) for x in v) + ']'
-    if isinstance(v, dict):
-        return '{' + ','.join(_json.dumps(str(k)) + ':' + _cell(x) for k, x in v.items()) + '}'
-    raise TypeError(f'a cell of {type(v).__name__} has no form a host hands its rows back in')
 
 
 def refusal(message: str) -> Answer:

@@ -60,14 +60,14 @@ class TestDoorTest {
         ExecutionPlan.Sequence seq = assertInstanceOf(ExecutionPlan.Sequence.class, test.root());
         assertEquals(2, seq.steps().size(), seq.steps().toString());
         ExecutionPlan.TdsResult answer = assertInstanceOf(ExecutionPlan.TdsResult.class, seq.steps().get(1));
-        assertEquals(List.of(), answer.sql().target().setup(), "R17 C6: the test door's target carries no setup");
+        assertEquals(List.of(), answer.sql().target().loads(), "R17 C6: the test door's target carries no load");
         // the statement is the query door's: one road
         ExecutionPlan query = body.executionPlan("x::RT");
         assertEquals(query.answerSql().statement(), answer.sql().statement());
-        assertFalse(query.answerSql().target().setup().isEmpty(), "the query door's target: the declared rows");
+        assertFalse(query.answerSql().target().loads().isEmpty(), "the query door's target: the declared rows");
         // M3e: the runtime's seeds are a step of the program, the same steps the query door's target carries
         ExecutionPlan.Load seeds = assertInstanceOf(ExecutionPlan.Load.class, seq.steps().get(0));
-        assertEquals(query.answerSql().target().setup(), seeds.steps());
+        assertEquals(query.answerSql().target().loads().get(0).steps(), seeds.steps());
     }
 
     /** M3e: a statement's seeds are placed once until a write; after an effect the next statement's are placed
@@ -91,6 +91,42 @@ class TestDoorTest {
         try (Connection c = TestBackends.platform().open()) {
             assertEquals(List.of(List.of("Acme")), run(plan, c));
         }
+    }
+
+    /** A TEST BODY'S FACTS ARE DATA ITS PLAN CARRIES (C5-J item 2, 2026-11-15): the record the test door states before
+     *  the body is planned is the plan's own, and reads back from the plan's JSON as written -- the PCT runner reads
+     *  them from the door and the plan, never the planner's {@code ProgramFacts}. */
+    @Test
+    void aTestPlanCarriesTheBodysFactsAsTheDoorStatesThem() {
+        var ctx = Compiler.compileModel(SEEDED.replace("type: H2;", "type: DuckDB;"));
+        String body = "{|let n = x::Firm.all()->project([f|$f.name], ['name'])->size();\n"
+                + "meta::relational::metamodel::execute::executeInDb('Create Table c5_facts(i INT);',"
+                + " ^meta::external::store::relational::runtime::TestDatabaseConnection("
+                + "type=meta::relational::runtime::DatabaseType.DuckDB), 0, 1000);\n"
+                + "assertEquals(1, $n);}";
+        com.legend.testexecutionplan.BodyFacts stated = com.legend.TestExecution.facts(Compiler.query(ctx, body));
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(true, false, true, "LEA"), stated);
+        com.legend.testexecutionplan.TestPlan plan = com.legend.TestExecution.planBody(Compiler.query(ctx, body), "x::RT",
+                com.legend.ExecuteOptions.NONE);
+        assertEquals(stated, plan.facts(), "the plan carries the facts the door states");
+        assertEquals(plan, com.legend.testexecutionplan.TestPlanJson.read(
+                com.legend.testexecutionplan.TestPlanJson.write(plan)), "the facts read back as written");
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, false, "O"),
+                com.legend.TestExecution.facts(Compiler.query(ctx, "|x::Firm.all()->project([f|$f.name], ['name'])")));
+        // the C5-J audit's SHOULD 1 (2026-11-15): the plan's facts are stated over the body as GIVEN, before the test
+        // planner's rewrites -- an unread let made the statement it binds (its letter L, never the rewrite's O), and
+        // the census carrier replaced by the instance it is -- so the door and the plan agree
+        String unread = "{|let u = x::Firm.all()->project([f|$f.name], ['name'])->size();\nassertEquals(1, 1);}";
+        com.legend.testexecutionplan.BodyFacts unreadFacts = com.legend.TestExecution.facts(Compiler.query(ctx, unread));
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, true, "LA"), unreadFacts);
+        assertEquals(unreadFacts, com.legend.TestExecution.planBody(Compiler.query(ctx, unread), "x::RT",
+                com.legend.ExecuteOptions.NONE).facts(), "an unread let: the plan's facts are the door's");
+        String census = "{| let query = {|x::Firm.all()->project([f|$f.name], ['n'])}; let mapping = x::M;"
+                + " let d = meta::relational::testDataGeneration::getRelationalCSVDataFromQuery($query, $mapping);"
+                + " assertEquals(1, $d.tables->size());}";
+        assertEquals(com.legend.TestExecution.facts(Compiler.query(ctx, census)), com.legend.TestExecution.planBody(
+                Compiler.query(ctx, census), "x::RT", com.legend.ExecuteOptions.NONE).facts(),
+                "the census carrier: the plan's facts are the door's");
     }
 
     @Test
@@ -158,7 +194,7 @@ class TestDoorTest {
                     @Override
                     public void end() {
                     }
-                });
+                }, java.util.UUID.randomUUID());
         return rows;
     }
 
@@ -193,6 +229,28 @@ class TestDoorTest {
         try (Connection c = TestBackends.platform().open()) {
             assertEquals(List.of(List.of("done")), run(plan, c));
             assertEquals(2, count(c, "m3d_a"));
+        }
+    }
+
+    /** A raw grid's rows or column names are a KEYED result whose keys are the grid's reported columns (D29, step 7):
+     *  on the TEST road, whose programs plan {@code executeInDb}'s read -- PCT and the corpus run it. Moved from the
+     *  product's ProductStatementsTest on 2026-11-13 (the user's ruling (a) on the orchestrator's item 5: the product's
+     *  doors refuse it by name, QueryDoorTest). */
+    @Test
+    void aRawGridsRowsAreAKeyedResultOnTheTestRoad() throws Exception {
+        String valuesBody = CONN + EXEC + "'select 7 as A', $c).rows->map(r|$r.values);}";
+        ExecutionPlan values = storeless(valuesBody);
+        List<ExecutionPlan.Node> steps = assertInstanceOf(ExecutionPlan.Sequence.class, values.root()).steps();
+        assertInstanceOf(ExecutionPlan.Keyed.class, steps.get(steps.size() - 1), steps.toString());
+        String namesBody = CONN + EXEC + "'select 7 as A, 8 as B', $c).columnNames;}";
+        ExecutionPlan names = storeless(namesBody);
+        List<ExecutionPlan.Node> nameSteps = assertInstanceOf(ExecutionPlan.Sequence.class, names.root()).steps();
+        assertInstanceOf(ExecutionPlan.Keyed.class, nameSteps.get(nameSteps.size() - 1), nameSteps.toString());
+        try (Connection c = TestBackends.platform().open()) {
+            // the test road's own answer to each body, as its program runs it
+            assertEquals(com.legend.testing.Program.last(StorelessRuntime.with("", Databases.PLATFORM), valuesBody,
+                    StorelessRuntime.RUNTIME, c).rows(), run(values, c));
+            assertEquals(List.of(List.of("A"), List.of("B")), run(names, c));
         }
     }
 
@@ -456,15 +514,18 @@ class TestDoorTest {
 
     /** A seed step's key spells its content unambiguously (the design audit's H1, 2026-11-02): one cell {@code "a, b"}
      *  and two cells {@code "a"}, {@code "b"} printed one record text, so the second seed's key equalled the first's
-     *  and a session holding the first skipped it. */
+     *  and a session holding the first skipped it. Since A2 (2026-11-10) a table's rows are a content blob of inserts,
+     *  named by the digest of their statements: the two loads' keys differ as their statements do. */
     @Test
     void twoSeedsThatPrintAlikeHaveTwoKeys() {
-        ExecutionPlan.LoadStep one = new ExecutionPlan.LoadStep.Rows("t", "create", "copy", "drop",
-                java.util.List.of(java.util.List.of("a, b")));
-        ExecutionPlan.LoadStep two = new ExecutionPlan.LoadStep.Rows("t", "create", "copy", "drop",
-                java.util.List.of(java.util.List.of("a", "b")));
-        assertEquals(one.toString(), two.toString(), "the two steps print alike");
-        assertFalse(Seeds.key(java.util.List.of(one)).equals(Seeds.key(java.util.List.of(two))),
-                "and their keys differ");
+        var d = com.legend.database.Databases.dialect(com.legend.database.Databases.PLATFORM);
+        var one = com.legend.setup.LoadSteps.rows(new com.legend.setup.RowLoad(null, "t",
+                com.legend.sql.NameQuoting.BARE, java.util.List.of(), java.util.Set.of(), 1,
+                java.util.List.of(java.util.List.of("a, b"))), d);
+        var two = com.legend.setup.LoadSteps.rows(new com.legend.setup.RowLoad(null, "t",
+                com.legend.sql.NameQuoting.BARE, java.util.List.of(), java.util.Set.of(), 2,
+                java.util.List.of(java.util.List.of("a", "b"))), d);
+        assertFalse(com.legend.planner.LoadPlanner.identity(com.legend.executionplan.ExecutionPlan.Load.Cadence.BEFORE_STEP, one.steps()).equals(com.legend.planner.LoadPlanner.identity(com.legend.executionplan.ExecutionPlan.Load.Cadence.BEFORE_STEP, two.steps())),
+                "their keys differ");
     }
 }

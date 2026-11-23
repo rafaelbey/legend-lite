@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 const SHARED_FACTS: &str = r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":true,"dropsStagedTablesWithTheirTransaction":true,"needsStaticPivot":true"#;
 
 /// H2's facts, from `inMemoryPath` on.
-const SHARED_TAIL: &str = r#","inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"REPEATABLE_READ","resultColumnLimit":16384,"verdictSavepoint":null,"fusedStatementBudget":2147483647}"#;
+const SHARED_TAIL: &str = r#","inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"REPEATABLE_READ","resultColumnLimit":16384,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":{"required":[{"name":"MODE","value":"LEGACY"},{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"},"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#;
 
 #[test]
 fn facts_are_h2s() {

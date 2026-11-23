@@ -1633,6 +1633,21 @@ fn within_group_shaped(r: &Reducer) -> bool {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for H2 {
+    /// 6 digits of a second (main's H2.java at 4dfbb5b76, merged 2026-11-23).
+    fn timestamp_column_digits(&self) -> i32 {
+        6
+    }
+
+    /// None: its errors carry a raise's text (main's H2.java at 4dfbb5b76, merged 2026-11-23).
+    fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
+        None
+    }
+
+    /// H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` (main's H2.java at 4dfbb5b76, merged 2026-11-23: `H2.DATABASE_SETTINGS`).
+    fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
+        Some(crate::h2::database_settings())
+    }
+
     fn dialect_name(&self) -> &'static str {
         AnsiSqlRenderer::simple_name(self)
     }
@@ -1716,5 +1731,30 @@ impl crate::dialect::SqlDialect for H2 {
     /// No native dynamic PIVOT: the two-phase staticization pre-pass pins the key values.
     fn needs_static_pivot(&self) -> bool {
         true
+    }
+}
+
+/// H2's required settings (main's `H2.DATABASE_SETTINGS` at `4dfbb5b76`, merged 2026-11-23): `MODE=LEGACY` and
+/// `DEFAULT_NULL_ORDERING=HIGH`, with main's `differing` statement answering each the database has otherwise
+/// (`NAME=VALUE`, or `NAME=(not reported)`), by name.
+pub(crate) fn database_settings() -> crate::dialect::DatabaseSettings {
+    let required = vec![
+        ("MODE".to_owned(), "LEGACY".to_owned()),
+        ("DEFAULT_NULL_ORDERING".to_owned(), "HIGH".to_owned()),
+    ];
+    let mut sql = String::from("SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ");
+    for (i, (name, value)) in required.iter().enumerate() {
+        if i > 0 {
+            sql.push_str(", ");
+        }
+        sql.push_str(&format!("('{name}', '{value}')"));
+    }
+    sql.push_str(
+        ") AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE \
+         S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING",
+    );
+    crate::dialect::DatabaseSettings {
+        required,
+        read_back: sql,
     }
 }

@@ -105,7 +105,8 @@ public final class TestDoor {
      *  M10a), which the caller's sessions source opens. */
     public static TestPlan planned(TypedQuery body, String runtime, Set<Feature> features, Asserts asserts,
             boolean systemRouted) {
-        return planned(body, runtime, features, asserts, systemRouted, com.legend.executionplan.DataStores.none(), null);
+        return planned(body, runtime, features, asserts, systemRouted, com.legend.executionplan.DataStores.none(), null,
+                TestPlanner.facts(body));
     }
 
     /** {@link #planned(TypedQuery, String, Set, Asserts, boolean)} with the stores a CSV load's file is read from at
@@ -113,46 +114,63 @@ public final class TestDoor {
     public static TestPlan planned(TypedQuery body, String runtime, Set<Feature> features, Asserts asserts,
             boolean systemRouted,
             com.legend.executionplan.DataStores stores,
-            com.legend.testexecutionplan.@Nullable Edge edge) {
+            com.legend.testexecutionplan.@Nullable Edge edge,
+            com.legend.testexecutionplan.BodyFacts facts) {
         TestKinds kinds = new TestKinds(body, runtime, asserts, stores);
         PlanMaker.TestProgram program = PlanMaker.testProgram(body, runtime, features, kinds, systemRouted);
         List<PlannedStep> planned = program.steps();
-        for (int place : kinds.frameRuns()) {
-            if (place >= planned.size() || !(planned.get(place) instanceof PlannedStep.Product p
-                    && p.node() instanceof ExecutionPlan.Check)) {
-                throw new IllegalStateException("the frame run at place " + place + " of the test door's plan is not"
-                        + " a check of its steps");
-            }
-        }
         // each step the planner holds as the test plan holds it: a product node, a frame let's eager run (M9: sent under
-        // its own origin, LET -- a fact of the plan), or the verdict step the library placed under its handle
+        // its own origin, LET -- a fact of the plan, marked where it was planned), or the verdict step the library
+        // placed under its handle
         List<TestPlan.TestStep> steps = new java.util.ArrayList<>(planned.size());
         for (int i = 0; i < planned.size(); i++) {
-            boolean frameRun = kinds.frameRuns().contains(i);
             steps.add(switch (planned.get(i)) {
-                case PlannedStep.Product p when frameRun ->
-                        new TestPlan.FrameRun((ExecutionPlan.Check) p.node());
+                case PlannedStep.FrameRun f -> new TestPlan.FrameRun(f.check());
                 case PlannedStep.Product p -> new TestPlan.Run(p.node());
                 case PlannedStep.Extension e -> kinds.extension(e.handle());
             });
         }
         Map<Integer, Effect> effects = byStep(planned, kinds.effects());
-        Map<Integer, List<String>> seeds = byStep(planned, kinds.seeds());
+        Map<Integer, java.util.function.Supplier<com.legend.setup.LoadSteps>> seeds = byStep(planned, kinds.seeds());
         // the ledger texts are the compatibility edge's to plan, by the step's index (the plan-as-data design's step 8,
         // 2.7: a recorder implies the compatibility rules); a run that hands no edge plans none
         Map<Integer, List<com.legend.testexecutionplan.Extension>> byStep = new LinkedHashMap<>();
         if (edge != null) {
+            unseededLoads(planned, seeds);
             effects.forEach((i, e) -> byStep.put(i, edge.effect(e.statements().stream().map(Recorded::text).toList(),
                     e.statements().stream().map(Recorded::query).toList())));
-            seeds.forEach((i, texts) -> byStep.put(i, edge.seed(texts)));
+            seeds.forEach((i, copy) -> {
+                com.legend.setup.LoadSteps referee = copy.get();
+                byStep.put(i, edge.seed(referee.steps(), referee.content()));
+            });
         }
         // whether the body's last statement is an assert, whose verdict is then the body's answer: a fact of the plan
         // (the slice 2 invariant audit's hole 3, 2026-11-08)
         boolean answersLastVerdict = asserts.at(body.body().size() - 1) != null;
         // the session the body runs on: its runtime's database, the test door's own target (slice 5, 2026-11-09: the
         // door planned it beside the plan until then)
+        // the body's facts, stated over the body as its caller gave it, before any rewrite (C5-J item 2, 2026-11-15;
+        // the C5-J audit's SHOULD 1: the record the test door's facts state, TestPlanner.plan)
         return new TestPlan(program.parameters(), steps, asserts.judge(), byStep, Map.of(), answersLastVerdict,
-                PlanMaker.testSessionTarget(body.context(), runtime));
+                PlanMaker.testSessionTarget(body.context(), runtime), facts);
+    }
+
+    /**
+     * Under the compatibility edge, every load step of the body's program is a seed the test planner planned texts for
+     * ({@code TestKinds.seeds}), which the edge's ledger records; one with none is refused by name, since it would fail
+     * the run at it. The graph's system store's load is no body's, and the ledger records none of it, as at the run.
+     * (A {@code data:} payload's session table, recorded as nothing, went with the JSON pass, 2026-11-11: a payload is
+     * bound or inline.)
+     */
+    private static void unseededLoads(List<PlannedStep> steps,
+            Map<Integer, java.util.function.Supplier<com.legend.setup.LoadSteps>> seeds) {
+        for (int i = 0; i < steps.size(); i++) {
+            if (steps.get(i) instanceof PlannedStep.Product p && p.node() instanceof ExecutionPlan.Load u
+                    && !(u.target().database() instanceof ExecutionPlan.Database.System) && !seeds.containsKey(i)) {
+                throw new IllegalStateException("a load step of the test door's plan (" + u.identity() + ") is not a"
+                        + " seed the edge's ledger records");
+            }
+        }
     }
 
     /** {@code beside}, keyed by the step it rides, re-keyed by the step's place in {@code steps}; a step the library

@@ -13,7 +13,9 @@ import java.util.Map;
 /**
  * A host operation as the seam reads one (rust/lite-dialect/SEAM.md §4): the encoding the browser's planner reads
  * (wasm/src/main/java/planner/HostOperationsJson.java), written -- one operation object, its fields by that reader's
- * names, a source by the first of its keys.
+ * names, a source by the first of its keys. Since main's merge at {@code 4dfbb5b76} (2026-11-23) it follows main's
+ * {@link HostOperation} there: a copy's {@code convert} (its source's catalog columns, never SQL), a synthesized table,
+ * a secret's field names, a held variable, a host's file and a remote location (a URL or a held variable).
  */
 final class RustDialectJson {
 
@@ -28,15 +30,18 @@ final class RustDialectJson {
                 o.put("kind", kind(r.kind()));
                 o.put("target", name(r.target()));
                 o.put("replace", r.replace());
-                o.put("selectList", r.selectList());
-                List<Object> replacing = new ArrayList<>();
-                for (HostOperation.Conversion c : r.replacing()) {
+                List<Object> convert = new ArrayList<>();
+                for (com.legend.sql.dialect.CatalogModel.Column c : r.convert()) {
                     Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("column", c.column());
-                    m.put("sql", c.sql());
-                    replacing.add(m);
+                    m.put("name", c.name());
+                    m.put("dataType", c.dataType());
+                    m.put("logicalType", c.logicalType());
+                    m.put("precision", c.precision());
+                    m.put("scale", c.scale());
+                    m.put("notNull", c.notNull());
+                    convert.add(m);
                 }
-                o.put("replacing", replacing);
+                o.put("convert", convert);
                 o.put("from", source(r.from()));
             }
             case HostOperation.Insert i -> {
@@ -51,6 +56,16 @@ final class RustDialectJson {
                 }
                 o.put("columns", columns);
                 o.put("from", source(i.from()));
+            }
+            case HostOperation.Synthesize y -> {
+                o.put("op", "synthesize");
+                o.put("target", name(y.target()));
+                o.put("count", y.count());
+                List<Object> columns = new ArrayList<>();
+                for (HostOperation.Formula f : y.columns()) {
+                    columns.add(formula(f));
+                }
+                o.put("columns", columns);
             }
             case HostOperation.Drop d -> {
                 o.put("op", "drop");
@@ -75,7 +90,19 @@ final class RustDialectJson {
                 o.put("op", "secret");
                 o.put("name", s.name());
                 o.put("scope", s.scope());
-                o.put("credentials", new LinkedHashMap<>(s.credentials()));
+                o.put("fields", s.fields());
+            }
+            case HostOperation.SetVariable v -> {
+                o.put("op", "setVariable");
+                o.put("held", v.held());
+            }
+            case HostOperation.ResetVariable v -> {
+                o.put("op", "resetVariable");
+                o.put("held", v.held());
+            }
+            case HostOperation.DropSecret d -> {
+                o.put("op", "dropSecret");
+                o.put("name", d.name());
             }
             case HostOperation.Extensions e -> {
                 o.put("op", "extensions");
@@ -157,20 +184,22 @@ final class RustDialectJson {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (s) {
             case HostOperation.Source.Relation r -> o.put("relation", name(r.name()));
-            case HostOperation.Source.File f -> {
+            case HostOperation.Source.HostFile f -> {
                 Map<String, Object> file = new LinkedHashMap<>();
-                file.put("at", f.at());
                 file.put("format", switch (f.format()) {
                     case CSV -> "csv";
                     case CSV_TEXT -> "csvText";
                     case PARQUET -> "parquet";
                     case JSON -> "json";
                 });
-                o.put("file", file);
+                o.put("hostFile", file);
             }
             case HostOperation.Source.Remote r -> {
                 Map<String, Object> remote = new LinkedHashMap<>();
-                remote.put("url", r.url());
+                remote.put("location", switch (r.location()) {
+                    case HostOperation.Location.Url u -> Map.of("url", u.url());
+                    case HostOperation.Location.Variable v -> Map.of("variable", v.held());
+                });
                 remote.put("format", switch (r.format()) {
                     case CSV -> "csv";
                     case PARQUET -> "parquet";
@@ -178,7 +207,54 @@ final class RustDialectJson {
                 });
                 o.put("remote", remote);
             }
-            case HostOperation.Source.Query q -> o.put("query", q.sql());
+        }
+        return o;
+    }
+
+    private static Map<String, Object> formula(HostOperation.Formula f) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        switch (f) {
+            case HostOperation.Formula.Cycle c -> {
+                o.put("_type", "cycle");
+                o.put("column", c.column());
+                List<Object> values = new ArrayList<>();
+                for (HostOperation.Literal l : c.values()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("text", l.text());
+                    m.put("number", l.number());
+                    values.add(m);
+                }
+                o.put("values", values);
+                o.put("every", c.every());
+            }
+            case HostOperation.Formula.Numbered n -> {
+                o.put("_type", "numbered");
+                o.put("column", n.column());
+                o.put("prefix", n.prefix());
+                o.put("k", n.k());
+                o.put("every", n.every());
+            }
+            case HostOperation.Formula.Spread s -> {
+                o.put("_type", "spread");
+                o.put("column", s.column());
+                o.put("lo", s.lo().toPlainString());
+                o.put("hi", s.hi().toPlainString());
+                o.put("scale", s.scale());
+                o.put("multiplier", s.multiplier());
+            }
+            case HostOperation.Formula.Days d -> {
+                o.put("_type", "days");
+                o.put("column", d.column());
+                o.put("from", d.from());
+                o.put("to", d.to());
+                o.put("seconds", d.seconds());
+                o.put("multiplier", d.multiplier());
+            }
+            case HostOperation.Formula.Alternate a -> {
+                o.put("_type", "alternate");
+                o.put("column", a.column());
+                o.put("every", a.every());
+            }
         }
         return o;
     }

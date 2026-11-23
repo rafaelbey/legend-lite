@@ -29,7 +29,7 @@ class JdbcDecodeH2Test {
 
     @Test
     void theSlotDecidesTheCarrier_onH2() throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode" + H2Connector.SETTINGS)) {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode" + com.legend.testbackend.TestBackends.h2UrlSettings())) {
             List<Object> r = JdbcDecodeCases.row(c, H2, "SELECT CAST(7 AS BIGINT) AS I, 'seven' AS S, CAST(1.5 AS DOUBLE) AS F,"
                     + " CAST(2.50 AS DECIMAL(10,2)) AS D, DATE '2024-01-02' AS DAY,"
                     + " TIMESTAMP '2024-01-02 10:30:00.123' AS TS, TIME '10:30:00' AS T, TRUE AS B,"
@@ -61,9 +61,9 @@ class JdbcDecodeH2Test {
     void aNonFiniteTokenIsReadWhereTheDatabaseSpellsOne() throws Exception {
         ExecutionPlan.Column variant = JdbcDecodeCases.col("V", "meta::pure::metamodel::variant::Variant", "JSON");
         assertEquals("[1.0,NaN,-Infinity]", JdbcDecode.decode("[1.0, NaN, -Infinity]", variant,
-                new DatabaseConnector.Decoding(false, false, false, true)));
+                new DatabaseConnector.Decoding(false, false, false, true, true)));
         assertThrows(IllegalArgumentException.class, () -> JdbcDecode.decode("[1.0, NaN]", variant,
-                new DatabaseConnector.Decoding(false, false, false, false)));
+                new DatabaseConnector.Decoding(false, false, false, false, true)));
     }
 
     /** A driver's Timestamp is read as its wall clock with its era: a BC year is negative, never the year of its era
@@ -72,7 +72,7 @@ class JdbcDecodeH2Test {
     @Test
     void aTimestampKeepsItsEra() throws Exception {
         ExecutionPlan.Column ts = JdbcDecodeCases.col("TS", "DateTime", "TIMESTAMP");
-        DatabaseConnector.Decoding driver = new DatabaseConnector.Decoding(false, false, false, false);
+        DatabaseConnector.Decoding driver = new DatabaseConnector.Decoding(false, false, false, false, true);
         java.time.LocalDateTime bc = java.time.LocalDateTime.of(-21457, 1, 8, 20, 48);
         java.sql.Timestamp held = java.sql.Timestamp.valueOf(bc);
         assertEquals(21458, held.toLocalDateTime().getYear(), "the year of the era, as the JDK reads it");
@@ -92,18 +92,18 @@ class JdbcDecodeH2Test {
      *  standing for the stripped one. */
     @Test
     void aDecimalsDroppedZerosArePaddedToItsSlotsScale() throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_zeros" + H2Connector.SETTINGS);
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_zeros" + com.legend.testbackend.TestBackends.h2UrlSettings());
                 java.sql.Statement st = c.createStatement();
                 java.sql.ResultSet rs = st.executeQuery("SELECT CAST(3 AS DECIMAL(10,0)) AS D, CAST(2 AS DECIMAL(10,0)) AS E")) {
             rs.next();
             List<ExecutionPlan.Column> cols = List.of(JdbcDecodeCases.col("D", "Decimal", "DECIMAL(2,1)"),
                     JdbcDecodeCases.col("E", "Decimal", "DECIMAL"));
-            List<Object> padded = JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, true, false, false));
+            List<Object> padded = JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, true, false, false, true));
             assertEquals(new BigDecimal("3.0"), padded.get(0));
             assertEquals(1, ((BigDecimal) padded.get(0)).scale());
             // a slot with no declared scale pads nothing
             assertEquals(new BigDecimal("2"), padded.get(1));
-            List<Object> kept = JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false));
+            List<Object> kept = JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false, true));
             assertEquals(0, ((BigDecimal) kept.get(0)).scale());
         }
     }
@@ -113,16 +113,16 @@ class JdbcDecodeH2Test {
      *  regardless; the legacy executor's rule, {@code DatabaseConnector.decoding().javaTime}). */
     @Test
     void aTimestampTheDriverDoesNotReReadIsTheDriversOwn() throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_keep" + H2Connector.SETTINGS);
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_keep" + com.legend.testbackend.TestBackends.h2UrlSettings());
                 java.sql.Statement st = c.createStatement();
                 java.sql.ResultSet rs = st.executeQuery("SELECT TIMESTAMP '2024-01-02 10:30:00.123456' AS TS")) {
             rs.next();
             assertTrue(rs.getObject(1) instanceof java.sql.Timestamp, "H2 hands a TIMESTAMP back as a Timestamp");
             List<ExecutionPlan.Column> cols = List.of(JdbcDecodeCases.col("TS", "DateTime", "TIMESTAMP"));
             assertEquals(List.of(PureDateLiteral.parse("2024-01-02T10:30:00.123456000")),
-                    JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false)));
-            assertEquals(JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(true, false, false, false)),
-                    JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false)));
+                    JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false, true)));
+            assertEquals(JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(true, false, false, false, true)),
+                    JdbcDecode.row(rs, cols, new DatabaseConnector.Decoding(false, false, false, false, true)));
         }
     }
 
@@ -139,14 +139,14 @@ class JdbcDecodeH2Test {
         List<Object> expected = java.util.Arrays.asList(null, PureDateLiteral.parse("2024-01-02T10:30:00.123456000"),
                 null, PureDateLiteral.parse("1999-12-31T23:59:59.000000000"),
                 PureDateLiteral.parse("2024-06-03T09:07:00.500000000"));
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_reader" + H2Connector.SETTINGS)) {
+        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:jdbcdecode_reader" + com.legend.testbackend.TestBackends.h2UrlSettings())) {
             for (boolean javaTime : new boolean[] {false, true}) {
                 List<String> calls = new java.util.ArrayList<>();
                 List<Object> cells = new java.util.ArrayList<>();
                 try (java.sql.Statement st = c.createStatement(); java.sql.ResultSet real = st.executeQuery(sql)) {
                     java.sql.ResultSet rs = recording(real, calls);
                     JdbcDecode.Reader reader = new JdbcDecode.Reader(cols,
-                            new DatabaseConnector.Decoding(javaTime, false, false, false));
+                            new DatabaseConnector.Decoding(javaTime, false, false, false, true));
                     while (rs.next()) {
                         cells.add(reader.row(rs).get(0));
                     }

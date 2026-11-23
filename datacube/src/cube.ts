@@ -8,10 +8,10 @@
 // throws the refusal. What it keeps is the query side's own: the runners,
 // the guard, and the plane (engine-client's snap.ts).
 
-import type { HostOperationsSource } from '../../engine-client/src/host-operations.ts';
+import type { HostOperationsSource } from '../../engine-client/src/planner-sources.ts';
 import { UI_LOCALE } from '../../engine-client/src/locale.ts';
 import type { Lambda, ValueSpecification } from '../../pure-protocol/src/index.ts';
-import type { QueryEngine } from '../../engine-client/src/engine.ts';
+import type { QueryEngine } from '../../engine-client/src/query-engine.ts';
 import type { PrintStyle } from '../../engine-client/src/pure-v1.ts';
 import { EpochGuard, type Stale } from './epoch.ts';
 import {
@@ -38,6 +38,7 @@ import {
 import { planPivot, typeColumns, type PivotPlan, type SchemaChange } from './plan.ts';
 import type { ResultTable } from '../../engine-client/src/result.ts';
 import {
+  countQuery,
   HostSnaps,
   SnapManager,
   type HostFrozen,
@@ -58,8 +59,7 @@ import {
 import { requestKey } from './tree.ts';
 import type { LevelRequest, TreeRow, TreeState } from './tree.ts';
 import { DEFAULT_MAX_ROWS, fetchTree, takeRows } from './treeview.ts';
-import type { Plan, PlanColumn } from '../../engine-client/src/relation-type.ts';
-import type { GridSource } from './model-writer.ts';
+import type { PlanColumn } from '../../engine-client/src/relation-type.ts';
 
 /** What a run needs of the cube's state: the query and the open groups. */
 export interface RunState {
@@ -115,31 +115,9 @@ export interface SnapCopy {
   dispose(): void;
 }
 
-export interface Planner {
-  /** A query (a protocol tree, query.ts) in, SQL and the compiler's result type out. */
-  plan(query: Lambda, signal?: AbortSignal): Promise<Plan>;
-  /**
-   * The compiler's type of a query's result, compile-only (upstream
-   * `lambdaRelationType`): how the cube types its source and calculated
-   * columns BEFORE a level query runs.
-   */
-  relationType(query: Lambda, signal?: AbortSignal): Promise<PlanColumn[]>;
-  /** What a person typed (a source, a calculated column) as its lambda: E1, the compiler's parse. */
-  parse(text: string, signal?: AbortSignal): Promise<Lambda>;
-  /** A program that writes planned as an execution plan, PlanJson's text (an Output into a table: table-output.ts);
-   *  absent where the planner plans none (a host that runs a grid's rows itself). */
-  executionPlan?(program: Lambda, signal?: AbortSignal): Promise<string>;
-  /** A query as Pure text, for a person to read: E4, the compiler's print (PRETTY unless asked). */
-  print(query: Lambda, style?: PrintStyle, signal?: AbortSignal): Promise<string>;
-  /**
-   * Let go of what the planner holds -- its model, compiled once and held while it plans
-   * (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §9): called by its owner when nothing plans through it any more.
-   */
-  dispose?(): void;
-  /** Where its queries are planned from: its model and the runtime they run on -- what a class made of its rows reads
-   *  its source from (model-writer.ts). */
-  source?(): GridSource;
-}
+// the planner's interface and its #TS answer: the planner's own module (C5-T, 2026-11-15), read here and re-exported
+export type { Planner, TsShown } from './planner-types.ts';
+import type { Planner, TsShown } from './planner-types.ts';
 
 export interface CubeView {
   readonly snapshot: CubeSnapshot;
@@ -279,6 +257,7 @@ function recording(runner: QueryRunner, into: Receipt[], plane: PlaneState): Que
     relationType: (query, signal) => runner.relationType(query, signal),
     parse: (text, signal) => runner.parse(text, signal),
     print: (query, style, signal) => runner.print(query, style, signal),
+    ...(runner.tsStatement ? { tsStatement: (query: Lambda, signal?: AbortSignal) => runner.tsStatement!(query, signal) } : {}),
   };
 }
 
@@ -566,6 +545,13 @@ export class CubeController {
   }
 
   /** A query as Pure text for a person to read: the compiler's print (E4). */
+  /** A #TS query over grids as one statement (D12), or why there is none: its runner's planner's, said where it
+   *  has none (legend-engine's). */
+  async tsStatement(query: Lambda, signal?: AbortSignal): Promise<TsShown> {
+    return this.#runner.tsStatement ? this.#runner.tsStatement(query, signal)
+      : { refused: 'this grid\'s planner is legend-engine\'s, which has no #TS' };
+  }
+
   async print(query: Lambda, style?: PrintStyle, signal?: AbortSignal): Promise<string> {
     return this.#runner.print(query, style, signal);
   }
@@ -779,15 +765,21 @@ export class CubeController {
     if (!target) {
       throw new CubeRefusal('this cube has no store to freeze a snapshot into.');
     }
-    // the PULL is the live plan: it runs where the rows are, in that database's SQL
-    const sourceSql = (await this.#livePlanner.plan(query)).sql;
+    // the PULL, which the planner plans where the rows are, in that database's SQL, in the copy's own plan (a remote
+    // plane's stream, a local copy) -- never its statement handed back (the final audit's item 1, 2026-11-12)
+    const pull = await this.#livePlanner.pullRequest?.(query);
+    if (pull === undefined) throw new CubeRefusal('this cube\u2019s planner gives no pull to copy: it cannot be snapped');
+    // and its rows counted where they are: the live planner's plan of the pull's count
+    const count = await this.#livePlanner.plan(countQuery(query));
 
     // a copy of its own: modelled as it holds the rows once they land, and planned by its own planner from then on
     const copy = target.copy();
     let planner: Planner | undefined;
     try {
-      await this.#snaps.snap(sourceSql, this.#guard.current, {
+      await this.#snaps.snap(this.#guard.current, {
         ...(label !== undefined ? { label } : {}),
+        pull,
+        count,
         target: {
           table: copy.table,
           landed: async () => {

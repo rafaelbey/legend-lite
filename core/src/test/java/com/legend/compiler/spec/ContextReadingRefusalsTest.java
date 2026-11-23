@@ -157,7 +157,12 @@ class ContextReadingRefusalsTest {
         assertEquals("the execution context's let chase cycles: '$c' is bound to a value that reads '$c' again -- a"
                 + " let re-bound to a value of its own name (let c = ...; let c = f($c)); rename one of them",
                 assertThrows(NotImplementedException.class,
-                        () -> com.legend.Compiler.programFacts(q.resolved(), CTX)).getMessage());
+                        // Compiler.programFacts went with main's e31b8a2bb (merged 2026-11-23): its one typing pass,
+                        // as main's Compiler.hasStatementEffects states it
+                        () -> {
+                            SpecCompiler specs = new SpecCompiler(CTX);
+                            com.legend.planner.ProgramFacts.of(specs.typeQueryBody(q.resolved()), specs);
+                        }).getMessage());
     }
 
     /** An instance runtime over t::Db whose datasource specification is {@code datasourceSpecification}. */

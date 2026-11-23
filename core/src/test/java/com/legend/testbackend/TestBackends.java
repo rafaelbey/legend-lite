@@ -22,6 +22,40 @@ public final class TestBackends {
     private TestBackends() {
     }
 
+    /** The words H2 2.x reserves that legend-engine's own H2 session frees, as main's {@code H2.NON_KEYWORDS} spells
+     *  them at {@code 4dfbb5b76} (merged into the Rust port 2026-11-23: the port's H2 is the Rust library's, whose Java
+     *  class is a shim with no such constant, so the tests hold main's words and the dialect is checked against them). */
+    public static final String H2_NON_KEYWORDS = "ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,"
+            + "ELSE,END,HOUR,KEY,MINUTE,MONTH,SECOND,SESSION_USER,SET,SOME,SYMMETRIC,SYSTEM_USER,TO,UESCAPE,USER,VALUE,"
+            + "WHEN,YEAR,OVER";
+
+    /** The settings a test's OWN H2 connection is opened with, on its URL ({@code ;NAME=VALUE} each): the H2 dialect's
+     *  non-keywords (its session statement, which a plan's run sends first) and the settings its database must have
+     *  ({@code SqlDialect.databaseSettings}, which a plan's target carries and exec writes where it opens an in-memory
+     *  H2; the C checkpoint's SHOULD-FIX 3, 2026-11-12: until then {@code H2Connector.SETTINGS}). */
+    public static String h2UrlSettings() {
+        StringBuilder url = new StringBuilder(";NON_KEYWORDS=" + H2_NON_KEYWORDS);
+        for (com.legend.sql.dialect.SqlDialect.Setting s : new com.legend.sql.dialect.H2().databaseSettings().required()) {
+            url.append(';').append(s.name()).append('=').append(s.value());
+        }
+        return url.toString();
+    }
+
+    /** The settings a plan's target on {@code type} declares its database must have, as the planner writes them
+     *  ({@code planner.Targets}: the dialect's; null where it declares none): what a test that builds its own target
+     *  carries (the C final audit's J4, 2026-11-12: a target on H2 that declares none is refused by name). */
+    public static com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings(
+            DatabaseType type) {
+        return com.legend.planner.Targets.of(new com.legend.executionplan.ExecutionPlan.Database.Platform(
+                com.legend.planner.ConnectionPlans.type(type), null), Databases.dialect(type)).settings();
+    }
+
+    /** {@link #settings(DatabaseType)} by the plan's name for the type. */
+    public static com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings(
+            com.legend.executionplan.DatabaseType type) {
+        return settings(com.legend.planner.ConnectionPlans.model(type));
+    }
+
     /** {@code type}'s backend. */
     public static TestBackend of(DatabaseType type) {
         return switch (type) {

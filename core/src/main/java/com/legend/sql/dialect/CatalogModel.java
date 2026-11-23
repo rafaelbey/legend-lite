@@ -64,9 +64,46 @@ public final class CatalogModel {
     public record Several(String text, List<Database> tables) {
     }
 
-    /** One table's part of a Database: its declaration, where it sits, and what reading it takes. */
-    private record Part(@com.legend.base.Nullable String schema, String block, String accessor, List<Conversion> conversions,
-            List<String> excluded) {
+    /**
+     * The conversions a COPY of a table of {@code columns} (its catalog rows) applies in {@code dialect}'s database, so
+     * the copy holds the declared types: a convertible table's, as {@link #database} reads it -- each column whose type
+     * the copy converts, under its name; a column no Database type holds is copied as it is. What a host's copy names
+     * (the final audit's 1(d), 2026-11-12: a host names a copy's columns, never its conversions' SQL); its select list is
+     * the dialect's ({@link SqlDialect#copySelectList}).
+     */
+    public static List<Conversion> copyConversions(List<Column> columns, SqlDialect dialect) {
+        List<Conversion> conversions = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Column c : columns) {
+            if (!seen.add(c.name().toLowerCase(java.util.Locale.ROOT))) {
+                throw new IllegalArgumentException("a copy's columns name '" + c.name() + "' twice");
+            }
+            CatalogType t;
+            try {
+                t = dialect.catalogType(c);
+            } catch (DialectCapability e) {
+                throw new DialectCapability("column '" + c.name() + "': " + e.getMessage());
+            }
+            if (t.read() != CatalogType.Read.LEFT_OUT && t.conversion() != null) {
+                conversions.add(new Conversion(c.name(), t.conversion().replace("%s", sqlIdent(c.name()))));
+            }
+        }
+        return List.copyOf(conversions);
+    }
+
+    /** One table's part of a Database: its name and its columns' declarations, where it sits, and what reading it
+     *  takes. */
+    private record Part(@com.legend.base.Nullable String schema, String table, List<String> lines, String accessor,
+            List<Conversion> conversions, List<String> excluded) {
+
+        /** The table's declaration, written at {@code indent} as it is built: each line given its indent here, never a
+         *  finished text indented again, whose quoted names may hold a line break of their own (the request-field fuzz's
+         *  finding, the user's ruling (a) of 2026-11-13: until then a schema's blocks were indented by replacing each
+         *  line break of their text, and a column named {@code a\nb} was declared {@code "a\n    b"}). */
+        String block(String indent) {
+            return "Table " + table + "\n" + indent + "(\n" + indent + "    "
+                    + String.join(",\n" + indent + "    ", lines) + "\n" + indent + ")";
+        }
     }
 
     /**
@@ -122,13 +159,13 @@ public final class CatalogModel {
         List<String> blocks = new ArrayList<>();
         for (Part p : parts) {
             if (p.schema() == null) {
-                blocks.add("    " + p.block());
+                blocks.add("    " + p.block("    "));
             }
         }
         java.util.Map<String, List<String>> bySchema = new java.util.LinkedHashMap<>();
         for (Part p : parts) {
             if (p.schema() != null) {
-                bySchema.computeIfAbsent(p.schema(), s -> new ArrayList<>()).add(p.block().replace("\n", "\n    "));
+                bySchema.computeIfAbsent(p.schema(), s -> new ArrayList<>()).add(p.block("        "));
             }
         }
         for (java.util.Map.Entry<String, List<String>> s : bySchema.entrySet()) {
@@ -181,11 +218,10 @@ public final class CatalogModel {
             throw new IllegalArgumentException("no column of '" + table
                     + "' can be read from its source: " + String.join(", ", excluded));
         }
-        String tableBlock = "Table " + ident(table, dialect) + "\n    (\n        "
-                + String.join(",\n        ", lines) + "\n    )";
         String accessor = "#>{" + path + "." + (schema == null ? "" : ident(schema, dialect) + ".")
                 + ident(table, dialect) + "}#";
-        return new Part(schema, tableBlock, accessor, List.copyOf(conversions), List.copyOf(excluded));
+        return new Part(schema, ident(table, dialect), List.copyOf(lines), accessor, List.copyOf(conversions),
+                List.copyOf(excluded));
     }
 
     /**

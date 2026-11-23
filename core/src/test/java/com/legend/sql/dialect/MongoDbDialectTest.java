@@ -85,14 +85,32 @@ class MongoDbDialectTest {
     }
 
     @Test
-    void aParameterIsAMarkerTheConnectorReplaces() {
+    void aParameterIsAPipelineVariableTheCommandsLetBinds() {
         ExecutionPlan plan = Compiler.query(Compiler.compileModel(MODEL),
                 "{n: Integer[1] | #>{test::Store.people}#->filter(x | $x.age > $n)->select(~[name])}")
                 .executionPlan("test::RT");
         ExecutionPlan.Sql sql = plan.answerSql();
         assertEquals(1, sql.slots().size(), sql.statement());
         assertEquals("n", sql.slots().get(0).parameter());
-        assertTrue(sql.statement().contains("{\"$legendParam\": \"?\"}"), sql.statement());
+        assertTrue(sql.statement().contains("\"$$lp1\""), sql.statement());
+        assertTrue(!sql.statement().contains("$legendParam"), sql.statement());
+    }
+
+    // (main's aVariableThePipelineBindsNeverTakesAParametersName is not here: it asks MongoJson's variable names directly,
+    // a pass of the Java renderer the Rust port deleted (the MongoDB switch, 2026-11-04); the Rust library's MongoDB
+    // holds the rule, replayed from main at 4dfbb5b76 (merged 2026-11-23) with its own test)
+
+    /** A parameter binds only through an aggregate command's let: an insert takes none, refused by name. */
+    @Test
+    void anInsertTakesNoParameter() {
+        com.legend.sql.SqlExpr.PlanParam n = new com.legend.sql.SqlExpr.PlanParam("n",
+                com.legend.sql.SqlExpr.PlanParam.Kind.OTHER, false, null,
+                new com.legend.sql.TypeFact.Typed(com.legend.sql.SqlType.Scalar.BIGINT, false), null);
+        DialectCapability refused = org.junit.jupiter.api.Assertions.assertThrows(DialectCapability.class,
+                () -> new MongoDb().render(new com.legend.sql.SqlDml.InsertValues(null, "people",
+                        com.legend.sql.NameQuoting.BARE, java.util.List.of("age"), java.util.Set.of(),
+                        java.util.List.of(java.util.List.of(n)))));
+        assertTrue(refused.getMessage().contains("plan parameter 'n' in an insert command"), refused.getMessage());
     }
 
     @Test
@@ -117,6 +135,25 @@ class MongoDbDialectTest {
         var digest = assertThrows(DialectCapability.class, () -> statement(
                 "#>{test::Store.people}#->extend(~h: x | $x.name->hash(meta::pure::functions::hash::HashType.MD5))"));
         assertTrue(digest.getMessage().contains("MD5 reached MongoDb"), digest.getMessage());
+    }
+
+    @Test
+    void aRelationReadTwiceIsWrittenAtEachRead() {
+        // a let's value read twice is one common table expression at the statement's head (SharedRelations,
+        // 2026-11-04); a pipeline holds none, so each read is the relation's own stages again (SharedRelationsInPlace)
+        String model = MODEL + """
+                ###Pure
+                function test::twice(t: Relation<(name:String, age:Integer)>[1]): Relation<(name:String, age:Integer)>[1]
+                {
+                  let b = $t->filter(x | $x.age > 30);
+                  $b->concatenate($b);
+                }
+                """;
+        String s = Compiler.query(Compiler.compileModel(model),
+                        "test::twice(#>{test::Store.people}#->select(~[name, age]))")
+                .executionPlan("test::RT").answerSql().statement();
+        assertTrue(s.contains("{\"$unionWith\": {"), s);
+        assertEquals(2, s.split("\"\\$gt\"", -1).length - 1, s);
     }
 
     @Test

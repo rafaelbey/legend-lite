@@ -44,7 +44,12 @@ import duckdb
 import pyarrow as pa
 
 from . import _host, compiler
-from ._types import UnknownType, is_integer
+from ._planned import Database, connect
+# the run side (C5-P, 2026-11-15): what sends a plan's statements and reads their answer, frames.py's until then and
+# named here as they always were; frames.py plans, then hands the run its statements
+from ._reads import (TYPE_KEY, Reading, UntypedColumn, begin_read, end_read, held_texts,  # noqa: F401
+                     redact_held, redacted, run_plan, to_pandas, typed_by_plan)
+from ._runs import LoadRefused, ask, run_host_load, run_statements
 
 # a frame's name is its DuckDB table and its Legend package (its model's `name::DB`): a name Pure holds unquoted. A copy
 # of the compiler's rule, ModelChanges.isIdentifier (its regex and LITERAL_WORDS), kept here so a name is refused before
@@ -59,62 +64,24 @@ _OWN = '__legend_lite_'
 # the catalog question's columns, in its order, as the model writer names them (compiler.catalog_columns_sql)
 _CATALOG_FIELDS = ('name', 'dataType', 'logicalType', 'precision', 'scale', 'notNull')
 
-# the field metadata that carries a result column's type, as the compiler typed it
-TYPE_KEY = b'legend.type'
-
 # how many models a page sent Python holds at once (Frames.model_for): a page's project, as its revisions move
 _ADMITTED = 8
 
 
-class UntypedColumn(RuntimeError):
-    """A result column its plan does not type -- the plan and the database disagree about the query's shape -- or types
-    by a name legend-lite does not read (``_types``)."""
+class ModelRefused(compiler.LegendError):
+    """A page's model the compiler refuses -- it does not parse, or does not compile -- as ``Frames.model_for`` raises
+    it: the compiler's own words and kind (the C5 follow-up, 2026-11-15). Its own class, so a caller answers it alone,
+    never a refusal of what it plans over the model."""
 
 
-def _integer(column: pa.ChunkedArray) -> pa.ChunkedArray:
-    """An Integer column as int64, from any integer the database answers with (a SUM's exact decimal(38, 0)
-    included); one with a value past 64 bits as the database stored it, exact."""
-    kind = column.type
-    if pa.types.is_int64(kind):
-        return column
-    if pa.types.is_integer(kind) or pa.types.is_null(kind) or (pa.types.is_decimal(kind) and kind.scale == 0):
-        try:
-            # a safe cast: one past 64 bits refuses it, never wrapped, and the exact value is kept
-            return column.cast(pa.int64())
-        except pa.ArrowInvalid:
-            return column
-    return column
+# the kinds the compiler refuses a model by (projects._NOT_A_MODEL's): it does not parse, or does not compile -- any
+# other kind is a failure of the compiler's own, never the model's refusal (the C5 follow-up's staging check, 2026-11-15)
+_MODEL_REFUSALS = frozenset({'PARSER', 'COMPILATION'})
 
 
-def typed_by_plan(rows: pa.Table, plan: compiler.Plan) -> pa.Table:
-    """A planned query's rows, typed by its plan: each column the compiler's type (``TYPE_KEY``), its values exact (an
-    Integer an int64, by either compiler's name for one: a server's ``precisePrimitives::BigInt`` too). A result column
-    the plan does not type is refused: the two disagree about the query's shape, a bug to surface, never a gap to fill
-    (engine-client's ``typedByPlan``); so is one typed by a name legend-lite's lattice does not know (``_types``)."""
-    types = {c.name: c.type for c in plan.columns}
-    fields, columns = [], []
-    for field, column in zip(rows.schema, rows.columns):
-        typed = types.get(field.name)
-        if typed is None:
-            raise UntypedColumn(f"the plan does not type the result column '{field.name}': {plan.sql}")
-        try:
-            integer = is_integer(typed)
-        except UnknownType as unknown:
-            raise UntypedColumn(f'{unknown}: {plan.sql}') from None
-        if integer:
-            column = _integer(column)
-        fields.append(pa.field(field.name, column.type, field.nullable, {**(field.metadata or {}), TYPE_KEY: typed}))
-        columns.append(column)
-    return pa.Table.from_arrays(columns, schema=pa.schema(fields, rows.schema.metadata))
-
-
-def to_pandas(rows: pa.Table) -> Any:
-    """Typed rows as a pandas DataFrame, each value kept as it is: an integer an integer and a boolean a boolean, nulls
-    and all (pandas' nullable ``Int64`` and ``boolean``, where its own would make them floats and objects), a Decimal
-    a ``Decimal``, a StrictDate a ``date``."""
-    import pandas as pd
-    nullable = {pa.int64(): pd.Int64Dtype(), pa.bool_(): pd.BooleanDtype()}
-    return rows.to_pandas(types_mapper=nullable.get)
+def _refusal(refused: compiler.LegendError) -> compiler.LegendError:
+    """``refused`` as the model's refusal (``ModelRefused``) when the compiler refused the model, else as it is."""
+    return ModelRefused(refused.message, refused.kind) if refused.kind in _MODEL_REFUSALS else refused
 
 
 def _arrow(frame: Any) -> pa.Table:
@@ -155,35 +122,71 @@ class Table:
         self.columns: tuple[compiler.Column, ...] = ()
         # its model, compiled once and held while the table is registered (each plan then pays for its query alone)
         self.held: compiler.HeldModel | None = None
-        # read at each query: the Arrow table its view reads now, which a read (Frames.reading) registers on its own
-        # cursor, so it reads the frame as it was when it began, whatever the frame is made since
+        # read at each query: the Arrow table its view reads now, held under the frame's name -- what its plan names it by,
+        # attached by that name on every read's own cursor (Frames.reading), so a read reads the frame as it was when it
+        # began, whatever the frame is made since
         self._arrow: pa.Table | None = None
+        # what its load attached for the connection, ``(held, as)``: attached again with the frame as it is now on the
+        # frames' connection (``_refresh``) and on every read's cursor (``_attach``)
+        self._attached: tuple[tuple[str, str], ...] = ()
+
+    def _value(self, held: str) -> pa.Table | None:
+        """The value this table holds under ``held`` -- the frame as it was last read, under its name -- or None."""
+        return self._arrow if held == self.name else None
+
+    def _attachments(self) -> list[tuple[str, Any]]:
+        """Each value its load attached for the connection, by the name the plan holds it under, ``(as, value)``: what
+        is attached on the frames' connection again (``_attach``) and on a read's own cursor (``Frames.reading``, its run
+        handed them as data); one this table no longer holds refused by name."""
+        out = []
+        for held, as_ in self._attached:
+            value = self._value(held)
+            if value is None:
+                raise LoadRefused(f"'{held}' is not a value this host holds: nothing is attached as {as_}")
+            out.append((as_, value))
+        return out
+
+    def _attach(self, target: Any) -> None:
+        """Each value its load attached for the connection, attached on ``target`` -- the frames' connection again, the
+        frame as it is now -- by the name the plan holds it under (``_attachments``)."""
+        for as_, value in self._attachments():
+            target.register(as_, value)
 
     def _load(self, arrow: pa.Table) -> None:
-        """Puts the frame in DuckDB as the table it is named, reads its catalog, and writes its model."""
+        """Puts the frame in DuckDB as the table it is named, reads its catalog, and writes its model. A PLANNED LOAD
+        (the user's ruling of 2026-11-11, "This is the right plan": ``compiler.frame_load``, run by
+        ``projects.run_host_load``): the plan names the frame -- held here under its name, never its bytes in the plan --
+        attached by that name, kept for the connection while it is read at each query (a view over it) or for the load
+        alone while it is read once (a table copied from it); the relation there before dropped first (a view whose
+        columns changed is dropped, not replaced: the copy below may change its kind of select). Until then the frame's
+        Arrow was registered on the connection outside any plan (census M14-frames)."""
         con = self._frames.connection
-        con.register(self._registered, arrow)
-        self._arrow = arrow if self.live else None
         kind = 'view' if self.live else 'table'
-        # a view whose columns changed is dropped, not replaced: the copy below may change its kind of select
-        _host.run(con, {'op': 'drop', 'kind': kind, 'target': self._target},
-                  {'op': 'relation', 'kind': kind, 'target': self._target,
-                   'from': {'relation': _host.name(self._registered)}})
-        if not self.live:
-            con.unregister(self._registered)
-        rows = con.execute(compiler.catalog_columns_sql('main', self.name)).fetchall()
+        self._arrow = arrow
+        plan = compiler.frame_load({'databaseType': 'DuckDB', 'held': self.name, 'as': self._registered,
+                                    'live': self.live, 'schema': 'main', 'relation': self.name})
+        try:
+            self._attached = run_host_load(plan, con, values=self._value).attached
+        finally:
+            # a frame read once is the database's from now on: its rows are let go
+            if not self.live:
+                self._arrow = None
+        rows = ask(con, compiler.catalog_columns_sql('main', self.name), "a catalog's question")
+        columns = [dict(zip(_CATALOG_FIELDS, row)) for row in rows]
         written = compiler.table_model({
             'table': self.name,
             'pkg': self.name,
             # a frame is ours to convert: the view applies the conversions as it reads, the copy as it is made
             'convertible': True,
             'databaseType': 'DuckDB',
-            'columns': [dict(zip(_CATALOG_FIELDS, row)) for row in rows],
+            'columns': columns,
         })
         if written['conversions']:
             source = _host.name(self._registered) if self.live else self._target
+            # its columns as the catalog holds them: the platform writes each conversion (the final audit's item 1(d),
+            # 2026-11-12: never the planner's select list handed back)
             _host.run(con, {'op': 'relation', 'kind': kind, 'target': self._target, 'replace': True,
-                            'selectList': written['copySelectList'], 'from': {'relation': source}})
+                            'convert': columns, 'from': {'relation': source}})
         self.model = written['model']
         self.runtime = written['runtime']
         self.source = written['source']
@@ -201,8 +204,10 @@ class Table:
         """Takes the frame out of DuckDB, and makes this handle unusable."""
         con = self._frames.connection
         _host.run(con, {'op': 'drop', 'kind': 'view' if self.live else 'table', 'target': self._target})
-        if self.live:
-            con.unregister(self._registered)
+        # what its load attached for the connection, let go
+        for _held, as_ in self._attached:
+            con.unregister(as_)
+        self._attached = ()
         if self.held is not None:
             self.held.close()
         self._closed = True
@@ -211,8 +216,9 @@ class Table:
         """The frame as it is now. Its rows are read again; if its columns changed, so is its model."""
         arrow = _arrow(self._read())
         if arrow.schema == self._schema:
-            self._frames.connection.register(self._registered, arrow)
+            # held under its name as it is now, and attached again by that name, as its load attached it
             self._arrow = arrow
+            self._attach(self._frames.connection)
         else:
             self._load(arrow)
 
@@ -267,51 +273,15 @@ class _File:
     runtime: str
     source: Any
     leaf: dict[str, Any] | None
+    # a remote file's settings of the connection (a bearer URL's session variable: B3's Q3), each a statement and the
+    # values it binds, which every read's cursor runs (a cursor is a connection of its own, a variable one connection's)
+    settings: tuple[tuple[str, tuple[Any, ...]], ...] = ()
+    # the values those settings bind that the engine holds (a bearer URL: B3's Q3), taken out of a read's failure (M2)
+    held_values: tuple[str, ...] = ()
 
     def hosted(self) -> dict[str, Any]:
         """As DataCube's headless code takes it (headless host-tables.ts HostFile)."""
         return {'model': self.model, 'runtime': self.runtime, 'source': self.source, 'table': self.name, 'leaf': self.leaf}
-
-
-class Reading:
-    """WHAT ONE READ SEES (docs/DATACUBE_ONE_API_PLAN_2026_10_21.md D15): the frames' database as it was when the read
-    began -- a cursor of its own, its session set as the planner's SQL expects, each frame read at each query registered
-    on it as the frame was then, in a transaction pinned as it began -- and what was served then (``hosted``, the frames'
-    and files' ``models``). Whatever is registered, read in, snapped or dropped meanwhile, on any thread, a query on it
-    reads the same rows, and no lock is held while it is used: DataCube's code, asked a call by Python, reads through it
-    and asks what it asks of Python's engine over it, on its own thread, waiting on no thread. One thread uses it at a
-    time (its read's: the caller, then DataCube's thread while the call runs)."""
-
-    def __init__(self, cursor: duckdb.DuckDBPyConnection, hosted: dict[str, Any], models: dict[str, str]) -> None:
-        self.cursor = cursor
-        self.hosted = hosted
-        self.models = models
-
-    def execute(self, sql: str) -> duckdb.DuckDBPyConnection:
-        """A statement run as this read sees the database. One that fails at run time (a value that does not convert, an
-        overflow) aborts DuckDB's transaction: begun again then, and pinned, so the read's next query runs -- seeing the
-        database as it is from then on (F36). One refused before it ran (a table not there) leaves the read as it was."""
-        try:
-            return self.cursor.execute(sql)
-        except duckdb.Error:
-            try:
-                _pin(self.cursor)
-            except duckdb.TransactionException:
-                with contextlib.suppress(duckdb.Error):
-                    self.cursor.rollback()
-                self.cursor.begin()
-                _pin(self.cursor)
-            raise
-
-    def run(self, plan: compiler.Plan) -> pa.Table:
-        """A plan's SQL run as this read sees the database, its rows typed by the plan (``typed_by_plan``)."""
-        return typed_by_plan(self.execute(plan.sql).to_arrow_table(), plan)
-
-
-def _pin(cursor: duckdb.DuckDBPyConnection) -> None:
-    """The transaction just begun on ``cursor`` pinned: DuckDB begins one on a database when it is first read, so this
-    database's catalog is read now (one of Frames' own names asked for: never a table)."""
-    _host.count(cursor, {'op': 'relationExists', 'name': _host.name(f'{_OWN}pinned', schema='main')})
 
 
 class Frames:
@@ -324,15 +294,20 @@ class Frames:
     they hold one lock."""
 
     def __init__(self, connection: duckdb.DuckDBPyConnection | None = None) -> None:
-        self.connection = connection if connection is not None else duckdb.connect()
+        # the host's view of the database: the one send and the acts that are no statement (_planned.Database); a
+        # connection a person handed in stays theirs, to use as they will
+        self.connection = connect() if connection is None else Database(connection)
         # a database Frames made itself, which legend-lite may set up for its own reading (an engine's remote files),
         # where the person's own is left as they keep it
         self.owns_connection = connection is None
         # the session the planner's SQL expects, set on the connection and on each read's own cursor (Frames.reading):
         # a cursor is a session of its own, which a connection's settings do not reach
         self._setup = compiler.session_setup('DuckDB')
-        for statement in self._setup:
-            self.connection.execute(statement)
+        # what pins a read's transaction just begun (``reading``): DuckDB begins one on a database when it is first
+        # read, so this database's catalog is read then -- one of Frames' own names asked for, never a table. Planned
+        # here once, so a read's run plans nothing (C5-P, 2026-11-15: until then planned at each read, beside its run)
+        (self._pin,) = _host.statements({'op': 'relationExists', 'name': _host.name(f'{_OWN}pinned', schema='main')})
+        run_statements(self.connection, self._setup, "a session's setup")
         self._lock = threading.RLock()
         # each thread's read in progress (``reading``): what DataCube's code, asked a call by it, reads through
         self._local = threading.local()
@@ -344,6 +319,9 @@ class Frames:
         # the views a page's remote files are read through (remote.json; docs/DATACUBE_ONE_APP_DESIGN_2026_10_11.md
         # §4.3) and the snaps' copies, each by its name (_File)
         self._files: dict[str, _File] = {}
+        # the names a copy is being filled under with the frames let go (``streaming_file``): no frame, file or other
+        # copy takes one until it is kept or dropped
+        self._reserved: set[str] = set()
         # the models a page sent that read only what Python serves (model_for), each held with the tables it declares
         # (checked again at each use: a table no longer served is no longer read), while recent: a page's project, most
         # recent last
@@ -371,6 +349,8 @@ class Frames:
             if key in self._files:
                 raise ValueError(f'a page\'s file was read into a table named {self._files[key].name!r}: '
                                  'a frame takes another name')
+            if key in self._reserved:
+                raise ValueError(f'a snap is being copied into a table named {name!r}: a frame takes another name')
             if old is not None:
                 old._drop()
             elif self._exists(name):
@@ -390,9 +370,15 @@ class Frames:
     def run(self, plan: compiler.Plan) -> pa.Table:
         """PYTHON'S EXECUTOR: a plan's SQL run on this database, its rows typed by the plan (``typed_by_plan``) --
         a table's query, a grid's rows, and a page's grid planned and run in Python (the engine's plan-and-run.json).
-        Only SQL a planner wrote for this database comes here."""
+        Only SQL a planner wrote for this database comes here (the run: ``_reads.run_plan``)."""
         with self._lock:
-            return typed_by_plan(self.connection.execute(plan.sql).to_arrow_table(), plan)
+            return run_plan(self.connection, plan, self.held_values())
+
+    def held_values(self) -> tuple[str, ...]:
+        """Every value the kept remote files' settings bind that the engine holds (a bearer URL): what a failure's words
+        are cleared of before they are raised (M2)."""
+        with self._lock:
+            return tuple(v for f in self._files.values() for v in f.held_values)
 
     @contextlib.contextmanager
     def serving(self) -> Iterator[dict[str, str]]:
@@ -443,19 +429,21 @@ class Frames:
         return sorted(t for t in own if t not in served) + sorted(other)
 
     @staticmethod
-    def _declared(model: str) -> set[str] | None:
+    def _declared(model: str, surface: bool = False) -> set[str] | None:
         """The tables a model's Databases declare in the database's own schema, lower-cased -- or None: it does not read
         as a model, or declares a table of another schema (no table of this database)."""
-        declared = Frames._tables_of(model)
+        declared = Frames._tables_of(model, surface)
         return None if declared is None or declared[1] else declared[0]
 
     @staticmethod
-    def _tables_of(model: str) -> tuple[set[str], set[str]] | None:
+    def _tables_of(model: str, surface: bool = False) -> tuple[set[str], set[str]] | None:
         """The tables a model's Databases declare: those of the database's own schema, lower-cased, and those of another,
-        as ``SCHEMA.TABLE`` -- or None: it does not read as a model."""
+        as ``SCHEMA.TABLE`` -- or None: it does not read as a model (``surface``: the compiler's refusal raised)."""
         try:
             elements = compiler.model_elements(model)
         except compiler.LegendError:
+            if surface:
+                raise
             return None
         own: set[str] = set()
         other: set[str] = set()
@@ -473,7 +461,9 @@ class Frames:
         option (c)): one held for a frame or a page's file (``held_for``), or a model the page sent -- its project's, say
         -- every table of whose Databases is one Python serves, so the SQL planned over it reads only what Python showed
         the page, never another table of this database (a person's own, an attached database's). Held while recent;
-        None when it declares a table Python does not serve, or does not read as a model."""
+        None when it declares a table Python does not serve; one that does not parse, or reads as a model of served
+        tables but does not compile, is refused by the compiler's own words (``ModelRefused``: the C5 follow-up's held
+        item and its check, 2026-11-15 -- until then None, and the page told this engine serves none of its tables)."""
         with self._lock:
             held = self.held_for(model)
             if held is not None:
@@ -483,16 +473,21 @@ class Frames:
                 held, tables = self._admitted.pop(model)
                 self._admitted[model] = (held, tables)
                 return held if tables <= served else None
-            tables = self._declared(model)
+            try:
+                tables = self._declared(model, surface=True)
+            except compiler.LegendError as refused:
+                # it does not read as a model: the compiler's words (the C5 follow-up's check, 2026-11-15); a failure of
+                # the compiler's own (no refusal) raised as it is
+                raise _refusal(refused) from refused
             if tables is None:
                 return None
             if not tables <= served:
                 return None
+            # it reads as a model of the tables served; one that does not compile raises the compiler's refusal
             try:
                 held = compiler.HeldModel(model)
-            except compiler.LegendError:
-                # it reads as a model, but does not compile: no model to plan over
-                return None
+            except compiler.LegendError as refused:
+                raise _refusal(refused) from refused
             self._admitted[model] = (held, frozenset(tables))
             while len(self._admitted) > _ADMITTED:
                 self._admitted.pop(next(iter(self._admitted)))[0].close()
@@ -526,13 +521,54 @@ class Frames:
                                             'target': _host.name(name, schema='main')})
                 raise
 
-    def keep_file(self, name: str, made: Mapping[str, Any], view: bool = False) -> None:
+    @contextlib.contextmanager
+    def streaming_file(self, asked: str) -> Iterator[tuple[str, Database]]:
+        """A NAME RESERVED, AND A SESSION OF ITS OWN, FOR A TABLE FILLED WITH THE FRAMES LET GO (the final audit's item 3,
+        2026-11-12: a warehouse snap streamed its rows holding the frames' lock and the headless turn, so a slow
+        warehouse held every other read and every other call into DataCube's code). The name is taken as
+        ``reading_file`` takes it, under the lock, and held reserved -- no frame, file or other copy takes it -- while the
+        caller fills the table on the session yielded (a cursor of the connection, set up as a read's is) with the lock
+        free; then it keeps it with ``keep_file`` (taking the lock). A fill that fails leaves nothing under the name: what
+        it made is dropped, under the lock, and the name freed."""
+        if not _NAME.match(asked) or asked in _LITERALS:
+            raise ValueError(f"a file's table is named by a plain identifier (letters, digits, '_'), not {asked!r}")
+        if asked.lower().startswith(_OWN):
+            raise ValueError(f'a name beginning {_OWN} is legend-lite\'s own, not a file\'s: {asked!r}')
+        self._writing()
+        with self._lock:
+            name, n = asked, 2
+            while self._taken(name):
+                name, n = f'{asked}_{n}', n + 1
+            self._reserved.add(name.lower())
+        cursor: Database | None = None
+        try:
+            cursor = self.connection.cursor()
+            run_statements(cursor, self._setup, "a session's setup")
+            yield name, cursor
+        except BaseException:
+            with self._lock:
+                dropped = self._files.pop(name.lower(), None)
+                if dropped is not None:
+                    dropped.held.close()
+                _host.run(self.connection, {'op': 'drop', 'kind': 'table', 'target': _host.name(name, schema='main')})
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            with self._lock:
+                self._reserved.discard(name.lower())
+
+    def keep_file(self, name: str, made: Mapping[str, Any], view: bool = False,
+                  settings: tuple[tuple[str, tuple[Any, ...]], ...] = (), held: tuple[str, ...] = ()) -> None:
         """The table a page's file was read into, the view a remote file is read through (``view``) or a snap's copy
         (``reading_file``'s name), as DataCube's code read it (``made``: its model, runtime and the relation that reads
         it -- ``source`` -- and, a page's file or remote file, the file it is: headless ingest's and mount's ``leaf``):
-        served beside the frames' from now on, a file by what a page names it by (``hosted``)."""
-        held = compiler.HeldModel(made['model'])
-        kept = _File(name, made['model'], view, held, made.get('runtime', ''), made.get('source'), made.get('leaf'))
+        served beside the frames' from now on, a file by what a page names it by (``hosted``). ``settings``: a remote
+        file's settings of the connection, run on every read's cursor while it is kept (B3's Q3); ``held``, the values
+        they bind that the engine holds, taken out of a failure's words (M2)."""
+        model = compiler.HeldModel(made['model'])
+        kept = _File(name, made['model'], view, model, made.get('runtime', ''), made.get('source'), made.get('leaf'),
+                     tuple(settings), tuple(held))
         with self._lock:
             before = self._files.get(name.lower())
             self._files[name.lower()] = kept
@@ -565,7 +601,8 @@ class Frames:
     def plan_over(self, model: str, plan: Callable[[compiler.HeldModel], Any]) -> Any:
         """``plan`` against the model a page's query may be planned over (``model_for``), held while it plans -- a frame
         registered again meanwhile lets go of its model only after -- or None: no such model served. For a read's query
-        (D15): the model of that text is of the tables the read sees as they were (the same text, the same columns)."""
+        (D15): the model of that text is of the tables the read sees as they were (the same text, the same columns). A
+        model that does not parse or compile raises the compiler's refusal (``ModelRefused``, ``model_for``)."""
         with self._lock:
             held = self.model_for(model)
             return None if held is None else plan(held)
@@ -580,7 +617,7 @@ class Frames:
     def _taken(self, name: str) -> bool:
         """Whether a file's table may not take ``name``: a frame's, a file's, or any table or view in the database."""
         key = name.lower()
-        if key in self._tables or key in self._files:
+        if key in self._tables or key in self._files or key in self._reserved:
             return True
         # this database's own and its temporary ones, which a bare name reads: a project's database attached beside it
         # (C5) holds none of the names a file may take
@@ -589,7 +626,7 @@ class Frames:
     def taken(self, name: str) -> bool:
         """Whether ``name`` is a frame's or a page's file's table: a frame of that name cannot be registered."""
         with self._lock:
-            return name.lower() in self._tables or name.lower() in self._files
+            return name.lower() in self._tables or name.lower() in self._files or name.lower() in self._reserved
 
     def _exists(self, name: str) -> bool:
         return _host.count(self.connection, {'op': 'relationExists', 'name': _host.name(name, schema='main')}) > 0
@@ -637,29 +674,34 @@ class Frames:
             for table in self._tables.values():
                 if table.live:
                     table._ready()
+            # each frame's attachment of the connection, by the name its plan holds it under (a cursor is a connection
+            # of its own): every query reads the frame as it was when this read began
+            attachments = [a for table in self._tables.values() for a in table._attachments()]
             cursor = self.connection.cursor()
             try:
-                for statement in self._setup:
-                    cursor.execute(statement)
-                for table in self._tables.values():
-                    if table.live:
-                        cursor.register(table._registered, table._arrow)
-                cursor.begin()
-                # pinned while the lock is held: this read sees the database as it is now
-                _pin(cursor)
+                # the read begun by its run (``_reads.begin_read``): the session's setup, each remote file's settings of
+                # the connection with its bound values (B3's Q3: a bearer URL's session variable, which a view of it
+                # reads, is one connection's), the attachments, and the transaction begun and pinned while the lock is
+                # held -- this read sees the database as it is now
+                begin_read(cursor, self._setup, [s for kept in self._files.values() for s in kept.settings],
+                           attachments, self._pin)
             except BaseException:
                 cursor.close()
                 raise
             read = Reading(cursor, self._hosted(), {**{t.name: t.model for t in self._tables.values()},
-                                                    **{f.name: f.model for f in self._files.values()}})
+                                                    **{f.name: f.model for f in self._files.values()}},
+                           tuple(v for f in self._files.values() for v in f.held_values))
         self._local.reading = read
         try:
             yield read
-        finally:
+        except BaseException as failing:
             self._local.reading = None
-            with contextlib.suppress(duckdb.Error):
-                cursor.rollback()
-            cursor.close()
+            # the read's transaction let go by its run (C5-P, A3: a transaction's bounds are run acts), its cursor
+            # closed; the read's own failure stays the one raised (a rollback's noted on it: the C5 follow-up)
+            end_read(cursor, failing)
+            raise
+        self._local.reading = None
+        end_read(cursor, None)
 
     def reading_now(self) -> Reading | None:
         """The read this thread is in (``reading``), or None."""
@@ -689,10 +731,12 @@ class Frames:
                 'remotes': {f.leaf['url']: f.hosted() for f in read if 'url' in f.leaf}}
 
     def owned(self) -> list[str]:
-        """The tables and views of this database a page's grids read -- each frame's, each page's file's -- none of which a
-        flow's table Output may write (DataCube's table writer refuses them by name)."""
+        """The tables and views of this database a page's grids read -- each frame's, each page's file's -- and each name a
+        snap's copy is being filled under (``streaming_file``'s reservation), none of which a flow's table Output may
+        write (DataCube's table writer refuses them by name). A reserved name left out let an Output make the table the
+        snap's copy then dropped and replaced (the closing audit's item 1, 2026-11-13)."""
         with self._lock:
-            return [t.name for t in self._tables.values()] + list(self._files)
+            return [t.name for t in self._tables.values()] + list(self._files) + sorted(self._reserved)
 
     def read_files(self) -> dict[str, str]:
         """Each page's file this database read in, by its bytes' hash (its ``leaf``'s): the table it was read into."""

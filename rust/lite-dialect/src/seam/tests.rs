@@ -45,7 +45,7 @@ fn facts_are_duckdbs() {
         r#"{"temporaryTables":true,"loadsRowsInBulk":true,"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"#
             + r#""inMemoryPath":":memory:","scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647}"#
+            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
     );
 }
 
@@ -55,6 +55,15 @@ struct Plain;
 impl SqlDialect for Plain {
     fn dialect_name(&self) -> &'static str {
         "Plain"
+    }
+    fn timestamp_column_digits(&self) -> i32 {
+        6
+    }
+    fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
+        None
+    }
+    fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
+        None
     }
     fn render(&self, _: SqlQuery) -> Result<String, Refusal> {
         Ok("q".into())
@@ -112,7 +121,7 @@ fn the_interfaces_defaults_answer_as_javas() {
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"#
             + r#""keysSnapshot":{"refused":{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached "#
             + r#"Plain, which says no snapshot for it"}},"resultColumnLimit":{"refused":{"kind":"DIALECT_CAPABILITY","#
-            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647}"#
+            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
     );
     assert_eq!(d.script(&["a".into(), "b".into()]), "a;\nb;");
     assert_eq!(d.script(&[]), ";");

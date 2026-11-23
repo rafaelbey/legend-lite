@@ -17,7 +17,7 @@
 
 import { UI_LOCALE } from '../../engine-client/src/locale.ts';
 import { hostOf, receiptLabel, receiptLines } from '../../engine-client/src/receipt.ts';
-import type { WarehouseEngine } from '../../engine-client/src/warehouse.ts';
+import type { LiveWarehouse } from '../../engine-client/src/warehouse-session.ts';
 import { sessionExpired } from '../../engine-client/src/warehouse-session.ts';
 import type { PrintStyle } from '../../engine-client/src/pure-v1.ts';
 import { isQueryFailure, type QueryLens, type QueryRunner } from './runner.ts';
@@ -53,7 +53,7 @@ import {
   gridGesture, gridGestureGiven, type GestureArgs, type GestureGrid, type GridGestureArgs, type GridGestureName,
 } from './grid-gestures.ts';
 import type { Lambda } from '../../pure-protocol/src/index.ts';
-import type { QueryEngine } from '../../engine-client/src/engine.ts';
+import type { QueryEngine } from '../../engine-client/src/query-engine.ts';
 import { describePlane, type RemoteSource } from '../../engine-client/src/snap.ts';
 import type { HostSnap, SnapTarget } from './cube.ts';
 import { exportFileName, toClipboard, toEml } from './export.ts';
@@ -80,10 +80,12 @@ import {
 } from './export-render.ts';
 import { cubeScopeOf, newCubeScope } from './ui/scope.ts';
 import type { CubePage, ChartSource, PageEdit, SpawnedGrid, SpawnOptions } from './page/cube-page.ts';
+import type { TsReader } from './timeseries-text.ts';
 import type { PageCommand, PageDraft } from './page-commands.ts';
 import type { PageState } from './page-state.ts';
 import {
-  PAGE_CUBE, cubesHeld, gridCopyOf, pageFile, startingViews, writePage, writePageOf, type ChartView, type GridCopy, type PageDocument, type PageViews,
+  PAGE_CUBE, cubesHeld, freshLinksWarning, gridCopyOf, pageFile, startingViews, writePage, writePageOf, type ChartView, type GridCopy,
+  type PageDocument, type PageViews,
 } from './page-document.ts';
 import { FormatterCache, headlineFormat, type ColumnFormat } from './format.ts';
 import { DataGrid } from './grid/grid.ts';
@@ -227,6 +229,10 @@ export type CubeAppQuerySource =
 export interface CubeAppBaseOptions {
   /** Named hierarchies offered in the toolbar and the editor. */
   readonly dimensions?: readonly Dimension[];
+  /** Core's reader of a timeseries series' #TS text, for the board this cube makes alone (page/cube-page.ts
+   *  CubePageOptions.readText): without it a timeseries tile there says its host reads none. A page's grid has its
+   *  page's (onTimeseries). */
+  readonly readText?: TsReader;
   /**
    * The configuration to open on.
    *
@@ -3070,6 +3076,7 @@ export class CubeApp {
   #gridOver(source: GridSource): (host: HTMLElement, options: SpawnOptions) => SpawnedGrid {
     return (host, spawned) => new CubeApp(host, source.snapshot, {
       ...source.place,
+      ...(this.#options.readText ? { readText: this.#options.readText } : {}),
       ...(source.snapTarget ? { snapTarget: source.snapTarget } : {}),
       ...(source.hostSnap ? { hostSnap: source.hostSnap } : {}),
       ...(source.signInAgain ? { signInAgain: source.signInAgain } : {}),
@@ -3130,6 +3137,8 @@ export class CubeApp {
       grid: { element: body, source: this.chartSource(), head: this.#tileHeadEl, state: this.#tileStateEl,
         ...(this.tileAbout() !== undefined ? { about: this.tileAbout()! } : {}) },
       onChange: () => this.#pageChanged(),
+      // its timeseries tiles' texts read by core, as a page's are (A3 step 3)
+      ...(this.#options.readText ? { readText: this.#options.readText } : {}),
       // its edits applied to its page's state by the page commands' one rule, told, the board put at what they make (P13)
       onPageEdit: (edit) => this.#pageEdit(edit),
       taken: () => (this.#page ? takenIds(this.#page.state.draft) : []),
@@ -3160,6 +3169,7 @@ export class CubeApp {
       get configuration() { return app.#config; },
       run: (query, snapshot, signal) => this.#controller.runQuery(query, snapshot, undefined, signal),
       print: (query) => this.#controller.print(query, 'PRETTY'),
+      tsStatement: (query) => this.#controller.tsStatement(query),
       format: (value, column, type, headline) =>
         this.#formatters.format(value, headline ? headlineFormat(this.#formats[column], type, value) : this.#formats[column], type),
       unit: (column) => {
@@ -3218,6 +3228,7 @@ export class CubeApp {
           : { engine: o.engine, planner: o.planner, ...(o.live ? { live: o.live } : {}) };
         const grid = new CubeApp(host, snapshot, {
           ...source,
+          ...(o.readText ? { readText: o.readText } : {}),
           ...(o.snapTarget ? { snapTarget: o.snapTarget } : {}),
           ...(o.hostSnap ? { hostSnap: o.hostSnap } : {}),
           ...(o.signInAgain ? { signInAgain: o.signInAgain } : {}),
@@ -3494,6 +3505,9 @@ export class CubeApp {
       return;
     }
     download(`${exportFileName(title, new Date())}.json`, 'application/json', made.file);
+    // a remote file's link written without its query string (a presigned link's token), said
+    const warning = freshLinksWarning(made.freshLinks);
+    if (warning) this.#status(warning, 'warn');
   }
 
   // -- where its rows are: Snap as page state (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.8) ---------------
@@ -4867,7 +4881,7 @@ export class CubeApp {
     const live = this.#options.runner === undefined ? this.#options.live : undefined;
     // a live plane that signs in again (the warehouse's engine), asked by what it does: the driver is loaded only once
     // a page signs in to a warehouse (services/browser.ts); else the host's own sign-in (a table it reads)
-    const again = live && 'signInAgain' in live ? (password: string) => (live as WarehouseEngine).signInAgain(password)
+    const again = live && 'signInAgain' in live ? (password: string) => (live as LiveWarehouse).signInAgain(password)
       : this.#options.signInAgain;
     if (!expired || !again) return null;
     return {
