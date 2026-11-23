@@ -65,6 +65,7 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 database_type: cd.database_type,
                 specification: cd.specification.clone(),
                 authentication: cd.authentication.clone(),
+                row_mappers: cd.row_mappers.clone(),
             }))
         }),
         E::DataSpaceDefinition(ds) => data_space(ds, scope)?.map(E::DataSpaceDefinition),

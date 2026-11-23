@@ -618,8 +618,11 @@ pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> 
                     let s = synth();
                     let mut cd = to_relational_connection(s.clone(), rc)?;
                     if cd.store_name.is_none() {
-                        // an inline island may omit store: the outer binding names it
+                        // an inline island may omit store: the outer binding names it. Java rebuilds the record with
+                        // its five-component constructor here, which declares no row mappers: the island's own
+                        // mappers are not carried (FromProtocol's inline relational arm, main's 5e25dba58)
                         cd.store_name = Some(store.clone());
+                        cd.row_mappers = list(Vec::new());
                     }
                     inline.push(PackageableElement::ConnectionDefinition(Arc::new(cd)));
                     bindings.get_or_insert_with(store.clone(), Vec::new).push(s);
@@ -1079,12 +1082,25 @@ fn to_relational_connection(
             },
         )),
     };
+    // quoteIdentifiers rides the PROTOCOL record only (wire parity); lite's SQL renderers decide quoting themselves, so
+    // the model deliberately does not carry it. The post-processors that MAP the connection's tables (a mapper's table
+    // and schema renames, a relational mapper's), which change the rows a query reads -- named, so a query on the
+    // connection is refused until they are applied (Compiler.executesOn); CTE extraction spells the SQL only
+    let mut row_mappers: Vec<JStr> = Vec::new();
+    for pp in &r.post_processors {
+        match pp {
+            p::PPostProcessor::PMapperPostProcessor(_) => row_mappers.push(JStr::from("mapper")),
+            p::PPostProcessor::PRelationalMapperPostProcessor(_) => row_mappers.push(JStr::from("relationalMapper")),
+            p::PPostProcessor::PExtractSubQueriesAsCtesPostProcessor(_) => {}
+        }
+    }
     Ok(ConnectionDefinition {
         qualified_name,
         store_name: r.element.clone(),
         database_type,
         specification: spec,
         authentication: auth,
+        row_mappers: list(row_mappers),
     })
 }
 

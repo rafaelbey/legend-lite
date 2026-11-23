@@ -879,6 +879,7 @@ pub struct ConnectionDefinition {
     pub database_type: ConnectionDefinitionDatabaseType,
     pub specification: ConnectionSpecification,
     pub authentication: AuthenticationSpec,
+    pub row_mappers: Arc<[JStr]>,
 }
 
 impl Codec for ConnectionDefinition {
@@ -895,6 +896,8 @@ impl Codec for ConnectionDefinition {
         { let v = &self.specification; v.write(w, true); }
         w.raw(",\"authentication\":");
         { let v = &self.authentication; v.write(w, true); }
+        w.raw(",\"rowMappers\":");
+        { let v = &self.row_mappers; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
         w.raw("}");
     }
 }

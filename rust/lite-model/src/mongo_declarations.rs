@@ -74,6 +74,8 @@ pub fn to_connection(qualified_name: JStr, c: &p::PMongoDbConnection) -> Result<
         database_type,
         specification: spec,
         authentication: auth,
+        // `new ConnectionDefinition(...)`'s five-component form: no post-processor maps a MongoDB connection's tables
+        row_mappers: crate::linked::list(Vec::new()),
     })
 }
 
