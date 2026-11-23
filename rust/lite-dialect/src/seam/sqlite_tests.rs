@@ -51,12 +51,10 @@ const OFFSET_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type"
 
 #[test]
 fn queries_render_as_sqlite_writes_them() {
-    // one of a declared kind: its placeholder SQLite's on main (P4), not yet replayed here
+    // one of a declared kind (main's P4): a Date bound as its text, cast to TEXT
     assert_eq!(
-        refused(SQ, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        Refusal::capability(
-            "plan parameter 't' declared DATE: a placeholder typed by its declared kind is not yet replayed into the Rust dialects (stage A)"
-        )
+        ok(SQ, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
+        r#"{"sql":"SELECT CAST(? AS TEXT) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","asText":{"fraction":null}}}],"regions":[]}"#
     );
     // a boolean is 1 or 0; an OFFSET takes a LIMIT of -1
     assert_eq!(

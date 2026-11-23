@@ -52,14 +52,14 @@ fn queries_are_aggregate_commands() {
     // a plan parameter is the marker document the connector replaces, bound by its place among the markers
     assert_eq!(
         ok("query.renderStatement", &wrap("query", PARAM)),
-        r#"{"sql":"{\"aggregate\": 1, \"pipeline\": [{\"$documents\": [{}]}, {\"$replaceWith\": {\"p\": {\"$legendParam\": \"?\"}}}], \"cursor\": {}}","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"BIGINT","hole":null}}],"regions":[]}"#
+        r#"{"sql":"{\"aggregate\": 1, \"pipeline\": [{\"$documents\": [{}]}, {\"$replaceWith\": {\"p\": \"$$lp1\"}}], \"cursor\": {}}","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[]}"#
     );
     let r = refused("query.render", &wrap("query", PARAM));
     assert_eq!(
         (r.kind(), r.message.as_str()),
         (
             "ILLEGAL_STATE",
-            "a statement with bound parameters [Bind[parameter=n, binding=One[nullType=BIGINT, hole=null]]] was asked \
+            "a statement with bound parameters [Bind[parameter=n, binding=One[nullType=BIGINT, asText=null]]] was asked \
              for as text: render it as a statement"
         )
     );

@@ -26,16 +26,16 @@ use crate::explosion_markers::{
 };
 use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
-use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
+use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::{AsText, RenderedStatement};
 use crate::typing::{self, source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, common_subexpressions, passes, shared_passes};
 use lite_sql::{
-    AggFn, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, OutputCol,
-    Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin,
+    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::RefCell;
 use std::sync::LazyLock;
@@ -1459,27 +1459,15 @@ impl AnsiSqlRenderer for BigQuery {
         Ok(sb)
     }
 
-    /// A naive date-time is a DATETIME of six fraction digits at most (finer ones cut).
+    /// A naive date-time is a DATETIME; it holds microseconds (a literal with nine digits is refused, measured), and a
+    /// literal of a finer digit is refused at planning ([`AnsiSqlRenderer::literal_fraction_digits`]; main's S181, A7).
     fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
-        let t = iso.replace('T', " ");
-        let units: Vec<u16> = t.encode_utf16().collect();
-        let t = match units.iter().rposition(|&u| u == u16::from(b'.')) {
-            Some(dot) => {
-                let digits = units[dot + 1..]
-                    .iter()
-                    .take_while(|&&u| lite_javacompat::character::is_digit(u))
-                    .count();
-                if digits > 6 {
-                    let kept = String::from_utf16_lossy(&units[..dot + 7]);
-                    let rest = String::from_utf16_lossy(&units[dot + 1 + digits..]);
-                    format!("{kept}{rest}")
-                } else {
-                    t
-                }
-            }
-            None => t,
-        };
-        Ok(format!("DATETIME '{t}'"))
+        Ok(format!("DATETIME '{}'", iso.replace('T', " ")))
+    }
+
+    /// 6: its `DATETIME` keeps microseconds (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        6
     }
 
     /// A Float literal is an exact BIGNUMERIC; a magnitude BIGNUMERIC cannot hold, NaN and the infinities FLOAT64.
@@ -1972,18 +1960,28 @@ impl AnsiSqlRenderer for BigQuery {
         aggregates::format_text(parts)
     }
 
-    /// A date-time parameter is cast to DATETIME; finer than a microsecond, its first six digits.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        match kind {
-            ValueKind::Date => Ok(TypeSpelling::new("DATE", Digits::None)),
-            ValueKind::DateTime => Ok(TypeSpelling::new("DATETIME", Digits::None)),
-            ValueKind::DateTimeNanos => Ok(TypeSpelling {
-                name: "DATETIME".to_owned(),
-                digits: Digits::None,
-                fraction: Some(6),
-            }),
-            ValueKind::Integer | ValueKind::Decimal | ValueKind::Floating => ansi::hole_type(kind),
+    /// A Date parameter is a `DATE`, as upstream's BigQuery extension writes it (`PARSE_DATE`); a DateTime a
+    /// `DATETIME` of six digits of a second, a value of finer ones refused by the statement's own raise (main's S181,
+    /// A7; D1, P4).
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            // (a Date's placeholder is upstream's own PARSE_DATE, placeholder() below; its text bound as a date's)
+            DeclaredKind::Date => Some(ansi::ParameterType::text("DATE", None)),
+            DeclaredKind::DateTime => Some(ansi::ParameterType::text("DATETIME", Some(6))),
+        })
+    }
+
+    /// A Date parameter's placeholder as upstream's BigQuery extension writes a Date's literal: `PARSE_DATE('%Y-%m-%d',
+    /// ?)`, the value bound as its date text (main's A6, 2026-11-10). Every other parameter as the base writes it.
+    fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
+        if p.declared == Some(DeclaredKind::Date) {
+            w.append("PARSE_DATE('%Y-%m-%d', ")
+                .bind(ansi::text_bind(p, AsText { fraction: None })?)
+                .append(")");
+            return Ok(());
         }
+        ansi::placeholder(self, w, p)
     }
 
     /// This database's name for each scalar type, a refusal where it has none.

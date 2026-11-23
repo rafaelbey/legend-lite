@@ -13,7 +13,7 @@ use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Bind, Binding, Digits, RenderedStatement, TypeSpelling, ValueKind, list_text};
+use crate::statement::{AsText, Bind, Binding, RenderedStatement, list_text};
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
@@ -759,7 +759,8 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             w.append(&text);
         }
         SqlExpr::TimestampLit { iso, .. } => {
-            let text = d.timestamp_lit(iso)?;
+            let kept = kept_fraction(d, iso)?;
+            let text = d.timestamp_lit(&kept)?;
             w.append(&text);
         }
         SqlExpr::TimeLit { iso, .. } => {
@@ -1721,41 +1722,178 @@ pub fn varchar_cast<D: AnsiSqlRenderer>(
     Ok(())
 }
 
-/// A plan parameter's placeholder: the value bound bare.
-pub fn placeholder<D: AnsiSqlRenderer>(_d: &D, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
-    declared_unreplayed(p)?;
-    let bind = scalar_bind(p)?;
-    w.bind(bind);
+/// `iso`, a date-time literal's text, with no fraction digit past the digits this database's literal keeps (Java's
+/// `keptFraction`, main's S181 of 2026-11-10, A7): zeros past them dropped (they are no digit of the value), any other
+/// digit past them refused by name -- the value, its digits and the digits kept; never cut and never sent for the
+/// database to round.
+pub fn kept_fraction<D: AnsiSqlRenderer>(d: &D, iso: &str) -> Result<String, Refusal> {
+    // by UTF-16 unit, a digit as Java's Character.isDigit says
+    let units: Vec<u16> = iso.encode_utf16().collect();
+    let Some(dot) = units.iter().rposition(|&u| u == u16::from(b'.')) else {
+        return Ok(iso.to_owned());
+    };
+    let mut end = dot + 1;
+    while end < units.len() && lite_javacompat::character::is_digit(units[end]) {
+        end += 1;
+    }
+    let written = end - dot - 1;
+    let mut significant = written;
+    while significant > 0 && units[dot + significant] == u16::from(b'0') {
+        significant -= 1;
+    }
+    let kept = usize::try_from(d.literal_fraction_digits()).unwrap_or(0);
+    if significant > kept {
+        return Err(Refusal::capability(format!(
+            "the date-time {iso} has {significant} fraction digits; {} keeps {kept}: refused, never cut (S181)",
+            d.simple_name()
+        )));
+    }
+    if written <= kept {
+        return Ok(iso.to_owned());
+    }
+    let head = if kept == 0 {
+        &units[..dot]
+    } else {
+        &units[..dot + 1 + kept]
+    };
+    Ok(format!(
+        "{}{}",
+        String::from_utf16_lossy(head),
+        String::from_utf16_lossy(&units[end..])
+    ))
+}
+
+/// A plan parameter's placeholder (Java's `placeholder`; D1, P4 `4793298ba`): typed by its DECLARED Pure type, never
+/// by the value. A parameter of a declared kind this dialect types ([`AnsiSqlRenderer::parameter_type`]) is cast to
+/// it, a date or date-time bound as its text; any other is bound bare. A slot that keeps fewer than nine digits of a
+/// second refuses a finer value by the statement's own raise (S181): the text's digits past the kept ones must be
+/// zeros, and the database reads the text without them.
+pub fn placeholder<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
+    let declared = p.declared;
+    let r#type = match declared {
+        None => None,
+        Some(kind) => d.parameter_type(kind)?,
+    };
+    let Some(r#type) = r#type else {
+        let bind = scalar_bind(p)?;
+        w.bind(bind);
+        return Ok(());
+    };
+    let as_text = r#type.as_text;
+    let kept = as_text.and_then(|t| t.fraction);
+    let (Some(as_text), Some(kept)) = (as_text, kept.filter(|k| *k < 9)) else {
+        let bind = match as_text {
+            None => scalar_bind(p)?,
+            Some(t) => text_bind(p, t)?,
+        };
+        w.append("CAST(")
+            .bind(bind)
+            .append(" AS ")
+            .append(&r#type.name)
+            .append(")");
+        return Ok(());
+    };
+    let text = cast_type_name(d, &SqlType::Scalar(Scalar::Varchar))?;
+    let past = 9 - kept;
+    let kind = if declared == Some(DeclaredKind::Date) {
+        "Date"
+    } else {
+        "DateTime"
+    };
+    let raise = crate::build::call(
+        SqlFn::Error,
+        vec![crate::build::string_lit(&format!(
+            "the {kind} parameter '{}' has more fraction digits than {} keeps ({kept}): refused, never cut (S181)",
+            p.name,
+            d.simple_name()
+        ))],
+    );
+    let value = |w: &mut SqlWriter| -> Result<(), Refusal> {
+        w.append("CAST(")
+            .bind(text_bind(p, as_text)?)
+            .append(&format!(" AS {text})"));
+        Ok(())
+    };
+    let length = |w: &mut SqlWriter| -> Result<(), Refusal> {
+        w.append("LENGTH(");
+        value(w)?;
+        w.append(")");
+        Ok(())
+    };
+    // the text has a time where it is longer than a date's (at most 12: a sign and five digits of a year)
+    w.append("CAST(CASE WHEN ");
+    length(w)?;
+    w.append(" > 19 AND SUBSTRING(");
+    value(w)?;
+    w.append(", ");
+    length(w)?;
+    w.append(&format!(" - {}) <> '{}' THEN ", past - 1, "0".repeat(past as usize)))
+        .expr(d, &raise, 0)?
+        .append(" WHEN ");
+    length(w)?;
+    w.append(" > 19 THEN SUBSTRING(");
+    value(w)?;
+    w.append(", 1, ");
+    length(w)?;
+    // the kept digits, and the point with them where none is kept
+    w.append(&format!(" - {}) ELSE ", if kept == 0 { past + 1 } else { past }));
+    value(w)?;
+    w.append(" END AS ").append(&r#type.name).append(")");
     Ok(())
 }
 
-// STAGE-A-REPLAY: AnsiSqlRenderer.java:placeholder and parameterType, each dialect's parameterType (main's P4,
-// 4793298ba): a placeholder typed by the parameter's declared Pure type, where the type hole was
-/// A parameter of a declared kind (main's `DeclaredKind`), whose placeholder each dialect types by that kind: refused
-/// by name until the dialect replay writes it.
-pub fn declared_unreplayed(p: &PlanParam<'_>) -> Result<(), Refusal> {
-    match p.declared {
-        None => Ok(()),
-        Some(kind) => Err(Refusal::capability(format!(
-            "plan parameter '{}' declared {kind}: a placeholder typed by its declared kind is not yet replayed into \
-             the Rust dialects (stage A)",
-            p.name
+/// A placeholder's declared cast (Java's `AnsiSqlRenderer.ParameterType`): the SQL type's name, and how the value is
+/// bound as text (none: as it is).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParameterType {
+    pub name: String,
+    pub as_text: Option<AsText>,
+}
+
+impl ParameterType {
+    /// A type its value is bound to as it is.
+    pub fn bare(name: &str) -> ParameterType {
+        ParameterType {
+            name: name.to_owned(),
+            as_text: None,
+        }
+    }
+
+    /// A type its value is bound to as its text, `fraction` the digits of a second the slot keeps (none: all nine).
+    pub fn text(name: &str, fraction: Option<i32>) -> ParameterType {
+        ParameterType {
+            name: name.to_owned(),
+            as_text: Some(AsText { fraction }),
+        }
+    }
+}
+
+/// The SQL type a placeholder of a parameter declared `kind` is cast to (Java's base `parameterType`): a number bare
+/// (none); a Date and a DateTime refused by name -- each dialect writes its own, and one that has not is refused, never
+/// given another's spelling (the re-audit's B-1, 2026-11-09).
+pub fn parameter_type<D: AnsiSqlRenderer>(d: &D, kind: DeclaredKind) -> Result<Option<ParameterType>, Refusal> {
+    match kind {
+        DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => Ok(None),
+        DeclaredKind::Date | DeclaredKind::DateTime => Err(Refusal::capability(format!(
+            "a {kind} parameter: {} writes no placeholder for its declared type",
+            d.simple_name()
         ))),
     }
 }
 
-/// The type this dialect's database gives a literal of a value of `kind`: a date's and a date-time's here.
-pub fn hole_type(kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-    match kind {
-        ValueKind::Date => Ok(TypeSpelling::new("DATE", Digits::None)),
-        ValueKind::DateTime => Ok(TypeSpelling::new("TIMESTAMP", Digits::None)),
-        ValueKind::DateTimeNanos => Err(Refusal::capability(
-            "a date-time finer than a microsecond: this dialect names no type its literal has",
-        )),
-        ValueKind::Integer | ValueKind::Decimal | ValueKind::Floating => Err(Refusal::capability(format!(
-            "a value of kind {kind} is bound bare here, typed by the database from the value"
-        ))),
-    }
+/// `scalar_bind` of a date or date-time bound as its text (Java's `textBind`).
+pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
+    let one = scalar_bind(p)?;
+    let Binding::One { null_type, .. } = one.binding else {
+        unreachable!("scalar_bind binds one value")
+    };
+    Ok(Bind {
+        parameter: one.parameter,
+        binding: Binding::One {
+            null_type,
+            as_text: Some(as_text),
+        },
+    })
 }
 
 /// A plan parameter bound as one value; what one value cannot carry is refused by name.
@@ -1777,7 +1915,7 @@ pub fn scalar_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
         parameter: p.name.to_owned(),
         binding: Binding::One {
             null_type: null_type(p)?,
-            hole: None,
+            as_text: None,
         },
     })
 }
@@ -1845,6 +1983,17 @@ pub fn any_of<D: AnsiSqlRenderer>(
     let SqlType::Scalar(element) = element.as_ref() else {
         return Err(not_a_list(list));
     };
+    // a date's or a date-time's elements are the driver's timestamps, which no statement's raise reads: the digits of
+    // a second its database keeps of one, the plan's, which the runner holds each element to (S181)
+    let fraction = if matches!(element, Scalar::Timestamp | Scalar::Date) {
+        let kept = d
+            .parameter_type(DeclaredKind::DateTime)?
+            .and_then(|t| t.as_text)
+            .and_then(|t| t.fraction);
+        kept.filter(|k| *k < 9)
+    } else {
+        None
+    };
     let wrap = 4 < parent_prec;
     if wrap {
         w.append("(");
@@ -1853,6 +2002,7 @@ pub fn any_of<D: AnsiSqlRenderer>(
         parameter: list.name.to_owned(),
         binding: Binding::Array {
             element_sql_type: element.as_str().to_owned(),
+            fraction,
         },
     };
     w.expr(d, needle, 5)?.append(" = ANY(").bind(bind).append(")");

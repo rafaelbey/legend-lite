@@ -42,14 +42,14 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::typing::{self, source_alias, source_outputs};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_sql::{
-    AggFn, BigDecimal, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, NullOrder,
-    Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, BigDecimal, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
+    NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
+    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -1847,6 +1847,12 @@ impl AnsiSqlRenderer for MariaDb {
         Ok(format!("CAST('{}' AS DATETIME(6))", iso.replace('T', " ")))
     }
 
+    /// 6: its `DATETIME(6)` keeps microseconds (main's S181, A7, 2026-11-10: until then a finer digit was sent to be
+    /// rounded).
+    fn literal_fraction_digits(&self) -> i32 {
+        6
+    }
+
     /// A Float literal is a DOUBLE only with an exponent; no infinity, no NaN.
     fn float_literal(&self, v: f64) -> Result<String, Refusal> {
         let s = lite_javacompat::double_to_string(v);
@@ -2216,8 +2222,13 @@ impl AnsiSqlRenderer for MariaDb {
         Ok(())
     }
 
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        aggregates::hole_type(kind)
+    /// A Date and a DateTime parameter are a `DATETIME(6)` bound as its text, a value of a digit past the microsecond
+    /// refused by the statement's own raise (main's S181, A7; D1, P4); a number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("DATETIME(6)", Some(6))),
+        })
     }
 
     fn ddl_type(&self, t: &ColumnType) -> Result<String, Refusal> {

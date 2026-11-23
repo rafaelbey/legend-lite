@@ -52,18 +52,23 @@ const RAW_SELECT: &str = r#"{"_type":"select","projections":[],"distinct":false,
 
 #[test]
 fn queries_render_as_postgres_writes_them() {
-    // a placeholder bound bare; a date-time's to a type hole, the finer one a TIMESTAMP of six digits
+    // a placeholder bound bare
     assert_eq!(
         ok(PG, "query.renderStatement", &wrap("query", PARAM_SELECT)),
-        r##"{"sql":"SELECT ? AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","hole":null}}],"regions":[]}"##
+        r##"{"sql":"SELECT ? AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","asText":null}}],"regions":[]}"##
     );
-    // one of a declared kind: its placeholder Postgres's on main (P4), not yet replayed here
-    assert_eq!(
-        refused(PG, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        Refusal::capability(
-            "plan parameter 't' declared DATE_TIME: a placeholder typed by its declared kind is not yet replayed into the Rust dialects (stage A)"
-        )
+    // one of a declared kind (main's P4): a DateTime cast to a TIMESTAMP of six digits, bound as its text, a value of a
+    // digit past the sixth refused by the statement's own raise (S181)
+    let declared = ok(PG, "query.renderStatement", &wrap("query", DECLARED_SELECT));
+    let value = "CAST(? AS VARCHAR)";
+    let length = format!("LENGTH({value})");
+    assert!(
+        declared.starts_with(&format!(
+            r#"{{"sql":"SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN CAST(CAST(chr(31) || ('the DateTime parameter ''t'' has more fraction digits than Postgres keeps (6): refused, never cut (S181)') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS \"x\"","binds":[{{"parameter":"t","binding":{{"_type":"one","nullType":"TIMESTAMP","asText":{{"fraction":6}}}}}},"#
+        )),
+        "{declared}"
     );
+    assert_eq!(declared.matches(r#""asText":{"fraction":6}"#).count(), 7);
     // raw text written for the engine's H2 is translated, with Postgres's types and folded names
     assert_eq!(
         ok(PG, "query.render", &wrap("query", RAW_SELECT)),

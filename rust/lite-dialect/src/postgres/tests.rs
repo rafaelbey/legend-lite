@@ -221,37 +221,41 @@ fn literals_postgres_cannot_hold_are_refused_and_finer_digits_cut() {
             "a string holding NUL reached Postgres, whose text type cannot hold it"
         ))
     );
-    // finer digits than a microsecond truncated (PostgresDialectTest: the 9999-12-31 sentinel)
+    // finer digits than a microsecond refused by name, never cut (main's S181, A7: until then truncated); zeros past
+    // the six kept are no digit of the value
     assert_eq!(
-        d.timestamp_lit("9999-12-31T23:59:59.999999999").unwrap(),
-        "TIMESTAMP '9999-12-31T23:59:59.999999'"
+        ansi::kept_fraction(&d, "9999-12-31T23:59:59.999999999").unwrap_err(),
+        capability(
+            "the date-time 9999-12-31T23:59:59.999999999 has 9 fraction digits; Postgres keeps 6: refused, never cut (S181)"
+        )
     );
     assert_eq!(
-        d.timestamp_lit("2024-01-02T03:04:05.123456789+01:00").unwrap(),
-        "TIMESTAMP '2024-01-02T03:04:05.123456+01:00'"
+        ansi::kept_fraction(&d, "2024-01-02T03:04:05.123456000+01:00").unwrap(),
+        "2024-01-02T03:04:05.123456+01:00"
     );
     assert_eq!(
         d.timestamp_lit("2024-01-02T03:04:05.123").unwrap(),
         "TIMESTAMP '2024-01-02T03:04:05.123'"
     );
     assert_eq!(d.timestamp_lit("2024-01-02").unwrap(), "TIMESTAMP '2024-01-02'");
-    // a fraction's digits are Character.isDigit's, any script's, counted by UTF-16 unit
+    // a fraction's digits are Character.isDigit's, any script's, counted by UTF-16 unit; only an ASCII zero is no
+    // digit of the value (Java's charAt(...) == '0')
     assert_eq!(
-        d.timestamp_lit("2024-01-02T03:04:05.١٢٣٤٥٦٧Z").unwrap(),
-        "TIMESTAMP '2024-01-02T03:04:05.١٢٣٤٥٦Z'"
+        ansi::kept_fraction(&d, "2024-01-02T03:04:05.١٢٣٤٥٦000Z").unwrap(),
+        "2024-01-02T03:04:05.١٢٣٤٥٦Z"
     );
     assert_eq!(
-        d.hole_type(ValueKind::DateTimeNanos),
-        Ok(TypeSpelling {
-            name: "TIMESTAMP".into(),
-            digits: Digits::None,
-            fraction: Some(6)
-        })
+        ansi::kept_fraction(&d, "2024-01-02T03:04:05.١٢٣٤٥٦٠Z")
+            .unwrap_err()
+            .message,
+        "the date-time 2024-01-02T03:04:05.١٢٣٤٥٦٠Z has 7 fraction digits; Postgres keeps 6: refused, never cut (S181)"
     );
+    // a declared Date and DateTime parameter a TIMESTAMP of six digits, bound as its text (main's P4)
     assert_eq!(
-        d.hole_type(ValueKind::DateTime),
-        Ok(TypeSpelling::new("TIMESTAMP", Digits::None))
+        d.parameter_type(DeclaredKind::DateTime),
+        Ok(Some(ansi::ParameterType::text("TIMESTAMP", Some(6))))
     );
+    assert_eq!(d.parameter_type(DeclaredKind::Decimal), Ok(None));
     // a list literal is typed, its elements held as the list holds them
     let ints = SqlExpr::ArrayLit {
         elements: vec![int_lit(1), int_lit(2)],

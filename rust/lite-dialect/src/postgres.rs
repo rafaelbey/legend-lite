@@ -22,13 +22,13 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, raw_sql};
 use lite_sql::{
-    AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, Frame, JsonArrayAggKey,
-    JsonKind, Lambda, NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
-    SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
+    JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl,
+    SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 
@@ -2491,35 +2491,19 @@ impl AnsiSqlRenderer for Postgres {
         }
     }
 
-    /// A date-time finer than a microsecond is a TIMESTAMP of its first six digits, as its literal is.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        if kind == ValueKind::DateTimeNanos {
-            return Ok(TypeSpelling {
-                name: "TIMESTAMP".to_owned(),
-                digits: Digits::None,
-                fraction: Some(6),
-            });
-        }
-        ansi::hole_type(kind)
+    /// A Date and a DateTime parameter are a `TIMESTAMP` of six digits of a second, a value of finer ones refused by the
+    /// statement's own raise, as its literal is at planning (main's S181, A7; D1, P4); a number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("TIMESTAMP", Some(6))),
+        })
     }
 
-    /// Postgres keeps microseconds and ROUNDS finer digits: finer digits are TRUNCATED, as DuckDB's TIMESTAMP does.
-    fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
-        // by UTF-16 unit, a digit as Java's Character.isDigit says
-        let units: Vec<u16> = iso.encode_utf16().collect();
-        if let Some(dot) = units.iter().rposition(|&u| u == u16::from(b'.')) {
-            let digits = units[dot + 1..]
-                .iter()
-                .take_while(|&&u| lite_javacompat::character::is_digit(u))
-                .count();
-            let end = dot + 1 + digits;
-            if digits > 6 {
-                let kept = String::from_utf16_lossy(&units[..dot + 7]);
-                let rest = String::from_utf16_lossy(&units[end..]);
-                return Ok(format!("TIMESTAMP '{kept}{rest}'"));
-            }
-        }
-        Ok(format!("TIMESTAMP '{iso}'"))
+    /// 6: its `TIMESTAMP` keeps microseconds and rounds finer digits, so a literal of a finer digit is refused at
+    /// planning (main's S181, A7, 2026-11-10: until then the finer digits were cut).
+    fn literal_fraction_digits(&self) -> i32 {
+        6
     }
 
     /// Postgres text cannot hold NUL.

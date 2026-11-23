@@ -8,7 +8,7 @@
 use crate::build::{call, int_lit, string_lit};
 use crate::java::{big_decimal_plain, plain_float, split, strip};
 use crate::raw_sql::translated;
-use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeSpelling, ValueKind, list_text};
+use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement, list_text};
 use crate::{AnsiSqlRenderer, DuckDb, Refusal, SqlDialect, SqlWriter, ansi};
 use lite_sql::{
     Column, ColumnKind, ColumnType, DdlColumn, DeclaredKind, JoinKind, NameQuoting, Origin, OutputCol, ParamKind,
@@ -99,13 +99,14 @@ fn a_bind_is_recorded_where_its_placeholder_is_written() {
         parameter: "x".into(),
         binding: Binding::One {
             null_type: "BIGINT".into(),
-            hole: None,
+            as_text: None,
         },
     });
     w.append(" AND b = ").bind(Bind {
         parameter: "y".into(),
         binding: Binding::Array {
             element_sql_type: "VARCHAR".into(),
+            fraction: None,
         },
     });
     assert_eq!(w.bound(), 2);
@@ -113,7 +114,8 @@ fn a_bind_is_recorded_where_its_placeholder_is_written() {
     assert_eq!(s.sql, "a = ? AND b = ?");
     assert_eq!(
         list_text(&s.binds),
-        "[Bind[parameter=x, binding=One[nullType=BIGINT, hole=null]], Bind[parameter=y, binding=Array[elementSqlType=VARCHAR]]]"
+        "[Bind[parameter=x, binding=One[nullType=BIGINT, asText=null]], Bind[parameter=y, binding=Array[elementSqlType=VARCHAR, \
+         fraction=null]]]"
     );
 }
 
@@ -124,14 +126,14 @@ fn a_statement_that_binds_is_refused_as_text_in_javas_words() {
         parameter: "age".into(),
         binding: Binding::One {
             null_type: "BIGINT".into(),
-            hole: None,
+            as_text: None,
         },
     });
     let refusal = w.into_text().unwrap_err();
     assert_eq!(refusal.class, "java.lang.IllegalStateException");
     assert_eq!(
         refusal.message,
-        "a statement with bound parameters [Bind[parameter=age, binding=One[nullType=BIGINT, hole=null]]] was asked for \
+        "a statement with bound parameters [Bind[parameter=age, binding=One[nullType=BIGINT, asText=null]]] was asked for \
          as text: render it as a statement"
     );
 }
@@ -201,41 +203,53 @@ fn a_key_cell_outside_every_region_is_refused_by_the_statement() {
 }
 
 #[test]
-fn a_type_hole_follows_its_placeholder() {
-    let mut w = SqlWriter::new();
-    let refused = w.type_hole(
-        vec![(ValueKind::Date, TypeSpelling::new("DATE", Digits::None))],
-        ValueKind::Date,
-    );
-    assert_eq!(
-        refused.unwrap_err().message,
-        "a type hole follows a placeholder of one value with none: []"
-    );
-    w.append("CAST(").bind(Bind {
-        parameter: "d".into(),
-        binding: Binding::One {
-            null_type: "DATE".into(),
-            hole: None,
+fn each_binding_reads_as_javas_record_text_and_the_writer_counts_the_plans_parameters() {
+    // main's bindings at 4dfbb5b76 (the type hole gone with P4): each record's toString
+    let bindings = [
+        Binding::One {
+            null_type: "TIMESTAMP".into(),
+            as_text: Some(AsText::new(Some(6)).unwrap()),
         },
-    });
-    w.append(" AS ")
-        .type_hole(
-            vec![
-                (ValueKind::DateTime, TypeSpelling::new("TIMESTAMP", Digits::None)),
-                (ValueKind::Date, TypeSpelling::new("DATE", Digits::None)),
-            ],
-            ValueKind::Date,
-        )
-        .unwrap()
-        .append(")");
-    let s = w.into_statement().unwrap();
-    // the kinds in their declared order, as Java's EnumMap holds them
+        Binding::One {
+            null_type: "DATE".into(),
+            as_text: Some(AsText::new(None).unwrap()),
+        },
+        Binding::Array {
+            element_sql_type: "TIMESTAMP".into(),
+            fraction: Some(6),
+        },
+        Binding::Source {
+            location: "file:/x.json".into(),
+        },
+        Binding::Payload { json: "[1]".into() },
+    ];
     assert_eq!(
-        list_text(&s.binds),
-        "[Bind[parameter=d, binding=One[nullType=DATE, hole=TypeHole[at=10, types={DATE=TypeSpelling[name=DATE, \
-         digits=NONE, fraction=null], DATE_TIME=TypeSpelling[name=TIMESTAMP, digits=NONE, fraction=null]}, \
-         absent=DATE]]]]"
+        list_text(&bindings),
+        "[One[nullType=TIMESTAMP, asText=AsText[fraction=6]], One[nullType=DATE, asText=AsText[fraction=null]], \
+         Array[elementSqlType=TIMESTAMP, fraction=6], Source[location=file:/x.json], Payload[json=[1]]]"
     );
+    assert_eq!(
+        AsText::new(Some(10)).unwrap_err().message,
+        "a second's fraction of 10 digits"
+    );
+    assert_eq!(
+        AsText::new(Some(-1)).unwrap_err().message,
+        "a second's fraction of -1 digits"
+    );
+    // a key's cell is no plan parameter: the place the next one takes counts the plan's own (MongoDb's variables)
+    let mut w = SqlWriter::new();
+    assert!(!w.in_region());
+    w.bind(Bind {
+        parameter: "a".into(),
+        binding: bindings[0].clone(),
+    });
+    w.region("", ", ", None, |w| {
+        assert!(w.in_region());
+        w.bind_key(0)?;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!((w.bound(), w.bound_parameters()), (2, 1));
 }
 
 // ---- refusals
@@ -516,7 +530,7 @@ fn an_outer_joins_condition_drops_the_not_null_tests_a_comparison_makes() {
 }
 
 #[test]
-fn a_plan_parameter_is_bound_and_a_declared_one_refused_until_its_replay() {
+fn a_plan_parameter_is_bound_and_a_declared_one_typed_by_its_kind() {
     let d = DuckDb::new();
     let s = select(
         vec![proj(param("n", typed(Scalar::Varchar), None), Some("n"))],
@@ -526,7 +540,7 @@ fn a_plan_parameter_is_bound_and_a_declared_one_refused_until_its_replay() {
     assert_eq!(st.sql, "SELECT ? AS n");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=n, binding=One[nullType=VARCHAR, hole=null]]]"
+        "[Bind[parameter=n, binding=One[nullType=VARCHAR, asText=null]]]"
     );
     let r = SqlDialect::render(&d, query(s)).unwrap_err();
     assert!(
@@ -535,7 +549,8 @@ fn a_plan_parameter_is_bound_and_a_declared_one_refused_until_its_replay() {
         "{}",
         r.message
     );
-    // main's P4 (4793298ba): the type hole gone, a declared kind's placeholder each dialect's -- not yet replayed here
+    // main's P4 (4793298ba): a declared DateTime cast to DuckDB's TIMESTAMP, bound as its text, a value of a digit past
+    // the six kept refused by the statement's own raise (S181): the text's last three digits zeros, read without them
     let declared = select(
         vec![proj(
             param("ts", TypeFact::Unknown, Some(DeclaredKind::DateTime)),
@@ -543,12 +558,46 @@ fn a_plan_parameter_is_bound_and_a_declared_one_refused_until_its_replay() {
         )],
         SqlSource::Dual,
     );
+    let st = SqlDialect::render_statement(&d, query(declared)).unwrap();
+    let value = "CAST(? AS VARCHAR)";
+    let length = format!("LENGTH({value})");
+    assert!(
+        st.sql.starts_with(&format!(
+            "SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN "
+        )),
+        "{}",
+        st.sql
+    );
+    assert!(
+        st.sql.ends_with(&format!(
+            " WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS ts"
+        )),
+        "{}",
+        st.sql
+    );
+    assert!(
+        st.sql
+            .contains("the DateTime parameter ''ts'' has more fraction digits than DuckDb keeps (6)")
+    );
+    assert_eq!(st.binds.len(), 7);
+    assert!(
+        st.binds
+            .iter()
+            .all(|b| b.to_string() == "Bind[parameter=ts, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=6]]]")
+    );
+    // a number bound bare, its absence a DECIMAL
+    let number = select(
+        vec![proj(
+            param("n", TypeFact::Unknown, Some(DeclaredKind::Number)),
+            Some("n"),
+        )],
+        SqlSource::Dual,
+    );
+    let st = SqlDialect::render_statement(&d, query(number)).unwrap();
+    assert_eq!(st.sql, "SELECT ? AS n");
     assert_eq!(
-        SqlDialect::render_statement(&d, query(declared)).unwrap_err(),
-        Refusal::capability(
-            "plan parameter 'ts' declared DATE_TIME: a placeholder typed by its declared kind is not yet replayed into \
-             the Rust dialects (stage A)"
-        )
+        list_text(&st.binds),
+        "[Bind[parameter=n, binding=One[nullType=DECIMAL, asText=null]]]"
     );
 }
 
@@ -570,7 +619,7 @@ fn a_list_parameter_is_bound_whole_and_refused_as_one_value() {
     assert_eq!(st.sql, "SELECT *\nFROM T AS t0\nWHERE t0.ID = ANY(?)");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=ids, binding=Array[elementSqlType=BIGINT]]]"
+        "[Bind[parameter=ids, binding=Array[elementSqlType=BIGINT, fraction=null]]]"
     );
     let one = select(vec![proj(param("ids", list, None), None)], SqlSource::Dual);
     let r = SqlDialect::render_statement(&d, query(one)).unwrap_err();
@@ -687,7 +736,7 @@ fn ddl_and_dml_spell_the_stores_names() {
         (r.class, r.message.as_str()),
         (
             Refusal::DIALECT_CAPABILITY,
-            "plan parameters [Bind[parameter=p, binding=One[nullType=VARCHAR, hole=null]]] in a DML row: a row holds \
+            "plan parameters [Bind[parameter=p, binding=One[nullType=VARCHAR, asText=null]]] in a DML row: a row holds \
              values, and a DML statement is text"
         )
     );

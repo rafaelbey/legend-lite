@@ -12,7 +12,6 @@ use crate::ansi;
 use crate::pieces::Ex;
 use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
-use crate::statement::{Digits, TypeSpelling, ValueKind};
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Bound, ColumnKind, ColumnType, Frame, FrameKind, JsonKind, NullOrder, Reducer, Scalar, SortKey, SqlAgg,
@@ -979,15 +978,6 @@ fn interpolated<'a>(at: &dyn Fn(P<'a>) -> P<'a>, pos: P<'a>) -> P<'a> {
         w.piece(&*pos)?.append(" - FLOOR(").piece(&*pos)?.append(")))");
         Ok(())
     })
-}
-
-/// Java's `holeType`: a date's and a date-time's literal types (a date-time's six digits are DATETIME(6)'s).
-pub(super) fn hole_type(kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-    match kind {
-        ValueKind::Date => Ok(TypeSpelling::new("DATE", Digits::None)),
-        ValueKind::DateTime | ValueKind::DateTimeNanos => Ok(TypeSpelling::new("DATETIME(6)", Digits::None)),
-        ValueKind::Integer | ValueKind::Decimal | ValueKind::Floating => ansi::hole_type(kind),
-    }
 }
 
 /// Java's `ddlType`: a store column's type in MariaDB's DDL.

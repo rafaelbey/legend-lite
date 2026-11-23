@@ -585,13 +585,28 @@ impl Trino {
         })
     }
 
-    /// The `STRPTIME` arm.
+    /// The `STRPTIME` arm: `parse_datetime`, whose result keeps milliseconds (a `timestamp(3)`, measured on Trino 483),
+    /// so a format that reads a microsecond or a nanosecond part is refused by name, never cut (main's S181 rule, B,
+    /// 2026-11-11).
     fn strptime(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-        if !matches!(arg(a, 1)?, SqlExpr::FormatLit { .. }) {
+        let SqlExpr::FormatLit { parts, .. } = arg(a, 1)? else {
             return Err(wall(
                 SqlFn::Strptime,
                 "a date format that is not a format literal: its codes are DuckDB's",
             ));
+        };
+        for p in parts {
+            if let lite_sql::DateFmt::Part(part @ (DateFmtPart::SubsecMicro | DateFmtPart::SubsecNano)) = p {
+                let unit = if *part == DateFmtPart::SubsecNano {
+                    "nanosecond"
+                } else {
+                    "microsecond"
+                };
+                return Err(Refusal::capability(format!(
+                    "a date format reading a {unit} part: Trino's parse_datetime keeps milliseconds (3): refused, \
+                     never cut (S181)"
+                )));
+            }
         }
         w.append("CAST(parse_datetime(")
             .expr(self, &a[0], 0)?

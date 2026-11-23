@@ -556,15 +556,12 @@ fn the_facts_and_the_wire_answer_as_java() {
             refused(d.typeof_name(Scalar::Bigint)).1,
             "typeof reached MariaDB: its type names are DuckDB's"
         );
+        // a declared Date and DateTime parameter a DATETIME(6) bound as its text of six digits (main's P4)
         assert_eq!(
-            d.hole_type(ValueKind::Date).unwrap(),
-            TypeSpelling::new("DATE", crate::statement::Digits::None)
+            d.parameter_type(lite_sql::DeclaredKind::Date).unwrap(),
+            Some(ansi::ParameterType::text("DATETIME(6)", Some(6)))
         );
-        assert_eq!(
-            d.hole_type(ValueKind::DateTimeNanos).unwrap(),
-            TypeSpelling::new("DATETIME(6)", crate::statement::Digits::None)
-        );
-        assert!(d.hole_type(ValueKind::Integer).is_err());
+        assert_eq!(d.parameter_type(lite_sql::DeclaredKind::Number).unwrap(), None);
     }
 }
 

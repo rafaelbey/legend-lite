@@ -33,7 +33,7 @@ const NULL_STRICT_LISTS: &[SqlFn] = &[
 ];
 
 /// The message a date past ClickHouse's years raises (Java's `DATE_RANGE`).
-const DATE_RANGE: &str =
+pub(super) const DATE_RANGE: &str =
     "a date outside the years 1900 to 2299 has no ClickHouse value (it clamps one to the end it passed)";
 
 fn wall(f: SqlFn, why: &str) -> Refusal {
@@ -1401,7 +1401,7 @@ impl ClickHouse {
     }
 
     /// The `ERROR` arm: its text cast to an integer raises it, the platform's markers around it (Java's `error`).
-    fn error(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
+    pub(super) fn error(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
         w.append("toInt64(materialize(concat(char(31), ");
         if a.len() > 1 {
             w.expr(self, &a[1], 0)?.append(", char(30), ");

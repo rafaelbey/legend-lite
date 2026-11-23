@@ -41,13 +41,13 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::typing::{children, source_alias};
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting,
-    Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DeclaredKind, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
+    NameQuoting, Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -2055,6 +2055,11 @@ impl AnsiSqlRenderer for Sqlite {
         Ok(format!("'{}'", iso.replace('T', " ")))
     }
 
+    /// 9: a date-time is its text, every digit kept (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
+    }
+
     /// A time of day is its text.
     fn time_lit(&self, iso: &str) -> Result<String, Refusal> {
         Ok(format!("'{iso}'"))
@@ -2497,14 +2502,12 @@ impl AnsiSqlRenderer for Sqlite {
         Ok(())
     }
 
-    /// A date or a date-time plan parameter is bound as its text.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        match kind {
-            ValueKind::Date | ValueKind::DateTime | ValueKind::DateTimeNanos => {
-                Ok(TypeSpelling::new("TEXT", Digits::None))
-            }
-            ValueKind::Integer | ValueKind::Decimal | ValueKind::Floating => ansi::hole_type(kind),
-        }
+    /// A Date and a DateTime parameter are bound as their text, cast to `TEXT` (main's D1, P4); a number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("TEXT", None)),
+        })
     }
 
     /// A table of a schema is named `"schema.table"` in the session's one database.

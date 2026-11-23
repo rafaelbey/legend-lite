@@ -26,9 +26,9 @@ use crate::statement::{RenderedStatement, list_text};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes};
 use lite_sql::{
-    AggFn, ColumnKind, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin,
-    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
+    NameQuoting, Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
+    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 
@@ -1280,6 +1280,22 @@ impl AnsiSqlRenderer for Databricks {
 
     fn format_text(&self, parts: &[DateFmt]) -> Result<String, Refusal> {
         Ok(aggregates::format_text(parts))
+    }
+
+    /// A Date and a DateTime parameter as upstream's literal processor writes them: a Date a `DATE`, a DateTime a
+    /// `TIMESTAMP` of microseconds, a value of finer digits refused by the statement's own raise (main's S181, A7);
+    /// each bound as its text (D1, P4). A number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date => Some(ansi::ParameterType::text("DATE", None)),
+            DeclaredKind::DateTime => Some(ansi::ParameterType::text("TIMESTAMP", Some(6))),
+        })
+    }
+
+    /// 6: its `TIMESTAMP` keeps microseconds (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        6
     }
 
     /// This database's name for each scalar type, a refusal where it has none.

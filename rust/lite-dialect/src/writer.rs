@@ -8,9 +8,7 @@
 
 use crate::refusal::Refusal;
 use crate::renderer::AnsiSqlRenderer;
-use crate::statement::{
-    Bind, Binding, Region, RenderedStatement, TypeHole, TypeSpelling, ValueKind, list_text, utf16_len,
-};
+use crate::statement::{Bind, Binding, Region, RenderedStatement, list_text, utf16_len};
 use lite_sql::SqlExpr;
 
 /// A piece of SQL that writes itself (Java's `SqlWriter.Piece`): written where a helper writes it, as often as it
@@ -162,6 +160,21 @@ impl SqlWriter {
         self.binds.len()
     }
 
+    /// How many of the parameters bound so far are the plan's own, a key's cell not counted (Java's
+    /// `boundParameters`, main's C checkpoint of 2026-11-12): the place, among them, the next one takes (MongoDb names
+    /// its pipeline variable by it).
+    pub fn bound_parameters(&self) -> usize {
+        self.binds
+            .iter()
+            .filter(|b| !matches!(b.binding, Binding::Key { .. }))
+            .count()
+    }
+
+    /// Whether a per-key region is being written (Java's `inRegion`): its text is copied once per key at run.
+    pub fn in_region(&self) -> bool {
+        !self.open.is_empty()
+    }
+
     /// The text's length so far in UTF-16 units: Java's `sql.length()`.
     fn position(&mut self) -> usize {
         self.counted16 += utf16_len(&self.sql[self.counted..]);
@@ -233,42 +246,6 @@ impl SqlWriter {
             parameter: String::new(),
             binding: Binding::key(cell)?,
         });
-        Ok(self)
-    }
-
-    /// The placeholder bound last is typed by its value, its type written here when the value is known.
-    pub fn type_hole(
-        &mut self,
-        types: Vec<(ValueKind, TypeSpelling)>,
-        absent: ValueKind,
-    ) -> Result<&mut SqlWriter, Refusal> {
-        if !self.open.is_empty() {
-            return Err(Refusal::illegal_state(
-                "a value-typed placeholder inside a per-key region: the runner fills a type hole once, and a region \
-                 is written once per key",
-            ));
-        }
-        let at = self.position();
-        match self.binds.last() {
-            Some(Bind {
-                binding: Binding::One { hole: None, .. },
-                ..
-            }) => {}
-            _ => {
-                return Err(Refusal::illegal_state(format!(
-                    "a type hole follows a placeholder of one value with none: {}",
-                    list_text(&self.binds)
-                )));
-            }
-        }
-        let hole = TypeHole::new(at, types, absent)?;
-        if let Some(Bind {
-            binding: Binding::One { hole: slot, .. },
-            ..
-        }) = self.binds.last_mut()
-        {
-            *slot = Some(hole);
-        }
         Ok(self)
     }
 

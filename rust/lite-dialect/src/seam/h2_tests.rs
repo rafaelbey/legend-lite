@@ -63,14 +63,12 @@ fn queries_render_as_h2_writes_them() {
     // a typed placeholder is cast to its type, a date-time to the nanosecond
     assert_eq!(
         ok(H2, "query.renderStatement", &wrap("query", PARAM_SELECT)),
-        r##"{"sql":"SELECT CAST(? AS TIMESTAMP(9)) AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","hole":null}}],"regions":[]}"##
+        r##"{"sql":"SELECT CAST(? AS TIMESTAMP(9)) AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","asText":null}}],"regions":[]}"##
     );
-    // one of a declared kind: its placeholder H2's DECFLOAT on main (P4), not yet replayed here
+    // one of a declared kind: cast to its declared kind's fixed type, a Number H2's DECFLOAT (main's P4)
     assert_eq!(
-        refused(H2, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        Refusal::capability(
-            "plan parameter 'n' declared NUMBER: a placeholder typed by its declared kind is not yet replayed into the Rust dialects (stage A)"
-        )
+        ok(H2, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
+        r#"{"sql":"SELECT CAST(? AS DECFLOAT) AS \"x\"","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"DECIMAL","asText":null}}],"regions":[]}"#
     );
     let r = refused(H2, "query.render", &wrap("query", PARAM_SELECT));
     assert_eq!(r.class, Refusal::ILLEGAL_STATE);

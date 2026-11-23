@@ -204,7 +204,7 @@ Step 4b (docs/rust-port/PHASE1.md §4): Java's `H2` and `H2Modern` (`src/h2.rs`)
 (`tests/h2-floor.txt`, `tests/h2modern-floor.txt`) are 21,847 and 394. The oracles hold 29,379 H2 lines (21,453 of the
 H2 dump, 7,926 of the first) and 763 H2Modern lines (386 and 377); an input both hold is one statement, and none has two
 answers. The SQL, the binds and the regions are compared exactly: 59 H2 and 8 H2Modern statements bind a parameter
-(type holes among them) and carry Java's record text. Every one of Java's refusals is reproduced, class and message --
+(declared placeholders among them since stage A, main's P4) and carry Java's record text. Every one of Java's refusals is reproduced, class and message --
 H2's 939 (931 `DialectCapability`, 8 `IllegalStateException`), H2Modern's 19 (17 and 2) -- and Rust refuses nothing Java
 rendered.
 
@@ -250,7 +250,7 @@ refusals).
   `failingStatement`, the schema-qualified table name, the star's EXCEPT and its names, the `information_schema` catalog
   with H2's type names and codes, the local transactional staged table, the alias and reference rules (a derived label
   quoted always, a physical name as its DDL spelled it, an origin-less reference refused), the typed placeholders and
-  type holes, `forServer` and the facts, native QUALIFY, the whole `call` table, the frame bounds, the JSON carrier's
+  declared placeholders (main's P4; the type hole until stage A), `forServer` and the facts, native QUALIFY, the whole `call` table, the frame bounds, the JSON carrier's
   literals and aggregates, the java.time date format, the aggregates (MIN for `first()`, the WITHIN GROUP percentiles,
   `JSON_ARRAYAGG` lists), banker's ROUND, the JSON-parsing and boolean-text casts, splitPart, the JSON kind and TYPEOF
   names, the standard store writes -- and `H2Modern.java`'s 10: H2Modern is the same struct with `modern` set, its own
@@ -529,7 +529,7 @@ from their JSON equal and with Java's record text, 14 refusals).
   `dateDiff`, the raise, `levenshtein`, `jaroWinkler`), `membership`, `reduceCollection`, the list literal,
   `unnestProjection`, `foldCall`, the stored reads as jsonb, the labels, `projection`'s three typed slots, the
   identifier rules (`ident`, `physicalName`, `bareNameReaches`, `ddlIdentifier`, `tableName`, `columnName`), the refused
-  row order and star exclusion, `expr`'s array literal and ordered list aggregate, the type hole and the truncated
+  row order and star exclusion, `expr`'s array literal and ordered list aggregate, the declared placeholder (main's P4) and the literal's kept fraction (S181; truncated until stage A)
   timestamp literal, the NUL refusal, `variantAwareCast` (lists, maps, Variants, a value out of a variant, the Float
   text, the typed text), `variantGet`, `variantConstruct`, the struct literal and field read, `caseExpr`'s typed raise,
   `hashSigned`, `roundHalfEven`, `bitOp`, every aggregate, `windowCall`, the frame bounds, the JSON constructors, the
@@ -657,8 +657,8 @@ from their JSON equal and with Java's record text, 150 refusals).
   automaton walks, base64, Levenshtein and Jaro-Winkler as recursive walks, the digests in SQL), the large repeated
   operand bound once (`__b<n>`), every aggregate (the statistics extension's sample moments, the population ones from
   them, covariance and correlation from their sums, the quantiles over a sorted JSON array), the windows (a windowed
-  moment as its sums, an interval RANGE frame over a date key's Julian day), the JSON constructors, the TEXT type
-  holes, the schema-qualified table as one delimited name, the DDL and DML, `tempTableAs`, `jsonKindName`,
+  moment as its sums, an interval RANGE frame over a date key's Julian day), the JSON constructors, the TEXT declared
+  placeholders, the schema-qualified table as one delimited name, the DDL and DML, `tempTableAs`, `jsonKindName`,
   `typeofName`, `wireTypeName` and `deliversOwn`.
 - **`SqliteRegex`** (`src/sqlite/regex.rs`): the RE2 subset's parser (the leading flags, classes and their escapes,
   groups capturing or not, named groups, alternation, the repetitions and their lazy forms, the anchors, every refusal
@@ -1156,7 +1156,7 @@ from their JSON equal and with Java's record text, 450 refusals).
   the bit operators (an arithmetic right shift), every aggregate (the grouped quantiles over the sorted values, the
   ordered string and list aggregates, MAX_BY and MIN_BY), the windows (AVG as FLOAT64, the analytic PERCENTILE_*, the
   descending quantile over the negated values, a RANGE frame over a date's days or a date-time's microseconds), the
-  JSON constructors, the FORMAT_DATETIME codes, the type holes, the GoogleSQL DDL, `DELETE ... WHERE TRUE`, the JSON
+  JSON constructors, the FORMAT_DATETIME codes, the declared placeholders (PARSE_DATE for a Date), the GoogleSQL DDL, `DELETE ... WHERE TRUE`, the JSON
   kind and TYPEOF names, `wireTypeName` and `deliversOwn`.
 - **The pass** (`src/bigquery/folds.rs`): `FoldsAsRecursiveCtes` -- a closed fold (or `list_reduce`) as a recursive
   CTE `__fold<n>` prepended at the root, read as its last accumulator; over the NULL list its init; a fold inside
@@ -1278,7 +1278,7 @@ from their JSON equal and with Java's record text, 379 refusals).
   guarded, the percentiles WITHIN GROUP, `ARRAY_AGG` keeping a NULL, `MAX_BY`), the windows (a frame only with an ORDER
   BY, a ranking window ordered by NULL, FIRST/LAST/NTH_VALUE under a cumulative frame unrolled, an ordered string
   aggregate its ordered ARRAY_AGG joined, a windowed continuous quantile over the partition's sorted values, the zero
-  interval of a RANGE frame of peers over a temporal key), the JSON constructors, the date format, the type holes, the
+  interval of a RANGE frame of peers over a temporal key), the JSON constructors, the date format, the declared placeholders, the
   JSON kind and TYPEOF names, `wireTypeName`, `typingWireName` and `deliversOwn`.
 - **The pass**: `Snowflake.PivotAsGroupBy`, Snowflake's own copy of `PivotAsGroupBy` (its nested class shadows the
   package's in `passes()`): a pivot whose aggregate takes no argument is left as it came, for the writer to refuse, and
@@ -1431,7 +1431,7 @@ statements read back from their JSON equal and with Java's record text, 400 refu
   bit operators read back signed, every aggregate (GROUP_CONCAT, the JSON array of a group in MySQL's GROUP_CONCAT form
   where ordered, the grouped quantiles over the sorted values, the JSON or counted MODE, argMax and argMin, the moments
   by their sums), the windows (the native PERCENTILE_CONT and the ranked one, the moments and pairs from window sums, a
-  RANGE frame over a date's days), the JSON constructors, the type holes, the JSON kind and TYPEOF names,
+  RANGE frame over a date's days), the JSON constructors, the declared placeholders, the JSON kind and TYPEOF names,
   `wireTypeName` and `deliversOwn`.
 - **The passes** (`src/mariadb/passes_family.rs`): `WindowAggregatesAsCorrelated` -- a windowed GROUP_CONCAT (the
   aggregates the dialect names: STRING_AGG) as the aggregate of the numbered rows in the row's frame, a correlated
@@ -1675,14 +1675,14 @@ step 6g: the oracles are unchanged).
   aggregates (MIN for `first()` and its refusals naming the type, the WITHIN GROUP percentiles, the JSON list, the
   ordered NULL placement), banker's ROUND, the JSON carrier, the JSON-parsing and boolean-text casts, H2Modern's
   navigation and its navigation cast, the frame intervals (a week as 7 days), the date format, the placeholders and
-  type holes, a projection labelled from its declared output, the DDL types, the staged temporary table, the catalog
+  declared placeholders, a projection labelled from its declared output, the DDL types, the staged temporary table, the catalog
   grid, and the pass list.
 - `src/h2_passes/tests.rs` (9 tests): `QualifyToSubselect`'s wrap; `ConstantLateralsAsRows` over scalar elements, a NULL
   list (`WHERE FALSE`), struct elements read by field, and each case it leaves as it came; `LateralExplodeToUnion`'s
   keyed union, its null-dropping singleton and CROSS lateral, what it leaves alone, and its refusal of a list of no
   element type; `AggregatesDeliverDouble` (a windowed AVG not cast); `SourceSpelling`'s re-stamp and what it keeps.
 - `src/seam/h2_tests.rs` (9 tests): every op of the seam for H2 and H2Modern (§3a of `SEAM.md`): the facts, `forServer`
-  and a spec's `server`, the renders and a type hole's JSON, the DDL and a session table, the names, the engine text,
+  and a spec's `server`, the renders and a declared placeholder's JSON, the DDL and a session table, the names, the engine text,
   the interface's defaults, `failingStatement`, the catalog and host refusals naming the dialect, and the DuckDB-only
   ops refused.
 - `src/engine_style/tests.rs` (15 tests): the engine-text dialects' hooks on hand-built nodes, from their Java -- the
@@ -1706,7 +1706,7 @@ step 6g: the oracles are unchanged).
 - `src/postgres/tests.rs` (22 tests): Postgres's hooks on hand-built nodes, from its Java and the texts core's own
   Postgres tests pin -- the identifier rules (every name the query writes quoted, a store's bare name folded, a
   reserved or non-word name delimited, the stored table, the catalog name a bare declaration reaches), the references
-  by origin and the refused row order and star exclusion, the NUL refusal, the truncated timestamp and the type hole,
+  by origin and the refused row order and star exclusion, the NUL refusal, the kept fraction (S181) and the declared placeholder,
   the typed list literal, the list calls the oracles hold none of and the empty collection, the scalar calls they hold
   none of, every wall and refusal by name, printf unrolled, the RE2 flags as ARE options, the exact remainder and the
   roundings, every aggregate and its shape refusals, the windowed Float cast and the ordered-set refusal, the frame
@@ -1721,7 +1721,7 @@ step 6g: the oracles are unchanged).
   hidden, the DISTINCT and subquery refusals) and its plain form; `RootNumericTypes`' casts, the unbounded Decimal, the
   DISTINCT sort key, a union's branches.
 - `src/seam/postgres_tests.rs` (7 tests): every op of the seam for Postgres (§3c of `SEAM.md`): the facts and
-  `forServer`, the renders and a finer date-time's type hole, the DDL, the DML and a session table, the names and the
+  `forServer`, the renders and a declared date-time's placeholder, the DDL, the DML and a session table, the names and the
   engine text, the interface's answers and refusals naming Postgres, the catalog decisions, the host operations (a
   query counted, everything else refused by name), and `readsStored` and `tableName` for every dialect.
 - `src/sqlite/tests.rs` (7 tests), `src/sqlite/functions.rs` (1), `src/sqlite/regex.rs` (6) and `src/sqlite/digests.rs`
@@ -1738,7 +1738,7 @@ step 6g: the oracles are unchanged).
   and never above it, a raise, a fresh value and an aggregate's projection left in place, the walks' and subqueries'
   weights, a bind of its own shape movable, equal selects sharing one rewrite, and Rust's tie order.
 - `src/seam/sqlite_tests.rs` (7 tests): every op of the seam for SQLite (§3d of `SEAM.md`): the facts and `forServer`, the
-  renders and a date's TEXT type hole, the DDL and DML and a session table, the names and `tableName`, the engine text
+  renders and a declared date's TEXT placeholder, the DDL and DML and a session table, the names and `tableName`, the engine text
   refused, the wire names and `deliversOwn`, the interface's defaults and refusals naming SQLite, the host operations
   refused, `readsStored`, and the DuckDB and engine-text ops refused.
 - `src/trino/tests.rs` (7 tests): Trino's hooks where the oracles cannot reach them -- `listCall`'s LIST_REVERSE,
@@ -1775,7 +1775,7 @@ step 6g: the oracles are unchanged).
   `FoldsAsRecursiveCtes` (a closed fold hoisted, a fold that reads its row left, a fold over the NULL list its init),
   `onlyGroup`, `shiftGroups` (a non-ASCII digit's number), FORMAT's conversions, the literals and identifiers, a RANGE
   frame over a date's days with its NULLs moved, an offset over the key refused and its overflow, a ROWS frame's keys,
-  the type holes, the wire names, `deliversOwn`, the column limit, TYPEOF refused, the pass list, a MODE over a FROM-less
+  the declared placeholders, the wire names, `deliversOwn`, the column limit, TYPEOF refused, the pass list, a MODE over a FROM-less
   select (Dual's refusal) and an inline subquery's NULL typed by the root's label.
 - `src/seam/clickhouse_tests.rs` (5 tests) and `src/seam/bigquery_tests.rs` (5): every op of the seam for ClickHouse and
   BigQuery (§3g and §3h of `SEAM.md`): the facts and `forServer`, the renders (the SETTINGS clause; an OFFSET without a
@@ -1793,7 +1793,7 @@ step 6g: the oracles are unchanged).
   refused or taken as text, `Integer.parseInt`'s overflow), the regular expressions (flags as parameters, a
   non-capturing group, a lazy quantifier and a lookaround refused, the text before a match or a group, the
   replacement's options), the literals and identifiers (the trailing-zero scales, the escapes and NUL, the six
-  digits, a quote-bearing name), the type holes, the DDL types, a struct's fields spelled first, the date format, a
+  digits, a quote-bearing name), the declared placeholders, the DDL types, a struct's fields spelled first, the date format, a
   raise in each slot (a tagged one refused), the wire names, `deliversOwn`, the facts and the pass list.
 - `src/seam/snowflake_tests.rs` (5 tests): every op of the seam for Snowflake (§3i of `SEAM.md`): the facts (its
   session statement), `forServer` and a configured spec refused, the renders (`LIMIT NULL OFFSET n`), the DDL and
@@ -1805,7 +1805,7 @@ step 6g: the oracles are unchanged).
   and the non-finite wall, MySQL's seven answers behind MariaDB's `!correlatesDerived()` walls (a fold, a reduction, an
   edit distance and a similarity reading a row; a lateral join to a table, a lateral subquery of no declared column and
   one whose projections miss its outputs), every family hook of both profiles, the literals and identifiers, the facts,
-  the wire names and the type holes, the pass lists, a root select's labels delivered (a Float a DOUBLE, MySQL's list
+  the wire names and the declared placeholders, the pass lists, a root select's labels delivered (a Float a DOUBLE, MySQL's list
   as text) where a nested select's are not and the stacks empty after a render, a MODE and a ranked quantile no count
   reached, `ConstantKeysAsExpressions` naming Postgres, the RANGE frame's day offsets, `extract` and `dateTrunc`'s
   refused parts and MySQL's YEAR cast, printf both ways, the replacements' group references (PCRE's shifted, ICU's

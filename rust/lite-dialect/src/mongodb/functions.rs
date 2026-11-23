@@ -1339,6 +1339,7 @@ fn date_from_parts(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), 
         .append(", \"month\": ");
     w.expr(d, arg(a, 1)?, 0)?.append(", \"day\": ").expr(d, arg(a, 2)?, 0)?;
     if a.len() == 6 {
+        kept_millis(&a[5])?;
         w.append(", \"hour\": ")
             .expr(d, &a[3], 0)?
             .append(", \"minute\": ")
@@ -1351,6 +1352,40 @@ fn date_from_parts(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), 
         return Err(Refusal::illegal_state(format!("a date from {} parts", a.len())));
     }
     w.append("}}");
+    Ok(())
+}
+
+/// A date's second as MongoDB keeps it, its milliseconds (Java's `keptMillis`, main's S181, the second audit's S5): a
+/// known second with more fraction digits is refused at planning, and a computed fractional second by name, since
+/// the pipeline would round it to the millisecond. An integral second is kept whole.
+fn kept_millis(second: &SqlExpr) -> Result<(), Refusal> {
+    let known = match second {
+        // BigDecimal.valueOf(double): the double's shortest text
+        SqlExpr::FloatLit { value, .. } => Some(crate::java::big_decimal_plain(&lite_javacompat::double_to_string(
+            value.value(),
+        ))),
+        SqlExpr::DecimalLit { value, .. } => Some(crate::java::big_decimal_plain(value.as_str())),
+        _ => None,
+    };
+    if let Some(plain) = known {
+        // stripTrailingZeros().scale(), at least 0: the fraction's digits but its trailing zeros
+        let digits = plain
+            .split_once('.')
+            .map_or(0, |(_, fraction)| fraction.trim_end_matches('0').len());
+        if digits > 3 {
+            return Err(Refusal::capability(format!(
+                "the second {plain} has {digits} fraction digits; MongoDb keeps 3 (a BSON date's milliseconds): \
+                 refused, never cut (S181)"
+            )));
+        }
+    } else if let TypeFact::Typed { r#type, .. } = second.r#type()
+        && matches!(r#type, SqlType::Scalar(Scalar::Double) | SqlType::Decimal { .. })
+    {
+        return Err(Refusal::capability(
+            "a computed fractional second reached MongoDb, whose date keeps milliseconds: its digits past the third \
+             would be rounded, so it is refused, never cut (S181)",
+        ));
+    }
     Ok(())
 }
 

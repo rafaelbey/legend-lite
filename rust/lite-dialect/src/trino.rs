@@ -26,9 +26,9 @@ use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, shared_passes};
 use lite_sql::{
-    AggFn, Bound, ColumnKind, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting,
-    Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
+    NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -714,9 +714,24 @@ impl AnsiSqlRenderer for Trino {
         Ok(sb)
     }
 
+    /// A Date and a DateTime parameter: upstream's literal processor writes both `Timestamp'%s'`; the placeholder is
+    /// a `TIMESTAMP(9)`, so no digit of a DateTime's nine is lost, bound as its text (main's D1, P4). A number is bound
+    /// bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("TIMESTAMP(9)", None)),
+        })
+    }
+
     /// A timestamp literal keeps its digits; its date and time are apart by a space (a `T` is refused).
     fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
         Ok(format!("TIMESTAMP '{}'", iso.replacen('T', " ", 1)))
+    }
+
+    /// 9: its literal keeps its own digits, `TIMESTAMP(p)` by its precision (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
     }
 
     /// Alias-less projections label EXPLICITLY from the declared output: Trino labels an expression `_colN`.

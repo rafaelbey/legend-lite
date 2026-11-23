@@ -19,12 +19,12 @@ use crate::java::{sql_type_text, type_fact_text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, JsonArrayAggKey, JsonKind,
-    NameQuoting, NullOrder, Origin, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, JsonArrayAggKey,
+    JsonKind, NameQuoting, NullOrder, Origin, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn,
+    SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::sync::LazyLock;
 
@@ -865,12 +865,13 @@ impl AnsiSqlRenderer for H2 {
         })
     }
 
-    /// Every placeholder written typed, as H2 types a parameter when it prepares the statement: a value-typed one cast
-    /// to a type hole, any other to its type (a date-time to the nanosecond).
+    /// Every placeholder written typed, as H2 types a parameter when it prepares the statement: a parameter of a
+    /// declared kind cast to its declared kind's fixed type ([`AnsiSqlRenderer::parameter_type`]: D1, P4), any other to
+    /// its type (a date-time to the nanosecond).
     fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
-        // STAGE-A-REPLAY: H2.java:placeholder and parameterType (main's P4, 4793298ba): a declared kind cast to its
-        // fixed type (FLOAT, DECFLOAT, TIMESTAMP(9) as text), where the type hole was
-        ansi::declared_unreplayed(p)?;
+        if p.declared.is_some() {
+            return ansi::placeholder(self, w, p);
+        }
         let TypeFact::Typed { r#type, .. } = p.r#type else {
             return Err(Refusal::capability(format!(
                 "plan parameter '{}' has no type and is not typed by its value, and H2 types a parameter when it \
@@ -885,15 +886,19 @@ impl AnsiSqlRenderer for H2 {
         Ok(())
     }
 
-    /// The type H2 gives a literal of a value of `kind`, spelled with the value's own digits where it takes them.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        Ok(match kind {
-            ValueKind::Integer => TypeSpelling::new("BIGINT", Digits::None),
-            ValueKind::Decimal => TypeSpelling::new("NUMERIC", Digits::PrecisionAndScale),
-            ValueKind::Floating => TypeSpelling::new("DECFLOAT", Digits::Precision),
-            ValueKind::Date => TypeSpelling::new("DATE", Digits::None),
-            ValueKind::DateTime | ValueKind::DateTimeNanos => TypeSpelling::new("TIMESTAMP(9)", Digits::None),
-        })
+    /// H2 types a placeholder when it prepares it, so each declared kind is cast to the closest fixed type (main's D1,
+    /// P4): a Float `FLOAT`, a Decimal and a Number `DECFLOAT`, a Date and a DateTime a `TIMESTAMP(9)`, bound as text.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(Some(match kind {
+            DeclaredKind::Float => ansi::ParameterType::bare("FLOAT"),
+            DeclaredKind::Decimal | DeclaredKind::Number => ansi::ParameterType::bare("DECFLOAT"),
+            DeclaredKind::Date | DeclaredKind::DateTime => ansi::ParameterType::text("TIMESTAMP(9)", None),
+        }))
+    }
+
+    /// 9: its `TIMESTAMP '...'` literal keeps the digits it is written with, nine at most (main's S181, A7).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
     }
 
     fn call(

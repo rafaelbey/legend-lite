@@ -66,6 +66,18 @@ pub fn variable(name: &str) -> String {
     sb
 }
 
+/// The pipeline variable of the statement's `place`-th plan parameter, from 1 (Java's `parameterVariable`, main's C
+/// checkpoint of 2026-11-12): `lp1`, `lp2`, ... -- the reserved prefix `lp`, which no variable the dialect binds itself
+/// takes ([`variable`]'s are `v_`).
+pub fn parameter_variable(place: usize) -> Result<String, Refusal> {
+    if place < 1 {
+        return Err(Refusal::illegal_state(format!(
+            "a plan parameter's place is counted from 1, not {place}"
+        )));
+    }
+    Ok(format!("lp{place}"))
+}
+
 /// `{"$literal": "<text>"}`: a string value, never a path.
 pub fn literal(w: &mut SqlWriter, text: &str) {
     w.append("{\"$literal\": ").append(&string(text)).append("}");

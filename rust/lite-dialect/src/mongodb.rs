@@ -97,8 +97,9 @@ pub const SUBQUERY_MARKER: &str = "__sq";
 pub const WINDOW_MARKER: &str = "__w";
 /// A group key's read after the group stage (`_id.k0`).
 const GROUP_KEY: &str = "_id.k";
-/// A plan parameter's place in a command: the marker document the connector replaces by the value of the slot at its
-/// place among the markers.
+/// A dynamic pivot's key cell in a copy of the per-key region: the marker document the session replaces by the copy's
+/// key (Java's `KEY_MARKER`), as SQL's `?` is bound to it. A plan parameter is a pipeline variable ([`parameter`],
+/// main's C checkpoint of 2026-11-12), never a marker.
 pub const MARKER: &str = "{\"$legendParam\": \"?\"}";
 
 pub(crate) const RAISE_SENTINEL: &str = "\u{1f}";
@@ -401,6 +402,23 @@ fn one_value<'a>(p: &PlanParam<'a>) -> Result<PlanParam<'a>, Refusal> {
     Ok(*p)
 }
 
+/// `bind`'s pipeline variable, `"$$lpN"` (Java's `parameter`, main's C checkpoint of 2026-11-12): N its place among the
+/// statement's plan parameters, from 1, in document order (a key's cell not counted). The session binds `lpN` to the
+/// N-th parameter's slot through the aggregate command's `let`. A parameter inside a dynamic pivot's per-key region is
+/// refused by name: the region's copies would each bind it again, and a pipeline variable is bound once.
+fn parameter(w: &mut SqlWriter, bind: Bind) -> Result<(), Refusal> {
+    if w.in_region() {
+        return Err(Refusal::capability(format!(
+            "plan parameter '{}' inside a dynamic pivot's per-key region reached MongoDb: the region's copies would each \
+             bind it again, and a pipeline variable is bound once (no shape yet)",
+            bind.parameter
+        )));
+    }
+    let variable = json::parameter_variable(w.bound_parameters() + 1)?;
+    w.bind_as(&json::string(&format!("$${variable}")), bind);
+    Ok(())
+}
+
 /// A list parameter's bind: the whole list, as one array of its element's type.
 fn list_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
     if let TypeFact::Typed {
@@ -413,6 +431,7 @@ fn list_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
             parameter: p.name.to_owned(),
             binding: Binding::Array {
                 element_sql_type: element.as_str().to_owned(),
+                fraction: None,
             },
         });
     }
@@ -777,12 +796,15 @@ impl AnsiSqlRenderer for MongoDb {
         Ok(())
     }
 
-    /// A plan parameter: a marker the connector replaces in place by the bound value, by its place among the
-    /// statement's markers.
+    /// A plan parameter: its pipeline variable ([`parameter`]).
     fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
         let bind = ansi::scalar_bind(p)?;
-        w.bind_as(MARKER, bind);
-        Ok(())
+        parameter(w, bind)
+    }
+
+    /// 3: a BSON date keeps milliseconds (main's S181, A7; `MongoJson.dateLiteral` refuses a finer one itself).
+    fn literal_fraction_digits(&self) -> i32 {
+        3
     }
 
     fn array_lit(&self, w: &mut SqlWriter, elements: &[SqlExpr]) -> Result<(), Refusal> {
@@ -957,9 +979,9 @@ impl AnsiSqlRenderer for MongoDb {
         if let Some(p) = PlanParam::of(collection) {
             let body = pc(move |_, x| {
                 let bind = list_bind(&p)?;
-                x.append(&["{\"$in\": [", G0, ", "].concat())
-                    .bind_as(MARKER, bind)
-                    .append("]}");
+                x.append(&["{\"$in\": [", G0, ", "].concat());
+                parameter(x, bind)?;
+                x.append("]}");
                 Ok(())
             });
             return json::guarded(self, w, std::slice::from_ref(needle), &body);

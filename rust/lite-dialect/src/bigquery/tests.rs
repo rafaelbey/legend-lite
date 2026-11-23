@@ -208,9 +208,21 @@ fn literals_and_identifiers_answer_as_java() {
     assert_eq!(d.ident("plain"), "`plain`");
     assert_eq!(d.ident(r#""da""te""#), r#"`da"te`"#);
     assert_eq!(d.delimited("a`b\\c"), r"`a\`b\\c`");
+    // a literal's digits as written, those past the six kept refused by kept_fraction (main's S181, A7)
     assert_eq!(
-        d.timestamp_lit("2024-01-02T03:04:05.123456789").unwrap(),
+        d.timestamp_lit("2024-01-02T03:04:05.123456").unwrap(),
         "DATETIME '2024-01-02 03:04:05.123456'"
+    );
+    assert_eq!(
+        ansi::kept_fraction(&d, "2024-01-02T03:04:05.123456000").unwrap(),
+        "2024-01-02T03:04:05.123456"
+    );
+    assert_eq!(
+        ansi::kept_fraction(&d, "2024-01-02T03:04:05.123456789")
+            .unwrap_err()
+            .message,
+        "the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuery keeps 6: refused, never cut \
+         (S181)"
     );
     assert_eq!(d.float_literal(1.5).unwrap(), "BIGNUMERIC '1.5'");
     assert_eq!(d.float_literal(f64::NAN).unwrap(), "CAST('nan' AS FLOAT64)");
@@ -285,19 +297,16 @@ fn the_frame_offsets_and_parameter_types_answer_as_java() {
         w.into_text().unwrap(),
         "COUNT(1) OVER (ORDER BY (`t0`.`d`) IS NULL ASC, `t0`.`d` ASC ROWS BETWEEN 1 PRECEDING AND UNBOUNDED FOLLOWING)"
     );
+    // a declared parameter's placeholder type (main's P4): a Date a DATE, a DateTime a DATETIME of six digits
     assert_eq!(
-        d.hole_type(ValueKind::DateTime).unwrap(),
-        TypeSpelling::new("DATETIME", Digits::None)
+        d.parameter_type(DeclaredKind::DateTime).unwrap(),
+        Some(ansi::ParameterType::text("DATETIME", Some(6)))
     );
     assert_eq!(
-        d.hole_type(ValueKind::DateTimeNanos).unwrap(),
-        TypeSpelling {
-            name: "DATETIME".into(),
-            digits: Digits::None,
-            fraction: Some(6)
-        }
+        d.parameter_type(DeclaredKind::Date).unwrap(),
+        Some(ansi::ParameterType::text("DATE", None))
     );
-    assert!(d.hole_type(ValueKind::Integer).is_err());
+    assert_eq!(d.parameter_type(DeclaredKind::Number).unwrap(), None);
     let _ = DatePart::Day;
 }
 

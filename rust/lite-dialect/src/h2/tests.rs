@@ -8,7 +8,7 @@
 use super::*;
 use crate::SqlDialect;
 use crate::build::{bool_lit, call, cast, float_lit, int_lit, null_lit, string_lit};
-use crate::statement::{ValueKind, list_text};
+use crate::statement::list_text;
 use crate::writer::SqlWriter;
 use lite_sql::{CatalogGrid, DeclaredKind, Offset, ParamKind};
 
@@ -884,19 +884,24 @@ fn every_placeholder_is_written_typed() {
     assert_eq!(st.sql, "CAST(? AS VARCHAR)");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=s, binding=One[nullType=VARCHAR, hole=null]]]"
+        "[Bind[parameter=s, binding=One[nullType=VARCHAR, asText=null]]]"
     );
     assert_eq!(
         statement(param("t", typed(Scalar::Timestamp), None)).unwrap().sql,
         "CAST(? AS TIMESTAMP(9))"
     );
-    // main's P4 (4793298ba): the type hole gone, a declared kind cast to H2's fixed type -- not yet replayed here
+    // main's P4 (4793298ba): a declared kind cast to H2's fixed type, a Date's and a DateTime's bound as its text
+    let st = statement(param("v", TypeFact::Unknown, Some(DeclaredKind::Decimal))).unwrap();
+    assert_eq!(st.sql, "CAST(? AS DECFLOAT)");
     assert_eq!(
-        statement(param("v", TypeFact::Unknown, Some(DeclaredKind::Decimal))).unwrap_err(),
-        capability(
-            "plan parameter 'v' declared DECIMAL: a placeholder typed by its declared kind is not yet replayed into the \
-             Rust dialects (stage A)"
-        )
+        list_text(&st.binds),
+        "[Bind[parameter=v, binding=One[nullType=DECIMAL, asText=null]]]"
+    );
+    let st = statement(param("d", TypeFact::Unknown, Some(DeclaredKind::DateTime))).unwrap();
+    assert_eq!(st.sql, "CAST(? AS TIMESTAMP(9))");
+    assert_eq!(
+        list_text(&st.binds),
+        "[Bind[parameter=d, binding=One[nullType=TIMESTAMP, asText=AsText[fraction=null]]]]"
     );
     assert_eq!(
         statement(param("p", TypeFact::Unknown, None)).unwrap_err(),
@@ -905,17 +910,19 @@ fn every_placeholder_is_written_typed() {
              the statement: not bound on H2"
         )
     );
-    // the type H2 gives a literal of each kind of value
-    let holes: Vec<TypeSpelling> = ValueKind::ALL.iter().map(|k| d.hole_type(*k).unwrap()).collect();
+    // the type H2 casts each declared kind to
+    let types: Vec<_> = DeclaredKind::ALL
+        .iter()
+        .map(|k| d.parameter_type(*k).unwrap().unwrap())
+        .collect();
     assert_eq!(
-        holes,
+        types,
         [
-            TypeSpelling::new("BIGINT", Digits::None),
-            TypeSpelling::new("NUMERIC", Digits::PrecisionAndScale),
-            TypeSpelling::new("DECFLOAT", Digits::Precision),
-            TypeSpelling::new("DATE", Digits::None),
-            TypeSpelling::new("TIMESTAMP(9)", Digits::None),
-            TypeSpelling::new("TIMESTAMP(9)", Digits::None),
+            ansi::ParameterType::bare("FLOAT"),
+            ansi::ParameterType::bare("DECFLOAT"),
+            ansi::ParameterType::bare("DECFLOAT"),
+            ansi::ParameterType::text("TIMESTAMP(9)", None),
+            ansi::ParameterType::text("TIMESTAMP(9)", None),
         ]
     );
 }

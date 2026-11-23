@@ -17,12 +17,12 @@ use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, JoinKind, JsonKind, Lambda, Origin,
-    Projection, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField,
-    StructLitField, TypeFact,
+    AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, JoinKind, JsonKind,
+    Lambda, Origin, Projection, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource,
+    SqlType, StructField, StructLitField, TypeFact,
 };
 use std::borrow::Cow;
 use std::sync::LazyLock;
@@ -297,6 +297,21 @@ fn file_url_path(url: &str) -> Result<String, Refusal> {
 }
 
 impl DuckDb {
+    /// `e`, refused by name where it is a literal with a nonzero digit past the microsecond, which `place` keeps no
+    /// more of (Java's `microsecondsOnly`, main's S181: never cut; measured on 1.5.6, `date_add` and `+ INTERVAL` over a
+    /// `TIMESTAMP_NS` answer microseconds, and a cast to `TIMESTAMP` cuts).
+    fn microseconds_only<'e>(&self, e: &'e SqlExpr, place: &str) -> Result<&'e SqlExpr, Refusal> {
+        if let SqlExpr::TimestampLit { iso, .. } = e
+            && self.timestamp_lit(iso)?.starts_with("TIMESTAMP_NS")
+        {
+            return Err(Refusal::capability(format!(
+                "the date-time {iso} has a digit past the microsecond, which {place} on DuckDB keeps no more of (6): \
+                 refused, never cut (S181)"
+            )));
+        }
+        Ok(e)
+    }
+
     /// `strftime`, its format split after `%n` when more of it follows (DuckDB 1.5.5 writes nine fraction digits with
     /// a wrong length when the format goes on).
     fn strftime(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
@@ -552,12 +567,19 @@ impl AnsiSqlRenderer for DuckDb {
         if c.materialized { " AS MATERIALIZED (" } else { " AS (" }.to_owned()
     }
 
-    /// A date-time finer than a microsecond is a `TIMESTAMP_NS`, as its literal is.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        if kind == ValueKind::DateTimeNanos {
-            return Ok(TypeSpelling::new("TIMESTAMP_NS", Digits::None));
-        }
-        ansi::hole_type(kind)
+    /// A Date and a DateTime parameter are upstream's own type, DuckDB's microsecond `TIMESTAMP`, bound as its whole
+    /// text, a value of a digit past the microsecond refused by the statement's own raise, never cut (main's S181, A7;
+    /// D1, P4). A number is bound bare, typed as its literal is.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("TIMESTAMP", Some(6))),
+        })
+    }
+
+    /// 9: a literal with a nonzero digit past the microsecond is a `TIMESTAMP_NS` (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
     }
 
     /// A literal with nonzero sub-microsecond digits binds as `TIMESTAMP_NS` (DuckDB's bare TIMESTAMP truncates).
@@ -640,7 +662,8 @@ impl AnsiSqlRenderer for DuckDb {
             F::IntDivide => spellings::int_divide(self, w, a),
             // (unit, amount, date): d + to_years(n)
             F::AddInterval | F::AddIntervalTemporal => ansi::op(w, parent_prec, &|w| {
-                w.expr(self, arg(a, 2)?, 5)?.append(" + ");
+                w.expr(self, self.microseconds_only(arg(a, 2)?, "a date's arithmetic")?, 5)?
+                    .append(" + ");
                 let unit = spellings::interval_function(part(arg(a, 0)?)?)?;
                 w.append(unit).append("(").expr(self, arg(a, 1)?, 0)?.append(")");
                 Ok(())
@@ -1256,6 +1279,9 @@ impl AnsiSqlRenderer for DuckDb {
         target: &SqlType,
         conform: bool,
     ) -> Result<(), Refusal> {
+        if matches!(target, SqlType::Scalar(Scalar::Timestamp)) {
+            self.microseconds_only(value, "a cast to its TIMESTAMP")?;
+        }
         if !matches!(target, SqlType::Array { .. })
             && let SqlExpr::Call {
                 r#fn: SqlFn::VariantGet,

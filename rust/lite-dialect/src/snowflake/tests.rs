@@ -413,31 +413,25 @@ fn literals_identifiers_and_types_answer_as_java() {
     // a backslash escaped, a quote doubled, NUL spliced
     assert_eq!(d.string_lit("a'b\\c").unwrap(), "'a''b\\\\c'");
     assert_eq!(d.string_lit("a\0b'").unwrap(), "('a' || chr(0) || 'b''')");
+    // every digit written: Snowflake keeps nanoseconds (main's 2026-11-09)
     assert_eq!(
         d.timestamp_lit("2024-01-02 03:04:05.123456789").unwrap(),
-        "TIMESTAMP '2024-01-02 03:04:05.123456'"
+        "TIMESTAMP '2024-01-02 03:04:05.123456789'"
     );
     assert_eq!(
         d.timestamp_lit("2024-01-02 03:04:05.1234567+01:00").unwrap(),
-        "TIMESTAMP '2024-01-02 03:04:05.123456+01:00'"
+        "TIMESTAMP '2024-01-02 03:04:05.1234567+01:00'"
     );
     assert_eq!(d.ident("plain"), "\"plain\"");
     assert_eq!(d.ident("\"da\"\"te\""), "\"da\"\"te\"");
     assert_eq!(d.ident("a\"b"), "\"a\"\"b\"");
     assert_eq!(d.cte_name("__se"), "\"__se\"");
+    // a declared Date and DateTime parameter a TIMESTAMP_NTZ(9) bound as its text (main's P4)
     assert_eq!(
-        d.hole_type(ValueKind::Date).unwrap(),
-        TypeSpelling::new("DATE", Digits::None)
+        d.parameter_type(DeclaredKind::Date).unwrap(),
+        Some(ansi::ParameterType::text("TIMESTAMP_NTZ(9)", None))
     );
-    assert_eq!(
-        d.hole_type(ValueKind::DateTimeNanos).unwrap(),
-        TypeSpelling {
-            name: "TIMESTAMP_NTZ".into(),
-            digits: Digits::None,
-            fraction: Some(6)
-        }
-    );
-    assert!(d.hole_type(ValueKind::Integer).is_err());
+    assert_eq!(d.parameter_type(DeclaredKind::Float).unwrap(), None);
     let r = d
         .ddl_type(&ColumnType::Plain {
             kind: ColumnKind::Distinct,

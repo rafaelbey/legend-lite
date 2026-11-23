@@ -779,7 +779,7 @@ mod tests {
     const RAW_SELECT: &str = r#"{"query":{"_type":"select","projections":[],"distinct":false,"from":{"_type":"rawSql","sql":"select 3 as V","alias":"_p","outputs":[],"writtenFor":"DuckDB"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":0,"offset":null,"outputs":[]}}"#;
 
     /// A select of one plan parameter.
-    const PARAM_SELECT: &str = r##"{"query":{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"name":"#count","kind":"OTHER","optional":false,"enumMapFn":null,"byValue":null},"alias":"value","out":{"name":"value","type":{"_type":"scalar","name":"BIGINT"},"nullable":false,"origin":"DERIVED"}}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[{"name":"value","type":{"_type":"scalar","name":"BIGINT"},"nullable":false,"origin":"DERIVED"}]}}"##;
+    const PARAM_SELECT: &str = r##"{"query":{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"name":"#count","kind":"OTHER","optional":false,"enumMapFn":null,"declared":null},"alias":"value","out":{"name":"value","type":{"_type":"scalar","name":"BIGINT"},"nullable":false,"origin":"DERIVED"}}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[{"name":"value","type":{"_type":"scalar","name":"BIGINT"},"nullable":false,"origin":"DERIVED"}]}}"##;
 
     /// `lite_dialect`'s answer as text, freed.
     fn dialect(spec: &str, op: &str, args: &str) -> String {
@@ -798,7 +798,7 @@ mod tests {
         assert_eq!(
             dialect(DUCKDB, "query.renderStatement", PARAM_SELECT),
             "OK\n{\"sql\":\"SELECT ? AS value\",\"binds\":[{\"parameter\":\"#count\",\"binding\":{\"_type\":\"one\",\
-             \"nullType\":\"BIGINT\",\"hole\":null}}],\"regions\":[]}"
+             \"nullType\":\"BIGINT\",\"asText\":null}}],\"regions\":[]}"
         );
         assert_eq!(
             dialect(DUCKDB, "physicalName", r#"{"name":"order"}"#),
@@ -839,7 +839,7 @@ mod tests {
         assert_eq!(
             dialect(DUCKDB, "query.render", PARAM_SELECT),
             "ERR\nILLEGAL_STATE\n-\n-\na statement with bound parameters [Bind[parameter=#count, binding=One[nullType=\
-             BIGINT, hole=null]]] was asked for as text: render it as a statement"
+             BIGINT, asText=null]]] was asked for as text: render it as a statement"
         );
         let (spec, args) = (c(DUCKDB), c("{}"));
         assert_eq!(

@@ -231,16 +231,26 @@ fn literals_answer_as_java() {
             "a date literal with no year reached ClickHouse: x2024"
         )
     );
-    // a date-time's T a space, its fraction cut to six digits
+    // a date-time's T a space; of nine digits where one past the microsecond is nonzero (main's round 34), its zeros
+    // past the sixth dropped otherwise
     assert_eq!(
         d.timestamp_lit("2024-01-02T03:04:05.123456789").unwrap(),
+        "toDateTime64('2024-01-02 03:04:05.123456789', 9, 'UTC')"
+    );
+    assert_eq!(
+        d.timestamp_lit("2024-01-02T03:04:05.123456000").unwrap(),
         "toDateTime64('2024-01-02 03:04:05.123456', 6, 'UTC')"
+    );
+    assert_eq!(
+        d.timestamp_lit("2262-04-12T00:00:00.000000001").unwrap_err().message,
+        "the date-time 2262-04-12T00:00:00.000000001 has a digit past the microsecond, which ClickHouse's \
+         DateTime64(9) keeps only until 2262-04-11 23:47:16.854775807: refused, never cut (S181)"
     );
     assert_eq!(
         d.timestamp_lit("2024-01-02T03:04:05").unwrap(),
         "toDateTime64('2024-01-02 03:04:05', 6, 'UTC')"
     );
-    let r = d.timestamp_lit("9999-12-31T23:59:59.9999999").unwrap_err();
+    let r = d.timestamp_lit("9999-12-31T23:59:59.9999990").unwrap_err();
     assert!(
         r.message.starts_with("the date 9999-12-31 23:59:59.999999 reached"),
         "{r}"

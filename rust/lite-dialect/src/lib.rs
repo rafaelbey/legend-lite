@@ -96,7 +96,7 @@ pub use rewriter::SqlRewriter;
 pub use seam::dispatch;
 pub use snowflake::Snowflake;
 pub use sqlite::Sqlite;
-pub use statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeHole, TypeSpelling};
+pub use statement::{AsText, Bind, Binding, Region, RenderedStatement};
 pub use trino::Trino;
 pub use writer::SqlWriter;
 

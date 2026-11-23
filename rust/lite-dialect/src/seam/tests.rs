@@ -184,14 +184,14 @@ fn queries_render_as_text_inline_and_statements() {
     );
     assert_eq!(
         ok("query.renderStatement", &wrap("query", PARAM_SELECT)),
-        r##"{"sql":"SELECT ? AS value","binds":[{"parameter":"#count","binding":{"_type":"one","nullType":"BIGINT","hole":null}}],"regions":[]}"##
+        r##"{"sql":"SELECT ? AS value","binds":[{"parameter":"#count","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[]}"##
     );
     // a parameter reaching text is refused, as Java's render refuses it
     let r = refused("query.render", &wrap("query", PARAM_SELECT));
     assert_eq!(r.class, Refusal::ILLEGAL_STATE, "{r}");
     assert_eq!(
         r.message,
-        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, hole=null]]] was asked \
+        "a statement with bound parameters [Bind[parameter=#count, binding=One[nullType=BIGINT, asText=null]]] was asked \
          for as text: render it as a statement"
     );
 }
@@ -687,54 +687,47 @@ fn a_mir_nests_as_deep_as_mirjson_reads_it() {
 
 #[test]
 fn a_statement_writes_every_records_components_and_reads_back() {
-    let hole = TypeHole::new(
-        8,
-        vec![
-            (
-                ValueKind::DateTimeNanos,
-                TypeSpelling::new("TIMESTAMP_NS", Digits::None),
-            ),
-            (ValueKind::Integer, TypeSpelling::new("BIGINT", Digits::None)),
-            (
-                ValueKind::Decimal,
-                TypeSpelling {
-                    name: "DECIMAL".into(),
-                    digits: Digits::PrecisionAndScale,
-                    fraction: Some(3),
-                },
-            ),
-        ],
-        ValueKind::Integer,
-    )
-    .unwrap();
+    // main's bindings at 4dfbb5b76: a date bound as its text (P4), a list's fraction (S181), a live source's location
+    // and a payload's JSON (the data delivery); the type hole gone
     let s = RenderedStatement::new(
-        "SELECT ?, ? FROM t WHERE k IN (?)".into(),
+        "SELECT ?, ?, ?, ? FROM t WHERE k IN (?)".into(),
         vec![
             Bind {
                 parameter: "a".into(),
                 binding: Binding::One {
-                    null_type: "BIGINT".into(),
-                    hole: Some(hole),
+                    null_type: "TIMESTAMP".into(),
+                    as_text: Some(AsText::new(Some(6)).unwrap()),
                 },
             },
             Bind {
                 parameter: "b".into(),
                 binding: Binding::Array {
-                    element_sql_type: "VARCHAR".into(),
+                    element_sql_type: "TIMESTAMP".into(),
+                    fraction: Some(6),
                 },
+            },
+            Bind {
+                parameter: String::new(),
+                binding: Binding::Source {
+                    location: "file:/data/x.json".into(),
+                },
+            },
+            Bind {
+                parameter: String::new(),
+                binding: Binding::Payload { json: "[1,2]".into() },
             },
             Bind {
                 parameter: "k".into(),
                 binding: Binding::key(1).unwrap(),
             },
         ],
-        vec![Region::new(28, 29, " OR ".into(), ", ".into(), None, 2, 1, vec![28]).unwrap()],
+        vec![Region::new(34, 35, " OR ".into(), ", ".into(), None, 4, 1, vec![34]).unwrap()],
     )
     .unwrap();
     let text = to_compact(&statement_json(&s));
     assert_eq!(
         text,
-        r#"{"sql":"SELECT ?, ? FROM t WHERE k IN (?)","binds":[{"parameter":"a","binding":{"_type":"one","nullType":"BIGINT","hole":{"at":8,"types":{"INTEGER":{"name":"BIGINT","digits":"NONE","fraction":null},"DECIMAL":{"name":"DECIMAL","digits":"PRECISION_AND_SCALE","fraction":3},"DATE_TIME_NANOS":{"name":"TIMESTAMP_NS","digits":"NONE","fraction":null}},"absent":"INTEGER"}}},{"parameter":"b","binding":{"_type":"array","elementSqlType":"VARCHAR"}},{"parameter":"k","binding":{"_type":"key","cell":1}}],"regions":[{"start":28,"end":29,"lead":" OR ","separator":", ","empty":null,"firstBind":2,"bindCount":1,"counters":[28]}]}"#
+        r#"{"sql":"SELECT ?, ?, ?, ? FROM t WHERE k IN (?)","binds":[{"parameter":"a","binding":{"_type":"one","nullType":"TIMESTAMP","asText":{"fraction":6}}},{"parameter":"b","binding":{"_type":"array","elementSqlType":"TIMESTAMP","fraction":6}},{"parameter":"","binding":{"_type":"source","location":"file:/data/x.json"}},{"parameter":"","binding":{"_type":"payload","json":"[1,2]"}},{"parameter":"k","binding":{"_type":"key","cell":1}}],"regions":[{"start":34,"end":35,"lead":" OR ","separator":", ","empty":null,"firstBind":4,"bindCount":1,"counters":[34]}]}"#
     );
     let back = read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap();
     assert_eq!(back, s);
@@ -745,6 +738,21 @@ fn a_statement_writes_every_records_components_and_reads_back() {
             .unwrap_err()
             .message,
         "a key's cell -1"
+    );
+    let bad = text.replace(r#"{"fraction":6}"#, r#"{"fraction":10}"#);
+    assert_eq!(
+        read_statement(parse(&bad).unwrap().as_obj().unwrap())
+            .unwrap_err()
+            .message,
+        "a second's fraction of 10 digits"
+    );
+    // strict: the type hole's component, which the seam wrote until main's P4, is no binding's
+    let bad = text.replace(r#""asText":{"fraction":6}"#, r#""asText":null,"hole":null"#);
+    assert_eq!(
+        read_statement(parse(&bad).unwrap().as_obj().unwrap())
+            .unwrap_err()
+            .message,
+        "a 'one' binding has no field 'hole'"
     );
 }
 

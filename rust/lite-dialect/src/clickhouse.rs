@@ -23,16 +23,16 @@ use crate::dialect::KeysSnapshot;
 use crate::explosion_markers::{self, is_marker, marker_column, unnest_list};
 use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
-use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
+use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::{Rw, SqlRewriter};
 use crate::statement::RenderedStatement;
 use crate::typing::{source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_sql::{
-    AggFn, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, OutputCol,
-    Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin,
+    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -362,6 +362,10 @@ fn inner_as_output(
         Ok(Rw::Same(x))
     })
 }
+
+/// The message a date-time parameter of a digit past the microsecond raises (Java's `FRACTION`, main's S181, A7).
+const FRACTION: &str =
+    "a DateTime parameter has more fraction digits than ClickHouse keeps (6): refused, never cut (S181)";
 
 /// A date's text, refused outside ClickHouse's dates, 1900 to 2299 (Java's `inRange`; its year `^(-?\d+)-`, read by
 /// `Integer.parseInt`).
@@ -1219,28 +1223,91 @@ impl AnsiSqlRenderer for ClickHouse {
         ))
     }
 
-    /// A naive UTC date-time of six digits (finer ones cut); a `T` is a space.
+    /// A naive UTC date-time of six digits, or of nine where it has a digit past the microsecond (main's round 34,
+    /// 2026-11-11: a `DateTime64(9)` keeps them); a `T` is a space. A nine-digit one holds only 1900-01-01 to
+    /// 2262-04-11 23:47:16.854775807, so one later is refused by name.
     fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
-        let t = iso.replacen('T', " ", 1);
-        // by UTF-16 unit, a digit as Java's Character.isDigit says
-        let units: Vec<u16> = t.encode_utf16().collect();
-        let t = match units.iter().rposition(|&u| u == u16::from(b'.')) {
-            Some(dot) => {
-                let digits = units[dot + 1..]
-                    .iter()
-                    .take_while(|&&u| lite_javacompat::character::is_digit(u))
-                    .count();
-                if digits > 6 {
-                    let kept = String::from_utf16_lossy(&units[..dot + 7]);
-                    let rest = String::from_utf16_lossy(&units[dot + 1 + digits..]);
-                    format!("{kept}{rest}")
-                } else {
-                    t
-                }
-            }
-            None => t,
+        let mut text = iso.replacen('T', " ", 1);
+        // Java's `replaceAll("\\D.*$", "")`: the fraction's ASCII digits up to the first other character
+        let dot = text.rfind('.');
+        let fraction: String = match dot {
+            None => String::new(),
+            Some(dot) => text[dot + 1..].chars().take_while(char::is_ascii_digit).collect(),
         };
-        Ok(format!("toDateTime64('{}', 6, 'UTC')", in_range(&t)?))
+        let nanos = fraction.len() > 6 && !fraction[6..].bytes().all(|b| b == b'0');
+        if let Some(dot) = dot
+            && !nanos
+            && fraction.len() > 6
+        {
+            // zeros past the microsecond are no digit of the value: a six-digit literal, written so
+            text = format!("{}{}", &text[..dot + 7], &text[dot + 1 + fraction.len()..]);
+        }
+        let spelled = in_range(&text)?;
+        if nanos
+            && spelled
+                .encode_utf16()
+                .cmp("2262-04-11 23:47:16.854775807".encode_utf16())
+                .is_gt()
+        {
+            return Err(Refusal::capability(format!(
+                "the date-time {iso} has a digit past the microsecond, which ClickHouse's DateTime64(9) keeps only \
+                 until 2262-04-11 23:47:16.854775807: refused, never cut (S181)"
+            )));
+        }
+        Ok(format!(
+            "toDateTime64('{spelled}', {}, 'UTC')",
+            if nanos { 9 } else { 6 }
+        ))
+    }
+
+    /// 9: a literal of a digit past the microsecond is a `DateTime64(9)` (main's S181, A7, round 34).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
+    }
+
+    /// A Date and a DateTime parameter are lite's own literal's type, a naive UTC `DateTime64(6, 'UTC')`, bound as its
+    /// text to six digits (main's S179); a number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => {
+                Some(ansi::ParameterType::text("Nullable(DateTime64(6, 'UTC'))", Some(6)))
+            }
+        })
+    }
+
+    /// A Date or DateTime parameter's text read in range or raised by the dialect's error arm (Java's `placeholder`,
+    /// main's S179 and S181): `CASE WHEN ? IS NULL THEN NULL WHEN toInt32(substring(?, 1, 4)) NOT BETWEEN 1900 AND 2299
+    /// THEN CAST(<raise> AS ...) WHEN substring(?, 27) NOT IN ('', '000') THEN CAST(<raise> AS ...) ELSE
+    /// toDateTime64(substring(?, 1, 26), 6, 'UTC') END`, the value bound at each of its places.
+    fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
+        let declared = p.declared;
+        let Some(kind @ (DeclaredKind::Date | DeclaredKind::DateTime)) = declared else {
+            return ansi::placeholder(self, w, p);
+        };
+        let r#type = self
+            .parameter_type(kind)?
+            .ok_or_else(|| Refusal::null_pointer("a date's placeholder type"))?;
+        let as_text = r#type
+            .as_text
+            .ok_or_else(|| Refusal::null_pointer("a date bound as its text"))?;
+        let range = crate::build::string_lit(functions::DATE_RANGE);
+        let fraction = crate::build::string_lit(FRACTION);
+        // a value of a digit past the six kept raises too (S181, A7: never cut)
+        w.append("CASE WHEN ")
+            .bind(ansi::text_bind(p, as_text)?)
+            .append(" IS NULL THEN NULL WHEN toInt32(substring(")
+            .bind(ansi::text_bind(p, as_text)?)
+            .append(", 1, 4)) NOT BETWEEN 1900 AND 2299 THEN CAST(");
+        self.error(w, std::slice::from_ref(&range))?;
+        w.append(&format!(" AS {}) WHEN substring(", r#type.name))
+            .bind(ansi::text_bind(p, as_text)?)
+            .append(", 27) NOT IN ('', '000') THEN CAST(");
+        self.error(w, std::slice::from_ref(&fraction))?;
+        w.append(&format!(" AS {}) ELSE toDateTime64(substring(", r#type.name))
+            .bind(ansi::text_bind(p, as_text)?)
+            .append(", 1, 26), 6, 'UTC') END");
+        Ok(())
     }
 
     /// A Float literal is an exact Decimal of its own digits; NaN and the infinities are Float64.

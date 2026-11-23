@@ -15,7 +15,7 @@
 use crate::ansi;
 use crate::refusal::Refusal;
 use crate::rewriter::SqlRewriter;
-use crate::statement::{RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
     AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
@@ -622,9 +622,16 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::placeholder(self, w, p)
     }
 
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        ansi::hole_type(kind)
+    /// The SQL type a placeholder of a parameter declared `kind` is cast to, and whether its value is bound as its
+    /// text (Java's `parameterType`, main's P4); `Ok(None)` where the value is bound bare. The base refuses a Date and a
+    /// DateTime by name: each dialect writes its own.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        ansi::parameter_type(self, kind)
     }
+
+    /// The digits of a second this database's date-time LITERAL keeps (Java's abstract `literalFractionDigits`, main's
+    /// S181): a literal with more is refused at planning ([`ansi::kept_fraction`]). Each dialect states its own.
+    fn literal_fraction_digits(&self) -> i32;
 
     fn table_name(&self, name: &str, quoting: NameQuoting) -> String {
         ansi::table_name(self, name, quoting)

@@ -30,14 +30,14 @@ use crate::pieces::{Ex, P, pc};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
+use crate::statement::RenderedStatement;
 use crate::typing::{self, source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_sql::{
-    AggFn, Bound, ColumnKind, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, Origin,
-    OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
+    Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -1021,26 +1021,6 @@ fn constant(e: &SqlExpr) -> bool {
     }
 }
 
-/// `iso` with its fraction cut to six digits (Java's `microseconds`): read by UTF-16 unit, a digit as
-/// `Character.isDigit` takes it.
-fn microseconds(iso: &str) -> String {
-    let units: Vec<u16> = iso.encode_utf16().collect();
-    let Some(dot) = units.iter().rposition(|&u| u == u16::from(b'.')) else {
-        return iso.to_owned();
-    };
-    let digits = units[dot + 1..]
-        .iter()
-        .take_while(|&&u| lite_javacompat::character::is_digit(u))
-        .count();
-    if digits > 6 {
-        let kept = String::from_utf16_lossy(&units[..dot + 7]);
-        let rest = String::from_utf16_lossy(&units[dot + 1 + digits..]);
-        format!("{kept}{rest}")
-    } else {
-        iso.to_owned()
-    }
-}
-
 /// A quote doubled, a backslash escaped (Java's `quoted`).
 fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "''"))
@@ -1392,9 +1372,13 @@ impl AnsiSqlRenderer for Snowflake {
         Ok(quoted(value))
     }
 
-    /// `TIMESTAMP '...'`, finer digits than a microsecond cut.
-    fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
-        Ok(format!("TIMESTAMP '{}'", microseconds(iso)))
+    // A timestamp literal is the base's TIMESTAMP '...', TIMESTAMP_NTZ under the session's mapping (TIMESTAMP_NTZ '...'
+    // is a syntax error, measured), every digit written: Snowflake keeps nanoseconds, as upstream's '...'::timestamp
+    // does (main's 2026-11-09: until then the finer digits were cut to a microsecond).
+
+    /// 9: its `TIMESTAMP_NTZ` keeps nanoseconds (main's S181, A7, 2026-11-10).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
     }
 
     /// A Float literal's plain spelling, its type spelled where its trailing zeros carry its scale; NaN and the
@@ -1437,18 +1421,13 @@ impl AnsiSqlRenderer for Snowflake {
         Ok("OBJECT".to_owned())
     }
 
-    /// A date and a date-time placeholder take the NTZ timestamp; finer than a microsecond is cut to six digits.
-    fn hole_type(&self, kind: ValueKind) -> Result<TypeSpelling, Refusal> {
-        match kind {
-            ValueKind::Date => Ok(TypeSpelling::new("DATE", Digits::None)),
-            ValueKind::DateTime => Ok(TypeSpelling::new("TIMESTAMP_NTZ", Digits::None)),
-            ValueKind::DateTimeNanos => Ok(TypeSpelling {
-                name: "TIMESTAMP_NTZ".to_owned(),
-                digits: Digits::None,
-                fraction: Some(6),
-            }),
-            ValueKind::Integer | ValueKind::Decimal | ValueKind::Floating => ansi::hole_type(kind),
-        }
+    /// A Date and a DateTime parameter are a `TIMESTAMP_NTZ(9)` bound as its text, every digit kept (main's D1, P4);
+    /// a number is bound bare.
+    fn parameter_type(&self, kind: DeclaredKind) -> Result<Option<ansi::ParameterType>, Refusal> {
+        Ok(match kind {
+            DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => None,
+            DeclaredKind::Date | DeclaredKind::DateTime => Some(ansi::ParameterType::text("TIMESTAMP_NTZ(9)", None)),
+        })
     }
 
     /// This database's name for each scalar type, a refusal where it has none.

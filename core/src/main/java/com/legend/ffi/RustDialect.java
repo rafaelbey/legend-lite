@@ -231,19 +231,49 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         return new RenderedStatement(o.getString("sql"), binds, regions);
     }
 
+    /** SEAM.md §4's BINDING, read strictly: exactly its record's components, each present (main's bindings at
+     *  4dfbb5b76: the type hole gone with P4, so a {@code hole} is no binding's; the dialect replay, 2026-11-23). */
     private static RenderedStatement.Binding binding(Json.Obj o) {
-        return switch (o.getString("_type")) {
-            // main's bindings (merged 2026-11-23, 4dfbb5b76): the type hole gone (P4), a date bound as its text
-            case "one" -> new RenderedStatement.Binding.One(o.getString("nullType"),
-                    o.getOr("asText", null) instanceof Json.Obj t ? new RenderedStatement.AsText(
-                            t.getOr("fraction", null) instanceof Json.Num f ? (int) f.longValue() : null) : null);
+        String tag = o.getString("_type");
+        switch (tag) {
+            case "one" -> components(o, "_type", "nullType", "asText");
+            case "array" -> components(o, "_type", "elementSqlType", "fraction");
+            case "key" -> components(o, "_type", "cell");
+            case "source" -> components(o, "_type", "location");
+            case "payload" -> components(o, "_type", "json");
+            default -> throw new IllegalStateException("not a binding of the seam: " + tag);
+        }
+        return switch (tag) {
+            case "one" -> new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")));
             case "array" -> new RenderedStatement.Binding.Array(o.getString("elementSqlType"),
-                    o.getOr("fraction", null) instanceof Json.Num f ? (int) f.longValue() : null);
+                    nullableInt(o.get("fraction")));
             case "key" -> new RenderedStatement.Binding.Key(o.getInt("cell"));
             case "source" -> new RenderedStatement.Binding.Source(o.getString("location"));
-            case "payload" -> new RenderedStatement.Binding.Payload(o.getString("json"));
-            default -> throw new IllegalStateException("not a binding of the seam: " + o.getString("_type"));
+            default -> new RenderedStatement.Binding.Payload(o.getString("json"));
         };
+    }
+
+    /** {@code o} holds exactly {@code names}, its record's components (SEAM.md §4: every component written). */
+    private static void components(Json.Obj o, String... names) {
+        if (!o.fields().keySet().equals(java.util.Set.of(names))) {
+            throw new IllegalStateException("a seam record of the components " + List.of(names) + " has "
+                    + o.fields().keySet());
+        }
+    }
+
+    /** An {@code asText}: null, or {@code {"fraction": n | null}}. */
+    private static RenderedStatement.@Nullable AsText asText(Json.Node n) {
+        if (n instanceof Json.Null) {
+            return null;
+        }
+        Json.Obj t = (Json.Obj) n;
+        components(t, "fraction");
+        return new RenderedStatement.AsText(nullableInt(t.get("fraction")));
+    }
+
+    /** A number, or JSON null. */
+    private static @Nullable Integer nullableInt(Json.Node n) {
+        return n instanceof Json.Null ? null : (int) ((Json.Num) n).longValue();
     }
 
     // ---- the facts

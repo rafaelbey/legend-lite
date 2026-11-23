@@ -3271,6 +3271,11 @@ impl AnsiSqlRenderer for EngineStyle {
         String::new()
     }
 
+    /// 9: H2's `TIMESTAMP '...'` literal keeps the digits it is written with, nine at most (main's S181, A7).
+    fn literal_fraction_digits(&self) -> i32 {
+        9
+    }
+
     /// The engine's H2-new date spelling, no space: `DATE'2005-10-10'`.
     fn date_lit(&self, iso: &str) -> Result<String, Refusal> {
         Ok(format!("DATE'{iso}'"))

@@ -29,7 +29,7 @@ use crate::refusal::Refusal;
 use crate::renderer::PlanParam;
 use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
-use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeHole, TypeSpelling, ValueKind};
+use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, read_ddl, read_dml, read_expr, read_query, read_type};
@@ -498,44 +498,44 @@ fn bind_json(b: &Bind) -> Node {
     ])
 }
 
-/// A binding, tagged by its record: `one`, `array` or `key`.
+/// A binding, tagged by its record: `one`, `array`, `key`, `source` or `payload` (main's bindings at `4dfbb5b76`: the
+/// type hole gone with P4, a date bound as its text, a list's fraction, a live source's location, a payload's JSON).
 pub fn binding_json(b: &Binding) -> Node {
     match b {
-        Binding::One { null_type, hole } => object(vec![
+        Binding::One { null_type, as_text } => object(vec![
             ("_type", Node::Str("one".to_owned())),
             ("nullType", Node::Str(null_type.clone())),
-            ("hole", hole.as_ref().map_or(Node::Null, type_hole_json)),
+            (
+                "asText",
+                as_text.map_or(Node::Null, |t| {
+                    object(vec![(
+                        "fraction",
+                        t.fraction.map_or(Node::Null, |f| number(i64::from(f))),
+                    )])
+                }),
+            ),
         ]),
-        Binding::Array { element_sql_type } => object(vec![
+        Binding::Array {
+            element_sql_type,
+            fraction,
+        } => object(vec![
             ("_type", Node::Str("array".to_owned())),
             ("elementSqlType", Node::Str(element_sql_type.clone())),
+            ("fraction", fraction.map_or(Node::Null, |f| number(i64::from(f)))),
         ]),
         Binding::Key { cell } => object(vec![
             ("_type", Node::Str("key".to_owned())),
             ("cell", number(i64::from(*cell))),
         ]),
+        Binding::Source { location } => object(vec![
+            ("_type", Node::Str("source".to_owned())),
+            ("location", Node::Str(location.clone())),
+        ]),
+        Binding::Payload { json } => object(vec![
+            ("_type", Node::Str("payload".to_owned())),
+            ("json", Node::Str(json.clone())),
+        ]),
     }
-}
-
-/// A type hole: `{"at", "types": {<ValueKind>: TypeSpelling, ...} in the kinds' declared order, "absent"}`.
-pub fn type_hole_json(h: &TypeHole) -> Node {
-    let mut types = Obj::new();
-    for (kind, spelling) in &h.types {
-        types.insert(kind.as_str(), type_spelling_json(spelling));
-    }
-    object(vec![
-        ("at", number(h.at as i64)),
-        ("types", Node::Obj(types)),
-        ("absent", Node::Str(h.absent.as_str().to_owned())),
-    ])
-}
-
-fn type_spelling_json(t: &TypeSpelling) -> Node {
-    object(vec![
-        ("name", Node::Str(t.name.clone())),
-        ("digits", Node::Str(t.digits.as_str().to_owned())),
-        ("fraction", t.fraction.map_or(Node::Null, |f| number(i64::from(f)))),
-    ])
 }
 
 fn region_json(r: &Region) -> Node {
@@ -627,51 +627,49 @@ pub fn read_statement(o: &Obj) -> Result<RenderedStatement, Refusal> {
 }
 
 fn read_binding(o: &Obj) -> Result<Binding, Refusal> {
-    match o.str("_type").map_err(json)? {
+    let tag = o.str("_type").map_err(json)?;
+    let fields: &[&str] = match tag {
+        "one" => &["_type", "nullType", "asText"],
+        "array" => &["_type", "elementSqlType", "fraction"],
+        "key" => &["_type", "cell"],
+        "source" => &["_type", "location"],
+        "payload" => &["_type", "json"],
+        other => return Err(Refusal::illegal_argument(format!("unknown binding tag '{other}'"))),
+    };
+    // strict: exactly the record's components (no `hole`, which the seam wrote until main's P4)
+    for (key, _) in o.iter() {
+        if !fields.contains(&key) {
+            return Err(Refusal::illegal_argument(format!(
+                "a '{tag}' binding has no field '{key}'"
+            )));
+        }
+    }
+    match tag {
         "one" => {
-            let hole = match o.obj_or_null("hole").map_err(json)? {
+            let as_text = match o.obj_or_null("asText").map_err(json)? {
                 None => None,
-                Some(h) => {
-                    let mut types = Vec::new();
-                    for (kind, spelling) in h.obj("types").map_err(json)?.iter() {
-                        let s = spelling.as_obj().map_err(json)?;
-                        let digits = s.str("digits").map_err(json)?;
-                        types.push((
-                            value_kind(kind)?,
-                            TypeSpelling {
-                                name: s.str("name").map_err(json)?.to_owned(),
-                                digits: Digits::from_name(digits).ok_or_else(|| {
-                                    Refusal::illegal_argument(format!("unknown type digits '{digits}'"))
-                                })?,
-                                fraction: int_or_null(s, "fraction")?,
-                            },
-                        ));
-                    }
-                    Some(TypeHole::new(
-                        index(h, "at")?,
-                        types,
-                        value_kind(h.str("absent").map_err(json)?)?,
-                    )?)
-                }
+                Some(t) => Some(AsText::new(int_or_null(t, "fraction")?)?),
             };
             Ok(Binding::One {
                 null_type: o.str("nullType").map_err(json)?.to_owned(),
-                hole,
+                as_text,
             })
         }
         "array" => Ok(Binding::Array {
             element_sql_type: o.str("elementSqlType").map_err(json)?.to_owned(),
+            fraction: int_or_null(o, "fraction")?,
         }),
         "key" => {
             let cell = o.i64("cell").map_err(json)?;
             Binding::key(i32::try_from(cell).map_err(|_| Refusal::illegal_argument(format!("a key's cell {cell}")))?)
         }
-        other => Err(Refusal::illegal_argument(format!("unknown binding tag '{other}'"))),
+        "source" => Ok(Binding::Source {
+            location: o.str("location").map_err(json)?.to_owned(),
+        }),
+        _ => Ok(Binding::Payload {
+            json: o.str("json").map_err(json)?.to_owned(),
+        }),
     }
-}
-
-fn value_kind(name: &str) -> Result<ValueKind, Refusal> {
-    ValueKind::from_name(name).ok_or_else(|| Refusal::illegal_argument(format!("unknown value kind '{name}'")))
 }
 
 // ---- reading and writing JSON

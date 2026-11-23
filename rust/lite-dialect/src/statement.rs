@@ -3,60 +3,12 @@
 
 //! Java's `RenderedStatement` and its records: a statement's SQL text, its bound parameters in placeholder order, and
 //! its per-key regions. Every position is Java's -- a UTF-16 index into the text -- and every record's `Display` is
-//! Java's record `toString` (`Bind[parameter=age, binding=One[nullType=BIGINT, hole=null]]`), which refusal messages
-//! embed and the golden dump records.
+//! Java's record `toString` (`Bind[parameter=age, binding=One[nullType=BIGINT, asText=null]]`), which refusal messages
+//! embed and the golden dump records. The type hole the runner wrote a placeholder's type into went with main's P4
+//! (`4793298ba`, merged 2026-11-23): a placeholder is typed by its parameter's declared type when it is written.
 
 use crate::refusal::Refusal;
 use std::fmt;
-
-// STAGE-A-REPLAY: com/legend/sql/ValueKind.java, deleted by main's P4 (4793298ba) with the type hole
-// (RenderedStatement.TypeHole): kept here, out of the SQL tree (lite-sql), only for the hole this crate still writes,
-// until the dialect replay deletes the hole and this enum with it.
-/// Java's `ValueKind` (deleted by main): a kind of value a value-typed parameter takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ValueKind {
-    Integer,
-    Decimal,
-    Floating,
-    Date,
-    DateTime,
-    DateTimeNanos,
-}
-
-impl ValueKind {
-    /// Every constant, in Java's declaration order (`values()`).
-    pub const ALL: &'static [ValueKind] = &[
-        ValueKind::Integer,
-        ValueKind::Decimal,
-        ValueKind::Floating,
-        ValueKind::Date,
-        ValueKind::DateTime,
-        ValueKind::DateTimeNanos,
-    ];
-
-    /// The constant's Java `name()`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ValueKind::Integer => "INTEGER",
-            ValueKind::Decimal => "DECIMAL",
-            ValueKind::Floating => "FLOATING",
-            ValueKind::Date => "DATE",
-            ValueKind::DateTime => "DATE_TIME",
-            ValueKind::DateTimeNanos => "DATE_TIME_NANOS",
-        }
-    }
-
-    /// The constant whose Java `name()` is `name`.
-    pub fn from_name(name: &str) -> Option<ValueKind> {
-        ValueKind::ALL.iter().copied().find(|k| k.as_str() == name)
-    }
-}
-
-impl fmt::Display for ValueKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
 
 /// A statement as a dialect renders it for execution with bound values (Java's `RenderedStatement`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,25 +19,9 @@ pub struct RenderedStatement {
 }
 
 impl RenderedStatement {
-    /// Java's canonical constructor, with its checks: each type hole after the previous one and within the text, and
-    /// the regions as `Region.check` holds them.
+    /// Java's canonical constructor, with its check: the regions as `Region.check` holds them.
     pub fn new(sql: String, binds: Vec<Bind>, regions: Vec<Region>) -> Result<RenderedStatement, Refusal> {
-        let length = utf16_len(&sql);
-        let mut previous: i64 = -1;
-        for b in &binds {
-            if let Binding::One { hole: Some(hole), .. } = &b.binding {
-                let at = hole.at as i64;
-                if at <= previous || hole.at > length {
-                    return Err(Refusal::illegal_argument(format!(
-                        "type hole of '{}' at {at} is not after the previous one ({previous}) within the statement \
-                         ({length})",
-                        b.parameter
-                    )));
-                }
-                previous = at;
-            }
-        }
-        Region::check(length, &binds, &regions)?;
+        Region::check(utf16_len(&sql), &binds, &regions)?;
         Ok(RenderedStatement { sql, binds, regions })
     }
 
@@ -118,12 +54,24 @@ pub struct Bind {
 /// How a placeholder is bound (Java's `RenderedStatement.Binding`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Binding {
-    /// One value; an absent one a null of `null_type` (a `java.sql.JDBCType`'s name).
-    One { null_type: String, hole: Option<TypeHole> },
-    /// The parameter's whole list, as one array of `element_sql_type`.
-    Array { element_sql_type: String },
+    /// One value; an absent one a null of `null_type` (a `java.sql.JDBCType`'s name). `as_text`: set where the
+    /// placeholder is a date or date-time cast to the declared type's SQL type, which takes the value as its text (D1,
+    /// P4).
+    One { null_type: String, as_text: Option<AsText> },
+    /// The parameter's whole list, as one array of `element_sql_type`; `fraction` the digits of a second its database
+    /// keeps of a date's or date-time's element, none where it keeps every digit or the elements are no date (S181).
+    Array {
+        element_sql_type: String,
+        fraction: Option<i32>,
+    },
     /// A key's cell (a per-key region's placeholder).
     Key { cell: i32 },
+    /// A live source's location as its model declares it (a `file:` URL), the runner's to bind as the path it admits
+    /// (main's L6, 2026-11-10).
+    Source { location: String },
+    /// A `data:` payload's one JSON array, bound as its text to the placeholder of a statement that splits it itself
+    /// (the dialect's `deliver`, main's 2026-11-11): the plan's value, never written into the statement.
+    Payload { json: String },
 }
 
 impl Binding {
@@ -136,88 +84,23 @@ impl Binding {
     }
 }
 
-/// Where a placeholder's type is its value's (Java's `RenderedStatement.TypeHole`): `types` in the kinds' declared
-/// order (Java's `EnumMap`), one spelling per kind.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TypeHole {
-    pub at: usize,
-    pub types: Vec<(ValueKind, TypeSpelling)>,
-    pub absent: ValueKind,
-}
-
-impl TypeHole {
-    /// Java's constructor: `types` put into an `EnumMap` (a later spelling of a kind replaces an earlier one, and the
-    /// kinds read in declared order), refused when empty or without the absent kind's spelling.
-    pub fn new(at: usize, types: Vec<(ValueKind, TypeSpelling)>, absent: ValueKind) -> Result<TypeHole, Refusal> {
-        if types.is_empty() {
-            return Err(Refusal::illegal_argument("a type hole with no spelling"));
-        }
-        let types = enum_map(types);
-        if !types.iter().any(|(k, _)| *k == absent) {
-            return Err(Refusal::illegal_argument(format!(
-                "an absent value's kind {absent} has no spelling in {}",
-                map_text(&types)
-            )));
-        }
-        Ok(TypeHole { at, types, absent })
-    }
-}
-
-/// Entries as a Java `EnumMap` holds them: one per kind, the last put winning, in declared order.
-pub fn enum_map(entries: Vec<(ValueKind, TypeSpelling)>) -> Vec<(ValueKind, TypeSpelling)> {
-    let mut out: Vec<(ValueKind, TypeSpelling)> = Vec::new();
-    for (k, v) in entries {
-        match out.iter_mut().find(|(have, _)| *have == k) {
-            Some((_, slot)) => *slot = v,
-            None => out.push((k, v)),
-        }
-    }
-    let ordinal = |k: ValueKind| ValueKind::ALL.iter().position(|x| *x == k).unwrap_or(usize::MAX);
-    out.sort_by_key(|(k, _)| ordinal(*k));
-    out
-}
-
-/// A type's spelling for one kind of value (Java's `RenderedStatement.TypeSpelling`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TypeSpelling {
-    pub name: String,
-    pub digits: Digits,
+/// A date or date-time value bound as its TEXT to a placeholder cast to its declared type's SQL type (Java's
+/// `RenderedStatement.AsText`, main's P4): `fraction` the digits of a second the slot keeps, a value of more refused by
+/// the statement's own raise, which the dialect writes around the placeholder (S181); none for all nine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AsText {
     pub fraction: Option<i32>,
 }
 
-impl TypeSpelling {
-    /// Java's two-argument constructor: no fraction.
-    pub fn new(name: impl Into<String>, digits: Digits) -> TypeSpelling {
-        TypeSpelling {
-            name: name.into(),
-            digits,
-            fraction: None,
+impl AsText {
+    /// Java's constructor: a fraction of 0 to 9 digits, or none.
+    pub fn new(fraction: Option<i32>) -> Result<AsText, Refusal> {
+        if let Some(f) = fraction
+            && !(0..=9).contains(&f)
+        {
+            return Err(Refusal::illegal_argument(format!("a second's fraction of {f} digits")));
         }
-    }
-}
-
-/// The value's own digits a type spelling takes (Java's `RenderedStatement.Digits`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Digits {
-    None,
-    Precision,
-    PrecisionAndScale,
-}
-
-impl Digits {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Digits::None => "NONE",
-            Digits::Precision => "PRECISION",
-            Digits::PrecisionAndScale => "PRECISION_AND_SCALE",
-        }
-    }
-
-    /// The constant whose Java `name()` is `name`.
-    pub fn from_name(name: &str) -> Option<Digits> {
-        [Digits::None, Digits::Precision, Digits::PrecisionAndScale]
-            .into_iter()
-            .find(|d| d.as_str() == name)
+        Ok(AsText { fraction })
     }
 }
 
@@ -323,19 +206,6 @@ pub fn list_text<T: fmt::Display>(items: &[T]) -> String {
     out
 }
 
-/// `{K=V, K=V}`: a Java `Map`'s `toString`.
-fn map_text(entries: &[(ValueKind, TypeSpelling)]) -> String {
-    let mut out = String::from("{");
-    for (i, (k, v)) in entries.iter().enumerate() {
-        if i > 0 {
-            out.push_str(", ");
-        }
-        out.push_str(&format!("{k}={v}"));
-    }
-    out.push('}');
-    out
-}
-
 fn nullable<T: fmt::Display>(x: &Option<T>) -> String {
     x.as_ref().map_or_else(|| "null".to_owned(), T::to_string)
 }
@@ -349,34 +219,27 @@ impl fmt::Display for Bind {
 impl fmt::Display for Binding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Binding::One { null_type, hole } => write!(f, "One[nullType={null_type}, hole={}]", nullable(hole)),
-            Binding::Array { element_sql_type } => write!(f, "Array[elementSqlType={element_sql_type}]"),
+            Binding::One { null_type, as_text } => {
+                write!(f, "One[nullType={null_type}, asText={}]", nullable(as_text))
+            }
+            Binding::Array {
+                element_sql_type,
+                fraction,
+            } => write!(
+                f,
+                "Array[elementSqlType={element_sql_type}, fraction={}]",
+                nullable(fraction)
+            ),
             Binding::Key { cell } => write!(f, "Key[cell={cell}]"),
+            Binding::Source { location } => write!(f, "Source[location={location}]"),
+            Binding::Payload { json } => write!(f, "Payload[json={json}]"),
         }
     }
 }
 
-impl fmt::Display for TypeHole {
+impl fmt::Display for AsText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "TypeHole[at={}, types={}, absent={}]",
-            self.at,
-            map_text(&self.types),
-            self.absent
-        )
-    }
-}
-
-impl fmt::Display for TypeSpelling {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "TypeSpelling[name={}, digits={}, fraction={}]",
-            self.name,
-            self.digits.as_str(),
-            nullable(&self.fraction)
-        )
+        write!(f, "AsText[fraction={}]", nullable(&self.fraction))
     }
 }
 
