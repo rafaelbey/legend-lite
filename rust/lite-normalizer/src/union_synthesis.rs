@@ -1108,7 +1108,7 @@ pub fn inbound_arm_steps(
     for h in (1..j.joins.len()).rev() {
         let mid_hop = &j.joins[h];
         let mid_db = mid_hop.database_name.clone().unwrap_or_else(|| j.database.clone());
-        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376)
+        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376)
         let mjd = model
             .find_join(Some(&mid_db), &mid_hop.join_name)
             .ok_or_else(|| mapping_validation::join_not_found(&mid_hop.join_name, &mid_db))?;
@@ -2177,7 +2177,7 @@ Mapping a::Z
         let two = chain("firm", vec![hop("A", None), hop("Missing", Some("a::db"))]);
         let e = inbound_arm_steps(&two, &j("firm"), &j("FIRM"), &md, &idx).unwrap_err();
         assert!(e.is_model());
-        // the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376): it pinned "Join
+        // the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376): it pinned "Join
         // 'Missing' not found in db 'a::db'; PM='firm', mapping=a::M"
         assert_eq!(e.message(), Some(j("Can't find join 'Missing' in database 'db'")));
     }

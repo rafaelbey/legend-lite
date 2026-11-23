@@ -480,7 +480,7 @@ pub fn emit_join_chain_routed(
             (None, None) => main_db.clone(),
         };
         // a join missing from its database, a view's own (no mapping) or a mapping's: the engine's words (since
-        // 2026-11-15 for a mapping's, the normalizer's second batch, item 4 (a), S376)
+        // 2026-11-15 for a mapping's, the normalizer's second batch, item 4 (a), S1376)
         let Some(jd) = model.find_join(Some(&hop_db), &hop.join_name) else {
             return Err(mapping_validation::join_not_found(&hop.join_name, &hop_db));
         };
@@ -714,7 +714,7 @@ pub fn route_list(
         // `chain.get(0)` / `chain.get(size - 1)`: a Join PM's chain is never empty (Java's record refuses one)
         let hop = if in_arm { &chain[0] } else { &chain[chain.len() - 1] };
         let db = hop.database_name.as_ref().unwrap_or(&j.database);
-        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376)
+        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376)
         let Some(jd) = model.find_join(Some(db), &hop.join_name) else {
             return Err(mapping_validation::join_not_found(&hop.join_name, db));
         };

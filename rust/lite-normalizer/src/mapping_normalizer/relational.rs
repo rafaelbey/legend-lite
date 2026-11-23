@@ -45,7 +45,7 @@ pub fn synth_relational(
     if rcm.main_table.is_none() {
         let Some(inferred) = resolved_main_table(&rcm)? else {
             // a set reading no table and extending none: the model's error, in the engine's words (since 2026-11-15,
-            // S390); a set extending another keeps the deferred refusal
+            // S1390); a set extending another keeps the deferred refusal
             if rcm.extends_set_id.is_none() {
                 return Err(Thrown::model(Phase::Mapping, main_table_refusal(&rcm), None));
             }
@@ -124,7 +124,7 @@ pub fn relational_source_of(rcm: &ClassMappingRelational) -> Result<MappingDefin
 }
 
 /// `MappingNormalizer.inferMainTable` (:1419): the one table the PMs read; none when they read none; loud for two table
-/// names, in legend-engine's words (since 2026-11-15, the normalizer's second batch, item 3, S390), and for one table
+/// names, in legend-engine's words (since 2026-11-15, the normalizer's second batch, item 3, S1390), and for one table
 /// named through two databases, in lite's (the owner's ruling 39, 2026-11-15: a ruled divergence, the engine reads the
 /// first's).
 pub fn infer_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<TableRef>>, Thrown> {
@@ -139,7 +139,7 @@ pub fn infer_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<Table
     if names.len() > 1 {
         return Err(Thrown::model(Phase::Mapping, main_table_refusal(rcm), None));
     }
-    // one table named through two databases: lite's refusal, a ruled divergence (ruling 39, 2026-11-15; S390). Java
+    // one table named through two databases: lite's refusal, a ruled divergence (ruling 39, 2026-11-15; S1390). Java
     // skips a null database here; a TableReference's database is never null, so every ref enters the check
     let mut dbs: LinkedSet<JStr> = LinkedSet::new();
     for r in &refs {
@@ -450,7 +450,7 @@ mod tests {
             None,
             vec![column_pm("name", "PERSON", "NAME"), column_pm("firm", "FIRM", "NAME")],
         );
-        // in legend-engine's words, the set's id as written (since 2026-11-15, S390: "Can't find the main table for class
+        // in legend-engine's words, the set's id as written (since 2026-11-15, S1390: "Can't find the main table for class
         // 'a::P': property mappings span tables [PERSON, FIRM]. Please specify ...", phase NORMALIZE)
         let e = infer_main_table(&r).unwrap_err();
         assert!(e.is_model());
@@ -474,7 +474,7 @@ mod tests {
                 column: j("ID"),
             })),
         }));
-        // two table names, the engine's refusal (since 2026-11-15, S390: two databases were refused first, "Inconsistent
+        // two table names, the engine's refusal (since 2026-11-15, S1390: two databases were refused first, "Inconsistent
         // database definitions for the mapping of class 'a::P': [db, db2]")
         let r = relational("a::P", None, vec![column_pm("name", "PERSON", "NAME"), expr]);
         assert_eq!(

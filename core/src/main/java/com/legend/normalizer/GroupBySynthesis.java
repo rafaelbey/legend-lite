@@ -155,7 +155,7 @@ final class GroupBySynthesis {
             // testGroupBy.pure:82-87, asked of legend-engine 4.145.0, its SQL
             // failing on DuckDB and, by the data, on H2), which lite's
             // relation groupBy cannot carry (it holds key and aggregate
-            // columns only), register row S382 -- ruled the engine's form,
+            // columns only), register row S1382 -- ruled the engine's form,
             // held for slice I's lowering (2026-11-15, the normalizer's second
             // batch; this comment said the engine navigates "never the grouped
             // projection" until then). Stage 1 (audit-17 bucket analysis):
@@ -190,7 +190,7 @@ final class GroupBySynthesis {
                 // (testGroupBy.pure:29-72), and whether the database takes
                 // an ungrouped column is the database's (asked: H2 by the
                 // data, DuckDB never). Until 2026-11-15 this comment said
-                // "only the query that reads the property fails" (S382,
+                // "only the query that reads the property fails" (S1382,
                 // the normalizer's second batch). Same stage-1 rule as
                 // the Join PM above: WITHHOLD the property, keep the set
                 // — a read raises the ordinary not-mapped wall, loud.

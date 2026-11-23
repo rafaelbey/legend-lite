@@ -5,10 +5,10 @@
 # the same text; ruling 11 refuses what the engine accepts (row 3); ruling 13 refuses row 63 at the model door at the
 # engine's dialect; ruling 16 reads an AwsGlue island as the engine reads it, at the engine's place (row 73); ruling 18
 # (the fourth column `ruling18`) refuses at the engine's dialect what its grammar refuses, and places a refusal at the end
-# of the input where the engine places it, at every door and dialect (register S341 to S352); ruling 20 of 2026-11-10 (the
+# of the input where the engine places it, at every door and dialect (register S1341 to S1352); ruling 20 of 2026-11-10 (the
 # fourth column `ruling20`) refuses at the engine's dialect the texts ruling 18 left looser, by their grammar rules
-# (register S354 to S367); ruling 27 of 2026-11-11 (the fourth column `ruling27`) refuses a HostedService's list where it
-# stands, before a later refusal of its element (register S362: four corpus texts whose test suites' island is broken).
+# (register S1354 to S1367); ruling 27 of 2026-11-11 (the fourth column `ruling27`) refuses a HostedService's list where it
+# stands, before a later refusal of its element (register S1362: four corpus texts whose test suites' island is broken).
 # A row a later ruling re-answered keeps the column it was first listed with.
 # The three differentials and //core:front_shim read this file: identical + listed == total, each
 # listed question really differs from Java's frozen answer and answers exactly the new answer named here.

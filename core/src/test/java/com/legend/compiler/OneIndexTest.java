@@ -159,7 +159,7 @@ class OneIndexTest {
                 """))).model()).context();
         // (a transform of another type than the unmapped class's: the engine's "Can't find class mapping 'w_Firm'"; the
         // case was `firm: $src.firm`, a pass-through the engine accepts, until 2026-11-15 -- the normalizer's second
-        // batch, item 2, register row S395)
+        // batch, item 2, register row S1395)
         String reason = poisoned.findMapping("w::M2").orElseThrow().facts().poisons()
                 .get(new com.legend.model.PoisonKey.ForClass("w::Person"));
         assertTrue(reason != null && reason.contains("w_Firm"), String.valueOf(reason));

@@ -39,7 +39,7 @@ final class StressExclusions {
             // 2026-10-30, the improvement plan's Phase 5: the M2M pack's enumeration transforms and passthrough, apart
             // from 8114-m2m.pure, which lite loads (the user's choice: exclude them rather than defer them in lite)
             "8115-m2m-gaps.pure",
-            // (2026-11-15, the normalizer's second batch, item 2, S395: its class-typed passthrough compiles now, as
+            // (2026-11-15, the normalizer's second batch, item 2, S1395: its class-typed passthrough compiles now, as
             // the engine's; the enum transformer keeps it out)
             "M2M enum transformer 'EnumerationMapping M2MSide' is a roadmap feature, refused by the mapping "
                     + "normalizer.",

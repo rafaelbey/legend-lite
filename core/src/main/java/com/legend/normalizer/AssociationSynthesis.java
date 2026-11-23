@@ -109,7 +109,7 @@ final class AssociationSynthesis {
             // composition §11 A2). Only a plain pair between two
             // anchorable classes takes the predicate path.
             Set<String> routedUnionGroups = new HashSet<>();
-            // lines that walk different joins each navigate by their own (S384, below)
+            // lines that walk different joins each navigate by their own (S1384, below)
             boolean disagree = linesDisagree(rel, model);
             for (AssociationPropertyMapping apm : rel.propertyMappings()) {
                 if (!(apm.body() instanceof PropertyMapping.Join join)
@@ -395,7 +395,7 @@ final class AssociationSynthesis {
      * {@code Driver : Relational { AssociationMapping (...) }} inside a
      * file importing the model package). */
     /** Whether the association mapping's plain single-hop lines (no set ids) walk joins that are not one relation:
-     *  another join whose condition differs beyond operand order and a self-join read from the other end (S384). */
+     *  another join whose condition differs beyond operand order and a self-join read from the other end (S1384). */
     static boolean linesDisagree(AssociationMapping.Relational rel, ModelBuilder model) {
         RelationalOperation first = null;
         for (AssociationPropertyMapping apm : rel.propertyMappings()) {
@@ -556,7 +556,7 @@ final class AssociationSynthesis {
         // from the other end) keep the one predicate, row-correct for both directions; lines that walk different
         // joins take the per-end navigation the multi-hop path injects (injectMultiHopAssociationPMs), each line on its
         // own owner. Until 2026-11-15 the FIRST line's join was the predicate both directions read (the normalizer's
-        // second batch, item 3, register row S384; ruling 37 (c))
+        // second batch, item 3, register row S1384; ruling 37 (c))
         if (firstJoin.joins().size() >= 2 || linesDisagree(rel, model)) {
             return null;
         }
@@ -707,7 +707,7 @@ final class AssociationSynthesis {
         }
         // an end whose set has no inferable table anchors nothing: the association is withheld, never anchored on the
         // table the join derives for that end -- a derivation for an end class mapped outside the closure (since
-        // 2026-11-15, the normalizer's second batch, item 3, register row S390; LITE-ONLY, a tolerant build: a strict
+        // 2026-11-15, the normalizer's second batch, item 3, register row S1390; LITE-ONLY, a tolerant build: a strict
         // one refuses the set first, in the engine's words)
         if ((a == null && tableless(md, classA, idA)) || (b == null && tableless(md, classB, idB))) {
             return null;
@@ -718,7 +718,7 @@ final class AssociationSynthesis {
         JoinChainElement hop = join.joins().get(0);
         String db = hop.databaseName() != null ? hop.databaseName() : join.database();
         // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch, item
-        // 4 (a), S376)
+        // 4 (a), S1376)
         DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName())
                 .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), db));
         LegacyMappingDefinition.TableReference known =
@@ -761,7 +761,7 @@ final class AssociationSynthesis {
             JoinChainElement hop = join.joins().get(0);
             String hopDb = hop.databaseName() != null ? hop.databaseName() : join.database();
             // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch,
-            // item 4 (a), S376)
+            // item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
                     .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), hopDb));
             // The synthesized legacyAssocPredicate call declares tgtRow's row
@@ -875,7 +875,7 @@ final class AssociationSynthesis {
             }
             // a named Relational set whose main table cannot be inferred anchors nothing (the association is
             // withheld), never the class's other set's table: until 2026-11-15 it fell back to the class rule (the
-            // normalizer's second batch, item 3, register row S390; LITE-ONLY, a tolerant build -- a strict one
+            // normalizer's second batch, item 3, register row S1390; LITE-ONLY, a tolerant build -- a strict one
             // refuses the set first, in the engine's words)
             if (md.set(setId) instanceof ClassMapping.Relational named && named.sourceUrl() == null) {
                 return null;
@@ -885,7 +885,7 @@ final class AssociationSynthesis {
     }
 
     /** Whether {@code classFqn}'s end set in {@code md}'s closure -- the set {@code setId} names, else the class's root
-     *  -- is a Relational set reading no inferable table (not JSON-sourced): S390's withheld end. */
+     *  -- is a Relational set reading no inferable table (not JSON-sourced): S1390's withheld end. */
     private static boolean tableless(ResolvedMapping md, String classFqn, @com.legend.base.Nullable String setId) {
         if (setId != null && md.set(setId) instanceof ClassMapping.Relational named) {
             return named.sourceUrl() == null && mainTableOfSet(named) == null;

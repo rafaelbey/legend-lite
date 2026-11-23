@@ -99,18 +99,18 @@ test-plan-frames.tsv	store TAB frame TAB first key TAB byte offset TAB byte leng
 # 08e55e5422e77ab88a0035192e2517d494d3c0c7b281117dcfe97428ae4d9b89, test-plan-values-index.tsv
 # 1f4a2e02559184e9eef63d732f039e81ef5116050050eaaac8be1ee95586b2ae, test-plan-frames.tsv
 # 6bfa497300fdaaabac36104aec54f6a269c9abbf2f8671e0b327b9ac1e18d1f1.
-attribution-2026-11-13.tsv	the re-freeze's attribution: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	f0514f965ea243e91f6550c5dbcfd1c200299d0447645fb3745a4867b44e18f8
+attribution-2026-11-13.tsv	the re-freeze's attribution: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	343e9c678b8a8dc98fc38cca38eca5a1a700a0d97fcb1b6ec6fc43c1aca9e20d
 # RE-FROZEN 2026-11-14, ONCE, ATTRIBUTED (the names follow-ups: docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling
 # 34; docs/rust-port/PHASE3.md, the names slice's entry). Every moved key by item, measured state against state:
 # attribution-2026-11-14.tsv beside this file. The runs: two complete probe v2 runs at c59296c31 (NZ1 and NZ2, each with
 # its own copy of the probe differing by one unused constant, so the action cache answered neither with an earlier run's
 # outputs; every lane, 143 of 145 targets passing each, the two probe-caused failures), agreeing on every key; the corpus
 # lanes at f391b32d0, 04dc555aa, edc11a648 and c59296c31 (NF0b, NF1, NF2, NF3). Moved: 914 test plan ids, the corpus
-# lanes' (judge_host_duckdb 232, judge_host_h2 232, judge_database_duckdb 225, judge_database_h2 225), by item 1 (S378's
+# lanes' (judge_host_duckdb 232, judge_host_h2 232, judge_database_duckdb 225, judge_database_h2 225), by item 1 (S1378's
 # remainder, 04dc555aa with its correction c59296c31): the system-metamodel seed's two op type rows of
 # legend-engine's sqlFunction testMapping (SqlFunctionDemo's floatASinResult and floatACosResult, asin(divide(int1, 2))
 # and acos(divide(int1, 2)): the divide typed DOUBLE by the engine's rule where the pair rule typed it INTEGER) and the
-# system database's graphKey with them. Item 2 (S376's join terminal, edc11a648) moved nothing (NF2 against NF1: 0; NZ1
+# system database's graphKey with them. Item 2 (S1376's join terminal, edc11a648) moved nothing (NF2 against NF1: 0; NZ1
 # and NZ2: no key outside the corpus moved). No execution plan id, MirJson id or count moved; execution-plans.tsv is
 # unchanged; plan-ids.tsv keeps its 51,337 rows, 914 of them with a new test plan id. 783 test plan ids are new and 783
 # named no more: the host store rebuilt from a new archive in which 403 host plans are replaced (the store's 16,247
@@ -128,7 +128,7 @@ attribution-2026-11-13.tsv	the re-freeze's attribution: item, commit, oracle fil
 # 3355c0bc89264a31d1c055208737fb7b0d8c5c3f7ce1113666afcbe8e5e57759 (44 frames), test-plan-values-index.tsv
 # b65191d3cdbb9567321466bcc9ccd2119b80d1ecded1697feaf34816458aaf08, test-plan-frames.tsv
 # e317e357b3111c93c6348485b170637326b9679f7ec8b35c2562fb0a2edd0544 (119 frames).
-attribution-2026-11-14.tsv	the names follow-ups' re-freeze's attribution: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	5688ed22ea3ab0bf0484855193bc80b8290d7d0ca42193234f480634d1e5106d
+attribution-2026-11-14.tsv	the names follow-ups' re-freeze's attribution: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	03a3edfa1958f2a507b7bcdeb8c21ed941b948b4addaa8d8512e3be02cb8eb20
 # RE-FROZEN 2026-11-14 AGAIN, ONCE, ATTRIBUTED (the names batch: docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 rulings
 # 34 and 35; docs/rust-port/PHASE3.md, the names slice's entry). Every moved key by item, measured state against state:
 # attribution-2026-11-14-names-batch.tsv beside this file. The runs: two complete probe v2 runs at bbcb4da95 (NBZ1 and
@@ -236,3 +236,5 @@ attribution-2026-11-16-typer-stage1b-keys172.tsv	the typer slice's stage 1b part
 # 06e82578355abcd801e5dad6639428d8588dfd9d48052e8183cd82fb5f995631.
 attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1's re-freeze's attribution: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	80727d498f7eec8be4fe13e0a4c9ab57eac1ea13a2952c79368fd6193ab490ee
 # THE TYPER SLICE'S STAGE 1C, ITEM 1 (end)
+# 2026-11-23 (the owner's ruling 46, stage A's renumbering): the register's port rows S300-S399 are S1300-S1399, so the
+# attribution text citing them reads S1376, S1378; attribution-2026-11-13.tsv's and attribution-2026-11-14.tsv's SHA-256 lines above are recomputed. No frozen file moved.

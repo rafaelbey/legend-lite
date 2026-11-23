@@ -127,7 +127,7 @@ final class MappingValidation {
      * line and chain, a ~filter's join, (INNER) or not: "Can't find join 'Nope' in database 'Db'"). Until 2026-11-15
      * lite's own, "Join 'J' not found in db 'D'; PM='p', ..." and "AssociationMapping join 'J' not found in db 'D';
      * ..." (a view's: the normalizer batch, item 5; a mapping's: the normalizer's second batch, item 4 (a); register
-     * row S376).
+     * row S1376).
      */
     static ModelException joinNotFound(String joinName, String db) {
         return new ModelException(LegendCompileException.Phase.NORMALIZE,

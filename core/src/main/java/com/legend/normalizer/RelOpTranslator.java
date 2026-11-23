@@ -300,7 +300,7 @@ final class RelOpTranslator {
                     // monday instead.", toPostgresModel.pure:624; DuckDB's without
                     // "Found ...", duckdbExtension.pure:465). Lite withholds the
                     // class, so a query of it not reading the property is refused
-                    // too (register row S387). Until 2026-11-15 matched ignoring
+                    // too (register row S1387). Until 2026-11-15 matched ignoring
                     // case, refused in lite's words (the normalizer's second batch,
                     // item 3)
                     String weekStart = "Sunday";
@@ -403,7 +403,7 @@ final class RelOpTranslator {
                     // StringUtils.split; asked: 'a,,b' part 2 is 'b'); the
                     // engine's DuckDB keeps them (its native split_part: part
                     // 2 of 'a,,b' is ''), a ruled divergence (ruling 37,
-                    // register row S386). Until 2026-11-15 this comment said
+                    // register row S1386). Until 2026-11-15 this comment said
                     // "SQL keeps them" (the normalizer's second batch, item 3)
                     yield Calls.platform("splitPart", List.of(a0,
                             toOne(a1),

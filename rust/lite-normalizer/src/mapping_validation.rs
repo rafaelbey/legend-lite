@@ -151,7 +151,7 @@ pub fn validate_pm_names(
 /// name (`HelperRelationalBuilder.getJoin`, :190; asked of a view's join and of a mapping's: "Can't find join 'Nope' in
 /// database 'Db'"). Until 2026-11-15 lite's own, "Join 'J' not found in db 'D'; PM='p', ..." and "AssociationMapping join
 /// 'J' not found in db 'D'; ..." (a view's: the normalizer batch, item 5; a mapping's: the normalizer's second batch,
-/// item 4 (a); register row S376).
+/// item 4 (a); register row S1376).
 pub fn join_not_found(join_name: &JStr, db: &JStr) -> Thrown {
     Thrown::model(
         Phase::Normalize,

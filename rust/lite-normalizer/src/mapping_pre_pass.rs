@@ -7,7 +7,7 @@
 //! a module build poisons them by set id). A mapping whose pre-pass fails is walled (first line, attributed) under a
 //! tolerant build, thrown under a strict one.
 //!
-//! The M2M index is a `LinkedHashMap` in Java now (declaration order, register row S380: the cycle's text starts at
+//! The M2M index is a `LinkedHashMap` in Java now (declaration order, register row S1380: the cycle's text starts at
 //! the first-declared class of the first chain that closes) -- a `LinkedMap` here. RE-EXPRESSED (census §4): :265's
 //! `next != pcm` is `pcm.source_class != pcm.class_name` (the index holds one set per class, and every set walked
 //! comes from it). The E-local include facts are a parameter here (where Java asks `MappingClosures.of(model)`).
@@ -283,7 +283,7 @@ pub fn flatten_extends(
 /// `MappingPrePass.detectM2MCycles` (:229): loud for an M2M `~src` cycle (`A ~src B`, `B ~src A`, or longer).
 pub fn detect_m2m_cycles(md: &LegacyMappingDefinition) -> Result<(), Thrown> {
     // the walk starts from each target class in DECLARATION order (a later Pure set of the same class replaces the
-    // value, its slot kept: register row S380) -- but a ROOT set is never replaced by a later unmarked one, a class's
+    // value, its slot kept: register row S1380) -- but a ROOT set is never replaced by a later unmarked one, a class's
     // chain being its root set's (since 2026-11-15, the normalizer's second batch, item 1, MPP:237-240)
     let mut pure_by_target: LinkedMap<JStr, Arc<ClassMappingPure>> = LinkedMap::new();
     for cm in md.class_mappings.iter() {
@@ -435,7 +435,7 @@ Mapping m::Missing
                 "Circular M2M ~src chain detected in mapping 'm::M': m::A -> m::B -> m::A"
             ))
         );
-        // declaration order, not hash order (register row S380)
+        // declaration order, not hash order (register row S1380)
         let ba = legacy("m::M", vec![pure("m::B", Some("m::A")), pure("m::A", Some("m::B"))]);
         assert_eq!(
             cycle_text(&ba),

@@ -330,7 +330,7 @@ pub fn translate(
                     if n == 1 || n == 2 {
                         let mut week_start = JStr::from("Sunday");
                         // the week start matched exactly, any other refused in the engine's words (since 2026-11-15,
-                        // the normalizer's second batch, item 3, S387: it was matched ignoring case)
+                        // the normalizer's second batch, item 3, S1387: it was matched ignoring case)
                         if n == 2 {
                             let Some(ws) = string_literal(&args[1]) else {
                                 return Err(Thrown::not_implemented(JStr::from(
@@ -427,7 +427,7 @@ pub fn translate(
                 // 'position' toOne idiom; a0 stays bare: pure's first param is [0..1]); SQL's split_part counts parts
                 // from 1, pure's splitPart from 0 -- part - 1. Empty tokens are dropped, Pure's meaning on every
                 // dialect, as the engine's H2 drops them; the engine's DuckDB keeps them, a ruled divergence (ruling
-                // 37, S386; until 2026-11-15 this comment said "SQL keeps them")
+                // 37, S1386; until 2026-11-15 this comment said "SQL keeps them")
                 Some(Arm::SplitPart) => {
                     if n == 3 {
                         let a0 = tr(&args[0])?;
@@ -1317,7 +1317,7 @@ mod tests {
         );
         // matched exactly, refused in the engine's words (until 2026-11-15 `mONDAY` was 'Monday' and 'Tuesday' was
         // "dayOfWeekNumber requires 'Sunday' or 'Monday' as the week start (engine assert)": the normalizer's second
-        // batch, item 3, S387)
+        // batch, item 3, S1387)
         let e = tr(&call("dayOfWeekNumber", vec![tcol("D"), s("mONDAY")])).unwrap_err();
         assert!(e.is_not_implemented());
         assert_eq!(

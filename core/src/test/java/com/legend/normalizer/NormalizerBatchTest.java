@@ -150,7 +150,7 @@ class NormalizerBatchTest {
         assertEquals(List.of("[6:1] Can't find enum value 'C' in enumeration 'w::E'"), strict(ENUMERATION_VALUE_UNKNOWN));
     }
 
-    // ---- item 5 (S376): a view's missing join in the engine's words ----
+    // ---- item 5 (S1376): a view's missing join in the engine's words ----
 
     private static final String VIEW_MISSING_JOIN = """
             Class w::P { a: String[0..1]; }
@@ -203,7 +203,7 @@ class NormalizerBatchTest {
         assertEquals(Map.of(), module(ENUMERATED_EXPRESSION_UNDER_A_VIEW).walls());
     }
 
-    // ---- item 11 (S394): an XStore association's two lines compared modulo AND/OR commutation ----
+    // ---- item 11 (S1394): an XStore association's two lines compared modulo AND/OR commutation ----
 
     private static String xstoreLines(String firm, String people) {
         return """
@@ -379,7 +379,7 @@ class NormalizerBatchTest {
         // set's failure walled the whole mapping (w::Cal's set with it) and left the lifted functions appended before
         // it in the model (census ASK 10 (b), (c); legend-engine's own test text, a view set navigating a join the
         // database has not). A strict build refuses it as before.
-        // the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376): "Join 'nonExistent' not
+        // the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376): "Join 'nonExistent' not
         // found in db 'w::Db'; PM='salesDate', mapping=w::M" until then
         String refusal = "Can't find join 'nonExistent' in database 'Db'";
         assertEquals(List.of("[11:1] " + refusal), strict(AGGREGATE_VIEW_MISSING_JOIN));

@@ -60,7 +60,7 @@ public final class RelationalTypeInference {
                     columnType(db, ctx, c.databaseName(), c.table(), c.column(), expanding);
             // a function's name is matched exactly, as the engine's map get matches it (relationalExtension.pure:114,
             // `$dfToReturnFunctionMap->get($d.name)`): each arm spells the map's key; a name spelled otherwise (ABS, Sum)
-            // has no rule, no type. Until 2026-11-14 lower-cased first (S378, the names batch, item 3, ruling 34)
+            // has no rule, no type. Until 2026-11-14 lower-cased first (S1378, the names batch, item 3, ruling 34)
             case RelationalOperation.FunctionCall f -> switch (f.name()) {
                 // aggregates carry their argument's type (engine
                 // inferDynaFunctionReturnType: max/min/sum/avg family); max
@@ -84,7 +84,7 @@ public final class RelationalTypeInference {
                     // an argument with no type leaves no type: the engine's rule maps every argument through the
                     // failOnMatchFailure=true inferRelationalType (relationalExtension.pure:120-123; its assert
                     // :116), which fails on it (2026-11-17, PR #102's e2112a291; until then it dropped out, typing the
-                    // rest). The safe type is the engine's fold (S378, 2026-11-13, ruling 32)
+                    // rest). The safe type is the engine's fold (S1378, 2026-11-13, ruling 32)
                     if (types.contains(null)) {
                         yield null;
                     }
@@ -103,7 +103,7 @@ public final class RelationalTypeInference {
                 // precision capped at 31, FLOAT and DOUBLE a DOUBLE; any other kind matches no rule, no type. A REAL is a
                 // DOUBLE too, as lite typed it until 2026-11-13: the engine's FLOAT and DOUBLE rule lists no REAL, which
                 // has no rule there (2026-11-17, PR #102's 36cd4cd3c, its row S500). Until 2026-11-13 its first
-                // argument's type, a FLOAT or REAL one DOUBLE (S378, ruling 34; the follow-ups' first version read four
+                // argument's type, a FLOAT or REAL one DOUBLE (S1378, ruling 34; the follow-ups' first version read four
                 // rules, its fifth missed, and typed a FLOAT or DOUBLE nothing)
                 case "sum" -> {
                     RelationalDataType at = f.args().isEmpty() ? null
@@ -119,14 +119,14 @@ public final class RelationalTypeInference {
                 }
                 // average and divide are DOUBLE whatever their arguments, which the engine's one rule each does not read
                 // (relationalExtension.pure:291-300, :693-702); until 2026-11-13 average kept its first argument's type,
-                // a FLOAT or REAL one DOUBLE, and divide was the safe type over its arguments (S378, ruling 34)
+                // a FLOAT or REAL one DOUBLE, and divide was the safe type over its arguments (S1378, ruling 34)
                 case "average", "divide" -> new RelationalDataType.Double_();
                 // count is BIGINT at any arity (relationalExtension.pure:543-551); until 2026-11-13 INTEGER
-                // (S378, ruling 32)
+                // (S1378, ruling 32)
                 case "count" -> new RelationalDataType.BigInt();
                 // boolean dynafunctions spell BIT (engine H2). like has no rule in the engine's map, so no type
                 // (relationalExtension.pure's getDynaFunctionTypeInferenceMap, asked of the engine: EMPTY); until
-                // 2026-11-14 BIT, a rule only lite had (S378, the names batch, item 2, ruling 34)
+                // 2026-11-14 BIT, a rule only lite had (S1378, the names batch, item 2, ruling 34)
                 case "and", "or", "not", "equal", "notEqual", "in",
                         "isNull", "isNotNull", "greaterThan", "lessThan",
                         "greaterThanEqual", "lessThanEqual", "isEmpty",
@@ -140,7 +140,7 @@ public final class RelationalTypeInference {
                 // substring, left, right, trim, ltrim and rtrim are a VARCHAR sized by their first argument's
                 // CHAR or VARCHAR (relationalExtension.pure:1051-1059, :1121-1129, :1509-1517, :1547-1555,
                 // :1647-1655, :1853-1861: a match with those two arms alone, so another first argument has no type);
-                // until 2026-11-13 they kept their first argument's type (S378, ruling 32)
+                // until 2026-11-13 they kept their first argument's type (S1378, ruling 32)
                 case "substring", "left", "right", "trim", "ltrim", "rtrim" -> {
                     RelationalDataType at = f.args().isEmpty() ? null
                             : infer(f.args().get(0), db, ctx, expanding);
@@ -149,7 +149,7 @@ public final class RelationalTypeInference {
                             : null;
                 }
                 // toUpper and toLower keep their first argument's type (:1793-1801, :1843-1851); upper and lower have no
-                // rule in the engine's map, so no type (until 2026-11-13 they kept their first argument's type: S378,
+                // rule in the engine's map, so no type (until 2026-11-13 they kept their first argument's type: S1378,
                 // ruling 34)
                 case "toUpper", "toLower" ->
                         f.args().isEmpty() ? null
@@ -157,7 +157,7 @@ public final class RelationalTypeInference {
                 // length and indexOf are INTEGER whatever their arguments (relationalExtension.pure:1061-1069,
                 // :961-969). position, a registered dynafunction that returns an integer, is INTEGER as the database
                 // returns it, though the engine's map has no rule for it (2026-11-17, PR #102's 4993f536a, its row
-                // S500; from 2026-11-14 no type, S378, the names batch, item 2, ruling 34); charindex and locate are
+                // S500; from 2026-11-14 no type, S1378, the names batch, item 2, ruling 34); charindex and locate are
                 // not registered dynafunctions and have no rule (asked of the engine: EMPTY); until 2026-11-14
                 // INTEGER, rules only lite had
                 case "length", "indexOf", "position" -> new RelationalDataType.Integer_();
@@ -165,14 +165,14 @@ public final class RelationalTypeInference {
                 // the engine's rule, its first argument's type when its first two have one raw kind, else no rule
                 // (relationalExtension.pure:1637-1645), as their safe type where one is possible ({@link #operator};
                 // 2026-11-17, PR #102's rules, its row S500). Until 2026-11-13 the safe type over all its arguments
-                // (S378, ruling 32; its INTEGER default went with the names fixes, item 10)
+                // (S1378, ruling 32; its INTEGER default went with the names fixes, item 10)
                 case "sub" -> operator(DynaFn.SUB, f.args(), db, ctx, expanding);
                 // joinStrings is a VARCHAR of the larger of 4000 and its first argument's CHAR or VARCHAR size; any other
                 // first argument, or none, matches no rule, no type (relationalExtension.pure:1031-1039, asked of the
                 // engine). A joinStrings(...) a Database text writes is a DynaFunction, typed by the map: the
                 // inferRelationalType arm for the JoinStrings OPERATION (:173, its strings', prefix's, separator's and
                 // suffix's sizes summed) types an element only the engine's query translation builds (pureToSQLQuery),
-                // never a parsed one. Until 2026-11-14 VARCHAR(4000) whatever its arguments (S378, the names batch,
+                // never a parsed one. Until 2026-11-14 VARCHAR(4000) whatever its arguments (S1378, the names batch,
                 // item 4, ruling 34)
                 case "joinStrings" -> {
                     RelationalDataType at = f.args().isEmpty() ? null : infer(f.args().get(0), db, ctx, expanding);
@@ -190,7 +190,7 @@ public final class RelationalTypeInference {
                 // and before that added 0). An OTHER (a NULL) adds 0, as getSize reads it. The sum is a long, the
                 // engine's Integer (the normalizer batch, item 1, ruling 34).
                 // group_concat has no rule in the engine's map and is no dynafunction the engine registers
-                // (docs/engine-dynafunctions.tsv), so no type: until 2026-11-13 it was typed as a concat (S378, ruling 32)
+                // (docs/engine-dynafunctions.tsv), so no type: until 2026-11-13 it was typed as a concat (S1378, ruling 32)
                 case "concat" -> {
                     List<RelationalDataType> types = everyType(f.args(), db, ctx, expanding);
                     if (types == null) {
@@ -214,7 +214,7 @@ public final class RelationalTypeInference {
                 // never when the database compiles (HelperRelationalBuilder.java:469-517 types no view column). Lite
                 // runs the inference when the model compiles (ViewSignatures, KnowledgeLayer) and when it seeds the
                 // metamodel (RelationalOpRows), where a failure would refuse or break what the engine compiles: it
-                // answers no type there, register row S378's form lite cannot spell (2026-11-13, ruling 34; PR #102's
+                // answers no type there, register row S1378's form lite cannot spell (2026-11-13, ruling 34; PR #102's
                 // row S501). A branch with no type leaves no type, as the engine's failOnMatchFailure=true inference
                 // fails on it (:120-123; until 2026-11-17 it dropped out). Numeric branches alone (an OTHER, a NULL,
                 // among them) are the database's promotion over all of them, as plus is (2026-11-17, PR #102's rules,
@@ -240,7 +240,7 @@ public final class RelationalTypeInference {
                 // the engine's INTEGER where the database returns 1.5; times is the safe type of its first two
                 // arguments, the rest unread (:1773-1782). Lite diverges, view columns and the metamodel's seeded rows
                 // alike (the owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, 4993f536a, its row
-                // S400 then S500; from 2026-11-13 to 2026-11-17 the engine's rules, S378, ruling 34; before, the safe
+                // S400 then S500; from 2026-11-13 to 2026-11-17 the engine's rules, S1378, ruling 34; before, the safe
                 // type over every argument). Over a string or date operand, the engine's rule ({@link #operator}).
                 // divide is DOUBLE, above.
                 case "plus" -> {
@@ -263,14 +263,14 @@ public final class RelationalTypeInference {
                     yield operator(DynaFn.PLUS, f.args(), db, ctx, expanding);
                 }
                 case "minus", "times" -> operator(DynaFn.of(f.name()).orElseThrow(), f.args(), db, ctx, expanding);
-                // ---- the 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S378,
+                // ---- the 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S1378,
                 // docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 35; until then no rule, no type). Each is legend-engine
                 // 4.145.0's getDynaFunctionTypeInferenceMap entry (relationalExtension.pure, the lines cited), and every
                 // arm's answer was ASKED of the engine, not only read: the pinned release's own generated
                 // inferRelationalType over each case (port-scratch/namesbatch/engine, InferProbe and cases1.pure), the
                 // same 123 cases through the legend-lsp daemon too. Where the engine's inference fails (a toOne over no
                 // type, an at() past the arguments, a match with no arm), lite answers no type, as for every inference the
-                // engine fails where it is asked (S378).
+                // engine fails where it is asked (S1378).
                 //
                 // One type whatever the arguments, which the rule never reads (so an argument no rule types, or none at
                 // all, leaves it typed): bitAnd :321-329, bitShiftLeft :351-359, bitXor :371-379, dayOfMonth :633-641,
@@ -347,7 +347,7 @@ public final class RelationalTypeInference {
                 // replace is a VARCHAR of twice its first argument's CHAR or VARCHAR size (:1489-1497); any other first
                 // argument, or none, fails the match, no type. A size is a long, as the engine's Integer, which does not
                 // wrap (2026-11-14, the normalizer batch, item 1, ruling 34: until then Java's int doubling, a size past
-                // 2^30 wrapped, as concat's and add's sums did; S378)
+                // 2^30 wrapped, as concat's and add's sums did; S1378)
                 case "replace" -> {
                     RelationalDataType at = f.args().isEmpty() ? null : infer(f.args().get(0), db, ctx, expanding);
                     yield at != null && isCharOrVarchar(at) ? new RelationalDataType.Varchar(size(at) * 2) : null;
@@ -377,7 +377,7 @@ public final class RelationalTypeInference {
                         new RelationalDataType.Varchar(str.length());
                 case Integer ignored -> new RelationalDataType.Integer_();
                 case Long ignored -> new RelationalDataType.Integer_();
-                // a float literal is FLOAT (relationalExtension.pure:148); until 2026-11-13 DOUBLE (S378, ruling 34)
+                // a float literal is FLOAT (relationalExtension.pure:148); until 2026-11-13 DOUBLE (S1378, ruling 34)
                 case Double ignored -> new RelationalDataType.Float_();
                 default -> null;
             };
@@ -413,7 +413,7 @@ public final class RelationalTypeInference {
      *  </ul>
      *  So {@code sub(DATE, DATE)} and {@code minus(TIMESTAMP, TIMESTAMP)} keep their kind, and a numeric operand
      *  against a string or a date has no type, as the engine's safe type has none. Until 2026-11-17 plus and minus over
-     *  several were their first argument's type where a safe type was possible (the engine's rule, S378). */
+     *  several were their first argument's type where a safe type was possible (the engine's rule, S1378). */
     private static @com.legend.base.Nullable RelationalDataType operator(DynaFn op, List<RelationalOperation> args,
             @com.legend.base.Nullable DatabaseDefinition db, @com.legend.base.Nullable StoreLookups ctx,
             java.util.Set<DatabaseDefinition.ViewDefinition.ViewColumnMapping> expanding) {
@@ -550,7 +550,7 @@ public final class RelationalTypeInference {
         throw new IllegalStateException("a " + kind(t) + " asked for a DECIMAL's or NUMERIC's capped precision");
     }
 
-    // ---- the engine's safe type (S378, 2026-11-13, ruling 32): relationalExtension.pure:1926-2033, exactly
+    // ---- the engine's safe type (S1378, 2026-11-13, ruling 32): relationalExtension.pure:1926-2033, exactly
 
     /** A relational type's raw kind: the engine's datatype class, which its safeTypeMap and sub's rule compare. */
     enum Kind {

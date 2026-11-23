@@ -3,7 +3,7 @@
 
 //! MappingNormalizer family 16 (EF_CENSUS §1.1): the closure's main-table lookups (the table an association anchors
 //! on). `mainTableOrNull` skipped an ambiguous root set and answered a non-root set's table (ASK 12, ported as Java had
-//! it); since 2026-11-15 a root set with no inferable table anchors nothing (the normalizer's second batch, S390).
+//! it); since 2026-11-15 a root set with no inferable table anchors nothing (the normalizer's second batch, S1390).
 
 use std::sync::Arc;
 
@@ -31,7 +31,7 @@ pub fn main_table_or_null(md: &ResolvedMapping<'_>, class_fqn: Option<&JStr>) ->
         };
         // a set whose inference is ambiguous answers none and is skipped; a ROOT one (not JSON-sourced) anchors
         // nothing, so the class's association is withheld, never anchored on another set's table (since 2026-11-15, the
-        // normalizer's second batch, item 3, S390: it was skipped and the first non-root set's table answered)
+        // normalizer's second batch, item 3, S1390: it was skipped and the first non-root set's table answered)
         let Some(mt) = mt else {
             if rcm.root && rcm.source_url.is_none() {
                 return Ok(None);

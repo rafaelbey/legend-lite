@@ -795,7 +795,7 @@ public final class MappingNormalizer {
             // predicates). Until 2026-11-15 the operands were ordered here by
             // toString, source positions included, so two equal lines written at
             // other places could compare unequal (the normalizer batch, item 11,
-            // ruling 29's first policy, docs/SEMANTICS_REGISTER.md S394)
+            // ruling 29's first policy, docs/SEMANTICS_REGISTER.md S1394)
             return af.withParameters(ps);
         }
         return v;
@@ -1329,7 +1329,7 @@ public final class MappingNormalizer {
     }
 
     /** The class an M2M transform returns, where it can be read without a typer: {@code $src} is the ~src class, a
-     *  property path from it each property's declared class, {@code ^C(...)} is C; anything else null (S395, the
+     *  property path from it each property's declared class, {@code ^C(...)} is C; anything else null (S1395, the
      *  normalizer's second batch, item 2, 2026-11-15). */
     static @com.legend.base.Nullable String m2mValueClass(ValueSpecification v, @com.legend.base.Nullable String srcClass,
             ModelBuilder model) {
@@ -1379,7 +1379,7 @@ public final class MappingNormalizer {
             // `^w::F(...)` compile and plan, `firm: $src` of another class is "Can't find class mapping 'w_F'"). The
             // transform's type is read here only where it can be without a typer: `$src` (the ~src class), a
             // property path from it, a new instance; any other transform keeps lite's own refusal (register row
-            // S395). Until 2026-11-15 every such property was refused (the normalizer's second batch, item 2)
+            // S1395). Until 2026-11-15 every such property was refused (the normalizer's second batch, item 2)
             String target = pb.targetSetId() != null && !pb.targetSetId().isEmpty()
                     ? pb.targetSetId() : com.legend.model.SetId.defaultFor(innerFqn);
             String valueClass = m2mValueClass(pb.expression(), srcClass, model);
@@ -1495,7 +1495,7 @@ public final class MappingNormalizer {
                 // legend-engine's words, as the engine refuses it when the mapping compiles
                 // (RelationalCompilerExtension.java:339-355, the set's id as written: 'null' for an unlabelled one;
                 // asked). Until 2026-11-15 a deferred NotImplementedException (the normalizer's second batch, item
-                // 3, register row S390). A set extending another keeps it: the engine resolves its main table from
+                // 3, register row S1390). A set extending another keeps it: the engine resolves its main table from
                 // the set it extends
                 if (rcm.extendsSetId() == null) {
                     throw new ModelException(LegendCompileException.Phase.MAPPING,
@@ -1588,7 +1588,7 @@ public final class MappingNormalizer {
         }
         // two table names are legend-engine's refusal, in its words, the set's id as written
         // (RelationalCompilerExtension.java:339-355; asked); until 2026-11-15 lite named the class and the tables in
-        // its own words (the normalizer's second batch, item 3, register row S390)
+        // its own words (the normalizer's second batch, item 3, register row S1390)
         Set<String> names = new LinkedHashSet<>();
         refs.forEach(r -> names.add(canonicalTable(r.table())));
         if (names.size() > 1) {
@@ -1597,7 +1597,7 @@ public final class MappingNormalizer {
         // one table named through two databases ([db1]T and [db2]T) is refused in lite's words: the DATABASE is part
         // of table identity, and table-name-only dedup would silently pick refs.get(0)'s database. Null (scope-block)
         // refs inherit the explicit one, so only NON-NULL databases enter the check. A ruled divergence (the owner's
-        // ruling 39, 2026-11-15; register row S390): legend-engine keys the set's table aliases by schema and table
+        // ruling 39, 2026-11-15; register row S1390): legend-engine keys the set's table aliases by schema and table
         // (HelperRelationalBuilder.java:1172), compiling such a set and reading db1's T (asked); the normalizer's
         // second batch's de0d0be35 took the engine's form, and this restores lite's, as main has it
         Set<String> dbs = new LinkedHashSet<>();
@@ -2524,7 +2524,7 @@ public final class MappingNormalizer {
      * anchor on the root; taking the FIRST declared set bound predicates to
      * the wrong table whenever a non-root set was declared first (audit) —
      * else the first set's that has one; a root set with no inferable table
-     * none (since 2026-11-15, S390). */
+     * none (since 2026-11-15, S1390). */
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOrNull(
             ResolvedMapping md, @com.legend.base.Nullable String classFqn) {
         LegacyMappingDefinition.TableReference first = null;
@@ -2534,7 +2534,7 @@ public final class MappingNormalizer {
             if (mt == null) {
                 // a ROOT set whose main table cannot be inferred anchors nothing: the class's association is withheld
                 // (its synthesis refuses), never anchored on another set's table (until 2026-11-15 it was skipped and
-                // the first non-root set's table answered, in a tolerant build: S390)
+                // the first non-root set's table answered, in a tolerant build: S1390)
                 if (rcm.root() && rcm.sourceUrl() == null) {
                     return null;
                 }

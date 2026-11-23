@@ -810,7 +810,7 @@ fn the_store_helpers_answer_over_a_small_database() {
         let types: Vec<String> = sig.columns().iter().map(|c| c.to_string()).collect();
         // TOTAL is plus over a DECIMAL(10,2) and a NUMERIC(5,4): the database's promotion, the larger integer digits
         // plus the larger scale, DECIMAL(12,4) (PR #102's rule, the owner's re-ruling of S1006, 2026-11-17; Java's
-        // RelationalTypeInference.promote). From 2026-11-13 (S378, ruling 34) it was the engine's first argument's,
+        // RelationalTypeInference.promote). From 2026-11-13 (S1378, ruling 34) it was the engine's first argument's,
         // DECIMAL(10,2)
         assert_eq!(
             types,
@@ -1088,7 +1088,7 @@ fn a_primitive_extensions_type_variables_ride_the_rebuild_and_their_types_resolv
     });
 }
 
-/// S376 (2026-11-13, the names landings, ruling 32): a view column whose operation reads a column or a table its
+/// S1376 (2026-11-13, the names landings, ruling 32): a view column whose operation reads a column or a table its
 /// database does not have is refused in the engine's words (`Can't find column 'c'`, `Can't find table 'T' in schema 'S'
 /// and database 'D'`), the plain column mapping's and a nested reference alike; an aggregate is typed at any arity as
 /// the engine types it (KnowledgeLayerTest's twin).
@@ -1133,7 +1133,7 @@ fn a_view_reading_a_missing_column_is_refused_and_an_aggregate_is_typed_at_any_a
     });
 }
 
-/// S378 (2026-11-13, the names landings, ruling 32): the type inference's safe type is the engine's safeTypeMap,
+/// S1378 (2026-11-13, the names landings, ruling 32): the type inference's safe type is the engine's safeTypeMap,
 /// isSafeTypePossible and getSafeType exactly; count is BIGINT; substring and its family a VARCHAR sized by their first
 /// argument's CHAR or VARCHAR, no type for another; sub its first argument's type when its first two share a kind, else
 /// none; group_concat no rule (KnowledgeLayerTest's twin). Since 2026-11-17 (the owner's re-ruling of S1006, PR #102's
@@ -1195,7 +1195,7 @@ fn the_type_inference_safe_type_and_rules_are_the_engines() {
     });
 }
 
-/// S378's remainder (2026-11-13, the names follow-ups, ruling 34): the operators, `sum`, `average`, a float literal and
+/// S1378's remainder (2026-11-13, the names follow-ups, ruling 34): the operators, `sum`, `average`, a float literal and
 /// `upper`/`lower` typed by the engine's own rules -- `plus` over one argument widens it, `plus` and `minus` over
 /// several are their first argument's type when a safe type is possible, `times` the safe type of its first two,
 /// `divide` and `average` DOUBLE, `sum` by its first argument's kind (a DECIMAL capped at precision 31, a FLOAT a DOUBLE,
@@ -1383,7 +1383,7 @@ fn no_step_backwards_in_the_type_inference() {
     });
 }
 
-/// The engine's type-inference cases (2026-11-14, the names batch: register row S378, rulings 34 and 35), one Database
+/// The engine's type-inference cases (2026-11-14, the names batch: register row S1378, rulings 34 and 35), one Database
 /// whose every view column is one case, every arm of each rule; each answer is legend-engine 4.145.0's, asked of the
 /// engine (KnowledgeLayerTest's `ENGINE_CASES` says how), `-` its EMPTY or a throw (no type here). The same text and
 /// table as KnowledgeLayerTest's.
@@ -1471,10 +1471,10 @@ fn inference_table(text: &str, views: &[&str]) -> String {
     out.join(" ")
 }
 
-/// The 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S378, ruling 35; until
+/// The 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S1378, ruling 35; until
 /// then no rule, no type), every arm, typed as the engine types them (`ENGINE_CASES`: the engine's own answers). RP6, a
 /// VARCHAR(2000000000) replaced, is VARCHAR(4000000000), the engine's Integer (2026-11-14, the normalizer batch, item 1,
-/// ruling 34: lite answered VARCHAR(-294967296) until a VARCHAR's size was an i64; S378) (KnowledgeLayerTest's twin).
+/// ruling 34: lite answered VARCHAR(-294967296) until a VARCHAR's size was an i64; S1378) (KnowledgeLayerTest's twin).
 #[test]
 fn the_thirty_rules_the_seeds_use_are_the_engines() {
     on_parse_stack(|| {
@@ -1508,7 +1508,7 @@ fn the_thirty_rules_the_seeds_use_are_the_engines() {
     });
 }
 
-/// The four rules only lite had (2026-11-14, the names batch, item 2: register row S378, ruling 34): like, position,
+/// The four rules only lite had (2026-11-14, the names batch, item 2: register row S1378, ruling 34): like, position,
 /// charindex and locate are keys of no entry of the engine's map, so no type (`ENGINE_CASES`: the engine answers EMPTY
 /// for each); like was BIT here and the three INTEGER (KnowledgeLayerTest's twin).
 #[test]
@@ -1522,7 +1522,7 @@ fn the_rules_only_lite_had_are_gone() {
     });
 }
 
-/// A function's name matched exactly (2026-11-14, the names batch, item 3: register row S378, ruling 34), as the
+/// A function's name matched exactly (2026-11-14, the names batch, item 3: register row S1378, ruling 34), as the
 /// engine's map `get` matches it: a name spelled otherwise than its key has no rule (the engine answers EMPTY), in the
 /// inference and in the view signature's aggregate switch alike (KnowledgeLayerTest's twin).
 #[test]
@@ -1555,7 +1555,7 @@ fn a_functions_name_is_matched_exactly() {
     });
 }
 
-/// A view column read through a schema its database lacks (2026-11-14, the names batch, item 6: register row S376, ruling
+/// A view column read through a schema its database lacks (2026-11-14, the names batch, item 6: register row S1376, ruling
 /// 34) is refused in the engine's words, `Can't find schema 's9' in database 'Db'`, nested in an operation too; a schema
 /// an included database declares exists, and a table it lacks is the table's refusal (KnowledgeLayerTest's twin).
 #[test]
@@ -1609,7 +1609,7 @@ fn a_view_reading_a_missing_schema_is_refused_in_the_engines_words() {
     });
 }
 
-/// joinStrings (2026-11-14, the names batch, item 4: register row S378, ruling 34): a VARCHAR of the larger of 4000 and
+/// joinStrings (2026-11-14, the names batch, item 4: register row S1378, ruling 34): a VARCHAR of the larger of 4000 and
 /// its first argument's CHAR or VARCHAR size, no rule for another first argument (the engine's own answers); it was
 /// VARCHAR(4000) whatever its arguments (KnowledgeLayerTest's twin).
 #[test]
@@ -1625,7 +1625,7 @@ fn join_strings_is_typed_by_the_engines_rule() {
     });
 }
 
-/// Sizes past an int (2026-11-14, the normalizer batch, item 1: register row S378, ruling 34): a VARCHAR's size is the
+/// Sizes past an int (2026-11-14, the normalizer batch, item 1: register row S1378, ruling 34): a VARCHAR's size is the
 /// engine's Integer, so every sum, doubling and maximum of sizes past 2^31 is the engine's (`ENGINE_CASES`' VBIG, asked of
 /// the engine), where an i32 wrapped each (KnowledgeLayerTest's twin).
 #[test]
@@ -1642,7 +1642,7 @@ fn varchar_sizes_past_an_int_are_the_engines() {
     });
 }
 
-/// S376's join terminal (2026-11-13, the names follow-ups, ruling 34): a join navigation's terminal is compiled as any
+/// S1376's join terminal (2026-11-13, the names follow-ups, ruling 34): a join navigation's terminal is compiled as any
 /// other operation once the navigation's joins resolve, in the database of its last join, so a terminal reading a column
 /// or table its database lacks refuses the view in the engine's words, plain, nested in the terminal, or with the
 /// navigation inside a function; a navigation whose join is missing is left to the lift (KnowledgeLayerTest's twin).

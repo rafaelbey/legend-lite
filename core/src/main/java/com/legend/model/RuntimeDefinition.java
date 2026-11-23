@@ -41,7 +41,7 @@ import java.util.Objects;
  *                            them ("Found N connections against store [S]
  *                            under a single runtime.", ModelStore excepted,
  *                            HelperRuntimeBuilder.java:197-205): register row
- *                            S379 (until 2026-11-13 this said the engine allows
+ *                            S1379 (until 2026-11-13 this said the engine allows
  *                            several; the names landings, item 3, ruling 32)
  * @param jsonConnections     inline {@code JsonModelConnection} bindings parsed
  *                            from {@code #{ ... }#} islands (cross-baked into

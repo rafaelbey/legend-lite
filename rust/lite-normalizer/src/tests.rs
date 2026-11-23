@@ -312,7 +312,7 @@ fn enumeration_mappings_are_refused_in_the_engines_words() {
 }
 
 /// A view's join its database has not is refused in the engine's words, the database's own name (2026-11-15, the
-/// normalizer batch, item 5, S376; NormalizerBatchTest's twin).
+/// normalizer batch, item 5, S1376; NormalizerBatchTest's twin).
 #[test]
 fn a_views_missing_join_is_the_engines_refusal() {
     let m = model(concat!(

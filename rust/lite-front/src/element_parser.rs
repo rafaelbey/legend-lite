@@ -409,7 +409,7 @@ impl<'s> ElementCursor<'_, 's> {
     /// Where a property's default stops at the engine's dialect, by its grammar's `defaultValueExpression`
     /// (`instanceReference propertyExpression | expressionInstance | instanceLiteralToken | [ ... ]`) and the `;` after it:
     /// a reference's required `.name`, what follows an element (the user's ruling 20 of 2026-11-10, docs/rust-port/PHASE2.md
-    /// section 6, register S366). None where it reads to the `;`, or stops at the end of the input, which lite's own
+    /// section 6, register S1366). None where it reads to the `;`, or stops at the end of the input, which lite's own
     /// reading places.
     fn where_the_engines_default_stops(&self) -> Option<usize> {
         if !self.dialect.refuses_lite_extensions() {
@@ -531,7 +531,7 @@ impl<'s> ElementCursor<'_, 's> {
                         // `.all(...)` is the `allOrFunction` when a `.name` follows it and its arguments are that rule's,
                         // else the `.name` itself, the `propertyExpression`, after which nothing may follow: `x.all(1 +
                         // 2).y` refused at the second `.` (the user's ruling 29 of 2026-11-11, docs/rust-port/PHASE2.md
-                        // section 6; register S375)
+                        // section 6; register S1375)
                         let past = past_group(q + 2);
                         if ty(past) != Some(T::DOT) || !all_or_function(keyword, q + 3, past - 1, ty) {
                             return Ok(past);
@@ -1796,7 +1796,7 @@ impl<'s> ElementCursor<'_, 's> {
         let source = self.tokens.source();
         let (from, to) = (self.tokens.end(open_tok), self.tokens.start(end_tok));
         // the engine's `RelationElementsData` grammar over the island, as the engine's walk reads it (the user's ruling 20 of
-        // 2026-11-10, docs/rust-port/PHASE2.md section 6; register S359): an assertion's reparsed at the `#{`, test data's
+        // 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1359): an assertion's reparsed at the `#{`, test data's
         // where it stands; behind a later syntax error of the section
         if self.dialect.holds_to_the_engines_walk() {
             if assertion_spans {
@@ -1976,7 +1976,7 @@ impl<'s> ElementCursor<'_, 's> {
             let def_start = self.pos;
             // the engine's `defaultValueExpression` is read in its one parse of the section: of a default's refusals -- an
             // element's first token, where that grammar stops, lite's own reading -- the one placed first is the engine's,
-            // ties in this order (the user's ruling 27 of 2026-11-11, docs/rust-port/PHASE2.md section 6; register S366)
+            // ties in this order (the user's ruling 27 of 2026-11-11, docs/rust-port/PHASE2.md section 6; register S1366)
             let first_token = self.refuse_a_default_the_engines_grammar_has_no_rule_for().err();
             let engines_stop = self
                 .where_the_engines_default_stops()

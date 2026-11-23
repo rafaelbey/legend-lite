@@ -516,8 +516,8 @@ Each with my recommendation first.
     variables are carried and every type variable's declared type is resolved (classes too), matching the engine,
     measured and re-frozen. Item 3: the inputs that write several connections for one store are counted; if none, both
     forms are refused in the engine's words (`HelperRuntimeBuilder.java:197-205`), else the merge stays with a register
-    row and the count comes back. Register rows: S376 and S378 are fixed to the engine's answers (measured, re-frozen);
-    S377 is accepted as it is (a strict build answers as the engine does).
+    row and the count comes back. Register rows: S1376 and S1378 are fixed to the engine's answers (measured, re-frozen);
+    S1377 is accepted as it is (a strict build answers as the engine does).
 33. **The names fixes' own choices are ratified** (2026-11-13): item 7's test builds its function type as records rather
     than make `KnowledgeLayerTest.java` a grammar-guard host; Java's `refuseDuplicates` stays until the Java goes, held
     to `lite-names`' by the names oracle's `duplicates.tsv`; the own-corpus ratchet 3025 to 3038.
@@ -526,7 +526,7 @@ Each with my recommendation first.
     frozen answer it moves, each moved key attributed to its item, and is reported after it lands. A fix whose only
     source is lite's own code or documentation still stops for the owner before it lands.
 35. **The names follow-ups' finds: the rules the seeds use, and `case` refused at plan** (2026-11-14; `PHASE3.md`, the
-    names slice's entry, "the names follow-ups"; register rows S376, S378). Of the 116 relational type-inference rules
+    names slice's entry, "the names follow-ups"; register rows S1376, S1378). Of the 116 relational type-inference rules
     the engine has and lite lacks (legend-engine 4.145.0 `relationalExtension.pure`), the 30 the 8,794 seeded Database
     texts use (39 texts, 917 call sites) are ported before the normalizer slice freezes, each rule's answers checked by
     running the engine's own type-inference tests (or the engine itself), not by reading alone; the other 86, which no
@@ -536,7 +536,7 @@ Each with my recommendation first.
     (`relationalMappingExecution.pure:205-208`), is matched when the resolver and lowering are ported: lite refuses
     such a query then, in the engine's words.
 36. **A lifted view's columns are checked within a family** (2026-11-14; `PHASE3.md`, the names slice's entry, "the
-    names batch", item 10; register row S376). The engine has no Pure body for a view and checks none: it types each
+    names batch", item 10; register row S1376). The engine has no Pure body for a view and checks none: it types each
     column by its relational inference alone. Lite lifts each view to a function whose declared columns carry the
     engine's types (`ViewSignatures`), and the typer checks the lifted body against them (`SpecCompiler`'s return
     conformance), so where the engine's type maps to another Pure type than the translated function returns, lite
@@ -552,44 +552,44 @@ Each with my recommendation first.
     to the slices not yet begun").
 37. **The normalizer's lite-only fixes, its further behaviours, and its register rows** (2026-11-15; the questions the
     lead asked after the normalizer slice, aa13a72da: may a lite-only fix ruling 30 already ordered land when it moves a
-    frozen answer; what of the ~25 further behaviours the slice listed; how is each of rows S381-S392 ruled). (a) Ruling
+    frozen answer; what of the ~25 further behaviours the slice listed; how is each of rows S1381-S1392 ruled). (a) Ruling
     30's frozen-answer clause: a lite-only fix the owner has already ruled (census ASK 13's ten, tolerant mode's wall
     shapes) that moves a frozen answer LANDS with its attributed re-freeze -- every moved key in every oracle attributed
     to its item by measurement -- and is reported after, as an engine-sourced fix does under ruling 34; a moved key no
     item explains is still a stop. (b) The ~25 further Java behaviours that look wrong (`PHASE3.md`, the normalizer
     slice's entry, "Java behaviours that look wrong beyond census ASK 13", and the M2M unmapped-class divergence,
-    MN:1235-1241, register row S395) are fixed as ASK 13's ten were: each confirmed against the pinned engine (run where
+    MN:1235-1241, register row S1395) are fixed as ASK 13's ten were: each confirmed against the pinned engine (run where
     it is an outcome), fixed in Java and Rust together under rulings 34 and 37 (a), any the engine shares left and noted
     -- a second batch, after the normalizer batch and before slice F freezes its oracle (`PHASE3.md`, "Carried to the
-    slices not yet begun"). (c) Rows S381-S392, each in `docs/SEMANTICS_REGISTER.md`: S381 keep lite's (the whole-model
-    search; a ruled divergence). S382 take the engine's form -- the join navigated inside the grouped select, multi-hop
-    included (a new emission in E, lowering's share in slice I); fix the wrong comment. S383 keep lite's first() /
-    ANY_VALUE (a ruled divergence). S384 take the engine's -- each direction by its own join; measured first. S385 keep
-    lite's loud cast (audit 19 F6; a ruled divergence). S386 keep Pure's meaning on every dialect (empty tokens
-    dropped); fix the wrong comment; a ruled divergence on DuckDB if its native split_part keeps empty tokens. S387 take
+    slices not yet begun"). (c) Rows S1381-S1392, each in `docs/SEMANTICS_REGISTER.md`: S1381 keep lite's (the whole-model
+    search; a ruled divergence). S1382 take the engine's form -- the join navigated inside the grouped select, multi-hop
+    included (a new emission in E, lowering's share in slice I); fix the wrong comment. S1383 keep lite's first() /
+    ANY_VALUE (a ruled divergence). S1384 take the engine's -- each direction by its own join; measured first. S1385 keep
+    lite's loud cast (audit 19 F6; a ruled divergence). S1386 keep Pure's meaning on every dialect (empty tokens
+    dropped); fix the wrong comment; a ruled divergence on DuckDB if its native split_part keeps empty tokens. S1387 take
     the engine's -- the week start matched exactly ('Sunday' / 'Monday'), refused otherwise in the engine's words, the
-    engine run on Sunday and Saturday and its numbering matched. S388 keep lite's; run the engine on a NULL read for a
-    [1] property, and if its answer differs that is an engine-sourced fix. S389 take the engine's -- pAllVersions only
-    for a temporal p, otherwise refused in the engine's words. S390 the engine's words in strict (naming the set id),
-    and in tolerant the association walled rather than anchored on a non-root set's table. S391 take the engine's -- a
-    real INNER join whatever the condition; measured first. S392 keep lite's precise [1] for key, NOT NULL and aggregate
+    engine run on Sunday and Saturday and its numbering matched. S1388 keep lite's; run the engine on a NULL read for a
+    [1] property, and if its answer differs that is an engine-sourced fix. S1389 take the engine's -- pAllVersions only
+    for a temporal p, otherwise refused in the engine's words. S1390 the engine's words in strict (naming the set id),
+    and in tolerant the association walled rather than anchored on a non-root set's table. S1391 take the engine's -- a
+    real INNER join whatever the condition; measured first. S1392 keep lite's precise [1] for key, NOT NULL and aggregate
     columns (a ruled divergence). The fixes of (c) belong to the second batch with (b).
 38. **Four normalizer divergences kept** (2026-11-15; the questions the lead asked during the normalizer's second batch,
-    its brief's item 5: register rows S393, S394, S376's open part, and the duplicate view column, which had no row).
-    All four are ruled divergences: lite keeps its behaviour, no code changes. S393, an include cycle's refusal: lite's
+    its brief's item 5: register rows S1393, S1394, S1376's open part, and the duplicate view column, which had no row).
+    All four are ruled divergences: lite keeps its behaviour, no code changes. S1393, an include cycle's refusal: lite's
     words ("mapping include cycle: [w::A, w::B] — a mapping cannot include itself, directly or through its includes"),
     the cycle in declared order, where the engine says "Detected a circular dependency in element prerequisites graph!
-    Cycle: ..." in its walk's hash order. S394, an XStore association's two lines: the batch's rule, equal modulo the
+    Cycle: ..." in its walk's hash order. S1394, an XStore association's two lines: the batch's rule, equal modulo the
     order of an AND's or an OR's operands -- a lite-only rule; PARK-1 stays parked. A view declaring one column twice:
     refused when the model compiles, as `029a63c12` does, by the 2026-09-22 rule that a view lite cannot build fails the
     strict build, where the engine compiles the model and fails at plan on any query over the view ("Cannot cast a
-    collection of size 2 to multiplicity [1]"; 18 answers over 6 texts; register row S396). A view's `{target}` terminal
-    (S376's open part): refused when the model compiles, as the lift does, where the engine compiles the view and
+    collection of size 2 to multiplicity [1]"; 18 answers over 6 texts; register row S1396). A view's `{target}` terminal
+    (S1376's open part): refused when the model compiles, as the lift does, where the engine compiles the view and
     crashes with a NullPointerException on every query over it (reach 0). The own-package tier of name resolution (the
     brief's fourth bullet) is not ruled here: runs, reach and a row only, for the owner to rule.
 
 39. **One table named through two databases refused** (2026-11-15; the owner ruled it on java_bugFixes and, at the
-    lead's question during the normalizer's second batch, on rust-port too; register row S390, amended). A Relational
+    lead's question during the normalizer's second batch, on rust-port too; register row S1390, amended). A Relational
     set with no ~mainTable whose property mappings read [db1]T and [db2]T, both databases defining T, is refused as
     main refuses it, "Inconsistent database definitions for the mapping of class 'C': [db1, db2]", where legend-engine
     4.145.0 compiles it and reads db1's T (one alias by schema and table, HelperRelationalBuilder.java:1172): a ruled
@@ -599,18 +599,18 @@ Each with my recommendation first.
 
 40. **Four more divergences kept: the own-package tier, a quoted enumeration mapping id, a temporal self-association's
     pairing, a quoted default schema** (2026-11-15; the questions the lead asked on the normalizer's second batch's
-    report: register rows S398, S397, S399 and S376's quoted `"default"` schema). All four are ruled divergences: lite
-    keeps its behaviour, no code changes. S398, the own-package tier: kept exactly as it is -- a simple name resolves
+    report: register rows S1398, S1397, S1399 and S1376's quoted `"default"` schema). All four are ruled divergences: lite
+    keeps its behaviour, no code changes. S1398, the own-package tier: kept exactly as it is -- a simple name resolves
     through the element's own package, a tier below the imports and above the core imports and the prelude, so lite
     compiles a bare same-package name the engine refuses (16 of the 18 kinds asked) and an own-package element shadows
     a core element of its name (`Enum`), where legend-engine 4.145.0 resolves through the section's imports and the meta
-    imports only (the tier off moves 492 asks over 184 texts of the normalizer oracle). S397, an enumeration mapping id
+    imports only (the tier off moves 492 asks over 184 texts of the normalizer oracle). S1397, an enumeration mapping id
     written quoted: lite's parser strips the quotes at the definition as at a reference, so the id is usable, where the
-    engine keeps them and nothing can reference it (the words differ on 18 asks over 6 texts). S399, a ModelJoin over a
+    engine keeps them and nothing can reference it (the words differ on 18 asks over 6 texts). S1399, a ModelJoin over a
     temporal self-association: lite compiles the model and refuses a query navigating the association, where the engine
     refuses a parameter name not matching the milestoned association's original property names when the mapping
     compiles (9 asks over 3 texts); ruled for now, and carried to the milestoning port, to be made exact when lite holds
-    the milestoned properties' original names and order (PHASE3.md, carried items). S376's quoted `"default"` schema:
+    the milestoned properties' original names and order (PHASE3.md, carried items). S1376's quoted `"default"` schema:
     lite folds the quoted spelling into the default schema and compiles, where the engine refuses "Can't find schema
     '\"default\"' in database 'Db'" (reach 0).
 41. **The element slice's five divergences kept or held, and a qualified call under an import** (2026-11-16; the
@@ -621,7 +621,7 @@ Each with my recommendation first.
     the resolver's slice's (H): a predicate per direction, the binding naming both, H choosing by the navigated
     direction, as legend-engine 4.145.0 does (`PHASE3.md`, carried items). S1001, a constraint's enforcement level
     through the protocol JSON door: lite's case-insensitive `Warn`, and ERROR for any other level, kept. S1002, the
-    integrity pass's refusals: lite's words kept, the verdict and the place the engine's (S300's precedent). S1003, the
+    integrity pass's refusals: lite's words kept, the verdict and the place the engine's (S1300's precedent). S1003, the
     property-graph edge rule (GE2): lite's check kept, lite-only, where the engine compiles a misdeclared edge class (8
     front-oracle texts refused). S1004, a `[2..1]` parameter, return or association end: ruling 30's check kept,
     lite-only, where the engine compiles three of the four. S1005, a qualified call under a wildcard import
@@ -705,7 +705,7 @@ Each with my recommendation first.
       DurationUnit.DAYS)`, the port's `intervalBound` :122-129) stays refused by name, since origin/main still throws
       a raw IllegalStateException there (:97-103, reached at :101 from OverChecker, run at `4dfbb5b76`).
     - The Java bug-fix branch numbers its own rows for these (java_bugFixes_next, the owner's rulings there): S520 is
-      S1004, S521 is S376, S522 is S1008, S523 is S1009 (less the frame), S524 is S1007.
+      S1004, S521 is S1376, S522 is S1008, S523 is S1009 (less the frame), S524 is S1007.
 
 44. **The typer slice's stage 1b, ruled** (2026-11-17; the questions the lead asked on stage 1b's report, `08ab6f7e3`,
     its measured table `port-scratch/typer1b/TABLE.md`, and register rows S1012-S1061). As recommended, except ASK 5:

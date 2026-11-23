@@ -36,7 +36,7 @@ final class M2mRouteGuards {
         // :466-470 reads the raw type's own stereotypes): only for such a p does the binding read as p's (asked: a
         // temporal p compiles; a p of a non-temporal class, of a primitive, or of a subclass of a temporal class is
         // refused). Until 2026-11-15 the suffix was stripped whatever p's type (the normalizer's second batch, item 3,
-        // register row S389)
+        // register row S1389)
         if (pb.propertyName().endsWith("AllVersions")) {
             String base = pb.propertyName().substring(0,
                     pb.propertyName().length() - "AllVersions".length());
@@ -47,7 +47,7 @@ final class M2mRouteGuards {
         // a binding of a property the class has not, in the engine's words: "Can't find property 'p' in [T, ..., Any]"
         // -- the class and its generalizations by simple name, nearest first (HelperModelBuilder.getAppliedProperty
         // :487-515; the engine's resolution order, single inheritance's order). Until 2026-11-15 lite's own, "M2M
-        // PropertyBinding 'p' is not declared on class 'T'" (S389)
+        // PropertyBinding 'p' is not declared on class 'T'" (S1389)
         StringBuilder order = new StringBuilder();
         for (ClassDefinition cd : model.knowledge().lineage(tgt.qualifiedName())) {
             order.append(simpleName(cd.qualifiedName())).append(", ");
@@ -120,7 +120,7 @@ final class M2mRouteGuards {
             final String tgtSet = pb.targetSetId();
             if (sets.isEmpty()) {
                 // the routed class has no set: the line's default id is the engine's pass-through, decided with the
-                // transform's type by m2mPropertyValue (S395); any other id is the engine's refusal
+                // transform's type by m2mPropertyValue (S1395); any other id is the engine's refusal
                 // (ClassMappingThirdPassBuilder.java:100-107; since 2026-11-15, the normalizer's second batch, item 2)
                 if (tgtSet == null || com.legend.model.SetId.isDefault(tgtSet, routedClass)) {
                     return;

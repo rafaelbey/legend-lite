@@ -897,7 +897,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         };
         if !self.dialect.refuses_lite_extensions() {
             // deliberately stricter than the engine, which reads a name or the float `Infinity` (the user's ruling 11 of
-            // 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY rows 7 and 8, register S324 and S326)
+            // 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY rows 7 and 8, register S1324 and S1326)
             let refused = || {
                 refused_at(
                     self.tokens,
@@ -1007,7 +1007,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         }
         let value = &raw[1..];
         let date_pos = self.pos;
-        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S358)
+        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S1358)
         if self.dialect.refuses_lite_extensions()
             && let Some(refused) =
                 crate::cursor::refused_percent_rest(self.tokens, date_pos, crate::cursor::PercentAt::Expression)
@@ -1030,7 +1030,7 @@ impl<'t, 's> SpecParser<'t, 's> {
                 jcat!("invalid date literal '%", value, "': ", m),
             )),
             // deliberately stricter than the engine, which keeps the text (the user's ruling 11 of 2026-11-09,
-            // docs/rust-port/PHASE2.md section 6; PARITY row 3, register S323)
+            // docs/rust-port/PHASE2.md section 6; PARITY row 3, register S1323)
             Err(TemporalError::DateTime(m)) => Err(refused_at(
                 self.tokens,
                 date_pos,
@@ -1047,7 +1047,7 @@ impl<'t, 's> SpecParser<'t, 's> {
             return Err(self.error_str("malformed time literal: expected leading '%'"));
         }
         let time_pos = self.pos;
-        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S358)
+        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S1358)
         if self.dialect.refuses_lite_extensions()
             && let Some(refused) =
                 crate::cursor::refused_percent_rest(self.tokens, time_pos, crate::cursor::PercentAt::Expression)
@@ -2143,7 +2143,7 @@ impl<'t, 's> SpecParser<'t, 's> {
     /// which no column spec starts with. At the engine's dialect, where that lexer reads the text -- a `###Pure`
     /// section, an expression door's text; a mapping's, a service's or a data quality check's expression is read by a
     /// lexer of its own, which takes the `~` alone -- the word is refused at the `~` (the user's ruling 26 of 2026-11-10,
-    /// built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S370). A comment between the word and the `:`, or
+    /// built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S1370). A comment between the word and the `:`, or
     /// a blank after the `~`, keeps them apart, as that lexer does.
     fn a_constraint_keyword_at_the_tilde(&self) -> Option<Vec<u16>> {
         if !self.dialect.refuses_lite_extensions() || self.pos + 1 >= self.tokens.count() {
@@ -2256,7 +2256,7 @@ impl<'t, 's> SpecParser<'t, 's> {
             }
             // a name that starts no lambda (`x|`, `x: T[m]|`) is a type to the engine's `oneColSpec`, and the column spec
             // ends with it: in a `~[...]` only a `,` or `]` follows it, and no second function does (the user's ruling 20
-            // of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S367)
+            // of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1367)
             let engines_type = self.dialect.refuses_lite_extensions()
                 && is_identifier_token(self.peek())
                 && !(self.pos + 1 < self.tokens.count() && self.tokens.ty(self.pos + 1) == T::PIPE)

@@ -128,35 +128,35 @@ duplicates.tsv.zst	NameAnswers' duplicates: text sha TAB dialect TAB hash, 74,29
 #    among them), queries, stores, calls and duplicates unchanged. Texts: names-models-texts-java-2026-11-13-landPE.jsonl.zst
 #    (58,297,884 bytes; ba8d54bf0a857b0d08011d33ee26878503e80ee43ef4f5117b81ae2e47511f4d, checked by decompressing it).
 #    lite-names: all five files identical.
-# 6. S376 (a view column reading a column its database has not refused in the engine's words, plain or nested; an
+# 6. S1376 (a view column reading a column its database has not refused in the engine's words, plain or nested; an
 #    aggregate typed at any arity): stores.tsv moved, 36 of 74,292 lines over 12 texts (1ba41054... -> 2106eea3...: the
 #    views' signatures that read a missing column, now the refusal), models, queries, calls and duplicates unchanged.
 #    Texts: names-stores-texts-java-2026-11-13-land376.jsonl.zst (1,707,550 bytes;
 #    7d247a535c1ec58c2b840311e72418d4b2f2e9f1ad20f0d1da649b7332b55099, checked by decompressing it). lite-names: all five
 #    files identical.
-# 7. S378 (the type inference's safe type the engine's exactly; count BIGINT; the string transforms a sized VARCHAR;
+# 7. S1378 (the type inference's safe type the engine's exactly; count BIGINT; the string transforms a sized VARCHAR;
 #    sub's rule; no rule for group_concat): stores.tsv moved, 266 of 74,292 lines over 89 texts (2106eea3... ->
 #    b1ac44c8...): 799 view columns' inferred types, every one a count INTEGER -> BIGINT (no ask's view column met a
 #    safe-type pair, a string transform, a sub or a group_concat whose answer the fix changes); models, queries, calls
 #    and duplicates unchanged. Texts: names-stores-texts-java-2026-11-13-land378.jsonl.zst (1,714,814 bytes;
 #    c5e6df414d72e15c0508159ebdb74e4076b0e5f96edf48d8759704fb1b9f8e8c, checked by decompressing it). lite-names: all
 #    five files identical.
-# 8. The guards (c67d9552e: S378's helpers written out without a default, its raw kind an enum; lite-names' size helper
+# 8. The guards (c67d9552e: S1378's helpers written out without a default, its raw kind an enum; lite-names' size helper
 #    refusing the kind Java's refuses): one run at its commit answered all five files as frozen (nothing moved, nothing
 #    re-frozen); lite-names identical (//rust/lite-names:names_differential_test at e2d9e87e8).
 # THE NAMES FOLLOW-UPS (2026-11-13, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 34; PHASE3.md, the names
-# slice's entry): register rows S378's remainder and S376's join terminal, each re-freezing here what its Java moves, from
+# slice's entry): register rows S1378's remainder and S1376's join terminal, each re-freezing here what its Java moves, from
 # two runs of that commit's Java (A with --live, B with --texts) byte-identical on every file, lite-names held to the new
 # answers by the differential (cargo, release) before the commit; the texts archived with their SHA-256 in
 # names-texts-java.sha256.
-# 1. S378's remainder (the operators, sum, average, a float literal and upper/lower by the engine's own rules), on the
+# 1. S1378's remainder (the operators, sum, average, a float literal and upper/lower by the engine's own rules), on the
 #    landings' answers: stores.tsv moved, 220 of 74,292 lines over 74 texts (b1ac44c8... -> ac3f5a7a...: the asks whose
 #    view columns sum a DOUBLE, now no type, or a SMALLINT, now INTEGER, in their inferred types and column kinds -- the
 #    220 asks the instrumented build measured), models, queries, calls and duplicates unchanged. Texts:
 #    names-stores-texts-java-2026-11-13-follow378.jsonl.zst (1,716,342 bytes;
 #    237c79a4e0a7214fef675d624e3b6fa5d1f6d21a9792bb4229302bc9ca660fb3, checked by decompressing it). lite-names: all five
 #    files identical.
-# 2. S376's join terminal (a view's join navigation's terminal checked once its joins resolve; the store lookups gain
+# 2. S1376's join terminal (a view's join navigation's terminal checked once its joins resolve; the store lookups gain
 #    findJoin): one run at its commit (--live) answered all five files as frozen (nothing moved, nothing re-frozen; the
 #    instrumented measurement found no terminal it refuses whose joins all resolve); lite-names identical.
 # 3. Item 1 corrected (sum's fifth rule, FLOAT and DOUBLE a DOUBLE, relationalExtension.pure:1736-1739, which entry 1's
@@ -168,7 +168,7 @@ duplicates.tsv.zst	NameAnswers' duplicates: text sha TAB dialect TAB hash, 74,29
 #    b070316be71de958624d51b1ce100c718521321fa2d59d49a9aa24c07e456e96, checked by decompressing it); entry 1's archive
 #    (follow378) kept as it was. lite-names: all five files identical.
 # THE NAMES BATCH (2026-11-14, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 rulings 34 and 35; PHASE3.md, the names
-# slice's entry): the engine differences the follow-ups recorded in rows S376 and S378, each item measured first by an
+# slice's entry): the engine differences the follow-ups recorded in rows S1376 and S1378, each item measured first by an
 # instrumented build riding its new code, each re-freezing here what its Java moves (two byte-identical runs, A with
 # --live, B with --texts, the texts archived) or, where the measurement found nothing to move, confirmed by one run.
 # 1. The 30 type-inference rules the seeded Database texts use (abs, add, bitAnd, ..., weekOfYear; ruling 35): one run

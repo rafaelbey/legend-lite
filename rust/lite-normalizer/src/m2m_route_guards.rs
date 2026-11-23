@@ -31,7 +31,7 @@ pub fn m2m_binding_key(
         return Ok(pb.property_name.clone());
     }
     // `pAllVersions` reads as p's binding only for a p whose type is a class carrying a temporal stereotype of its own,
-    // the edge-point property legend-engine generates (since 2026-11-15, the normalizer's second batch, item 3, S389)
+    // the edge-point property legend-engine generates (since 2026-11-15, the normalizer's second batch, item 3, S1389)
     let suffix = "AllVersions";
     if text::ends_with(&pb.property_name.0, suffix) {
         let base = JStr::from(&pb.property_name.0[..pb.property_name.len() - suffix.len()]);
@@ -40,7 +40,7 @@ pub fn m2m_binding_key(
         }
     }
     // a property the class has not, in the engine's words: the class and its generalizations by simple name, nearest
-    // first (since 2026-11-15, S389; it was lite's own "M2M PropertyBinding 'p' is not declared on class 'T'")
+    // first (since 2026-11-15, S1389; it was lite's own "M2M PropertyBinding 'p' is not declared on class 'T'")
     let mut order = String::new();
     for cd in model.knowledge().lineage(&tgt.qualified_name)? {
         order.push_str(&simple_name(&cd.qualified_name).to_string());
@@ -133,7 +133,7 @@ pub fn require_benign_route(
             }
         }
         // the routed class has no set: the line's default id is the engine's pass-through, decided with the
-        // transform's type by m2m_property_value (S395); any other id is the engine's refusal (since 2026-11-15, the
+        // transform's type by m2m_property_value (S1395); any other id is the engine's refusal (since 2026-11-15, the
         // normalizer's second batch, item 2)
         if sets.is_empty() {
             match &pb.target_set_id {
@@ -370,7 +370,7 @@ Mapping a::M
             ))
         );
         // the binding key: the declared name, the base of an AllVersions spelling of a temporal class's property, else
-        // the engine's refusal (since 2026-11-15, the normalizer's second batch, item 3, S389: `nameAllVersions` read as
+        // the engine's refusal (since 2026-11-15, the normalizer's second batch, item 3, S1389: `nameAllVersions` read as
         // `name`, a String, and an undeclared name was lite's "M2M PropertyBinding 'x' is not declared on class
         // 'a::Person'; mapping=a::M")
         let declared = |n: &JStr| Ok::<bool, Thrown>(n.eq_str("name"));

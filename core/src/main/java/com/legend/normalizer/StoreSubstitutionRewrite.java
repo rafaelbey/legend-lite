@@ -357,7 +357,7 @@ final class StoreSubstitutionRewrite {
             // .getElementsInCircularDependency, a depth-first walk): its members alone, in the walk's order -- from the
             // first declared mapping never made ready, along each mapping's includes in their order, until a mapping
             // on the walk's path is met again. The engine walks its hash order; lite the declaration order (ruling 29's
-            // first policy, docs/SEMANTICS_REGISTER.md S393). Until 2026-11-15 every mapping never made ready, an
+            // first policy, docs/SEMANTICS_REGISTER.md S1393). Until 2026-11-15 every mapping never made ready, an
             // includer of the cycle too (the normalizer batch, item 2, census ASK 13, ruling 30)
             List<String> cycle = includeCycle(byFqn.keySet(), edges, out.keySet());
             throw new ModelException(LegendCompileException.Phase.NORMALIZE,

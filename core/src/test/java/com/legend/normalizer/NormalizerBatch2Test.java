@@ -160,7 +160,7 @@ class NormalizerBatch2Test {
     @Test
     @DisplayName("item 1 (MPP:237-240): a class's ~src chain is walked through its root set, whatever the declaration order")
     void anM2mChainIsWalkedThroughEachClasssRootSet() {
-        // asked of the engine: it compiles both orders (it checks no ~src chain at all, register row S380); lite
+        // asked of the engine: it compiles both orders (it checks no ~src chain at all, register row S1380); lite
         // refused the root-first order because the last set of A stood for A in the cycle walk, until 2026-11-15
         String rootFirst = "  *w::A[a2]: Pure { ~src w::S n: $src.n }\n  w::A[a1]: Pure { ~src w::B n: $src.n }\n"
                 + "  *w::B: Pure { ~src w::A n: $src.n }\n";
@@ -168,7 +168,7 @@ class NormalizerBatch2Test {
                 + "  *w::B: Pure { ~src w::A n: $src.n }\n";
         assertEquals(List.of(), strict(m2mChain(rootFirst)));
         assertEquals(List.of(), strict(m2mChain(rootLast)));
-        // a real cycle among root sets is still lite's refusal (S380, the owner's)
+        // a real cycle among root sets is still lite's refusal (S1380, the owner's)
         assertEquals(List.of("[5:1] Circular M2M ~src chain detected in mapping 'w::M': w::A -> w::B -> w::A"),
                 strict(m2mChain("  w::A: Pure { ~src w::B n: $src.n }\n  w::B: Pure { ~src w::A n: $src.n }\n")));
     }
@@ -488,7 +488,7 @@ class NormalizerBatch2Test {
                 com.legend.model.ClassMapping.RelationFunction.Col.bindSrc(read, row));
     }
 
-    // ---- item 2, S395: an M2M class-typed property whose class has no set; item 3, S389: pAllVersions ----
+    // ---- item 2, S1395: an M2M class-typed property whose class has no set; item 3, S1389: pAllVersions ----
 
     private static String m2m(String bindings, String extra) {
         return """
@@ -506,7 +506,7 @@ class NormalizerBatch2Test {
     }
 
     @Test
-    @DisplayName("item 2 (S395): a class-typed property of a class with no set passes a conforming transform through")
+    @DisplayName("item 2 (S1395): a class-typed property of a class with no set passes a conforming transform through")
     void anM2mPropertyOfAnUnmappedClassPassesAConformingTransformThrough() {
         // asked of legend-engine 4.145.0 (ClassMappingThirdPassBuilder.java:96-115): `$src.firm`, `^w::F(...)` and a
         // route by the default id compile; a transform of another type, or a route by another id, is "Can't find class
@@ -520,7 +520,7 @@ class NormalizerBatch2Test {
     }
 
     @Test
-    @DisplayName("item 3 (S389): pAllVersions binds only for a p whose type is a temporal class, else the engine's refusal")
+    @DisplayName("item 3 (S1389): pAllVersions binds only for a p whose type is a temporal class, else the engine's refusal")
     void anAllVersionsBindingNeedsATemporalPropertyType() {
         // asked of legend-engine 4.145.0: a p of a class with a temporal stereotype of its own compiles; of another
         // class, a primitive, or a subclass of a temporal class: "Can't find property 'pAllVersions' in [T, Any]".
@@ -542,7 +542,7 @@ class NormalizerBatch2Test {
                 strict(m2m(", nope: $src.name", "")));
     }
 
-    // ---- item 3, S387: dayOfWeekNumber's week start; S384: each direction of an association by its own join ----
+    // ---- item 3, S1387: dayOfWeekNumber's week start; S1384: each direction of an association by its own join ----
 
     private static String dayOfWeek(String weekStart) {
         return """
@@ -556,7 +556,7 @@ class NormalizerBatch2Test {
     }
 
     @Test
-    @DisplayName("item 3 (S387): dayOfWeekNumber's week start is matched exactly, else the engine's words")
+    @DisplayName("item 3 (S1387): dayOfWeekNumber's week start is matched exactly, else the engine's words")
     void dayOfWeekNumbersWeekStartIsMatchedExactly() {
         // asked of the engine: 'Sunday' and 'Monday' plan (dow+1 / isodow, the numbering lite's on Sunday and Saturday);
         // 'monday' and 'Tuesday' fail at plan, "DayOfWeekNumber Function requires either Sunday or Monday as First Day
@@ -601,7 +601,7 @@ class NormalizerBatch2Test {
             """;
 
     @Test
-    @DisplayName("item 3 (S384): each direction of an association navigates by its own join")
+    @DisplayName("item 3 (S1384): each direction of an association navigates by its own join")
     void eachDirectionOfAnAssociationNavigatesByItsOwnJoin() {
         // asked of the engine: P.firm joins on FID (J1), F.employees on FID2 (J2), whichever line is written first;
         // until 2026-11-15 both directions read the FIRST line's join
@@ -614,7 +614,7 @@ class NormalizerBatch2Test {
         assertEquals(true, employees.contains(".FID2 = "), employees);
     }
 
-    // ---- item 3, S390: a set whose main table cannot be inferred ----
+    // ---- item 3, S1390: a set whose main table cannot be inferred ----
 
     private static final String MAIN_TABLE_TWO_TABLES = """
             ###Pure
@@ -719,7 +719,7 @@ class NormalizerBatch2Test {
             """;
 
     @Test
-    @DisplayName("item 3 (S390): no main table inferable is the engine's refusal, naming the set id; one table in two databases compiles")
+    @DisplayName("item 3 (S1390): no main table inferable is the engine's refusal, naming the set id; one table in two databases compiles")
     void aSetWithNoInferableMainTableIsTheEnginesRefusal() {
         // asked of the engine (RelationalCompilerExtension.java:339-355): two tables, or none, are "Can't find the main
         // table for class '<set id>'. Please specify a main table using the ~mainTable directive." ('null' for an
@@ -742,7 +742,7 @@ class NormalizerBatch2Test {
                 .startsWith("no predicate binding was emitted: "));
     }
 
-    // ---- item 4 (a), S376: a mapping's own missing join ----
+    // ---- item 4 (a), S1376: a mapping's own missing join ----
 
     /** port-scratch/normbatch2/engine/cases/g5b/s376_*.pure: one model, the mapping's lines in {@code %s}. */
     private static final String MISSING_JOIN = """

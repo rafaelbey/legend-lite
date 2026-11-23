@@ -479,7 +479,7 @@ pub fn resolve_all_stores(
     // (2026-10-11)
     if out.len() != by_fqn.len() {
         // the cycle's members alone, the engine's answer, by a depth-first walk in declaration order (the engine walks
-        // its hash order: ruling 29's first policy, S393); until 2026-11-15 every mapping never made ready (the
+        // its hash order: ruling 29's first policy, S1393); until 2026-11-15 every mapping never made ready (the
         // normalizer batch, item 2, ASK 13)
         let cycle = include_cycle(&by_fqn, &edges, &out)?;
         return Err(Thrown::model(

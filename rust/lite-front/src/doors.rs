@@ -341,7 +341,7 @@ impl JavaError {
     /// its `~filter` are given once before it reparses any of its expressions
     /// (`PureInstanceClassMappingParseTreeWalker.visitPureInstanceClassMapping`), so such a duplicate the second reading
     /// meets stands before this refusal too, as a syntax error does (the user's ruling 27 of 2026-11-11,
-    /// docs/rust-port/PHASE2.md section 6; register S365).
+    /// docs/rust-port/PHASE2.md section 6; register S1365).
     pub(crate) fn syntax_or_duplicate_first(
         self,
         level: Dialect,
@@ -436,7 +436,7 @@ pub fn lambda(text: &[u16]) -> Answer<LambdaFunction> {
 /// `SpecParser.parseCodeBlock(text, dialect)`: a `;`-separated block. At the engine's dialect a block with no statement
 /// is refused, as the engine's `codeBlock` is at least one line (the user's ruling 21 of 2026-11-10), in lite's words
 /// and at the place an expression was expected (ruling 24 of 2026-11-10, built 2026-11-11; docs/rust-port/PHASE2.md
-/// section 6; register S368): the end of the input, one past its last character, blanks, comments and line breaks
+/// section 6; register S1368): the end of the input, one past its last character, blanks, comments and line breaks
 /// counted, where lite places `1 +`'s missing operand -- `[1:1]` for an empty text, `[1:4]` for three blanks, `[2:1]` for
 /// a line break or a comment line alone. Not the engine's `[2:1]` for every one, its wrapper's `}` on the line below.
 pub fn block(text: &[u16], dialect: Dialect) -> Answer<Vec<ValueSpecification>> {
@@ -469,7 +469,7 @@ pub fn pmcd(text: &[u16], dialect: Dialect, overlays: &[OverlayGrammar<'_>]) -> 
                 && let Err(e) = crate::emitter::emit(&parsed.model)
                 && e.is_in_flight()
                 // a local property under an AggregationAware main mapping: the engine accepts it, the JSON door alone
-                // refuses it (ruling 11, register S329)
+                // refuses it (ruling 11, register S1329)
                 && !e.words().lossy().starts_with("the local property")
             {
                 return Err(e.placed());
@@ -725,7 +725,7 @@ mod refusal_tests {
     }
 
     /// `text` accepted by the parser at every dialect, the `document` door alone refusing it at `place`: what the engine
-    /// accepts and legend-engine's JSON has no answer for (ruling 11, register S329 and S330).
+    /// accepts and legend-engine's JSON has no answer for (ruling 11, register S1329 and S1330).
     #[track_caller]
     fn only_document_refused_at(text: &str, place: (i32, i32)) {
         let units = u(text);
@@ -1608,7 +1608,7 @@ mod refusal_tests {
         model_refused_at_the_engines(&fun("1.5ed"), (3, 6));
     }
 
-    /// Each family of the user's ruling 20 of 2026-11-10 (docs/rust-port/PHASE2.md section 6; register S354 to S367): refused
+    /// Each family of the user's ruling 20 of 2026-11-10 (docs/rust-port/PHASE2.md section 6; register S1354 to S1367): refused
     /// at the engine's dialect, at the place legend-engine's own parser gives (4.145.0, asked 2026-11-10), and read at lite's
     /// and the platform's dialects as before but for the line comment, whose rule is the lexer's.
     #[track_caller]
@@ -1643,9 +1643,9 @@ mod refusal_tests {
 
     #[test]
     fn the_three_looser_inputs_found_by_hand_are_refused_at_the_engines_place() {
-        // ruling 26 of 2026-11-10, built 2026-11-11 (register S369 to S371): each input and place read from the engine's
+        // ruling 26 of 2026-11-10, built 2026-11-11 (register S1369 to S1371): each input and place read from the engine's
         // parser (`PureGrammarParser`, 4.145.0)
-        // a persister's bare kind written with a body or an island (S369)
+        // a persister's bare kind written with a body or an island (S1369)
         let none = "      auditing: None;\n";
         refused_at_the_engines_alone("model", &persister("      auditing: None {}\n", ""), (21, 22));
         refused_at_the_engines_alone(
@@ -1667,7 +1667,7 @@ mod refusal_tests {
                       table: TableA;\n      database: a::D;\n      temporality: None\n      {\n        updatesHandling: Overwrite;\n        \
                       auditing: None {}\n      }\n    }#\n  ];\n}\n";
         assert!(pmcd(&u(island), Dialect::LegendEngine, &[]).parsed.is_ok());
-        // a constraint's keyword written as a column spec, where the engine's domain lexer reads the text (S370)
+        // a constraint's keyword written as a column spec, where the engine's domain lexer reads the text (S1370)
         refused_at_the_engines_alone("spec", "[~owner: abc]", (1, 2));
         for word in ["owner", "externalId", "function", "message", "enforcementLevel"] {
             refused_at_the_engines_alone("spec", &format!("$t->extend(~{word}: x|1)"), (1, 12));
@@ -1692,7 +1692,7 @@ mod refusal_tests {
         let mapping = "###Mapping\nMapping my::M ( *model::Mammal: Pure { ~src model::Mammal noOfLegs: \
                        $src->extend(~owner: x|1) } )\n";
         assert!(pmcd(&u(mapping), Dialect::LegendEngine, &[]).parsed.is_ok());
-        // DataQuality's comma lists, `item (COMMA item)*`, and a data space's context name a string (S371)
+        // DataQuality's comma lists, `item (COMMA item)*`, and a data space's context name a string (S1371)
         let tree = |constraints: &str, property: &str, context: &str| {
             format!(
                 "###DataQualityValidation\nDataQualityValidation my::Check\n{{\n  context: {context};\n  validationTree: $[\n    \
@@ -1736,7 +1736,7 @@ mod refusal_tests {
 
     #[test]
     fn of_two_refusals_in_one_element_the_engines_first_is_answered() {
-        // ruling 27 of 2026-11-11 (register S362, S365, S366): each text and place read from the engine's parser
+        // ruling 27 of 2026-11-11 (register S1362, S1365, S1366): each text and place read from the engine's parser
         // (`PureGrammarParser`, 4.145.0); one refusal alone answers as before
         let default = |d: &str| format!("Class a::C\n{{\n  p: Integer[1] = {d};\n}}\n");
         // a default value: where its grammar stops before lite's own reading of it refuses, and the reverse
@@ -1778,7 +1778,7 @@ mod refusal_tests {
 
     #[test]
     fn a_default_values_all_call_is_its_all_or_function_only_with_its_arguments() {
-        // ruling 29 of 2026-11-11 (register S375): `.all(...)` is a default value's `allOrFunction` only with that rule's
+        // ruling 29 of 2026-11-11 (register S1375): `.all(...)` is a default value's `allOrFunction` only with that rule's
         // arguments, else its `propertyExpression`, after which nothing may follow; each text and place read from the
         // engine's parser (`PureGrammarParser`, 4.145.0); lite's and the platform's dialects accept as before
         let default = |d: &str| format!("Class a::C\n{{\n  p: a::T[*] = {d};\n}}\n");
@@ -1827,7 +1827,7 @@ mod refusal_tests {
 
     #[test]
     fn a_data_space_executables_id_is_the_engines_executable_id() {
-        // ruling 28 of 2026-11-11 (register S373): `(VALID_STRING | INTEGER | DECIMAL) SEMI_COLON` by the engine's lexer,
+        // ruling 28 of 2026-11-11 (register S1373): `(VALID_STRING | INTEGER | DECIMAL) SEMI_COLON` by the engine's lexer,
         // each text and place read from the engine's parser (`PureGrammarParser`, 4.145.0)
         let ds = |id: &str| {
             format!(
@@ -2067,7 +2067,7 @@ mod refusal_tests {
 
     #[test]
     fn an_empty_block_is_refused_at_the_engines_dialect() {
-        // ruling 21 of 2026-11-10 (register S368): refused in lite's words; ruling 24 (2026-11-10, built 2026-11-11): at
+        // ruling 21 of 2026-11-10 (register S1368): refused in lite's words; ruling 24 (2026-11-10, built 2026-11-11): at
         // the place an expression was expected, the end of the input -- one past its last character, as `1 +` is
         for (t, place) in [
             ("", (1, 1)),

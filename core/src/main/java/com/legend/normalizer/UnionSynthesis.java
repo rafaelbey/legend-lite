@@ -850,7 +850,7 @@ final class UnionSynthesis {
             String midDb = midHop.databaseName() != null
                     ? midHop.databaseName() : j.database();
             // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch,
-            // item 4 (a), S376)
+            // item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition mjd = model.findJoin(midDb, midHop.joinName())
                     .orElseThrow(() -> MappingValidation.joinNotFound(midHop.joinName(), midDb));
             String midTgt = MappingNormalizer.determineTargetTable(mjd.operation(),

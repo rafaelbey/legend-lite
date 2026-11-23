@@ -77,7 +77,7 @@ fn parse_validation<'s>(c: &mut impl Cursor<'s>) -> R<PDataQualityValidation> {
                 let s2 = c.pos();
                 // a data space's context name is a `STRING` in the engine's grammar (`fromDataSpace: ... COMMA
                 // contextName`), refused where a path stands at its dialect (the user's ruling 26 of 2026-11-10, built
-                // 2026-11-11; docs/rust-port/PHASE2.md section 6; register S371)
+                // 2026-11-11; docs/rust-port/PHASE2.md section 6; register S1371)
                 if c.dialect().refuses_lite_extensions() && eq(&kind, "fromDataSpace") && c.peek() != T::STRING {
                     return Err(c.unexpected());
                 }
@@ -159,7 +159,7 @@ fn parse_tree_node<'s>(c: &mut impl Cursor<'s>, root: bool) -> R<PDqTreeNode> {
             }
             // a class's or a property's `constraintList` is `LESS_THAN name (COMMA name)* GREATER_THAN`: no comma before the
             // `>` at the engine's dialect (the user's ruling 26 of 2026-11-10, built 2026-11-11; docs/rust-port/PHASE2.md
-            // section 6; register S371)
+            // section 6; register S1371)
             if c.dialect().refuses_lite_extensions() && c.peek() == T::GREATER_THAN {
                 return Err(c.unexpected());
             }
@@ -182,7 +182,7 @@ fn parse_tree_node<'s>(c: &mut impl Cursor<'s>, root: bool) -> R<PDqTreeNode> {
     if c.match_tok(T::BRACE_OPEN)? {
         while c.peek() != T::BRACE_CLOSE {
             sub_trees.push(Box::new(parse_tree_node(c, false)?));
-            // `item (COMMA item)*` at the engine's dialect, as ruling 18 holds every comma list (ruling 20, register S341)
+            // `item (COMMA item)*` at the engine's dialect, as ruling 18 holds every comma list (ruling 20, register S1341)
             if !c.match_list_comma()? {
                 break;
             }
@@ -368,7 +368,7 @@ fn parse_test_suites<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PDqTestSuite>>> {
 /// The comma after a bracketed list's item, whether one was read. At the engine's dialect each of these lists is its
 /// grammar's `item (COMMA item)*` (`DataQualityParserGrammar.g4`: validations, keys, columns to compare, test suites,
 /// their data, tests and assertions), so a comma before the `]` is refused there (the user's ruling 26 of 2026-11-10,
-/// built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S371). A missing comma was refused at the engine's
+/// built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S1371). A missing comma was refused at the engine's
 /// place already, in the words it had; lite's and the platform's dialects read a trailing comma as before.
 fn list_comma<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
     if !c.match_tok(T::COMMA)? {
@@ -382,7 +382,7 @@ fn list_comma<'s>(c: &mut impl Cursor<'s>) -> R<bool> {
 
 /// `parseChecks`: `[ { name: '..'; description: '..'; assertion: expr; type: ROW_LEVEL; }, ... ]`, a name and an
 /// assertion required (at the element); at the engine's dialect at least one (`validation (COMMA validation)*`, ruling
-/// 26, register S371).
+/// 26, register S1371).
 fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>>, element_anchor: usize) -> R<()> {
     c.expect(T::BRACKET_OPEN)?;
     if c.dialect().refuses_lite_extensions() && !c.at_end() && c.peek() == T::BRACKET_CLOSE {
@@ -416,7 +416,7 @@ fn parse_checks<'s>(c: &mut impl Cursor<'s>, out: &mut Vec<Box<PDqRelationCheck>
         }
         c.expect(T::BRACE_CLOSE)?;
         // `validation (COMMA validation)* BRACKET_CLOSE`: a comma before the `]` is refused at the last validation's `}`,
-        // where the engine's prediction gives up, before its walk asks for a name (ruling 26, register S371). What else
+        // where the engine's prediction gives up, before its walk asks for a name (ruling 26, register S1371). What else
         // follows a validation is refused as before: the engine's place for it depends on the token (a `{` at the `}`, a
         // `;` at itself), a place difference already ledgered, not a looser text
         let closed = c.pos() - 1;

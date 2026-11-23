@@ -383,7 +383,7 @@ class KnowledgeLayerTest {
         assertEquals(dec, infer.apply(5), "min over one: its own");
     }
 
-    /** S378 (2026-11-13, the names landings, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 32): the type inference's
+    /** S1378 (2026-11-13, the names landings, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 32): the type inference's
      * safe type is the engine's safeTypeMap, isSafeTypePossible and getSafeType exactly (relationalExtension.pure
      * :1926-2033): a FLOAT with an INTEGER is FLOAT (the integer lists it), a BIGINT with a FLOAT has none (neither lists
      * the other), two CHARs or a CHAR and a VARCHAR are a VARCHAR of the larger size, two equal NUMERICs a DECIMAL;
@@ -433,7 +433,7 @@ class KnowledgeLayerTest {
         assertEquals("GC:meta::pure::metamodel::type::Any[0..1]", signature.get(10).text(), "group_concat");
     }
 
-    /** S378's remainder (2026-11-13, the names follow-ups, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 34): the
+    /** S1378's remainder (2026-11-13, the names follow-ups, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 34): the
      * operators, {@code sum}, {@code average}, a float literal and {@code upper}/{@code lower} typed by the engine's own
      * rules (relationalExtension.pure): {@code plus} over one argument widens it (:1408-1436), {@code plus} and
      * {@code minus} over several are their first argument's type when a safe type is possible (:1408-1436, :1209-1218),
@@ -498,14 +498,14 @@ class KnowledgeLayerTest {
         assertEquals("P6:Float[0..1]", signature.get(5).text(), "plus of an INTEGER and a FLOAT: a Float column");
     }
 
-    /** The engine's type-inference cases (2026-11-14, the names batch: register row S378, docs/rust-port/
+    /** The engine's type-inference cases (2026-11-14, the names batch: register row S1378, docs/rust-port/
      * PHASE3_SHIM_DESIGN.md §10 rulings 34 and 35), one Database whose every view column is one case, every arm of each
      * rule. Each answer below is legend-engine 4.145.0's for that column, ASKED of the engine, not read: the pinned
      * release's own generated {@code inferRelationalType} (failOnMatchFailure false) over this very text, compiled by
      * its own compiler (port-scratch/namesbatch/engine: InferProbe, the engine runner's class path), and the same cases
      * through the legend-lsp daemon (interpreted) answering alike. {@code -} is the engine's EMPTY or a throw (a toOne
      * over no type, an at() past the arguments, a match with no arm): no type here, as for every inference the engine
-     * fails where it is asked (S378). lite-names' tests.rs holds the same text and table. The view VBIG (2026-11-14, the
+     * fails where it is asked (S1378). lite-names' tests.rs holds the same text and table. The view VBIG (2026-11-14, the
      * normalizer batch, item 1, ruling 34) was asked of the engine with the rest, the whole text again
      * (port-scratch/normbatch/engine/cases/engine_cases_big.engine.out), every other answer as before. */
     static final String ENGINE_CASES = """
@@ -578,11 +578,11 @@ class KnowledgeLayerTest {
         return b.toString();
     }
 
-    /** The 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S378, ruling 35;
+    /** The 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row S1378, ruling 35;
      * until then each had no rule here, no type), every arm, typed as the engine types them ({@link #ENGINE_CASES}: the
      * engine's own answers). RP6, a VARCHAR(2000000000) replaced, is VARCHAR(4000000000), the engine's Integer
      * (2026-11-14, the normalizer batch, item 1, ruling 34: lite answered VARCHAR(-294967296) until a VARCHAR's size was a
-     * long, Java's int doubling, as concat's sum wrapped; S378). */
+     * long, Java's int doubling, as concat's sum wrapped; S1378). */
     @Test
     @DisplayName("kernel: the 30 engine rules the seeds use are typed as the engine types them")
     void theThirtyRulesTheSeedsUseAreTheEngines() {
@@ -608,7 +608,7 @@ class KnowledgeLayerTest {
                 inferenceTable(ENGINE_CASES, "VABS", "VADD", "VBIT", "VCONST", "VCOAL", "VIF", "VLPAD", "VREPL"));
     }
 
-    /** The four rules only lite had (2026-11-14, the names batch, item 2: register row S378, ruling 34): like, position,
+    /** The four rules only lite had (2026-11-14, the names batch, item 2: register row S1378, ruling 34): like, position,
      * charindex and locate are keys of no entry of the engine's map, so no type ({@link #ENGINE_CASES}: the engine
      * answers EMPTY for each, and fails each with failOnMatchFailure true); like was BIT here and the three INTEGER. */
     @Test
@@ -620,7 +620,7 @@ class KnowledgeLayerTest {
                 inferenceTable(ENGINE_CASES, "VLITE"));
     }
 
-    /** A function's name matched exactly (2026-11-14, the names batch, item 3: register row S378, ruling 34), as the
+    /** A function's name matched exactly (2026-11-14, the names batch, item 3: register row S1378, ruling 34), as the
      * engine's map {@code get} matches it (relationalExtension.pure:114): a name spelled otherwise than its key has no
      * rule ({@link #ENGINE_CASES}: the engine answers EMPTY for ABS, Sum, COUNT, Max, CONCAT, Coalesce, SUM and AVERAGE),
      * in the inference and in the view signature's aggregate switch alike (COUNT is no aggregate: Any[0..1]). Each was
@@ -640,7 +640,7 @@ class KnowledgeLayerTest {
         assertEquals("UA9:Integer[1]", signature.get(8).text(), "count is");
     }
 
-    /** A view column read through a schema its database lacks (2026-11-14, the names batch, item 6: register row S376,
+    /** A view column read through a schema its database lacks (2026-11-14, the names batch, item 6: register row S1376,
      * ruling 34) is refused in the engine's words, {@code Can't find schema 's9' in database 'Db'} (HelperRelationalBuilder
      * .java:348-354, validateSchemaExists, before the table is looked for; asked of the engine, the database written as its
      * own name), nested in an operation too; a schema an included database declares exists, and a table it lacks is then
@@ -672,7 +672,7 @@ class KnowledgeLayerTest {
                 """));
     }
 
-    /** joinStrings (2026-11-14, the names batch, item 4: register row S378, ruling 34): a VARCHAR of the larger of 4000
+    /** joinStrings (2026-11-14, the names batch, item 4: register row S1378, ruling 34): a VARCHAR of the larger of 4000
      * and its first argument's CHAR or VARCHAR size, no rule for another first argument (relationalExtension.pure
      * :1031-1039; {@link #ENGINE_CASES}: the engine's own answers; its own testJoinStringsTypeInference expects
      * VARCHAR(4000) of a VARCHAR(200)). It was VARCHAR(4000) whatever its arguments. */
@@ -685,7 +685,7 @@ class KnowledgeLayerTest {
                 """.trim().split("\\s+")), inferenceTable(ENGINE_CASES, "VJS"));
     }
 
-    /** Sizes past an int (2026-11-14, the normalizer batch, item 1: register row S378, ruling 34): a VARCHAR's size is the
+    /** Sizes past an int (2026-11-14, the normalizer batch, item 1: register row S1378, ruling 34): a VARCHAR's size is the
      * engine's Integer, so every sum (add, concat), doubling (replace) and maximum (coalesce, if, joinStrings) of sizes
      * past 2^31 is the engine's ({@link #ENGINE_CASES}' VBIG, asked of the engine), where an int wrapped each. */
     @Test
@@ -698,7 +698,7 @@ class KnowledgeLayerTest {
                 """.trim().split("\\s+")), inferenceTable(ENGINE_CASES, "VBIG"));
     }
 
-    /** S376's join terminal (2026-11-13, the names follow-ups, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 34): a join
+    /** S1376's join terminal (2026-11-13, the names follow-ups, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 34): a join
      * navigation's terminal is compiled as any other operation once the navigation's joins resolve
      * (HelperRelationalBuilder.java:1181-1186), in the database of its last join (RelationalParseTreeWalker.java
      * :1024-1044), so a terminal reading a column or table its database lacks refuses the view in the engine's words,
@@ -750,7 +750,7 @@ class KnowledgeLayerTest {
         assertEquals("X:Integer[1], Y:String[0..1]", signature.apply("V8"));
     }
 
-    /** S376 (2026-11-13, the names landings, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 32): a view column whose
+    /** S1376 (2026-11-13, the names landings, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 32): a view column whose
      * operation reads a column or a table its database does not have is refused in the engine's words, as the engine
      * refuses it when the database compiles (HelperRelationalBuilder.getColumn :160-165, getRelation :284-293), the
      * plain column mapping's and a nested reference alike (a column found nowhere was {@code Any[0..1]}); an aggregate

@@ -182,7 +182,7 @@ class LegendLiteGapTest {
         // when the transform's type is the property's (ClassMappingThirdPassBuilder.java:96-115, asked of legend-engine
         // 4.145.0), and refuses one of another type, "Can't find class mapping 'demo_Firm'". Until 2026-11-15 lite
         // refused both, "targets unmapped class" (this case asserted that refusal; the normalizer's second batch, item 2,
-        // register row S395). A query fetching the passed-through child is still a plan-time gap of lite's.
+        // register row S1395). A query fetching the passed-through child is still a plan-time gap of lite's.
         accepts("a complex property passthrough", """
                 Class demo::Firm { name: String[1]; }
                 Class demo::Src { k: String[1]; firm: demo::Firm[0..1]; }

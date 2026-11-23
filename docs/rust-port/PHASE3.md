@@ -932,9 +932,9 @@ done, in the order of the design's §3.
           collide. That pair of counters (`.frame`, `.origin`) measures identity-hash collisions, not planning: a Rust
           port cannot be held to it, and the owner may drop or mask it as `executionTraceID` is masked; landing item 6
           is that, or a re-freeze of the two counts.
-     4. *Register rows, for the owner* (ruling 29's third policy): S376 (item 12: `ViewSignatures`' `Any`s and its
-        one-argument aggregates), S377 (item 14: an unknown `temporal.*` stereotype is no strategy at E, refused at F in
-        the engine's words), S378 (the inference's other differences from `getSafeType` found while confirming 9 to 11,
+     4. *Register rows, for the owner* (ruling 29's third policy): S1376 (item 12: `ViewSignatures`' `Any`s and its
+        one-argument aggregates), S1377 (item 14: an unknown `temporal.*` stereotype is no strategy at E, refused at F in
+        the engine's words), S1378 (the inference's other differences from `getSafeType` found while confirming 9 to 11,
         and concat's, held back).
      5. *Guards*: the full suite found `//parser-equivalence:parser_parity` failing on the new Java test snippets
         (`bc493b435`). Item 7's case wrote a function type as a qualified property's return, grammar the engine's
@@ -998,18 +998,18 @@ done, in the order of the design's §3.
         dialect); the builtin and platform tables re-dumped from Java, byte for byte as frozen.
      5. *Item 3 measured* (`bed5107ce`): 30 of the names differential's asks (5 runtime-store pairs in 3 texts) bind
         several connections to one store under one key, none under several keys; so the merge stays, with register row
-        S379 (the engine refuses both: `HelperRuntimeBuilder.java:197-205`), and `RuntimeDefinition`'s javadoc says
+        S1379 (the engine refuses both: `HelperRuntimeBuilder.java:197-205`), and `RuntimeDefinition`'s javadoc says
         what each does.
-     6. *S376 and S378 fixed to the engine* (`4307039aa`, `a1c8d3dbb`; rustfmt `ea9c4759d`). S376: a view reading a
+     6. *S1376 and S1378 fixed to the engine* (`4307039aa`, `a1c8d3dbb`; rustfmt `ea9c4759d`). S1376: a view reading a
         column or table its database has not is refused in the engine's words, plain or nested (`Can't find column
         'c'`, `Can't find table 'T' in schema 'S' and database 'D'`), every such text already refused for another
         reason; aggregates typed at any arity; stores 36 lines. What remains in the row: a column no rule types is
-        `Any[0..1]` (the engine has no type). S378: the safe type the engine's exactly, count BIGINT, the string
+        `Any[0..1]` (the engine has no type). S1378: the safe type the engine's exactly, count BIGINT, the string
         transforms a sized VARCHAR, `sub`'s rule, no rule for `group_concat`; stores 266 lines (799 view columns, every
         one a count INTEGER -> BIGINT). What remains in the row: the operators', `sum`'s and `average`'s own rule shapes,
-        `case`'s assertion, a float literal, `upper`/`lower` -- found while fixing, the owner's. S377 accepted as it is.
+        `case`'s assertion, a float literal, `upper`/`lower` -- found while fixing, the owner's. S1377 accepted as it is.
      7. *Guards* (`c67d9552e`): the full suite at `a1c8d3dbb` found three guards red, each on code these landings
-        added; no guard was widened. `ErrorShapeGuardrailTest.defaultLiteralFallbacksOnlyShrink`: S378's size, scale and
+        added; no guard was widened. `ErrorShapeGuardrailTest.defaultLiteralFallbacksOnlyShrink`: S1378's size, scale and
         integer-digit helpers ended in `default -> 0`, now the engine's rules written out (a CHAR's or VARCHAR's size, an
         OTHER's 0, any other kind refused; `getDecimalScale`'s and `getDecimalIntegerPrecision`'s 0 for a kind no NUMERIC
         or DECIMAL), lite-names' `size` refusing the same kind. `CodeShapeGuardrailTest.classNamesAreNeverLogic`: `sub`'s
@@ -1019,7 +1019,7 @@ done, in the order of the design's §3.
         NameAnswers at that commit answers all five names files byte for byte (one run), the builtin and platform tables
         re-dumped as frozen, and F9 (below) answers the re-frozen oracles exactly. No pin, ratchet or allowlist moved in
         that commit; across the landings one ratchet rose, `own_corpus.matched` 3038 -> 3063 (item 4 +6, concat +1, items
-        1 and 2 +4, item 6 +8, step 4 +5, S376 +1: each commit's new test elements joining the own corpus and matching
+        1 and 2 +4, item 6 +8, step 4 +5, S1376 +1: each commit's new test elements joining the own corpus and matching
         the oracle, by `update_ratchets`, each a `rust/RETIRED_TESTS.md` row).
      8. *The one re-freeze, attributed* (`e2d9e87e8`): two complete probe runs at `a1c8d3dbb` (Z1 and Z2, every lane,
         143 of 145 targets passing each, the two probe-caused failures; Z2's corpus judge passes re-run as Z2c by a probe
@@ -1027,7 +1027,7 @@ done, in the order of the design's §3.
         key. Attributed by measurement, state against state (`rust/oracles/plan/attribution-2026-11-13.tsv`): item 4
         moved 914 corpus test plan ids (the system-metamodel seed's enumerated-expression columns naming their database
         in full; C4 against K1), item 10's concat the same 914 again (the seed's concat type row; C10 against C4), items 1
-        and 2 nothing (F12, every lane: absent 0), item 6 nothing (C6; the six PCT channel-B lanes, P6all), S376 and S378
+        and 2 nothing (F12, every lane: absent 0), item 6 nothing (C6; the six PCT channel-B lanes, P6all), S1376 and S1378
         nothing (C376; Z1 against C376 and against P4all), and step 4 the only move outside the corpus: PCT channel B
         walls a legend-pure source that does not compile, and `essential/lang/cast/cast.pure` (whose `a::P(8)` lite
         refused) now compiles, so its six lanes' models have new sources and new `s:` ids -- 1,719 keys renamed (each
@@ -1056,11 +1056,11 @@ done, in the order of the design's §3.
         targets new since the baseline all pass. `ledger_check.sh c4a39e06d`: 85 rows ok, none missing.
    - *The names follow-ups (2026-11-13 and 14, the owner's standing ruling 34, PHASE3_SHIM_DESIGN.md §10; the engine's sources
      this work's only spec; every measurement and tool in `port-scratch/namesfollow/`).* What the names landings left in
-     register rows S376 and S378, in Java and Rust together, each item measured first (an instrumented build, never
+     register rows S1376 and S1378, in Java and Rust together, each item measured first (an instrumented build, never
      committed, or a check over the names differential's asks), the names oracle re-frozen in its commit where it moved
      (two byte-identical Java runs, the texts archived), lite-names held to every frozen answer; then the one attributed
      re-freeze of the probe's oracles.
-     1. *S378's remainder* (`04dc555aa`, corrected by `c59296c31`). `plus` over one argument widens it (TINYINT and
+     1. *S1378's remainder* (`04dc555aa`, corrected by `c59296c31`). `plus` over one argument widens it (TINYINT and
         SMALLINT an INTEGER, INTEGER and BIGINT a BIGINT, a DECIMAL or NUMERIC its own kind capped at precision 31, FLOAT
         and DOUBLE a DOUBLE; relationalExtension.pure:1409-1437); `plus` and `minus` over several their first argument's
         type when a safe type over all of them is possible (:1409-1437, :1209-1217); `times` the safe type of its first
@@ -1075,27 +1075,27 @@ done, in the order of the design's §3.
         runs at plan generation (relationalMappingExecution.pure:205-208, from :96, :101), never when the database
         compiles (HelperRelationalBuilder.java:469-517), and lite infers when the model compiles and when it seeds the
         metamodel, where a failing inference would refuse or break what the engine compiles -- the form lite cannot
-        spell, S378. Reach (the corrected rule against the landings' state): over the 8,794 seeded Database texts, 1
+        spell, S1378. Reach (the corrected rule against the landings' state): over the 8,794 seeded Database texts, 1
         text's op type row (an `average` over an INTEGER now DOUBLE), no column kind, signature or compile outcome; over
         the names differential's 74,292 asks, 15 asks (a `sum` over a SMALLINT now INTEGER); `plus`, `minus`, `times`,
         `divide` reached and unchanged; `upper`, `lower`, a float literal unreached. Names oracle: stores.tsv 220 lines at
         `04dc555aa` (the misread's), 205 back at `c59296c31`, 15 (5 texts) from the landings' answers; MANIFEST entries 1
         and 3.
-     2. *S376's join terminal* (`edc11a648`). The engine compiles a join navigation's terminal as any other operation
+     2. *S1376's join terminal* (`edc11a648`). The engine compiles a join navigation's terminal as any other operation
         once the navigation's joins resolve (HelperRelationalBuilder.java:1181-1186: `getJoin` first, :1255, :167-192,
         then every `TableAliasColumn` through `getRelation` and `getColumn`, :1170-1171; a `{target}` column a
         self-join's, unchecked, :1162-1168), in the database of its last join (RelationalParseTreeWalker.java
-        :1024-1044): it refuses a missing terminal, in S376's words. `ViewSignatures.requireColumns` now walks the
+        :1024-1044): it refuses a missing terminal, in S1376's words. `ViewSignatures.requireColumns` now walks the
         terminal in the navigation's database once every hop's join resolves (the store lookups gain `findJoin`; a
         missing join is left to the lift, refused first). Reach (ViewCheck3): 2,174 terminals over the 74,292 asks, 12
         references found nowhere (2 texts), every one where a join is missing too: nothing moves; one Java run at the
         commit answered all five names files as frozen. `own_corpus.matched` 3063 -> 3065 (the case's two databases).
-     3. *Register rows* (`3b988d325`, `afefe2e8e`): S378 FIXED where lite now matches the engine, the row describing
+     3. *Register rows* (`3b988d325`, `afefe2e8e`): S1378 FIXED where lite now matches the engine, the row describing
         only what still differs -- (1) the form lite cannot spell (an argument no rule types fails the engine's
         inference, the rules' own `inferRelationalType($rop)` being `failOnMatchFailure` true, :120-123; `case`'s
         assertion), (2) found while fixing, the owner's (116 of the map's names lite has no rule for, `joinStrings`'s
-        size, a Boolean or date literal, four rules only lite has, a name matched in lower case); S376 FIXED for the
-        terminal, what remains no rule (`Any[0..1]`), and two wordings found (a missing join, a missing schema); S379's
+        size, a Boolean or date literal, four rules only lite has, a name matched in lower case); S1376 FIXED for the
+        terminal, what remains no rule (`Any[0..1]`), and two wordings found (a missing join, a missing schema); S1379's
         status kept by ruling 32's second branch, its kind an outcome (the coordinator's word, 2026-11-14).
      4. *The one re-freeze, attributed* (`6e502d466`; `rust/oracles/plan/attribution-2026-11-14.tsv`). The probe v2 over
         the corpus lanes at each commit (NF0b at f391b32d0, NF1 at 04dc555aa, NF2 at edc11a648, NF3 at c59296c31; a run
@@ -1123,13 +1123,13 @@ done, in the order of the design's §3.
         failed or timed out; of `rust/BASELINE.tsv`'s passing targets every one passes but the three gone with their code
         and ledgered (`//core:core_tests_ide`, `//core:core_tests_lexer`, `//docs:update_dialect_capability_test`); the 35
         targets new since the baseline all pass. `ledger_check.sh c4a39e06d`: 85 rows ok, none missing. Found, not
-        fixed (the owner's, to be scheduled under ruling 34; in rows S376 and S378): an argument no rule types and a `case`
+        fixed (the owner's, to be scheduled under ruling 34; in rows S1376 and S1378): an argument no rule types and a `case`
         with no safe type (the form lite cannot spell); 116 of the engine map's names lite has no rule for, `joinStrings`'s
         size, a Boolean or date literal, the four rules only lite has, a name matched in lower case; a missing join and a
         missing schema refused in lite's own words; a `{target}` terminal in a view refused by lite's lift.
    - *The names batch (2026-11-14, the owner's rulings 34 and 35, PHASE3_SHIM_DESIGN.md §10; the engine's sources this
      work's only spec, every rule's answers ASKED of the engine; every measurement and tool in `port-scratch/namesbatch/`).*
-     What the follow-ups recorded in rows S376 and S378 and did not fix, in Java and Rust together, before the normalizer
+     What the follow-ups recorded in rows S1376 and S1378 and did not fix, in Java and Rust together, before the normalizer
      slice (E) freezes its oracle, so E freezes on the engine's answers. Each item measured first by an instrumented
      build riding its new code (every node and call of the inference compared with the commit before's; the view
      signature's switch and refusal instrumented where an item reaches them), the names oracle run at each item's code
@@ -1139,7 +1139,7 @@ done, in the order of the design's §3.
      whose every view column is a case (123 cases; the engine's own 21 type-inference tests pass there first) -- and
      the same cases through the legend-lsp daemon (interpreted, a newer checkout whose rule texts are the pinned tree's):
      both answer all 123 alike. The cases are KnowledgeLayerTest's and tests.rs' `ENGINE_CASES`, one text and one table
-     on both sides; a case the engine fails is no type here (S378).
+     on both sides; a case the engine fails is no type here (S1378).
      1. *The 30 rules the seeds use* (`b275440ae`; ruling 35): `abs`, `add`, `bitAnd`, `bitShiftLeft`, `bitXor`, `cbrt`,
         `coalesce`, `convertVarchar128`, `datePart`, `dayOfMonth`, `dayOfYear`, `firstDayOfMonth`,
         `firstDayOfQuarter`, `firstDayOfWeek`, `firstDayOfYear`, `firstHourOfDay`, `firstMinuteOfHour`,
@@ -1149,7 +1149,7 @@ done, in the order of the design's §3.
         is reached. Reach: 38 seeded texts' 913 op type rows from no type to a type; no column kind, view signature or
         compile outcome; no ask of the names differential. The follow-ups' 39th text reaches only a `coalesce` over an
         array, which the engine fails (`Not supported yet: ...LiteralList`): no type either way. The other 86 names are
-        row S378's, ported when a text first uses one. `own_corpus.matched` 3065 -> 3066.
+        row S1378's, ported when a text first uses one. `own_corpus.matched` 3065 -> 3066.
      2. *The four rules only lite had* (`4edba3458`): `like`, `position`, `charindex`, `locate` have no rule. Reach: 3
         seeded texts' 24 op type rows INTEGER -> no type.
      3. *The name matched exactly* (`96985abbb`), in the inference and in `ViewSignatures`' aggregate switch
@@ -1172,7 +1172,7 @@ done, in the order of the design's §3.
      7. *`case` with no safe type, an argument no rule types* (`a59b05abb`, no code change; ruling 35): no type when the
         model compiles; the engine's refusal of a query reading such a column, made when it plans it, is carried to the
         resolver and lowering ("Carried to the slices not yet begun", at this file's end).
-     8. *Register rows* (`8e9e0718c`): S378 and S376 FIXED where lite now matches, what still differs exact.
+     8. *Register rows* (`8e9e0718c`): S1378 and S1376 FIXED where lite now matches, what still differs exact.
      9. *The one re-freeze, attributed* (`b62d7d6e8`; `rust/oracles/plan/attribution-2026-11-14-names-batch.tsv`). The
         probe v2 over the corpus lanes at each commit (NB0 at badd55f2e, NB1 b275440ae, NB2 4edba3458, NB3 96985abbb, NB4
         cc7169c8c, NB6 bbcb4da95; each its own tagged copy of the probe, every one passing its 12 tests) and two complete
@@ -1185,14 +1185,14 @@ done, in the order of the design's §3.
         (914 ids; 783 new, 403 host and 380 database judge), the host store's four files rebuilt (twice, byte for byte,
         checked), both new archives kept outside git with their SHA-256; `identity/hits.tsv` and `mir-ids.tsv`
         re-derived byte for byte as frozen; `rust/oracles/mir` untouched. Each run's folder deleted.
-     10. *Found, the owner's, E's to settle first* (row S376): since item 1 a view column using `datePart`,
+     10. *Found, the owner's, E's to settle first* (row S1376): since item 1 a view column using `datePart`,
         `firstDayOfMonth`, `firstDayOfWeek`, `firstDayOfYear`, or `coalesce`/`if` over mixed kinds, is refused when its
         lifted function is compiled (a query over the view, or `compileErrors`), where the engine compiles it: the
         signature now carries the engine's type (DATE a StrictDate; FLOAT, DECIMAL), the lifted body Pure's (Date,
         Number); `case`, `max`, `plus`, `minus` over mixed kinds were refused so before the batch (74 one-view models,
         the engine compiling every one). No view column in the texts we hold uses one. Widen the signature or relax the
         lift's check: the owner's choice, ruled 2026-11-14 (ruling 36: the check accepts one family's two types, for a
-        lifted view's function only; carried to the typer's slice, at this file's end). Also E's, from S376: a missing
+        lifted view's function only; carried to the typer's slice, at this file's end). Also E's, from S1376: a missing
         join in lite's words, and a `{target}` terminal the lift refuses.
      11. *Gates* (at `b62d7d6e8`, the re-freeze; the docs beside it are no test's input): `cargo test --workspace` (651 passed, 0 failed, 44 ignored), `cargo clippy --workspace --all-targets -- -D warnings` and
         `cargo fmt --check` clean. Bazel `test //... --keep_going --local_test_jobs=2` (1,580 s): 584 targets, 582 passed, 2
@@ -1227,7 +1227,7 @@ done, in the order of the design's §3.
      `ViewSignatures` (6 texts, 18 asks a mode) and `KnowledgeLayer.superClass`'s ISE (4 texts, 11 asks a mode) -- the
      29 raw refusals the freeze holds; and `resolveSynthesized` throws D's `ResolutionException`, unattributed, out of
      a module build (a Pure set's `~src` an ambiguous name).
-   - *Ruling 29's first policy* (`56fc09f1e`, register S380): `MappingPrePass`' M2M index is a `LinkedHashMap`, so the
+   - *Ruling 29's first policy* (`56fc09f1e`, register S1380): `MappingPrePass`' M2M index is a `LinkedHashMap`, so the
      "Circular M2M ~src chain" text starts from the first-declared class (declaration order over a sort: the mapping's
      own order, no UTF-16 sort for Rust to copy); no frozen oracle held the text.
    - *Ruling 30's measurement and deletions* (`ad86fa895`). The tool over an uncommitted instrumented build, every ask
@@ -1278,11 +1278,11 @@ done, in the order of the design's §3.
      equal / mismatch / unported buckets and a report against the Java forms. **74,364 of 74,364 asks identical to
      Java's** at the first full run after the merge, no list of differences (48 s, release, 4 threads); a corrupted
      frozen hash is caught. The cases alone run under plain `cargo test`.
-   - *Register rows* S381-S392 (census ASK 12's E rows, ported exactly, the engine's answers read from the pinned
-     sources, none run; each for the owner). Read against the code's comments, S382's (Join property mappings are
+   - *Register rows* S1381-S1392 (census ASK 12's E rows, ported exactly, the engine's answers read from the pinned
+     sources, none run; each for the owner). Read against the code's comments, S1382's (Join property mappings are
      navigated over the grouped relation, and the engine's SQL carries a per-row column for `.all()` and an isolated
-     grouped set), S386's (the engine's H2 `splitPart` drops empty tokens too) and S387's (the old H2 path) claims did
-     not hold as written, and S391 is wider than the census says.
+     grouped set), S1386's (the engine's H2 `splitPart` drops empty tokens too) and S1387's (the old H2 path) claims did
+     not hold as written, and S1391 is wider than the census says.
    - *Guards*: `ParkedWorkLedgerTest`'s PARK-1 and PARK-26 anchors restated against the Rust sites
      (`rust/lite-guards` `the_parked_work_anchors_hold_in_the_normalizer`: PARK-1's wall words in
      `xstore_pure_ends.rs` alone, the one function; PARK-26's list count in `store_substitution_rewrite.rs`);
@@ -1363,16 +1363,16 @@ done, in the order of the design's §3.
      with ID 'x' in mapping 'M'" and an unknown value "Can't find enum value 'C' in enumeration 'E'" (run; E 72 / 24);
      `d25682e95` (d, h; LITE-ONLY, moving nothing) declaredAssertion reads a join terminal's kind through a view and a
      Database declared twice lifts its views once; `202b4c624` (i) an include cycle is named by its members alone (run:
-     the engine's "Cycle: w::A -> w::B -> w::A"; its walk is hash order, so lite's is the declared order, S393; E 6 / 2,
+     the engine's "Cycle: w::A -> w::B -> w::A"; its walk is hash order, so lite's is the declared order, S1393; E 6 / 2,
      the order of two A -> C -> B triangles); `b55232609` (j; LITE-ONLY, landed under ruling 37 (a)) an AggregationAware
      set's aggregate view sets keep their own declared keys (E 35 / 15; the one tagged ask unmoved is a view lift that
      fails first). Item 3 (`202b4c624`, PARK-26, run): the engine refuses one mapping included under two spellings as
      "Duplicated mapping include 'w::A' in mapping 'w::B'", by the resolved name, which lite already answered for every
      shape tried; the duplicate check now compares resolved names in Java and Rust, PARK-26 closed
-     (ParkedWorkLedgerTest, PARKED_WORK_LEDGER, lite-guards' anchors, dated); E unmoved. Item 5 (`59475c162`, S376,
+     (ParkedWorkLedgerTest, PARKED_WORK_LEDGER, lite-guards' anchors, dated); E unmoved. Item 5 (`59475c162`, S1376,
      run): a view's own missing join is the engine's "Can't find join 'J' in database 'D'" (E 6 / 2); a `{target}`
      terminal in a view is not ported -- the engine compiles the view and plans no query over it (a NullPointerException
-     at plan), so lite has nothing to match without walling a view a strict build keeps; written in S376, reach 0. Item
+     at plan), so lite has nothing to match without walling a view a strict build keeps; written in S1376, reach 0. Item
      6 (measured and proposed, nothing changed): every G-refused spelling in 0 texts (like, charindex, locate, capitals'
      COUNT/SUM/ABS; mod over floats, md5 over an integer, sub over varchars: the 11 mod, 9 hash and 11 sub texts are
      integers and strings); the engine's SQL per call on H2 and DuckDB asked (like/charindex/locate refused at plan on
@@ -1398,7 +1398,7 @@ done, in the order of the design's §3.
      component equals reads (a source position too, which no two sets of one model differ by alone); a Rust unit test
      pins GBS's (`a_double_literal_matches_by_javas_double_equals`), none US's, and no text reaches either;
      `Thrown::Unported` and the `unported!` macro removed (the differential's UNPORTED bucket stays, empty); ad86fa895's
-     comment slip fixed ("association lookups", Java and Rust); both differentials equal. Item 11 (`527419708`, S394,
+     comment slip fixed ("association lookups", Java and Rust); both differentials equal. Item 11 (`527419708`, S1394,
      LITE-ONLY): Java compares an XStore association's two lines modulo AND/OR commutation by record equality
      (`MappingNormalizer.sameModuloCommutation`) where it ordered the operands by `toString`, positions included -- the
      accident shown on hand-built conditions against the base's jars (`port-scratch/normbatch/i11check`); reach 28 / 10,
@@ -1415,10 +1415,10 @@ done, in the order of the design's §3.
      468 / 157: (b) 84 / 29, every tolerant ask tagged (the aggregate view's one ask among them, whose orphan goes with
      its class); (d) 384 / 128, each now answered strict -- the 243 tagged strict asks unmoved are refused first by
      another ModelException (read from the run's forms). E.3c's IllegalStateException still escapes (a pipeline-order
-     assertion: a bug is never walled). Item 12 (`b1d8fe8e0`): S376 and S378 marked FIXED with their commits; S393 (the
-     include cycle's order), S394 (the XStore lines' comparison) and S395 (the M2M unmapped class, read:
+     assertion: a bug is never walled). Item 12 (`b1d8fe8e0`): S1376 and S1378 marked FIXED with their commits; S1393 (the
+     include cycle's order), S1394 (the XStore lines' comparison) and S1395 (the M2M unmapped class, read:
      `ClassMappingThirdPassBuilder.java` :96-115) written. Ruling 37 recorded (`503a98560`, docs only): §10's ruling,
-     rows S381-S392 and S395 ruled, the second batch carried.
+     rows S1381-S1392 and S1395 ruled, the second batch carried.
    - *The batch's re-freezes.* The normalizer oracle: 1,059 moves over the batch, 1,053 distinct asks over 358 texts (2b
      218, 2e 216, 2fg 72, 2i 6, 5a 6, 7 29, 8 9, 2j 35, 4 468), each in its item's commit, each ask one the reach run
      tagged with the item's site, none untagged (`rust/oracles/normalizer/attribution-2026-11-15-normalizer-batch.tsv`,
@@ -1459,10 +1459,10 @@ done, in the order of the design's §3.
      unimported sibling association's simple name where the engine refuses both ("Can't find mapping 'A'", "Can't find
      association 'P_F'": D's, unchanged; `AssocSimpleNameProbeTest` runs through it); a mapping's own missing join keeps
      lite's words (the engine's getJoin would say "Can't find join", as a view's now does); a view's `{target}` terminal
-     not ported (S376); md5() / convertDate() with no argument, md5(a, b), isNull with two arguments and an array lambda
+     not ported (S1376); md5() / convertDate() with no argument, md5(a, b), isNull with two arguments and an array lambda
      function's lambda deferred (the engine compiles each and refuses at plan or plans it); a view declaring a column
      twice refused when the model compiles (the engine compiles it and fails at plan; landed under ruling 37 (a)); the
-     include cycle's words lite's and its order the declared one (S393); an enumeration mapping id written quoted keeps
+     include cycle's words lite's and its order the declared one (S1393); an enumeration mapping id written quoted keeps
      its quotes in the engine (''1''), lite's parser strips them (the reach run's note, phase 2's grammar unchanged);
      item 11's Java compares modulo commutation, the verdict any equality-consistent order gives, rather than ordering
      by an equality key Java does not have; item 4's include cycle walls its first member only (the refusal's element),
@@ -1483,7 +1483,7 @@ done, in the order of the design's §3.
      first by instrumented builds of the base (`port-scratch/normbatch2/reach`, `runs/reach.tsv` and `reach2.tsv`, every
      normalizer-oracle ask strict and tolerant), each re-freezing what it moved in its own commit from two
      byte-identical Java runs, every moved ask attributed (`rust/oracles/normalizer/attribution-2026-11-15-normalizer-batch2.tsv`,
-     the MANIFEST's block). The engine's S382 SQL fails on DuckDB, and on H2 by the data: the run that held S382.
+     the MANIFEST's block). The engine's S1382 SQL fails on DuckDB, and on H2 by the data: the run that held S1382.
      Item 0 (`0f4f0d0b0`): two complete probe runs at the base (NB2Z1, NB2Z2), each 73,413 of 73,413 frozen keys equal;
      the 66 keys both answer that the identity oracle did not hold frozen and attributed
      (`rust/oracles/plan/attribution-2026-11-15-normalizer-batch2-keys66.tsv`: 26 the slice's step 1 texts, 37 the
@@ -1503,23 +1503,23 @@ done, in the order of the design's §3.
      left as the engine shares them, noted: US:467-512 (a pair-entry merge no answer reaches), MN:340/:404 (a ~func
      binding, seen only in a mixed union the engine refuses), M2mRouteGuards' empty id (the engine's rule; `['']` would
      need the grammar), JCE:567/:585 (no divergence at the site); item 23's quoted `"default"` schema, the parser's or
-     the names tier's, written into S376 for the owner. Item 2 (`685b28f0c`, S395, run): an M2M class-typed property whose class has no
-     set passes a conforming transform through, else "Can't find class mapping"; with item 3's S389 (`pAllVersions`
+     the names tier's, written into S1376 for the owner. Item 2 (`685b28f0c`, S1395, run): an M2M class-typed property whose class has no
+     set passes a conforming transform through, else "Can't find class mapping"; with item 3's S1389 (`pAllVersions`
      only for a temporal p, else "Can't find property 'pAllVersions' in [T, Any]", run); E 138 / 46. Item 3:
-     `f1989ca67` (S384, each direction by its own join, run, E 9 / 3; S387, the week start exact and refused in the
-     engine's words, run on a Sunday and a Saturday; S386's comment, run); `de0d0be35` (S390, the engine's main-table
-     refusal and one table through two databases, run, E 21 / 7; S382's comments; its two-databases clause superseded
+     `f1989ca67` (S1384, each direction by its own join, run, E 9 / 3; S1387, the week start exact and refused in the
+     engine's words, run on a Sunday and a Saturday; S1386's comment, run); `de0d0be35` (S1390, the engine's main-table
+     refusal and one table through two databases, run, E 21 / 7; S1382's comments; its two-databases clause superseded
      by `77591e8f2` under the owner's ruling 39: lite refuses one table named through two databases, as main does, a ruled
-     divergence, reach 0) and `38b21215c` (S390's tolerant half:
+     divergence, reach 0) and `38b21215c` (S1390's tolerant half:
      an association whose end's set has no inferable table withheld, never anchored on the join's table; 0 asks moved,
-     reach 0 in the oracle, its test the case; it completes `de0d0be35`); S382 HELD (the emission waits on the lowering: carried to I); S388 run, NOT fixed (the
-     result reader's, J: carried); S391 measured, NOT done (no text held reaches a wrong row; carried to H with E's
+     reach 0 in the oracle, its test the case; it completes `de0d0be35`); S1382 HELD (the emission waits on the lowering: carried to I); S1388 run, NOT fixed (the
+     result reader's, J: carried); S1391 measured, NOT done (no text held reaches a wrong row; carried to H with E's
      share). Item 4: `6a8d9ae58` (a), a mapping's missing join "Can't find join 'J' in database 'D'" at every E site,
      run (E 540 / 184; completes `59475c162`'s view case); `6ff7c5398` (b), US:797's Rust set equality Java's equals
      exactly (a position and the target-set map's order no part of it; 234 comparisons over the differential, none
      where the old and the new differ; Rust only); `749d789da` (c), E.4's untyped-parameter wall's Java test, and the
      first batch's item 4 (c) truncation deleted as unreachable (supersedes that part of `47d13b73f`; a confirming run
-     equal); (d) a quoted enumeration mapping id measured and written as S397 (33 asks over 11 texts, the words differ
+     equal); (d) a quoted enumeration mapping id measured and written as S1397 (33 asks over 11 texts, the words differ
      on 18 / 6), nothing ported; `e8ac002d0` and its follow-up `2505f9d1d` (e), the lead's addition: the first batch's `47d13b73f` (d) -- an association's
      NotImplementedException out of a strict build's errors -- changed what a strict build answers, so it was
      ENGINE-OBSERVABLE, not LITE-ONLY as it was tagged; its strict reach censused by the site that threw (627 asks over
@@ -1530,8 +1530,8 @@ done, in the order of the design's §3.
      names, "Cannot pair": 9 / 3 each), a shared parameter name's body under each direction's binding (6 / 2), an
      XStore line's property (9 / 3), the parameter count -- lite now refuses in its words at its point
      (`MappingValidation.requireEngineModelJoin`, `requireEngineXStore`, `enginePairing`; exact shapes only), E 42 / 14,
-     superseding (d) at those sites; a temporal self-association's names (9 / 3) held for the owner (S399). Item 5: ruling 38 recorded (`6a3cb3a7d`, docs only); the own-package tier measured and
-     written as S398 for the owner (no resolution changed).
+     superseding (d) at those sites; a temporal self-association's names (9 / 3) held for the owner (S1399). Item 5: ruling 38 recorded (`6a3cb3a7d`, docs only); the own-package tier measured and
+     written as S1398 for the owner (no resolution changed).
    - *The second batch's re-freezes.* The normalizer oracle: 801 moves over the batch, 801 distinct asks over 271 texts, each move in its item's
      commit, each ask one the reach runs tagged with the item's site, none untagged (1a 42, 1c 9, 2 138, 3a 9, 3b 21,
      4a 540, 4e 42); items 1b, 1d, 3c and 4e's follow-up moved nothing (a pair each), 4b nothing (the differential,
@@ -1545,19 +1545,19 @@ done, in the order of the design's §3.
      JCE:415-419 (a variant run, NB2V1, of `f5a9ce042` with that hunk reverted answers it as frozen); then two complete
      runs at the last code commit, `77591e8f2` (with `08bdce13a`, the generated claims file, data only) (NB2Z3, NB2Z4): each its own tagged probe copy, every hunk checked to apply first; 142 of 145 targets passing each (//core:guardrails, probe-caused; //core:census, probe-caused and red at the commit for the batch's own reason too, which the suite fix `fc8966a9a` mends; and //core:update_generated_4_test, the generated claims file `08bdce13a` brings up to date); of the 73,479 frozen keys 73,473 equal in both, three moved (counts) and three answered by neither -- the 1a row (the corpus judge lanes' module, model.LiftedViews.functions 142/45 -> 138/45), 4e's two shared-name ModelJoin texts (now refused strict: their compileModel counts moved, their bodies compiles, which item 0 added, gone) and item 2's changed OneIndexTest module text (its key replaced) -- re-frozen and dropped with their attribution (`a78a2f390`: `rust/oracles/identity/attribution-2026-11-15-normalizer-batch2-refreeze.tsv`, the identity MANIFEST's item 6 block; hits.tsv 73,479 -> 73,476); no MirJson, execution plan or test plan id moved (mir-ids.tsv, plan-ids.tsv, rust/oracles/mir as frozen). Keys both runs answer that the oracle does not hold, outside the freeze's exclusions: 76, every one of a test text this batch added or changed, none added (38 named by text -- NormalizerBatch2Test's constants and formatted cases -- 36 more in the core_tests_normalizer lanes, NormalizerBatch2Test's composed texts and module builds; OneIndexTest's changed module; LegendLiteGapTest's new passthrough case). Two earlier pairs were stopped before they finished, at `e8ac002d0` and `2505f9d1d`, when a hole and then ruling 39 changed the code; the verify worktree reverted each time. Every run's output folder deleted (the measuring runs' tags kept, `port-scratch/normbatch2/tags`).
    - *Gates* at `fc8966a9a`, the last commit before this record: `cargo test --workspace` 879 passed, 0 failed; clippy `-D warnings` and `fmt --check` clean; the full Bazel suite 584 of 586 passing (2 skipped), every target BASELINE.tsv passes passing but the three ledgered gone targets; `ledger_check.sh c4a39e06d` no MISSING; the early gates green after each item; no test source names a replaced refusal text but in a dated comment. Not seen by the early gates, and found by the full suite at `a78a2f390`: //core:update_generated_4_test red at `e8ac002d0`, `2505f9d1d` and `77591e8f2` (the generated claims file, regenerated by `08bdce13a`); //parser-equivalence:parser_parity red from `f5a9ce042` (a template's second block a snippet of its own, refused at LEGEND_LITE) and from `3970872b3` (a clean-sheet text in an undeclared host), and //core:census red from `3970872b3` (a clean-sheet includer's two legacy reaches; red under the probe by design, so the item 6 runs hid it), both made green by `fc8966a9a`, test sources alone, the texts they build unchanged
-   - *The owner's choices, taken conservatively*: S382 held (the engine's SQL fails on DuckDB and, by the data, on H2;
-     lite's relation groupBy cannot carry it), S388 not fixed (the reader's), S391 not done (its rows already the
-     engine's for every text held) -- each the lead's; S386's DuckDB past-the-end '' and H2's failing part below 1;
-     S387's class-level poison and H2's locale-dependent numbering; S389's lineage order under multiple inheritance (not
-     run); S395's untyped transforms (9 / 3), subclass set ids and the passed-through child the resolver refuses; S397
-     (a quoted enumeration mapping id), S398 (the own-package tier), S399 (item 4 (e)'s held pairing) and S376's quoted
+   - *The owner's choices, taken conservatively*: S1382 held (the engine's SQL fails on DuckDB and, by the data, on H2;
+     lite's relation groupBy cannot carry it), S1388 not fixed (the reader's), S1391 not done (its rows already the
+     engine's for every text held) -- each the lead's; S1386's DuckDB past-the-end '' and H2's failing part below 1;
+     S1387's class-level poison and H2's locale-dependent numbering; S1389's lineage order under multiple inheritance (not
+     run); S1395's untyped transforms (9 / 3), subclass set ids and the passed-through child the resolver refuses; S1397
+     (a quoted enumeration mapping id), S1398 (the own-package tier), S1399 (item 4 (e)'s held pairing) and S1376's quoted
      `"default"` schema, each written for the owner to rule (all four ruled divergences, lite's kept, by the owner's ruling 40,
-     2026-11-15; S399 carried to the milestoning port); ModelIntegrity's case check skipping a foreign-prefixed view column (engine "Can't find
+     2026-11-15; S1399 carried to the milestoning port); ModelIntegrity's case check skipping a foreign-prefixed view column (engine "Can't find
      column 'id'", JCE:567's neighbour); two ModelJoins of one association (the engine compiles, the last used; lite
      refuses); a join-mediated filter reading the main table (the engine refuses at plan, lite plans); a three-table
      join lite compiles that the engine refuses; the clean-sheet arm's wall after lifting, which leaves its lifted
      functions (24 tolerant asks over 6 texts, the measuring build), as the legacy arm did before the first batch's 4 (c).
-     Item 4 (e)'s holds (S399): a temporal self-association's parameter names (9 / 3), and the shapes its checks do not
+     Item 4 (e)'s holds (S1399): a temporal self-association's parameter names (9 / 3), and the shapes its checks do not
      decide, where lite answers unchecked as before -- a temporal end, an end whose sets are not plain or a body of
      several statements, a body beyond equal / and / or / not over property chains, an XStore line naming set ids or a
      class not mapped by one set (strict reach in the follow-up's message) -- and a typed parameter not spelled as its
@@ -2076,34 +2076,34 @@ when that slice lands.
   the pinned engine first (run where it is an outcome), under rulings 34 and 37 (a) -- a fix that moves a frozen answer
   lands with its attributed re-freeze, any behaviour the engine shares left and noted: the ~25 further behaviours the
   normalizer slice listed (its entry above, "Java behaviours that look wrong beyond census ASK 13"); the M2M
-  unmapped-class divergence (MN:1235-1241, register row S395, written by the normalizer batch); and the register rows
-  ruled to take the engine's form -- S382 (a ~groupBy set's Join property mappings navigated inside the grouped select,
-  multi-hop included: the emission in E, its lowering's share carried to slice I, the wrong comment fixed), S384 (each
-  direction by its own join, measured first), S387 (dayOfWeekNumber's week start matched exactly, the engine run on a
-  Sunday and a Saturday), S388's NULL run (the engine asked of a NULL read for a [1] property; an answer that differs an
-  engine-sourced fix), S389 (pAllVersions only for a temporal p), S390 (the engine's words in strict, the association
-  walled in tolerant), S391 (a real INNER join, measured first); S386's wrong comment fixed with them. Rows S381, S383,
-  S385, S386 and S392 are ruled divergences, kept.~~ Done by the normalizer's second batch, 2026-11-15 (the normalizer slice's entry above, "the
-  normalizer's second batch"), but for S382's emission (carried to I), S388's reader (J) and S391's INNER join (H),
+  unmapped-class divergence (MN:1235-1241, register row S1395, written by the normalizer batch); and the register rows
+  ruled to take the engine's form -- S1382 (a ~groupBy set's Join property mappings navigated inside the grouped select,
+  multi-hop included: the emission in E, its lowering's share carried to slice I, the wrong comment fixed), S1384 (each
+  direction by its own join, measured first), S1387 (dayOfWeekNumber's week start matched exactly, the engine run on a
+  Sunday and a Saturday), S1388's NULL run (the engine asked of a NULL read for a [1] property; an answer that differs an
+  engine-sourced fix), S1389 (pAllVersions only for a temporal p), S1390 (the engine's words in strict, the association
+  walled in tolerant), S1391 (a real INNER join, measured first); S1386's wrong comment fixed with them. Rows S1381, S1383,
+  S1385, S1386 and S1392 are ruled divergences, kept.~~ Done by the normalizer's second batch, 2026-11-15 (the normalizer slice's entry above, "the
+  normalizer's second batch"), but for S1382's emission (carried to I), S1388's reader (J) and S1391's INNER join (H),
   below.
 
-- **Lowering (I), with E: S382** (ruling 37 (c); held by the normalizer's second batch). A ~groupBy set's Join property
+- **Lowering (I), with E: S1382** (ruling 37 (c); held by the normalizer's second batch). A ~groupBy set's Join property
   mapping navigated inside the grouped select, multi-hop included, as the engine does -- E's emission and the
   lowering's share together, since lite's relation `groupBy` carries key and aggregate columns only (shown: a `select`
   of the target's column after a join and a groupBy is "unknown column"). Asked of the engine first, executed
   (`port-scratch/normbatch2/engine/cases/g5a/d*`): its own SQL fails on DuckDB ("Binder Error: column \"NAME\" must
   appear in the GROUP BY clause ...") and on H2 by the data; a graphFetch of the property refused at plan. Reach: 12
   asks over 4 texts reach such a property mapping, none multi-hop.
-- **The resolver (H), with E: S391** (ruling 37 (c); not done by the normalizer's second batch). An (INNER) ~filter a
+- **The resolver (H), with E: S1391** (ruling 37 (c); not done by the normalizer's second batch). An (INNER) ~filter a
   real INNER JOIN in a subselect, whatever its condition: an INNER marker on the filter chain's join slot in E (Java and
   Rust) and H materializing it. Measured: (INNER) filters 56 asks over 19 texts strict, 83 / 28 tolerant; none whose
   condition reads no column of the chain's terminal (where LEFT plus WHERE would keep a row INNER drops); 3 / 1 refused
   as null-tolerant where the engine plans.
-- **The result reader (J): S388** (ruling 37 (c); run, not fixed, by the normalizer's second batch). A [1] property read
+- **The result reader (J): S1388** (ruling 37 (c); run, not fixed, by the normalizer's second batch). A [1] property read
   NULL into a class result or a graphFetch is the engine's error, "Error reading in property 'p'. Property of
   multiplicity [1] can not be null" (", PKs: 2" after it for `P.all()`; run on H2, `g5a/c_null*`); a projection
   returns the null, as lite does; lite returns the null in the other two.
-- **The milestoning port, with E: S399** (the owner's ruling 40, 2026-11-15: a ruled divergence for now). A ModelJoin
+- **The milestoning port, with E: S1399** (the owner's ruling 40, 2026-11-15: a ruled divergence for now). A ModelJoin
   over a temporal self-association refused when the mapping compiles if its lambda's parameter names do not match the
   milestoned association's original property names, in the engine's words ("Self-association ModelJoin requires lambda
   parameter names to match the association property names ('reports' and 'reports'), got 'manager' and 'reports'";
@@ -2119,7 +2119,7 @@ when that slice lands.
   slice's step 0, `5930cf4db` (the element slice's entry above): the register is MappingClosures' 2 alone, nothing moved.
 - **The resolver (H) and lowering (I).** *A query reading a relational column whose type inference the engine fails is
   refused when it is planned, in the engine's words* (the owner's ruling 35, 2026-11-14, PHASE3_SHIM_DESIGN.md §10;
-  register row S378). legend-engine runs `inferRelationalType` where a query asks it -- at plan generation,
+  register row S1378). legend-engine runs `inferRelationalType` where a query asks it -- at plan generation,
   `getRelationalTypeFromRelationalPropertyMapping` (relationalMappingExecution.pure:205-208, a TDS column's source type,
   :96, :101), as `inferRelationalType(false)`: an operation no rule types answers nothing there, and the column falls
   back to its property's own type (`inferSourceDataType`, :96-102), but three failures refuse the query whatever the
@@ -2133,7 +2133,7 @@ when that slice lands.
   are ported, a query that reads such a column is refused there, in those words, and the frozen answers that move with
   it are re-frozen and attributed then.
 - ~~**The typer (G), first, in Java before its oracle freezes.** *A lifted view's columns are checked within a family*
-  (the owner's ruling 36, 2026-11-14, PHASE3_SHIM_DESIGN.md §10; register row S376). `SpecCompiler`'s return
+  (the owner's ruling 36, 2026-11-14, PHASE3_SHIM_DESIGN.md §10; register row S1376). `SpecCompiler`'s return
   conformance (the `declares return type ... but body returns ...` refusal) also accepts, for a lifted view's function
   only (the lift's synthesized function, never a user's), a column whose declared type and body type are of one family:
   numbers (Integer, Float, Decimal, Number) or dates (Date, StrictDate, DateTime); a query over the view reads the
@@ -2152,7 +2152,7 @@ when that slice lands.
   columns relabelled with the declared type in TypedViewRelation.of; lands in the typer slice's stage 1. Landed:
   `cc2f4dd41` (the typer slice's stage 1a item 1, register row S1006; its entry above).
 - **The resolver (H).** *`ConstructedInstances.ARG_FREE` made consistent with the names batch* (found by the names
-  batch, 2026-11-14; register row S378; the names batch's items 2-4, ruling 34). The set of relational functions whose
+  batch, 2026-11-14; register row S1378; the names batch's items 2-4, ruling 34). The set of relational functions whose
   type the resolver takes not to depend on their arguments (`resolver/ConstructedInstances.java`, `ARG_FREE`, read at
   the constructed instance's `DynaFunction` arm) still matches a name lower-cased, where the inference now matches it
   exactly (item 3), and still lists `joinstrings`, whose type now reads its first argument's size (item 4), and `like`,
@@ -2161,15 +2161,15 @@ when that slice lands.
 - **The normalizer's follow-up (E, in Java and Rust together, after the port; ruling 30).** ~~Census ASK 13's ten
   behaviours that look wrong, fixed; PARK-26 settled by the engine's answer, asked first; tolerant mode's four wall
   shapes (census ASK 10 (a)-(d)) fixed; the view lift's missing join in lite's words where the engine says `Can't find
-  join ...` (S376).~~ Done by the normalizer batch, 2026-11-15 (the normalizer slice's
+  join ...` (S1376).~~ Done by the normalizer batch, 2026-11-15 (the normalizer slice's
   entry above, "the normalizer batch"), each re-freezing `rust/oracles/normalizer` with its moved asks attributed. Left:
-  a `{target}` terminal the lift refuses where the engine compiles it (S376) -- written down, not ported: the engine
+  a `{target}` terminal the lift refuses where the engine compiles it (S1376) -- written down, not ported: the engine
   plans no query over such a view, the owner's; the relational spellings the lift emits that G refuses (`like`,
   `charindex`, `locate`, capitals' `COUNT`/`SUM`/`ABS`, `mod` over floats, `md5` over an integer, `sub` over varchars;
   0 texts the oracles hold), measured and proposed per call for the typer's slice (G, with ruling 36;
   `port-scratch/normbatch/item6.md`; ruled by ruling 42 as ASK 17, and HELD by the typer slice's stage 1a for the
   owner: the lowering knows no dialect, and the capitals lifted as ruled plan a wrong value -- its entry above, item 2);
-  ~~the register rows S381-S392 as the owner rules them~~ ruled (ruling 37), their
+  ~~the register rows S1381-S1392 as the owner rules them~~ ruled (ruling 37), their
   fixes the normalizer's second batch's (above).
 - **testplan: the resolution universe's order into a test plan** (the element slice's step 1 (c), 2026-11-15; ruling
   29's first policy, ruling 28). `JudgmentFacts:117` iterates `PureModelContext.resolutionUniverse()`, a `HashSet`, when

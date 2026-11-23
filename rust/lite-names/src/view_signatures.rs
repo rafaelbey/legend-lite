@@ -9,7 +9,7 @@
 //!   is the index's, include closure); a plain column of an inner VIEW carries that view's signature column
 //!   (view-on-view); a column the operation reads that its database does not have (plain or nested, a join
 //!   navigation's terminal once its joins resolve) is refused in the engine's words, as the engine refuses it when the
-//!   database compiles (S376, 2026-11-13, rulings 32 and 34: it was `Any[0..1]`);
+//!   database compiles (S1376, 2026-11-13, rulings 32 and 34: it was `Any[0..1]`);
 //! - an aggregate column, at any arity, carries its reducer's Pure result over the argument's store type (`count`
 //!   `Integer[1]`; `sum` and `average` `[1]`; `max` / `min` `[0..1]`; Integer, Float and the dates keep their type, every
 //!   other number is Number);
@@ -132,7 +132,7 @@ fn column<'a, A: Alloc>(
     let expr = &cm.expression;
     // every column the operation reads exists, or the view is refused in the engine's words, as the engine refuses it
     // when the database compiles (HelperRelationalBuilder.java:160-165, :284-293); until 2026-11-13 a plain column found
-    // nowhere was `Any[0..1]` and a nested one read as no type (S376, ruling 32)
+    // nowhere was `Any[0..1]` and a nested one read as no type (S1376, ruling 32)
     require_columns(store, db_fqn, expr)?;
     if let Op::RelationalOperationColumnRef(cr) = expr {
         let src_db = cr.database_name.clone().unwrap_or_else(|| db_fqn.clone());
@@ -167,9 +167,9 @@ fn column<'a, A: Alloc>(
     }
     // an aggregate at any arity, typed as the engine's inferRelationalType types it (count BIGINT and average DOUBLE
     // whatever their arguments; sum by its first; max and min over several the safe type when one exists, else the
-    // first's); until 2026-11-13 at exactly one argument only (S376, ruling 32)
+    // first's); until 2026-11-13 at exactly one argument only (S1376, ruling 32)
     // the name matched exactly, as the engine's map get matches it: COUNT or Sum is no aggregate, no rule; until
-    // 2026-11-14 lower-cased first (S378, the names batch, item 3, ruling 34)
+    // 2026-11-14 lower-cased first (S1378, the names batch, item 3, ruling 34)
     if let Op::RelationalOperationFunctionCall(fc) = expr {
         let function = String::from_utf16(&fc.name.0).unwrap_or_default();
         // a sum its rule does not type (over a VARCHAR, a BIT, a DATE) is Any as every untyped column is, never its
@@ -261,7 +261,7 @@ fn require_columns(store: &dyn StoreLookups, db_fqn: &JStr, op: &Op) -> Result<(
             }
             // the engine's getRelation validates the schema before it looks for the table (validateSchemaExists,
             // HelperRelationalBuilder.java:348-354, called at :286): a schema neither the database nor an included one
-            // declares is refused in its own words; until 2026-11-14 refused as a missing table (S376, the names batch,
+            // declares is refused in its own words; until 2026-11-14 refused as a missing table (S1376, the names batch,
             // item 6, ruling 34)
             let schema = schema_of(&cr.table);
             Err(if schema_missing(store, &src_db, &schema) {
@@ -288,7 +288,7 @@ fn require_columns(store: &dyn StoreLookups, db_fqn: &JStr, op: &Op) -> Result<(
         // HelperRelationalBuilder.java:1181-1186, :1255, :167-192, :1170-1171; a {target} column a self-join's,
         // unchecked), in the database of the navigation's last join, which the model writes relative to the navigation's
         // own: refused in the same words once every join resolves, a missing join refused first by the lift. Until
-        // 2026-11-13 the terminal was not checked (S376's join terminal, the names follow-ups, ruling 34; Java's
+        // 2026-11-13 the terminal was not checked (S1376's join terminal, the names follow-ups, ruling 34; Java's
         // comment says more)
         Op::RelationalOperationJoinNavigation(j) => {
             let nav_db = j.database_name.clone().unwrap_or_else(|| db_fqn.clone());

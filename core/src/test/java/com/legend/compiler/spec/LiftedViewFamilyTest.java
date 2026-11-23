@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The owner's ruling 36 (2026-11-14; LITE-ONLY; register row S376): SpecCompiler's return conformance also accepts a
+ * The owner's ruling 36 (2026-11-14; LITE-ONLY; register row S1376): SpecCompiler's return conformance also accepts a
  * lifted view's column whose declared and body types are of one family, numbers (Integer, Float, Decimal, Number) or
  * dates (Date, StrictDate, DateTime), for the lift's function only. NUM and DAT are the names batch's shapes c59 and
  * c08, which the pinned engine compiles. No view text yields a column of two families (a translation's bug), so those

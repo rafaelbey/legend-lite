@@ -10,7 +10,7 @@
 //!
 //! Ported line for line. Java's `int` arithmetic wraps (a decimal's digits, a concatenation's summed sizes), so the
 //! port's does; a string literal's size is its UTF-16 length; a function name is matched exactly, as the engine's map
-//! `get` matches it (until 2026-11-14 lowered as `toLowerCase(Locale.ROOT)` lowers it: S378, the names batch, item 3). A view column read through its expression is EXPANDING while its expression is typed: a chain of view
+//! `get` matches it (until 2026-11-14 lowered as `toLowerCase(Locale.ROOT)` lowers it: S1378, the names batch, item 3). A view column read through its expression is EXPANDING while its expression is typed: a chain of view
 //! columns that reaches one of them again (a view-on-view cycle) is refused, a `ModelException` (MODEL) worded as
 //! `ViewSignatures`' cycle refusal (2026-11-13, the names fixes, item 8, ruling 29: before, Java recursed until
 //! `StackOverflowError` and the Rust process aborted). The set holds the view column records by identity, and a column
@@ -101,7 +101,7 @@ fn infer_in<'a>(
         }
         Op::RelationalOperationFunctionCall(f) => {
             // the name matched exactly, as the engine's map get matches it (relationalExtension.pure:114): each arm
-            // spells the map's key, a name spelled otherwise has no rule; until 2026-11-14 lower-cased first (S378, the
+            // spells the map's key, a name spelled otherwise has no rule; until 2026-11-14 lower-cased first (S1378, the
             // names batch, item 3, ruling 34). A name that is not UTF-16 text matches no key
             let name = String::from_utf16(&f.name.0).unwrap_or_default();
             let first = |expanding: &mut Expanding| match f.args.first() {
@@ -127,7 +127,7 @@ fn infer_in<'a>(
                         None
                     } else {
                         // over numerics alone the database's promotion (2026-11-17, PR #102's 130f44eb9, its row S500);
-                        // else the safe type, the engine's fold (S378, 2026-11-13, ruling 32), else the first's
+                        // else the safe type, the engine's fold (S1378, 2026-11-13, ruling 32), else the first's
                         let typed: Vec<T> = types.iter().flatten().cloned().collect();
                         promotion(&typed).or_else(|| safe_type_of(types)).or(first)
                     }
@@ -136,7 +136,7 @@ fn infer_in<'a>(
                 // sum by its first argument's raw kind, the engine's five rules (relationalExtension.pure:1717-1741):
                 // TINYINT, SMALLINT and INTEGER an INTEGER, BIGINT a BIGINT, a DECIMAL or a NUMERIC its own kind with its
                 // precision capped at 31, FLOAT and DOUBLE a DOUBLE; any other kind (REAL among them) matches no rule, no
-                // type. Until 2026-11-13 its first argument's type, a FLOAT or REAL one DOUBLE (S378, ruling 34; the
+                // type. Until 2026-11-13 its first argument's type, a FLOAT or REAL one DOUBLE (S1378, ruling 34; the
                 // follow-ups' first version read four rules, its fifth missed, and typed a FLOAT or DOUBLE nothing)
                 "sum" => match first(expanding)? {
                     Some(
@@ -154,13 +154,13 @@ fn infer_in<'a>(
                 },
                 // average and divide are DOUBLE whatever their arguments, which the engine's one rule each does not read
                 // (relationalExtension.pure:291-300, :693-702); until 2026-11-13 average kept its first argument's type,
-                // a FLOAT or REAL one DOUBLE, and divide was the safe type over its arguments (S378, ruling 34)
+                // a FLOAT or REAL one DOUBLE, and divide was the safe type over its arguments (S1378, ruling 34)
                 "average" | "divide" => Some(double()),
-                // count is BIGINT at any arity (relationalExtension.pure:543-551); until 2026-11-13 INTEGER (S378,
+                // count is BIGINT at any arity (relationalExtension.pure:543-551); until 2026-11-13 INTEGER (S1378,
                 // ruling 32)
                 "count" => Some(big_int()),
                 // boolean dynafunctions spell BIT (engine H2). like has no rule in the engine's map, so no type; until
-                // 2026-11-14 BIT, a rule only lite had (S378, the names batch, item 2, ruling 34)
+                // 2026-11-14 BIT, a rule only lite had (S1378, the names batch, item 2, ruling 34)
                 "and" | "or" | "not" | "equal" | "notEqual" | "in" | "isNull" | "isNotNull" | "greaterThan"
                 | "lessThan" | "greaterThanEqual" | "lessThanEqual" | "isEmpty" | "isNotEmpty" | "startsWith"
                 | "endsWith" | "contains" => Some(bit()),
@@ -171,31 +171,31 @@ fn infer_in<'a>(
                 // substring, left, right, trim, ltrim and rtrim are a VARCHAR sized by their first argument's CHAR
                 // or VARCHAR (relationalExtension.pure:1051-1059, :1121-1129, :1509-1517, :1547-1555, :1647-1655,
                 // :1853-1861), another first argument no type; until 2026-11-13 they kept their first argument's
-                // type (S378, ruling 32)
+                // type (S1378, ruling 32)
                 "substring" | "left" | "right" | "trim" | "ltrim" | "rtrim" => match first(expanding)? {
                     Some(T::RelationalDataTypeVarchar(v)) => Some(varchar(v.size)),
                     Some(T::RelationalDataTypeChar_(c)) => Some(varchar(i64::from(c.size))),
                     _ => None,
                 },
                 // toUpper and toLower keep their first argument's type (:1793-1801, :1843-1851); upper and lower have no
-                // rule in the engine's map, so no type (until 2026-11-13 they kept their first argument's type: S378,
+                // rule in the engine's map, so no type (until 2026-11-13 they kept their first argument's type: S1378,
                 // ruling 34)
                 "toUpper" | "toLower" => first(expanding)?,
                 // length and indexOf are INTEGER whatever their arguments (relationalExtension.pure:1061-1069,
                 // :961-969); position, charindex and locate have no rule in the engine's map, so no type; until 2026-11-14
-                // INTEGER, rules only lite had (S378, the names batch, item 2, ruling 34)
+                // INTEGER, rules only lite had (S1378, the names batch, item 2, ruling 34)
                 // position INTEGER, as the database returns it (2026-11-17, PR #102's 4993f536a, its row S500)
                 "length" | "indexOf" | "position" => Some(integer()),
                 // sub is its first argument's type when its first two have one raw kind, else no rule matches
                 // (relationalExtension.pure:1637-1645): no type, never a default. Until 2026-11-13 the safe type over
-                // all its arguments (S378, ruling 32; its INTEGER default went with the names fixes, item 10)
+                // all its arguments (S1378, ruling 32; its INTEGER default went with the names fixes, item 10)
                 // sub over numerics the database's promotion, over others the engine's rule as their safe type
                 // (`operator`; 2026-11-17, PR #102's rules, its row S500)
                 "sub" => operator(Arith::Sub, &f.args, db, ctx, expanding)?,
                 // joinStrings is a VARCHAR of the larger of 4000 and its first argument's CHAR or VARCHAR size; another
                 // first argument, or none, no type (relationalExtension.pure:1031-1039: the map's rule types a parsed
                 // joinStrings, a DynaFunction; Java's comment says why not the JoinStrings operation's arm, :173). Until
-                // 2026-11-14 VARCHAR(4000) whatever its arguments (S378, the names batch, item 4, ruling 34)
+                // 2026-11-14 VARCHAR(4000) whatever its arguments (S1378, the names batch, item 4, ruling 34)
                 "joinStrings" => match first(expanding)? {
                     Some(at) if is_char_or_varchar(&at) => Some(varchar(size(&at).max(4000))),
                     _ => None,
@@ -205,7 +205,7 @@ fn infer_in<'a>(
                 // (relationalExtension.pure:463-471); an operand with no type drops out. Until 2026-11-13 such an
                 // operand added 0 (the names fixes, item 10, ruling 28)
                 // group_concat has no rule in the engine's map (no type: until 2026-11-13 it was typed as a concat,
-                // S378, ruling 32)
+                // S1378, ruling 32)
                 // since 2026-11-17 (PR #102's e2112a291 and 130f44eb9, its row S500): an operand with no type leaves no
                 // type; a non-string operand is sized by its kind's widest text (`text_width`), one of no fixed width
                 // leaves no type; an OTHER adds 0. Java's comment says more
@@ -234,7 +234,7 @@ fn infer_in<'a>(
                 // last). Where none is possible the engine ASSERTS, whatever failOnMatchFailure is: its inference fails
                 // where the engine runs it, at plan generation (relationalMappingExecution.pure:205-208), never when the
                 // database compiles. Lite runs it when the model compiles and when it seeds the metamodel, where a
-                // failure would refuse or break what the engine compiles: no type, register row S378's form lite cannot
+                // failure would refuse or break what the engine compiles: no type, register row S1378's form lite cannot
                 // spell (2026-11-13, ruling 34; Java's comment says more)
                 "case" => {
                     let mut types: Vec<Option<T>> = Vec::new();
@@ -255,7 +255,7 @@ fn infer_in<'a>(
                         promotion(&typed).or_else(|| safe_type_of(types))
                     }
                 }
-                // the numeric operators, each by the engine's own rules (S378, 2026-11-13, ruling 34; until then the
+                // the numeric operators, each by the engine's own rules (S1378, 2026-11-13, ruling 34; until then the
                 // safe type over every argument, a rule only lite had). plus over ONE argument widens it
                 // (relationalExtension.pure:1408-1436: TINYINT and SMALLINT an INTEGER, INTEGER and BIGINT a BIGINT, a
                 // DECIMAL or NUMERIC its own kind capped at precision 31, FLOAT and DOUBLE a DOUBLE, another kind no
@@ -279,9 +279,9 @@ fn infer_in<'a>(
                 "minus" => operator(Arith::Minus, &f.args, db, ctx, expanding)?,
                 "times" => operator(Arith::Times, &f.args, db, ctx, expanding)?,
                 // ---- the 30 rules the seeded Database texts use (2026-11-14, the names batch, item 1: register row
-                // S378, ruling 35; until then no rule, no type), each legend-engine 4.145.0's map entry at the lines
+                // S1378, ruling 35; until then no rule, no type), each legend-engine 4.145.0's map entry at the lines
                 // cited, every arm's answer asked of the engine (Java's comment says how). Where the engine's inference
-                // fails, no type (S378).
+                // fails, no type (S1378).
                 //
                 // One type whatever the arguments, which the rule never reads: bitAnd :321-329, bitShiftLeft :351-359,
                 // bitXor :371-379, dayOfMonth :633-641, dayOfYear :663-671, mod :1219-1227 (and :1479-1487, the same),
@@ -334,7 +334,7 @@ fn infer_in<'a>(
                 }
                 // coalesce is the safe type over every argument when one is possible, else no rule (:453-461): an
                 // argument with no type fails the engine's inference (failOnMatchFailure true), no type -- not dropped,
-                // as case's untyped branch is (S378, the owner's) -- and no argument fails its fold's head, no type
+                // as case's untyped branch is (S1378, the owner's) -- and no argument fails its fold's head, no type
                 "coalesce" => {
                     let mut types: Vec<Option<T>> = Vec::with_capacity(f.args.len());
                     for arg in f.args.iter() {
@@ -375,7 +375,7 @@ fn infer_in<'a>(
                 // replace is a VARCHAR of twice its first argument's CHAR or VARCHAR size (:1489-1497); another first
                 // argument, or none, no type. A size is an i64, as the engine's Integer, which does not wrap (2026-11-14,
                 // the normalizer batch, item 1, ruling 34: until then Java's int doubling, a size past 2^30 wrapped, as
-                // concat's and add's sums did; S378)
+                // concat's and add's sums did; S1378)
                 "replace" => match first(expanding)? {
                     Some(at) if is_char_or_varchar(&at) => Some(varchar(size(&at).wrapping_mul(2))),
                     _ => None,
@@ -402,7 +402,7 @@ fn infer_in<'a>(
             JValue::String(s) => Some(varchar(s.0.len() as i64)),
             JValue::Integer(_) => Some(integer()),
             JValue::Long(_) => Some(integer()),
-            // a float literal is FLOAT (relationalExtension.pure:148); until 2026-11-13 DOUBLE (S378, ruling 34)
+            // a float literal is FLOAT (relationalExtension.pure:148); until 2026-11-13 DOUBLE (S1378, ruling 34)
             JValue::Double(_) => Some(float()),
             JValue::Boolean(_) | JValue::BigInteger(_) | JValue::BigDecimal(_) => None,
         },
@@ -604,7 +604,7 @@ fn capped(t: &T) -> T {
     }
 }
 
-// ---- the engine's safe type (S378, 2026-11-13, ruling 32): relationalExtension.pure:1926-2033, exactly
+// ---- the engine's safe type (S1378, 2026-11-13, ruling 32): relationalExtension.pure:1926-2033, exactly
 
 /// A kind's place in the engine's `safeTypeMap` (relationalExtension.pure:2014-2033); `None` for a kind it does not list
 /// (REAL, BINARY, VARBINARY, TIME, TIMESTAMP_NS, DISTINCT, SEMISTRUCTURED, ARRAY, OBJECT), which has no partner, itself

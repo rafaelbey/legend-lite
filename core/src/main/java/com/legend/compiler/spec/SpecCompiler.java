@@ -253,7 +253,7 @@ public final class SpecCompiler {
                 try {
                     typer.requireConforms(stmt.info(), declaredReturn);
                 } catch (TypeInferenceException e) {
-                    // The owner's ruling 36 (LITE-ONLY; register row S376): a lifted VIEW's function -- the lift's,
+                    // The owner's ruling 36 (LITE-ONLY; register row S1376): a lifted VIEW's function -- the lift's,
                     // never a user's -- also conforms when each declared column its body does not take is of that
                     // column's family, numbers or dates; the body is checked again with those columns read at their
                     // declared types (familyRelabelled), and a refusal then names the first column of two
@@ -342,7 +342,7 @@ public final class SpecCompiler {
     }
 
     /** What an inlined lifted VIEW's node carries (the owner's ruling 42, the G census's ASK 18 (ii); LITE-ONLY;
-     *  register row S376): {@code body}, the view's inlined body's type, with only the columns ruling 36 newly accepts
+     *  register row S1376): {@code body}, the view's inlined body's type, with only the columns ruling 36 newly accepts
      *  read at the view's declared type ({@link #familyRelabelled}), so the plan's column type and the query's result
      *  type agree; {@code body} itself for every other function, and for a view whose body conforms as it is. No cast
      *  is added: the engine casts nothing either (the G census's run, r3: {@code "root".I + "root".F}). */

@@ -99,7 +99,7 @@ pub fn inject_multi_hop_association_pms(
         // anchor a predicate) is a ROUTED group -- ALL its entries, single-hop included, inject as target-stamped
         // Join PMs on their source set. Only a plain pair between two anchorable classes takes the predicate path.
         let mut routed_union_groups: HashSet<JStr> = HashSet::new();
-        // lines that walk different joins each navigate by their own (S384)
+        // lines that walk different joins each navigate by their own (S1384)
         let disagree = lines_disagree(rel, model)?;
         for apm in rel.property_mappings.iter() {
             let PropertyMapping::PropertyMappingJoin(join) = &apm.body else {
@@ -381,7 +381,7 @@ pub fn association_owner_class<'d>(ad: &'d AssociationDefinition, prop_name: &JS
 }
 
 /// `AssociationSynthesis.linesDisagree`: whether the association mapping's plain single-hop lines (no set ids) walk
-/// joins that are not one relation (S384).
+/// joins that are not one relation (S1384).
 pub fn lines_disagree(rel: &AssociationMappingRelational, model: &ModelIndex) -> Result<bool, Thrown> {
     let mut first: Option<Op> = None;
     for apm in rel.property_mappings.iter() {
@@ -575,7 +575,7 @@ pub fn synthesize_association_mapping(
     // multi-hop association: realized as per-end navigation injected into the class realizing functions (Option A);
     // a (A,B)->Boolean predicate cannot bind the intermediate row. Lines that walk different joins take the same
     // per-end navigation, each by its own join, as the engine navigates them (since 2026-11-15, the normalizer's
-    // second batch, item 3, S384: the first line's join was the predicate both directions read)
+    // second batch, item 3, S1384: the first line's join was the predicate both directions read)
     if first_join.joins.len() >= 2 || lines_disagree(rel, model)? {
         return Ok(None);
     }
@@ -764,7 +764,7 @@ pub fn end_anchors(
         }));
     }
     // an end whose set has no inferable table anchors nothing: the association withheld, never anchored on the table the
-    // join derives for that end (since 2026-11-15, the normalizer's second batch, item 3, S390)
+    // join derives for that end (since 2026-11-15, the normalizer's second batch, item 3, S1390)
     if (a.is_none() && tableless(md, class_a, id_a)?) || (b.is_none() && tableless(md, class_b, id_b)?) {
         return Ok(None);
     }
@@ -774,7 +774,7 @@ pub fn end_anchors(
     // an end class mapped OUTSIDE the closure: the table the single-hop join names for that end
     let hop = &join.joins[0];
     let db = hop.database_name.clone().unwrap_or_else(|| join.database.clone());
-    // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376)
+    // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376)
     let jd = model
         .find_join(Some(&db), &hop.join_name)
         .ok_or_else(|| mapping_validation::join_not_found(&hop.join_name, &db))?;
@@ -834,7 +834,7 @@ pub fn build_assoc_predicate_body(
     if join.joins.len() == 1 {
         let hop = &join.joins[0];
         let hop_db = hop.database_name.clone().unwrap_or_else(|| join.database.clone());
-        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S376)
+        // in the engine's words since 2026-11-15 (the normalizer's second batch, item 4 (a), S1376)
         let jd = model
             .find_join(Some(&hop_db), &hop.join_name)
             .ok_or_else(|| mapping_validation::join_not_found(&hop.join_name, &hop_db))?;
@@ -977,7 +977,7 @@ pub fn end_anchor(
             return Ok(Some(by_id));
         }
         // a named Relational set whose main table cannot be inferred anchors nothing (the association withheld), never
-        // the class's other set's table (since 2026-11-15, the normalizer's second batch, item 3, S390)
+        // the class's other set's table (since 2026-11-15, the normalizer's second batch, item 3, S1390)
         if let Some(ClassMapping::ClassMappingRelational(named)) = md.set(Some(set_id))?
             && named.source_url.is_none()
         {
@@ -1017,7 +1017,7 @@ pub fn anchor_of_set(md: &ResolvedMapping<'_>, set_id: &JStr) -> Result<Option<A
 
 /// `AssociationSynthesis.mainTableOfSet` (:787): a set's main table, declared or inferred quietly.
 /// `AssociationSynthesis.tableless`: whether the class's end set in the closure -- the set `set_id` names, else the
-/// class's root -- is a Relational set reading no inferable table (not JSON-sourced): S390's withheld end.
+/// class's root -- is a Relational set reading no inferable table (not JSON-sourced): S1390's withheld end.
 fn tableless(md: &ResolvedMapping<'_>, class_fqn: &JStr, set_id: Option<&JStr>) -> Result<bool, Thrown> {
     if let Some(set_id) = set_id
         && let Some(ClassMapping::ClassMappingRelational(named)) = md.set(Some(set_id))?

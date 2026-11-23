@@ -15,7 +15,7 @@
 //! Java's `equals` reads ([`p::ValueSpecification::equality_key`], lite-front's), whose ties are Java's equality: any
 //! total order consistent with equality gives one agree/disagree verdict, two lines' conditions equal modulo the
 //! commutation of AND/OR -- the comparison Java makes directly since 2026-11-15 (`MappingNormalizer
-//! .sameModuloCommutation`; the normalizer batch, item 11, S394), where it ordered by `toString()`, source positions
+//! .sameModuloCommutation`; the normalizer batch, item 11, S1394), where it ordered by `toString()`, source positions
 //! included (census §4's hedge).
 
 use std::sync::Arc;

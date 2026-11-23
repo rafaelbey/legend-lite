@@ -147,7 +147,7 @@ pub fn synth_m2m(
 }
 
 /// `MappingNormalizer.m2mValueClass`: the class an M2M transform returns where it can be read without a typer --
-/// `$src` the ~src class, a property path from it each property's declared class, `^C(...)` C; else none (S395).
+/// `$src` the ~src class, a property path from it each property's declared class, `^C(...)` C; else none (S1395).
 pub fn m2m_value_class(
     v: &p::ValueSpecification,
     src_class: Option<&JStr>,
@@ -214,7 +214,7 @@ pub fn m2m_property_value(
     if !ledger.is_mapped(inner_fqn) {
         // a class-typed property whose class has no set: the engine's pass-through when the line names the class's
         // default id and the transform's type conforms, else "Can't find class mapping '<id>'"; a transform this reads
-        // no type of keeps lite's refusal (since 2026-11-15, the normalizer's second batch, item 2, S395)
+        // no type of keeps lite's refusal (since 2026-11-15, the normalizer's second batch, item 2, S1395)
         let target = match &pb.target_set_id {
             Some(id) if !id.is_empty() => id.clone(),
             _ => default_set_id(inner_fqn),
@@ -430,7 +430,7 @@ Mapping my::M
             Ok(src_name())
         );
         // an unmapped class named by a line's set id that is not its default: the engine's refusal (since 2026-11-15,
-        // the normalizer's second batch, item 2, S395; it was lite's "M2M class-typed property 'boss' on
+        // the normalizer's second batch, item 2, S1395; it was lite's "M2M class-typed property 'boss' on
         // 'model::Person' targets unmapped class 'model::Boss'; map 'model::Boss' or use Embedded. Mapping=my::M")
         assert_eq!(
             cast("boss").unwrap_err().message(),

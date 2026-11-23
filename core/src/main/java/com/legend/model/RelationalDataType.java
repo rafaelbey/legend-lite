@@ -91,7 +91,7 @@ public sealed interface RelationalDataType permits
     // ---- Sized core types ----
     /** A VARCHAR's size is a {@code long} (2026-11-14, the normalizer batch, item 1, ruling 34): an inferred size is
      *  legend-engine's Pure Integer, unbounded -- a VARCHAR(2000000000) replaced is a VARCHAR(4000000000), asked of the
-     *  pinned engine (relationalExtension.pure:1489-1497) -- where an {@code int} wrapped it to -294967296 (S378). A
+     *  pinned engine (relationalExtension.pure:1489-1497) -- where an {@code int} wrapped it to -294967296 (S1378). A
      *  declared size is the parser's int. */
     record Varchar(long size)  implements RelationalDataType { }
     record Char_(int size)     implements RelationalDataType { }

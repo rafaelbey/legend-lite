@@ -371,7 +371,7 @@ final class JoinChainEmission {
                     : (chainDb != null ? chainDb : mainDb);
             // a join missing from its database, a view's own (no mapping: the view's lift) or a mapping's, is refused
             // in the engine's words (MappingValidation.joinNotFound; until 2026-11-15 a mapping's kept lite's, "Join
-            // 'Nope' not found in db 'w::Db'; PM='A', mapping=w::M": the normalizer's second batch, item 4 (a), S376)
+            // 'Nope' not found in db 'w::Db'; PM='A', mapping=w::M": the normalizer's second batch, item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
                     .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), hopDb));
             // a SOLE non-source view candidate in the condition is the
@@ -552,7 +552,7 @@ final class JoinChainEmission {
             JoinChainElement hop = inArm ? chain.get(0) : chain.get(chain.size() - 1);
             String db = hop.databaseName() != null ? hop.databaseName() : j.database();
             // in the engine's words since 2026-11-15 (MappingValidation.joinNotFound; the normalizer's second batch,
-            // item 4 (a), S376)
+            // item 4 (a), S1376)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName())
                     .orElseThrow(() -> MappingValidation.joinNotFound(hop.joinName(), db));
             ValueSpecification rows;
