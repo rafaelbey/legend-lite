@@ -825,17 +825,20 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
             o.insert("temporary", Node::Bool(*temporary));
             o
         }
-        // the merged MirJson writes no `temporary`
+        // main's DropTable.temporary (b820ed841): written only when set, as the merged MirJson writes it
         SqlDdl::DropTable {
             schema,
             table,
             quoting: q,
-            ..
+            temporary,
         } => {
             let mut o = tagged("dropTable");
             o.insert("schema", s_or_null(schema));
             o.insert("table", s(table));
             o.insert("quoting", quoting(q));
+            if *temporary {
+                o.insert("temporary", Node::Bool(true));
+            }
             o
         }
         SqlDdl::CreateSchema { schema, quoted } | SqlDdl::DropSchema { schema, quoted } => {

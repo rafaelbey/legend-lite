@@ -816,7 +816,8 @@ mod tests {
              \"dropsStagedTablesWithTheirTransaction\":false,\"needsStaticPivot\":false,\
              \"inMemoryPath\":\":memory:\",\"scriptAbort\":\"ROLLBACK\",\"sessionSetup\":[\"SET TimeZone='UTC'\"],\
              \"keysSnapshot\":\"TRANSACTION\",\"resultColumnLimit\":null,\"verdictSavepoint\":null,\
-             \"fusedStatementBudget\":2147483647}"
+             \"fusedStatementBudget\":2147483647,\"timestampColumnDigits\":6,\"raiseReadBack\":null,\
+             \"databaseSettings\":null,\"writesEachReadOfAWithAgain\":false,\"stagesSharedRelations\":false}"
         );
     }
 

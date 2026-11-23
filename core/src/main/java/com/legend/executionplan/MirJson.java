@@ -802,6 +802,11 @@ public final class MirJson {
                 o.put("schema", t.schema());
                 o.put("table", t.table());
                 o.put("quoting", quoting(t.quoting()));
+                if (t.temporary()) {
+                    // main's DropTable.temporary (b820ed841, merged 2026-11-23): written only when set, a frame's
+                    // `checked` as main writes it; the three-argument form's false otherwise
+                    o.put("temporary", true);
+                }
             }
             case SqlDdl.CreateSchema s -> {
                 o.put("_type", DdlTag.createSchema.name());
@@ -1313,7 +1318,7 @@ public final class MirJson {
                         readQuoting(o.getObj("quoting")), columns, o.getBool("temporary"));
             }
             case dropTable -> new SqlDdl.DropTable(o.getStringOr("schema", null), o.getString("table"),
-                    readQuoting(o.getObj("quoting")));
+                    readQuoting(o.getObj("quoting")), o.getBoolOr("temporary", false));
             case createSchema -> new SqlDdl.CreateSchema(o.getString("schema"), o.getBool("quoted"));
             case dropSchema -> new SqlDdl.DropSchema(o.getString("schema"), o.getBool("quoted"));
         };

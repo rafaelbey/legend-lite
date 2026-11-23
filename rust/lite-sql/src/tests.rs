@@ -1386,7 +1386,7 @@ fn a_snapshot_is_made_and_a_staged_table_dropped() {
         panic!()
     };
     assert_eq!((schema, table.as_str()), (None, "snap"));
-    // main's DropTable.temporary (b820ed841): the merged MirJson carries no temporary, so a read is never one
+    // main's DropTable.temporary (b820ed841): written only when set (the merged MirJson's), absent read as false
     let drop = t(
         "dropTable",
         &[("schema", "null"), ("table", &s("T")), ("quoting", &quoting())],
@@ -1404,7 +1404,23 @@ fn a_snapshot_is_made_and_a_staged_table_dropped() {
         },
         temporary: true,
     };
-    assert_eq!(to_compact(&write_ddl(&temporary)), drop);
+    let written = to_compact(&write_ddl(&temporary));
+    assert_eq!(
+        written,
+        t(
+            "dropTable",
+            &[
+                ("schema", "null"),
+                ("table", &s("T")),
+                ("quoting", &quoting()),
+                ("temporary", "true")
+            ],
+        )
+    );
+    let SqlDdl::DropTable { temporary, .. } = round_trip(&written, read_ddl, write_ddl) else {
+        panic!()
+    };
+    assert!(temporary);
 }
 
 #[test]

@@ -814,12 +814,15 @@ pub fn read_ddl(o: &Obj) -> Result<SqlDdl, Error> {
                 .collect::<Result<_, Error>>()?,
             temporary: o.bool("temporary")?,
         },
-        // the merged MirJson's three-argument DropTable: its `temporary` is not carried
+        // main's DropTable.temporary (b820ed841): Java's `getBoolOr("temporary", false)`, written only when set
         "dropTable" => SqlDdl::DropTable {
             schema: string_or_null(o, "schema")?,
             table: string(o, "table")?,
             quoting: quoting(o.obj("quoting")?)?,
-            temporary: false,
+            temporary: match o.get_or_null("temporary") {
+                None => false,
+                Some(_) => o.bool("temporary")?,
+            },
         },
         "createSchema" => SqlDdl::CreateSchema {
             schema: string(o, "schema")?,
