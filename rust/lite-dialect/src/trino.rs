@@ -1465,23 +1465,6 @@ impl crate::dialect::SqlDialect for Trino {
         vec!["SET TIME ZONE 'UTC'".to_owned()]
     }
 
-    /// Trino has no temporary table: a plan's metamodel tables are its query's own rows.
-    fn temporary_tables(&self) -> bool {
-        false
-    }
-
-    /// Trino has no temporary table, so no table only one session sees: refused by name.
-    fn session_table(&self, table: &SqlDdl, rows: Option<&SqlDml>) -> Result<Vec<String>, Refusal> {
-        let _ = rows;
-        let name = match table {
-            SqlDdl::CreateTable { table, .. } => table.as_str(),
-            _ => unreachable!("the seam hands a session table a createTable"),
-        };
-        Err(Refusal::capability(format!(
-            "a session's own table reached Trino, which has no temporary tables: {name}"
-        )))
-    }
-
     /// No transaction across a session's statements for its connectors.
     fn keys_snapshot(&self) -> Result<KeysSnapshot, Refusal> {
         Ok(KeysSnapshot::None)

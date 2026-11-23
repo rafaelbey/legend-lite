@@ -29,7 +29,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_postgres() {
     assert_eq!(
         ok(PG, "facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
             + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
@@ -101,14 +101,6 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
     assert_eq!(
         ok(PG, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
         r#"{"sql":"INSERT INTO trades (id, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[]}"#
-    );
-    assert_eq!(
-        ok(
-            PG,
-            "sessionTable",
-            &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        format!("[{create},{insert}]")
     );
     let unspelled = CREATE_TABLE.replace(r#""kind":"TINYINT""#, r#""kind":"TIMESTAMP_NS""#);
     let r = refused(PG, "ddl.render", &wrap("ddl", &unspelled));

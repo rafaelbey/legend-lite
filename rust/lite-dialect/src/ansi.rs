@@ -2165,6 +2165,21 @@ pub fn delimited<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
     format!("{q}{}{q}", name.replace(q, &doubled))
 }
 
+/// Whether `name` is ALREADY a delimited identifier in `quote` (Java's `quotedIdentifier`, main's C4 audit): it starts
+/// and ends with the quote, and its interior holds that quote only doubled, so the database's lexer reads one
+/// identifier and nothing after it. The one check every pre-quoted shortcut asks.
+pub fn quoted_identifier(name: &str, quote: char) -> bool {
+    let units: Vec<u16> = name.encode_utf16().collect();
+    let mut q = [0u16; 2];
+    let q: &[u16] = quote.encode_utf16(&mut q);
+    if units.len() < 2 || q.len() != 1 || units[0] != q[0] || units[units.len() - 1] != q[0] {
+        return false;
+    }
+    let qq: String = [quote, quote].iter().collect();
+    let interior = String::from_utf16_lossy(&units[1..units.len() - 1]);
+    !interior.replace(&qq, "").contains(quote)
+}
+
 /// Quote only when necessary, per this dialect's lexicon.
 pub fn ident<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
     if is_plain(name) && !d.lexicon().is_reserved(&name.to_ascii_lowercase()) {
@@ -2222,15 +2237,7 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
             });
             sb.push_str(&ddl_qualified(d, schema.as_deref(), table, *quoting));
             sb.push('(');
-            for (i, col) in columns.iter().enumerate() {
-                if i > 0 {
-                    sb.push_str(&d.ddl_column_separator());
-                }
-                sb.push_str(&d.ddl_identifier(&col.name, col.declared_quoted));
-                sb.push(' ');
-                sb.push_str(&d.ddl_type(&col.r#type)?);
-                sb.push_str(&d.ddl_nullability(col.primary_key || col.not_null));
-            }
+            sb.push_str(&d.ddl_columns(columns)?);
             let pks: Vec<String> = columns
                 .iter()
                 .filter(|c| c.primary_key)
@@ -2242,24 +2249,25 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
                 sb.push_str(&pks.join(","));
                 sb.push(')');
             }
-            sb.push_str(");");
+            sb.push(')');
+            sb.push_str(&d.ddl_table_options(ddl));
+            sb.push(';');
             sb
         }
-        // STAGE-A-REPLAY: AnsiSqlRenderer.java:render(SqlDdl) and dropTemporaryTable (main's b820ed841): a session's
-        // own table's drop, ClickHouse's DROP TEMPORARY TABLE (the merged MirJson never reads one temporary)
-        SqlDdl::DropTable { temporary: true, .. } => {
-            return Err(Refusal::capability(
-                "a temporary table's drop is not yet replayed into the Rust dialects (stage A)",
-            ));
-        }
+        // a session's own table's drop its dialect's words (main's b820ed841: ClickHouse's DROP TEMPORARY TABLE)
         SqlDdl::DropTable {
             schema,
             table,
             quoting,
-            temporary: false,
+            temporary,
         } => {
             format!(
-                "Drop table if exists {};",
+                "{}{};",
+                if *temporary {
+                    d.drop_temporary_table()
+                } else {
+                    "Drop table if exists ".to_owned()
+                },
                 ddl_qualified(d, schema.as_deref(), table, *quoting)
             )
         }
@@ -2332,8 +2340,49 @@ pub fn render_dml<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Ref
 
 /// A snapshot's copy (main's `SqlDml.CreateTableAs`) on DuckDB, whose `createTableAs` the Rust dialects do not write
 /// yet: the dialect replay's.
-pub fn create_table_as_unreplayed() -> Refusal {
-    Refusal::capability("a snapshot's copy (CREATE TABLE ... AS) is not yet replayed into the Rust dialects (stage A)")
+/// `columns` as a table's column list, each its name, type and nullability as this dialect's DDL spells them (Java's
+/// `ddlColumns`).
+pub fn ddl_columns<D: AnsiSqlRenderer>(d: &D, columns: &[lite_sql::DdlColumn]) -> Result<String, Refusal> {
+    let mut sb = String::new();
+    for (i, col) in columns.iter().enumerate() {
+        if i > 0 {
+            sb.push_str(&d.ddl_column_separator());
+        }
+        sb.push_str(&d.ddl_identifier(&col.name, col.declared_quoted));
+        sb.push(' ');
+        sb.push_str(&d.ddl_type(&col.r#type)?);
+        sb.push_str(&d.ddl_nullability(col.primary_key || col.not_null));
+    }
+    Ok(sb)
+}
+
+/// The standard `CREATE TABLE [schema.]table AS <query>` (Java's `createTableAs`, main's 8e28de26d), for a dialect whose
+/// database runs it: each name delimited, the query written as this dialect writes a query statement -- its passes
+/// applied, its result's columns labeled (the statement's own root), each plan parameter bound where it is written.
+pub fn create_table_as<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
+    let SqlDml::CreateTableAs { schema, table, query } = dml else {
+        return Err(not_the_statement("a snapshot's copy"));
+    };
+    let mut w = SqlWriter::new();
+    w.append("CREATE TABLE ");
+    if let Some(schema) = schema {
+        let s = d.delimited(schema);
+        w.append(&s).append(".");
+    }
+    let t = d.delimited(table);
+    w.append(&t).append(" AS ");
+    let q = labeled(d, passed(d, query.clone())?)?;
+    d.query(&mut w, &q, 0)?;
+    Ok(w)
+}
+
+// STAGE-A-REPLAY: AnsiSqlRenderer.java:labeled (main's result labels, 2026-11-12: every column the root answers
+// labeled, a root star spelled as its columns), the next dialect helper's theme: the query as it is until then; its
+// callers (createTableAs here, the root's write) take it from this one place
+/// The query's result columns labeled (Java's `labeled`).
+pub fn labeled<D: AnsiSqlRenderer>(d: &D, q: SqlQuery) -> Result<SqlQuery, Refusal> {
+    let _ = d;
+    Ok(q)
 }
 
 /// The base's CSV load (Java's `AnsiSqlRenderer.csvLoad`, main's A3): refused by name -- the database reads no file of

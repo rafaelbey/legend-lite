@@ -746,6 +746,25 @@ pub trait AnsiSqlRenderer: Sized {
         self.ddl_identifier(name, declared_quoted)
     }
 
+    /// `columns` as a table's column list (Java's `ddlColumns`).
+    fn ddl_columns(&self, columns: &[lite_sql::DdlColumn]) -> Result<String, Refusal> {
+        ansi::ddl_columns(self, columns)
+    }
+
+    /// What a CREATE TABLE writes after its columns, before its `;` (Java's `ddlTableOptions`, `ct` a
+    /// `SqlDdl::CreateTable`): nothing here (a dialect whose database needs a table's engine said, ClickHouse's, writes
+    /// it).
+    fn ddl_table_options(&self, ct: &SqlDdl) -> String {
+        let _ = ct;
+        String::new()
+    }
+
+    /// The words that drop a session's own table, before its name (Java's `dropTemporaryTable`): the plain drop here;
+    /// a dialect whose plain drop falls through to the database's table (ClickHouse's) names it.
+    fn drop_temporary_table(&self) -> String {
+        "Drop table if exists ".to_owned()
+    }
+
     fn ddl_column_separator(&self) -> String {
         ", ".to_owned()
     }

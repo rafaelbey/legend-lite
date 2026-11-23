@@ -1338,8 +1338,6 @@ fn the_interface_as_postgres_answers_it() {
     assert_eq!(d.result_column_limit(), Ok(Some(1664)));
     assert!(d.needs_static_pivot());
     assert!(!d.in_process());
-    assert!(!d.loads_rows_in_bulk());
-    assert!(d.temporary_tables());
     assert_eq!(
         d.verdict_savepoint().map(|s| s.set),
         Some("SAVEPOINT legend_verdicts".to_owned())

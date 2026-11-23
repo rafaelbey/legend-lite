@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_trinos() {
     assert_eq!(
         ok(TR, "facts", "{}"),
-        r#"{"temporaryTables":false,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["SET TIME ZONE 'UTC'"],"#
             + r#""keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false}"#
@@ -94,19 +94,6 @@ fn ddl_and_dml_render_and_a_session_table_is_refused() {
     assert_eq!(
         ok(TR, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
         r#"{"sql":"INSERT INTO \"Trades\" (\"ID\", \"Amt\") VALUES (BIGINT '1', NULL);","binds":[],"regions":[]}"#
-    );
-    // Trino has no temporary table, so no table only one session sees
-    let r = refused(
-        TR,
-        "sessionTable",
-        &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#),
-    );
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "a session's own table reached Trino, which has no temporary tables: Trades"
-        )
     );
     // the store writes are refused by the base, naming Trino
     let delete = r#"{"dml":{"_type":"deleteWhere","schema":null,"table":"T","quoting":{"schema":false,"table":false},"alias":"t","storedTypes":{},"where":null}}"#;

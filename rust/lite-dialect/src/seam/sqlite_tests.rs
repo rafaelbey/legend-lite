@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_sqlites() {
     assert_eq!(
         ok(SQ, "facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":true,"#.to_owned()
+        r#"{"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["PRAGMA case_sensitive_like = ON"],"#
             + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":2000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
@@ -106,14 +106,6 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
     assert_eq!(
         ok(SQ, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
         r#"{"sql":"INSERT INTO Trades (ID, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[]}"#
-    );
-    assert_eq!(
-        ok(
-            SQ,
-            "sessionTable",
-            &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        format!("[{create},{insert}]")
     );
     // the store writes are refused by the base, naming SQLite
     let delete = r#"{"dml":{"_type":"deleteWhere","schema":null,"table":"T","quoting":{"schema":false,"table":false},"alias":"t","storedTypes":{},"where":null}}"#;

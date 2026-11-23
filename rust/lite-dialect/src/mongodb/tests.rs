@@ -575,7 +575,6 @@ fn every_render_starts_its_scopes_over() {
 fn the_facts_and_the_pass_list_are_javas() {
     let d = MongoDb::new();
     assert!(!d.relational());
-    assert!(!d.temporary_tables());
     assert_eq!(d.keys_snapshot().unwrap(), KeysSnapshot::None);
     assert_eq!(d.result_column_limit().unwrap(), None);
     let names: Vec<&str> = d.passes().iter().map(|p| p.name()).collect();

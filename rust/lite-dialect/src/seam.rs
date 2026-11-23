@@ -33,8 +33,7 @@ use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
-    MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
-    write_source,
+    MAX_DEPTH, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type, write_source,
 };
 
 /// The dialects the seam opens, by the name a spec gives (Java's simple class name).
@@ -67,7 +66,6 @@ pub const OPS: &[&str] = &[
     "dml.renderStatement",
     "csvLoad",
     "deliver",
-    "sessionTable",
     "physicalName",
     "storedName",
     "insertColumnName",
@@ -267,10 +265,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             )?;
             write_source(&d.deliver(&payload)?)
         }
-        "sessionTable" => {
-            let (table, rows) = session_table_args(a)?;
-            texts(d.session_table(&table, rows.as_ref())?)
-        }
         "physicalName" => text(d.physical_name(string(a, "name")?)),
         "storedName" => text(d.stored_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
         "insertColumnName" => text(d.insert_column_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
@@ -360,8 +354,6 @@ fn facts(d: &dyn SqlDialect) -> Node {
         Err(r) => refused_json(&r),
     };
     object(vec![
-        ("temporaryTables", Node::Bool(d.temporary_tables())),
-        ("loadsRowsInBulk", Node::Bool(d.loads_rows_in_bulk())),
         ("relational", Node::Bool(d.relational())),
         ("inProcess", Node::Bool(d.in_process())),
         (
@@ -473,32 +465,6 @@ pub fn refused_json(r: &Refusal) -> Node {
 
 fn query(a: &Obj) -> Result<SqlQuery, Refusal> {
     read_query(a.obj("query").map_err(json)?).map_err(json)
-}
-
-/// `sessionTable`'s table (a `createTable`, Java's `SqlDdl.CreateTable`) and rows (an `insertValues` or null).
-fn session_table_args(a: &Obj) -> Result<(SqlDdl, Option<SqlDml>), Refusal> {
-    let table_json = a.obj("table").map_err(json)?;
-    let table = read_ddl(table_json).map_err(json)?;
-    if !matches!(table, SqlDdl::CreateTable { .. }) {
-        return Err(Refusal::illegal_argument(format!(
-            "sessionTable's table is a createTable, not {}",
-            table_json.str("_type").unwrap_or("?")
-        )));
-    }
-    let rows = match a.obj_or_null("rows").map_err(json)? {
-        None => None,
-        Some(rows_json) => {
-            let rows = read_dml(rows_json).map_err(json)?;
-            if !matches!(rows, SqlDml::InsertValues { .. }) {
-                return Err(Refusal::illegal_argument(format!(
-                    "sessionTable's rows are an insertValues, not {}",
-                    rows_json.str("_type").unwrap_or("?")
-                )));
-            }
-            Some(rows)
-        }
-    };
-    Ok((table, rows))
 }
 
 // ---- the records' JSON forms

@@ -22,7 +22,7 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
 use crate::shared_passes::{self, AsOfWords, as_of_pick};
-use crate::statement::{RenderedStatement, list_text};
+use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes};
 use lite_sql::{
@@ -1557,69 +1557,6 @@ impl crate::dialect::SqlDialect for Databricks {
     /// as DuckDB's do.
     fn session_setup(&self) -> Vec<String> {
         vec!["SET TIME ZONE 'UTC'".to_owned(), "SET ANSI_MODE = true".to_owned()]
-    }
-
-    /// A session's read-only table is a TEMPORARY VIEW over its rows (a temporary TABLE is not read inside an EXISTS),
-    /// one statement; each column cast to its declared type in the view's projection, so a column whose cells are all
-    /// NULL, or a view with no rows, is still typed.
-    fn session_table(&self, table: &SqlDdl, rows: Option<&SqlDml>) -> Result<Vec<String>, Refusal> {
-        let SqlDdl::CreateTable {
-            table: name,
-            quoting,
-            columns,
-            temporary,
-            ..
-        } = table
-        else {
-            unreachable!("the seam hands a session table a createTable")
-        };
-        if !temporary {
-            return Err(Refusal::illegal_argument(format!(
-                "a session table is temporary: {name}"
-            )));
-        }
-        let rows = match rows {
-            None => None,
-            Some(SqlDml::InsertValues { rows, .. }) => Some(rows),
-            Some(_) => unreachable!("the seam hands a session table's rows an insertValues"),
-        };
-        let mut w = SqlWriter::new();
-        let stored = AnsiSqlRenderer::stored_name(self, name, quoting.table);
-        w.append("CREATE TEMPORARY VIEW ").append(&stored).append(" AS SELECT ");
-        for (c, col) in columns.iter().enumerate() {
-            w.append(if c > 0 { ", " } else { "" }).append("CAST(");
-            match rows {
-                None => w.append("NULL"),
-                Some(_) => w.append(&format!("`c{c}`")),
-            };
-            let ty = self.ddl_type(&col.r#type)?;
-            let id = self.ddl_identifier(&col.name, col.declared_quoted);
-            w.append(&format!(" AS {ty}) AS ")).append(&id);
-        }
-        match rows {
-            None => {
-                w.append(" WHERE FALSE");
-            }
-            Some(rows) => {
-                w.append(" FROM VALUES ");
-                for (r, row) in rows.iter().enumerate() {
-                    w.append(if r == 0 { "(" } else { ", (" }).list(self, row)?.append(")");
-                }
-                w.append(" AS `t`(");
-                for c in 0..columns.len() {
-                    w.append(if c > 0 { ", `c" } else { "`c" }).append(&format!("{c}`"));
-                }
-                w.append(")");
-            }
-        }
-        let view = w.into_statement()?;
-        if !view.binds.is_empty() {
-            return Err(Refusal::capability(format!(
-                "plan parameters {} in a session table's rows: a row holds values, and a DDL statement is text",
-                list_text(&view.binds)
-            )));
-        }
-        Ok(vec![view.sql])
     }
 
     /// No multi-statement transaction.

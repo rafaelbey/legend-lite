@@ -33,7 +33,7 @@ const SETTINGS: &str = "SETTINGS join_use_nulls = 1, union_default_mode = 'DISTI
 fn facts_are_clickhouses() {
     assert_eq!(
         ok(CH, "facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","#
             + r#""resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":100000,"timestampColumnDigits":0,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":true}"#
@@ -64,44 +64,16 @@ fn queries_render_as_clickhouse_writes_them() {
 
 const CREATE_TABLE: &str = r#"{"_type":"createTable","schema":"S","table":"Trades","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"BIT"},"notNull":true,"primaryKey":true},{"name":"Amt","declaredQuoted":true,"type":{"_type":"plain","kind":"VARCHAR"},"notNull":false,"primaryKey":false}],"temporary":false}"#;
 
-const SESSION_TABLE: &str = r#"{"_type":"createTable","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"BIGINT"},"notNull":true,"primaryKey":true}],"temporary":true}"#;
-
 const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":["ID"],"quotedColumns":[],"rows":[[{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1}]]}"#;
 
 #[test]
 fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
     // a BIT column is a Bool; every name quoted
-    let create = r#""Create Table \"S\".\"Trades\"(\"ID\" Bool NOT NULL, \"Amt\" VARCHAR NULL, PRIMARY KEY(\"ID\"));""#;
+    // the database's own table is legend-engine's MergeTree, sorted by its key (main's answer, mainA)
+    let create = r#""Create Table \"S\".\"Trades\"(\"ID\" Bool NOT NULL, \"Amt\" VARCHAR NULL, PRIMARY KEY(\"ID\")) ENGINE = MergeTree ORDER BY (\"ID\");""#;
     assert_eq!(ok(CH, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
     let insert = r#""INSERT INTO \"legend_rows\" (\"ID\") VALUES (toInt64(1));""#;
     assert_eq!(ok(CH, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
-    // a session's table is the TEMPORARY table and its INSERT, the interface's own renders
-    let temporary = r#""Create Temporary Table \"legend_rows\"(\"ID\" BIGINT NOT NULL, PRIMARY KEY(\"ID\"));""#;
-    assert_eq!(
-        ok(
-            CH,
-            "sessionTable",
-            &format!(r#"{{"table":{SESSION_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        format!("[{temporary},{insert}]")
-    );
-    assert_eq!(
-        ok(
-            CH,
-            "sessionTable",
-            &format!(r#"{{"table":{SESSION_TABLE},"rows":null}}"#)
-        ),
-        format!("[{temporary}]")
-    );
-    let r = refused(
-        CH,
-        "sessionTable",
-        &format!(r#"{{"table":{CREATE_TABLE},"rows":null}}"#),
-    );
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        ("ILLEGAL_ARGUMENT", "a session table is temporary: Trades")
-    );
 }
 
 #[test]

@@ -42,7 +42,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_duckdbs() {
     assert_eq!(
         ok("facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":true,"relational":true,"inProcess":true,"#.to_owned()
+        r#"{"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"#
             + r#""inMemoryPath":":memory:","scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
             + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
@@ -77,17 +77,17 @@ impl SqlDialect for Plain {
     fn render_statement(&self, _: SqlQuery) -> Result<RenderedStatement, Refusal> {
         Ok(RenderedStatement::plain("q".into()))
     }
-    fn render_ddl(&self, _: &SqlDdl) -> Result<String, Refusal> {
+    fn render_ddl(&self, _: &lite_sql::SqlDdl) -> Result<String, Refusal> {
         Ok("ddl".into())
     }
-    fn render_dml(&self, _: &SqlDml) -> Result<String, Refusal> {
+    fn render_dml(&self, _: &lite_sql::SqlDml) -> Result<String, Refusal> {
         Ok("dml".into())
     }
-    fn render_dml_statement(&self, _: &SqlDml) -> Result<RenderedStatement, Refusal> {
+    fn render_dml_statement(&self, _: &lite_sql::SqlDml) -> Result<RenderedStatement, Refusal> {
         Ok(RenderedStatement::plain("dml".into()))
     }
 
-    fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
+    fn csv_load(&self, load: &lite_sql::SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
         let _ = load;
         unreachable!()
     }
@@ -119,7 +119,7 @@ fn the_interfaces_defaults_answer_as_javas() {
     let d = Plain;
     assert_eq!(
         to_compact(&facts(&d)),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"#
             + r#""keysSnapshot":{"refused":{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached "#
@@ -165,10 +165,6 @@ fn the_interfaces_defaults_answer_as_javas() {
         "a project's own database on Plain is not built: only DuckDB makes one so far \
          (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5)"
     );
-    let table = read_ddl(parse(CREATE_TABLE).unwrap().as_obj().unwrap()).unwrap();
-    let rows = read_dml(parse(INSERT_VALUES).unwrap().as_obj().unwrap()).unwrap();
-    assert_eq!(d.session_table(&table, Some(&rows)).unwrap(), ["ddl", "dml"]);
-    assert_eq!(d.session_table(&table, None).unwrap(), ["ddl"]);
 }
 
 #[test]
@@ -248,34 +244,6 @@ fn ddl_and_dml_render() {
     assert_eq!(
         (r.class, r.message.as_str()),
         (Refusal::ILLEGAL_ARGUMENT, "unknown DML statement tag 'createTable'")
-    );
-}
-
-#[test]
-fn a_session_table_is_its_table_then_its_rows() {
-    assert_eq!(
-        ok(
-            "sessionTable",
-            &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        r#"["Create Table T(ID INTEGER NOT NULL, PRIMARY KEY(ID));","INSERT INTO T (ID) VALUES ('2');"]"#
-    );
-    assert_eq!(
-        ok("sessionTable", &format!(r#"{{"table":{CREATE_TABLE},"rows":null}}"#)),
-        r#"["Create Table T(ID INTEGER NOT NULL, PRIMARY KEY(ID));"]"#
-    );
-    let drop = r#"{"_type":"dropTable","schema":null,"table":"T","quoting":{"schema":false,"table":false}}"#;
-    assert_eq!(
-        refused("sessionTable", &format!(r#"{{"table":{drop},"rows":null}}"#)).message,
-        "sessionTable's table is a createTable, not dropTable"
-    );
-    assert_eq!(
-        refused(
-            "sessionTable",
-            &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_FROM_TABLE}}}"#)
-        )
-        .message,
-        "sessionTable's rows are an insertValues, not insertFromTable"
     );
 }
 

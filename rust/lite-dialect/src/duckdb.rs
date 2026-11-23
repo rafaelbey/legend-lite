@@ -945,11 +945,10 @@ impl AnsiSqlRenderer for DuckDb {
         catalog::write(self, w, catalog, &CATALOG_GRID_TYPES)
     }
 
-    // STAGE-A-REPLAY: DuckDb.java:tableAs and AnsiSqlRenderer.java:createTableAs (main's 8e28de26d): DuckDB runs the
-    // standard CREATE TABLE ... AS, each name delimited, the query labeled as its statement's own root
+    /// DuckDB runs the standard spelling: every host's copy is made in its own DuckDB (main's 8e28de26d, a snapshot's
+    /// copy).
     fn table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
-        let _ = dml;
-        Err(ansi::create_table_as_unreplayed())
+        ansi::create_table_as(self, dml)
     }
 
     /// DuckDB runs the standard spelling.
@@ -1570,11 +1569,6 @@ impl crate::dialect::SqlDialect for DuckDb {
 
     fn table_name_spelled(&self, name: &str, quoting: lite_sql::NameQuoting) -> String {
         AnsiSqlRenderer::table_name(self, name, quoting)
-    }
-
-    /// DuckDB's: one giant INSERT cost most of a 61 s first query.
-    fn loads_rows_in_bulk(&self) -> bool {
-        true
     }
 
     /// An embedded engine.

@@ -1851,6 +1851,42 @@ impl AnsiSqlRenderer for ClickHouse {
         aggregates::ddl_type(t)
     }
 
+    /// ClickHouse's own: `CREATE TEMPORARY TABLE t ENGINE = Memory AS <query>`, a table of the HTTP session -- a
+    /// statement's shared relations staged (Java's `tempTableAs`, main's 2026-11-07, measured on 25.8).
+    fn temp_table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
+        ansi::create_temporary_table_as(self, dml, false, "CREATE TEMPORARY TABLE ", " ENGINE = Memory")
+    }
+
+    /// `DROP TEMPORARY TABLE`: the plain drop of a name the session holds no temporary table of drops the database's
+    /// table of that name (main's PR #81 final review, measured 2026-11-09 on 26.3.60.2).
+    fn drop_temporary_table(&self) -> String {
+        "DROP TEMPORARY TABLE IF EXISTS ".to_owned()
+    }
+
+    /// A table of the database's own is legend-engine's ClickHouse table: `ENGINE = MergeTree ORDER BY tuple()`, a keyed
+    /// one sorted by its key (main's register S157); a session's TEMPORARY table says none.
+    fn ddl_table_options(&self, ct: &SqlDdl) -> String {
+        let SqlDdl::CreateTable { columns, temporary, .. } = ct else {
+            return String::new();
+        };
+        if *temporary {
+            return String::new();
+        }
+        let keys: Vec<String> = columns
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| self.ddl_key_identifier(&c.name, c.declared_quoted))
+            .collect();
+        format!(
+            " ENGINE = MergeTree ORDER BY {}",
+            if keys.is_empty() {
+                "tuple()".to_owned()
+            } else {
+                format!("({})", keys.join(", "))
+            }
+        )
+    }
+
     // ---- values: what the driver hands back
 
     /// Its JSON_TYPE answers DuckDB's names (a multiIf over JSONType).
@@ -1987,27 +2023,6 @@ impl crate::dialect::SqlDialect for ClickHouse {
 
     fn table_name_spelled(&self, name: &str, quoting: NameQuoting) -> String {
         AnsiSqlRenderer::table_name(self, name, quoting)
-    }
-
-    /// A session's own table is a TEMPORARY table (the host opens the HTTP session that keeps it): the table and its
-    /// INSERT, this interface's own renders.
-    fn session_table(&self, table: &SqlDdl, rows: Option<&SqlDml>) -> Result<Vec<String>, Refusal> {
-        let SqlDdl::CreateTable {
-            table: name, temporary, ..
-        } = table
-        else {
-            unreachable!("the seam hands a session table a createTable")
-        };
-        if !temporary {
-            return Err(Refusal::illegal_argument(format!(
-                "a session table is temporary: {name}"
-            )));
-        }
-        let mut out = vec![AnsiSqlRenderer::render_ddl(self, table)?];
-        if let Some(rows) = rows {
-            out.push(AnsiSqlRenderer::render_dml(self, rows)?);
-        }
-        Ok(out)
     }
 
     /// One assert's statement (up to ~45K characters, measured) parses well under ClickHouse's AST limit; 1.3M

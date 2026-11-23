@@ -505,8 +505,7 @@ fn the_facts_and_the_wire_answer_as_java() {
         assert_eq!(d.verdict_savepoint(), None);
         assert_eq!(d.fused_statement_budget(), i32::MAX);
         assert!(d.needs_static_pivot());
-        assert!(d.temporary_tables());
-        assert!(d.relational() && !d.in_process() && !d.loads_rows_in_bulk());
+        assert!(d.relational() && !d.in_process());
         assert_eq!(d.wire_type_name(Some("LONGTEXT")), "VARCHAR");
         assert_eq!(d.wire_type_name(Some("UUID")), "VARCHAR");
         assert_eq!(d.wire_type_name(Some("DATETIME")), "TIMESTAMP");

@@ -3489,6 +3489,11 @@ fn arg_query(branches: &[SqlQuery]) -> Result<&SqlQuery, Refusal> {
 }
 
 impl SqlDialect for EngineStyle {
+    /// H2's (Java's `H2.SESSION_SETUP`, main's J22): a plan this text is written into runs on the same H2.
+    fn session_setup(&self) -> Vec<String> {
+        crate::h2::session_setup()
+    }
+
     /// None: this text is the engine's goldens', which no database executes, so no `data:` payload is delivered
     /// through it: refused by name, never a delivery borrowed from H2's.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {

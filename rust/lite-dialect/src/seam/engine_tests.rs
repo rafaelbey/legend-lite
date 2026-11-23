@@ -110,7 +110,7 @@ fn facts_are_the_interfaces_defaults_naming_the_dialect() {
         assert_eq!(
             ok(spec, "facts", "{}"),
             format!(
-                r#"{{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":{{"refused":{{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached {name}, which says no snapshot for it"}}}},"resultColumnLimit":{{"refused":{{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached {name}, which says no column limit for it"}}}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":{{"required":[{{"name":"MODE","value":"LEGACY"}},{{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"}},"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}}"#
+                r#"{{"relational":true,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":["SET NON_KEYWORDS ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,ELSE,END,HOUR,KEY,MINUTE,MONTH,SECOND,SESSION_USER,SET,SOME,SYMMETRIC,SYSTEM_USER,TO,UESCAPE,USER,VALUE,WHEN,YEAR,OVER"],"keysSnapshot":{{"refused":{{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached {name}, which says no snapshot for it"}}}},"resultColumnLimit":{{"refused":{{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached {name}, which says no column limit for it"}}}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":{{"required":[{{"name":"MODE","value":"LEGACY"}},{{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"}},"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}}"#
             )
         );
     }
@@ -158,14 +158,6 @@ fn ddl_and_seed_rows_are_the_engines_text() {
         assert_eq!(
             ok(spec, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
             format!(r#"{{"sql":{insert},"binds":[],"regions":[]}}"#)
-        );
-        assert_eq!(
-            ok(
-                spec,
-                "sessionTable",
-                &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#)
-            ),
-            format!("[{create},{insert}]")
         );
     }
     // a store write: the base's refusal, naming the dialect

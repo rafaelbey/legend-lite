@@ -334,28 +334,8 @@ pub trait SqlDialect {
         self.writes_each_read_of_a_with_again()
     }
 
-    /// Whether this database has a table only one session sees. Default: it has.
-    fn temporary_tables(&self) -> bool {
-        true
-    }
-
-    /// The statements that make `table` (a `CreateTable`) a table only this session sees, holding `rows` (an
-    /// `InsertValues`; none: no rows). Default: the table, then one INSERT of its rows.
-    fn session_table(&self, table: &SqlDdl, rows: Option<&SqlDml>) -> Result<Vec<String>, Refusal> {
-        let mut out = vec![self.render_ddl(table)?];
-        if let Some(rows) = rows {
-            out.push(self.render_dml(rows)?);
-        }
-        Ok(out)
-    }
-
     // (for_server and server_versions went 2026-11-10 with main's SqlDialect, which lost both on 2026-11-05: lite's one
     // H2, no plan names a server version)
-
-    /// Whether a target loads its declared rows through the database's own bulk loader. Default: no.
-    fn loads_rows_in_bulk(&self) -> bool {
-        false
-    }
 
     /// Whether a `RelationalDatabaseConnection` declares this database. Default: relational.
     fn relational(&self) -> bool {

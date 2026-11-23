@@ -31,7 +31,7 @@ const BOTH: [(&str, &str); 2] = [(MARIA, "MariaDb"), (MY, "MySql")];
 #[test]
 fn facts_are_each_databases() {
     let tail = r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":4096,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":{"read":"SELECT @legend_raise","reset":"SET @legend_raise = NULL"},"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#;
-    let head = r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+    let head = r#"{"relational":true,"inProcess":false,"#.to_owned()
         + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
         + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["#;
     let mode = "SET SESSION sql_mode = 'ANSI_QUOTES,PIPES_AS_CONCAT,NO_BACKSLASH_ESCAPES,STRICT_ALL_TABLES,\
@@ -100,8 +100,6 @@ fn queries_render_as_each_database_writes_them() {
 
 const CREATE_TABLE: &str = r#"{"_type":"createTable","schema":"S","table":"Trades","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"TINYINT"},"notNull":true,"primaryKey":true},{"name":"Amt","declaredQuoted":true,"type":{"_type":"scaled","kind":"DECIMAL","precision":40,"scale":2},"notNull":false,"primaryKey":false},{"name":"J","declaredQuoted":false,"type":{"_type":"plain","kind":"JSON"},"notNull":false,"primaryKey":false},{"name":"B","declaredQuoted":false,"type":{"_type":"sized","kind":"VARBINARY","size":16},"notNull":false,"primaryKey":false},{"name":"V","declaredQuoted":false,"type":{"_type":"sized","kind":"VARCHAR","size":200},"notNull":false,"primaryKey":false}],"temporary":false}"#;
 
-const SESSION_TABLE: &str = r#"{"_type":"createTable","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"BIGINT"},"notNull":true,"primaryKey":true}],"temporary":true}"#;
-
 const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":["ID"],"quotedColumns":[],"rows":[[{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1}]]}"#;
 
 #[test]
@@ -112,24 +110,6 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
         assert_eq!(ok(spec, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
         let insert = r#""INSERT INTO \"legend_rows\" (\"ID\") VALUES (1);""#;
         assert_eq!(ok(spec, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
-        // the interface's default: the table, then its INSERT
-        let temporary = r#""Create Temporary Table \"legend_rows\"(\"ID\" BIGINT NOT NULL, PRIMARY KEY(\"ID\"));""#;
-        assert_eq!(
-            ok(
-                spec,
-                "sessionTable",
-                &format!(r#"{{"table":{SESSION_TABLE},"rows":{INSERT_VALUES}}}"#)
-            ),
-            format!("[{temporary},{insert}]")
-        );
-        assert_eq!(
-            ok(
-                spec,
-                "sessionTable",
-                &format!(r#"{{"table":{SESSION_TABLE},"rows":null}}"#)
-            ),
-            format!("[{temporary}]")
-        );
         let delete =
             r#"{"dml":{"_type":"deleteAll","schema":"default","table":"T","quoting":{"schema":false,"table":true}}}"#;
         assert_eq!(ok(spec, "dml.render", delete), r#""DELETE FROM \"T\";""#);

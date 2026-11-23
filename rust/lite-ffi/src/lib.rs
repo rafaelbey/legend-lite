@@ -812,7 +812,7 @@ mod tests {
         let _serial = serial();
         assert_eq!(
             dialect(DUCKDB, "facts", "{}"),
-            "OK\n{\"temporaryTables\":true,\"loadsRowsInBulk\":true,\"relational\":true,\"inProcess\":true,\
+            "OK\n{\"relational\":true,\"inProcess\":true,\
              \"dropsStagedTablesWithTheirTransaction\":false,\"needsStaticPivot\":false,\
              \"inMemoryPath\":\":memory:\",\"scriptAbort\":\"ROLLBACK\",\"sessionSetup\":[\"SET TimeZone='UTC'\"],\
              \"keysSnapshot\":\"TRANSACTION\",\"resultColumnLimit\":null,\"verdictSavepoint\":null,\

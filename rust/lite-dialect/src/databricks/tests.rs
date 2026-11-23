@@ -4,8 +4,7 @@
 //! Databricks' hooks held to their Java (`Databricks.java`) where the golden oracles cannot reach them: the arms a
 //! helper's one caller never passes (`listCall`'s LIST_REVERSE, RANGE_FN, REPEAT_VALUE and default, `bitOp`'s
 //! default), the two answers the arms oracle could not record (a list lambda that is no lambda, a pivot of AVG: Java's
-//! `ClassCastException`s, their messages less the JVM's class loader), the session's temporary view (no oracle line
-//! asks `sessionTable`), the frame intervals and offsets, the 1-based index read from Spark's 0-based one, the quoted
+//! `ClassCastException`s, their messages less the JVM's class loader), the frame intervals and offsets, the 1-based index read from Spark's 0-based one, the quoted
 //! split delimiter, the literals and identifiers, and the pass list. The oracles hold the rest
 //! (`tests/dialect_differential.rs`, `mir/dialect-arms.jsonl`).
 
@@ -13,7 +12,7 @@ use super::functions::java_replacement;
 use super::*;
 use crate::SqlDialect;
 use crate::build::{call, float_lit, int_lit, null_lit, string_lit};
-use lite_sql::{DdlColumn, Offset, PivotUsing};
+use lite_sql::{Offset, PivotUsing};
 
 fn typed(s: Scalar) -> TypeFact {
     TypeFact::Typed {
@@ -177,95 +176,6 @@ fn a_pivot_of_avg_is_javas_class_cast() {
         SqlDialect::render(&Databricks::new(), query(AggFn::Sum)).unwrap(),
         "SELECT *\nFROM (SELECT * FROM `trades` AS `t0` PIVOT (SUM(`px`) AS `s` FOR `sym` IN ('A' AS `A__|__s`))) AS \
          `p`"
-    );
-}
-
-fn create_table(temporary: bool) -> SqlDdl {
-    SqlDdl::CreateTable {
-        schema: None,
-        table: "legend_rows".into(),
-        quoting: NameQuoting::default(),
-        columns: vec![
-            DdlColumn {
-                name: "ID".into(),
-                declared_quoted: false,
-                r#type: ColumnType::Plain {
-                    kind: ColumnKind::Integer,
-                },
-                not_null: true,
-                primary_key: true,
-            },
-            DdlColumn {
-                name: "Name".into(),
-                declared_quoted: true,
-                r#type: ColumnType::Sized {
-                    kind: "VARCHAR".into(),
-                    size: 20,
-                },
-                not_null: false,
-                primary_key: false,
-            },
-        ],
-        temporary,
-    }
-}
-
-fn rows(cells: Vec<Vec<SqlExpr>>) -> SqlDml {
-    SqlDml::InsertValues {
-        schema: None,
-        table: "legend_rows".into(),
-        quoting: NameQuoting::default(),
-        columns: vec!["ID".into(), "Name".into()],
-        quoted_columns: vec!["Name".into()],
-        rows: cells,
-    }
-}
-
-#[test]
-fn a_session_table_is_a_temporary_view_over_its_rows() {
-    let d = Databricks::new();
-    let held = rows(vec![vec![int_lit(1), string_lit("it's")], vec![int_lit(2), null_lit()]]);
-    assert_eq!(
-        d.session_table(&create_table(true), Some(&held)).unwrap(),
-        [
-            "CREATE TEMPORARY VIEW `legend_rows` AS SELECT CAST(`c0` AS INTEGER) AS `ID`, CAST(`c1` AS VARCHAR(20)) AS \
-          `Name` FROM VALUES (1L, 'it\\'s'), (2L, NULL) AS `t`(`c0`, `c1`)"
-        ]
-    );
-    // no rows: each column a typed NULL, no row
-    assert_eq!(
-        d.session_table(&create_table(true), None).unwrap(),
-        [
-            "CREATE TEMPORARY VIEW `legend_rows` AS SELECT CAST(NULL AS INTEGER) AS `ID`, CAST(NULL AS VARCHAR(20)) AS \
-          `Name` WHERE FALSE"
-        ]
-    );
-    let r = d.session_table(&create_table(false), None).unwrap_err();
-    assert_eq!(
-        (r.class, r.message.as_str()),
-        (Refusal::ILLEGAL_ARGUMENT, "a session table is temporary: legend_rows")
-    );
-    // a row holds values: a plan parameter is refused, naming the bind
-    let p = SqlExpr::PlanParam {
-        name: "p".into(),
-        kind: lite_sql::ParamKind::Other,
-        optional: false,
-        enum_map_fn: None,
-        r#type: typed(Scalar::Bigint),
-        declared: None,
-    };
-    let r = d
-        .session_table(&create_table(true), Some(&rows(vec![vec![p, null_lit()]])))
-        .unwrap_err();
-    assert_eq!(r.class, Refusal::DIALECT_CAPABILITY);
-    assert!(
-        r.message.starts_with("plan parameters [Bind[parameter=p, "),
-        "{}",
-        r.message
-    );
-    assert!(
-        r.message
-            .ends_with(" in a session table's rows: a row holds values, and a DDL statement is text")
     );
 }
 

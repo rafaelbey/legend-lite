@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_bigquerys() {
     assert_eq!(
         ok(BQ, "facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","#
             + r#""resultColumnLimit":10000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false}"#
@@ -69,8 +69,6 @@ fn queries_render_as_bigquery_writes_them() {
 
 const CREATE_TABLE: &str = r#"{"_type":"createTable","schema":"S","table":"Trades","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"TINYINT"},"notNull":true,"primaryKey":true},{"name":"Amt","declaredQuoted":true,"type":{"_type":"scaled","kind":"DECIMAL","precision":40,"scale":2},"notNull":false,"primaryKey":false}],"temporary":false}"#;
 
-const SESSION_TABLE: &str = r#"{"_type":"createTable","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"BIGINT"},"notNull":true,"primaryKey":true}],"temporary":true}"#;
-
 const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":["ID"],"quotedColumns":[],"rows":[[{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1}]]}"#;
 
 #[test]
@@ -80,16 +78,6 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temp_table() {
     assert_eq!(ok(BQ, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
     let insert = r#""INSERT INTO `legend_rows` (`ID`) VALUES (1);""#;
     assert_eq!(ok(BQ, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
-    // the interface's default: the TEMP table, then its INSERT
-    let temporary = r#""CREATE TEMP TABLE `legend_rows` (`ID` INT64 NOT NULL, PRIMARY KEY (`ID`) NOT ENFORCED);""#;
-    assert_eq!(
-        ok(
-            BQ,
-            "sessionTable",
-            &format!(r#"{{"table":{SESSION_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        format!("[{temporary},{insert}]")
-    );
     // a DELETE needs a WHERE clause
     let delete =
         r#"{"dml":{"_type":"deleteAll","schema":"default","table":"T","quoting":{"schema":false,"table":true}}}"#;

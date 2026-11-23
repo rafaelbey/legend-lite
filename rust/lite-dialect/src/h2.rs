@@ -268,11 +268,17 @@ fn utf16_len(s: &str) -> usize {
 impl H2 {
     /// A stored name as the DDL spelled it: pre-quoted as it is, else bare unless it is no plain word or a reserved one.
     fn exec_part(&self, part: &str) -> String {
-        if part.len() > 1 && part.starts_with('"') && part.ends_with('"') {
+        // the one check, as alias_ident asks it (main's C4 audit, 2026-11-13: a quote inside walked out)
+        if ansi::quoted_identifier(part, '"') {
             return part.to_owned();
         }
+        if freed_by_the_engine(part) {
+            // H2's own keyword the engine's session frees: the upper-case identifier H2 makes of it bare
+            return self.delimited(&part.to_uppercase());
+        }
         if !bare_part(part) || self.lexicon().is_reserved(&part.to_lowercase()) {
-            return format!("\"{part}\"");
+            // delimited, its quotes doubled
+            return self.delimited(part);
         }
         part.to_owned()
     }
@@ -793,12 +799,22 @@ impl AnsiSqlRenderer for H2 {
         }
     }
 
-    /// Aliases and every derived label quote unconditionally (a pre-quoted one as it is).
+    /// Aliases and every derived label quote unconditionally: a quoted declaration is its own spelling only when its
+    /// interior holds its quote doubled (main's C4 audit, 2026-11-13); anything else delimited whole.
     fn alias_ident(&self, name: &str) -> String {
-        if name.len() > 1 && name.starts_with('"') && name.ends_with('"') {
+        if ansi::quoted_identifier(name, '"') {
             return name.to_owned();
         }
-        format!("\"{}\"", name.replace('"', "\"\""))
+        self.delimited(name)
+    }
+
+    /// A name H2 reserves that the engine's session frees, quoted as the upper-case identifier H2 makes of it bare
+    /// ([`FREED_BY_THE_ENGINE`], main's J22); any other as the base spells it.
+    fn ident(&self, name: &str) -> String {
+        if freed_by_the_engine(name) {
+            return self.delimited(&name.to_uppercase());
+        }
+        ansi::ident(self, name)
     }
 
     /// An alias-less projection labels explicitly from its declared output; stars and output-less projections pass
@@ -1704,6 +1720,11 @@ fn within_group_shaped(r: &Reducer) -> bool {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for H2 {
+    /// H2's non-keywords (Java's `H2.SESSION_SETUP`, main's J22).
+    fn session_setup(&self) -> Vec<String> {
+        session_setup()
+    }
+
     /// The statement's own rows (main's JSON pass, 2026-11-11): H2 refuses an array parameter of more than 65,536
     /// elements, so a payload is not bound here.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
@@ -1814,6 +1835,38 @@ impl crate::dialect::SqlDialect for H2 {
 /// H2's required settings (main's `H2.DATABASE_SETTINGS` at `4dfbb5b76`, merged 2026-11-23): `MODE=LEGACY` and
 /// `DEFAULT_NULL_ORDERING=HIGH`, with main's `differing` statement answering each the database has otherwise
 /// (`NAME=VALUE`, or `NAME=(not reported)`), by name.
+/// The words H2 2.x reserves that legend-engine's own H2 session frees (Java's `H2.NON_KEYWORDS`: H2Manager's list,
+/// 4.145.0, main's J22), so a golden replayed here reads as it did in the engine's run.
+pub const NON_KEYWORDS: &str = "ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,ELSE,END,HOUR,KEY,\
+                                MINUTE,MONTH,SECOND,SESSION_USER,SET,SOME,SYMMETRIC,SYSTEM_USER,TO,UESCAPE,USER,VALUE,\
+                                WHEN,YEAR,OVER";
+
+/// H2's session statement (Java's `H2.SESSION_SETUP`): the engine's non-keywords, set on every connection (a session's
+/// setting; measured on 2.5.252: it commits no open transaction).
+pub(crate) fn session_setup() -> Vec<String> {
+    vec![format!("SET NON_KEYWORDS {NON_KEYWORDS}")]
+}
+
+/// H2 2.5.252's own keywords that the engine's list ([`ENGINE_RESERVED`]) leaves bare (Java's `FREED_BY_THE_ENGINE`):
+/// exactly the engine's [`NON_KEYWORDS`] but `OVER`, which that list quotes, lower case and sorted. A bare name that is
+/// one of these is quoted in upper case -- the identifier H2 makes of the bare name -- so a session without the
+/// engine's non-keywords parses it too (main's third re-audit, MUST-FIX 2(c), 2026-11-12).
+pub static FREED_BY_THE_ENGINE: LazyLock<Vec<String>> = LazyLock::new(|| {
+    let mut words: Vec<String> = NON_KEYWORDS
+        .split(',')
+        .map(str::to_lowercase)
+        .filter(|w| !ENGINE_RESERVED.contains(&w.as_str()))
+        .collect();
+    words.sort();
+    words.dedup();
+    words
+});
+
+/// `name` is a plain name H2 reserves and the engine's session frees (Java's `freedByTheEngine`).
+fn freed_by_the_engine(name: &str) -> bool {
+    bare_part(name) && FREED_BY_THE_ENGINE.iter().any(|w| *w == name.to_lowercase())
+}
+
 pub(crate) fn database_settings() -> crate::dialect::DatabaseSettings {
     let required = vec![
         ("MODE".to_owned(), "LEGACY".to_owned()),

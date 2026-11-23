@@ -1396,11 +1396,6 @@ impl crate::dialect::SqlDialect for MongoDb {
         false
     }
 
-    /// MongoDB has no temporary collection: a plan's metamodel tables are its pipeline's own documents.
-    fn temporary_tables(&self) -> bool {
-        false
-    }
-
     /// A dynamic pivot's probe plan reads the keys and then the body, two commands with no transaction across them.
     fn keys_snapshot(&self) -> Result<KeysSnapshot, Refusal> {
         Ok(KeysSnapshot::None)

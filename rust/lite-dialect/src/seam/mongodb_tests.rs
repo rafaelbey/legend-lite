@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_mongodbs() {
     assert_eq!(
         ok("facts", "{}"),
-        r#"{"temporaryTables":false,"loadsRowsInBulk":false,"relational":false,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":3,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false}"#
+        r#"{"relational":false,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":3,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false}"#
     );
     let configured = MONGO.replace("\"server\":null", "\"timeZone\":\"UTC\"");
     assert_eq!(
@@ -104,20 +104,6 @@ fn ddl_and_dml_are_collection_commands() {
     assert_eq!(
         r.message,
         "a schema (S) reached MongoDb: a collection's database is the connection's, and has no schema"
-    );
-    // the interface's default session table: the table, then its insert -- a temporary one has no collection
-    assert_eq!(
-        ok("sessionTable", &format!(r#"{{"table":{CREATE},"rows":{INSERT}}}"#)),
-        format!("[{create},{insert}]")
-    );
-    let temporary = CREATE.replace("\"temporary\":false", "\"temporary\":true");
-    let r = refused("sessionTable", &format!(r#"{{"table":{temporary},"rows":null}}"#));
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "a temporary table reached MongoDb, which has no temporary collection"
-        )
     );
 }
 

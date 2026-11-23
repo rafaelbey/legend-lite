@@ -25,10 +25,11 @@ fn wrap(key: &str, mir: &str) -> String {
 }
 
 /// H2's facts, before `inMemoryPath`.
-const SHARED_FACTS: &str = r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":true,"dropsStagedTablesWithTheirTransaction":true,"needsStaticPivot":true"#;
+const SHARED_FACTS: &str =
+    r#"{"relational":true,"inProcess":true,"dropsStagedTablesWithTheirTransaction":true,"needsStaticPivot":true"#;
 
 /// H2's facts, from `inMemoryPath` on.
-const SHARED_TAIL: &str = r#","inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"REPEATABLE_READ","resultColumnLimit":16384,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":{"required":[{"name":"MODE","value":"LEGACY"},{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"},"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#;
+const SHARED_TAIL: &str = r#","inMemoryPath":null,"scriptAbort":null,"sessionSetup":["SET NON_KEYWORDS ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,ELSE,END,HOUR,KEY,MINUTE,MONTH,SECOND,SESSION_USER,SET,SOME,SYMMETRIC,SYSTEM_USER,TO,UESCAPE,USER,VALUE,WHEN,YEAR,OVER"],"keysSnapshot":"REPEATABLE_READ","resultColumnLimit":16384,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":{"required":[{"name":"MODE","value":"LEGACY"},{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"},"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#;
 
 #[test]
 fn facts_are_h2s() {
@@ -91,14 +92,6 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
     assert_eq!(
         ok(H2, "dml.render", &wrap("dml", INSERT_VALUES)),
         r#""INSERT INTO T (ID) VALUES ('2');""#
-    );
-    assert_eq!(
-        ok(
-            H2,
-            "sessionTable",
-            &format!(r#"{{"table":{CREATE_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        format!(r#"[{create},"INSERT INTO T (ID) VALUES ('2');"]"#)
     );
     let unspelled = CREATE_TABLE.replace(r#""kind":"TIME""#, r#""kind":"ARRAY""#);
     let r = refused(H2, "ddl.render", &wrap("ddl", &unspelled));

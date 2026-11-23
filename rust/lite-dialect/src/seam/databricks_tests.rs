@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_databricks() {
     assert_eq!(
         ok(DB, "facts", "{}"),
-        r#"{"temporaryTables":true,"loadsRowsInBulk":false,"relational":true,"inProcess":false,"#.to_owned()
+        r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["SET TIME ZONE 'UTC'","SET ANSI_MODE = true"],"#
             + r#""keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
@@ -72,8 +72,6 @@ fn queries_render_as_databricks_writes_them() {
 
 const CREATE_TABLE: &str = r#"{"_type":"createTable","schema":"S","table":"Trades","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"TINYINT"},"notNull":true,"primaryKey":true},{"name":"Amt","declaredQuoted":true,"type":{"_type":"plain","kind":"VARCHAR"},"notNull":false,"primaryKey":false}],"temporary":false}"#;
 
-const SESSION_TABLE: &str = r#"{"_type":"createTable","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":[{"name":"ID","declaredQuoted":false,"type":{"_type":"plain","kind":"BIGINT"},"notNull":true,"primaryKey":true},{"name":"Amt","declaredQuoted":true,"type":{"_type":"plain","kind":"DOUBLE"},"notNull":false,"primaryKey":false}],"temporary":true}"#;
-
 const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"legend_rows","quoting":{"schema":false,"table":false},"columns":["ID","Amt"],"quotedColumns":["Amt"],"rows":[[{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1},{"_type":"nullLit","type":{"_type":"bottom"}}]]}"#;
 
 #[test]
@@ -83,32 +81,6 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_view() {
     assert_eq!(ok(DB, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
     let insert = r#""INSERT INTO `legend_rows` (`ID`, `Amt`) VALUES (1L, NULL);""#;
     assert_eq!(ok(DB, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
-    // a session's table is one statement: a temporary view over its rows, each column cast to its declared type
-    assert_eq!(
-        ok(
-            DB,
-            "sessionTable",
-            &format!(r#"{{"table":{SESSION_TABLE},"rows":{INSERT_VALUES}}}"#)
-        ),
-        r#"["CREATE TEMPORARY VIEW `legend_rows` AS SELECT CAST(`c0` AS BIGINT) AS `ID`, CAST(`c1` AS DOUBLE) AS `Amt` FROM VALUES (1L, NULL) AS `t`(`c0`, `c1`)"]"#
-    );
-    assert_eq!(
-        ok(
-            DB,
-            "sessionTable",
-            &format!(r#"{{"table":{SESSION_TABLE},"rows":null}}"#)
-        ),
-        r#"["CREATE TEMPORARY VIEW `legend_rows` AS SELECT CAST(NULL AS BIGINT) AS `ID`, CAST(NULL AS DOUBLE) AS `Amt` WHERE FALSE"]"#
-    );
-    let r = refused(
-        DB,
-        "sessionTable",
-        &format!(r#"{{"table":{CREATE_TABLE},"rows":null}}"#),
-    );
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        ("ILLEGAL_ARGUMENT", "a session table is temporary: Trades")
-    );
     let delete = r#"{"dml":{"_type":"deleteWhere","schema":null,"table":"T","quoting":{"schema":false,"table":false},"alias":"t","storedTypes":{},"where":null}}"#;
     assert_eq!(
         refused(DB, "dml.render", delete).message,
