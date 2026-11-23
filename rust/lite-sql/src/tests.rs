@@ -859,6 +859,27 @@ fn every_dml_tag_round_trips() {
                 ("sourceAlias", &s("s")),
             ],
         ),
+        t(
+            "createTableAs",
+            &[("schema", &s("S")), ("table", &s("snap")), ("query", &select())],
+        ),
+        target(
+            "loadCsv",
+            &[
+                ("columns", &columns),
+                ("quotedColumns", &quoted),
+                (
+                    "types",
+                    &a(&[
+                        &plain("INTEGER"),
+                        &t("sized", &[("kind", &s("VARCHAR")), ("size", "10")]),
+                    ]),
+                ),
+                ("delimiter", &s(",")),
+                ("quote", &s("\\\"")),
+                ("sizeLimitMegabytes", "100"),
+            ],
+        ),
     ] {
         round_trip(&dml, read_dml, write_dml);
     }
@@ -1282,6 +1303,107 @@ fn a_source_says_its_form_and_values_their_payload() {
         panic!()
     };
     assert_eq!(payload, None);
+}
+
+#[test]
+fn a_csv_load_carries_its_types_and_format() {
+    // main's LoadCsv: types (3322efce2), delimiter and quote (eb5ff81fd), its size limit (b68870762)
+    let load = |columns: &str, types: &str, delimiter: &str, limit: &str| {
+        t(
+            "loadCsv",
+            &[
+                ("schema", "null"),
+                ("table", &s("T")),
+                ("quoting", &quoting()),
+                ("columns", columns),
+                ("quotedColumns", "[]"),
+                ("types", types),
+                ("delimiter", delimiter),
+                ("quote", &s("'")),
+                ("sizeLimitMegabytes", limit),
+            ],
+        )
+    };
+    let one = a(&[&s("a")]);
+    let int = a(&[&plain("INTEGER")]);
+    let SqlDml::LoadCsv {
+        types,
+        delimiter,
+        quote,
+        size_limit_megabytes,
+        ..
+    } = round_trip(&load(&one, &int, &s("\\t"), "64"), read_dml, write_dml)
+    else {
+        panic!()
+    };
+    let integer = ColumnType::Plain {
+        kind: ColumnKind::Integer,
+    };
+    assert_eq!(
+        (types, delimiter, quote, size_limit_megabytes),
+        (vec![integer], '\t', '\'', 64)
+    );
+    // a character of one UTF-16 unit, as Java's char
+    round_trip(&load(&one, &int, &s("\u{a7}"), "1"), read_dml, write_dml);
+    for bad in ["ab", "", "\u{1f600}"] {
+        assert_eq!(
+            refusal(&load(&one, &int, &s(bad), "1"), read_dml),
+            format!("not one character: '{bad}'")
+        );
+    }
+    // Java's LoadCsv constructor
+    assert_eq!(
+        refusal(&load(&one, "[]", &s(","), "1"), read_dml),
+        "a CSV load's 1 column(s) and 0 declared type(s)"
+    );
+    assert_eq!(
+        refusal(&load(&one, &int, &s(","), "0"), read_dml),
+        "a CSV load's size limit is positive: 0"
+    );
+    // a frozen load of no types is no load main reads
+    let frozen = t(
+        "loadCsv",
+        &[
+            ("schema", "null"),
+            ("table", &s("T")),
+            ("quoting", &quoting()),
+            ("columns", &one),
+            ("quotedColumns", "[]"),
+        ],
+    );
+    assert_eq!(refusal(&frozen, read_dml), "missing field 'types'");
+}
+
+#[test]
+fn a_snapshot_is_made_and_a_staged_table_dropped() {
+    // main's CreateTableAs (8e28de26d): no quoting, its names always delimited
+    let snap = t(
+        "createTableAs",
+        &[("schema", "null"), ("table", &s("snap")), ("query", &select())],
+    );
+    let SqlDml::CreateTableAs { schema, table, .. } = round_trip(&snap, read_dml, write_dml) else {
+        panic!()
+    };
+    assert_eq!((schema, table.as_str()), (None, "snap"));
+    // main's DropTable.temporary (b820ed841): the merged MirJson carries no temporary, so a read is never one
+    let drop = t(
+        "dropTable",
+        &[("schema", "null"), ("table", &s("T")), ("quoting", &quoting())],
+    );
+    let SqlDdl::DropTable { temporary, .. } = round_trip(&drop, read_ddl, write_ddl) else {
+        panic!()
+    };
+    assert!(!temporary);
+    let temporary = SqlDdl::DropTable {
+        schema: None,
+        table: "T".to_owned(),
+        quoting: NameQuoting {
+            schema: false,
+            table: true,
+        },
+        temporary: true,
+    };
+    assert_eq!(to_compact(&write_ddl(&temporary)), drop);
 }
 
 #[test]

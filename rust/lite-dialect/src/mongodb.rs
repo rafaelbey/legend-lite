@@ -1241,6 +1241,10 @@ impl AnsiSqlRenderer for MongoDb {
                 json::string(&ddl_collection(schema.as_deref(), table)?)
             )),
             SqlDml::CreateTempTableAs { .. } => self.temp_table_as(dml)?.into_text(),
+            // main's MongoDb.render (8e28de26d)
+            SqlDml::CreateTableAs { .. } => Err(Refusal::capability(
+                "a host's copy of a query's rows reached MongoDb: every host copies into its own DuckDB",
+            )),
             SqlDml::InsertSelect { .. } => Err(Refusal::capability(
                 "an insert of a query's rows reached MongoDb: a store write is not shaped on MongoDb",
             )),

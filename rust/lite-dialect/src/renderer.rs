@@ -673,6 +673,18 @@ pub trait AnsiSqlRenderer: Sized {
         Err(ansi::unmeasured_write(self, "a MERGE"))
     }
 
+    /// Java's `tableAs(ct)` (main's `8e28de26d`, merged 2026-11-23): a host's table holding a query's rows, `dml` a
+    /// `SqlDml::CreateTableAs` -- refused unless the dialect's database is measured to run `createTableAs` (every host
+    /// copies into its own DuckDB).
+    fn table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
+        let _ = dml;
+        Err(Refusal::capability(format!(
+            "a snapshot's copy (CREATE TABLE ... AS) on {}: no spelling measured on its database (every host copies \
+             into its own DuckDB)",
+            self.simple_name()
+        )))
+    }
+
     /// `dml` is a `SqlDml::CreateTempTableAs`.
     fn temp_table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
         let _ = dml;

@@ -2673,6 +2673,8 @@ impl AnsiSqlRenderer for EngineStyle {
             | SqlDml::Update { .. }
             | SqlDml::DeleteWhere { .. }
             | SqlDml::Merge { .. }
+            // main's EngineStyleH2: a snapshot's copy the base's (super.render)
+            | SqlDml::CreateTableAs { .. }
             | SqlDml::LoadCsv { .. } => ansi::render_dml(self, dml),
         }
     }

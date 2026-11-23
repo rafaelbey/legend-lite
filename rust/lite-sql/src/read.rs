@@ -814,10 +814,12 @@ pub fn read_ddl(o: &Obj) -> Result<SqlDdl, Error> {
                 .collect::<Result<_, Error>>()?,
             temporary: o.bool("temporary")?,
         },
+        // the merged MirJson's three-argument DropTable: its `temporary` is not carried
         "dropTable" => SqlDdl::DropTable {
             schema: string_or_null(o, "schema")?,
             table: string(o, "table")?,
             quoting: quoting(o.obj("quoting")?)?,
+            temporary: false,
         },
         "createSchema" => SqlDdl::CreateSchema {
             schema: string(o, "schema")?,
@@ -859,13 +861,39 @@ pub fn read_dml(o: &Obj) -> Result<SqlDml, Error> {
             quoted_columns: quoted_columns()?,
             source: string(o, "source")?,
         },
-        "loadCsv" => SqlDml::LoadCsv {
-            schema: schema()?,
-            table: table()?,
-            quoting: name_quoting()?,
-            columns: columns()?,
-            quoted_columns: quoted_columns()?,
-        },
+        "loadCsv" => {
+            let columns = columns()?;
+            let types = objs(o.arr("types")?)
+                .map(|t| read_column_type(t?))
+                .collect::<Result<Vec<_>, _>>()?;
+            let delimiter = one_char(o.str("delimiter")?)?;
+            let quote = one_char(o.str("quote")?)?;
+            let size_limit_megabytes = int(o, "sizeLimitMegabytes")?;
+            // Java's `LoadCsv` constructor
+            if types.len() != columns.len() {
+                return Err(Error(format!(
+                    "a CSV load's {} column(s) and {} declared type(s)",
+                    columns.len(),
+                    types.len()
+                )));
+            }
+            if size_limit_megabytes <= 0 {
+                return Err(Error(format!(
+                    "a CSV load's size limit is positive: {size_limit_megabytes}"
+                )));
+            }
+            SqlDml::LoadCsv {
+                schema: schema()?,
+                table: table()?,
+                quoting: name_quoting()?,
+                columns,
+                quoted_columns: quoted_columns()?,
+                types,
+                delimiter,
+                quote,
+                size_limit_megabytes,
+            }
+        }
         "deleteAll" => SqlDml::DeleteAll {
             schema: schema()?,
             table: table()?,
@@ -876,6 +904,11 @@ pub fn read_dml(o: &Obj) -> Result<SqlDml, Error> {
             query: read_query(o.obj("query")?)?,
             columns: columns()?,
             staged: o.bool("staged")?,
+        },
+        "createTableAs" => SqlDml::CreateTableAs {
+            schema: schema()?,
+            table: table()?,
+            query: read_query(o.obj("query")?)?,
         },
         "insertSelect" => SqlDml::InsertSelect {
             schema: schema()?,
@@ -924,4 +957,14 @@ pub fn read_dml(o: &Obj) -> Result<SqlDml, Error> {
         },
         other => return Err(unknown_tag("DML statement", other)),
     })
+}
+
+/// Java's `oneChar`: a format character written as a one-character string -- one UTF-16 unit, as Java's `length()`
+/// counts.
+fn one_char(s: &str) -> Result<char, Error> {
+    let mut chars = s.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.len_utf16() == 1 => Ok(c),
+        _ => Err(Error(format!("not one character: '{s}'"))),
+    }
 }

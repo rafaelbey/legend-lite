@@ -2006,7 +2006,19 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
             sb.push_str(");");
             sb
         }
-        SqlDdl::DropTable { schema, table, quoting } => {
+        // STAGE-A-REPLAY: AnsiSqlRenderer.java:render(SqlDdl) and dropTemporaryTable (main's b820ed841): a session's
+        // own table's drop, ClickHouse's DROP TEMPORARY TABLE (the merged MirJson never reads one temporary)
+        SqlDdl::DropTable { temporary: true, .. } => {
+            return Err(Refusal::capability(
+                "a temporary table's drop is not yet replayed into the Rust dialects (stage A)",
+            ));
+        }
+        SqlDdl::DropTable {
+            schema,
+            table,
+            quoting,
+            temporary: false,
+        } => {
             format!(
                 "Drop table if exists {};",
                 ddl_qualified(d, schema.as_deref(), table, *quoting)
@@ -2074,7 +2086,15 @@ pub fn render_dml<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Ref
         SqlDml::DeleteWhere { .. } => d.delete_where(dml)?.into_text(),
         SqlDml::Merge { .. } => d.merge(dml)?.into_text(),
         SqlDml::LoadCsv { .. } => Ok(d.csv_load(dml)?.sql),
+        // main's (8e28de26d): a host's copy of a query's rows, each dialect's
+        SqlDml::CreateTableAs { .. } => d.table_as(dml)?.into_text(),
     }
+}
+
+/// A snapshot's copy (main's `SqlDml.CreateTableAs`) on DuckDB, whose `createTableAs` the Rust dialects do not write
+/// yet: the dialect replay's.
+pub fn create_table_as_unreplayed() -> Refusal {
+    Refusal::capability("a snapshot's copy (CREATE TABLE ... AS) is not yet replayed into the Rust dialects (stage A)")
 }
 
 /// Java's base `csvLoad` (main's 2026-11-09): refused, naming the dialect (a remote database's load is its bulk load,
@@ -2123,6 +2143,8 @@ pub fn csv_streamed<D: AnsiSqlRenderer>(d: &D, load: &SqlDml) -> Result<crate::d
 #[allow(clippy::type_complexity)]
 fn load_csv(load: &SqlDml) -> Result<(Option<&str>, &str, NameQuoting, &[String], &[String]), Refusal> {
     match load {
+        // STAGE-A-REPLAY: SqlDialect.java:csvLoad and each dialect's (main's eb5ff81fd, 3322efce2, b68870762): a load's
+        // declared types, delimiter, quote and size limit, not yet read here
         SqlDml::LoadCsv {
             schema,
             table,
@@ -2146,6 +2168,8 @@ pub fn render_dml_statement<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<R
         SqlDml::Update { .. } => d.update(dml)?.into_statement(),
         SqlDml::DeleteWhere { .. } => d.delete_where(dml)?.into_statement(),
         SqlDml::Merge { .. } => d.merge(dml)?.into_statement(),
+        // main's (8e28de26d): a host's copy of a query's rows, each dialect's
+        SqlDml::CreateTableAs { .. } => d.table_as(dml)?.into_statement(),
         // its placeholders are the runner's to bind (the file's copy, or a row's cells): never values the plan binds
         SqlDml::LoadCsv { table, .. } => Err(Refusal::illegal_state(format!(
             "a CSV file's load is spelled by csvLoad, its placeholders bound by the runner: {table}"

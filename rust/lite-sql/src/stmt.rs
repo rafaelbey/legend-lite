@@ -35,10 +35,13 @@ pub enum SqlDdl {
         columns: Vec<DdlColumn>,
         temporary: bool,
     },
+    /// `temporary` (main's `b820ed841`, merged 2026-11-23): the table is a session's own, so the drop reaches no table
+    /// of the database's where the session's is gone. The merged MirJson does not carry it: a read gives `false`.
     DropTable {
         schema: Option<String>,
         table: String,
         quoting: NameQuoting,
+        temporary: bool,
     },
     CreateSchema {
         schema: String,
@@ -80,6 +83,13 @@ pub enum SqlDml {
         columns: Vec<String>,
         staged: bool,
     },
+    /// `CREATE TABLE [schema.]table AS query` (Java's `SqlDml.CreateTableAs`, main's `8e28de26d`, merged 2026-11-23): a
+    /// table of the host's own database holding a query's rows, its columns the query's; its names always delimited.
+    CreateTableAs {
+        schema: Option<String>,
+        table: String,
+        query: SqlQuery,
+    },
     InsertSelect {
         schema: Option<String>,
         table: String,
@@ -117,14 +127,20 @@ pub enum SqlDml {
         source_alias: String,
     },
     /// A CSV file's rows into a table (Java's `SqlDml.LoadCsv`, main's 2026-11-09): the statement names no file and
-    /// holds no row; its first line a header, its cells text the database casts into the columns, positionally. A
-    /// dialect spells its delivery (`SqlDialect.csvLoad`).
+    /// holds no row; its first line a header, its cells text the database casts into the columns, positionally, each
+    /// to its declared type (`types`, one per column: main's `3322efce2`); `delimiter` and `quote` the file's declared
+    /// format (`eb5ff81fd`), `size_limit_megabytes` its limit (`b68870762`; all merged 2026-11-23). A dialect spells
+    /// its database's own reader (`SqlDialect.csvLoad`).
     LoadCsv {
         schema: Option<String>,
         table: String,
         quoting: NameQuoting,
         columns: Vec<String>,
         quoted_columns: Vec<String>,
+        types: Vec<ColumnType>,
+        delimiter: char,
+        quote: char,
+        size_limit_megabytes: i32,
     },
 }
 

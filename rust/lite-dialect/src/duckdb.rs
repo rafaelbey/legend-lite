@@ -949,6 +949,13 @@ impl AnsiSqlRenderer for DuckDb {
         catalog::write(self, w, catalog, &CATALOG_GRID_TYPES)
     }
 
+    // STAGE-A-REPLAY: DuckDb.java:tableAs and AnsiSqlRenderer.java:createTableAs (main's 8e28de26d): DuckDB runs the
+    // standard CREATE TABLE ... AS, each name delimited, the query labeled as its statement's own root
+    fn table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
+        let _ = dml;
+        Err(ansi::create_table_as_unreplayed())
+    }
+
     /// DuckDB runs the standard spelling.
     fn temp_table_as(&self, dml: &SqlDml) -> Result<SqlWriter, Refusal> {
         ansi::create_temporary_table_as(self, dml, false, "CREATE TEMPORARY TABLE ", "")

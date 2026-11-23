@@ -987,12 +987,14 @@ fn duckdb_reads_its_other_and_distinct_columns_stored() {
     assert_eq!(refused("duckdb.readsStored", "{}").message, "missing field 'type'");
 }
 
-/// A CSV file's load into `T (a, b)`, as main's MirJson writes it.
-const LOAD_CSV: &str = r#"{"_type":"loadCsv","schema":null,"table":"T","quoting":{"schema":false,"table":false},"columns":["a","b"],"quotedColumns":[]}"#;
+/// A CSV file's load into `T (a, b)`, as main's MirJson writes it (its types and format, main's at `4dfbb5b76`).
+const LOAD_CSV: &str = r#"{"_type":"loadCsv","schema":null,"table":"T","quoting":{"schema":false,"table":false},"columns":["a","b"],"quotedColumns":[],"types":[{"_type":"plain","kind":"INTEGER"},{"_type":"plain","kind":"VARCHAR"}],"delimiter":",","quote":"\"","sizeLimitMegabytes":100}"#;
 
 #[test]
 fn a_csv_load_is_read_by_duckdb_and_streamed_on_h2() {
     // main's csvLoad (2026-11-09), held to its Java's answers (rust/oracles/mir/merge-arms.jsonl's statements)
+    // STAGE-A-REPLAY: SqlDialect.java:csvLoad and each dialect's (main's eb5ff81fd, 3322efce2, b68870762): the answers
+    // below are c4a39e06d's, which read no type and no format; the dialect replay re-asks them of main's Java
     assert_eq!(
         ok("csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)),
         r#"{"readsFile":true,"sql":"INSERT INTO T (a, b) SELECT * FROM read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', all_varchar = true)"}"#

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The writer: MirJson's `query`, `source`, `expr`, ..., each object's fields in the order Java puts them. Every
-//! field is written, a nullable one absent as JSON null -- but for the two Java writes only when set (main's, merged
-//! 2026-11-23): a values' `payload` when it has one, a frame's `checked` when true. A long or an int is a JSON
-//! integer; a double, a BigDecimal and a window bound's number the text they were read from.
+//! field is written, a nullable one absent as JSON null -- but for the three Java writes only when set (main's,
+//! merged 2026-11-23): a values' `payload` when it has one, a frame's `checked` when true; and a DropTable's
+//! `temporary`, which the merged MirJson never writes. A long or an int is a JSON integer; a double, a BigDecimal and
+//! a window bound's number the text they were read from.
 
 use crate::mir::{
     Bound, Column, DateFmt, Frame, Lambda, NameQuoting, Offset, OutputCol, Projection, Reducer, SortKey, SourceUrl,
@@ -824,6 +825,7 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
             o.insert("temporary", Node::Bool(*temporary));
             o
         }
+        // the merged MirJson writes no `temporary`
         SqlDdl::DropTable {
             schema,
             table,
@@ -896,10 +898,18 @@ pub fn write_dml(d: &SqlDml) -> Node {
             quoting,
             columns,
             quoted_columns,
+            types,
+            delimiter,
+            quote,
+            size_limit_megabytes,
         } => {
             let mut o = target("loadCsv", schema, table, quoting);
             o.insert("columns", strings(columns));
             o.insert("quotedColumns", strings(quoted_columns));
+            o.insert("types", Node::Arr(types.iter().map(write_column_type).collect()));
+            o.insert("delimiter", s(&delimiter.to_string()));
+            o.insert("quote", s(&quote.to_string()));
+            o.insert("sizeLimitMegabytes", int(i64::from(*size_limit_megabytes)));
             o
         }
         SqlDml::CreateTempTableAs {
@@ -913,6 +923,13 @@ pub fn write_dml(d: &SqlDml) -> Node {
             o.insert("query", write_query(query));
             o.insert("columns", strings(columns));
             o.insert("staged", Node::Bool(*staged));
+            o
+        }
+        SqlDml::CreateTableAs { schema, table, query } => {
+            let mut o = tagged("createTableAs");
+            o.insert("schema", s_or_null(schema));
+            o.insert("table", s(table));
+            o.insert("query", write_query(query));
             o
         }
         SqlDml::InsertSelect {

@@ -1644,7 +1644,10 @@ impl AnsiSqlRenderer for Sqlite {
                 sb.push_str(");");
                 sb
             }
-            SqlDdl::DropTable { schema, table, quoting } => {
+            // main's SQLite drops a session's own table as any other (b820ed841 changed the base's alone)
+            SqlDdl::DropTable {
+                schema, table, quoting, ..
+            } => {
                 format!(
                     "Drop table if exists {};",
                     self.qualified(schema.as_deref(), table, *quoting)
@@ -1708,6 +1711,8 @@ impl AnsiSqlRenderer for Sqlite {
             | SqlDml::Update { .. }
             | SqlDml::DeleteWhere { .. }
             | SqlDml::Merge { .. }
+            // main's SQLite: a snapshot's copy the base's (super.render)
+            | SqlDml::CreateTableAs { .. }
             | SqlDml::LoadCsv { .. } => ansi::render_dml(self, dml),
         }
     }

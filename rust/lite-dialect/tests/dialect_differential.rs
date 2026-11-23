@@ -698,9 +698,10 @@ fn dml_query(dml: &SqlDml) -> Option<SqlQuery> {
         }))
     };
     match dml {
-        SqlDml::CreateTempTableAs { query, .. } | SqlDml::InsertSelect { query, .. } | SqlDml::Merge { query, .. } => {
-            Some(query.clone())
-        }
+        SqlDml::CreateTempTableAs { query, .. }
+        | SqlDml::CreateTableAs { query, .. }
+        | SqlDml::InsertSelect { query, .. }
+        | SqlDml::Merge { query, .. } => Some(query.clone()),
         SqlDml::Update {
             assignments, r#where, ..
         } => Some(select(

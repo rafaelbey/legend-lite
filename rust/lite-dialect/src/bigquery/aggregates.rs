@@ -611,7 +611,10 @@ impl BigQuery {
                 sb.push_str(");");
                 sb
             }
-            SqlDdl::DropTable { schema, table, quoting } => {
+            // main's BigQuery drops a session's own table as any other (b820ed841 changed the base's alone)
+            SqlDdl::DropTable {
+                schema, table, quoting, ..
+            } => {
                 format!(
                     "DROP TABLE IF EXISTS {};",
                     self.qualified(schema.as_deref(), table, *quoting)
