@@ -19,8 +19,11 @@ use lite_types::{
     Primitive, RelationType, SchemaAlgebra, Type, TypeError, Var, platform,
 };
 
-/// The oracle's size when it was frozen: fewer lines asked is a truncated oracle.
-const FLOOR: usize = 26_429;
+/// The oracle's size when it was frozen: fewer lines asked is a truncated oracle. 26,429 -> 26,339 on 2026-11-23 (stage
+/// A of ruling 46, the merge of main at 4dfbb5b76): main's 8e5f43c4a deleted `PlatformTypes.ASSERT_SQL_EQUALS_TDG`, so
+/// the oracle asks one type sample and three string samples fewer (90 lines: the constant, the sample, its 22 ops, its
+/// 17 relation-valued pairs and its equality row, the strings' 48), every other line the same once the samples renumber.
+const FLOOR: usize = 26_339;
 
 // ---- the oracle's text form, written
 

@@ -179,7 +179,6 @@ constants! {
     // Java: ASSERTS_PACKAGE + "assertEquals"
     ASSERT_EQUALS = "meta::pure::functions::asserts::assertEquals";
     ASSERT_SAME_SQL = "meta::relational::functions::asserts::assertSameSQL";
-    ASSERT_SQL_EQUALS_TDG = "meta::relational::testDataGeneration::tests::assertSqlEquals";
     ASSERT_EQUALS_DUAL_GOLDEN = "meta::relational::functions::sqlQueryToString::h2::assertEqualsH2Compatible";
     ASSERT_TDS_EQUIVALENT = "meta::pure::functions::relation::assertTdsEquivalent";
     FORMAT = "meta::pure::functions::string::format";
@@ -350,7 +349,6 @@ pub fn is_plus(name_or_fqn: &str) -> bool {
 pub fn is_verdict_function(fqn: &str) -> bool {
     fqn.starts_with(ASSERTS_PACKAGE)
         || fqn == ASSERT_SAME_SQL
-        || fqn == ASSERT_SQL_EQUALS_TDG
         || fqn == ASSERT_EQUALS_DUAL_GOLDEN
         || fqn == ASSERT_TDS_EQUIVALENT
 }
