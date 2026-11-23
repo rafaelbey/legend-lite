@@ -48,7 +48,8 @@ rust_test(
 # held to Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
 # recomputed and held to Java's;
-# and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it;
+# and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it
+# (the ops `deliver` and `csvLoad` too, which the stage A arms of 2026-11-23 hold; part A3 commits those arms);
 # and the engine text's zone shift held to java.time over the JDK's tzdb (//rust/oracles/tzdb: every region's offsets,
 # gaps and overlaps, and Java's own EngineStyleH2 renders), the embedded tzdb.bin held to the generator's output on the
 # build's JDK (a JDK bump that changes the rules fails until they are regenerated) (tests/dialect_differential.rs,

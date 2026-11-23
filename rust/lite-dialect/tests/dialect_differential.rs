@@ -9,7 +9,9 @@
 //! dialect's count is of its distinct inputs (an engine-text dialect's default configuration and the first dump's none
 //! are one configuration). An engine-text dialect's own ops (`engine.*`) are answered as its `EngineTextDialect`
 //! answers them: a query's text, a select list or null, a collection parameter's template, an alias, the temp table's
-//! read.
+//! read. Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
+//! its input the seam's `payload` (`{"source", "elements", "boundBefore", "runValues"}`) and its answer the delivered
+//! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text.
 //!
 //! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
 //! `LITE_DIALECT_FLOORS`) of its statements are identical. Each prints the counts by op and by MIR kind, the first
