@@ -71,7 +71,8 @@ pub enum CoreFn {
     SELECT,
     /// Relation `without(~cols)` (lite surface).
     WITHOUT,
-    /// `$r->read(~col)` (lite surface).
+    /// `$r->read(~col)` (lite surface); `$r->read(~[a, b])`, the row's values in several columns, a list without the
+    /// columns that have none (main's 911c08fa3).
     READ,
     /// Relation `distinct` / `distinct(~[cols])`.
     DISTINCT,
