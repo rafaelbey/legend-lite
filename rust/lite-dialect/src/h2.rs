@@ -1461,7 +1461,11 @@ impl AnsiSqlRenderer for H2 {
             return self.json_parse_cast(w, value);
         }
         // a scalar cast over a navigation extracts TEXT first: H2 rejects JSON -> number/boolean casts outright and its
-        // VARCHAR cast keeps the JSON quoting (probed) -- TRIM strips it
+        // VARCHAR cast is the value's JSON text (probed). A JSON STRING is that text unquoted and unescaped: H2
+        // normalizes a string when it parses it, so its text escapes only a quote, a backslash and a control character,
+        // each of which STRINGDECODE reads back exactly (main's JSON pass 4, d3f418abd, measured on 2.5.252: until then
+        // TRIM stripped the quotes and kept every escape). A number or a boolean is its text; a JSON null SQL's NULL; a
+        // decimal target takes the text as a scalar one does
         let navigation = matches!(
             value,
             SqlExpr::Call {
@@ -1469,10 +1473,16 @@ impl AnsiSqlRenderer for H2 {
                 ..
             }
         ) || matches!(value, SqlExpr::StructGet { .. });
-        if navigation && matches!(target, SqlType::Scalar(_)) {
-            w.append("CAST(TRIM(BOTH '\"' FROM CAST(")
+        if navigation && matches!(target, SqlType::Scalar(_) | SqlType::Decimal { .. }) {
+            w.append("CAST(CASE WHEN CAST(")
                 .expr(self, value, 0)?
-                .append(" AS VARCHAR)) AS ");
+                .append(" AS VARCHAR) LIKE '\"%' THEN STRINGDECODE(SUBSTRING(CAST(")
+                .expr(self, value, 0)?
+                .append(" AS VARCHAR), 2, LENGTH(CAST(")
+                .expr(self, value, 0)?
+                .append(" AS VARCHAR)) - 2)) ELSE NULLIF(CAST(")
+                .expr(self, value, 0)?
+                .append(" AS VARCHAR), 'null') END AS ");
             let t = ansi::cast_type_name(self, target)?;
             w.append(&t).append(")");
             return Ok(());

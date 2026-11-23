@@ -800,16 +800,20 @@ fn h2_navigates_typed_json() {
     assert_eq!(modern(&lit), "JSON_OBJECT('a': 1, 'it''s': 's')");
     let field = crate::build::struct_get(j.clone(), "f\"");
     assert_eq!(modern(&field), "(\"t0\".J).\"f\"\"\"");
-    // a scalar cast over navigation extracts text and strips its quoting; a cast to JSON parses, as H2's
+    // a scalar cast over navigation extracts text, a string's unquoted and unescaped by STRINGDECODE, a JSON null SQL's
+    // NULL (main's JSON pass 4); a cast to JSON parses, as H2's
     let bigint = SqlType::Scalar(Scalar::Bigint);
+    let text = |x: &str, t: &str| {
+        format!(
+            "CAST(CASE WHEN CAST({x} AS VARCHAR) LIKE '\"%' THEN STRINGDECODE(SUBSTRING(CAST({x} AS VARCHAR), 2, \
+             LENGTH(CAST({x} AS VARCHAR)) - 2)) ELSE NULLIF(CAST({x} AS VARCHAR), 'null') END AS {t})"
+        )
+    };
     assert_eq!(
         modern(&cast(get(string_lit("k")), bigint.clone())),
-        "CAST(TRIM(BOTH '\"' FROM CAST((\"t0\".J).\"k\" AS VARCHAR)) AS BIGINT)"
+        text("(\"t0\".J).\"k\"", "BIGINT")
     );
-    assert_eq!(
-        modern(&cast(field, bigint)),
-        "CAST(TRIM(BOTH '\"' FROM CAST((\"t0\".J).\"f\"\"\" AS VARCHAR)) AS BIGINT)"
-    );
+    assert_eq!(modern(&cast(field, bigint)), text("(\"t0\".J).\"f\"\"\"", "BIGINT"));
     assert_eq!(
         modern(&cast(get(string_lit("k")), SqlType::Scalar(Scalar::Json))),
         "((\"t0\".J).\"k\" FORMAT JSON)"
