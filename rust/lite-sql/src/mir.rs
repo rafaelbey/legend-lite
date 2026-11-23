@@ -6,13 +6,13 @@
 //! (`r#type`, `r#fn`, `r#where`, `r#in`); a Java `Map` is its entries in order; a nullable component is an `Option`.
 //!
 //! Where Java types a component narrowly -- `StoredRead.column` a `Column`, `FoldCall.lambda` a `Lambda`,
-//! `Pivot.Using.agg` a `Reducer`, `DeferredTdsString.inner` a `SqlSelect` -- the record is a struct of its own, which
-//! its variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` have no variant: they are resolved before a plan is
+//! `Pivot.Using.agg` a `Reducer`, `DeferredTdsString.inner` a `SqlSelect`, `Values.payload` a `SourceUrl` -- the
+//! record is a struct of its own, which its variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` have no variant: they are resolved before a plan is
 //! written, and MirJson refuses them.
 
 use crate::names::{
     AggFn, CatalogGrid, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder,
-    Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
+    Origin, ParamKind, Quantifier, Scalar, SourceUrlForm, SqlFn, TdsForm,
 };
 use crate::stmt::ColumnType;
 use lite_json::Error;
@@ -72,6 +72,12 @@ pub struct SqlWith {
     pub ctes: Vec<Cte>,
     pub body: Box<SqlQuery>,
     pub recursive: bool,
+}
+
+impl SqlWith {
+    /// Java's `SqlWith.SHARED_PREFIX` (main's `4c3a2cfbe`, merged 2026-11-23): the name a relation the statement reads
+    /// more than once is written once under, `__let<n>`.
+    pub const SHARED_PREFIX: &'static str = "__let";
 }
 
 /// Java's `SqlWith.Cte`.
@@ -153,18 +159,17 @@ pub enum SqlSource {
         alias: String,
         outputs: Vec<OutputCol>,
     },
+    /// `payload` (main's `b1f4359b8`, merged 2026-11-23): where these are a `data:` payload's rows a dialect writes
+    /// into its statement, the payload's source named by its digest; `None` for every other relation of literals.
     Values {
         rows: Vec<Vec<SqlExpr>>,
         columns: Vec<String>,
         alias: String,
         outputs: Vec<OutputCol>,
+        payload: Option<SourceUrl>,
     },
     Dual,
-    SourceUrl {
-        url: String,
-        alias: String,
-        outputs: Vec<OutputCol>,
-    },
+    SourceUrl(SourceUrl),
     RawSql {
         sql: String,
         alias: String,
@@ -193,6 +198,37 @@ pub enum SqlSource {
         alias: String,
         outputs: Vec<OutputCol>,
     },
+}
+
+/// Java's `SqlSource.SourceUrl`: an external semi-structured source, a `data:` payload or a `file:` the dialect
+/// reads. `form` (main's `2f164ec44`, merged 2026-11-23): what one row is -- an array's element, or a JSON connection's
+/// record and its place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceUrl {
+    pub url: String,
+    pub alias: String,
+    pub outputs: Vec<OutputCol>,
+    pub form: SourceUrlForm,
+}
+
+impl SourceUrl {
+    /// Java's `SourceUrl.PLACE`: a RECORDS source's column of each record's place.
+    pub const PLACE: &'static str = "u_frame_ord__";
+
+    /// Java's `SourceUrl.byDigest`: the location of a `data:` payload bound by its statement, named by its SHA-256.
+    pub fn by_digest(digest: &str) -> String {
+        format!("data:application/json;sha256={digest},")
+    }
+
+    /// Java's `SourceUrl.namesByDigest`: whether `url` names a payload by its digest.
+    pub fn names_by_digest(url: &str) -> bool {
+        url.starts_with("data:application/json;sha256=")
+    }
+
+    /// Java's `placed()`: whether this source reads each row's place beside it (`PLACE` among its outputs).
+    pub fn placed(&self) -> bool {
+        self.outputs.iter().any(|o| o.name == SourceUrl::PLACE)
+    }
 }
 
 /// Java's `SqlSource.Pivot.Using`.

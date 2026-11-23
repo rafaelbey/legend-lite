@@ -233,6 +233,7 @@ pub fn rewrite_source<R: SqlRewriter + ?Sized>(r: &mut R, s: SqlSource) -> Resul
             columns,
             alias,
             outputs,
+            payload,
         } => SqlSource::Values {
             rows: rows
                 .into_iter()
@@ -241,6 +242,8 @@ pub fn rewrite_source<R: SqlRewriter + ?Sized>(r: &mut R, s: SqlSource) -> Resul
             columns,
             alias,
             outputs,
+            // main's SqlRewriter keeps it (b1f4359b8)
+            payload,
         },
         SqlSource::Join {
             left,

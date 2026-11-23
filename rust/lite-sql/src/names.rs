@@ -407,6 +407,15 @@ java_enum! {
 }
 
 java_enum! {
+    /// Java's `SqlSource.SourceUrl.Form` (main's `2f164ec44`, merged 2026-11-23): what one row of the source is -- an
+    /// array's element, or a JSON connection's record and its place.
+    SourceUrlForm {
+        Elements => "ELEMENTS",
+        Records => "RECORDS",
+    }
+}
+
+java_enum! {
     /// Java's `SqlSource.Catalog.Grid`.
     CatalogGrid {
         Schemas => "SCHEMAS",

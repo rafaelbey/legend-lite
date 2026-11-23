@@ -3,7 +3,7 @@
 
 //! Every tag family round-trips, text to MIR to text, byte for byte; an unknown tag or constant is refused by name.
 //! The samples are MirJson as Java's writer spells it: every field, in its order, null for an absent value (but a
-//! frame's checked, which main's MirJson writes only when set).
+//! values' payload and a frame's checked, which main's MirJson writes only when set).
 
 use crate::*;
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
@@ -556,7 +556,12 @@ fn every_source_tag_round_trips() {
         t("dual", &[]),
         t(
             "sourceUrl",
-            &[("url", &s("file:///x.csv")), ("alias", &s("u")), ("outputs", "[]")],
+            &[
+                ("url", &s("file:///x.csv")),
+                ("alias", &s("u")),
+                ("outputs", "[]"),
+                ("form", &s("ELEMENTS")),
+            ],
         ),
         t(
             "rawSql",
@@ -894,6 +899,16 @@ fn an_unknown_tag_or_constant_is_refused_by_name() {
     let windowed = window(&ranking, &frame(&t("sideways", &[]), &t("currentRow", &[])));
     assert_eq!(refusal(&windowed, read_expr), "unknown window bound tag 'sideways'");
     assert_eq!(refusal(&param(&s("NOPE")), read_expr), "unknown declared kind 'NOPE'");
+    let url = t(
+        "sourceUrl",
+        &[
+            ("url", &s("data:,")),
+            ("alias", &s("u")),
+            ("outputs", "[]"),
+            ("form", &s("NOPE")),
+        ],
+    );
+    assert_eq!(refusal(&url, read_source), "unknown form 'NOPE'");
 }
 
 #[test]
@@ -957,6 +972,18 @@ fn a_narrowly_typed_field_takes_only_its_type() {
         ],
     );
     assert_eq!(refusal(&pivot, read_source), "a pivot's aggregate is not a reducer");
+    // main's Values.payload is a SourceUrl (b1f4359b8)
+    let values = t(
+        "values",
+        &[
+            ("rows", "[]"),
+            ("columns", "[]"),
+            ("alias", &s("v")),
+            ("outputs", "[]"),
+            ("payload", &t("dual", &[])),
+        ],
+    );
+    assert_eq!(refusal(&values, read_source), "a payload's source is not a sourceUrl");
 }
 
 #[test]
@@ -1032,10 +1059,14 @@ fn every_name_table_is_javas() {
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
     assert_eq!(names(DatePart::ALL, DatePart::as_str, DatePart::from_name), 13);
     assert_eq!(names(JsonKind::ALL, JsonKind::as_str, JsonKind::from_name), 8);
-    // 2026-11-23: main deleted ValueKind with the type hole (P4, 4793298ba); its DeclaredKind
+    // 2026-11-23: main deleted ValueKind with the type hole (P4, 4793298ba); its DeclaredKind and SourceUrl.Form
     assert_eq!(
         names(DeclaredKind::ALL, DeclaredKind::as_str, DeclaredKind::from_name),
         5
+    );
+    assert_eq!(
+        names(SourceUrlForm::ALL, SourceUrlForm::as_str, SourceUrlForm::from_name),
+        2
     );
     assert_eq!(names(Origin::ALL, Origin::as_str, Origin::from_name), 4);
     assert_eq!(names(NullOrder::ALL, NullOrder::as_str, NullOrder::from_name), 2);
@@ -1194,4 +1225,67 @@ fn an_integer_bound_is_an_integer_offset() {
     );
     let too_big = window(&ranking, &frame(&bound("Integer", "2147483648"), &t("currentRow", &[])));
     assert_eq!(refusal(&too_big, read_expr), "not a window bound number: '2147483648'");
+}
+
+#[test]
+fn a_source_says_its_form_and_values_their_payload() {
+    // main's SourceUrl.form (2f164ec44) and Values.payload (b1f4359b8)
+    let place = o(&[
+        ("name", &s("u_frame_ord__")),
+        ("type", &scalar("BIGINT")),
+        ("nullable", "false"),
+        ("origin", &s("DERIVED")),
+    ]);
+    let url = |form: &str, outputs: &str| {
+        t(
+            "sourceUrl",
+            &[
+                ("url", &s("data:application/json;sha256=ab,")),
+                ("alias", &s("u")),
+                ("outputs", outputs),
+                ("form", &s(form)),
+            ],
+        )
+    };
+    let SqlSource::SourceUrl(u) = round_trip(&url("RECORDS", &a(&[&place])), read_source, write_source) else {
+        panic!()
+    };
+    assert_eq!((u.form, u.placed()), (SourceUrlForm::Records, true));
+    assert!(SourceUrl::names_by_digest(&u.url) && u.url == SourceUrl::by_digest("ab"));
+    let SqlSource::SourceUrl(u) = round_trip(&url("ELEMENTS", "[]"), read_source, write_source) else {
+        panic!()
+    };
+    assert_eq!((u.form, u.placed()), (SourceUrlForm::Elements, false));
+    assert!(!SourceUrl::names_by_digest("data:application/json,[]"));
+    let missing = t(
+        "sourceUrl",
+        &[("url", &s("data:,")), ("alias", &s("u")), ("outputs", "[]")],
+    );
+    assert_eq!(refusal(&missing, read_source), "missing field 'form'");
+    let alias = s("v");
+    let values = |payload: Option<&str>| {
+        let mut fields = vec![
+            ("rows", "[]"),
+            ("columns", "[]"),
+            ("alias", alias.as_str()),
+            ("outputs", "[]"),
+        ];
+        fields.extend(payload.map(|p| ("payload", p)));
+        t("values", &fields)
+    };
+    let named = url("ELEMENTS", "[]");
+    let SqlSource::Values { payload, .. } = round_trip(&values(Some(&named)), read_source, write_source) else {
+        panic!()
+    };
+    assert_eq!(payload.map(|p| p.url), Some(SourceUrl::by_digest("ab")));
+    let SqlSource::Values { payload, .. } = round_trip(&values(None), read_source, write_source) else {
+        panic!()
+    };
+    assert_eq!(payload, None);
+}
+
+#[test]
+fn the_trees_new_constants_are_javas() {
+    // main's SqlWith.SHARED_PREFIX (4c3a2cfbe) and SourceUrl.PLACE
+    assert_eq!((SqlWith::SHARED_PREFIX, SourceUrl::PLACE), ("__let", "u_frame_ord__"));
 }

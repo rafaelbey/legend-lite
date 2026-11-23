@@ -1472,7 +1472,7 @@ pub fn source_outputs(s: &SqlSource) -> &[OutputCol] {
         | SqlSource::Join { outputs, .. }
         | SqlSource::Pivot { outputs, .. }
         | SqlSource::Values { outputs, .. }
-        | SqlSource::SourceUrl { outputs, .. }
+        | SqlSource::SourceUrl(lite_sql::SourceUrl { outputs, .. })
         | SqlSource::RawSql { outputs, .. }
         | SqlSource::GridReport { outputs, .. }
         | SqlSource::Catalog { outputs, .. }
@@ -1494,7 +1494,7 @@ pub fn source_alias(s: &SqlSource) -> Result<&str, Refusal> {
         | SqlSource::Cte { alias, .. }
         | SqlSource::Pivot { alias, .. }
         | SqlSource::Values { alias, .. }
-        | SqlSource::SourceUrl { alias, .. }
+        | SqlSource::SourceUrl(lite_sql::SourceUrl { alias, .. })
         | SqlSource::RawSql { alias, .. }
         | SqlSource::GridReport { alias, .. }
         | SqlSource::Catalog { alias, .. }

@@ -67,6 +67,7 @@ fn anchor() -> SqlSource {
         columns: vec!["_anchor".into()],
         alias: "t2".into(),
         outputs: vec![out("_anchor", t(Scalar::Bigint), Origin::Derived)],
+        payload: None,
     }
 }
 

@@ -1172,12 +1172,18 @@ pub fn copy_with_alias(src: &SqlSource, alias: &str) -> Option<SqlSource> {
             frame_name: None,
         },
         SqlSource::Values {
-            rows, columns, outputs, ..
+            rows,
+            columns,
+            outputs,
+            payload,
+            ..
         } => SqlSource::Values {
             rows: rows.clone(),
             columns: columns.clone(),
             alias,
             outputs: outputs.clone(),
+            // main's CarrierStrategies.copyWithAlias keeps it (b1f4359b8)
+            payload: payload.clone(),
         },
         _ => return None,
     })

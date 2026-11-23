@@ -7,8 +7,8 @@
 //!
 //! - every record, field for field (`mir`, `stmt`), and every Java enum the MIR names, constant for constant, with
 //!   its `name()` (`names`);
-//! - MirJson's wire: its tags, its field names and their order, null written for an absent value (but a frame's
-//!   `checked`, which main's MirJson writes only when set: merged 2026-11-23 at `4dfbb5b76`),
+//! - MirJson's wire: its tags, its field names and their order, null written for an absent value (but a values'
+//!   `payload` and a frame's `checked`, which main's MirJson writes only when set: merged 2026-11-23 at `4dfbb5b76`),
 //!   a long or an int as a JSON integer, and a double, a BigDecimal and a window bound's number as the text Java
 //!   wrote -- so for any MirJson Java wrote, `write_x(&read_x(o)?)` is `o` again, byte for byte;
 //! - its refusals: an unknown tag or constant is refused by name, worded as Java's `named` words it.
@@ -27,13 +27,13 @@ mod write;
 pub use lite_json::Error;
 pub use mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
-    OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
-    SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TDS_NULL_CELL, TaggedSlot, TypeFact, When,
-    pivot_presented,
+    OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery,
+    SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TDS_NULL_CELL, TaggedSlot, TypeFact,
+    When, pivot_presented,
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
-    NullOrder, Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
+    NullOrder, Origin, ParamKind, Quantifier, Scalar, SourceUrlForm, SqlFn, TdsForm,
 };
 pub use read::{
     EXPR_TAGS, read_agg, read_column_type, read_ddl, read_dml, read_expr, read_fact, read_query, read_source, read_type,

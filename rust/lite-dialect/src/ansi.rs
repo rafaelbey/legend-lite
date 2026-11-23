@@ -426,6 +426,7 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             w.append("(${").append(var_name).append("}) as ").append(&a);
             Ok(())
         }
+        // a payload's digest (main's Values.payload, b1f4359b8): renderers read no part of it
         SqlSource::Values {
             rows,
             columns,
@@ -459,7 +460,9 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             w.append(") AS ").append(&a);
             Ok(())
         }
-        SqlSource::SourceUrl { url, alias, .. } => {
+        // STAGE-A-REPLAY: AnsiSqlRenderer.java:sourceUrl(SqlWriter, SqlSource.SourceUrl) and each dialect's override
+        // (main's 2f164ec44, 101b557bf, b1f4359b8): its form, a bound or inline payload; here still the url's text
+        SqlSource::SourceUrl(lite_sql::SourceUrl { url, alias, .. }) => {
             w.append("(");
             d.nl(w, depth + 1);
             let text = d.source_url(url)?;

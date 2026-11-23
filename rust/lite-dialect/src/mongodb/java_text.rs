@@ -9,8 +9,8 @@
 
 use crate::java::{column_type_text, output_cols_text, sql_type_text, type_fact_text};
 use lite_sql::{
-    Bound, Column, DateFmt, Frame, Lambda, Offset, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
-    SqlSource,
+    Bound, Column, DateFmt, Frame, Lambda, Offset, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery,
+    SqlSelect, SqlSource,
 };
 
 /// A list of strings as Java's `List.toString` writes it.
@@ -124,6 +124,17 @@ fn date_fmt(p: &DateFmt) -> String {
         DateFmt::Part(part) => part.as_str().to_owned(),
         DateFmt::Text { s } => format!("Text[s={s}]"),
     }
+}
+
+/// `SqlSource.SourceUrl`'s record `toString`, its form main's (2f164ec44, merged 2026-11-23).
+fn source_url(u: &SourceUrl) -> String {
+    format!(
+        "SourceUrl[url={}, alias={}, outputs={}, form={}]",
+        u.url,
+        u.alias,
+        output_cols_text(&u.outputs),
+        u.form
+    )
 }
 
 /// An expression's record `toString`.
@@ -532,19 +543,16 @@ pub fn source(s: &SqlSource) -> String {
             columns,
             alias,
             outputs,
+            payload,
         } => format!(
-            "Values[rows={}, columns={}, alias={alias}, outputs={}]",
+            "Values[rows={}, columns={}, alias={alias}, outputs={}, payload={}]",
             list(rows, |r| exprs(r)),
             strings(columns),
-            output_cols_text(outputs)
+            output_cols_text(outputs),
+            payload.as_ref().map_or_else(|| "null".to_owned(), source_url)
         ),
         SqlSource::Dual => "Dual[]".to_owned(),
-        SqlSource::SourceUrl { url, alias, outputs } => {
-            format!(
-                "SourceUrl[url={url}, alias={alias}, outputs={}]",
-                output_cols_text(outputs)
-            )
-        }
+        SqlSource::SourceUrl(u) => source_url(u),
         SqlSource::RawSql {
             sql,
             alias,

@@ -7,12 +7,12 @@
 
 use crate::mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
-    OutputCol, PivotUsing, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType,
-    SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot, TypeFact, When,
+    OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource,
+    SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot, TypeFact, When,
 };
 use crate::names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
-    NullOrder, Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
+    NullOrder, Origin, ParamKind, Quantifier, Scalar, SourceUrlForm, SqlFn, TdsForm,
 };
 use crate::stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
 use lite_json::{Error, Node, Obj};
@@ -289,13 +289,22 @@ pub fn read_source(o: &Obj) -> Result<SqlSource, Error> {
             columns: strings(o.arr("columns")?)?,
             alias: alias()?,
             outputs: outputs()?,
+            // Java's `(SqlSource.SourceUrl) readSource(named)`
+            payload: match o.obj_or_null("payload")? {
+                None => None,
+                Some(named) => match read_source(named)? {
+                    SqlSource::SourceUrl(u) => Some(u),
+                    _ => return Err(Error("a payload's source is not a sourceUrl".to_owned())),
+                },
+            },
         },
         "dual" => SqlSource::Dual,
-        "sourceUrl" => SqlSource::SourceUrl {
+        "sourceUrl" => SqlSource::SourceUrl(SourceUrl {
             url: string(o, "url")?,
             alias: alias()?,
             outputs: outputs()?,
-        },
+            form: named(SourceUrlForm::from_name, o.str("form")?, "form")?,
+        }),
         "rawSql" => SqlSource::RawSql {
             sql: string(o, "sql")?,
             alias: alias()?,

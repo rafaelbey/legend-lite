@@ -1111,6 +1111,7 @@ fn the_ddl_and_the_store_writes() {
             nullable: false,
             origin: Origin::Derived,
         }],
+        payload: None,
     };
     let rows = SqlQuery::Select(Box::new(select(
         vec![projection(

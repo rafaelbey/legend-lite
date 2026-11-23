@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The writer: MirJson's `query`, `source`, `expr`, ..., each object's fields in the order Java puts them. Every
-//! field is written, a nullable one absent as JSON null -- but for the one Java writes only when set (main's, merged
-//! 2026-11-23): a frame's `checked` when true. A long or an int is a JSON integer; a double, a BigDecimal and a window
-//! bound's number the text they were read from.
+//! field is written, a nullable one absent as JSON null -- but for the two Java writes only when set (main's, merged
+//! 2026-11-23): a values' `payload` when it has one, a frame's `checked` when true. A long or an int is a JSON
+//! integer; a double, a BigDecimal and a window bound's number the text they were read from.
 
 use crate::mir::{
-    Bound, Column, DateFmt, Frame, Lambda, NameQuoting, Offset, OutputCol, Projection, Reducer, SortKey, SqlAgg,
-    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
+    Bound, Column, DateFmt, Frame, Lambda, NameQuoting, Offset, OutputCol, Projection, Reducer, SortKey, SourceUrl,
+    SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
 use crate::stmt::{ColumnType, SqlDdl, SqlDml};
 use lite_json::{Node, Num, Obj};
@@ -229,22 +229,20 @@ pub fn write_source(src: &SqlSource) -> Node {
             columns,
             alias,
             outputs,
+            payload,
         } => {
             let mut o = tagged("values");
             o.insert("rows", Node::Arr(rows.iter().map(|r| exprs(r)).collect()));
             o.insert("columns", strings(columns));
             o.insert("alias", s(alias));
             o.insert("outputs", output_cols(outputs));
+            if let Some(named) = payload {
+                o.insert("payload", Node::Obj(source_url(named)));
+            }
             o
         }
         SqlSource::Dual => tagged("dual"),
-        SqlSource::SourceUrl { url, alias, outputs } => {
-            let mut o = tagged("sourceUrl");
-            o.insert("url", s(url));
-            o.insert("alias", s(alias));
-            o.insert("outputs", output_cols(outputs));
-            o
-        }
+        SqlSource::SourceUrl(u) => source_url(u),
         SqlSource::RawSql {
             sql,
             alias,
@@ -301,6 +299,15 @@ pub fn write_source(src: &SqlSource) -> Node {
         }
     };
     Node::Obj(o)
+}
+
+fn source_url(u: &SourceUrl) -> Obj {
+    let mut o = tagged("sourceUrl");
+    o.insert("url", s(&u.url));
+    o.insert("alias", s(&u.alias));
+    o.insert("outputs", output_cols(&u.outputs));
+    o.insert("form", s(u.form.as_str()));
+    o
 }
 
 /// An expression's tag and its type fact, the first two fields of every expression.
