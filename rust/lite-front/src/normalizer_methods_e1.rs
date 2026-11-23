@@ -164,7 +164,9 @@ fn vs(w: &mut Writer, v: &ValueSpecification) {
         }),
         V::SqlIsland(x) => node(w, "SqlIsland", |w| {
             string(w, &x.sql);
-            string(w, &x.language);
+            // `language == other.language()`: the language by its opener, one-to-one with the constant (as its
+            // `hashCode` reads it)
+            string(w, &JStr::from(x.language.opener()));
             opt_string(w, x.profile.as_ref());
         }),
         V::GqlIsland(x) => node(w, "GqlIsland", |w| leaf(w, &*x.document)),

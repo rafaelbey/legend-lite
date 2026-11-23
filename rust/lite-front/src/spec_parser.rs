@@ -33,13 +33,13 @@ use crate::operator_parts::{ArithPart, BoolPart, arithmetic_part, boolean_part};
 use crate::records::{
     AppliedFunction, CBoolean, CDate, CDecimal, CFloat, CInteger, CLatestDate, CString, CTime, ColSpec, ColSpecArray,
     ColumnInstance, Element, EnumValue, GqlIsland, GraphFetchLiteral, GraphFetchLiteralNode,
-    GraphFetchLiteralSubTypeNode, KeyExpression, LambdaFunction, Multiplicity, NewInstance, NewInstanceCast,
-    NewInstanceKeyBinding, PStereotype, PTaggedValue, PathLiteral, PathLiteralPathArg, PathLiteralPathArgCollectionArg,
-    PathLiteralPathArgDateArg, PathLiteralPathArgEnumArg, PathLiteralPathArgIntArg, PathLiteralPathArgLatest,
-    PathLiteralPathArgStrArg, PathLiteralSegment, QuotedGrammarCall, QuotedTreeCall, SourceInfo, SqlIsland, TdsLiteral,
-    TypeAnnotation, TypeAnnotationMultiplicityRef, TypeAnnotationNamed, TypeAnnotationRelationShape,
-    TypeAnnotationRelationShapeColumn, TypeAnnotationWildcard, TypeExpression, TypeExpressionGeneric,
-    ValueSpecification, Variable,
+    GraphFetchLiteralSubTypeNode, IslandLanguage, KeyExpression, LambdaFunction, Multiplicity, NewInstance,
+    NewInstanceCast, NewInstanceKeyBinding, PStereotype, PTaggedValue, PathLiteral, PathLiteralPathArg,
+    PathLiteralPathArgCollectionArg, PathLiteralPathArgDateArg, PathLiteralPathArgEnumArg, PathLiteralPathArgIntArg,
+    PathLiteralPathArgLatest, PathLiteralPathArgStrArg, PathLiteralSegment, QuotedGrammarCall, QuotedTreeCall,
+    SourceInfo, SqlIsland, TdsLiteral, TypeAnnotation, TypeAnnotationMultiplicityRef, TypeAnnotationNamed,
+    TypeAnnotationRelationShape, TypeAnnotationRelationShapeColumn, TypeAnnotationWildcard, TypeExpression,
+    TypeExpressionGeneric, ValueSpecification, Variable,
 };
 use crate::temporal::{TemporalError, parse_date, parse_time};
 use crate::ustr::{
@@ -3085,9 +3085,9 @@ impl<'t, 's> SpecParser<'t, 's> {
         }
     }
 
-    /// `#{...}#` (a graph-fetch tree), `#>{...}#` (a table reference), `#SQL{...}#`, `#GQL{...}#`, lite's `#IQ{...}#`
-    /// and `#Cypher{...}#`, the platform's legacy `#Class{...}#`: the content collected to the island's `}#` (nested
-    /// islands kept inside).
+    /// `#{...}#` (a graph-fetch tree), `#>{...}#` (a table reference), a query-text island of a language of
+    /// [`IslandLanguage`]'s (`#SQL{...}#`, lite's `#IQ{...}#`, `#Cypher{...}#` and `#TS{...}#`), `#GQL{...}#`, the
+    /// platform's legacy `#Class{...}#`: the content collected to the island's `}#` (nested islands kept inside).
     fn parse_dsl(&mut self) -> R<ValueSpecification> {
         let island_start = self.pos;
         let island_open = self.text();
@@ -3116,11 +3116,8 @@ impl<'t, 's> SpecParser<'t, 's> {
             }
             self.pos += 1;
         }
-        if eq(dsl_type, "IQ") || starts_with(dsl_type, "IQ:") {
-            return self.iq_island(dsl_type, content, island_start);
-        }
-        if eq(dsl_type, "Cypher") {
-            return self.cypher_island(dsl_type, content, island_start);
+        if let Some(language) = IslandLanguage::named(dsl_type) {
+            return self.query_island(language, dsl_type, content, island_start);
         }
         if dsl_type.is_empty() {
             // the tree is the source between the opener '#{' and the closer '}#'
@@ -3133,14 +3130,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             let content_text = trim(&content);
             let span = self.span_of(island_start, self.pos - 1);
             return self.parse_table_reference(content_text, span).map(vs_fn);
-        }
-        if eq(dsl_type, "SQL") {
-            return Ok(VS::SqlIsland(Arc::new(SqlIsland {
-                sql: JStr(content),
-                pos: self.span(island_start, self.pos - 1),
-                language: JStr::from("SQL"),
-                profile: None,
-            })));
         }
         if eq(dsl_type, "GQL") {
             // parsed from the raw source slice, laid at the opener's end
@@ -3170,46 +3159,30 @@ impl<'t, 's> SpecParser<'t, 's> {
         Err(self.error(jcat!("unknown DSL island type: '#", dsl_type, "{'")))
     }
 
-    /// `#Cypher{ MATCH ... }#`: lite's island, its text untrimmed; unknown at the engine's dialect.
-    fn cypher_island(&self, dsl_type: &[u16], cypher: Vec<u16>, island_start: usize) -> R<ValueSpecification> {
-        if self.dialect.refuses_lite_extensions() {
+    /// A query-text island (`#SQL{...}#`, `#IQ{...}#`, `#IQ:<profile>{...}#`, `#Cypher{...}#`, `#TS{...}#`): its
+    /// language's facts are [`IslandLanguage`]'s, its text untrimmed. A lite extension is refused at the engine's
+    /// dialect as any unknown island type; a profile outside the language's closed set is refused by name.
+    fn query_island(
+        &self,
+        language: IslandLanguage,
+        dsl_type: &[u16],
+        text: Vec<u16>,
+        island_start: usize,
+    ) -> R<ValueSpecification> {
+        if language.lite_extension() && self.dialect.refuses_lite_extensions() {
             return Err(self.error(jcat!("unknown DSL island type: '#", dsl_type, "{'")));
         }
-        Ok(VS::SqlIsland(Arc::new(SqlIsland {
-            sql: JStr(cypher),
-            pos: self.span(island_start, self.pos - 1),
-            language: JStr::from("Cypher"),
-            profile: None,
-        })))
-    }
-
-    /// `#IQ{...}#` / `#IQ:<profile>{...}#`: lite's SAP IQ island, a profile one of `IqProfile`'s closed set.
-    fn iq_island(&self, dsl_type: &[u16], sql: Vec<u16>, island_start: usize) -> R<ValueSpecification> {
-        if self.dialect.refuses_lite_extensions() {
-            return Err(self.error(jcat!("unknown DSL island type: '#", dsl_type, "{'")));
-        }
-        let mut profile = None;
-        if starts_with(dsl_type, "IQ:") {
-            let p = &dsl_type[3..];
-            if !IQ_PROFILES.iter().any(|name| eq(p, name)) {
-                return Err(throw_at(
-                    self.tokens,
-                    island_start,
-                    jcat!(
-                        "unknown #IQ{...}# profile '",
-                        p,
-                        "': a profile is one of ",
-                        IQ_PROFILES.join(", ")
-                    ),
-                ));
-            }
-            profile = Some(JStr::from(p));
+        let profile = language.profile_of(dsl_type);
+        if let Some(p) = profile
+            && let Some(unknown) = language.unknown_profile(p)
+        {
+            return Err(throw_at(self.tokens, island_start, unknown));
         }
         Ok(VS::SqlIsland(Arc::new(SqlIsland {
-            sql: JStr(sql),
+            sql: JStr(text),
             pos: self.span(island_start, self.pos - 1),
-            language: JStr::from("IQ"),
-            profile,
+            language,
+            profile: profile.map(JStr::from),
         })))
     }
 
@@ -3629,18 +3602,6 @@ fn spelled_relation(name: &[u16]) -> bool {
         Some(cut) => eq(&name[cut + 2..], "Relation"),
     }
 }
-
-/// `IqProfile`'s spellings, in declaration order.
-const IQ_PROFILES: &[&str] = &[
-    "iq16-default",
-    "iq16-odbc",
-    "iq16-tds",
-    "sqla17-default",
-    "sqla17-tds",
-    "iq17-default",
-    "iq17-odbc",
-    "iq17-tds",
-];
 
 /// A legacy island kind: a possibly qualified type name.
 fn is_type_name_shaped(s: &[u16]) -> bool {

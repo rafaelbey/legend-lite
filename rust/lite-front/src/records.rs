@@ -9677,7 +9677,7 @@ impl Codec for QuotedTreeCall {
 pub struct SqlIsland {
     pub sql: JStr,
     pub pos: Option<Box<SourceInfo>>,
-    pub language: JStr,
+    pub language: IslandLanguage,
     pub profile: Option<JStr>,
 }
 
@@ -9690,7 +9690,7 @@ impl Codec for SqlIsland {
         w.raw(",\"pos\":");
         match &self.pos { None => w.raw("null"), Some(v) => { v.write(w, true); } }
         w.raw(",\"language\":");
-        { let v = &self.language; w.string(v); }
+        { let v = &self.language; v.write(w, true); }
         w.raw(",\"profile\":");
         match &self.profile { None => w.raw("null"), Some(v) => { w.string(v); } }
         w.raw("}");
@@ -11052,6 +11052,26 @@ impl Codec for TypeExpressionOp {
             TypeExpressionOp::UNION => "\"UNION\"",
             TypeExpressionOp::DIFFERENCE => "\"DIFFERENCE\"",
             TypeExpressionOp::SUBSET => "\"SUBSET\"",
+        });
+    }
+}
+
+/// `com.legend.protocol.spec.IslandLanguage` (enum)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IslandLanguage {
+    SQL,
+    IQ,
+    CYPHER,
+    TS,
+}
+
+impl Codec for IslandLanguage {
+    fn write(&self, w: &mut Writer, _exact: bool) {
+        w.raw(match self {
+            IslandLanguage::SQL => "\"SQL\"",
+            IslandLanguage::IQ => "\"IQ\"",
+            IslandLanguage::CYPHER => "\"CYPHER\"",
+            IslandLanguage::TS => "\"TS\"",
         });
     }
 }

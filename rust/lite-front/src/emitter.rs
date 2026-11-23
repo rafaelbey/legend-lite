@@ -1590,17 +1590,16 @@ pub(crate) fn gql_island(b: &mut Buf, gi: &GqlIsland, span_override: Option<&Sou
     Ok(())
 }
 
-/// `#SQL{ ... }#` (and the Cypher and IQ islands): a classInstance whose value is the text.
+/// A query-text island (`#SQL{ ... }#`, and the IQ, Cypher and TS islands): a classInstance of its language's opener
+/// whose value is the text under its language's key (`sql`; the Cypher island's `cypher`, the TS island's `ts`).
 pub(crate) fn sql_island(b: &mut Buf, si: &SqlIsland, span: Option<&SourceInfo>) {
     b.a("{\"_type\":\"classInstance\",\"sourceInformation\":");
     src_info(b, span.or(si.pos.as_deref()));
     b.a(",\"type\":");
-    str(b, &si.language);
-    b.a(if si.language == "Cypher" {
-        ",\"value\":{\"cypher\":"
-    } else {
-        ",\"value\":{\"sql\":"
-    });
+    str(b, &JStr::from(si.language.opener()));
+    b.a(",\"value\":{");
+    str(b, &JStr::from(si.language.text_key()));
+    b.ch(b':');
     str(b, &si.sql);
     if let Some(p) = &si.profile {
         b.a(",\"profile\":");
@@ -3588,6 +3587,55 @@ mod tests {
         src_info(&mut b, None);
         b.a(",\"b\":2}");
         assert_eq!(finish(b), units("{\"b\":2}"));
+    }
+
+    /// The island registry at the emitter (main's `e3aaf7f4b` and `1082285b5`, replayed 2026-11-23 at the merge of
+    /// main at `4dfbb5b76`): a query-text island is a classInstance of its language's opener, its text under its
+    /// language's key -- byte for byte what main's `ProtocolEmitter.emitLambda` writes over main's parser at lite's
+    /// dialect (asked of main's Java at `4dfbb5b76`). No front question reaches it: both engine-JSON doors read at the
+    /// engine's dialect, which refuses lite's islands.
+    #[test]
+    fn a_query_island_is_its_language_s_opener_and_its_text_under_the_language_s_key() {
+        let span = |end: u32, start: u32| {
+            format!(
+                "\"sourceInformation\":{{\"endColumn\":{end},\"endLine\":1,\"sourceId\":\"\",\"startColumn\":{start},\"startLine\":1}}"
+            )
+        };
+        let cases = [
+            (
+                "|#TS{SELECT x AS y FROM t ON d}#",
+                32,
+                "\"type\":\"TS\",\"value\":{\"ts\":\"SELECT x AS y FROM t ON d\"}",
+            ),
+            (
+                "|#Cypher{ MATCH (n) RETURN n }#",
+                31,
+                "\"type\":\"Cypher\",\"value\":{\"cypher\":\" MATCH (n) RETURN n \"}",
+            ),
+            (
+                "|#IQ:iq16-odbc{ select 1 }#",
+                27,
+                "\"type\":\"IQ\",\"value\":{\"sql\":\" select 1 \",\"profile\":\"iq16-odbc\"}",
+            ),
+            (
+                "|#SQL{ select 1 }#",
+                18,
+                "\"type\":\"SQL\",\"value\":{\"sql\":\" select 1 \"}",
+            ),
+        ];
+        for (text, end, island) in cases {
+            let Ok(ValueSpecification::LambdaFunction(lambda)) =
+                crate::spec_parser::parse(&units(text), crate::doors::Dialect::LegendLite)
+            else {
+                panic!("{text} is a lambda at lite's dialect");
+            };
+            let want = format!(
+                "{{\"_type\":\"lambda\",\"body\":[{{\"_type\":\"classInstance\",{},{island}}}],\"parameters\":[],{}}}",
+                span(end, 2),
+                span(end, 1)
+            );
+            assert_eq!(emit_lambda(&lambda).unwrap(), units(&want), "{text}");
+        }
     }
 
     #[test]

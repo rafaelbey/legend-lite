@@ -7,14 +7,21 @@
 //! `PTaggedValue.withProfile`, `KeyExpression.withValue`, `AppliedFunction.withParameters`, `PathLiteral`'s
 //! `withChildren`, `GraphFetchLiteral.arguments`, `withArguments` and `withClassNames`). Each copies every component
 //! it does not replace, as Java's does.
+//!
+//! And the registry of the island languages (`com.legend.protocol.spec.IslandLanguage`, main's `e3aaf7f4b` and
+//! `1082285b5`, replayed 2026-11-23 at the merge of main at `4dfbb5b76`, ruling 46): each language's opener, its text's
+//! key on the wire, whether it takes a profile and whether the engine's dialect refuses it -- the facts the parser and
+//! the emitter read, so that neither names a language.
 
 use std::sync::Arc;
 
+use crate::jcat;
 use crate::jtypes::JStr;
 use crate::records::{
-    AppliedFunction, GraphFetchLiteral, GraphFetchLiteralNode, GraphFetchLiteralSubTypeNode, KeyExpression,
-    LambdaFunction, PStereotype, PTag, PTaggedValue, PathLiteral, TypeExpression, ValueSpecification,
+    AppliedFunction, GraphFetchLiteral, GraphFetchLiteralNode, GraphFetchLiteralSubTypeNode, IslandLanguage,
+    KeyExpression, LambdaFunction, PStereotype, PTag, PTaggedValue, PathLiteral, TypeExpression, ValueSpecification,
 };
+use crate::ustr::{eq, starts_with};
 
 impl TypeExpression {
     /// `TypeExpression.rawClassName(t)`: a name's or a generic's head, `None` for any other form (never a refusal:
@@ -27,6 +34,100 @@ impl TypeExpression {
         }
     }
 }
+
+impl IslandLanguage {
+    /// `values()`: every language, in declaration order.
+    pub const VALUES: [IslandLanguage; 4] = [
+        IslandLanguage::SQL,
+        IslandLanguage::IQ,
+        IslandLanguage::CYPHER,
+        IslandLanguage::TS,
+    ];
+
+    /// The constant's constructor arguments: its opener, its text's key, whether it takes a profile, whether it is a
+    /// lite extension.
+    fn facts(self) -> (&'static str, &'static str, bool, bool) {
+        match self {
+            // `#SQL{ select ... }#`: Postgres SQL, upstream's sql-expression extension
+            IslandLanguage::SQL => ("SQL", "sql", false, false),
+            // `#IQ{ select ... }#` and `#IQ:<profile>{ select ... }#`: lite's SAP IQ island, a profile one of a closed set
+            IslandLanguage::IQ => ("IQ", "sql", true, true),
+            // `#Cypher{ MATCH ... }#`: lite's Cypher island, its wire value `{"cypher": <text>}`
+            IslandLanguage::CYPHER => ("Cypher", "cypher", false, true),
+            // `#TS{ ... }#`: lite's timeseries language, its wire value `{"ts": <text>}`
+            IslandLanguage::TS => ("TS", "ts", false, true),
+        }
+    }
+
+    /// `opener()`: the name between `#` and the profile or the brace, as written (`IQ` of `#IQ:iq16-odbc{`); the
+    /// wire's `classInstance` type.
+    pub fn opener(self) -> &'static str {
+        self.facts().0
+    }
+
+    /// `textKey()`: the key of the island's text in its wire value (`sql`, `cypher`, `ts`).
+    pub fn text_key(self) -> &'static str {
+        self.facts().1
+    }
+
+    /// `profiled()`: whether the island may name a profile, `#IQ:<profile>{`.
+    pub fn profiled(self) -> bool {
+        self.facts().2
+    }
+
+    /// `liteExtension()`: whether the language is lite's own, which the engine's dialect refuses as an unknown island
+    /// type.
+    pub fn lite_extension(self) -> bool {
+        self.facts().3
+    }
+
+    /// `named(discriminator)`: the language an island's discriminator (`SQL`, `IQ`, `IQ:iq16-odbc`) names, or `None`
+    /// when it names none of these (a graph-fetch tree, a table reference, another island).
+    pub fn named(discriminator: &[u16]) -> Option<IslandLanguage> {
+        IslandLanguage::VALUES.into_iter().find(|l| {
+            eq(discriminator, l.opener()) || l.profiled() && starts_with(discriminator, &format!("{}:", l.opener()))
+        })
+    }
+
+    /// `profileOf(discriminator)`: the profile `discriminator` names after its language's opener and a colon; `None`
+    /// when it names none.
+    pub fn profile_of(self, discriminator: &[u16]) -> Option<&[u16]> {
+        let opener = self.opener();
+        (self.profiled() && starts_with(discriminator, &format!("{opener}:")))
+            .then(|| &discriminator[opener.len() + 1..])
+    }
+
+    /// `unknownProfile(profile)`: why `profile` is not one of this language's profiles, or `None` when it is (the IQ
+    /// island's closed set, `IqProfile`).
+    pub fn unknown_profile(self, profile: &[u16]) -> Option<JStr> {
+        if self != IslandLanguage::IQ {
+            return Some(jcat!("the ", self.opener(), " island takes no profile"));
+        }
+        if IQ_PROFILES.iter().any(|name| eq(profile, name)) {
+            None
+        } else {
+            // `IqProfile.unknown(name)`
+            Some(jcat!(
+                "unknown #IQ{...}# profile '",
+                profile,
+                "': a profile is one of ",
+                IQ_PROFILES.join(", ")
+            ))
+        }
+    }
+}
+
+/// `IqProfile`'s spellings, in declaration order.
+const IQ_PROFILES: &[&str] = &[
+    "iq16-default",
+    "iq16-odbc",
+    "iq16-tds",
+    "sqla17-default",
+    "sqla17-tds",
+    "iq17-default",
+    "iq17-odbc",
+    "iq17-tds",
+];
 
 impl PStereotype {
     /// `withProfile(resolved)`: this stereotype with its profile replaced (the same value when it is unchanged).
