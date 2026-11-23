@@ -174,8 +174,8 @@ fn a_pivot_of_avg_is_javas_class_cast() {
     // any other aggregate pivots natively, the value's column named by its value and the aggregate's alias
     assert_eq!(
         SqlDialect::render(&Databricks::new(), query(AggFn::Sum)).unwrap(),
-        "SELECT *\nFROM (SELECT * FROM `trades` AS `t0` PIVOT (SUM(`px`) AS `s` FOR `sym` IN ('A' AS `A__|__s`))) AS \
-         `p`"
+        "SELECT `p`.`id` AS `id`, `p`.`A__|__s` AS `A__|__s`\nFROM (SELECT * FROM `trades` AS `t0` PIVOT (SUM(`px`) AS \
+         `s` FOR `sym` IN ('A' AS `A__|__s`))) AS `p`"
     );
 }
 

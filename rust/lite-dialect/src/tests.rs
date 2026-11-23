@@ -465,7 +465,7 @@ fn a_select_writes_its_clauses_in_order() {
     s.limit = Some(10);
     assert_eq!(
         SqlDialect::render(&d, query(s)).unwrap(),
-        "SELECT t0.ID\nFROM PERSON AS t0\nWHERE t0.AGE > 30\nGROUP BY t0.ID\nORDER BY t0.ID DESC NULLS FIRST\nLIMIT 10"
+        "SELECT t0.ID AS ID\nFROM PERSON AS t0\nWHERE t0.AGE > 30\nGROUP BY t0.ID\nORDER BY t0.ID DESC NULLS FIRST\nLIMIT 10"
     );
 }
 

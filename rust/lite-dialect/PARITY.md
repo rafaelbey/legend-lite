@@ -1885,5 +1885,13 @@ The numbers above are the c4a39e06d merge's; part A3 re-measures them and re-fre
   words the engine frees quoted upper-case; `temporaryTables`, `sessionTable` and `loadsRowsInBulk` gone with main's.
 
 Every arm of these themes answers as main's Java but where another theme's change is on the same statement: ClickHouse's
-SETTINGS list and numbered raises, Trino's `TIMESTAMP(9)`, the root's result labels (`ansi::labeled`, marked
-STAGE-A-REPLAY), the computed frame bounds (marked), ClickHouse's backslash escape in an identifier.
+SETTINGS list and numbered raises, Trino's `TIMESTAMP(9)`, the root's result labels (part 2), the computed frame bounds
+(part 2), ClickHouse's backslash escape in an identifier.
+
+The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
+
+- **The result labels** (main's 2026-11-12, `AnsiSqlRenderer#labeled`): every column a query's root answers labeled
+  with its Pure name (a WITH's body, each branch of a union) -- a column projected under its own name carries it as its
+  label, a root star is spelled as the columns it passes through (a join's sides in turn, a padded side nullable, a
+  star's exceptions left out), a star over a source that declares no columns kept whole; the query's root and a
+  snapshot's copy (`create_table_as`) alone; `labels_results` false on the engine-text printers and MongoDB.

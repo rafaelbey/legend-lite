@@ -2704,6 +2704,12 @@ impl AnsiSqlRenderer for EngineStyle {
 
     /// H2's carrier strategies (no literal reduction folded: this text spells the engine's chains), then the lateral
     /// explode as the engine's decorrelated union; no other pass.
+    /// legend-engine's own text labels its columns by its own rule (every projection `as "name"`): the result
+    /// labels of `ansi::labeled` are an execution dialect's (Java's `EngineStyleH2.labelsResults`, main's 2026-11-12).
+    fn labels_results(&self) -> bool {
+        false
+    }
+
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
         vec![
             Box::new(CarrierStrategies::with_literal_folds(CAPS, false)),

@@ -581,6 +581,12 @@ impl AnsiSqlRenderer for MongoDb {
         ))
     }
 
+    /// A pipeline's fields are its projections' names: the result labels of `ansi::labeled` are a SQL dialect's
+    /// (Java's `MongoDb.labelsResults`, main's 2026-11-12).
+    fn labels_results(&self) -> bool {
+        false
+    }
+
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
         vec![Box::new(carrier::CarrierStrategies::new(CAPS))]
     }

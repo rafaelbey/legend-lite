@@ -44,9 +44,9 @@ pub fn render_inline<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<Strin
     rendered
 }
 
-/// The query after this dialect's passes, written.
+/// The query after this dialect's passes, its result's columns labeled, written.
 fn write<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlWriter, Refusal> {
-    let q = passed(d, query)?;
+    let q = labeled(d, passed(d, query)?)?;
     let mut w = SqlWriter::new();
     d.query(&mut w, &q, 0)?;
     Ok(w)
@@ -2338,8 +2338,6 @@ pub fn render_dml<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Ref
     }
 }
 
-/// A snapshot's copy (main's `SqlDml.CreateTableAs`) on DuckDB, whose `createTableAs` the Rust dialects do not write
-/// yet: the dialect replay's.
 /// `columns` as a table's column list, each its name, type and nullability as this dialect's DDL spells them (Java's
 /// `ddlColumns`).
 pub fn ddl_columns<D: AnsiSqlRenderer>(d: &D, columns: &[lite_sql::DdlColumn]) -> Result<String, Refusal> {
@@ -2376,13 +2374,134 @@ pub fn create_table_as<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<SqlWri
     Ok(w)
 }
 
-// STAGE-A-REPLAY: AnsiSqlRenderer.java:labeled (main's result labels, 2026-11-12: every column the root answers
-// labeled, a root star spelled as its columns), the next dialect helper's theme: the query as it is until then; its
-// callers (createTableAs here, the root's write) take it from this one place
-/// The query's result columns labeled (Java's `labeled`).
+/// The query, each column its result answers labeled (Java's `labeled`, main's result labels of 2026-11-12: THE
+/// RESULT'S NAMES ARE ITS COLUMNS' PURE NAMES): a column projected under its own name, unlabeled until now, carries
+/// that name as its label; a star at the root is spelled as the columns it passes through, each labeled. Only the root
+/// is labeled (a WITH's body, each branch of a union); a star over a source that declares no columns (a person's raw
+/// SQL) answers that SQL's own names and is left as it is. Itself where the dialect labels no result
+/// (`labels_results`).
 pub fn labeled<D: AnsiSqlRenderer>(d: &D, q: SqlQuery) -> Result<SqlQuery, Refusal> {
-    let _ = d;
-    Ok(q)
+    if !d.labels_results() {
+        return Ok(q);
+    }
+    labeled_query(q)
+}
+
+fn labeled_query(q: SqlQuery) -> Result<SqlQuery, Refusal> {
+    Ok(match q {
+        SqlQuery::With(w) => SqlQuery::With(crate::build::with(w.ctes, labeled_query(*w.body)?, w.recursive)?),
+        SqlQuery::Union(u) => {
+            let branches = u
+                .branches
+                .into_iter()
+                .map(labeled_query)
+                .collect::<Result<Vec<_>, _>>()?;
+            SqlQuery::Union(crate::build::union(branches, u.all, u.outputs)?)
+        }
+        SqlQuery::Select(s) => SqlQuery::Select(Box::new(labeled_select(*s)?)),
+    })
+}
+
+/// `s`, each column it answers labeled (Java's `labeledSelect`); itself when every one already is.
+fn labeled_select(s: SqlSelect) -> Result<SqlSelect, Refusal> {
+    let star = [crate::build::projection(crate::build::star(None), None, None)?];
+    let ps: &[Projection] = if s.projections.is_empty() {
+        &star
+    } else {
+        &s.projections
+    };
+    let mut out = Vec::with_capacity(ps.len());
+    let mut changed = false;
+    for p in ps {
+        let mut spelled = Vec::new();
+        let whole = match &p.expr {
+            SqlExpr::Star { table, .. } => starred(&s.from, table.as_deref(), &[], false, &mut spelled)?,
+            SqlExpr::StarExcept { table, except, .. } => {
+                starred(&s.from, table.as_deref(), except, false, &mut spelled)?
+            }
+            _ => false,
+        };
+        if matches!(p.expr, SqlExpr::Star { .. } | SqlExpr::StarExcept { .. }) {
+            // a star over a source that declares no columns (a person's raw SQL) answers that source's own names: it
+            // is kept whole, never spelled as the other sources' columns alone, and the select's other columns are
+            // still labeled (main's B close audit, SHOULD-FIX 1, 2026-11-12)
+            if whole && !spelled.is_empty() {
+                out.extend(spelled);
+                changed = true;
+            } else {
+                out.push(p.clone());
+            }
+        } else if p.alias.is_none()
+            && !per_key(p)
+            && let Some(name) = projection_output_name(p)
+        {
+            out.push(crate::build::projection(p.expr.clone(), Some(name), p.out.clone())?);
+            changed = true;
+        } else {
+            out.push(p.clone());
+        }
+    }
+    if changed {
+        crate::build::with_projections(s, out)
+    } else {
+        Ok(s)
+    }
+}
+
+/// `SqlSelect.Projection.outputName()`: the alias, else a bare column's own name (a stored read's column's), else
+/// none.
+fn projection_output_name(p: &Projection) -> Option<String> {
+    match (&p.alias, &p.expr) {
+        (Some(a), _) => Some(a.clone()),
+        (None, SqlExpr::Column(c)) => Some(c.name.clone()),
+        (None, SqlExpr::StoredRead { column, .. }) => Some(column.name.clone()),
+        _ => None,
+    }
+}
+
+/// The columns a star over `table` (none: every source) passes through from `src`, each a labeled projection, but
+/// those named in `except`: a join's sides in turn, a padded side's columns nullable (as the select's own outputs
+/// expand a star). False when a source it reads declares no columns, whose names only the database knows (Java's
+/// `starred`).
+fn starred(
+    src: &SqlSource,
+    table: Option<&str>,
+    except: &[String],
+    padded: bool,
+    into: &mut Vec<Projection>,
+) -> Result<bool, Refusal> {
+    if let SqlSource::Join { left, right, kind, .. } = src {
+        let l = starred(left, table, except, padded || crate::typing::pads_left(*kind), into)?;
+        let r = starred(right, table, except, padded || crate::typing::pads_right(*kind), into)?;
+        return Ok(r && l);
+    }
+    if matches!(src, SqlSource::Dual) {
+        return Ok(true);
+    }
+    let alias = crate::typing::source_alias(src)?;
+    if table.is_some_and(|t| t != alias) {
+        return Ok(true);
+    }
+    let outputs = crate::typing::source_outputs(src);
+    if outputs.is_empty() {
+        return Ok(false);
+    }
+    for c in outputs {
+        if except.contains(&c.name) {
+            continue;
+        }
+        let slot = if padded && !c.nullable {
+            OutputCol {
+                nullable: true,
+                ..c.clone()
+            }
+        } else {
+            c.clone()
+        };
+        let column = SqlExpr::Column(crate::build::column_of(Some(alias), &slot));
+        into.push(crate::build::projection(column, Some(c.name.clone()), Some(slot))?);
+    }
+    Ok(true)
 }
 
 /// The base's CSV load (Java's `AnsiSqlRenderer.csvLoad`, main's A3): refused by name -- the database reads no file of

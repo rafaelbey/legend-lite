@@ -1004,7 +1004,7 @@ fn a_root_star_over_a_stored_variant_is_spelled_into_its_columns() {
     assert!(s.outputs.is_empty());
     assert_eq!(
         DuckDb::new().render_inline(star_frame).unwrap(),
-        "SELECT t0.ID, CAST(t0.V AS JSON) AS V FROM T AS t0"
+        "SELECT t0.ID AS ID, CAST(t0.V AS JSON) AS V FROM T AS t0"
     );
     // a star over another source stays a star
     let plain = table("P", "t1", vec![out("ID", Scalar::Bigint, Origin::Physical)], Vec::new());

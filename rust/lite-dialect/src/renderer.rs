@@ -140,6 +140,13 @@ pub trait AnsiSqlRenderer: Sized {
     #[allow(clippy::wrong_self_convention)]
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal>;
 
+    /// Whether this printer labels its result's columns (Java's `labelsResults`, main's result labels of
+    /// 2026-11-12): every SQL dialect does. An engine-text printer writes legend-engine's own text, whose labels are
+    /// its own, and MongoDB's text is a pipeline, whose fields are its projections' names.
+    fn labels_results(&self) -> bool {
+        true
+    }
+
     // ---- the passes
 
     /// This dialect's MIR passes, run at render entry (the carrier strategy pass first).
