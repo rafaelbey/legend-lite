@@ -510,6 +510,26 @@ fn element_only(l: &Lambda, f: SqlFn) -> Result<(), Refusal> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Trino {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element a `JSON`, a
+    /// frame's record its place as the ordinality from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_payload.legend_element AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_payload.legend_ord - 1 AS {t}) AS {p}"));
+        }
+        w.append(" FROM UNNEST(CAST(json_parse(");
+        ansi::bind_payload(w, u)?;
+        w.append(") AS ARRAY(JSON))) WITH ORDINALITY AS legend_payload(legend_element, legend_ord)");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -1349,6 +1369,12 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Trino {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): its driver writes it
+    /// into the statement's text, bounded by the server's `query.max-length`, which the database enforces.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 6 digits of a second (main's Trino.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

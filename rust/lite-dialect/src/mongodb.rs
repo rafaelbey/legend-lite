@@ -1291,6 +1291,12 @@ impl AnsiSqlRenderer for MongoDb {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for MongoDb {
+    /// The pipeline's own `$documents` stage, each element the document it spells (main's JSON pass, 2026-11-11):
+    /// MongoDB holds no session collection.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {
+        crate::dialect::inline_rows(payload)
+    }
+
     /// 3 digits of a second (main's MongoDb.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         3

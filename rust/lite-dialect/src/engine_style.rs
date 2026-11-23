@@ -3489,6 +3489,15 @@ fn arg_query(branches: &[SqlQuery]) -> Result<&SqlQuery, Refusal> {
 }
 
 impl SqlDialect for EngineStyle {
+    /// None: this text is the engine's goldens', which no database executes, so no `data:` payload is delivered
+    /// through it: refused by name, never a delivery borrowed from H2's.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        let _ = payload;
+        Err(Refusal::capability(
+            "a data: source reached the engine's H2 text, which no database executes",
+        ))
+    }
+
     /// 6 digits of a second (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

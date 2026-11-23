@@ -2297,6 +2297,26 @@ fn jaro_winkler<'a>(d: &'a Postgres, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Postgres {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element a `JSONB`, a
+    /// frame's record its place as the ordinality from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_payload.value AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_payload.ordinality - 1 AS {t}) AS {p}"));
+        }
+        w.append(" FROM jsonb_array_elements(CAST(");
+        ansi::bind_payload(w, u)?;
+        w.append(" AS JSONB)) WITH ORDINALITY AS legend_payload(value, ordinality)");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -3831,6 +3851,11 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Postgres {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 6 digits of a second (main's Postgres.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

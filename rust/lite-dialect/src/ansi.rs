@@ -18,8 +18,8 @@ use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
     GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, ParamKind,
-    Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource,
-    SqlType, StructField, StructLitField, TypeFact, When,
+    Projection, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 
 // ==================================================================
@@ -250,11 +250,83 @@ pub fn select<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlSelect, depth
     Ok(())
 }
 
-/// No ANSI spelling of an external source exists.
-pub fn source_url(url: &str) -> Result<String, Refusal> {
+/// A `sourceUrl` as a complete SELECT, by its location's scheme (Java's `sourceUrl(SqlWriter, String)`): no ANSI
+/// spelling exists -- the base is a capability statement.
+pub fn source_url(url: &str) -> Result<(), Refusal> {
     Err(Refusal::capability(format!(
         "sourceUrl reached a dialect without an external-source encoding: {url}"
     )))
+}
+
+/// `u` as a complete SELECT (Java's `sourceUrl(SqlWriter, SourceUrl)`): a `data:` payload only where this dialect
+/// reads it itself (an override), refused as unread everywhere else; any other location by its scheme.
+pub fn source_url_source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, u: &SourceUrl) -> Result<(), Refusal> {
+    refuse_unread(&u.url)?;
+    d.source_url(w, &u.url)
+}
+
+/// `u`'s element column, each element's JSON (Java's `payloadColumn`).
+pub fn payload_column(u: &SourceUrl) -> Result<&OutputCol, Refusal> {
+    u.outputs.iter().find(|o| o.name != SourceUrl::PLACE).ok_or_else(|| {
+        Refusal::illegal_state(format!(
+            "a data: source with no element column: {}",
+            output_cols_text(&u.outputs)
+        ))
+    })
+}
+
+/// `u`'s place column, a frame's record's place (Java's `placeColumn`).
+pub fn place_column(u: &SourceUrl) -> Result<&OutputCol, Refusal> {
+    u.outputs.iter().find(|o| o.name == SourceUrl::PLACE).ok_or_else(|| {
+        Refusal::illegal_state(format!(
+            "a frame's data: source with no place column: {}",
+            output_cols_text(&u.outputs)
+        ))
+    })
+}
+
+/// `u`'s payload -- one JSON array -- as the placeholder's bound value (Java's `bindPayload`): a plan value the runner
+/// binds as its text, never written into the statement.
+pub fn bind_payload(w: &mut SqlWriter, u: &SourceUrl) -> Result<(), Refusal> {
+    let comma = u.url.find(',');
+    let (true, Some(comma)) = (u.url.starts_with("data:"), comma) else {
+        return Err(Refusal::illegal_state(format!(
+            "a bound payload is a data: source's: {}",
+            u.url
+        )));
+    };
+    if SourceUrl::names_by_digest(&u.url) {
+        return Err(Refusal::illegal_state(format!(
+            "a payload named by its digest reached a render ({}): a plan's typed tree is carried, never rendered again; \
+             its statement was written at planning",
+            u.url
+        )));
+    }
+    w.bind(Bind {
+        parameter: String::new(),
+        binding: Binding::Payload {
+            json: u.url[comma + 1..].to_owned(),
+        },
+    });
+    Ok(())
+}
+
+/// A `data:` source reaching a render is a planner defect, refused by name the same on every database (Java's
+/// `refuseUnread`): every road reads it as its dialect delivers it.
+pub fn refuse_unread(url: &str) -> Result<(), Refusal> {
+    if url.starts_with("data:") {
+        let units: Vec<u16> = url.encode_utf16().collect();
+        let shown = if units.len() > 120 {
+            format!("{}...", String::from_utf16_lossy(&units[..120]))
+        } else {
+            url.to_owned()
+        };
+        return Err(Refusal::illegal_state(format!(
+            "the data: source '{shown}' reached a render unread: a planned statement reads it as its dialect delivers \
+             it (planner.DataSources)"
+        )));
+    }
+    Ok(())
 }
 
 pub fn append_qualify<D: AnsiSqlRenderer>(
@@ -460,15 +532,13 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             w.append(") AS ").append(&a);
             Ok(())
         }
-        // STAGE-A-REPLAY: AnsiSqlRenderer.java:sourceUrl(SqlWriter, SqlSource.SourceUrl) and each dialect's override
-        // (main's 2f164ec44, 101b557bf, b1f4359b8): its form, a bound or inline payload; here still the url's text
-        SqlSource::SourceUrl(lite_sql::SourceUrl { url, alias, .. }) => {
+        // a live source's location a bound pointer, a data: payload its dialect's own read (main's L6 and JSON pass)
+        SqlSource::SourceUrl(u) => {
             w.append("(");
             d.nl(w, depth + 1);
-            let text = d.source_url(url)?;
-            w.append(&text);
+            d.source_url_source(w, u)?;
             d.nl(w, depth);
-            let a = d.alias_ident(alias);
+            let a = d.alias_ident(&u.alias);
             w.append(") AS ").append(&a);
             Ok(())
         }
@@ -506,13 +576,14 @@ pub fn subselect_source<D: AnsiSqlRenderer>(
     Ok(())
 }
 
-/// ANSI row-constructor VALUES with column aliases.
+/// ANSI row-constructor VALUES with column aliases, each column named by the dialect's `values_column`.
 pub fn values_source<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
     rows: &[Vec<SqlExpr>],
     columns: &[String],
     alias: &str,
+    outputs: &[OutputCol],
 ) -> Result<(), Refusal> {
     w.append("(VALUES ");
     for (r, row) in rows.iter().enumerate() {
@@ -521,7 +592,9 @@ pub fn values_source<D: AnsiSqlRenderer>(
         }
         w.append("(").list(d, row)?.append(")");
     }
-    let names: Vec<String> = columns.iter().map(|c| d.alias_ident(c)).collect();
+    let names: Vec<String> = (0..columns.len())
+        .map(|i| d.values_column(columns, outputs, i))
+        .collect();
     let a = d.alias_ident(alias);
     w.append(") AS ")
         .append(&a)

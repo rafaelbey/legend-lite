@@ -10,9 +10,9 @@
 use crate::catalog_model::{CatalogColumn, CatalogType, Conversion};
 use crate::host_ops::{HostOperations, Refused};
 use crate::refusal::Refusal;
-use crate::statement::RenderedStatement;
+use crate::statement::{RenderedStatement, utf16_len};
 use crate::wire_names;
-use lite_sql::{SqlDdl, SqlDml, SqlQuery, SqlType};
+use lite_sql::{Scalar, SourceUrl, SqlDdl, SqlDml, SqlExpr, SqlQuery, SqlSource, SqlType};
 
 /// How a dynamic pivot's probe plan's two statements see one state of the data (Java's `SqlDialect.KeysSnapshot`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,124 @@ pub struct CsvLoad {
     pub reads_file: bool,
     /// the statement
     pub sql: String,
+}
+
+/// A `data:` payload as the planner hands it to the dialect (Java's `SqlDialect.DataPayload`, main's JSON pass of
+/// 2026-11-11, merged 2026-11-23 at `4dfbb5b76`): the source it was read from and its elements cut once (an array's
+/// elements, or a frame's records in their order). How it reaches the database is the dialect's `deliver`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DataPayload {
+    /// the source the payload was read from
+    pub source: SourceUrl,
+    /// each element's JSON text, in order
+    pub elements: Vec<String>,
+    /// the characters of the payloads its statement binds before this one, each slot counted
+    pub bound_before: i64,
+    /// whether the statement binds a value only its run knows (whose size no plan can count)
+    pub run_values: bool,
+}
+
+impl DataPayload {
+    /// Java's `DataPayload.ELEMENT`: the element's column, each element's JSON.
+    pub const ELEMENT: &'static str = "data";
+
+    /// Java's canonical constructor: refused for a negative count of characters bound before it.
+    pub fn new(
+        source: SourceUrl,
+        elements: Vec<String>,
+        bound_before: i64,
+        run_values: bool,
+    ) -> Result<DataPayload, Refusal> {
+        if bound_before < 0 {
+            return Err(Refusal::illegal_argument(format!(
+                "a payload's characters bound before it: {bound_before}"
+            )));
+        }
+        Ok(DataPayload {
+            source,
+            elements,
+            bound_before,
+            run_values,
+        })
+    }
+
+    /// The relation's columns: the element, and its place where the source reads it (Java's `columnNames`).
+    pub fn column_names(&self) -> Vec<String> {
+        if self.source.placed() {
+            vec![DataPayload::ELEMENT.to_owned(), SourceUrl::PLACE.to_owned()]
+        } else {
+            vec![DataPayload::ELEMENT.to_owned()]
+        }
+    }
+
+    /// The elements as one JSON array, in their order: the text a database splits itself (Java's `array`).
+    pub fn array(&self) -> String {
+        format!("[{}]", self.elements.join(","))
+    }
+
+    /// The array's length as Java's `String.length()` counts it (UTF-16 units).
+    pub fn array_length(&self) -> i64 {
+        utf16_len(&self.array()) as i64
+    }
+
+    /// The source, its payload the elements' one array: what a statement that splits the payload itself reads (Java's
+    /// `bound`), its dialect binding the array to its placeholder when it renders it.
+    pub fn bound(&self) -> SqlSource {
+        SqlSource::SourceUrl(SourceUrl {
+            url: format!("data:application/json,{}", self.array()),
+            alias: self.source.alias.clone(),
+            outputs: self.source.outputs.clone(),
+            form: self.source.form,
+        })
+    }
+}
+
+/// `payload`'s elements as the statement's own rows (Java's `SqlDialect.inlineRows`, a default method): each element,
+/// and its place where the source reads it, a row -- the element's JSON text cast to JSON. A payload of no element is
+/// the relation's columns and no row: one row of typed NULLs, which VALUES needs, removed by `WHERE FALSE`.
+pub fn inline_rows(payload: &DataPayload) -> Result<SqlSource, Refusal> {
+    let u = &payload.source;
+    let columns = payload.column_names();
+    let json = SqlType::Scalar(Scalar::Json);
+    if payload.elements.is_empty() {
+        let mut none = vec![crate::build::cast(crate::build::null_lit(), json)];
+        if u.placed() {
+            none.push(crate::build::int_lit(0));
+        }
+        let values = SqlSource::Values {
+            rows: vec![none],
+            columns,
+            alias: format!("{}_none", u.alias),
+            outputs: u.outputs.clone(),
+            payload: None,
+        };
+        let select = crate::build::with_where(crate::build::star_of(values)?, Some(crate::build::bool_lit(false)))?;
+        return Ok(SqlSource::Subselect {
+            inner: Box::new(SqlQuery::Select(Box::new(select))),
+            alias: u.alias.clone(),
+            frame_name: None,
+        });
+    }
+    let rows = payload
+        .elements
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let element: SqlExpr = crate::build::cast(crate::build::string_lit(e), json.clone());
+            if u.placed() {
+                vec![element, crate::build::int_lit(i as i64)]
+            } else {
+                vec![element]
+            }
+        })
+        .collect();
+    Ok(SqlSource::Values {
+        rows,
+        columns,
+        alias: u.alias.clone(),
+        outputs: u.outputs.clone(),
+        payload: None,
+    })
 }
 
 /// A fused verdict statement's savepoint texts (Java's `SqlDialect.VerdictSavepoint`): set before the statement, rolled
@@ -139,6 +257,10 @@ pub trait SqlDialect {
     fn render_dml_statement(&self, dml: &SqlDml) -> Result<RenderedStatement, Refusal>;
     /// Java's `csvLoad(SqlDml.LoadCsv)` (main's 2026-11-09): how this dialect's database takes a CSV file's rows.
     fn csv_load(&self, load: &SqlDml) -> Result<CsvLoad, Refusal>;
+    /// Java's `deliver(DataPayload)` (main's JSON pass, 2026-11-11, merged 2026-11-23): the source a statement reads
+    /// `payload` from on this database -- one bound parameter the database splits ([`DataPayload::bound`]) or the
+    /// statement's own rows ([`inline_rows`]). Each dialect answers its own, no default.
+    fn deliver(&self, payload: &DataPayload) -> Result<SqlSource, Refusal>;
     /// Java's `raw(statement, writtenFor)`: authored raw SQL in this session's language.
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal>;
     /// Java's `fromEngineText(statement)`: one statement of the engine's H2 text as this database runs it.

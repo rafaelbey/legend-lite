@@ -1575,6 +1575,30 @@ fn padded(text: P<'_>) -> P<'_> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Sqlite {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its JSON text
+    /// (an atom `json_each` answers as its SQL value put back as its JSON text), a frame's record its place as the
+    /// array's key; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!(
+            "SELECT CASE legend_payload.type WHEN 'text' THEN json_quote(legend_payload.value) WHEN 'null' THEN 'null' \
+             WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' ELSE CAST(legend_payload.value AS TEXT) END AS {element}"
+        ));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_payload.key AS {t}) AS {p}"));
+        }
+        w.append(" FROM json_each(");
+        ansi::bind_payload(w, u)?;
+        w.append(") AS legend_payload");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -2681,6 +2705,11 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Sqlite {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 9 digits of a second (main's SQLite.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         9

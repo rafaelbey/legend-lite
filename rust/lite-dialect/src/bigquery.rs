@@ -1128,6 +1128,28 @@ fn spell(src: &SqlSource, table: Option<&str>, into: &mut Vec<Projection>) -> Re
 // ==================================================================
 
 impl AnsiSqlRenderer for BigQuery {
+    /// A `data:` payload bound as one parameter, split here (main's round 2, 2026-11-11): each element a JSON value,
+    /// a frame's record its place as the array's offset from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_payload AS {element}"));
+        let frame = u.placed();
+        if frame {
+            let place = self.ident(&ansi::place_column(u)?.name);
+            w.append(&format!(", legend_place AS {place}"));
+        }
+        w.append(" FROM UNNEST(JSON_QUERY_ARRAY(PARSE_JSON(");
+        ansi::bind_payload(w, u)?;
+        w.append("))) AS legend_payload");
+        if frame {
+            w.append(" WITH OFFSET AS legend_place");
+        }
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -2078,6 +2100,11 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for BigQuery {
+    /// The payload as one bound parameter, split by the database (main's ruling of 2026-11-11, round 2).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 6 digits of a second (main's BigQuery.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

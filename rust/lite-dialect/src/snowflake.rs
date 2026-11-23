@@ -999,6 +999,22 @@ fn inequality(e: &SqlExpr) -> bool {
     )
 }
 
+/// A JSON text written as a value: a constant text (or NULL) cast to JSON (Java's `jsonText`).
+fn json_text(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Cast {
+            value,
+            target: SqlType::Scalar(Scalar::Json),
+            ..
+        } => match value.as_ref() {
+            SqlExpr::NullLit { .. } => true,
+            SqlExpr::StringLit { value, .. } => !value.contains('\0'),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 /// A value VALUES takes as it is (Java's `constant`).
 fn constant(e: &SqlExpr) -> bool {
     match e {
@@ -1057,6 +1073,26 @@ impl SqlRewriter for PivotAsGroupBy {
 // ==================================================================
 
 impl AnsiSqlRenderer for Snowflake {
+    /// A `data:` payload bound as one parameter, split here (main's round 2, 2026-11-11): each element a VARIANT, a
+    /// frame's record its place as FLATTEN's index from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_payload.value AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_payload.index AS {t}) AS {p}"));
+        }
+        w.append(" FROM TABLE(FLATTEN(INPUT => PARSE_JSON(");
+        ansi::bind_payload(w, u)?;
+        w.append("))) legend_payload");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -1302,10 +1338,86 @@ impl AnsiSqlRenderer for Snowflake {
         alias: &str,
         outputs: &[OutputCol],
     ) -> Result<(), Refusal> {
-        let _ = outputs;
         let constants = rows.iter().all(|r| r.iter().all(constant));
         if constants && !rows.is_empty() {
-            return ansi::values_source(self, w, rows, columns, alias);
+            return ansi::values_source(self, w, rows, columns, alias, outputs);
+        }
+        // a column of JSON texts is VALUES of the texts, which the select over it parses (`data:`'s inline rows: main's
+        // JSON pass, 2026-11-11, the lane's form); rows holding any other expression are a UNION ALL of selects
+        let mut parsed = vec![false; columns.len()];
+        let mut texts = !rows.is_empty();
+        let cell = |r: &[SqlExpr], c: usize| -> Result<SqlExpr, Refusal> {
+            r.get(c).cloned().ok_or_else(|| Refusal {
+                class: Refusal::INDEX_OUT_OF_BOUNDS,
+                message: format!("Index {c} out of bounds for length {}", r.len()),
+            })
+        };
+        let mut c = 0;
+        while c < parsed.len() && texts {
+            let mut all_json = true;
+            for r in rows {
+                if !json_text(&cell(r, c)?) {
+                    all_json = false;
+                    break;
+                }
+            }
+            parsed[c] = all_json;
+            let mut all_constant = true;
+            if !all_json {
+                for r in rows {
+                    if !constant(&cell(r, c)?) {
+                        all_constant = false;
+                        break;
+                    }
+                }
+            }
+            texts = all_json || all_constant;
+            c += 1;
+        }
+        if texts {
+            // each other column cast to its declared type: a VALUES column types by its literals, so both forms answer
+            // one type
+            let declared = outputs.len() == columns.len();
+            w.append("(SELECT ");
+            for (c, is_json) in parsed.iter().enumerate() {
+                let column = format!("column{}", c + 1);
+                let value = if *is_json {
+                    format!("PARSE_JSON({column})")
+                } else if declared {
+                    format!("CAST({column} AS {})", ansi::cast_type_name(self, &outputs[c].r#type)?)
+                } else {
+                    column
+                };
+                let a = self.alias_ident(&columns[c]);
+                w.append(if c > 0 { ", " } else { "" })
+                    .append(&value)
+                    .append(" AS ")
+                    .append(&a);
+            }
+            w.append(" FROM VALUES ");
+            for (r, row) in rows.iter().enumerate() {
+                w.append(if r > 0 { ", (" } else { "(" });
+                for (c, cell) in row.iter().enumerate() {
+                    w.append(if c > 0 { ", " } else { "" });
+                    let cell = match cell {
+                        SqlExpr::Cast { value, .. } if parsed.get(c) == Some(&true) => value.as_ref(),
+                        other => other,
+                    };
+                    if matches!(cell, SqlExpr::NullLit { .. }) {
+                        w.append(if parsed.get(c) == Some(&true) {
+                            "NULL::STRING"
+                        } else {
+                            "NULL"
+                        });
+                    } else {
+                        w.expr(self, cell, 0)?;
+                    }
+                }
+                w.append(")");
+            }
+            let a = self.alias_ident(alias);
+            w.append(") AS ").append(&a);
+            return Ok(());
         }
         if rows.is_empty() {
             return Err(Refusal::capability("an empty VALUES reached Snowflake"));
@@ -1909,6 +2021,11 @@ fn is_number(driver_type_name: Option<&str>) -> bool {
 }
 
 impl crate::dialect::SqlDialect for Snowflake {
+    /// The payload as one bound parameter, split by the database (main's ruling of 2026-11-11, round 2).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 9 digits of a second (main's Snowflake.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         9

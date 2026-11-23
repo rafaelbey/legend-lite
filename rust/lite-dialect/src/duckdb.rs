@@ -242,60 +242,6 @@ fn stored_variant_column(c: &Column) -> bool {
         )
 }
 
-/// `Path.of(URI.create(url)).toString()` for a `file:` URL on a POSIX file system: the URI's path, its escapes
-/// decoded, repeated and trailing slashes dropped (Java's `UnixPath` normalizes so).
-fn file_url_path(url: &str) -> Result<String, Refusal> {
-    let rest = &url["file:".len()..];
-    if rest.contains('#') {
-        return Err(Refusal::illegal_argument("URI has a fragment component"));
-    }
-    if rest.contains('?') {
-        return Err(Refusal::illegal_argument("URI has a query component"));
-    }
-    let path = match rest.strip_prefix("//") {
-        Some(after) => {
-            let end = after.find('/').unwrap_or(after.len());
-            if end > 0 {
-                return Err(Refusal::illegal_argument("URI has an authority component"));
-            }
-            &after[end..]
-        }
-        None => rest,
-    };
-    if !path.starts_with('/') {
-        return Err(Refusal::illegal_argument("URI is not hierarchical"));
-    }
-    let mut bytes = Vec::with_capacity(path.len());
-    let raw = path.as_bytes();
-    let mut i = 0;
-    while i < raw.len() {
-        if raw[i] == b'%'
-            && i + 2 < raw.len() + 1
-            && let Some(v) = raw
-                .get(i + 1..i + 3)
-                .and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok())
-        {
-            bytes.push(v);
-            i += 3;
-            continue;
-        }
-        bytes.push(raw[i]);
-        i += 1;
-    }
-    let decoded = String::from_utf8_lossy(&bytes);
-    let mut out = String::with_capacity(decoded.len());
-    for c in decoded.chars() {
-        if c == '/' && out.ends_with('/') {
-            continue;
-        }
-        out.push(c);
-    }
-    if out.len() > 1 && out.ends_with('/') {
-        out.pop();
-    }
-    Ok(out)
-}
-
 impl DuckDb {
     /// `e`, refused by name where it is a literal with a nonzero digit past the microsecond, which `place` keeps no
     /// more of (Java's `microsecondsOnly`, main's S181: never cut; measured on 1.5.6, `date_add` and `+ INTERVAL` over a
@@ -423,6 +369,26 @@ impl DuckDb {
 }
 
 impl AnsiSqlRenderer for DuckDb {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its `JSON`, a
+    /// frame's record its place as the array's key (from 0, the payload's order); an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_payload.value AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_payload.key AS {t}) AS {p}"));
+        }
+        w.append(" FROM json_each(CAST(");
+        ansi::bind_payload(w, u)?;
+        w.append(" AS JSON)) AS legend_payload");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -991,27 +957,23 @@ impl AnsiSqlRenderer for DuckDb {
         ansi::create_temporary_table_as(self, dml, false, "CREATE TEMPORARY TABLE ", "")
     }
 
-    /// `data:application/json,[...]` inlines the payload as a JSON array unnested one row per element; `file:` reads
-    /// objects.
-    fn source_url(&self, url: &str) -> Result<String, Refusal> {
-        if url.starts_with("data:") {
-            let Some(comma) = url.find(',') else {
-                return Err(Refusal::illegal_state(format!("invalid data: URI (no comma): {url}")));
-            };
-            let content = &url[comma + 1..];
-            return Ok(format!(
-                "SELECT unnest(CAST({} AS JSON[])) AS data",
-                self.string_lit(content)?
-            ));
-        }
+    /// `file:` reads objects, the file a POINTER bound at the run (main's L6a, 2026-11-10: the runner binds the path its
+    /// admission allows, never written into the statement), its one `data` column. A `data:` source never reaches here:
+    /// it is one bound parameter its own `source_url_source` splits.
+    fn source_url(&self, w: &mut SqlWriter, url: &str) -> Result<(), Refusal> {
         if url.starts_with("file:") {
-            let path = file_url_path(url)?;
-            return Ok(format!(
-                "SELECT json AS data FROM read_json_objects({})",
-                self.string_lit(&path)?
-            ));
+            w.append("SELECT json AS data FROM read_json_objects(")
+                .bind(crate::statement::Bind {
+                    parameter: String::new(),
+                    binding: crate::statement::Binding::Source {
+                        location: url.to_owned(),
+                    },
+                })
+                .append(")");
+            return Ok(());
         }
-        Err(Refusal::illegal_state(format!("unsupported sourceUrl scheme: {url}")))
+        // any other scheme has no reader here
+        ansi::source_url(url)
     }
 
     /// Pure semantics ride the expansion: exists([]) = false, forAll([]) = true.
@@ -1514,6 +1476,11 @@ impl DuckDb {
 }
 
 impl crate::dialect::SqlDialect for DuckDb {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 6 digits of a second (main's DuckDb.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

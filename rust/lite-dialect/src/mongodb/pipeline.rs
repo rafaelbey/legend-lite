@@ -103,9 +103,14 @@ fn base_of(src: &SqlSource) -> Result<Option<String>, Refusal> {
         SqlSource::Catalog { .. } => Err(Refusal::capability(
             "a catalog grid reached MongoDb: its catalog (listCollections) is not read as a grid yet",
         )),
-        SqlSource::SourceUrl { .. } => Err(Refusal::capability(
-            "sourceUrl reached MongoDb: no external source encoding",
-        )),
+        SqlSource::SourceUrl(u) => {
+            // an unread data: source is a planner defect, refused as every renderer refuses it (main's second audit's
+            // S8, 2026-11-11)
+            crate::ansi::refuse_unread(&u.url)?;
+            Err(Refusal::capability(
+                "sourceUrl reached MongoDb: no external source encoding",
+            ))
+        }
         SqlSource::Pivot { source, .. } => base_of(source),
     }
 }

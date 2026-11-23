@@ -32,7 +32,10 @@ use crate::sqlite::Sqlite;
 use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
-use lite_sql::{MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, read_ddl, read_dml, read_expr, read_query, read_type};
+use lite_sql::{
+    MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
+    write_source,
+};
 
 /// The dialects the seam opens, by the name a spec gives (Java's simple class name).
 pub const DIALECTS: &[&str] = &[
@@ -63,6 +66,7 @@ pub const OPS: &[&str] = &[
     "dml.render",
     "dml.renderStatement",
     "csvLoad",
+    "deliver",
     "sessionTable",
     "physicalName",
     "storedName",
@@ -245,6 +249,23 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             }
             let l = d.csv_load(&load)?;
             object(vec![("readsFile", Node::Bool(l.reads_file)), ("sql", Node::Str(l.sql))])
+        }
+        "deliver" => {
+            let p = a.obj("payload").map_err(json)?;
+            let source = p.obj("source").map_err(json)?;
+            let SqlSource::SourceUrl(source) = read_source(source).map_err(json)? else {
+                return Err(Refusal::illegal_argument(format!(
+                    "deliver's payload source is a sourceUrl, not {}",
+                    source.str("_type").map_err(json)?
+                )));
+            };
+            let payload = crate::dialect::DataPayload::new(
+                source,
+                strings(p, "elements")?,
+                p.i64("boundBefore").map_err(json)?,
+                p.bool("runValues").map_err(json)?,
+            )?;
+            write_source(&d.deliver(&payload)?)
         }
         "sessionTable" => {
             let (table, rows) = session_table_args(a)?;

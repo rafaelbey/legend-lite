@@ -56,6 +56,9 @@ impl SqlDialect for Plain {
     fn dialect_name(&self) -> &'static str {
         "Plain"
     }
+    fn deliver(&self, _: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {
+        Err(Refusal::capability("Plain delivers no payload"))
+    }
     fn timestamp_column_digits(&self) -> i32 {
         6
     }
@@ -1032,5 +1035,48 @@ fn a_csv_load_is_read_by_duckdb_and_streamed_on_h2() {
     assert_eq!(
         refused("csvLoad", &format!(r#"{{"load":{INSERT_VALUES}}}"#)).message,
         "csvLoad's load is a loadCsv statement"
+    );
+}
+
+/// A payload's request, as `RustDialect.deliver` sends it (main's `DataPayload`, the JSON pass of 2026-11-11).
+const PAYLOAD: &str = r#"{"payload":{"source":{"_type":"sourceUrl","url":"data:application/json,[]","alias":"u0","outputs":[{"name":"data","type":{"_type":"scalar","name":"JSON"},"nullable":true,"origin":"PHYSICAL"}],"form":"ELEMENTS"},"elements":["1","2"],"boundBefore":0,"runValues":false}}"#;
+
+#[test]
+fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
+    // DuckDB's: one bound parameter, the source's payload the elements' array (main's answer, mainA)
+    assert_eq!(
+        ok("deliver", PAYLOAD),
+        r#"{"_type":"sourceUrl","url":"data:application/json,[1,2]","alias":"u0","outputs":[{"name":"data","type":{"_type":"scalar","name":"JSON"},"nullable":true,"origin":"PHYSICAL"}],"form":"ELEMENTS"}"#
+    );
+    // H2's: the statement's own rows, each element a JSON cast
+    let h2 = dispatch(r#"{"dialect":"H2"}"#, "deliver", PAYLOAD).unwrap();
+    assert!(
+        h2.starts_with(r#"{"_type":"values","rows":[[{"_type":"cast","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"JSON"},"nullable":false},"value":{"_type":"stringLit""#),
+        "{h2}"
+    );
+    // the engine text delivers none, by name
+    let engine = dispatch(
+        r#"{"dialect":"EngineStyleH2","quoteIdentifiers":false,"timeZone":null}"#,
+        "deliver",
+        PAYLOAD,
+    )
+    .unwrap_err();
+    assert_eq!(
+        (engine.class, engine.message.as_str()),
+        (
+            Refusal::DIALECT_CAPABILITY,
+            "a data: source reached the engine's H2 text, which no database executes"
+        )
+    );
+    // the record's own check, and a source that is no sourceUrl
+    let negative = PAYLOAD.replace(r#""boundBefore":0"#, r#""boundBefore":-1"#);
+    assert_eq!(
+        refused("deliver", &negative).message,
+        "a payload's characters bound before it: -1"
+    );
+    let dual = r#"{"payload":{"source":{"_type":"dual"},"elements":[],"boundBefore":0,"runValues":false}}"#;
+    assert_eq!(
+        refused("deliver", dual).message,
+        "deliver's payload source is a sourceUrl, not dual"
     );
 }

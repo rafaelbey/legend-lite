@@ -23,8 +23,8 @@ use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, JsonArrayAggKey,
-    JsonKind, NameQuoting, NullOrder, Origin, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn,
-    SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    JsonKind, NameQuoting, NullOrder, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr,
+    SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::sync::LazyLock;
 
@@ -779,6 +779,18 @@ impl AnsiSqlRenderer for H2 {
             );
         }
         ansi::create_temporary_table_as(self, dml, false, "CREATE TEMPORARY TABLE ", "")
+    }
+
+    /// A column the source declares PHYSICAL (a `data:` payload's rows, `inline_rows`: its queries read the element
+    /// bare, as a table's column) is spelled as a reference to it is, so the case-sensitive session names one column
+    /// (Java's `valuesColumn`, main's JSON pass, 2026-11-11).
+    fn values_column(&self, columns: &[String], outputs: &[OutputCol], i: usize) -> String {
+        let name = &columns[i];
+        if outputs.iter().any(|o| o.name == *name && o.origin == Origin::Physical) {
+            self.exec_part(name)
+        } else {
+            self.alias_ident(name)
+        }
     }
 
     /// Aliases and every derived label quote unconditionally (a pre-quoted one as it is).
@@ -1641,6 +1653,12 @@ fn within_group_shaped(r: &Reducer) -> bool {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for H2 {
+    /// The statement's own rows (main's JSON pass, 2026-11-11): H2 refuses an array parameter of more than 65,536
+    /// elements, so a payload is not bound here.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        crate::dialect::inline_rows(payload)
+    }
+
     /// 6 digits of a second (main's H2.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

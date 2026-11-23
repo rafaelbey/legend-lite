@@ -83,7 +83,7 @@ pub mod writer;
 pub use bigquery::BigQuery;
 pub use clickhouse::ClickHouse;
 pub use databricks::Databricks;
-pub use dialect::{EngineTextDialect, KeysSnapshot, SqlDialect};
+pub use dialect::{DataPayload, EngineTextDialect, KeysSnapshot, SqlDialect};
 pub use duckdb::DuckDb;
 pub use engine_style::EngineStyle;
 pub use h2::H2;

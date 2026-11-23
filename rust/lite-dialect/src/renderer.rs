@@ -185,8 +185,18 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::select(self, w, s, depth)
     }
 
-    fn source_url(&self, url: &str) -> Result<String, Refusal> {
+    /// A `sourceUrl` as a complete SELECT by its location's scheme, written into `w` (Java's `sourceUrl(SqlWriter,
+    /// String)`): a live source's location is a bound pointer, never the statement's text (main's L6).
+    fn source_url(&self, w: &mut SqlWriter, url: &str) -> Result<(), Refusal> {
+        let _ = w;
         ansi::source_url(url)
+    }
+
+    /// A `sourceUrl` source as a complete SELECT (Java's `sourceUrl(SqlWriter, SourceUrl)`): a `data:` payload where
+    /// this dialect reads it itself (its `deliver` answered the bound payload: an override), refused as unread
+    /// everywhere else; any other location by its scheme.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        ansi::source_url_source(self, w, u)
     }
 
     fn supports_qualify(&self) -> bool {
@@ -258,8 +268,13 @@ pub trait AnsiSqlRenderer: Sized {
         alias: &str,
         outputs: &[OutputCol],
     ) -> Result<(), Refusal> {
+        ansi::values_source(self, w, rows, columns, alias, outputs)
+    }
+
+    /// The name of a VALUES source's column `i` in its alias list (Java's `valuesColumn`): a label.
+    fn values_column(&self, columns: &[String], outputs: &[OutputCol], i: usize) -> String {
         let _ = outputs;
-        ansi::values_source(self, w, rows, columns, alias)
+        self.alias_ident(&columns[i])
     }
 
     /// A PIVOT source (`pivot` is the `SqlSource::Pivot` node).

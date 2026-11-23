@@ -795,19 +795,94 @@ fn the_engines_h2_text_is_translated_for_duckdb() {
 }
 
 #[test]
-fn a_data_url_inlines_its_payload_and_a_file_url_reads_its_path() {
+fn a_bound_payload_is_split_by_its_database_and_a_file_url_is_a_bound_pointer() {
+    use crate::dialect::{DataPayload, inline_rows};
     let d = DuckDb::new();
+    let data = |placed: bool| {
+        let mut outputs = vec![OutputCol {
+            name: "data".into(),
+            r#type: SqlType::Scalar(Scalar::Json),
+            nullable: true,
+            origin: Origin::Physical,
+        }];
+        if placed {
+            outputs.push(OutputCol {
+                name: lite_sql::SourceUrl::PLACE.into(),
+                r#type: SqlType::Scalar(Scalar::Bigint),
+                nullable: false,
+                origin: Origin::Physical,
+            });
+        }
+        lite_sql::SourceUrl {
+            url: "data:application/json,[]".into(),
+            alias: "u0".into(),
+            outputs,
+            form: lite_sql::SourceUrlForm::Elements,
+        }
+    };
+    // main's DataPayload: the elements' one array, bound; a negative count bound before refused
+    let payload = DataPayload::new(data(true), vec!["1".into(), "{\"a\":'x'}".into()], 0, false).unwrap();
+    assert_eq!(payload.array(), "[1,{\"a\":'x'}]");
+    assert_eq!(payload.column_names(), ["data", "u_frame_ord__"]);
     assert_eq!(
-        d.source_url("data:application/json,[{\"a\":'x'}]").unwrap(),
-        "SELECT unnest(CAST('[{\"a\":''x''}]' AS JSON[])) AS data"
+        DataPayload::new(data(false), Vec::new(), -1, false)
+            .unwrap_err()
+            .message,
+        "a payload's characters bound before it: -1"
+    );
+    // DuckDB's: one bound parameter json_each splits, each element its JSON, its place the array's key
+    let SqlSource::SourceUrl(bound) = SqlDialect::deliver(&d, &payload).unwrap() else {
+        panic!("DuckDB binds a payload")
+    };
+    let mut w = SqlWriter::new();
+    d.source_url_source(&mut w, &bound).unwrap();
+    let st = w.into_statement().unwrap();
+    assert_eq!(
+        st.sql,
+        "SELECT legend_payload.value AS data, CAST(legend_payload.key AS BIGINT) AS u_frame_ord__ FROM \
+         json_each(CAST(? AS JSON)) AS legend_payload"
     );
     assert_eq!(
-        d.source_url("file:///tmp/a%20b//c.json").unwrap(),
-        "SELECT json AS data FROM read_json_objects('/tmp/a b/c.json')"
+        list_text(&st.binds),
+        "[Bind[parameter=, binding=Payload[json=[1,{\"a\":'x'}]]]]"
     );
+    // a data: source reaching a dialect that reads none itself (H2 delivers the statement's own rows) is refused as
+    // unread, the same on every database
+    let mut w = SqlWriter::new();
     assert_eq!(
-        d.source_url("http://x").unwrap_err().message,
-        "unsupported sourceUrl scheme: http://x"
+        crate::H2::new()
+            .source_url_source(&mut w, &data(false))
+            .unwrap_err()
+            .message,
+        "the data: source 'data:application/json,[]' reached a render unread: a planned statement reads it as its \
+         dialect delivers it (planner.DataSources)"
+    );
+    // the statement's own rows: an element a JSON cast, its place a number; the empty payload one typed row, removed
+    let SqlSource::Values { rows, columns, .. } = inline_rows(&payload).unwrap() else {
+        panic!("rows")
+    };
+    assert_eq!(
+        (rows.len(), columns.as_slice()),
+        (2, ["data".to_owned(), "u_frame_ord__".to_owned()].as_slice())
+    );
+    let empty = DataPayload::new(data(false), Vec::new(), 0, false).unwrap();
+    let SqlSource::Subselect { alias, .. } = inline_rows(&empty).unwrap() else {
+        panic!("the empty payload's select")
+    };
+    assert_eq!(alias, "u0");
+    // file: a bound pointer, its location the runner's to admit; another scheme has no reader
+    let mut w = SqlWriter::new();
+    d.source_url(&mut w, "file:///tmp/a%20b//c.json").unwrap();
+    let st = w.into_statement().unwrap();
+    assert_eq!(st.sql, "SELECT json AS data FROM read_json_objects(?)");
+    assert_eq!(
+        list_text(&st.binds),
+        "[Bind[parameter=, binding=Source[location=file:///tmp/a%20b//c.json]]]"
+    );
+    let mut w = SqlWriter::new();
+    assert_eq!(
+        d.source_url(&mut w, "http://x").unwrap_err().message,
+        "sourceUrl reached a dialect without an external-source encoding: http://x"
     );
 }
 

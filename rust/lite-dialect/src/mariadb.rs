@@ -1480,6 +1480,49 @@ fn inlineable(s: &SqlSelect) -> bool {
 // ==================================================================
 
 impl AnsiSqlRenderer for MariaDb {
+    /// A `data:` payload bound as one parameter, split here by `JSON_TABLE` (main's JSON pass, 2026-11-11): each
+    /// element its JSON, a frame's record its place as the ordinality from 0; an empty array no row. MySQL's its own.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        let place = if u.placed() {
+            let place = ansi::place_column(u)?;
+            Some((
+                ansi::cast_type_name(self, &place.r#type)?,
+                self.alias_ident(&place.name),
+            ))
+        } else {
+            None
+        };
+        if self.is_mysql() {
+            // MySQL's: the payload one derived row, JSON_TABLE its elements' ordinals, each element extracted by its index
+            w.append(&format!(
+                "SELECT JSON_EXTRACT(legend_doc.legend_payload, CONCAT('$[', legend_rows.legend_ord - 1, ']')) AS \
+                 {element}"
+            ));
+            if let Some((t, p)) = &place {
+                w.append(&format!(", CAST(legend_rows.legend_ord - 1 AS {t}) AS {p}"));
+            }
+            w.append(" FROM (SELECT ");
+            ansi::bind_payload(w, u)?;
+            w.append(
+                " AS legend_payload) AS legend_doc, JSON_TABLE(legend_doc.legend_payload, '$[*]' COLUMNS (legend_ord FOR \
+                 ORDINALITY)) AS legend_rows",
+            );
+            return Ok(());
+        }
+        w.append(&format!("SELECT legend_payload.legend_element AS {element}"));
+        if let Some((t, p)) = &place {
+            w.append(&format!(", CAST(legend_payload.legend_ord - 1 AS {t}) AS {p}"));
+        }
+        w.append(" FROM JSON_TABLE(");
+        ansi::bind_payload(w, u)?;
+        w.append(", '$[*]' COLUMNS (legend_ord FOR ORDINALITY, legend_element JSON PATH '$')) AS legend_payload");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -2298,6 +2341,12 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for MariaDb {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): bounded by the
+    /// connection's `max_allowed_packet`. MySQL's the same.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 6 digits of a second (main's MariaDb.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

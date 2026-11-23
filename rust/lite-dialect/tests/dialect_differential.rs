@@ -25,11 +25,11 @@
 use lite_dialect::rewriter::{Rw, SqlRewriter, rewrite};
 use lite_dialect::seam::{open, read_statement, statement_json};
 use lite_dialect::statement::list_text;
-use lite_dialect::{EngineTextDialect, PlanParam, Refusal, RenderedStatement, SqlDialect, dispatch};
+use lite_dialect::{DataPayload, EngineTextDialect, PlanParam, Refusal, RenderedStatement, SqlDialect, dispatch};
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
 use lite_sql::{
     AggFn, ColumnKind, ColumnType, JoinKind, MAX_DEPTH, Origin, Projection, Scalar, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_expr, read_query,
+    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_expr, read_query, read_source, write_source,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -669,8 +669,28 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
             let p = PlanParam::of(&param).unwrap_or_else(|| panic!("{op}'s input is no plan parameter"));
             (text(engine(d).collection_splice(&p)), None)
         }
+        // main's deliver (the JSON pass, merged 2026-11-23): the source answered, as MirJson writes it
+        "deliver" => (text(delivered(d, mir)?), None),
         other => panic!("unknown op {other}"),
     })
+}
+
+/// `deliver`'s input (`{"source", "elements", "boundBefore", "runValues"}`, the seam's `payload`) delivered by `d`: the
+/// source it answers, as compact MirJson.
+fn delivered(d: &dyn SqlDialect, p: &Obj) -> Result<Result<String, Refusal>, lite_sql::Error> {
+    let SqlSource::SourceUrl(source) = read_source(p.obj("source")?)? else {
+        panic!("a deliver input's source is a sourceUrl");
+    };
+    let elements = p
+        .arr("elements")?
+        .iter()
+        .map(|n| n.as_str().map(str::to_owned))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(
+        DataPayload::new(source, elements, p.i64("boundBefore")?, p.bool("runValues")?)
+            .and_then(|payload| d.deliver(&payload))
+            .map(|src| to_compact(&write_source(&src))),
+    )
 }
 
 /// What of a DML statement the passes see: its query, or its expressions as one select's.
@@ -1420,6 +1440,7 @@ fn input_key_of(op: &str) -> &'static str {
         | "engine.selectList" => "query",
         "ddl.render" => "ddl",
         "dml.render" | "dml.renderStatement" => "dml",
+        "deliver" => "payload",
         other => panic!("unknown op {other}"),
     }
 }
@@ -1455,6 +1476,7 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
         "engine.inTempTableSelect" => Ok(Direct::Text(
             engine(d.as_ref()).in_temp_table_select(mir.as_str().unwrap()),
         )),
+        "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
         other => panic!("unknown op {other}"),
     };
     let differs = match (&seam, &direct) {
@@ -1466,6 +1488,7 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
             (*json != to_compact(&Node::Str(sql.clone()))).then(|| format!("seam {json}\n    direct {sql:?}"))
         }
         (Ok(json), Ok(Direct::Null)) => (json != "null").then(|| format!("seam {json}\n    direct null")),
+        (Ok(json), Ok(Direct::Json(text))) => (json != text).then(|| format!("seam {json}\n    direct {text}")),
         (Ok(json), Ok(Direct::Statement(st))) => {
             let doc = parse_with_depth(json, MAX_DEPTH).unwrap_or_else(|e| panic!("{at}: the seam's JSON: {e}"));
             let back = read_statement(doc.as_obj().unwrap()).unwrap_or_else(|r| panic!("{at}: {r}"));
@@ -1493,6 +1516,8 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
 /// The direct renderer's answer.
 enum Direct {
     Text(String),
+    /// an answer the seam writes as JSON itself (a delivered source's MirJson)
+    Json(String),
     /// an engine-text dialect's select list of a query that is no select
     Null,
     Statement(RenderedStatement),

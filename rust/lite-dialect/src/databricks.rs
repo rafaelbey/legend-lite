@@ -529,6 +529,26 @@ impl Databricks {
 // ==================================================================
 
 impl AnsiSqlRenderer for Databricks {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element a `VARIANT`, a
+    /// frame's record its place as its position from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT value AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(pos AS {t}) AS {p}"));
+        }
+        w.append(" FROM variant_explode(parse_json(");
+        ansi::bind_payload(w, u)?;
+        w.append("))");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -648,6 +668,37 @@ impl AnsiSqlRenderer for Databricks {
         alias: &str,
         outputs: &[OutputCol],
     ) -> Result<(), Refusal> {
+        // a payload's rows (`inline_rows`, above the parameter limit): VALUES of the elements' texts, which the select over
+        // it parses (main's JSON pass, 2026-11-11, the lane's measured form)
+        if !rows.is_empty() && rows.iter().all(|r| r.first().and_then(databricks_json_text).is_some()) {
+            let first = columns.first().ok_or_else(|| Refusal {
+                class: Refusal::INDEX_OUT_OF_BOUNDS,
+                message: format!("Index 0 out of bounds for length {}", columns.len()),
+            })?;
+            let a0 = self.alias_ident(first);
+            w.append(&format!("(SELECT parse_json(legend_rows.col1) AS {a0}"));
+            for (c, column) in columns.iter().enumerate().skip(1) {
+                let a = self.alias_ident(column);
+                w.append(&format!(", legend_rows.col{} AS {a}", c + 1));
+            }
+            w.append(" FROM VALUES ");
+            for (r, row) in rows.iter().enumerate() {
+                w.append(if r > 0 { ", (" } else { "(" });
+                let text = databricks_json_text(&row[0]).expect("checked above");
+                w.expr(self, text, 0)?;
+                for cell in &row[1..] {
+                    w.append(", ").expr(self, cell, 0)?;
+                }
+                w.append(")");
+            }
+            w.append(" AS legend_rows(");
+            for c in 0..columns.len() {
+                w.append(&format!("{}col{}", if c > 0 { ", " } else { "" }, c + 1));
+            }
+            let a = self.alias_ident(alias);
+            w.append(")) AS ").append(&a);
+            return Ok(());
+        }
         w.append("VALUES ");
         // a column of NULLs alone is VOID to Spark: its first row says its declared type
         let all_null = |c: usize| -> Result<bool, Refusal> {
@@ -1397,7 +1448,36 @@ mod tests;
 // SqlDialect
 // ==================================================================
 
+/// A JSON text parsed: a payload's element as its inline row holds it (Java's `jsonText`), its text.
+fn databricks_json_text(e: &SqlExpr) -> Option<&SqlExpr> {
+    match e {
+        SqlExpr::Cast {
+            value,
+            target: SqlType::Scalar(Scalar::Json),
+            ..
+        } if matches!(value.as_ref(), SqlExpr::StringLit { .. }) => Some(value),
+        _ => None,
+    }
+}
+
+/// The most characters of parameters one statement binds (Java's `Databricks.MAX_PARAMETER_CHARS`: its driver's
+/// refusal, measured by the Databricks lane, 2026-11-11).
+const DATABRICKS_MAX_PARAMETER_CHARS: i64 = 1_048_576;
+
 impl crate::dialect::SqlDialect for Databricks {
+    /// The payload bound as one parameter while the statement's parameters fit its driver's limit together
+    /// (`MAX_PARAMETER_CHARS`; a statement that binds a value only its run knows binds none); else the statement's own
+    /// rows (main's JSON pass, 2026-11-11, and the B checkpoint's C3).
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(
+            if !payload.run_values && payload.bound_before + payload.array_length() <= DATABRICKS_MAX_PARAMETER_CHARS {
+                payload.bound()
+            } else {
+                crate::dialect::inline_rows(payload)?
+            },
+        )
+    }
+
     /// 6 digits of a second (main's Databricks.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         6

@@ -889,6 +889,26 @@ impl ClickHouse {
 // ==================================================================
 
 impl AnsiSqlRenderer for ClickHouse {
+    /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its raw JSON
+    /// text, a frame's record its place as its index from 0; an empty array no row.
+    fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
+        if !u.url.starts_with("data:") {
+            return ansi::source_url_source(self, w, u);
+        }
+        let element = self.alias_ident(&ansi::payload_column(u)?.name);
+        w.append(&format!("SELECT legend_elements[legend_index] AS {element}"));
+        if u.placed() {
+            let place = ansi::place_column(u)?;
+            let t = ansi::cast_type_name(self, &place.r#type)?;
+            let p = self.alias_ident(&place.name);
+            w.append(&format!(", CAST(legend_index - 1 AS {t}) AS {p}"));
+        }
+        w.append(" FROM (SELECT JSONExtractArrayRaw(");
+        ansi::bind_payload(w, u)?;
+        w.append(") AS legend_elements) ARRAY JOIN arrayEnumerate(legend_elements) AS legend_index");
+        Ok(())
+    }
+
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -1883,6 +1903,12 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for ClickHouse {
+    /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): its driver writes it
+    /// into the statement's text, bounded by the connection's `max_query_size`.
+    fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
+        Ok(payload.bound())
+    }
+
     /// 0 digits of a second (main's ClickHouse.java at 4dfbb5b76, merged 2026-11-23).
     fn timestamp_column_digits(&self) -> i32 {
         0
