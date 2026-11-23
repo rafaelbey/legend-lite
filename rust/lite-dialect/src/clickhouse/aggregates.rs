@@ -14,8 +14,8 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DateFmtPart, Frame, FrameKind, JavaNumber, JsonArrayAggKey,
-    NullOrder, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlType,
+    AggFn, Bound, ColumnKind, ColumnType, DateFmt, DateFmtPart, Frame, FrameKind, JsonArrayAggKey, NullOrder, Offset,
+    Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlType,
 };
 
 /// Java's private `SortKey` record: a key piece, its direction, where its NULLs go, and its type.
@@ -94,10 +94,10 @@ fn unit_millis(unit: &str) -> Result<i64, Refusal> {
 fn millis(b: &Bound) -> Result<Bound, Refusal> {
     Ok(match b {
         Bound::IntervalPreceding { n, unit } => Bound::Preceding {
-            n: JavaNumber::Long(multiply_exact(*n, unit_millis(unit)?)?),
+            offset: Offset::Int(multiply_exact(*n, unit_millis(unit)?)?),
         },
         Bound::IntervalFollowing { n, unit } => Bound::Following {
-            n: JavaNumber::Long(multiply_exact(*n, unit_millis(unit)?)?),
+            offset: Offset::Int(multiply_exact(*n, unit_millis(unit)?)?),
         },
         other => other.clone(),
     })
@@ -112,12 +112,11 @@ fn is_offset(b: &Bound) -> bool {
 }
 
 /// A Java `Number`'s `toString`.
-fn number_text(n: &JavaNumber) -> String {
+fn number_text(n: &Offset) -> String {
     match n {
-        JavaNumber::Long(v) => v.to_string(),
-        JavaNumber::Integer(v) => v.to_string(),
-        JavaNumber::Double(v) => lite_javacompat::double_to_string(v.value()),
-        JavaNumber::BigDecimal(v) => v.as_str().to_owned(),
+        Offset::Int(v) => v.to_string(),
+        Offset::Float(v) => lite_javacompat::double_to_string(v.value()),
+        Offset::Dec(v) => v.as_str().to_owned(),
     }
 }
 
@@ -138,9 +137,9 @@ fn decimal_text(text: &str) -> Result<&str, Refusal> {
 }
 
 /// An offset bound's number, as `new BigDecimal(n.toString())` reads it.
-fn offset_number(b: &Bound) -> Option<&JavaNumber> {
+fn offset_number(b: &Bound) -> Option<&Offset> {
     match b {
-        Bound::Preceding { n } | Bound::Following { n } => Some(n),
+        Bound::Preceding { offset: n } | Bound::Following { offset: n } => Some(n),
         _ => None,
     }
 }
@@ -523,8 +522,8 @@ impl ClickHouse {
         // the key's side of each bound: ascending, a PRECEDING bound is below the row's key; descending, above it
         let bound = |b: &Bound, start: bool| -> Result<Option<(&'static str, String)>, Refusal> {
             let (sign, n) = match b {
-                Bound::Preceding { n } => (if k.ascending { " - " } else { " + " }, Some(n)),
-                Bound::Following { n } => (if k.ascending { " + " } else { " - " }, Some(n)),
+                Bound::Preceding { offset: n } => (if k.ascending { " - " } else { " + " }, Some(n)),
+                Bound::Following { offset: n } => (if k.ascending { " + " } else { " - " }, Some(n)),
                 Bound::CurrentRow => ("", None),
                 // unbounded: no condition
                 _ => return Ok(None),

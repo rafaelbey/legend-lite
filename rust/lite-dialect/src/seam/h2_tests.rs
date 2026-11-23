@@ -44,10 +44,10 @@ fn facts_are_h2s() {
 const RAW_SELECT: &str = r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"rawSql","sql":"select 3 as V","alias":"_p","outputs":[],"writtenFor":"H2"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":0,"offset":null,"outputs":[]}"#;
 
 /// A select of one typed plan parameter (`query.renderStatement`).
-const PARAM_SELECT: &str = r##"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false},"name":"#at","kind":"OTHER","optional":false,"enumMapFn":null,"byValue":null},"alias":"value","out":{"name":"value","type":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false,"origin":"DERIVED"}}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[{"name":"value","type":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false,"origin":"DERIVED"}]}"##;
+const PARAM_SELECT: &str = r##"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false},"name":"#at","kind":"OTHER","optional":false,"enumMapFn":null,"declared":null},"alias":"value","out":{"name":"value","type":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false,"origin":"DERIVED"}}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[{"name":"value","type":{"_type":"scalar","name":"TIMESTAMP"},"nullable":false,"origin":"DERIVED"}]}"##;
 
-/// A select of a parameter typed by its value (`query.renderStatement`).
-const VALUE_TYPED_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"unknown"},"name":"n","kind":"OTHER","optional":false,"enumMapFn":null,"byValue":{"kinds":["FLOATING","INTEGER"],"absent":"INTEGER"}},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
+/// A select of a parameter of a declared kind, a Number (`query.renderStatement`; main's P4, 4793298ba).
+const DECLARED_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"unknown"},"name":"n","kind":"OTHER","optional":false,"enumMapFn":null,"declared":"NUMBER"},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
 
 #[test]
 fn queries_render_as_h2_writes_them() {
@@ -65,10 +65,12 @@ fn queries_render_as_h2_writes_them() {
         ok(H2, "query.renderStatement", &wrap("query", PARAM_SELECT)),
         r##"{"sql":"SELECT CAST(? AS TIMESTAMP(9)) AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","hole":null}}],"regions":[]}"##
     );
-    // a value-typed one to a type hole of every kind, in the kinds' declared order
+    // one of a declared kind: its placeholder H2's DECFLOAT on main (P4), not yet replayed here
     assert_eq!(
-        ok(H2, "query.renderStatement", &wrap("query", VALUE_TYPED_SELECT)),
-        r#"{"sql":"SELECT CAST(? AS ) AS \"x\"","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"BIGINT","hole":{"at":17,"types":{"INTEGER":{"name":"BIGINT","digits":"NONE","fraction":null},"FLOATING":{"name":"DECFLOAT","digits":"PRECISION","fraction":null}},"absent":"INTEGER"}}}],"regions":[]}"#
+        refused(H2, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
+        Refusal::capability(
+            "plan parameter 'n' declared NUMBER: a placeholder typed by its declared kind is not yet replayed into the Rust dialects (stage A)"
+        )
     );
     let r = refused(H2, "query.render", &wrap("query", PARAM_SELECT));
     assert_eq!(r.class, Refusal::ILLEGAL_STATE);

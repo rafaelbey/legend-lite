@@ -86,7 +86,7 @@ fn param(name: &str, kind: ParamKind, optional: bool) -> SqlExpr {
         optional,
         enum_map_fn: None,
         r#type: TypeFact::Unknown,
-        by_value: None,
+        declared: None,
     }
 }
 
@@ -97,7 +97,7 @@ fn enum_param(name: &str, optional: bool) -> SqlExpr {
         optional,
         enum_map_fn: Some("f".into()),
         r#type: TypeFact::Unknown,
-        by_value: None,
+        declared: None,
     }
 }
 

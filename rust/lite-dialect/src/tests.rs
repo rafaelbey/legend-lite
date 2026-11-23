@@ -8,11 +8,11 @@
 use crate::build::{call, int_lit, string_lit};
 use crate::java::{big_decimal_plain, plain_float, split, strip};
 use crate::raw_sql::translated;
-use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeSpelling, list_text};
+use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeSpelling, ValueKind, list_text};
 use crate::{AnsiSqlRenderer, DuckDb, Refusal, SqlDialect, SqlWriter, ansi};
 use lite_sql::{
-    Column, ColumnKind, ColumnType, DdlColumn, JoinKind, NameQuoting, Origin, OutputCol, ParamKind, Projection, Scalar,
-    SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact, ValueKind, ValueTyping,
+    Column, ColumnKind, ColumnType, DdlColumn, DeclaredKind, JoinKind, NameQuoting, Origin, OutputCol, ParamKind,
+    Projection, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
 
 // ---- builders
@@ -72,14 +72,14 @@ fn query(s: SqlSelect) -> SqlQuery {
     SqlQuery::Select(Box::new(s))
 }
 
-fn param(name: &str, r#type: TypeFact, by_value: Option<ValueTyping>) -> SqlExpr {
+fn param(name: &str, r#type: TypeFact, declared: Option<DeclaredKind>) -> SqlExpr {
     SqlExpr::PlanParam {
         name: name.to_owned(),
         kind: ParamKind::Other,
         optional: false,
         enum_map_fn: None,
         r#type,
-        by_value,
+        declared,
     }
 }
 
@@ -516,26 +516,17 @@ fn an_outer_joins_condition_drops_the_not_null_tests_a_comparison_makes() {
 }
 
 #[test]
-fn a_plan_parameter_is_bound_and_a_date_time_typed_by_its_value() {
+fn a_plan_parameter_is_bound_and_a_declared_one_refused_until_its_replay() {
     let d = DuckDb::new();
-    let by_value = ValueTyping {
-        kinds: vec![ValueKind::DateTime, ValueKind::Date],
-        absent: ValueKind::DateTime,
-    };
     let s = select(
-        vec![
-            proj(param("n", typed(Scalar::Varchar), None), Some("n")),
-            proj(param("ts", TypeFact::Unknown, Some(by_value)), Some("ts")),
-        ],
+        vec![proj(param("n", typed(Scalar::Varchar), None), Some("n"))],
         SqlSource::Dual,
     );
     let st = SqlDialect::render_statement(&d, query(s.clone())).unwrap();
-    assert_eq!(st.sql, "SELECT ? AS n, CAST(? AS ) AS ts");
+    assert_eq!(st.sql, "SELECT ? AS n");
     assert_eq!(
         list_text(&st.binds),
-        "[Bind[parameter=n, binding=One[nullType=VARCHAR, hole=null]], Bind[parameter=ts, binding=One[nullType=TIMESTAMP, \
-         hole=TypeHole[at=25, types={DATE=TypeSpelling[name=DATE, digits=NONE, fraction=null], \
-         DATE_TIME=TypeSpelling[name=TIMESTAMP, digits=NONE, fraction=null]}, absent=DATE_TIME]]]]"
+        "[Bind[parameter=n, binding=One[nullType=VARCHAR, hole=null]]]"
     );
     let r = SqlDialect::render(&d, query(s)).unwrap_err();
     assert!(
@@ -543,6 +534,21 @@ fn a_plan_parameter_is_bound_and_a_date_time_typed_by_its_value() {
             .starts_with("a statement with bound parameters [Bind[parameter=n"),
         "{}",
         r.message
+    );
+    // main's P4 (4793298ba): the type hole gone, a declared kind's placeholder each dialect's -- not yet replayed here
+    let declared = select(
+        vec![proj(
+            param("ts", TypeFact::Unknown, Some(DeclaredKind::DateTime)),
+            Some("ts"),
+        )],
+        SqlSource::Dual,
+    );
+    assert_eq!(
+        SqlDialect::render_statement(&d, query(declared)).unwrap_err(),
+        Refusal::capability(
+            "plan parameter 'ts' declared DATE_TIME: a placeholder typed by its declared kind is not yet replayed into \
+             the Rust dialects (stage A)"
+        )
     );
 }
 

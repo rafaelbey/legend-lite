@@ -19,12 +19,12 @@ use crate::java::{sql_type_text, type_fact_text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling, enum_map};
+use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, JsonArrayAggKey, JsonKind,
     NameQuoting, NullOrder, Origin, Projection, Reducer, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, ValueKind,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::sync::LazyLock;
 
@@ -868,19 +868,9 @@ impl AnsiSqlRenderer for H2 {
     /// Every placeholder written typed, as H2 types a parameter when it prepares the statement: a value-typed one cast
     /// to a type hole, any other to its type (a date-time to the nanosecond).
     fn placeholder(&self, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
-        if let Some(by_value) = p.by_value {
-            let mut types = Vec::new();
-            for kind in &by_value.kinds {
-                types.push((*kind, self.hole_type(*kind)?));
-            }
-            let bind = ansi::scalar_bind(p)?;
-            w.append("CAST(")
-                .bind(bind)
-                .append(" AS ")
-                .type_hole(enum_map(types), by_value.absent)?
-                .append(")");
-            return Ok(());
-        }
+        // STAGE-A-REPLAY: H2.java:placeholder and parameterType (main's P4, 4793298ba): a declared kind cast to its
+        // fixed type (FLOAT, DECFLOAT, TIMESTAMP(9) as text), where the type hole was
+        ansi::declared_unreplayed(p)?;
         let TypeFact::Typed { r#type, .. } = p.r#type else {
             return Err(Refusal::capability(format!(
                 "plan parameter '{}' has no type and is not typed by its value, and H2 types a parameter when it \

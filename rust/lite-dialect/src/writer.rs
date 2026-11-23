@@ -8,8 +8,10 @@
 
 use crate::refusal::Refusal;
 use crate::renderer::AnsiSqlRenderer;
-use crate::statement::{Bind, Binding, Region, RenderedStatement, TypeHole, TypeSpelling, list_text, utf16_len};
-use lite_sql::{SqlExpr, ValueKind};
+use crate::statement::{
+    Bind, Binding, Region, RenderedStatement, TypeHole, TypeSpelling, ValueKind, list_text, utf16_len,
+};
+use lite_sql::SqlExpr;
 
 /// A piece of SQL that writes itself (Java's `SqlWriter.Piece`): written where a helper writes it, as often as it
 /// does, its parameters with it.

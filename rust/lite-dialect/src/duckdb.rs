@@ -17,12 +17,12 @@ use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling};
+use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, JoinKind, JsonKind, Lambda, Origin,
     Projection, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField,
-    StructLitField, TypeFact, ValueKind,
+    StructLitField, TypeFact,
 };
 use std::borrow::Cow;
 use std::sync::LazyLock;

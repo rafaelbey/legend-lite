@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The reader: MirJson's `read*`, from the JSON Java's `MirJson` writes. A nullable field may be missing or null; an
-//! unknown tag or constant is refused by name, worded as Java's (`unknown expression tag 'x'`).
+//! unknown tag or constant is refused by name, worded as Java's (`unknown expression tag 'x'`); a field Java's reader
+//! does not read is not read (a frozen plan's `byValue`, the type hole main deleted, reads as no declared kind).
 
 use crate::mir::{
-    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JavaNumber, JsonArrayAggKey, Lambda, NameQuoting,
+    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
     OutputCol, PivotUsing, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType,
-    SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot, TypeFact, ValueTyping, When,
+    SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot, TypeFact, When,
 };
 use crate::names::{
-    AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder,
-    Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm, ValueKind,
+    AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
+    NullOrder, Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
 };
 use crate::stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
 use lite_json::{Error, Node, Obj};
@@ -596,24 +597,16 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
 }
 
 fn plan_param(o: &Obj, r#type: TypeFact) -> Result<SqlExpr, Error> {
-    let by_value = match o.obj_or_null("byValue")? {
-        None => None,
-        Some(v) => Some(ValueTyping {
-            kinds: v
-                .arr("kinds")?
-                .iter()
-                .map(|k| named(ValueKind::from_name, k.as_str()?, "value kind"))
-                .collect::<Result<_, _>>()?,
-            absent: named(ValueKind::from_name, v.str("absent")?, "value kind")?,
-        }),
-    };
     Ok(SqlExpr::PlanParam {
         name: string(o, "name")?,
         kind: named(ParamKind::from_name, o.str("kind")?, "parameter kind")?,
         optional: o.bool("optional")?,
         enum_map_fn: string_or_null(o, "enumMapFn")?,
         r#type,
-        by_value,
+        declared: o
+            .str_or_null("declared")?
+            .map(|d| named(DeclaredKind::from_name, d, "declared kind"))
+            .transpose()?,
     })
 }
 
@@ -668,9 +661,9 @@ pub fn read_agg(o: &Obj) -> Result<SqlAgg, Error> {
 fn bound(o: &Obj) -> Result<Bound, Error> {
     Ok(match tag(o)? {
         "unboundedPreceding" => Bound::UnboundedPreceding,
-        "preceding" => Bound::Preceding { n: number(o)? },
+        "preceding" => Bound::Preceding { offset: number(o)? },
         "currentRow" => Bound::CurrentRow,
-        "following" => Bound::Following { n: number(o)? },
+        "following" => Bound::Following { offset: number(o)? },
         "unboundedFollowing" => Bound::UnboundedFollowing,
         "intervalPreceding" => Bound::IntervalPreceding {
             n: o.i64("n")?,
@@ -684,15 +677,16 @@ fn bound(o: &Obj) -> Result<Bound, Error> {
     })
 }
 
-/// Java's `readNumber`: a bound's number, its text `n` read as its class `numberClass`.
-fn number(o: &Obj) -> Result<JavaNumber, Error> {
+/// Java's `readNumber` and `Offset.of`: a bound's number, its text `n` read as its class `numberClass`, then the
+/// offset it is -- a `Long` or an `Integer` an integer offset.
+fn number(o: &Obj) -> Result<Offset, Error> {
     let n = o.str("n")?;
     let bad = || Error(format!("not a window bound number: '{n}'"));
     Ok(match o.str("numberClass")? {
-        "Long" => JavaNumber::Long(n.parse().map_err(|_| bad())?),
-        "Integer" => JavaNumber::Integer(n.parse().map_err(|_| bad())?),
-        "Double" => JavaNumber::Double(Double::parse(n)?),
-        "BigDecimal" => JavaNumber::BigDecimal(BigDecimal::parse(n)?),
+        "Long" => Offset::Int(n.parse().map_err(|_| bad())?),
+        "Integer" => Offset::Int(i64::from(n.parse::<i32>().map_err(|_| bad())?)),
+        "Double" => Offset::Float(Double::parse(n)?),
+        "BigDecimal" => Offset::Dec(BigDecimal::parse(n)?),
         other => return Err(unknown("window bound number class", other)),
     })
 }

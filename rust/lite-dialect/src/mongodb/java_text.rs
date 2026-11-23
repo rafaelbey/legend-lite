@@ -9,8 +9,8 @@
 
 use crate::java::{column_type_text, output_cols_text, sql_type_text, type_fact_text};
 use lite_sql::{
-    Bound, Column, DateFmt, Frame, JavaNumber, Lambda, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery,
-    SqlSelect, SqlSource, ValueTyping,
+    Bound, Column, DateFmt, Frame, Lambda, Offset, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
+    SqlSource,
 };
 
 /// A list of strings as Java's `List.toString` writes it.
@@ -85,21 +85,21 @@ fn agg(a: &SqlAgg) -> String {
     }
 }
 
-fn number(n: &JavaNumber) -> String {
+/// `Bound.Offset`'s record `toString` (main's `99f4058c8`, in `c4a39e06d`: `Int[n=2]`, `Float[n=1.5]`, `Dec[n=1.50]`).
+fn offset(n: &Offset) -> String {
     match n {
-        JavaNumber::Long(v) => v.to_string(),
-        JavaNumber::Integer(v) => v.to_string(),
-        JavaNumber::Double(v) => v.text().to_owned(),
-        JavaNumber::BigDecimal(v) => v.as_str().to_owned(),
+        Offset::Int(v) => format!("Int[n={v}]"),
+        Offset::Float(v) => format!("Float[n={}]", v.text()),
+        Offset::Dec(v) => format!("Dec[n={}]", v.as_str()),
     }
 }
 
 fn bound(b: &Bound) -> String {
     match b {
         Bound::UnboundedPreceding => "UnboundedPreceding[]".to_owned(),
-        Bound::Preceding { n } => format!("Preceding[n={}]", number(n)),
+        Bound::Preceding { offset: n } => format!("Preceding[offset={}]", offset(n)),
         Bound::CurrentRow => "CurrentRow[]".to_owned(),
-        Bound::Following { n } => format!("Following[n={}]", number(n)),
+        Bound::Following { offset: n } => format!("Following[offset={}]", offset(n)),
         Bound::UnboundedFollowing => "UnboundedFollowing[]".to_owned(),
         Bound::IntervalPreceding { n, unit } => format!("IntervalPreceding[n={n}, unit={unit}]"),
         Bound::IntervalFollowing { n, unit } => format!("IntervalFollowing[n={n}, unit={unit}]"),
@@ -115,14 +115,6 @@ fn date_fmt(p: &DateFmt) -> String {
         DateFmt::Part(part) => part.as_str().to_owned(),
         DateFmt::Text { s } => format!("Text[s={s}]"),
     }
-}
-
-fn value_typing(v: &ValueTyping) -> String {
-    format!(
-        "ValueTyping[kinds={}, absent={}]",
-        list(&v.kinds, |k| k.as_str().to_owned()),
-        v.absent
-    )
 }
 
 /// An expression's record `toString`.
@@ -202,12 +194,12 @@ pub fn expr(e: &SqlExpr) -> String {
             optional,
             enum_map_fn,
             r#type,
-            by_value,
+            declared,
         } => format!(
-            "PlanParam[name={name}, kind={kind}, optional={optional}, enumMapFn={}, type={}, byValue={}]",
+            "PlanParam[name={name}, kind={kind}, optional={optional}, enumMapFn={}, type={}, declared={}]",
             opt(enum_map_fn.as_deref()),
             t(r#type),
-            by_value.as_ref().map_or_else(|| "null".to_owned(), value_typing)
+            opt(declared.map(|d| d.as_str()))
         ),
         SqlExpr::FormatLit { parts, r#type } => {
             format!("FormatLit[parts={}, type={}]", list(parts, date_fmt), t(r#type))

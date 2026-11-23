@@ -11,8 +11,8 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, Bound, DateFmt, DateFmtPart, Frame, FrameKind, JavaNumber, NullOrder, Reducer, Scalar, SortKey, SqlAgg,
-    SqlExpr, SqlFn, SqlType,
+    AggFn, Bound, DateFmt, DateFmtPart, Frame, FrameKind, NullOrder, Offset, Reducer, Scalar, SortKey, SqlAgg, SqlExpr,
+    SqlFn, SqlType,
 };
 
 /// A sort key of a collected list: the key, its direction, NULLs first or last (Java's private `SortKey` record).
@@ -51,12 +51,11 @@ fn unordered(r: &Reducer) -> Result<(), Refusal> {
 }
 
 /// A Java `Number`'s `toString`.
-fn number_text(n: &JavaNumber) -> String {
+fn number_text(n: &Offset) -> String {
     match n {
-        JavaNumber::Long(v) => v.to_string(),
-        JavaNumber::Integer(v) => v.to_string(),
-        JavaNumber::Double(v) => lite_javacompat::double_to_string(v.value()),
-        JavaNumber::BigDecimal(v) => v.as_str().to_owned(),
+        Offset::Int(v) => v.to_string(),
+        Offset::Float(v) => lite_javacompat::double_to_string(v.value()),
+        Offset::Dec(v) => v.as_str().to_owned(),
     }
 }
 
@@ -413,16 +412,16 @@ impl Databricks {
             Bound::UnboundedPreceding => "UNBOUNDED PRECEDING".to_owned(),
             Bound::CurrentRow => "CURRENT ROW".to_owned(),
             Bound::UnboundedFollowing => "UNBOUNDED FOLLOWING".to_owned(),
-            Bound::Preceding { n } => format!("{} PRECEDING", self.offset(n, key)?),
-            Bound::Following { n } => format!("{} FOLLOWING", self.offset(n, key)?),
+            Bound::Preceding { offset: n } => format!("{} PRECEDING", self.offset(n, key)?),
+            Bound::Following { offset: n } => format!("{} FOLLOWING", self.offset(n, key)?),
             Bound::IntervalPreceding { n, unit } => format!("{} PRECEDING", interval(*n, unit)?),
             Bound::IntervalFollowing { n, unit } => format!("{} FOLLOWING", interval(*n, unit)?),
         })
     }
 
     /// A frame offset in its key's type (Java's `offset`).
-    fn offset(&self, n: &JavaNumber, key: Option<&SqlType>) -> Result<String, Refusal> {
-        let whole = matches!(n, JavaNumber::Long(_) | JavaNumber::Integer(_));
+    fn offset(&self, n: &Offset, key: Option<&SqlType>) -> Result<String, Refusal> {
+        let whole = matches!(n, Offset::Int(_));
         let Some(key) = key else {
             return Ok(number_text(n));
         };

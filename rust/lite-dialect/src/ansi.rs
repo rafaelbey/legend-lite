@@ -13,13 +13,13 @@ use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Bind, Binding, Digits, RenderedStatement, TypeSpelling, enum_map, list_text};
+use crate::statement::{Bind, Binding, Digits, RenderedStatement, TypeSpelling, ValueKind, list_text};
 use crate::writer::SqlWriter;
 use lite_sql::{
-    BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, Frame, GridReportPart,
-    JavaNumber, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Origin, OutputCol, ParamKind, Projection,
-    Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType,
-    StructField, StructLitField, TypeFact, ValueKind, When,
+    BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
+    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, ParamKind,
+    Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource,
+    SqlType, StructField, StructLitField, TypeFact, When,
 };
 
 // ==================================================================
@@ -431,6 +431,7 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             columns,
             alias,
             outputs,
+            ..
         } => d.values_source(w, rows, columns, alias, outputs),
         SqlSource::RawSql {
             sql,
@@ -1436,9 +1437,9 @@ pub fn over<D: AnsiSqlRenderer>(
 pub fn bound<D: AnsiSqlRenderer>(d: &D, b: &Bound) -> String {
     match b {
         Bound::UnboundedPreceding => d.keyword("UNBOUNDED PRECEDING"),
-        Bound::Preceding { n } => format!("{} {}", number_text(n), d.keyword("PRECEDING")),
+        Bound::Preceding { offset: n } => format!("{} {}", number_text(n), d.keyword("PRECEDING")),
         Bound::CurrentRow => d.keyword("CURRENT ROW"),
-        Bound::Following { n } => format!("{} {}", number_text(n), d.keyword("FOLLOWING")),
+        Bound::Following { offset: n } => format!("{} {}", number_text(n), d.keyword("FOLLOWING")),
         Bound::UnboundedFollowing => d.keyword("UNBOUNDED FOLLOWING"),
         Bound::IntervalPreceding { n, unit } => {
             format!("{} {n} {unit} {}", d.keyword("INTERVAL"), d.keyword("PRECEDING"))
@@ -1450,12 +1451,11 @@ pub fn bound<D: AnsiSqlRenderer>(d: &D, b: &Bound) -> String {
 }
 
 /// A Java `Number`'s `toString`.
-fn number_text(n: &JavaNumber) -> String {
+fn number_text(n: &Offset) -> String {
     match n {
-        JavaNumber::Long(v) => v.to_string(),
-        JavaNumber::Integer(v) => v.to_string(),
-        JavaNumber::Double(v) => lite_javacompat::double_to_string(v.value()),
-        JavaNumber::BigDecimal(v) => v.as_str().to_owned(),
+        Offset::Int(v) => v.to_string(),
+        Offset::Float(v) => lite_javacompat::double_to_string(v.value()),
+        Offset::Dec(v) => v.as_str().to_owned(),
     }
 }
 
@@ -1689,29 +1689,27 @@ pub fn strftime_text(parts: &[DateFmt]) -> String {
     out
 }
 
-/// A plan parameter's placeholder: the value bound bare -- but a date-time, cast to a type hole the runner fills.
-pub fn placeholder<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
-    if let Some(by_value) = p.by_value
-        && by_value
-            .kinds
-            .iter()
-            .any(|k| matches!(k, ValueKind::DateTime | ValueKind::DateTimeNanos))
-    {
-        let mut types = Vec::new();
-        for kind in &by_value.kinds {
-            types.push((*kind, d.hole_type(*kind)?));
-        }
-        let bind = scalar_bind(p)?;
-        w.append("CAST(")
-            .bind(bind)
-            .append(" AS ")
-            .type_hole(enum_map(types), by_value.absent)?
-            .append(")");
-        return Ok(());
-    }
+/// A plan parameter's placeholder: the value bound bare.
+pub fn placeholder<D: AnsiSqlRenderer>(_d: &D, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
+    declared_unreplayed(p)?;
     let bind = scalar_bind(p)?;
     w.bind(bind);
     Ok(())
+}
+
+// STAGE-A-REPLAY: AnsiSqlRenderer.java:placeholder and parameterType, each dialect's parameterType (main's P4,
+// 4793298ba): a placeholder typed by the parameter's declared Pure type, where the type hole was
+/// A parameter of a declared kind (main's `DeclaredKind`), whose placeholder each dialect types by that kind: refused
+/// by name until the dialect replay writes it.
+pub fn declared_unreplayed(p: &PlanParam<'_>) -> Result<(), Refusal> {
+    match p.declared {
+        None => Ok(()),
+        Some(kind) => Err(Refusal::capability(format!(
+            "plan parameter '{}' declared {kind}: a placeholder typed by its declared kind is not yet replayed into \
+             the Rust dialects (stage A)",
+            p.name
+        ))),
+    }
 }
 
 /// The type this dialect's database gives a literal of a value of `kind`: a date's and a date-time's here.
@@ -1752,23 +1750,22 @@ pub fn scalar_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
     })
 }
 
-/// The JDBC type an absent value of `p` is bound as.
+/// The JDBC type an absent value of `p` is bound as: its type's; for a parameter of a declared kind, that kind's
+/// (main's `nullType`, P4, `4793298ba`). Refused by name for a parameter of neither (a legacy plan's template parameter).
 pub fn null_type(p: &PlanParam<'_>) -> Result<String, Refusal> {
     if let TypeFact::Typed { r#type, .. } = p.r#type {
         return jdbc_type(r#type, p.name);
     }
-    let Some(by_value) = p.by_value else {
+    let Some(declared) = p.declared else {
         return Err(Refusal::capability(format!(
-            "plan parameter '{}' has no type and is not typed by its value: not bound",
+            "plan parameter '{}' has no type and no declared kind: not bound",
             p.name
         )));
     };
-    Ok(match by_value.absent {
-        ValueKind::Integer => "BIGINT",
-        ValueKind::Decimal => "DECIMAL",
-        ValueKind::Floating => "DOUBLE",
-        ValueKind::Date => "DATE",
-        ValueKind::DateTime | ValueKind::DateTimeNanos => "TIMESTAMP",
+    Ok(match declared {
+        DeclaredKind::Float | DeclaredKind::Decimal | DeclaredKind::Number => "DECIMAL",
+        DeclaredKind::Date => "DATE",
+        DeclaredKind::DateTime => "TIMESTAMP",
     }
     .to_owned())
 }
@@ -2116,6 +2113,7 @@ fn load_csv(load: &SqlDml) -> Result<(Option<&str>, &str, NameQuoting, &[String]
             quoting,
             columns,
             quoted_columns,
+            ..
         } => Ok((schema.as_deref(), table, *quoting, columns, quoted_columns)),
         _ => Err(Refusal::illegal_argument("a CSV file's load is a SqlDml.LoadCsv")),
     }

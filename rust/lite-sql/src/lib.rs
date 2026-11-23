@@ -25,14 +25,14 @@ mod write;
 
 pub use lite_json::Error;
 pub use mir::{
-    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JavaNumber, JsonArrayAggKey, Lambda, NameQuoting,
+    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
     OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
-    SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TDS_NULL_CELL, TaggedSlot, TypeFact,
-    ValueTyping, When, pivot_presented,
+    SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TDS_NULL_CELL, TaggedSlot, TypeFact, When,
+    pivot_presented,
 };
 pub use names::{
-    AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder,
-    Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm, ValueKind,
+    AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
+    NullOrder, Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
 };
 pub use read::{
     EXPR_TAGS, read_agg, read_column_type, read_ddl, read_dml, read_expr, read_fact, read_query, read_source, read_type,

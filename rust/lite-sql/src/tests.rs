@@ -247,10 +247,6 @@ fn every_expression_tag_round_trips() {
             ]),
         )],
     );
-    let by_value = o(&[
-        ("kinds", &a(&[&s("INTEGER"), &s("DECIMAL")])),
-        ("absent", &s("DECIMAL")),
-    ]);
     let hoist = o(&[
         ("path", &a(&[&s("a"), &s("b")])),
         ("envelope", &col("e")),
@@ -301,7 +297,7 @@ fn every_expression_tag_round_trips() {
                 ("kind", &s("STRICT_DATE")),
                 ("optional", "true"),
                 ("enumMapFn", &s("f")),
-                ("byValue", &by_value),
+                ("declared", &s("DATE_TIME")),
             ],
         ),
         e(
@@ -674,7 +670,7 @@ fn every_window_bound_and_number_class_round_trips() {
         (t("currentRow", &[]), t("unboundedFollowing", &[])),
         (
             bound("preceding", "-9223372036854775808", "Long"),
-            bound("following", "2147483647", "Integer"),
+            bound("following", "2147483647", "Long"),
         ),
         (
             bound("preceding", "2.5", "Double"),
@@ -692,22 +688,14 @@ fn every_window_bound_and_number_class_round_trips() {
     let SqlExpr::WindowCall { frame: Some(f), .. } = expr(&window(
         &ranking,
         &frame(
-            &bound("preceding", "7", "Integer"),
+            &bound("preceding", "7", "Long"),
             &bound("following", "123.4560", "BigDecimal"),
         ),
     )) else {
         panic!()
     };
-    assert_eq!(
-        f.from,
-        Bound::Preceding {
-            n: JavaNumber::Integer(7)
-        }
-    );
-    let Bound::Following {
-        n: JavaNumber::BigDecimal(d),
-    } = f.to
-    else {
+    assert_eq!(f.from, Bound::Preceding { offset: Offset::Int(7) });
+    let Bound::Following { offset: Offset::Dec(d) } = f.to else {
         panic!()
     };
     assert_eq!(d.as_str(), "123.4560");
@@ -903,6 +891,7 @@ fn an_unknown_tag_or_constant_is_refused_by_name() {
     );
     let windowed = window(&ranking, &frame(&t("sideways", &[]), &t("currentRow", &[])));
     assert_eq!(refusal(&windowed, read_expr), "unknown window bound tag 'sideways'");
+    assert_eq!(refusal(&param(&s("NOPE")), read_expr), "unknown declared kind 'NOPE'");
 }
 
 #[test]
@@ -1041,7 +1030,11 @@ fn every_name_table_is_javas() {
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
     assert_eq!(names(DatePart::ALL, DatePart::as_str, DatePart::from_name), 13);
     assert_eq!(names(JsonKind::ALL, JsonKind::as_str, JsonKind::from_name), 8);
-    assert_eq!(names(ValueKind::ALL, ValueKind::as_str, ValueKind::from_name), 6);
+    // 2026-11-23: main deleted ValueKind with the type hole (P4, 4793298ba); its DeclaredKind
+    assert_eq!(
+        names(DeclaredKind::ALL, DeclaredKind::as_str, DeclaredKind::from_name),
+        5
+    );
     assert_eq!(names(Origin::ALL, Origin::as_str, Origin::from_name), 4);
     assert_eq!(names(NullOrder::ALL, NullOrder::as_str, NullOrder::from_name), 2);
     assert_eq!(names(JoinKind::ALL, JoinKind::as_str, JoinKind::from_name), 8);
@@ -1077,4 +1070,70 @@ fn a_deep_tree_round_trips() {
         .unwrap()
         .join()
         .unwrap();
+}
+
+// ---------------------------------------------------------------- main's tree at 4dfbb5b76 (merged 2026-11-23)
+
+fn param(declared: &str) -> String {
+    e(
+        "planParam",
+        &unknown_fact(),
+        &[
+            ("name", &s("n")),
+            ("kind", &s("FLOAT")),
+            ("optional", "false"),
+            ("enumMapFn", "null"),
+            ("declared", declared),
+        ],
+    )
+}
+
+#[test]
+fn a_parameter_is_typed_by_its_declared_kind() {
+    // main's P4 (4793298ba): byValue (the type hole) gone, declared in its place
+    for kind in DeclaredKind::ALL {
+        let SqlExpr::PlanParam { declared, .. } = expr(&param(&s(kind.as_str()))) else {
+            panic!()
+        };
+        assert_eq!(declared, Some(*kind));
+    }
+    let SqlExpr::PlanParam { declared, .. } = expr(&param("null")) else {
+        panic!()
+    };
+    assert_eq!(declared, None);
+    // a frozen plan's byValue is a key main's reader does not read: no declared kind, written as main writes it
+    let frozen = e(
+        "planParam",
+        &unknown_fact(),
+        &[
+            ("name", &s("n")),
+            ("kind", &s("FLOAT")),
+            ("optional", "false"),
+            ("enumMapFn", "null"),
+            ("byValue", "null"),
+        ],
+    );
+    let node = parse_with_depth(&frozen, MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    assert_eq!(to_compact(&write_expr(&read)), param("null"));
+}
+
+#[test]
+fn an_integer_bound_is_an_integer_offset() {
+    // main's Bound.Offset (99f4058c8, in c4a39e06d): an Integer number class read as an integer offset, written a Long
+    let bound = |class: &str, n: &str| t("preceding", &[("n", &s(n)), ("numberClass", &s(class))]);
+    let ranking = t("rankingFn", &[("fn", &s("RANK")), ("args", "[]")]);
+    let integer = window(&ranking, &frame(&bound("Integer", "7"), &t("currentRow", &[])));
+    let node = parse_with_depth(&integer, MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    let SqlExpr::WindowCall { frame: Some(f), .. } = &read else {
+        panic!()
+    };
+    assert_eq!(f.from, Bound::Preceding { offset: Offset::Int(7) });
+    assert_eq!(
+        to_compact(&write_expr(&read)),
+        window(&ranking, &frame(&bound("Long", "7"), &t("currentRow", &[])))
+    );
+    let too_big = window(&ranking, &frame(&bound("Integer", "2147483648"), &t("currentRow", &[])));
+    assert_eq!(refusal(&too_big, read_expr), "not a window bound number: '2147483648'");
 }

@@ -12,7 +12,7 @@ use super::*;
 use crate::SqlDialect;
 use crate::build::{call, cast, float_lit, int_lit, null_lit, string_lit};
 use crate::catalog_model::Read;
-use lite_sql::{CatalogGrid, JavaNumber, OutputCol, SqlSelect, SqlSource};
+use lite_sql::{CatalogGrid, Offset, OutputCol, SqlSelect, SqlSource};
 
 // ---- builders
 
@@ -828,7 +828,7 @@ fn a_window_casts_its_float_aggregates_and_refuses_an_ordered_set() {
     );
     let d = Postgres::new();
     assert_eq!(
-        d.bound(&Bound::Preceding { n: JavaNumber::Long(3) }),
+        d.bound(&Bound::Preceding { offset: Offset::Int(3) }),
         Ok("3 PRECEDING".into())
     );
     assert_eq!(

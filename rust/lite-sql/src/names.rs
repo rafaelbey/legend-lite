@@ -351,14 +351,15 @@ java_enum! {
 }
 
 java_enum! {
-    /// Java's `ValueKind`: a kind of value a value-typed parameter takes.
-    ValueKind {
-        Integer => "INTEGER",
+    /// Java's `DeclaredKind` (main's P4, `4793298ba`, merged 2026-11-23): a run-time parameter whose placeholder each
+    /// database types by its declared Pure type -- a Float's, a Decimal's, a Number's, a Date's and a DateTime's. It
+    /// replaces the type hole's `ValueKind` and `ValueTyping`, which main deleted.
+    DeclaredKind {
+        Float => "FLOAT",
         Decimal => "DECIMAL",
-        Floating => "FLOATING",
+        Number => "NUMBER",
         Date => "DATE",
         DateTime => "DATE_TIME",
-        DateTimeNanos => "DATE_TIME_NANOS",
     }
 }
 

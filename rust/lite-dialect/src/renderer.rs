@@ -15,12 +15,12 @@
 use crate::ansi;
 use crate::refusal::Refusal;
 use crate::rewriter::SqlRewriter;
-use crate::statement::{RenderedStatement, TypeSpelling};
+use crate::statement::{RenderedStatement, TypeSpelling, ValueKind};
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
-    AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda,
-    NameQuoting, OutputCol, ParamKind, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn,
-    SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, ValueKind, ValueTyping, When,
+    AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
+    JsonKind, Lambda, NameQuoting, OutputCol, ParamKind, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml,
+    SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -72,7 +72,8 @@ pub struct PlanParam<'a> {
     pub optional: bool,
     pub enum_map_fn: Option<&'a str>,
     pub r#type: &'a TypeFact,
-    pub by_value: Option<&'a ValueTyping>,
+    /// main's `declared` (P4, `4793298ba`, merged 2026-11-23), in the type hole's `byValue` place.
+    pub declared: Option<DeclaredKind>,
 }
 
 impl<'a> PlanParam<'a> {
@@ -85,14 +86,14 @@ impl<'a> PlanParam<'a> {
                 optional,
                 enum_map_fn,
                 r#type,
-                by_value,
+                declared,
             } => Some(PlanParam {
                 name,
                 kind: *kind,
                 optional: *optional,
                 enum_map_fn: enum_map_fn.as_deref(),
                 r#type,
-                by_value: by_value.as_ref(),
+                declared: *declared,
             }),
             _ => None,
         }

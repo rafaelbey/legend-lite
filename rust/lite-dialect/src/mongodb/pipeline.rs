@@ -1653,12 +1653,11 @@ fn negated(bound: &str) -> String {
 }
 
 /// A Java `Number`'s `toString`.
-fn number_text(n: &lite_sql::JavaNumber) -> String {
+fn number_text(n: &lite_sql::Offset) -> String {
     match n {
-        lite_sql::JavaNumber::Long(v) => v.to_string(),
-        lite_sql::JavaNumber::Integer(v) => v.to_string(),
-        lite_sql::JavaNumber::Double(v) => v.text().to_owned(),
-        lite_sql::JavaNumber::BigDecimal(v) => v.as_str().to_owned(),
+        lite_sql::Offset::Int(v) => v.to_string(),
+        lite_sql::Offset::Float(v) => v.text().to_owned(),
+        lite_sql::Offset::Dec(v) => v.as_str().to_owned(),
     }
 }
 
@@ -1667,8 +1666,8 @@ fn bound(b: &Bound, range: bool) -> String {
     match b {
         Bound::UnboundedPreceding | Bound::UnboundedFollowing => "\"unbounded\"".to_owned(),
         Bound::CurrentRow => (if range { "0" } else { "\"current\"" }).to_owned(),
-        Bound::Preceding { n } => format!("-{}", number_text(n)),
-        Bound::Following { n } => number_text(n),
+        Bound::Preceding { offset: n } => format!("-{}", number_text(n)),
+        Bound::Following { offset: n } => number_text(n),
         Bound::IntervalPreceding { n, .. } => format!("-{n}"),
         Bound::IntervalFollowing { n, .. } => n.to_string(),
     }

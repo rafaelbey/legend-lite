@@ -12,11 +12,11 @@ use crate::ansi;
 use crate::pieces::Ex;
 use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
-use crate::statement::{Digits, TypeSpelling};
+use crate::statement::{Digits, TypeSpelling, ValueKind};
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Bound, ColumnKind, ColumnType, Frame, FrameKind, JsonKind, NullOrder, Reducer, Scalar, SortKey, SqlAgg,
-    SqlExpr, SqlFn, SqlType, ValueKind,
+    SqlExpr, SqlFn, SqlType,
 };
 
 /// Java's `elementSortOf(x, asc)`: one sort key, NULLs last, its NULL placement in its direction.

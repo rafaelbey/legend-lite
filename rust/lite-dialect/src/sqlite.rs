@@ -41,13 +41,13 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling};
+use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
 use crate::typing::{children, source_alias};
 use crate::writer::SqlWriter;
 use lite_sql::{
     AggFn, Column, ColumnKind, ColumnType, Cte, DateFmt, JoinKind, JsonArrayAggKey, JsonKind, Lambda, NameQuoting,
     Origin, OutputCol, Projection, Quantifier, Reducer, Scalar, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, ValueKind,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact,
 };
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};

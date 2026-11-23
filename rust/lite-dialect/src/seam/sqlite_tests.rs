@@ -40,8 +40,8 @@ fn facts_are_sqlites() {
     );
 }
 
-/// A select of a parameter typed by its value, a date and a date-time among its kinds.
-const VALUE_TYPED_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"unknown"},"name":"t","kind":"OTHER","optional":false,"enumMapFn":null,"byValue":{"kinds":["DATE","DATE_TIME_NANOS"],"absent":"DATE"}},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
+/// A select of a parameter of a declared kind, a Date (main's P4, 4793298ba).
+const DECLARED_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type":"planParam","type":{"_type":"unknown"},"name":"t","kind":"OTHER","optional":false,"enumMapFn":null,"declared":"DATE"},"alias":"x","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]}"#;
 
 /// A select over raw SQL written for the engine's H2 (`query.render`).
 const RAW_SELECT: &str = r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"rawSql","sql":"select 1","alias":"_p","outputs":[],"writtenFor":"H2"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":0,"offset":null,"outputs":[]}"#;
@@ -51,10 +51,12 @@ const OFFSET_SELECT: &str = r#"{"_type":"select","projections":[{"expr":{"_type"
 
 #[test]
 fn queries_render_as_sqlite_writes_them() {
-    // a date and a date-time are bound as their text: the type hole is TEXT for both
+    // one of a declared kind: its placeholder SQLite's on main (P4), not yet replayed here
     assert_eq!(
-        ok(SQ, "query.renderStatement", &wrap("query", VALUE_TYPED_SELECT)),
-        r#"{"sql":"SELECT CAST(? AS ) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","hole":{"at":17,"types":{"DATE":{"name":"TEXT","digits":"NONE","fraction":null},"DATE_TIME_NANOS":{"name":"TEXT","digits":"NONE","fraction":null}},"absent":"DATE"}}}],"regions":[]}"#
+        refused(SQ, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
+        Refusal::capability(
+            "plan parameter 't' declared DATE: a placeholder typed by its declared kind is not yet replayed into the Rust dialects (stage A)"
+        )
     );
     // a boolean is 1 or 0; an OFFSET takes a LIMIT of -1
     assert_eq!(

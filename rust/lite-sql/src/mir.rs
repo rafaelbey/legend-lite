@@ -11,8 +11,8 @@
 //! written, and MirJson refuses them.
 
 use crate::names::{
-    AggFn, CatalogGrid, DateFmtPart, DatePart, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder, Origin,
-    ParamKind, Quantifier, Scalar, SqlFn, TdsForm, ValueKind,
+    AggFn, CatalogGrid, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder,
+    Origin, ParamKind, Quantifier, Scalar, SqlFn, TdsForm,
 };
 use crate::stmt::ColumnType;
 use lite_json::Error;
@@ -277,7 +277,9 @@ pub enum SqlExpr {
         optional: bool,
         enum_map_fn: Option<String>,
         r#type: TypeFact,
-        by_value: Option<ValueTyping>,
+        /// `declared` (main's P4, `4793298ba`, merged 2026-11-23): set when each database types the placeholder by its
+        /// declared Pure type; it replaces the type hole's `byValue`.
+        declared: Option<DeclaredKind>,
     },
     FormatLit {
         parts: Vec<DateFmt>,
@@ -536,28 +538,25 @@ pub struct Frame {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Bound {
     UnboundedPreceding,
-    Preceding { n: JavaNumber },
+    Preceding { offset: Offset },
     CurrentRow,
-    Following { n: JavaNumber },
+    Following { offset: Offset },
     UnboundedFollowing,
     IntervalPreceding { n: i64, unit: String },
     IntervalFollowing { n: i64, unit: String },
 }
 
-/// A window bound's offset, the Java `Number` it is: its class is kept, so the round trip is exact.
+/// Java's `SqlExpr.WindowCall.Frame.Bound.Offset`: a ROWS or RANGE frame side's offset, the number the program wrote
+/// -- an integer, a float or a decimal (main's `99f4058c8`, already in `c4a39e06d`, replayed 2026-11-23: MirJson reads
+/// an `Integer` number class as an integer offset, and writes every integer offset as a `Long`).
 #[derive(Debug, Clone, PartialEq)]
-pub enum JavaNumber {
-    Long(i64),
-    Integer(i32),
-    Double(Double),
-    BigDecimal(BigDecimal),
-}
-
-/// Java's `ValueTyping`: the kinds a value-typed parameter's values take, and the kind an absent one is a null of.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ValueTyping {
-    pub kinds: Vec<ValueKind>,
-    pub absent: ValueKind,
+pub enum Offset {
+    /// `Offset.Int(long n)`.
+    Int(i64),
+    /// `Offset.Float(double n)`: a RANGE frame's.
+    Float(Double),
+    /// `Offset.Dec(BigDecimal n)`: a RANGE frame's.
+    Dec(BigDecimal),
 }
 
 /// Java's `SqlAgg`: a reducer (grouped or windowed), or a window-only ranking or value function.

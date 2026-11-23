@@ -12,7 +12,7 @@ use super::functions::{conversions, only_group, shift_groups};
 use super::*;
 use crate::SqlDialect;
 use crate::build::{call, int_lit, null_lit, string_lit};
-use lite_sql::{BigDecimal, DatePart, JavaNumber};
+use lite_sql::{BigDecimal, DatePart, Offset};
 
 fn typed(t: SqlType) -> TypeFact {
     TypeFact::Typed {
@@ -274,7 +274,7 @@ fn the_frame_offsets_and_parameter_types_answer_as_java() {
     );
     let rows = Frame {
         kind: lite_sql::FrameKind::Rows,
-        from: lite_sql::Bound::Preceding { n: JavaNumber::Long(1) },
+        from: lite_sql::Bound::Preceding { offset: Offset::Int(1) },
         to: lite_sql::Bound::UnboundedFollowing,
     };
     let mut w = SqlWriter::new();

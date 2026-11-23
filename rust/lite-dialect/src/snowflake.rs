@@ -30,14 +30,14 @@ use crate::pieces::{Ex, P, pc};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::statement::{Digits, RenderedStatement, TypeSpelling};
+use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
 use crate::typing::{self, source_alias, unscaled};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, passes, shared_passes};
 use lite_sql::{
     AggFn, Bound, ColumnKind, ColumnType, DateFmt, Frame, JoinKind, JsonArrayAggKey, JsonKind, Lambda, Origin,
     OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, ValueKind, When,
+    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;

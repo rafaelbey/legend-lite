@@ -7,8 +7,56 @@
 //! embed and the golden dump records.
 
 use crate::refusal::Refusal;
-use lite_sql::ValueKind;
 use std::fmt;
+
+// STAGE-A-REPLAY: com/legend/sql/ValueKind.java, deleted by main's P4 (4793298ba) with the type hole
+// (RenderedStatement.TypeHole): kept here, out of the SQL tree (lite-sql), only for the hole this crate still writes,
+// until the dialect replay deletes the hole and this enum with it.
+/// Java's `ValueKind` (deleted by main): a kind of value a value-typed parameter takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ValueKind {
+    Integer,
+    Decimal,
+    Floating,
+    Date,
+    DateTime,
+    DateTimeNanos,
+}
+
+impl ValueKind {
+    /// Every constant, in Java's declaration order (`values()`).
+    pub const ALL: &'static [ValueKind] = &[
+        ValueKind::Integer,
+        ValueKind::Decimal,
+        ValueKind::Floating,
+        ValueKind::Date,
+        ValueKind::DateTime,
+        ValueKind::DateTimeNanos,
+    ];
+
+    /// The constant's Java `name()`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ValueKind::Integer => "INTEGER",
+            ValueKind::Decimal => "DECIMAL",
+            ValueKind::Floating => "FLOATING",
+            ValueKind::Date => "DATE",
+            ValueKind::DateTime => "DATE_TIME",
+            ValueKind::DateTimeNanos => "DATE_TIME_NANOS",
+        }
+    }
+
+    /// The constant whose Java `name()` is `name`.
+    pub fn from_name(name: &str) -> Option<ValueKind> {
+        ValueKind::ALL.iter().copied().find(|k| k.as_str() == name)
+    }
+}
+
+impl fmt::Display for ValueKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
 /// A statement as a dialect renders it for execution with bound values (Java's `RenderedStatement`).
 #[derive(Debug, Clone, PartialEq, Eq)]

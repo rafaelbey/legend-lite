@@ -16,8 +16,8 @@ use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
 use crate::typing::{self, source_alias, source_outputs};
 use lite_sql::{
-    AggFn, Bound, Frame, FrameKind, JavaNumber, OutputCol, Projection, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn,
-    SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
+    AggFn, Bound, Frame, FrameKind, Offset, OutputCol, Projection, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, TypeFact,
 };
 
 /// A window call's parts, owned (Java's `SqlExpr.WindowCall` as a map key).
@@ -212,12 +212,11 @@ fn frame_of(order_by: &[SortKey], frame: Option<&Frame>) -> Option<Frame> {
 }
 
 /// Java's `Number.longValue()`.
-fn long_value(n: &JavaNumber) -> i64 {
+fn long_value(n: &Offset) -> i64 {
     match n {
-        JavaNumber::Long(v) => *v,
-        JavaNumber::Integer(v) => i64::from(*v),
-        JavaNumber::Double(v) => v.value() as i64,
-        JavaNumber::BigDecimal(v) => {
+        Offset::Int(v) => *v,
+        Offset::Float(v) => v.value() as i64,
+        Offset::Dec(v) => {
             // toBigInteger().longValue(): the integer part, its low 64 bits
             let plain = crate::java::big_decimal_plain(v.as_str());
             let (negative, digits) = match plain.strip_prefix('-') {
@@ -240,11 +239,11 @@ fn bound(b: &Bound, row: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
     Ok(match b {
         Bound::UnboundedPreceding | Bound::UnboundedFollowing => None,
         Bound::CurrentRow => Some(row.clone()),
-        Bound::Preceding { n } => Some(build::call(
+        Bound::Preceding { offset: n } => Some(build::call(
             SqlFn::Minus,
             vec![row.clone(), build::int_lit(long_value(n))],
         )),
-        Bound::Following { n } => Some(build::call(
+        Bound::Following { offset: n } => Some(build::call(
             SqlFn::Plus,
             vec![row.clone(), build::int_lit(long_value(n))],
         )),

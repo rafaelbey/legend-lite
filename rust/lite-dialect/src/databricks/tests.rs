@@ -13,7 +13,7 @@ use super::functions::java_replacement;
 use super::*;
 use crate::SqlDialect;
 use crate::build::{call, float_lit, int_lit, null_lit, string_lit};
-use lite_sql::{DdlColumn, JavaNumber, PivotUsing};
+use lite_sql::{DdlColumn, Offset, PivotUsing};
 
 fn typed(s: Scalar) -> TypeFact {
     TypeFact::Typed {
@@ -252,7 +252,7 @@ fn a_session_table_is_a_temporary_view_over_its_rows() {
         optional: false,
         enum_map_fn: None,
         r#type: typed(Scalar::Bigint),
-        by_value: None,
+        declared: None,
     };
     let r = d
         .session_table(&create_table(true), Some(&rows(vec![vec![p, null_lit()]])))
@@ -299,9 +299,9 @@ fn a_frame_offset_is_in_its_keys_type_and_an_interval_one_type() {
         null_order: None,
         output_name: None,
     };
-    let frame = |n: JavaNumber| lite_sql::Frame {
+    let frame = |n: Offset| lite_sql::Frame {
         kind: lite_sql::FrameKind::Range,
-        from: lite_sql::Bound::Preceding { n },
+        from: lite_sql::Bound::Preceding { offset: n },
         to: lite_sql::Bound::CurrentRow,
     };
     let sum = || {
@@ -312,11 +312,10 @@ fn a_frame_offset_is_in_its_keys_type_and_an_interval_one_type() {
             Vec::new(),
         ))
     };
-    let windowed =
-        |k: Scalar, n: JavaNumber| render(&build::window_call(sum(), Vec::new(), vec![key(k)], Some(frame(n))));
-    assert!(windowed(Scalar::Integer, JavaNumber::Long(2)).ends_with("RANGE BETWEEN 2 PRECEDING AND CURRENT ROW)"));
-    assert!(windowed(Scalar::Bigint, JavaNumber::Integer(2)).ends_with("RANGE BETWEEN 2L PRECEDING AND CURRENT ROW)"));
-    let double = windowed(Scalar::Double, JavaNumber::Long(2));
+    let windowed = |k: Scalar, n: Offset| render(&build::window_call(sum(), Vec::new(), vec![key(k)], Some(frame(n))));
+    assert!(windowed(Scalar::Integer, Offset::Int(2)).ends_with("RANGE BETWEEN 2 PRECEDING AND CURRENT ROW)"));
+    assert!(windowed(Scalar::Bigint, Offset::Int(2)).ends_with("RANGE BETWEEN 2L PRECEDING AND CURRENT ROW)"));
+    let double = windowed(Scalar::Double, Offset::Int(2));
     assert!(
         double.ends_with("RANGE BETWEEN CAST(2 AS DOUBLE) PRECEDING AND CURRENT ROW)"),
         "{double}"

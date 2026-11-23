@@ -6,7 +6,7 @@
 //! and a window bound's number as the text they were read from.
 
 use crate::mir::{
-    Bound, Column, DateFmt, Frame, JavaNumber, Lambda, NameQuoting, OutputCol, Projection, Reducer, SortKey, SqlAgg,
+    Bound, Column, DateFmt, Frame, Lambda, NameQuoting, Offset, OutputCol, Projection, Reducer, SortKey, SqlAgg,
     SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
 use crate::stmt::{ColumnType, SqlDdl, SqlDml};
@@ -358,20 +358,14 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             kind,
             optional,
             enum_map_fn,
-            by_value,
+            declared,
             ..
         } => {
             o.insert("name", s(name));
             o.insert("kind", s(kind.as_str()));
             o.insert("optional", Node::Bool(*optional));
             o.insert("enumMapFn", s_or_null(enum_map_fn));
-            let by_value = by_value.as_ref().map_or(Node::Null, |v| {
-                let mut vo = Obj::new();
-                vo.insert("kinds", Node::Arr(v.kinds.iter().map(|k| s(k.as_str())).collect()));
-                vo.insert("absent", s(v.absent.as_str()));
-                Node::Obj(vo)
-            });
-            o.insert("byValue", by_value);
+            o.insert("declared", declared.map_or(Node::Null, |d| s(d.as_str())));
         }
         SqlExpr::FormatLit { parts, .. } => o.insert("parts", Node::Arr(parts.iter().map(fmt).collect())),
         SqlExpr::DatePartLit { part, .. } => o.insert("part", s(part.as_str())),
@@ -638,9 +632,9 @@ pub fn write_agg(a: &SqlAgg) -> Node {
 fn bound(b: &Bound) -> Node {
     Node::Obj(match b {
         Bound::UnboundedPreceding => tagged("unboundedPreceding"),
-        Bound::Preceding { n } => number(tagged("preceding"), n),
+        Bound::Preceding { offset } => number(tagged("preceding"), offset),
         Bound::CurrentRow => tagged("currentRow"),
-        Bound::Following { n } => number(tagged("following"), n),
+        Bound::Following { offset } => number(tagged("following"), offset),
         Bound::UnboundedFollowing => tagged("unboundedFollowing"),
         Bound::IntervalPreceding { n, unit } | Bound::IntervalFollowing { n, unit } => {
             let tag = if matches!(b, Bound::IntervalPreceding { .. }) {
@@ -656,13 +650,13 @@ fn bound(b: &Bound) -> Node {
     })
 }
 
-/// Java's `number`: a bound's number as its text and its class.
-fn number(mut o: Obj, n: &JavaNumber) -> Obj {
+/// Java's `number`: a bound's offset as the Java number it is (`Offset.value()`), its text and its class -- an integer
+/// offset a `Long`.
+fn number(mut o: Obj, n: &Offset) -> Obj {
     let (text, class) = match n {
-        JavaNumber::Long(v) => (v.to_string(), "Long"),
-        JavaNumber::Integer(v) => (v.to_string(), "Integer"),
-        JavaNumber::Double(d) => (d.text().to_owned(), "Double"),
-        JavaNumber::BigDecimal(d) => (d.as_str().to_owned(), "BigDecimal"),
+        Offset::Int(v) => (v.to_string(), "Long"),
+        Offset::Float(d) => (d.text().to_owned(), "Double"),
+        Offset::Dec(d) => (d.as_str().to_owned(), "BigDecimal"),
     };
     o.insert("n", Node::Str(text));
     o.insert("numberClass", s(class));
@@ -813,6 +807,7 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
             schema,
             table,
             quoting: q,
+            ..
         } => {
             let mut o = tagged("dropTable");
             o.insert("schema", s_or_null(schema));

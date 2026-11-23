@@ -22,13 +22,13 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{Digits, RenderedStatement, TypeSpelling};
+use crate::statement::{Digits, RenderedStatement, TypeSpelling, ValueKind};
 use crate::writer::SqlWriter;
 use crate::{build, carrier, raw_sql};
 use lite_sql::{
     AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, Frame, JsonArrayAggKey,
     JsonKind, Lambda, NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr,
-    SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, ValueKind, When,
+    SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 

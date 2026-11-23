@@ -7,6 +7,11 @@
 //! reader, and an engine-text op's MirJson is a query (`select`, `union`, `with`) or an expression by its tag. An op
 //! whose input is a string (`fromEngineText`, the engine-text ops over plan text) holds no MirJson and is skipped. A
 //! MirJson text both oracles hold, or several dialects rendered, is read once.
+//!
+//! A line may also carry an `input` before its `mir` (the merge of main at `4dfbb5b76`, 2026-11-23: the oracle of
+//! main's MirJson, each frozen input read and written again by main's Java): then Rust reads the input, and its write
+//! is held to `mir`, the text main's Java wrote for it -- where main reads a frozen text otherwise than it was written
+//! (a planParam's `byValue` its `declared`, a bound's `Integer` its `Long`).
 
 use lite_json::{Node, parse_with_depth, to_compact};
 use lite_sql::{MAX_DEPTH, read_ddl, read_dml, read_expr, read_query, write_ddl, write_dml, write_expr, write_query};
@@ -87,7 +92,8 @@ fn round_trip_all(paths: &[String]) -> Tally {
                 tally.strings += 1;
                 continue;
             }
-            if let Some(raw) = raw_mir(&line)
+            // the text Rust reads: the line's input where it has one
+            if let Some(raw) = raw_input(&line).or_else(|| raw_mir(&line))
                 && !seen.insert(text_hash(raw))
             {
                 tally.repeated += 1;
@@ -106,6 +112,13 @@ fn round_trip_all(paths: &[String]) -> Tally {
 fn raw_mir(line: &str) -> Option<&str> {
     line.find(",\"mir\":")
         .and_then(|start| line.rfind(",\"answer\":").map(|end| &line[start + 7..end]))
+}
+
+/// The frozen input a line of main's oracle carries, between `"input":` and `,"mir":`.
+fn raw_input(line: &str) -> Option<&str> {
+    let start = line.find(",\"input\":")?;
+    let end = line.find(",\"mir\":")?;
+    (start < end).then(|| &line[start + 9..end])
 }
 
 fn text_hash(text: &str) -> (u64, u64) {
@@ -139,9 +152,22 @@ fn round_trip(line: &str, tally: &mut Tally) -> Result<(), String> {
     let (dialect, op, kind) = (field("dialect"), field("op"), field("kind"));
     let at = format!("{dialect} {op} {kind}");
     let mir = doc.get("mir").ok_or_else(|| format!("{at}: no mir"))?;
+    // what Rust reads: the frozen input where the line carries one, else the MirJson itself
+    let input = doc.get("input");
+    if let Some(input) = input {
+        let raw = raw_input(line).ok_or_else(|| format!("{at}: no input text in the line"))?;
+        let reread = to_compact(input);
+        if reread != raw {
+            return Err(format!(
+                "{at}: lite-json does not write the input's text back: {}",
+                difference(raw, &reread)
+            ));
+        }
+    }
+    let read_from = input.unwrap_or(mir);
     *tally.ops.entry(op.clone()).or_default() += 1;
-    count_tags(mir, &mut tally.tags);
-    let obj = mir.as_obj().map_err(|e| format!("{at}: {e}"))?;
+    count_tags(read_from, &mut tally.tags);
+    let obj = read_from.as_obj().map_err(|e| format!("{at}: {e}"))?;
     let back = match op.split('.').next() {
         Some("query") => read_query(obj).map(|q| write_query(&q)),
         Some("ddl") => read_ddl(obj).map(|d| write_ddl(&d)),

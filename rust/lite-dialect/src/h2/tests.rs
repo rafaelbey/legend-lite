@@ -8,9 +8,9 @@
 use super::*;
 use crate::SqlDialect;
 use crate::build::{bool_lit, call, cast, float_lit, int_lit, null_lit, string_lit};
-use crate::statement::list_text;
+use crate::statement::{ValueKind, list_text};
 use crate::writer::SqlWriter;
-use lite_sql::{CatalogGrid, JavaNumber, ParamKind, ValueTyping};
+use lite_sql::{CatalogGrid, DeclaredKind, Offset, ParamKind};
 
 // ---- builders
 
@@ -78,14 +78,14 @@ fn key(e: SqlExpr, ascending: bool, null_order: Option<NullOrder>) -> SortKey {
     }
 }
 
-fn param(name: &str, r#type: TypeFact, by_value: Option<ValueTyping>) -> SqlExpr {
+fn param(name: &str, r#type: TypeFact, declared: Option<DeclaredKind>) -> SqlExpr {
     SqlExpr::PlanParam {
         name: name.into(),
         kind: ParamKind::Other,
         optional: false,
         enum_map_fn: None,
         r#type,
-        by_value,
+        declared,
     }
 }
 
@@ -843,7 +843,7 @@ fn a_frame_interval_is_the_standards_quoted_singular() {
         }),
         "INTERVAL '1' MONTH FOLLOWING"
     );
-    assert_eq!(bound(Bound::Preceding { n: JavaNumber::Long(2) }), "2 PRECEDING");
+    assert_eq!(bound(Bound::Preceding { offset: Offset::Int(2) }), "2 PRECEDING");
     assert_eq!(bound(Bound::CurrentRow), "CURRENT ROW");
 }
 
@@ -890,17 +890,13 @@ fn every_placeholder_is_written_typed() {
         statement(param("t", typed(Scalar::Timestamp), None)).unwrap().sql,
         "CAST(? AS TIMESTAMP(9))"
     );
-    let by_value = ValueTyping {
-        kinds: vec![ValueKind::Date, ValueKind::Decimal],
-        absent: ValueKind::Decimal,
-    };
-    let st = statement(param("v", TypeFact::Unknown, Some(by_value))).unwrap();
-    assert_eq!(st.sql, "CAST(? AS )");
+    // main's P4 (4793298ba): the type hole gone, a declared kind cast to H2's fixed type -- not yet replayed here
     assert_eq!(
-        list_text(&st.binds),
-        "[Bind[parameter=v, binding=One[nullType=DECIMAL, hole=TypeHole[at=10, types={DECIMAL=TypeSpelling[name=NUMERIC, \
-         digits=PRECISION_AND_SCALE, fraction=null], DATE=TypeSpelling[name=DATE, digits=NONE, fraction=null]}, \
-         absent=DECIMAL]]]]"
+        statement(param("v", TypeFact::Unknown, Some(DeclaredKind::Decimal))).unwrap_err(),
+        capability(
+            "plan parameter 'v' declared DECIMAL: a placeholder typed by its declared kind is not yet replayed into the \
+             Rust dialects (stage A)"
+        )
     );
     assert_eq!(
         statement(param("p", TypeFact::Unknown, None)).unwrap_err(),

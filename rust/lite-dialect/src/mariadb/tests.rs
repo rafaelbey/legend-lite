@@ -15,7 +15,7 @@ use super::*;
 use crate::SqlDialect;
 use crate::build::{call, int_lit, string_lit};
 use crate::rewriter::{SqlRewriter, rewrite};
-use lite_sql::{Bound, Column, DatePart, FrameKind, JavaNumber};
+use lite_sql::{Bound, Column, DatePart, FrameKind, Offset};
 
 // ---- builders
 
@@ -739,9 +739,7 @@ fn rewritten(pass: &mut dyn SqlRewriter, q: SqlQuery) -> SqlQuery {
 fn a_windowed_string_agg_over_rows_is_the_aggregate_of_its_frame() {
     let frame = Frame {
         kind: FrameKind::Rows,
-        from: Bound::Preceding {
-            n: JavaNumber::Integer(1),
-        },
+        from: Bound::Preceding { offset: Offset::Int(1) },
         to: Bound::CurrentRow,
     };
     let w = window(
@@ -820,9 +818,7 @@ fn a_window_aggregate_the_pass_cannot_write_is_left_as_it_is() {
     // a RANGE frame with offsets
     let offsets = Frame {
         kind: FrameKind::Range,
-        from: Bound::Preceding {
-            n: JavaNumber::Integer(1),
-        },
+        from: Bound::Preceding { offset: Offset::Int(1) },
         to: Bound::CurrentRow,
     };
     let ranged = window(

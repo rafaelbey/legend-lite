@@ -29,10 +29,10 @@ use crate::refusal::Refusal;
 use crate::renderer::PlanParam;
 use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
-use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeHole, TypeSpelling};
+use crate::statement::{Bind, Binding, Digits, Region, RenderedStatement, TypeHole, TypeSpelling, ValueKind};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
-use lite_sql::{MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, ValueKind, read_ddl, read_dml, read_expr, read_query, read_type};
+use lite_sql::{MAX_DEPTH, SqlDdl, SqlDml, SqlQuery, read_ddl, read_dml, read_expr, read_query, read_type};
 
 /// The dialects the seam opens, by the name a spec gives (Java's simple class name).
 pub const DIALECTS: &[&str] = &[
