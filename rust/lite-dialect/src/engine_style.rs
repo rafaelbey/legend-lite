@@ -926,6 +926,13 @@ impl EngineStyle {
             Ok(())
         };
         match f {
+            // main's EngineStyleH2 (d8276418e): the order key is the text as it is
+            F::BinaryCollate => {
+                w.expr(self, arg(a, 0)?, parent_prec)?;
+                Ok(())
+            }
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast the engine's H2 text wrote until the Lowerer marked it
+            F::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // a digest: rawtohex(hash('<algorithm>', x))
             F::Md5 => self.digest(w, "MD5", a),
             F::Sha1 => self.digest(w, "SHA-1", a),
@@ -1200,6 +1207,12 @@ impl EngineStyle {
             Ok(())
         };
         match f {
+            // main's EngineStyleDB2 (d8276418e): the binary collation not measured on legend-engine's DB2 text (its
+            // composite text, which takes it from here, too), refused by name
+            F::BinaryCollate => Err(Refusal::capability(
+                "a binary collation (texts ordered by their code points) reached legend-engine's DB2 text, whose \
+                 binary collation is not measured",
+            )),
             // the infix operator, the whole chain parenthesized once: (a concat b concat c)
             F::Concat => {
                 w.append("(");
@@ -1417,6 +1430,8 @@ impl EngineStyle {
             | F::FloorRaw
             | F::ToVariant
             | F::BoolToText
+            // main's EngineStyleDB2 (a58084cd9): a Decimal's text its parent's
+            | F::DecimalToText
             | F::FloatCanon
             | F::FloatPrint
             | F::VariantElements
@@ -1609,6 +1624,9 @@ impl EngineStyle {
             | F::FloorRaw
             | F::ToVariant
             | F::BoolToText
+            // main's EngineStyleComposite (d8276418e, a58084cd9): both DB2's
+            | F::BinaryCollate
+            | F::DecimalToText
             | F::FloatCanon
             | F::FloatPrint
             | F::VariantElements

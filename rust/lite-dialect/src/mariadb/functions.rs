@@ -36,6 +36,12 @@ impl MariaDb {
         use SqlFn as F;
         let call_type = fact_type(t);
         match f {
+            // main's (d8276418e): the binary collation not measured on MariaDB, refused by name
+            F::BinaryCollate => Err(Refusal::capability(
+                "a binary collation (texts ordered by their code points) reached MariaDB, whose binary collation is not measured",
+            )),
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            F::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // the ANSI operators
             F::And | F::Or | F::Less | F::LessEqual | F::Greater | F::GreaterEqual | F::Plus | F::Minus | F::Times => {
                 ansi::infix(self, w, f, a, parent_prec)

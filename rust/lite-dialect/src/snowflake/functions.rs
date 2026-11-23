@@ -327,6 +327,12 @@ impl Snowflake {
             Ok(())
         };
         match f {
+            // main's (d8276418e): the binary collation not measured on Snowflake, refused by name
+            SqlFn::BinaryCollate => Err(Refusal::capability(
+                "a binary collation (texts ordered by their code points) reached Snowflake, whose binary collation is not measured",
+            )),
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            SqlFn::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // the ANSI operators
             SqlFn::And
             | SqlFn::Or

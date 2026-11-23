@@ -273,13 +273,16 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Strftime
         | F::Typeof
         | F::BoolToText
+        // main's SqlTyping (a58084cd9, d8276418e): a Decimal's text and a text in its binary collation are texts
+        | F::DecimalToText
         | F::FloatCanon
         | F::FloatPrint
         | F::Format
         | F::JsonType
         | F::JsonPretty
         | F::CurrentUserFn
-        | F::RepeatStr => scalar(Scalar::Varchar),
+        | F::RepeatStr
+        | F::BinaryCollate => scalar(Scalar::Varchar),
         F::Length
         | F::Strpos
         | F::AsciiCode

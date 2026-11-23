@@ -61,6 +61,13 @@ pub fn call(
 ) -> Result<(), Refusal> {
     let _ = r#type;
     match f {
+        // main's (d8276418e): the binary collation not measured on MongoDB, refused by name
+        SqlFn::BinaryCollate => Err(Refusal::capability(
+            "a binary collation (texts ordered by their code points) reached MongoDB, whose binary collation is not \
+             measured",
+        )),
+        // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+        SqlFn::DecimalToText => crate::ansi::varchar_cast(d, w, arg(a, 0)?, parent_prec),
         // ---- logic: MongoDB's AND and OR read null as false; NOT answers null for null (D7)
         SqlFn::And => op(d, w, "$and", a),
         SqlFn::Or => op(d, w, "$or", a),

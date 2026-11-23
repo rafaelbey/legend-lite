@@ -724,6 +724,12 @@ impl Trino {
         let a0 = || arg(a, 0);
         let a1 = || arg(a, 1);
         match f {
+            // main's (d8276418e): the binary collation not measured on Trino, refused by name
+            SqlFn::BinaryCollate => Err(Refusal::capability(
+                "a binary collation (texts ordered by their code points) reached Trino, whose binary collation is not measured",
+            )),
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            SqlFn::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // two ROWs compare field by field, null-safe
             SqlFn::Equal => {
                 if rows(a) {

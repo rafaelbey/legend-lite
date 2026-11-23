@@ -906,6 +906,19 @@ impl AnsiSqlRenderer for H2 {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
+            F::BinaryCollate => {
+                w.expr(self, arg(a, 0)?, parent_prec)?;
+                Ok(())
+            }
+            // main's H2 (a58084cd9): its number printer, the leading zero before a fraction written back (its DECFLOAT's VARCHAR
+            // cast writes 1E+2)
+            F::DecimalToText => {
+                w.append("REGEXP_REPLACE(TO_CHAR(")
+                    .expr(self, arg(a, 0)?, 0)?
+                    .append("), '^(-?)\\.', '$10.')");
+                Ok(())
+            }
             F::Format => self.format_arm(w, a),
             F::Equal => self.equal_arm(w, a, parent_prec),
             F::DateDiff => self.date_diff_arm(w, a),

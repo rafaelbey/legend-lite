@@ -148,6 +148,7 @@ java_enum! {
         Chr => "CHR",
         UcFirst => "UC_FIRST",
         LcFirst => "LC_FIRST",
+        BinaryCollate => "BINARY_COLLATE",
         EncodeBase64 => "ENCODE_BASE64",
         Levenshtein => "LEVENSHTEIN",
         Guid => "GUID",
@@ -221,6 +222,7 @@ java_enum! {
         FloorRaw => "FLOOR_RAW",
         ToVariant => "TO_VARIANT",
         BoolToText => "BOOL_TO_TEXT",
+        DecimalToText => "DECIMAL_TO_TEXT",
         FloatCanon => "FLOAT_CANON",
         FloatPrint => "FLOAT_PRINT",
         VariantElements => "VARIANT_ELEMENTS",
@@ -228,6 +230,31 @@ java_enum! {
         JsonType => "JSON_TYPE",
         JsonArrayLength => "JSON_ARRAY_LENGTH",
         JsonPretty => "JSON_PRETTY",
+    }
+}
+
+impl SqlFn {
+    /// Java's `SqlFn.RAISING` (main's `5b7803675`, merged 2026-11-23), in its `EnumSet`'s order: the functions that
+    /// raise, or answer a fresh value, when evaluated -- never moved out of a branch, never dropped unread.
+    pub const RAISING: &'static [SqlFn] = &[
+        SqlFn::ParseInt,
+        SqlFn::Asin,
+        SqlFn::Acos,
+        SqlFn::Guid,
+        SqlFn::MakeDate,
+        SqlFn::MakeTimestamp,
+        SqlFn::AddInterval,
+        SqlFn::Timezone,
+        SqlFn::AddIntervalTemporal,
+        SqlFn::Strptime,
+        SqlFn::ParseDate,
+        SqlFn::Error,
+    ];
+
+    /// Java's `drawsAfresh()` (main's `74080d0f8`): the database's random float or uuid, drawn afresh at every place
+    /// it is written, so two places of it are two values.
+    pub fn draws_afresh(self) -> bool {
+        matches!(self, SqlFn::Random | SqlFn::Guid)
     }
 }
 

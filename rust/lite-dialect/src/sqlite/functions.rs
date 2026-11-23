@@ -154,6 +154,13 @@ impl Sqlite {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's (d8276418e): the text in this database's binary collation
+            F::BinaryCollate => {
+                w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE BINARY)");
+                Ok(())
+            }
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            F::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // the ANSI operators
             F::And | F::Or | F::Less | F::LessEqual | F::Greater | F::GreaterEqual | F::Plus | F::Minus | F::Times => {
                 ansi::infix(self, w, f, a, parent_prec)

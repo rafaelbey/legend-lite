@@ -1073,8 +1073,9 @@ fn every_name_table_is_javas() {
         );
         all.len()
     }
-    // 181 -> 182 (2026-11-10): main's SqlFn.LIST_AT (2026-11-03), merged into the port
-    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 182);
+    // 181 -> 182 (2026-11-10): main's SqlFn.LIST_AT (2026-11-03), merged into the port; 182 -> 184 (2026-11-23):
+    // main's BINARY_COLLATE (d8276418e) and DECIMAL_TO_TEXT (a58084cd9), merged at 4dfbb5b76
+    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 184);
     assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 40);
     assert_eq!(names(Scalar::ALL, Scalar::as_str, Scalar::from_name), 13);
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
@@ -1408,6 +1409,29 @@ fn a_snapshot_is_made_and_a_staged_table_dropped() {
 
 #[test]
 fn the_trees_new_constants_are_javas() {
-    // main's SqlWith.SHARED_PREFIX (4c3a2cfbe) and SourceUrl.PLACE
+    // main's SqlFn.RAISING (5b7803675), drawsAfresh (74080d0f8), SqlWith.SHARED_PREFIX (4c3a2cfbe), SourceUrl.PLACE
+    let raising: Vec<&str> = SqlFn::RAISING.iter().map(|f| f.as_str()).collect();
+    assert_eq!(
+        raising,
+        [
+            "PARSE_INT",
+            "ASIN",
+            "ACOS",
+            "GUID",
+            "MAKE_DATE",
+            "MAKE_TIMESTAMP",
+            "ADD_INTERVAL",
+            "TIMEZONE",
+            "ADD_INTERVAL_TEMPORAL",
+            "STRPTIME",
+            "PARSE_DATE",
+            "ERROR"
+        ]
+    );
+    let afresh: Vec<SqlFn> = SqlFn::ALL.iter().copied().filter(|f| f.draws_afresh()).collect();
+    assert_eq!(afresh, [SqlFn::Guid, SqlFn::Random]);
     assert_eq!((SqlWith::SHARED_PREFIX, SourceUrl::PLACE), ("__let", "u_frame_ord__"));
+    let pos = |f: SqlFn| SqlFn::ALL.iter().position(|g| *g == f);
+    assert_eq!(pos(SqlFn::BinaryCollate), pos(SqlFn::LcFirst).map(|p| p + 1));
+    assert_eq!(pos(SqlFn::DecimalToText), pos(SqlFn::BoolToText).map(|p| p + 1));
 }

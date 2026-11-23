@@ -2901,6 +2901,13 @@ impl AnsiSqlRenderer for Postgres {
             Ok(())
         };
         match f {
+            // main's (d8276418e): the text in this database's binary collation
+            F::BinaryCollate => {
+                w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE \"C\")");
+                Ok(())
+            }
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            F::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // ---- the ANSI operators
             F::And
             | F::Or

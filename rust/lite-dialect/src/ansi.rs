@@ -1705,6 +1705,22 @@ pub fn strftime_text(parts: &[DateFmt]) -> String {
     out
 }
 
+/// Java's `varcharCast(x)` written (main's `a58084cd9`): `x` as the VARCHAR cast a dialect wrote for a Decimal's or a
+/// Number's text until the Lowerer marked it (`SqlFn.DECIMAL_TO_TEXT`), at `parent_prec`.
+pub fn varchar_cast<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    x: &SqlExpr,
+    parent_prec: i32,
+) -> Result<(), Refusal> {
+    w.expr(
+        d,
+        &crate::build::cast(x.clone(), SqlType::Scalar(Scalar::Varchar)),
+        parent_prec,
+    )?;
+    Ok(())
+}
+
 /// A plan parameter's placeholder: the value bound bare.
 pub fn placeholder<D: AnsiSqlRenderer>(_d: &D, w: &mut SqlWriter, p: &PlanParam<'_>) -> Result<(), Refusal> {
     declared_unreplayed(p)?;

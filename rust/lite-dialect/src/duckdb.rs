@@ -613,6 +613,13 @@ impl AnsiSqlRenderer for DuckDb {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
+            F::BinaryCollate => {
+                w.expr(self, arg(a, 0)?, parent_prec)?;
+                Ok(())
+            }
+            // main's (a58084cd9): a Decimal's text, the VARCHAR cast this dialect wrote until the Lowerer marked it
+            F::DecimalToText => ansi::varchar_cast(self, w, arg(a, 0)?, parent_prec),
             // ---- DuckDB's own spellings
             // the engine's H2 returns NaN for an out-of-domain acos/asin; DuckDB throws
             F::Acos => self.domain_guarded(w, "acos", a),
