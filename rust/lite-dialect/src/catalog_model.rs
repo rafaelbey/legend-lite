@@ -37,6 +37,42 @@ pub fn sql_ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
+/// The conversions a COPY of a table of `columns` (its catalog rows) applies in `dialect`'s database, so the copy holds
+/// the declared types (Java's `CatalogModel.copyConversions`, main's final audit 1(d), 2026-11-12): each column whose
+/// type the copy converts, under its name; a column no Database type holds is copied as it is. A name given twice (by
+/// its lower case) is refused; a column the dialect cannot declare is refused naming it.
+pub fn copy_conversions(
+    columns: &[CatalogColumn],
+    dialect: &dyn crate::dialect::SqlDialect,
+) -> Result<Vec<Conversion>, Refusal> {
+    let mut conversions = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for c in columns {
+        if !seen.insert(c.name.to_lowercase()) {
+            return Err(Refusal::illegal_argument(format!(
+                "a copy's columns name '{}' twice",
+                c.name
+            )));
+        }
+        let t = match dialect.catalog_type(c) {
+            Ok(t) => t,
+            Err(e) if e.class == Refusal::DIALECT_CAPABILITY => {
+                return Err(Refusal::capability(format!("column '{}': {}", c.name, e.message)));
+            }
+            Err(e) => return Err(e),
+        };
+        if t.read != Read::LeftOut
+            && let Some(conversion) = &t.conversion
+        {
+            conversions.push(Conversion {
+                column: c.name.clone(),
+                sql: conversion.replace("%s", &sql_ident(&c.name)),
+            });
+        }
+    }
+    Ok(conversions)
+}
+
 /// How a source reads a column of a catalog type (Java's `CatalogType.Read`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Read {

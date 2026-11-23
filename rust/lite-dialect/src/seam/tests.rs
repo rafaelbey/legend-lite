@@ -584,9 +584,29 @@ fn host_operations_through_the_seam() {
     assert_eq!(
         ok(
             "host.statements",
-            r#"{"operation":{"op":"secret","name":"s","scope":"x","credentials":{}}}"#
+            r#"{"operation":{"op":"secret","name":"s","scope":"x","fields":[]}}"#
         ),
         "[]"
+    );
+    // main's records at 4dfbb5b76, as RustDialectJson writes them: a secret's fields bound, a held variable, a copy's
+    // catalog columns, a synthesized table
+    assert_eq!(
+        ok(
+            "host.statements",
+            r#"{"operation":{"op":"secret","name":"s","scope":"x","fields":["KEY_ID"]}}"#
+        ),
+        r#"["CREATE OR REPLACE TEMPORARY SECRET \"s\" (TYPE S3, KEY_ID ?, SCOPE ?)"]"#
+    );
+    assert_eq!(
+        ok("host.statements", r#"{"operation":{"op":"setVariable","held":"u"}}"#),
+        r#"["SET VARIABLE lite_url_75 = ?"]"#
+    );
+    assert_eq!(
+        ok(
+            "host.statements",
+            r#"{"operation":{"op":"synthesize","target":{"name":"t"},"count":2,"columns":[{"_type":"alternate","column":"b","every":1}]}}"#
+        ),
+        r#"["INSERT INTO \"t\" (b) SELECT ((i % 2) = 0) FROM range(2) AS t(i)"]"#
     );
     assert_eq!(refused("host.statements", "{}").message, "missing field 'operation'");
     assert_eq!(

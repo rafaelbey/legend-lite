@@ -483,7 +483,8 @@ None of these reaches the oracles.
 # Postgres
 
 Step 5b (docs/rust-port/PHASE1.md §4): Java's `Postgres` and `PostgresHostOperations` (`src/postgres.rs`,
-`src/host_ops.rs`), and the passes `Postgres.passes()` installs that no earlier dialect ran (`src/shared_passes.rs`).
+`src/host_ops.rs`; main deleted `PostgresHostOperations` at its final audit of 2026-11-12, and since stage A's merge
+every Postgres host operation is refused by name), and the passes `Postgres.passes()` installs that no earlier dialect ran (`src/shared_passes.rs`).
 
 ## The numbers
 

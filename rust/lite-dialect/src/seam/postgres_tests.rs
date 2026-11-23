@@ -255,12 +255,13 @@ fn the_interface_answers_as_postgres() {
 }
 
 #[test]
-fn postgres_host_operations_count_a_query_and_refuse_every_other() {
-    // HostOperationsPostgresTest: a planner's query counted, its subquery aliased
+fn postgres_host_operations_are_refused_by_name() {
+    // main's Postgres.hostOperations (the final audit, 2026-11-12): its one, a planner's query counted, went with
+    // HostOperation.Source.Query; every operation refused by name
     let count = r#"{"operation":{"op":"count","from":{"query":"SELECT x FROM g"}}}"#;
     assert_eq!(
-        ok(PG, "host.statements", count),
-        r#"["SELECT count(*) AS n FROM (SELECT x FROM g) AS counted"]"#
+        refused(PG, "host.statements", count).message,
+        "a query is planned from its pull (snapCopy, or a Pure query's plan), never handed to a host operation"
     );
     let not_built = "a project's own database on Postgres is not built: only DuckDB makes one so far \
                      (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5)";

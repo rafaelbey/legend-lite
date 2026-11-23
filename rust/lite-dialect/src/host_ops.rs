@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The operations a host runs on its own database, outside any query (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5 and
-//! D5): Java's `HostOperation` (the named operations, data only), `HostOperations` (the interface, with `Refused` for a
-//! database whose operations are not written), DuckDB's `DuckDbHostOperations`, and the browser's reader of an
-//! operation's JSON (`wasm/src/main/java/planner/HostOperationsJson.java`), so the JVM and the browser hand Rust one
-//! encoding, refused in the same words.
+//! D5): Java's `HostOperation` (the named operations, data only -- no SQL text since main's final audit of 2026-11-12),
+//! `HostOperations` (the interface, with `Refused` for a database whose operations are not written), DuckDB's
+//! `DuckDbHostOperations`, and the reader of an operation's JSON as the JVM writes it (`RustDialectJson`, main's
+//! records at `4dfbb5b76`, merged 2026-11-23), each record's constructor checks with it, refused in Java's words.
 
+use crate::catalog_model::{CatalogColumn, copy_conversions};
+use crate::dialect::SqlDialect;
 use crate::duckdb::{DuckDb, IN_MEMORY};
 use crate::refusal::Refusal;
 use crate::renderer::AnsiSqlRenderer;
@@ -39,16 +41,81 @@ impl Name {
     }
 }
 
-/// Where a relation's rows come from (Java's `HostOperation.Source`).
+/// Where a relation's rows come from (Java's `HostOperation.Source`, main's at `4dfbb5b76`: a relation, a host's own
+/// file read through the statement's one `?`, or a remote file at its location).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     Relation(Name),
-    File { at: String, format: FileFormat },
-    Remote { url: String, format: RemoteFormat },
-    Query { sql: String },
+    /// a host's own file, in a format, read through the statement's one `?` (main's B3, 2026-11-11)
+    HostFile {
+        format: FileFormat,
+    },
+    /// a file the database reads from a remote address, in a format
+    Remote {
+        location: Location,
+        format: RemoteFormat,
+    },
 }
 
-/// How a file is read (Java's `HostOperation.FileFormat`).
+/// Where a remote file is (Java's `HostOperation.Location`): an address written as it is, or the session variable a
+/// host binds its bearer URL to (main's B3 Q3, 2026-11-11).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Location {
+    Url(String),
+    Variable(String),
+}
+
+impl Location {
+    /// Java's `Location.Url` constructor: an address that carries no token and names no user.
+    pub fn url(url: String) -> Result<Location, Refusal> {
+        if url.contains('?') {
+            return Err(Refusal::illegal_argument(
+                "a URL with a query string carries its token: the host holds it, and the plan names it",
+            ));
+        }
+        no_userinfo(&url)?;
+        Ok(Location::Url(url))
+    }
+
+    /// Java's `Location.Variable` constructor: a held value's name is a word.
+    pub fn variable(held: String) -> Result<Location, Refusal> {
+        variable(&held)?;
+        Ok(Location::Variable(held))
+    }
+}
+
+/// Java's `Location.noUserinfo`: `url`, its authority naming no user (a `user:password@` is a credential, which would
+/// land in the plan): one that names a user refused by name, its text never repeated.
+fn no_userinfo(url: &str) -> Result<(), Refusal> {
+    if let Some(scheme) = url.find("://") {
+        let rest = &url[scheme + 3..];
+        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+        if rest[..end].contains('@') {
+            return Err(Refusal::illegal_argument(
+                "an address that names a user (user:password@host) carries a credential: the host holds its \
+                 credentials by name, and the plan names none",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The session variable a value the host holds under `held` is bound to (Java's `HostOperation.variable`): `lite_url_`
+/// and the hex of the name's UTF-8 bytes; a held name is a word of letters, digits and `_`, refused by name otherwise.
+pub fn variable(held: &str) -> Result<String, Refusal> {
+    if held.is_empty() || !held.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err(Refusal::illegal_argument(format!(
+            "a value a host holds is named by a word of letters, digits and '_', not {held}"
+        )));
+    }
+    let mut out = String::from("lite_url_");
+    for b in held.bytes() {
+        out.push_str(&format!("{b:02x}"));
+    }
+    Ok(out)
+}
+
+/// How a host's file is read (Java's `HostOperation.FileFormat`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileFormat {
     Csv,
@@ -72,13 +139,6 @@ pub enum Kind {
     View,
 }
 
-/// A column replaced as a copy is made (Java's `HostOperation.Conversion`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Conversion {
-    pub column: String,
-    pub sql: String,
-}
-
 /// One column put in: the declared column, and the source's column it is read from (Java's `HostOperation.Column`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Column {
@@ -94,21 +154,91 @@ pub enum Step {
     Rollback,
 }
 
+/// A value of a [`Formula::Cycle`], as written: a number's digits, or a text (Java's `HostOperation.Literal`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Literal {
+    pub text: String,
+    pub number: bool,
+}
+
+/// A column's value as a formula of the row's number `i` (Java's `HostOperation.Formula`, main's SYNTHESIZE of
+/// 2026-11-12, register S303), the same on every database that writes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Formula {
+    /// the values in turn: row i's is `values[(i / every) mod k]`
+    Cycle {
+        column: String,
+        values: Vec<Literal>,
+        every: i64,
+    },
+    /// `<prefix>1` .. `<prefix>k` in turn
+    Numbered {
+        column: String,
+        prefix: String,
+        k: i32,
+        every: i64,
+    },
+    /// a number over `[lo, hi]` in steps of `10^-scale`, `lo` and `hi` their plain text
+    Spread {
+        column: String,
+        lo: String,
+        hi: String,
+        scale: i32,
+        multiplier: i64,
+    },
+    /// a day over `[from, to]`, to the second where `seconds`
+    Days {
+        column: String,
+        from: String,
+        to: String,
+        seconds: bool,
+        multiplier: i64,
+    },
+    /// true and false in turn
+    Alternate { column: String, every: i64 },
+}
+
+impl Formula {
+    /// Java's `Formula.MODULUS`: the prime 2^31 - 1.
+    pub const MODULUS: i64 = 2_147_483_647;
+
+    /// Java's `Formula.MOST_ROWS`: the most rows a fill makes, 2^32.
+    pub const MOST_ROWS: i64 = 1 << 32;
+
+    /// The column the formula fills.
+    pub fn column(&self) -> &str {
+        match self {
+            Formula::Cycle { column, .. }
+            | Formula::Numbered { column, .. }
+            | Formula::Spread { column, .. }
+            | Formula::Days { column, .. }
+            | Formula::Alternate { column, .. } => column,
+        }
+    }
+}
+
 /// A named operation a host runs on its own database (Java's sealed `HostOperation`), each record a variant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HostOperation {
+    /// a relation made from a source, every column of it, the ones its database's copy converts converted in place:
+    /// `convert` the source's catalog rows (main's final audit 1(d), 2026-11-12: no select list or SQL handed in)
     MakeRelation {
         kind: Kind,
         target: Name,
         replace: bool,
-        select_list: Option<String>,
-        replacing: Vec<Conversion>,
+        convert: Vec<CatalogColumn>,
         from: Source,
     },
     Insert {
         target: Name,
         columns: Vec<Column>,
         from: Source,
+    },
+    /// rows the database generates into a table: `count` rows, each column its formula of the row's number
+    Synthesize {
+        target: Name,
+        count: i64,
+        columns: Vec<Formula>,
     },
     Drop {
         kind: Kind,
@@ -125,11 +255,23 @@ pub enum HostOperation {
     Count {
         from: Source,
     },
-    /// its credentials in the order given (Java's `LinkedHashMap`)
+    /// a secret its fields BY NAME (main's B3): the statement binds each field's value, then the scope
     Secret {
         name: String,
         scope: String,
-        credentials: Vec<(String, String)>,
+        fields: Vec<String>,
+    },
+    /// the session variable for a held value, set to the statement's one `?`
+    SetVariable {
+        held: String,
+    },
+    /// the session variable for a held value reset
+    ResetVariable {
+        held: String,
+    },
+    /// a secret dropped, when it is there
+    DropSecret {
+        name: String,
     },
     Extensions {
         names: Vec<String>,
@@ -179,11 +321,15 @@ impl HostOperation {
         match self {
             HostOperation::MakeRelation { .. } => "MakeRelation",
             HostOperation::Insert { .. } => "Insert",
+            HostOperation::Synthesize { .. } => "Synthesize",
             HostOperation::Drop { .. } => "Drop",
             HostOperation::MakeSchema { .. } => "MakeSchema",
             HostOperation::DropSchema { .. } => "DropSchema",
             HostOperation::Count { .. } => "Count",
             HostOperation::Secret { .. } => "Secret",
+            HostOperation::SetVariable { .. } => "SetVariable",
+            HostOperation::ResetVariable { .. } => "ResetVariable",
+            HostOperation::DropSecret { .. } => "DropSecret",
             HostOperation::Extensions { .. } => "Extensions",
             HostOperation::ExtensionRepository { .. } => "ExtensionRepository",
             HostOperation::ExtensionDirectory { .. } => "ExtensionDirectory",
@@ -270,56 +416,16 @@ impl HostOperations for Refused {
     }
 }
 
-/// Postgres's host operations (Java's `PostgresHostOperations`): the one a host asks of a Postgres database today, a
-/// query's rows counted -- Snap's preflight on a warehouse's catalog that is Postgres (docs/ONE_PLATFORM_PROGRAM_
-/// 2026_10_12.md D5), written as Postgres reads it, its subquery aliased as Postgres before 16 requires. Every other is
-/// refused by name: a project's own database as [`Refused`] words it, a named operation by [`refusal`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PostgresHostOperations;
-
-impl PostgresHostOperations {
-    fn not_built() -> Refusal {
-        Refused {
-            database: "Postgres".to_owned(),
-        }
-        .refused()
-    }
-}
-
-impl HostOperations for PostgresHostOperations {
-    fn open_database(&self, _name: &str) -> Result<Vec<String>, Refusal> {
-        Err(PostgresHostOperations::not_built())
-    }
-
-    fn use_database(&self, name: &str) -> Result<Vec<String>, Refusal> {
-        self.open_database(name)
-    }
-
-    fn close_database(&self, name: &str) -> Result<Vec<String>, Refusal> {
-        self.open_database(name)
-    }
-
-    fn statements(&self, operation: &HostOperation) -> Result<Vec<String>, Refusal> {
-        if let HostOperation::Count {
-            from: Source::Query { sql },
-        } = operation
-        {
-            return Ok(vec![format!("SELECT count(*) AS n FROM ({sql}) AS counted")]);
-        }
-        Err(refusal(operation, "Postgres"))
-    }
-}
-
 /// DuckDB's host operations (Java's `DuckDbHostOperations`): a project's own database is an in-memory database
 /// ATTACHed to the host's, a connection points at it with USE, DETACH drops it; the named operations are DuckDB's
-/// readers, `CREATE ... AS SELECT`, `SELECT * REPLACE`, its secrets, its extensions' settings and its catalog
-/// functions. A model's declared name is spelled as its seed made it (DuckDB's `physicalName`); every other name is
-/// quoted; every value is a literal.
+/// readers, `CREATE ... AS SELECT`, `SELECT * REPLACE`, its secrets, its session variables, its extensions' settings,
+/// its catalog functions and its `range`. A model's declared name is spelled as its seed made it (DuckDB's
+/// `physicalName`); every other name is quoted; every value is a literal but a secret's, every one of which is bound.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DuckDbHostOperations;
 
 /// S3 credentials' names as a secret takes them, sorted (Java's `new TreeSet<>(CREDENTIALS)`, which its refusal
-/// prints); `USE_SSL` a boolean, every other a string.
+/// prints); each bound.
 const CREDENTIALS: [&str; 7] = [
     "ENDPOINT",
     "KEY_ID",
@@ -359,16 +465,15 @@ impl HostOperations for DuckDbHostOperations {
                 kind,
                 target,
                 replace,
-                select_list,
-                replacing,
+                convert,
                 from,
             } => vec![format!(
                 "CREATE {}{} {} AS SELECT {} FROM {}",
                 if *replace { "OR REPLACE " } else { "" },
                 kind_text(*kind),
                 name(target),
-                columns(select_list.as_deref(), replacing),
-                source(from)
+                columns(convert)?,
+                source(from)?
             )],
             HostOperation::Insert { target, columns, from } => vec![format!(
                 "INSERT INTO {} ({}) SELECT {} FROM {}",
@@ -379,7 +484,18 @@ impl HostOperations for DuckDbHostOperations {
                     .collect::<Vec<_>>()
                     .join(", "),
                 columns.iter().map(|c| quoted(&c.from)).collect::<Vec<_>>().join(", "),
-                source(from)
+                source(from)?
+            )],
+            // the database makes every row: range(count)'s i, each column its formula of i (SYNTHESIZE, register S303)
+            HostOperation::Synthesize { target, count, columns } => vec![format!(
+                "INSERT INTO {} ({}) SELECT {} FROM range({count}) AS t(i)",
+                name(target),
+                columns
+                    .iter()
+                    .map(|f| physical_name(f.column()))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                columns.iter().map(formula).collect::<Vec<_>>().join(", ")
             )],
             HostOperation::Drop { kind, target } => {
                 vec![format!("DROP {} IF EXISTS {}", kind_text(*kind), name(target))]
@@ -393,12 +509,11 @@ impl HostOperations for DuckDbHostOperations {
             HostOperation::DropSchema { database, name } => {
                 vec![format!("DROP SCHEMA IF EXISTS {}", schema(database.as_deref(), name))]
             }
-            HostOperation::Count { from } => vec![format!("SELECT count(*) AS n FROM {}", source(from))],
-            HostOperation::Secret {
-                name,
-                scope,
-                credentials,
-            } => secret(name, scope, credentials)?,
+            HostOperation::Count { from } => vec![format!("SELECT count(*) AS n FROM {}", source(from)?)],
+            HostOperation::Secret { name, fields, .. } => secret(name, fields)?,
+            HostOperation::DropSecret { name } => vec![format!("DROP TEMPORARY SECRET IF EXISTS {}", quoted(name))],
+            HostOperation::SetVariable { held } => vec![format!("SET VARIABLE {} = ?", variable(held)?)],
+            HostOperation::ResetVariable { held } => vec![format!("RESET VARIABLE {}", variable(held)?)],
             HostOperation::Extensions { names } => {
                 let mut out = Vec::new();
                 for n in names {
@@ -490,66 +605,141 @@ fn physical_name(name: &str) -> String {
     AnsiSqlRenderer::physical_name(&DuckDb::new(), name)
 }
 
-/// A relation made's columns: the planner's copy select list, every column with conversions in place, or all.
-fn columns(select_list: Option<&str>, replacing: &[Conversion]) -> String {
-    if let Some(list) = select_list {
-        return list.to_owned();
-    }
-    if replacing.is_empty() {
-        return "*".to_owned();
-    }
-    let items: Vec<String> = replacing
-        .iter()
-        .map(|c| format!("{} AS {}", c.sql, quoted(&c.column)))
-        .collect();
-    format!("* REPLACE ({})", items.join(", "))
+/// A relation made's columns: every one, each its copy converts converted in place -- the conversions its columns'
+/// catalog asks of a copy into DuckDB (Java's `CatalogModel.copyConversions`), DuckDB's select list; `*` when none.
+fn columns(convert: &[CatalogColumn]) -> Result<String, Refusal> {
+    let duck = DuckDb::new();
+    let conversions = copy_conversions(convert, &duck)?;
+    SqlDialect::copy_select_list(&duck, &conversions)
 }
 
-fn source(source: &Source) -> String {
-    match source {
+fn source(source: &Source) -> Result<String, Refusal> {
+    Ok(match source {
         Source::Relation(n) => name(n),
-        Source::File { at, format } => match format {
+        // a host's own file, its ? bound by the host's runner to what DuckDB reads it by (main's B3: never written here)
+        Source::HostFile { format } => match format {
             // the sniffer takes delimiter, quoting and types; upstream's DataCube asks for a header, as this does
-            FileFormat::Csv => format!("read_csv({}, AUTO_DETECT=TRUE, HEADER=TRUE)", literal(at)),
+            FileFormat::Csv => "read_csv(?, AUTO_DETECT=TRUE, HEADER=TRUE)",
             // a declared table's file: every column as text, each converted to its column's type as it goes in
-            FileFormat::CsvText => format!("read_csv({}, header = true, all_varchar = true)", literal(at)),
-            FileFormat::Parquet => format!("read_parquet({})", literal(at)),
+            FileFormat::CsvText => "read_csv(?, header = true, all_varchar = true)",
+            FileFormat::Parquet => "read_parquet(?)",
             // each record's top-level keys its columns; what is nested below them a STRUCT or a LIST, kept
-            FileFormat::Json => format!("read_json({}, auto_detect=true)", literal(at)),
-        },
-        Source::Remote { url, format } => match format {
-            RemoteFormat::Csv => format!("read_csv_auto({})", literal(url)),
-            RemoteFormat::Parquet => format!("read_parquet({})", literal(url)),
-            RemoteFormat::Iceberg => format!("iceberg_scan({})", literal(url)),
-        },
-        Source::Query { sql } => format!("({sql})"),
+            FileFormat::Json => "read_json(?, auto_detect=true)",
+        }
+        .to_owned(),
+        Source::Remote { location, format } => {
+            // the address as it is, or the session variable a bearer URL is bound to (main's B3 Q3)
+            let at = match location {
+                Location::Url(url) => literal(url),
+                Location::Variable(held) => format!("getvariable({})", literal(&variable(held)?)),
+            };
+            match format {
+                RemoteFormat::Csv => format!("read_csv_auto({at})"),
+                RemoteFormat::Parquet => format!("read_parquet({at})"),
+                RemoteFormat::Iceberg => format!("iceberg_scan({at})"),
+            }
+        }
+    })
+}
+
+/// A column's formula of the row's number `i` (Java's `DuckDbHostOperations.formula`), in DuckDB's arithmetic: BIGINT
+/// `%` and `*`, a list indexed from 1, a date plus days, a timestamp plus an interval of seconds.
+fn formula(f: &Formula) -> String {
+    match f {
+        Formula::Cycle { values, every, .. } => format!(
+            "([{}])[{} + 1]",
+            values
+                .iter()
+                .map(|v| if v.number { v.text.clone() } else { literal(&v.text) })
+                .collect::<Vec<_>>()
+                .join(", "),
+            turn(*every, values.len() as i64)
+        ),
+        Formula::Numbered { prefix, k, every, .. } => format!(
+            "{} || CAST({} + 1 AS VARCHAR)",
+            literal(prefix),
+            turn(*every, i64::from(*k))
+        ),
+        Formula::Spread {
+            lo,
+            hi,
+            scale,
+            multiplier,
+            ..
+        } => {
+            let step = step(*scale);
+            let n = format!("(CAST(round(({hi} - {lo}) / {step}) AS BIGINT) + 1)");
+            format!("({lo} + ({} % {n}) * {step})", spread(*multiplier))
+        }
+        Formula::Days {
+            from,
+            to,
+            seconds,
+            multiplier,
+            ..
+        } => {
+            let days = format!("(DATE {} - DATE {} + 1)", literal(to), literal(from));
+            if *seconds {
+                format!(
+                    "(CAST(DATE {} AS TIMESTAMP) + to_seconds({} % ({days} * 86400)))",
+                    literal(from),
+                    spread(*multiplier)
+                )
+            } else {
+                format!(
+                    "(DATE {} + CAST({} % {days} AS INTEGER))",
+                    literal(from),
+                    spread(*multiplier)
+                )
+            }
+        }
+        Formula::Alternate { every, .. } => format!("({} = 0)", turn(*every, 2)),
     }
 }
 
-/// A secret for S3, scoped to a source's own path; none when there are no credentials at all.
-fn secret(name: &str, scope: &str, credentials: &[(String, String)]) -> Result<Vec<String>, Refusal> {
+/// `BigDecimal.ONE.movePointLeft(scale).toPlainString()`: a spread's step.
+fn step(scale: i32) -> String {
+    match scale {
+        0 => "1".to_owned(),
+        s if s > 0 => format!("0.{}1", "0".repeat(s as usize - 1)),
+        s => format!("1{}", "0".repeat(s.unsigned_abs() as usize)),
+    }
+}
+
+/// A turn column's index: the row number's digit of radix `k` worth `every`, `(i // every) % k`.
+fn turn(every: i64, k: i64) -> String {
+    if every == 1 {
+        format!("(i % {k})")
+    } else {
+        format!("((i // {every}) % {k})")
+    }
+}
+
+/// A spread column's offset before its range: the row number times its multiplier, modulo the prime.
+fn spread(multiplier: i64) -> String {
+    format!("((i * {multiplier}) % {})", Formula::MODULUS)
+}
+
+/// A secret for S3, scoped to a source's own path, its values every one a bound `?` in `binds()`'s order -- each
+/// field's, then the scope -- so no value is in the statement (main's B3); none when it names no field. TEMPORARY: the
+/// database's session holds it, never a file.
+fn secret(name: &str, fields: &[String]) -> Result<Vec<String>, Refusal> {
+    if fields.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut parts = vec!["TYPE S3".to_owned()];
-    for (key, value) in credentials {
-        if !CREDENTIALS.contains(&key.as_str()) {
+    for field in fields {
+        if !CREDENTIALS.contains(&field.as_str()) {
             return Err(Refusal::illegal_argument(format!(
-                "a secret's credential is one of [{}], not {key}",
+                "a secret's credential is one of [{}], not {field}",
                 CREDENTIALS.join(", ")
             )));
         }
-        // Boolean.parseBoolean: "true" in any case, anything else false
-        let spelled = if key == "USE_SSL" {
-            value.eq_ignore_ascii_case("true").to_string()
-        } else {
-            literal(value)
-        };
-        parts.push(format!("{key} {spelled}"));
+        parts.push(format!("{field} ?"));
     }
-    if parts.len() == 1 {
-        return Ok(Vec::new());
-    }
-    parts.push(format!("SCOPE {}", literal(scope)));
+    parts.push("SCOPE ?".to_owned());
     Ok(vec![format!(
-        "CREATE OR REPLACE SECRET {} ({})",
+        "CREATE OR REPLACE TEMPORARY SECRET {} ({})",
         quoted(name),
         parts.join(", ")
     )])
@@ -610,20 +800,74 @@ fn literal(value: &str) -> String {
 }
 
 // ==================================================================
-// The browser's JSON (Java's planner.HostOperationsJson): each field by its kind, anything else refused by name
+// The JVM's JSON (RustDialectJson, main's records at 4dfbb5b76): each field by its kind, each operation closed over its
+// keys, each record's constructor checks with it, anything else refused by name -- as the browser's planner reads its
+// share of them (wasm/src/main/java/planner/HostOperationsJson.java)
 // ==================================================================
 
-/// One operation's JSON, read as `HostOperationsJson.operation` reads it (`node` refused when it is no object).
+/// The keys an operation once carried SQL in, each refused by name (main's final audit, 2026-11-12).
+const SQL_KEYS: [&str; 2] = ["selectList", "replacing"];
+
+/// Each operation's keys, its `op` among them: what [`read_operation`] reads of it, and nothing more.
+fn keys(op: &str) -> Option<&'static [&'static str]> {
+    Some(match op {
+        "relation" => &["op", "kind", "target", "replace", "convert", "from"],
+        "insert" => &["op", "target", "columns", "from"],
+        "synthesize" => &["op", "target", "count", "columns"],
+        "drop" => &["op", "kind", "target"],
+        "schema" | "dropSchema" => &["op", "database", "name"],
+        "count" => &["op", "from"],
+        "secret" => &["op", "name", "scope", "fields"],
+        "setVariable" | "resetVariable" => &["op", "held"],
+        "dropSecret" => &["op", "name"],
+        "extensions" => &["op", "names"],
+        "extensionRepository" | "icebergManifestLists" | "icebergDataFiles" => &["op", "url"],
+        "extensionDirectory" | "fileSearchPath" => &["op", "folder"],
+        "transaction" => &["op", "step"],
+        "nameTaken" | "relationExists" => &["op", "name"],
+        "tablesIn" | "schemaExists" => &["op", "database", "schema"],
+        "currentDatabase" | "platform" => &["op"],
+        "icebergManifests" => &["op", "lists"],
+        _ => return None,
+    })
+}
+
+/// `o`'s keys among `keys`, any other refused by name (`what` names the object).
+fn only(o: &Obj, what: &str, keys: &[&str]) -> Result<(), Refusal> {
+    for (key, _) in o.iter() {
+        if !keys.contains(&key) {
+            return Err(Refusal::illegal_argument(format!(
+                "{what} has no key {key} (names and fields only, never a value)"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One operation's JSON, read as the JVM writes it (`node` refused when it is no object).
 pub fn read_operation(node: &Node) -> Result<HostOperation, Refusal> {
     let o = object(node, "an operation")?;
+    for key in SQL_KEYS {
+        if o.get(key).is_some() {
+            return Err(Refusal::illegal_argument(format!(
+                "a host operation takes no SQL, and {key} is SQL: a copy's conversions are written by the platform \
+                 from its columns' catalog (convert)"
+            )));
+        }
+    }
     let op = string(o, "op")?;
+    let Some(keys) = keys(&op) else {
+        return Err(Refusal::illegal_argument(format!(
+            "a host's operation is not one this platform names: {op}"
+        )));
+    };
+    only(o, &format!("a host's {op} operation"), keys)?;
     Ok(match op.as_str() {
         "relation" => HostOperation::MakeRelation {
             kind: kind(&string(o, "kind")?)?,
             target: read_name(object_field(o, "target")?)?,
             replace: bool_field(o, "replace")?,
-            select_list: string_or_null(o, "selectList")?,
-            replacing: conversions(o)?,
+            convert: convert(o)?,
             from: read_source(object_field(o, "from")?)?,
         },
         "insert" => HostOperation::Insert {
@@ -631,6 +875,21 @@ pub fn read_operation(node: &Node) -> Result<HostOperation, Refusal> {
             columns: read_columns(o)?,
             from: read_source(object_field(o, "from")?)?,
         },
+        "synthesize" => {
+            let count = long(o, "count")?;
+            let columns = formulas(o)?;
+            if !(0..=Formula::MOST_ROWS).contains(&count) {
+                return Err(Refusal::illegal_argument(format!(
+                    "a synthesized table's row count is {count}, not 0 to {}",
+                    Formula::MOST_ROWS
+                )));
+            }
+            HostOperation::Synthesize {
+                target: read_name(object_field(o, "target")?)?,
+                count,
+                columns,
+            }
+        }
         "drop" => HostOperation::Drop {
             kind: kind(&string(o, "kind")?)?,
             target: read_name(object_field(o, "target")?)?,
@@ -646,10 +905,33 @@ pub fn read_operation(node: &Node) -> Result<HostOperation, Refusal> {
         "count" => HostOperation::Count {
             from: read_source(object_field(o, "from")?)?,
         },
-        "secret" => HostOperation::Secret {
+        "secret" => {
+            let fields = string_list(o, "fields")?;
+            let mut seen = std::collections::HashSet::new();
+            if !fields.iter().all(|f| seen.insert(f)) {
+                return Err(Refusal::illegal_argument(format!(
+                    "a secret names each of its fields once: {}",
+                    crate::statement::list_text(&fields)
+                )));
+            }
+            HostOperation::Secret {
+                name: string(o, "name")?,
+                scope: string(o, "scope")?,
+                fields,
+            }
+        }
+        "setVariable" => {
+            let held = string(o, "held")?;
+            variable(&held)?;
+            HostOperation::SetVariable { held }
+        }
+        "resetVariable" => {
+            let held = string(o, "held")?;
+            variable(&held)?;
+            HostOperation::ResetVariable { held }
+        }
+        "dropSecret" => HostOperation::DropSecret {
             name: string(o, "name")?,
-            scope: string(o, "scope")?,
-            credentials: credentials(object_field(o, "credentials")?)?,
         },
         "extensions" => HostOperation::Extensions {
             names: string_list(o, "names")?,
@@ -693,12 +975,7 @@ pub fn read_operation(node: &Node) -> Result<HostOperation, Refusal> {
         "icebergManifests" => HostOperation::IcebergManifests {
             lists: string_list(o, "lists")?,
         },
-        "icebergDataFiles" => HostOperation::IcebergDataFiles { url: string(o, "url")? },
-        other => {
-            return Err(Refusal::illegal_argument(format!(
-                "a host's operation is not one this platform names: {other}"
-            )));
-        }
+        _ => HostOperation::IcebergDataFiles { url: string(o, "url")? },
     })
 }
 
@@ -713,6 +990,7 @@ fn kind(kind: &str) -> Result<Kind, Refusal> {
 }
 
 fn read_name(o: &Obj) -> Result<Name, Refusal> {
+    only(o, "a relation's name", &["database", "schema", "name", "declared"])?;
     Ok(Name::new(
         string_or_null(o, "database")?,
         string_or_null(o, "schema")?,
@@ -722,14 +1000,28 @@ fn read_name(o: &Obj) -> Result<Name, Refusal> {
 }
 
 fn read_source(o: &Obj) -> Result<Source, Refusal> {
+    if o.get("file").is_some() {
+        // a host's own file is read by a planned load (main's B3: Boundary.fileLoad), never by an operation naming its
+        // path: its reader binds it (`hostFile`)
+        return Err(Refusal::illegal_argument(
+            "a host's file is read by a planned load (fileLoad), not an operation",
+        ));
+    }
+    if o.get("query").is_some() {
+        // a host hands an operation no SQL (main's final audit, 2026-11-12): a pull is planned
+        return Err(Refusal::illegal_argument(
+            "a query is planned from its pull (snapCopy, or a Pure query's plan), never handed to a host operation",
+        ));
+    }
     if o.get("relation").is_some() {
+        only(o, "a source", &["relation"])?;
         return Ok(Source::Relation(read_name(object_field(o, "relation")?)?));
     }
-    if o.get("file").is_some() {
-        let f = object_field(o, "file")?;
-        let format = string(f, "format")?;
-        let at = string(f, "at")?;
-        let format = match format.as_str() {
+    if o.get("hostFile").is_some() {
+        only(o, "a source", &["hostFile"])?;
+        let f = object_field(o, "hostFile")?;
+        only(f, "a host's file", &["format"])?;
+        let format = match string(f, "format")?.as_str() {
             "csv" => FileFormat::Csv,
             "csvText" => FileFormat::CsvText,
             "parquet" => FileFormat::Parquet,
@@ -740,13 +1032,25 @@ fn read_source(o: &Obj) -> Result<Source, Refusal> {
                 )));
             }
         };
-        return Ok(Source::File { at, format });
+        return Ok(Source::HostFile { format });
     }
     if o.get("remote").is_some() {
+        only(o, "a source", &["remote"])?;
         let r = object_field(o, "remote")?;
-        let format = string(r, "format")?;
-        let url = string(r, "url")?;
-        let format = match format.as_str() {
+        only(r, "a remote file", &["location", "format"])?;
+        let at = object_field(r, "location")?;
+        let location = if at.get("url").is_some() {
+            only(at, "a remote file's location", &["url"])?;
+            Location::url(string(at, "url")?)?
+        } else if at.get("variable").is_some() {
+            only(at, "a remote file's location", &["variable"])?;
+            Location::variable(string(at, "variable")?)?
+        } else {
+            return Err(Refusal::illegal_argument(
+                "a remote file's location is a url or a variable",
+            ));
+        };
+        let format = match string(r, "format")?.as_str() {
             "csv" => RemoteFormat::Csv,
             "parquet" => RemoteFormat::Parquet,
             "iceberg" => RemoteFormat::Iceberg,
@@ -756,32 +1060,127 @@ fn read_source(o: &Obj) -> Result<Source, Refusal> {
                 )));
             }
         };
-        return Ok(Source::Remote { url, format });
-    }
-    if o.get("query").is_some() {
-        return Ok(Source::Query {
-            sql: string(o, "query")?,
-        });
+        return Ok(Source::Remote { location, format });
     }
     Err(Refusal::illegal_argument(
-        "a source is a relation, a file, a remote file or a query",
+        "a source is a relation, a host's file or a remote file",
     ))
 }
 
-fn conversions(o: &Obj) -> Result<Vec<Conversion>, Refusal> {
-    let Some(replacing) = o.get("replacing") else {
+/// A copy's columns as its source's catalog answers them (main's `convert`); none when absent.
+fn convert(o: &Obj) -> Result<Vec<CatalogColumn>, Refusal> {
+    let Some(convert) = o.get("convert") else {
         return Ok(Vec::new());
     };
-    let Node::Arr(items) = replacing else {
-        return Err(Refusal::illegal_argument("a relation's replacing is an array"));
+    let Node::Arr(items) = convert else {
+        return Err(Refusal::illegal_argument(
+            "a relation's convert is an array of catalog columns",
+        ));
     };
     items
         .iter()
         .map(|n| {
-            let c = object(n, "a conversion")?;
-            Ok(Conversion {
-                column: string(c, "column")?,
-                sql: string(c, "sql")?,
+            let c = object(n, "a catalog column")?;
+            only(
+                c,
+                "a catalog column",
+                &["name", "dataType", "logicalType", "precision", "scale", "notNull"],
+            )?;
+            Ok(CatalogColumn {
+                name: string(c, "name")?,
+                data_type: string(c, "dataType")?,
+                logical_type: string_or_null(c, "logicalType")?,
+                precision: int_or_null(c, "precision")?,
+                scale: int_or_null(c, "scale")?,
+                not_null: bool_field(c, "notNull")?,
+            })
+        })
+        .collect()
+}
+
+/// A synthesized table's formulas (RustDialectJson's `_type`-tagged objects), each record's checks with it.
+fn formulas(o: &Obj) -> Result<Vec<Formula>, Refusal> {
+    let Some(Node::Arr(items)) = o.get("columns") else {
+        return Err(Refusal::illegal_argument(
+            "a synthesized table's columns are an array of formulas",
+        ));
+    };
+    items
+        .iter()
+        .map(|n| {
+            let f = object(n, "a formula")?;
+            let column = string(f, "column")?;
+            Ok(match string(f, "_type")?.as_str() {
+                "cycle" => {
+                    only(f, "a cycle", &["_type", "column", "values", "every"])?;
+                    let Some(Node::Arr(values)) = f.get("values") else {
+                        return Err(Refusal::illegal_argument("a cycle's values are an array"));
+                    };
+                    let values = values
+                        .iter()
+                        .map(|v| {
+                            let l = object(v, "a cycle's value")?;
+                            only(l, "a cycle's value", &["text", "number"])?;
+                            Ok(Literal {
+                                text: string(l, "text")?,
+                                number: bool_field(l, "number")?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, Refusal>>()?;
+                    if values.is_empty() {
+                        return Err(Refusal::illegal_argument(format!("a cycle of no value for {column}")));
+                    }
+                    Formula::Cycle {
+                        column,
+                        values,
+                        every: long(f, "every")?,
+                    }
+                }
+                "numbered" => {
+                    only(f, "a numbered formula", &["_type", "column", "prefix", "k", "every"])?;
+                    Formula::Numbered {
+                        column,
+                        prefix: string(f, "prefix")?,
+                        k: int(f, "k")?,
+                        every: long(f, "every")?,
+                    }
+                }
+                "spread" => {
+                    only(f, "a spread", &["_type", "column", "lo", "hi", "scale", "multiplier"])?;
+                    Formula::Spread {
+                        column,
+                        lo: string(f, "lo")?,
+                        hi: string(f, "hi")?,
+                        scale: int(f, "scale")?,
+                        multiplier: long(f, "multiplier")?,
+                    }
+                }
+                "days" => {
+                    only(
+                        f,
+                        "a days formula",
+                        &["_type", "column", "from", "to", "seconds", "multiplier"],
+                    )?;
+                    Formula::Days {
+                        column,
+                        from: string(f, "from")?,
+                        to: string(f, "to")?,
+                        seconds: bool_field(f, "seconds")?,
+                        multiplier: long(f, "multiplier")?,
+                    }
+                }
+                "alternate" => {
+                    only(f, "an alternate formula", &["_type", "column", "every"])?;
+                    Formula::Alternate {
+                        column,
+                        every: long(f, "every")?,
+                    }
+                }
+                other => {
+                    return Err(Refusal::illegal_argument(format!(
+                        "a formula is a cycle, numbered, spread, days or alternate, not {other}"
+                    )));
+                }
             })
         })
         .collect()
@@ -795,19 +1194,11 @@ fn read_columns(o: &Obj) -> Result<Vec<Column>, Refusal> {
         .iter()
         .map(|n| {
             let c = object(n, "a column")?;
+            only(c, "a column", &["target", "from"])?;
             Ok(Column {
                 target: string(c, "target")?,
                 from: string(c, "from")?,
             })
-        })
-        .collect()
-}
-
-fn credentials(o: &Obj) -> Result<Vec<(String, String)>, Refusal> {
-    o.iter()
-        .map(|(key, value)| match value {
-            Node::Str(s) => Ok((key.to_owned(), s.clone())),
-            _ => Err(Refusal::illegal_argument(format!("a credential is a string: {key}"))),
         })
         .collect()
 }
@@ -864,6 +1255,24 @@ fn bool_field(o: &Obj, field: &str) -> Result<bool, Refusal> {
     }
 }
 
+/// A whole number of the JSON (an `int` or `long` of the record).
+fn long(o: &Obj, field: &str) -> Result<i64, Refusal> {
+    o.i64(field)
+        .map_err(|_| Refusal::illegal_argument(format!("an operation's {field} is a whole number")))
+}
+
+fn int(o: &Obj, field: &str) -> Result<i32, Refusal> {
+    i32::try_from(long(o, field)?)
+        .map_err(|_| Refusal::illegal_argument(format!("an operation's {field} is a whole number")))
+}
+
+fn int_or_null(o: &Obj, field: &str) -> Result<Option<i32>, Refusal> {
+    match o.get(field) {
+        None | Some(Node::Null) => Ok(None),
+        Some(_) => int(o, field).map(Some),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -898,44 +1307,79 @@ mod tests {
 
     #[test]
     fn relations_are_made_inserted_dropped_and_counted() {
+        // main's HostOperationsTest.duckDbsNamedOperations at 4dfbb5b76, each operation as RustDialectJson writes it
         assert_eq!(
             statements(
-                r#"{"op":"relation","kind":"table","target":{"name":"orders","schema":"default","declared":true},
-                "from":{"file":{"at":"o'1.csv","format":"csv"}}}"#
+                r#"{"op":"relation","kind":"table","target":{"database":null,"schema":null,"name":"pivot","declared":false},
+                "replace":true,"convert":[],"from":{"hostFile":{"format":"csv"}}}"#
             ),
-            ["CREATE TABLE orders AS SELECT * FROM read_csv('o''1.csv', AUTO_DETECT=TRUE, HEADER=TRUE)"]
+            ["CREATE OR REPLACE TABLE \"pivot\" AS SELECT * FROM read_csv(?, AUTO_DETECT=TRUE, HEADER=TRUE)"]
         );
+        // a copy names its columns' catalog: the conversions DuckDB's copy asks, its select list DuckDB's
         assert_eq!(
             statements(
-                r#"{"op":"relation","kind":"view","replace":true,"target":{"database":"db","schema":"s","name":"v"},
-                "replacing":[{"column":"a\"b","sql":"to_json(\"a\")"}],"from":{"remote":{"url":"s3://x","format":"iceberg"}}}"#
+                r#"{"op":"relation","kind":"table","target":{"name":"pivot"},"replace":true,"convert":[
+                {"name":"id","dataType":"BIGINT","logicalType":"BIGINT","precision":null,"scale":null,"notNull":false},
+                {"name":"at","dataType":"TIMESTAMP WITH TIME ZONE","logicalType":"TIMESTAMP WITH TIME ZONE","notNull":false},
+                {"name":"big","dataType":"UBIGINT","logicalType":"UBIGINT","notNull":false},
+                {"name":"u","dataType":"UUID","logicalType":"UUID","notNull":false}],
+                "from":{"relation":{"name":"pivot"}}}"#
             ),
             [
-                "CREATE OR REPLACE VIEW \"db\".\"s\".\"v\" AS SELECT * REPLACE (to_json(\"a\") AS \"a\"\"b\") FROM iceberg_scan('s3://x')"
+                "CREATE OR REPLACE TABLE \"pivot\" AS SELECT * REPLACE (CAST(timezone('UTC', \"at\") AS TIMESTAMP) AS \
+                 \"at\", CAST(\"big\" AS DECIMAL(20,0)) AS \"big\") FROM \"pivot\""
             ]
         );
         assert_eq!(
             statements(
-                r#"{"op":"relation","kind":"table","target":{"name":"t"},"selectList":"a, b","replacing":[{"column":"x","sql":"y"}],
-                "from":{"query":"SELECT 1"}}"#
+                r#"{"op":"relation","kind":"view","target":{"name":"r"},"replace":true,"convert":[],
+                "from":{"remote":{"location":{"url":"s3://b/t"},"format":"iceberg"}}}"#
             ),
-            ["CREATE TABLE \"t\" AS SELECT a, b FROM (SELECT 1)"]
+            ["CREATE OR REPLACE VIEW \"r\" AS SELECT * FROM iceberg_scan('s3://b/t')"]
+        );
+        // the variable the dialect names for the value the host holds: the hex of the name's bytes
+        assert_eq!(
+            variable("datacube_url_r").unwrap(),
+            "lite_url_64617461637562655f75726c5f72"
         );
         assert_eq!(
             statements(
-                r#"{"op":"insert","target":{"schema":"Sales","name":"order","declared":true},
-                "columns":[{"target":"id","from":"Id"},{"target":"select","from":"s\"x"}],"from":{"file":{"at":"f","format":"csvText"}}}"#
+                r#"{"op":"relation","kind":"view","target":{"name":"r"},"replace":true,"convert":[],
+                "from":{"remote":{"location":{"variable":"datacube_url_r"},"format":"parquet"}}}"#
             ),
             [
-                "INSERT INTO Sales.\"order\" (id, \"select\") SELECT \"Id\", \"s\"\"x\" FROM read_csv('f', header = true, all_varchar = true)"
+                "CREATE OR REPLACE VIEW \"r\" AS SELECT * FROM read_parquet(getvariable('lite_url_64617461637562655f75726c5f72'))"
             ]
         );
         assert_eq!(
-            statements(r#"{"op":"drop","kind":"view","target":{"name":"v"}}"#),
-            ["DROP VIEW IF EXISTS \"v\""]
+            statements(r#"{"op":"setVariable","held":"datacube_url_r"}"#),
+            ["SET VARIABLE lite_url_64617461637562655f75726c5f72 = ?"]
         );
         assert_eq!(
-            statements(r#"{"op":"schema","name":"s"}"#),
+            statements(r#"{"op":"resetVariable","held":"datacube_url_r"}"#),
+            ["RESET VARIABLE lite_url_64617461637562655f75726c5f72"]
+        );
+        assert_eq!(
+            statements(
+                r#"{"op":"insert","target":{"schema":"PARTY","name":"PARTY","declared":true},
+                "columns":[{"target":"ID","from":"ID"},{"target":"NAME","from":"first name"},{"target":"order","from":"order"}],
+                "from":{"hostFile":{"format":"csvText"}}}"#
+            ),
+            [
+                "INSERT INTO PARTY.PARTY (ID, NAME, \"order\") SELECT \"ID\", \"first name\", \"order\" FROM \
+                 read_csv(?, header = true, all_varchar = true)"
+            ]
+        );
+        assert_eq!(
+            statements(r#"{"op":"count","from":{"relation":{"schema":"default","name":"T","declared":true}}}"#),
+            ["SELECT count(*) AS n FROM T"]
+        );
+        assert_eq!(
+            statements(r#"{"op":"drop","kind":"view","target":{"schema":"main","name":"x"}}"#),
+            ["DROP VIEW IF EXISTS \"main\".\"x\""]
+        );
+        assert_eq!(
+            statements(r#"{"op":"schema","database":null,"name":"s"}"#),
             ["CREATE SCHEMA IF NOT EXISTS \"s\""]
         );
         assert_eq!(
@@ -943,40 +1387,75 @@ mod tests {
             ["DROP SCHEMA IF EXISTS \"d\".\"s\""]
         );
         assert_eq!(
-            statements(r#"{"op":"count","from":{"relation":{"name":"t"}}}"#),
-            ["SELECT count(*) AS n FROM \"t\""]
+            statements(r#"{"op":"count","from":{"hostFile":{"format":"parquet"}}}"#),
+            ["SELECT count(*) AS n FROM read_parquet(?)"]
         );
         assert_eq!(
-            statements(r#"{"op":"count","from":{"file":{"at":"x.parquet","format":"parquet"}}}"#),
-            ["SELECT count(*) AS n FROM read_parquet('x.parquet')"]
+            statements(r#"{"op":"count","from":{"hostFile":{"format":"json"}}}"#),
+            ["SELECT count(*) AS n FROM read_json(?, auto_detect=true)"]
         );
         assert_eq!(
-            statements(r#"{"op":"count","from":{"file":{"at":"x.json","format":"json"}}}"#),
-            ["SELECT count(*) AS n FROM read_json('x.json', auto_detect=true)"]
-        );
-        assert_eq!(
-            statements(r#"{"op":"count","from":{"remote":{"url":"u","format":"csv"}}}"#),
+            statements(r#"{"op":"count","from":{"remote":{"location":{"url":"u"},"format":"csv"}}}"#),
             ["SELECT count(*) AS n FROM read_csv_auto('u')"]
         );
     }
 
     #[test]
-    fn secrets_extensions_settings_and_transactions() {
+    fn a_synthesized_tables_rows_are_the_databases_formulas() {
+        // main's DuckDbHostOperations.formula: each column a formula of range(count)'s i
         assert_eq!(
             statements(
-                r#"{"op":"secret","name":"s","scope":"s3://b/","credentials":{"KEY_ID":"k'","USE_SSL":"TRUE","REGION":"r"}}"#
+                r#"{"op":"synthesize","target":{"name":"t"},"count":3,"columns":[
+                {"_type":"cycle","column":"c","values":[{"text":"a'","number":false},{"text":"7","number":true}],"every":1},
+                {"_type":"numbered","column":"n","prefix":"P","k":4,"every":2},
+                {"_type":"spread","column":"s","lo":"1.5","hi":"9.25","scale":2,"multiplier":48271},
+                {"_type":"days","column":"d","from":"2024-01-01","to":"2024-12-31","seconds":false,"multiplier":16807},
+                {"_type":"days","column":"ts","from":"2024-01-01","to":"2024-01-02","seconds":true,"multiplier":7},
+                {"_type":"alternate","column":"b","every":8}]}"#
             ),
-            ["CREATE OR REPLACE SECRET \"s\" (TYPE S3, KEY_ID 'k''', USE_SSL true, REGION 'r', SCOPE 's3://b/')"]
+            [
+                "INSERT INTO \"t\" (c, n, s, d, ts, b) SELECT (['a''', 7])[(i % 2) + 1], 'P' || CAST(((i // 2) % 4) + 1 \
+                 AS VARCHAR), (1.5 + (((i * 48271) % 2147483647) % (CAST(round((9.25 - 1.5) / 0.01) AS BIGINT) + 1)) * \
+                 0.01), (DATE '2024-01-01' + CAST(((i * 16807) % 2147483647) % (DATE '2024-12-31' - DATE '2024-01-01' + \
+                 1) AS INTEGER)), (CAST(DATE '2024-01-01' AS TIMESTAMP) + to_seconds(((i * 7) % 2147483647) % ((DATE \
+                 '2024-01-02' - DATE '2024-01-01' + 1) * 86400))), (((i // 8) % 2) = 0) FROM range(3) AS t(i)"
+            ]
+        );
+        assert_eq!(step(0), "1");
+        assert_eq!(step(3), "0.001");
+        assert_eq!(step(-2), "100");
+        assert_eq!(
+            refused(r#"{"op":"synthesize","target":{"name":"t"},"count":4294967297,"columns":[]}"#),
+            "a synthesized table's row count is 4294967297, not 0 to 4294967296"
         );
         assert_eq!(
-            statements(r#"{"op":"secret","name":"s","scope":"x","credentials":{"USE_SSL":"yes"}}"#),
-            ["CREATE OR REPLACE SECRET \"s\" (TYPE S3, USE_SSL false, SCOPE 'x')"]
+            refused(
+                r#"{"op":"synthesize","target":{"name":"t"},"count":1,"columns":[{"_type":"cycle","column":"c","values":[],"every":1}]}"#
+            ),
+            "a cycle of no value for c"
         );
-        assert!(statements(r#"{"op":"secret","name":"s","scope":"x","credentials":{}}"#).is_empty());
+    }
+
+    #[test]
+    fn secrets_extensions_settings_and_transactions() {
+        // credentials by name (main's B3): every value bound, the statement holding none
         assert_eq!(
-            refused(r#"{"op":"secret","name":"s","scope":"x","credentials":{"PASSWORD":"p"}}"#),
+            statements(r#"{"op":"secret","name":"datacube_s3_t","scope":"s3://b/","fields":["KEY_ID","USE_SSL"]}"#),
+            ["CREATE OR REPLACE TEMPORARY SECRET \"datacube_s3_t\" (TYPE S3, KEY_ID ?, USE_SSL ?, SCOPE ?)"]
+        );
+        assert!(statements(r#"{"op":"secret","name":"s","scope":"x","fields":[]}"#).is_empty());
+        assert_eq!(
+            refused(r#"{"op":"secret","name":"s","scope":"x","fields":["PASSWORD"]}"#),
             "a secret's credential is one of [ENDPOINT, KEY_ID, REGION, SECRET, SESSION_TOKEN, URL_STYLE, USE_SSL], not \
              PASSWORD"
+        );
+        assert_eq!(
+            refused(r#"{"op":"secret","name":"s","scope":"x","fields":["KEY_ID","KEY_ID"]}"#),
+            "a secret names each of its fields once: [KEY_ID, KEY_ID]"
+        );
+        assert_eq!(
+            statements(r#"{"op":"dropSecret","name":"datacube_s3_t"}"#),
+            ["DROP TEMPORARY SECRET IF EXISTS \"datacube_s3_t\""]
         );
         assert_eq!(
             statements(r#"{"op":"extensions","names":["httpfs","iceberg_2"]}"#),
@@ -1078,7 +1557,7 @@ mod tests {
     }
 
     #[test]
-    fn the_reader_refuses_as_the_browsers_does() {
+    fn the_reader_refuses_as_mains_records_and_readers_do() {
         let cases = [
             (r#"[]"#, "an operation is a JSON object"),
             (r#"{}"#, "an operation's op is a string"),
@@ -1103,53 +1582,72 @@ mod tests {
                 r#"{"op":"drop","kind":"table","target":{"name":"t","declared":"yes"}}"#,
                 "an operation's declared is true or false",
             ),
+            // each operation closed over its keys; the keys that carried SQL refused by name (main's final audit)
+            (
+                r#"{"op":"drop","kind":"table","target":{"name":"t"},"x":1}"#,
+                "a host's drop operation has no key x (names and fields only, never a value)",
+            ),
+            (
+                r#"{"op":"drop","kind":"table","target":{"name":"t","alias":"a"}}"#,
+                "a relation's name has no key alias (names and fields only, never a value)",
+            ),
+            (
+                r#"{"op":"relation","kind":"table","target":{"name":"t"},"selectList":"a","from":{"relation":{"name":"u"}}}"#,
+                "a host operation takes no SQL, and selectList is SQL: a copy's conversions are written by the platform \
+                 from its columns' catalog (convert)",
+            ),
+            (
+                r#"{"op":"relation","kind":"table","target":{"name":"t"},"convert":{},"from":{"relation":{"name":"u"}}}"#,
+                "a relation's convert is an array of catalog columns",
+            ),
             (
                 r#"{"op":"count","from":{}}"#,
-                "a source is a relation, a file, a remote file or a query",
+                "a source is a relation, a host's file or a remote file",
             ),
             (
                 r#"{"op":"count","from":{"relation":null}}"#,
                 "an operation's relation is a JSON object",
             ),
             (
-                r#"{"op":"count","from":{"file":{"at":"a"}}}"#,
-                "an operation's format is a string",
+                r#"{"op":"count","from":{"file":{"at":"a","format":"csv"}}}"#,
+                "a host's file is read by a planned load (fileLoad), not an operation",
             ),
             (
-                r#"{"op":"count","from":{"file":{"format":"xml"}}}"#,
-                "an operation's at is a string",
+                r#"{"op":"count","from":{"query":"SELECT 1"}}"#,
+                "a query is planned from its pull (snapCopy, or a Pure query's plan), never handed to a host operation",
             ),
             (
-                r#"{"op":"count","from":{"file":{"at":"a","format":"xml"}}}"#,
+                r#"{"op":"count","from":{"hostFile":{"format":"xml"}}}"#,
                 "a file is read as csv, csvText, parquet or json, not xml",
             ),
             (
-                r#"{"op":"count","from":{"remote":{"url":"a","format":"json"}}}"#,
+                r#"{"op":"count","from":{"remote":{"location":{"url":"a"},"format":"json"}}}"#,
                 "a remote file is csv, parquet or iceberg, not json",
             ),
             (
-                r#"{"op":"count","from":{"query":null}}"#,
-                "an operation's query is a string",
+                r#"{"op":"count","from":{"remote":{"location":{"url":"https://b/t.parquet?X-Amz-Signature=S"},"format":"parquet"}}}"#,
+                "a URL with a query string carries its token: the host holds it, and the plan names it",
             ),
             (
-                r#"{"op":"relation","kind":"table","target":{"name":"t"},"replacing":null,"from":{"query":"q"}}"#,
-                "a relation's replacing is an array",
+                r#"{"op":"count","from":{"remote":{"location":{"url":"https://u:S@h/f.parquet"},"format":"parquet"}}}"#,
+                "an address that names a user (user:password@host) carries a credential: the host holds its \
+                 credentials by name, and the plan names none",
             ),
             (
-                r#"{"op":"relation","kind":"table","target":{"name":"t"},"replacing":[1],"from":{"query":"q"}}"#,
-                "a conversion is a JSON object",
+                r#"{"op":"setVariable","held":"x = 1; DROP TABLE t"}"#,
+                "a value a host holds is named by a word of letters, digits and '_', not x = 1; DROP TABLE t",
             ),
             (
-                r#"{"op":"insert","target":{"name":"t"},"from":{"query":"q"}}"#,
+                r#"{"op":"insert","target":{"name":"t"},"from":{"relation":{"name":"u"}}}"#,
                 "rows put in name their columns, an array",
             ),
             (
-                r#"{"op":"insert","target":{"name":"t"},"columns":[[]],"from":{"query":"q"}}"#,
+                r#"{"op":"insert","target":{"name":"t"},"columns":[[]],"from":{"relation":{"name":"u"}}}"#,
                 "a column is a JSON object",
             ),
             (
-                r#"{"op":"secret","name":"s","scope":"x","credentials":{"KEY_ID":1}}"#,
-                "a credential is a string: KEY_ID",
+                r#"{"op":"secret","name":"s","scope":"x","fields":[1]}"#,
+                "an operation's fields is an array of strings",
             ),
             (
                 r#"{"op":"extensions","names":["a",1]}"#,

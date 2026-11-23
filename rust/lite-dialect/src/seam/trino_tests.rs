@@ -246,7 +246,7 @@ fn host_operations_are_refused_naming_trino() {
             "{op}"
         );
     }
-    let count = r#"{"operation":{"op":"count","from":{"query":"SELECT 1"}}}"#;
+    let count = r#"{"operation":{"op":"count","from":{"relation":{"name":"t"}}}}"#;
     assert_eq!(
         refused(TR, "host.statements", count).message,
         "a host's Count on Trino is not built (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5)"

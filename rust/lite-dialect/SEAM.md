@@ -16,7 +16,7 @@ Databricks (step 6b), ClickHouse and BigQuery (step 6c), Snowflake (step 6e), Ma
 6g). Every answer below is DuckDB's -- `DuckDb.java`'s overrides, `AnsiSqlRenderer`'s implementations
 and `SqlDialect`'s defaults, exactly as Java answers them -- unless §3a gives H2's and H2Modern's (`H2.java`'s and
 `H2Modern.java`'s overrides over the same base), §3b the engine-text dialects' (theirs over the same base, and Java's
-`EngineTextDialect`), §3c Postgres's (`Postgres.java`'s and `PostgresHostOperations.java`'s), §3d SQLite's
+`EngineTextDialect`), §3c Postgres's (`Postgres.java`'s), §3d SQLite's
 (`SQLite.java`'s, with `SqliteRegex.java`, `SqliteDigests.java` and the passes it installs), §3e Trino's (`Trino.java`'s,
 with `PivotAsGroupBy.java` and `AsOfAsPick.java`), §3f Databricks' (`Databricks.java`'s), §3g ClickHouse's
 (`ClickHouse.java`'s, with `OuterJoinResidualsAsMatches.java`), §3h BigQuery's (`BigQuery.java`'s, with
@@ -255,7 +255,7 @@ with <TYPE>'s name reached the engine text`); those of `AnsiSqlRenderer` and `Sq
 
 ### 3c. Postgres
 
-PostgreSQL 16+ (`Postgres.java`, `PostgresHostOperations.java`; `src/postgres.rs`). Postgres answers every op of §3 but
+PostgreSQL 16+ (`Postgres.java`; `src/postgres.rs`). Postgres answers every op of §3 but
 `duckdb.*` and `engine.*`; where its answer differs from DuckDB's it is:
 
 | op | Postgres |
@@ -273,7 +273,7 @@ PostgreSQL 16+ (`Postgres.java`, `PostgresHostOperations.java`; `src/postgres.rs
 | `catalogType` | Postgres's own catalog (`pg_catalog`'s type names, upper-cased; `CATALOG_RULES`, database `Postgres`): a number, a text, a date or a timestamp as itself (`int4` `INTEGER`, `bool` `BIT`, `text` `VARCHAR(4096)`, ...), `timestamptz` `COPY_CONVERTED` to `TIMESTAMP` (`CAST(timezone('UTC', %s) AS TIMESTAMP)`), json and jsonb `SEMISTRUCTURED`, `bytea` `LEFT_OUT`, every other built-in type and the kinds `ARRAY`, `ENUM`, `COMPOSITE`, `RANGE`, `USER-DEFINED` `OTHER`; a `numeric` with precision and scale `DECIMAL(p,s)`, without them `DOUBLE`; any other refused (`a column of Postgres type '<dataType>' cannot be declared in a Pure Database (<why>)`) |
 | `bareNameReaches` | `true` when the catalog name is its own lower-case fold |
 | `host.openDatabase`, `host.useDatabase`, `host.closeDatabase` | refused: `a project's own database on Postgres is not built: only DuckDB makes one so far (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5)` |
-| `host.statements` | a `count` of a `query` source: `["SELECT count(*) AS n FROM (<sql>) AS counted"]`; every other operation (a count of a relation or a file too) refused: `a host's <Operation> on Postgres is not built (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5)` |
+| `host.statements` | every operation refused by name (main's `Postgres.hostOperations`, `HostOperations.Refused("Postgres")`, since the final audit of 2026-11-12 deleted `PostgresHostOperations` with the `query` source): `a host's <Operation> on Postgres is not built (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md D5)`; `host.transaction` null |
 | `readsStored` | `true` for a plain `JSON` (read `CAST(x AS JSONB)`), `ARRAY` or `OBJECT` (read `to_jsonb(x)`), `OTHER` or `DISTINCT` (read as text); `false` for every other type |
 | `tableName` | each part (a schema before the first `.`, at a place past the first character) a `storedName` by its `quoting` part: `legend_stage_rowsA` is `legend_stage_rowsa` |
 | `duckdb.tables`, `duckdb.readsStored` | refused (`IllegalArgumentException`): `'<op>' is DuckDb's op, not Postgres's` |
@@ -605,20 +605,26 @@ counts), so the JVM uses them as they come. The JVM builds its records through t
 **CatalogType**, answered: `{"read": "AS_STORED" | "CONVERTED" | "COPY_CONVERTED" | "LEFT_OUT", "declared": string |
 null, "conversion": string | null, "reason": string | null}`.
 
-**HostOperation**, read: one operation object in the encoding the browser's planner already reads
-(`wasm/src/main/java/planner/HostOperationsJson.java`; engine-client's `host-operations.ts` and Python's
-`compiler.host_operations` write it). That reader takes an array; the seam takes one element of it, read by the same
-rules and refused in the same words. Its tags and fields:
+**HostOperation**, read: one operation object as the JVM writes it (`core/src/main/java/com/legend/ffi/RustDialectJson.java`,
+main's `HostOperation` records at `4dfbb5b76`, merged 2026-11-23: no SQL text in any operation since main's final
+audit of 2026-11-12). Each operation is closed over its keys; each record's constructor checks are the reader's. The
+browser's planner (`wasm/src/main/java/planner/HostOperationsJson.java`) reads its share of the same encoding in the same
+words, and refuses the planned ones (an insert, a secret, a host's file, a remote file) a host never hands it. Tags and
+fields:
 
 | `op` | fields | record |
 |---|---|---|
-| `relation` | `kind`, `target` NAME, `replace`?, `selectList`?, `replacing`? `[{"column","sql"}]`, `from` SOURCE | `MakeRelation` |
+| `relation` | `kind`, `target` NAME, `replace`?, `convert`? `[Column]` (the source's catalog rows, §4's Column), `from` SOURCE | `MakeRelation` |
 | `insert` | `target` NAME, `columns` `[{"target","from"}]`, `from` SOURCE | `Insert` |
+| `synthesize` | `target` NAME, `count` n (0 to 2^32), `columns` `[FORMULA]` | `Synthesize` |
 | `drop` | `kind`, `target` NAME | `Drop` |
 | `schema` | `database`?, `name` | `MakeSchema` |
 | `dropSchema` | `database`?, `name` | `DropSchema` |
 | `count` | `from` SOURCE | `Count` |
-| `secret` | `name`, `scope`, `credentials` (an object of strings, in order) | `Secret` |
+| `secret` | `name`, `scope`, `fields` `[string]` (credentials by name, each once) | `Secret` |
+| `setVariable` | `held` (a word) | `SetVariable` |
+| `resetVariable` | `held` (a word) | `ResetVariable` |
+| `dropSecret` | `name` | `DropSecret` |
 | `extensions` | `names` `[string]` | `Extensions` |
 | `extensionRepository` | `url` | `ExtensionRepository` |
 | `extensionDirectory` | `folder` | `ExtensionDirectory` |
@@ -636,21 +642,38 @@ rules and refused in the same words. Its tags and fields:
 
 - `kind` is `table` or `view`. NAME is `{"database"?, "schema"?, "name", "declared"?}`; a declared name's schema
   `default` is no schema (`HostOperation.Name`'s constructor).
-- SOURCE is the first of these keys present (present even when null): `{"relation": NAME}`, `{"file": {"at",
-  "format": "csv" | "csvText" | "parquet" | "json"}}`, `{"remote": {"url", "format": "csv" | "parquet" | "iceberg"}}`,
-  `{"query": string}`.
-- `?` marks an optional field: a string one (`selectList`, `database`, `schema`) may be missing or null; a boolean one
-  (`replace`, `declared`) missing is `false`; `replacing` missing is none.
+- SOURCE is `{"relation": NAME}`, `{"hostFile": {"format": "csv" | "csvText" | "parquet" | "json"}}` (a host's own
+  file, read through the statement's one `?`) or `{"remote": {"location": {"url": string} | {"variable": string},
+  "format": "csv" | "parquet" | "iceberg"}}` (an address written as it is -- refused with a query string or a user in
+  its authority -- or the session variable a held bearer URL is bound to, `getvariable('lite_url_<hex>')`).
+- FORMULA, by `_type`: `cycle` (`column`, `values` `[{"text", "number"}]`, at least one, `every`), `numbered` (`column`,
+  `prefix`, `k`, `every`), `spread` (`column`, `lo`, `hi` (plain decimal text), `scale`, `multiplier`), `days`
+  (`column`, `from`, `to`, `seconds`, `multiplier`), `alternate` (`column`, `every`).
+- `?` marks an optional field: a string one may be missing or null; a boolean one missing is `false`; `convert` missing
+  is none.
 - Its refusals (`IllegalArgumentException`): `an operation is a JSON object`, `an operation's <field> is a string`,
-  `an operation's <field> is true or false`, `an operation names no <field>`, `an operation's <field> is a JSON
-  object`, `a host's operation is not one this platform names: <op>`, `a relation's kind is table or view, not <k>`,
-  `a source is a relation, a file, a remote file or a query`, `a file is read as csv, csvText, parquet or json, not
-  <f>`, `a remote file is csv, parquet or iceberg, not <f>`, `a relation's replacing is an array`, `a conversion is a
-  JSON object`, `rows put in name their columns, an array`, `a column is a JSON object`, `a credential is a string:
-  <key>`, `an operation's <field> is an array of strings`, `a transaction's step is begin, commit or rollback, not <s>`.
+  `an operation's <field> is true or false`, `an operation's <field> is a whole number`, `an operation names no
+  <field>`, `an operation's <field> is a JSON object`, `a host's operation is not one this platform names: <op>`, `a
+  host's <op> operation has no key <key> (names and fields only, never a value)` (and a NAME's, a source's, a
+  column's, a catalog column's, a formula's own), `a host operation takes no SQL, and <selectList | replacing> is SQL:
+  a copy's conversions are written by the platform from its columns' catalog (convert)`, `a relation's kind is table
+  or view, not <k>`, `a source is a relation, a host's file or a remote file`, `a host's file is read by a planned load
+  (fileLoad), not an operation` (a `file` source), `a query is planned from its pull (snapCopy, or a Pure query's plan),
+  never handed to a host operation` (a `query` source), `a file is read as csv, csvText, parquet or json, not <f>`, `a
+  remote file is csv, parquet or iceberg, not <f>`, `a remote file's location is a url or a variable`, `a URL with a
+  query string carries its token: the host holds it, and the plan names it`, `an address that names a user
+  (user:password@host) carries a credential: the host holds its credentials by name, and the plan names none`, `a value
+  a host holds is named by a word of letters, digits and '_', not <held>`, `a relation's convert is an array of catalog
+  columns`, `rows put in name their columns, an array`, `a column is a JSON object`, `an operation's <field> is an
+  array of strings`, `a secret names each of its fields once: <fields>`, `a synthesized table's row count is <n>, not 0
+  to 4294967296`, `a cycle of no value for <column>`, `a formula is a cycle, numbered, spread, days or alternate, not
+  <t>`, `a transaction's step is begin, commit or rollback, not <s>`.
 - DuckDB's own (`IllegalArgumentException`): `a secret's credential is one of [ENDPOINT, KEY_ID, REGION, SECRET,
   SESSION_TOKEN, URL_STYLE, USE_SSL], not <key>`; `an extension's name is a word of lower-case letters, digits and
-  '_', not <name>`. A secret with no credentials answers `[]`.
+  '_', not <name>`; a copy's `a copy's columns name '<c>' twice`, and a column DuckDB cannot declare refused naming it
+  (`column '<c>': <why>`, `DialectCapability`). A secret of no field answers `[]`. Every secret value and the scope is a
+  bound `?` (`CREATE OR REPLACE TEMPORARY SECRET`). Postgres's host operations are all refused by name since main's final
+  audit (its count of a planner's query went with the query source).
 
 ## 5. Refusals
 

@@ -6,8 +6,8 @@
 //! store's bare name folded (`physicalName`, decision D8), every `SqlFn` and aggregate decided by an exhaustive match,
 //! lists as native arrays (a nested list, a struct or a map element held as jsonb), structs and Variants as jsonb, the
 //! raise as a TIMESTAMPTZ cast of the sentinel-wrapped message, and -- as its [`crate::SqlDialect`] -- its session,
-//! scripts, catalog (`pg_catalog`'s type names), keys snapshot and host operations (`PostgresHostOperations`:
-//! [`crate::host_ops::PostgresHostOperations`]).
+//! scripts, catalog (`pg_catalog`'s type names), keys snapshot and host operations (each refused by name since main's
+//! final audit of 2026-11-12, which deleted `PostgresHostOperations`).
 //!
 //! Java's `SqlWriter.Piece` -- SQL that writes itself where a helper writes it, as often as it does -- is [`P`], the
 //! shared closure of [`crate::pieces`]: the helpers compose pieces exactly as Java's lambdas do, and what Java
@@ -16,7 +16,7 @@
 use crate::ansi::{self, cast_type_name, part};
 use crate::catalog_model::{CatalogColumn, CatalogRules, CatalogType};
 use crate::dialect::KeysSnapshot;
-use crate::host_ops::{HostOperations, PostgresHostOperations};
+use crate::host_ops::{HostOperations, Refused};
 use crate::java::{simple_name, sql_type_text, type_fact_text};
 use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg, tail};
@@ -3945,9 +3945,12 @@ impl crate::dialect::SqlDialect for Postgres {
         Some("ROLLBACK".to_owned())
     }
 
-    /// Written beside this dialect ([`PostgresHostOperations`]).
+    /// None written: each refused by name (main's `Postgres.hostOperations`: its one, a planner's query counted, went
+    /// with `HostOperation.Source.Query` at the final audit of 2026-11-12).
     fn host_operations(&self) -> Box<dyn HostOperations> {
-        Box::new(PostgresHostOperations)
+        Box::new(Refused {
+            database: "Postgres".to_owned(),
+        })
     }
 
     /// Postgres aborts a transaction on a failing statement (every later statement is refused until a rollback), and
