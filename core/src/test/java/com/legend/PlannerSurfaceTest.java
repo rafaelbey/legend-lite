@@ -529,6 +529,10 @@ class PlannerSurfaceTest {
                     List.of(MODEL_TEXT, CALLBACK, OPTION)),
             Map.entry("Compiler#buildModel(ParsedModel)", List.of(MODEL)),
             Map.entry("Compiler#buildModule(ParsedModel)", List.of(MODEL)),
+            // the Rust port's (2026-11-23, its typer slice's stage 1c, register row S1026; the merge of main at
+            // 4dfbb5b76): a model its caller parsed at a grammar level, the compiled context carrying it
+            Map.entry("Compiler#buildModel(ParsedModel, Dialect)", List.of(MODEL, OPTION)),
+            Map.entry("Compiler#buildModule(ParsedModel, Dialect)", List.of(MODEL, OPTION)),
             Map.entry("Compiler#compileAllBodies(ModelContext)", List.of(MODEL)),
             Map.entry("Compiler#compileErrors(String)", List.of(MODEL_TEXT)),
             Map.entry("Compiler#compileErrors(Protocol.PureModelContextData)", List.of(MODEL)),

@@ -111,10 +111,13 @@ class ElementRefusalsTest {
         String text = "function t::sigDup(r: meta::pure::metamodel::relation::Relation<(A:Integer, A:String)>[1]):"
                 + " Integer[1]\n{\n  1\n}\n";
         ModelException e = assertThrows(ModelException.class, () -> Compiler.compileModel(text));
-        assertEquals("t::sigDup_Relation_1__Integer_1_", e.element());
+        // the element's id spells its relation's columns since the merge of main at 4dfbb5b76 (2026-11-23): main's
+        // 7fd31cf14, SignatureMangle's relation columns (main's register row S146; until then
+        // t::sigDup_Relation_1__Integer_1_)
+        assertEquals("t::sigDup_Relation$A~Integer$A~String$_1__Integer_1_", e.element());
         assertTrue(e.getMessage().endsWith("The relation contains duplicates: [A]"), e.getMessage());
         assertEquals(List.of("[1:1] The relation contains duplicates: [A]"), Compiler.compileErrors(text));
-        assertEquals(Map.of("t::sigDup_Relation_1__Integer_1_", "The relation contains duplicates: [A]"),
+        assertEquals(Map.of("t::sigDup_Relation$A~Integer$A~String$_1__Integer_1_", "The relation contains duplicates: [A]"),
                 Compiler.buildModule(Compiler.parseModel(text)).walls());
     }
 

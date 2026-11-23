@@ -83,8 +83,10 @@ class RawExceptionRefusalsTest {
     @DisplayName("a window frame or bound lite cannot read statically: refused, NotImplemented, in lite's words")
     void aNonLiteralFrameIsRefused() {
         assertEquals("window frame expects rows()/range(), got TypedVariable", wall("t::frameLet"));
-        assertEquals("window frame bound must be a numeric literal or unbounded(), got TypedVariable",
-                wall("t::frameParam"));
+        // a ROWS frame sized by a parameter compiles since the merge of main at 4dfbb5b76 (2026-11-23): main's
+        // fa9ecbe27 (Core C1) plans it, as the engine does, and the owner's ruling 43 takes main's answer there (until
+        // then "window frame bound must be a numeric literal or unbounded(), got TypedVariable", refused by name)
+        assertTrue(WALLS.keySet().stream().noneMatch(k -> k.startsWith("t::frameParam_")), WALLS.toString());
         assertEquals("window frame expects rows()/_range(), got meta::pure::functions::multiplicity::toOne",
                 typing(NotImplementedException.class, "#>{t::Db.T}#->extend(over(~A, ~B->ascending(),"
                         + " rows(-1, 0)->toOne()), ~s:{p,w,r|$r.B}:y|$y->plus())->from(t::R)"));

@@ -206,7 +206,8 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),
             Map.entry("core/src/test/java/com/legend/setup/RowLoadCellsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/DuckDbValidityTest.java", 6),
-            Map.entry("core/src/test/java/com/legend/sql/dialect/CarrierDifferentialTest.java", 14),
+            // (main's CarrierDifferentialTest 14 and SqlWriterTest 2 are not here: both were deleted on the Rust port with
+            // the Java renderer, 2026-11-03 and 2026-11-04; the merge of main at 4dfbb5b76, 2026-11-23)
             Map.entry("core/src/test/java/com/legend/sql/dialect/CatalogGridTest.java", 3),
             Map.entry("core/src/test/java/com/legend/sql/dialect/CatalogModelTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2FirstInGroupTest.java", 2),
@@ -215,7 +216,6 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2KeywordsTest.java", 4),
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2SplitPartTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/HostOperationsTest.java", 3),
-            Map.entry("core/src/test/java/com/legend/sql/dialect/SqlWriterTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/TempTableAsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/PostgresBackend.java", 2),
             Map.entry("core/src/test/java/com/legend/testcases/CypherParity.java", 4),
