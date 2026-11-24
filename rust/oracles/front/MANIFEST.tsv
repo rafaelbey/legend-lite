@@ -26,9 +26,34 @@ schema.json	{"records":{tag:[[component, declared type], ...]},"sealed":{tag:[su
 # /Users/cocobey73/.local/legend-lite/oracle-archive/front-answers-java.jsonl.zst (117,487,564 bytes, `zstd -d
 # --long=27`), the SHA-256 of its uncompressed text 3a53d7397ca5989c93d22717db2d6ae2fc5a51a7978d9e363d5040ef81b82d24
 # (answers.jsonl.sha256 beside it; checked 2026-11-06 by decompressing it).
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A). RE-FROZEN 2026-11-23, the owner's ruling 46, stage A, part A3
+# (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10). The front's Java is deleted on the port, so the answers are
+# main's (ruling 17's precedent): main's Java at 4dfbb5b76 -- a throwaway checkout of main, its //core:lexer, :parser
+# and :protocol jars and their closure (SHA-256s in port-scratch/mergeA/helpers/refreeze1/front/jars-mainA.sha256),
+# the JDK 25.0.4+7-LTS -- asked every question by 1245f88bb's FrontTokens, FrontAnswers and FrontEngineAnswers (the
+# parseInJava doors called by main's names, parse), the toy overlay registered: two runs byte-identical on the live
+# and the cut files, and byte-identical to the A2 front replay's re-ask. The questions are unchanged. Moved: tokens 0
+# (the live file hashes to ef73a34d... again), engine 0 (271c7794... again), answers 5,085 of 110,596 -- every one a
+# spec ask at LEGEND_LITE whose answer holds a Cypher island: main's e3aaf7f4b (PR #81, island languages through one
+# registry) makes SqlIsland.language an IslandLanguage, written "CYPHER" where the String was "Cypher"; each moved
+# answer's form written back hashes to its frozen hash, 5,085 of 5,085 (attribution-2026-11-23-stageA-front.tsv).
+# schema.json regenerated from main's records by RecordCodec.schema over the same three roots: SqlIsland.language's
+# declared type com.legend.protocol.spec.IslandLanguage, and protocol.spec.IslandLanguage a leaf; nothing else moved
+# (395 records, 39 sealed parents, the answers reach the same 390). lite-front answers every question as the new files
+# say (//rust/lite-front's three differentials: zero differences, the deliberate list and the floors as they were).
+# Main's full answers, every ask of the question set in this file's order (FrontOracle's writer at 1245f88bb), are
+# archived beside the first freeze's:
+# /Users/cocobey73/.local/legend-lite/oracle-archive/front-answers-java-2026-11-23-stageA.jsonl.zst (68,988,836 bytes,
+# `zstd -d --long=27`), the SHA-256 of its uncompressed text
+# 27c5962a37a6a5584e5cbeede9c41a8d94377f1ff896233f1b0def6e50aa34e5 (front-answers-java-2026-11-23-stageA.sha256 beside
+# it; checked by decompressing it). Against the first archive it differs in the 5,085 moved asks and in one line the
+# 2026-11-05 writer recorded otherwise (pmcd at LEGEND_ENGINE, 00dc41c7...: its engine JSON's refusal was the answer's
+# error there; the hashes frozen 2026-11-06 are of the parse's answer with the engine error, as main answers).
+# Previous SHA-256 of answers.tsv: 90fd97157b25506837cc51d2865ec46e13bf8b27de47bf9dfbc5757a79392435.
 # tokens: //core:front_tokens (FrontTokens: Java's lexer); live tokens.tsv ef73a34d352891783c9221648b6ab017ed1236afc04db861c1f9eda114031c38
 tokens.tsv.zst	//core:front_tokens at 1245f88bb: [the token stream's canonical form's sha (FrontTokens.canonical), its token count] per text, 52,143 lines	29cd362130390c069446bba9ac90636436edd9d5e370c985728749dded87f0af
-# answers: //core:front_answers (FrontAnswers: Java's four doors, the toy overlay registered); live answers.tsv 612023ef03f53d566b848226a6c4126a55e28eb39c80c84be00962a67e4a1b37
-answers.tsv.zst	//core:front_answers at 1245f88bb: [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 110,596 lines	90fd97157b25506837cc51d2865ec46e13bf8b27de47bf9dfbc5757a79392435
+# answers: FrontAnswers (Java's four doors, the toy overlay registered), main's Java at 4dfbb5b76 since stage A (above; //core:front_answers at 1245f88bb before, live 612023ef03f53d566b848226a6c4126a55e28eb39c80c84be00962a67e4a1b37); live answers.tsv 1c83a996a8febdf40dfb78b64142d43abad6e1c84b48789c538c92ad9183812c
+answers.tsv.zst	FrontAnswers over main's Java at 4dfbb5b76 (stage A; //core:front_answers at 1245f88bb before): [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 110,596 lines	1ab0e05482845807a48e425eb2bf158f96adb97efa15ee9e3f3da5c36ea857d2
 # engine: //core:front_engine_answers (FrontEngineAnswers: Java's parser and ProtocolEmitter); live engine.tsv 271c7794729b70cc153badbdf1e850752f3133a69168e52708b22ec6b8f6c84d
 engine.tsv.zst	//core:front_engine_answers at 1245f88bb: [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,064 lines	bdaa4ae9720d326abe936430cf7ad99c2e07240212766e80ca3417a52d48a4b9
+attribution-2026-11-23-stageA-front.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	7bd0c2e2477a1f03d1c3ebc95ef2a47e391bc371f5940e44866a52a468dad00e
