@@ -22,8 +22,9 @@ rust_test(
 
 # every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 28,951 statements, :h2_dump, 24,001 entries, and
 # :dialects_dump, the ten dialects left after the H2 family, 13,918 entries, :sqlite_arms, 371 SQLite inputs rendered
-# by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching every arm they decide),
-# read into the MIR
+# by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching every arm they decide;
+# :merge_arms, and stage A's arms and the suite's dump at main's 4dfbb5b76, 2026-11-23: :stage_arms, :suite_dump,
+# :suite_scan), read into the MIR
 # and written back to the bytes Java wrote (tests/mir_round_trip.rs; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "mir_round_trip_test",
@@ -36,6 +37,9 @@ rust_test(
         "//rust/oracles:h2_dump",
         "//rust/oracles:mir_dump",
         "//rust/oracles:sqlite_arms",
+        "//rust/oracles:stage_arms",
+        "//rust/oracles:suite_dump",
+        "//rust/oracles:suite_scan",
     ],
     edition = "2024",
     env = {
@@ -46,6 +50,9 @@ rust_test(
             "$(rootpath //rust/oracles:sqlite_arms)",
             "$(rootpath //rust/oracles:dialect_arms)",
             "$(rootpath //rust/oracles:merge_arms)",
+            "$(rootpaths //rust/oracles:stage_arms)",
+            "$(rootpath //rust/oracles:suite_dump)",
+            "$(rootpath //rust/oracles:suite_scan)",
         ]),
     },
     visibility = ["//gates:__pkg__"],

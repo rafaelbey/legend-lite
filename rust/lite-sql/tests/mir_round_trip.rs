@@ -12,9 +12,16 @@
 //! main's MirJson, each frozen input read and written again by main's Java): then Rust reads the input, and its write
 //! is held to `mir`, the text main's Java wrote for it -- where main reads a frozen text otherwise than it was written
 //! (a planParam's `byValue` its `declared`, a bound's `Integer` its `Long`).
+//!
+//! The ops of main's at `4dfbb5b76` that carry inputs of their own (the stage A arms and the suite's dump, 2026-11-24):
+//! `csvLoad`'s input is a MIR loadCsv, `sharedRelationsInPlace`'s a MIR query, and `deliver`'s the seam's payload
+//! (`{"source", "elements", "boundBefore", "runValues"}`), whose source is MirJson and the rest written as given.
 
-use lite_json::{Node, parse_with_depth, to_compact};
-use lite_sql::{MAX_DEPTH, read_ddl, read_dml, read_expr, read_query, write_ddl, write_dml, write_expr, write_query};
+use lite_json::{Node, Obj, parse_with_depth, to_compact};
+use lite_sql::{
+    MAX_DEPTH, read_ddl, read_dml, read_expr, read_query, read_source, write_ddl, write_dml, write_expr, write_query,
+    write_source,
+};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -145,6 +152,19 @@ fn count_tags(n: &Node, into: &mut BTreeMap<String, usize>) {
     }
 }
 
+/// `deliver`'s input, the seam's payload: its source read and written by the MIR's codec, every other field as given.
+fn payload(p: &Obj) -> Result<Node, lite_sql::Error> {
+    let mut out = Obj::new();
+    for (k, v) in p.iter() {
+        let v = match k {
+            "source" => write_source(&read_source(v.as_obj()?)?),
+            _ => v.clone(),
+        };
+        out.insert(k, v);
+    }
+    Ok(Node::Obj(out))
+}
+
 fn round_trip(line: &str, tally: &mut Tally) -> Result<(), String> {
     let doc = parse_with_depth(line, MAX_DEPTH).map_err(|e| format!("unparsable: {e}"))?;
     let doc = doc.as_obj().map_err(|e| e.to_string())?;
@@ -177,6 +197,11 @@ fn round_trip(line: &str, tally: &mut Tally) -> Result<(), String> {
             "select" | "union" | "with" => read_query(obj).map(|q| write_query(&q)),
             _ => read_expr(obj).map(|e| write_expr(&e)),
         },
+        // main's ops of their own inputs (4dfbb5b76): a CSV file's load, the shared relations written in place, and a
+        // delivery's payload
+        Some("csvLoad") => read_dml(obj).map(|d| write_dml(&d)),
+        Some("sharedRelationsInPlace") => read_query(obj).map(|q| write_query(&q)),
+        Some("deliver") => payload(obj),
         _ => return Err(format!("{at}: unknown op")),
     }
     .map_err(|e| format!("{at}: refused: {e}"))?;

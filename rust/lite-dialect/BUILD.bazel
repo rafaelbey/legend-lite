@@ -40,7 +40,9 @@ rust_test(
 )
 
 # every statement of the golden oracles (//rust/oracles:mir_dump, :h2_dump, :dialects_dump, :sqlite_arms, :dialect_arms,
-# :merge_arms and the tagged engine-text query; re-frozen from main's Java at c4a39e06d, 2026-11-10) of each dialect Rust
+# :merge_arms and the tagged engine-text query; re-frozen from main's Java at c4a39e06d, 2026-11-10; and stage A's arms
+# and the suite's dump at main's 4dfbb5b76, 2026-11-23: :stage_arms, :suite_dump, :suite_scan, :suite_enginetext) of each
+# dialect Rust
 # answers -- DuckDb 16,225, H2 22,259, EngineStyleH2 2,176, EngineStyleDB2 127, EngineStyleComposite 95, Postgres 11,701,
 # SQLite 2,600, Trino 2,701, Databricks 2,702, ClickHouse 2,714, BigQuery 2,714, Snowflake 2,716, MariaDb 2,705, MySql
 # 2,705, MongoDb 2,677 -- rendered by a fresh
@@ -49,7 +51,7 @@ rust_test(
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
 # recomputed and held to Java's;
 # and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it
-# (the ops `deliver` and `csvLoad` too, which the stage A arms of 2026-11-23 hold; part A3 commits those arms);
+# (the ops `deliver` and `csvLoad` too, which the stage A arms and the suite's dump of 2026-11-23 hold);
 # and the engine text's zone shift held to java.time over the JDK's tzdb (//rust/oracles/tzdb: every region's offsets,
 # gaps and overlaps, and Java's own EngineStyleH2 renders), the embedded tzdb.bin held to the generator's output on the
 # build's JDK (a JDK bump that changes the rules fails until they are regenerated) (tests/dialect_differential.rs,
@@ -81,6 +83,10 @@ rust_test(
         "//rust/oracles:mir/tagged-engine.jsonl",
         "//rust/oracles:mir_dump",
         "//rust/oracles:sqlite_arms",
+        "//rust/oracles:stage_arms",
+        "//rust/oracles:suite_dump",
+        "//rust/oracles:suite_enginetext",
+        "//rust/oracles:suite_scan",
         "//rust/oracles/tzdb:engine-text-zones.tsv",
         "//rust/oracles/tzdb:out/tzdb.bin",
         "//rust/oracles/tzdb:zone_golden",
@@ -112,6 +118,10 @@ rust_test(
             "$(rootpath //rust/oracles:sqlite_arms)",
             "$(rootpath //rust/oracles:dialect_arms)",
             "$(rootpath //rust/oracles:merge_arms)",
+            "$(rootpaths //rust/oracles:stage_arms)",
+            "$(rootpath //rust/oracles:suite_dump)",
+            "$(rootpath //rust/oracles:suite_scan)",
+            "$(rootpath //rust/oracles:suite_enginetext)",
         ]),
         "LITE_TZDB_GENERATED": "$(rootpath //rust/oracles/tzdb:out/tzdb.bin)",
         "LITE_ZONE_ORACLES": " ".join([

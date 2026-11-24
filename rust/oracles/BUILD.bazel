@@ -99,6 +99,68 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
+# The arms of stage A's replay (the merge of main at 4dfbb5b76, 2026-11-23): inputs main's constructors make that no frozen
+# input reaches, one file per theme, each rendered by main's own 15 dialects (mir/StageArms.java, mir/MANIFEST.tsv): for
+# the MIR's round trip and every dialect's differential, as :stage_arms.
+_STAGE_ARMS = [
+    "constructed",
+    "t1",
+    "t2",
+    "t3",
+    "t5",
+    "labels",
+    "selects",
+    "carrier",
+    "frames",
+    "ansi",
+    "clickhouse",
+    "temporal",
+    "owns",
+]
+
+[zstd_decompress(
+    name = "stage_%s_arms" % theme,
+    testonly = True,
+    src = "mir/stage-%s-arms.jsonl.zst" % theme,
+    out = "mir/stage-%s-arms.jsonl" % theme,
+    visibility = ["//rust:__subpackages__"],
+) for theme in _STAGE_ARMS]
+
+filegroup(
+    name = "stage_arms",
+    testonly = True,
+    srcs = [":stage_%s_arms" % theme for theme in _STAGE_ARMS],
+    visibility = ["//rust:__subpackages__"],
+)
+
+# The suite's own calls at the seam at stage A (the merge of main at 4dfbb5b76, 2026-11-23): every input the port's whole
+# suite sends lite-dialect that no frozen file or arm holds, answered by main's Java (mir/ReAnswer.java, mir/MANIFEST.tsv)
+# -- the dump, DuckDB's under the corpus lanes' scan order, and the engine texts read back -- for the MIR's round trip and
+# every dialect's differential.
+zstd_decompress(
+    name = "suite_dump",
+    testonly = True,
+    src = "mir/suite-dump.jsonl.zst",
+    out = "mir/suite-dump.jsonl",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "suite_scan",
+    testonly = True,
+    src = "mir/suite-scan.jsonl.zst",
+    out = "mir/suite-scan.jsonl",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "suite_enginetext",
+    testonly = True,
+    src = "mir/suite-enginetext.jsonl.zst",
+    out = "mir/suite-enginetext.jsonl",
+    visibility = ["//rust:__subpackages__"],
+)
+
 # Every question the test suite asks the parser's text doors, and every model text at all three dialects (phase 2
 # step 1; front/MANIFEST.tsv): the front end's differentials ask Java and Rust each one.
 zstd_decompress(
