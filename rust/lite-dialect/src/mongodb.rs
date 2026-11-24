@@ -505,6 +505,13 @@ fn insert_value(w: &mut SqlWriter, cell: &SqlExpr) -> Result<(), Refusal> {
             w.append(&json::date_literal(iso)?);
         }
         SqlExpr::Cast { value, .. } => return insert_value(w, value),
+        // a parameter is a pipeline variable, which only an aggregate command's let binds: an insert takes none
+        SqlExpr::PlanParam { name, .. } => {
+            return Err(Refusal::capability(format!(
+                "plan parameter '{name}' in an insert command reached MongoDb: a parameter is a pipeline variable, \
+                 which only an aggregate command's let binds"
+            )));
+        }
         other => {
             return Err(Refusal::capability(format!(
                 "a row's cell is {}: a MongoDb insert holds values, not expressions",

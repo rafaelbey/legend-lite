@@ -1959,5 +1959,7 @@ spellings):
   (`window_quantile` with no window), a discrete one refused by name; an as-of join's conditions that read the right
   side only a filter of the right side, written as its subselect, before the join, its ON refused unless equalities,
   a parenthesized conjunction split; the identifier's one pre-quoted check (`ansi::quoted_identifier`).
+- **MongoDB's insert of a parameter**: refused by its own name (a parameter is a pipeline variable, which only an
+  aggregate command's `let` binds), ahead of any other expression's refusal.
 - An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
   (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).
