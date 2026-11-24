@@ -1,1 +1,10 @@
-29188
+# The document door's floor (tests/front_engine_differential.rs): how many of the front oracle's document questions
+# (PmcdParser.parseDocument: every model text at the engine's dialect, both engine-JSON forms) must be answered as
+# Java answers them or be listed (rust/oracles/front/deliberate-differences.tsv). Measured at every one of them; a
+# floor only rises.
+# 29188 -> 29198 (2026-11-23): the merge of main at 4dfbb5b76 (the owner's ruling 46, stage A, part A3): the question
+# set gains stage A's supplement (rust/oracles/front/MANIFEST.tsv), 10 document asks, the 10 model texts at the
+# engine's dialect: 7 with #TS and the other island languages (main's e3aaf7f4b and 1082285b5), 3 with the model arms
+# no frozen text reaches (main's 5e25dba58 and 7fd31cf14); the oracle re-asked of main's Java at 4dfbb5b76; measured:
+# all 29,198.
+29198

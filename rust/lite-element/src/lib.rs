@@ -68,7 +68,8 @@
 //! disjoint files, each line for line against 18feff3fe -- the type kernel ([`type_classifier`], [`store_compiler`],
 //! [`equality_keys`]), the element compilers ([`function_compiler`], [`class_compiler`]), the integrity pass
 //! ([`model_integrity`]), GraphEdges' rule ([`graph_edges`]) and the model ([`model`]). Held byte for byte to the live
-//! Java and its frozen answers by `tests/element_differential.rs` (rust/oracles/element: 74,418 of 74,418 asks).
+//! Java and its frozen answers by `tests/element_differential.rs` (rust/oracles/element: 74,437 of 74,437 asks since
+//! stage A's supplement, 2026-11-23; 74,418 before).
 
 #![forbid(unsafe_code)]
 

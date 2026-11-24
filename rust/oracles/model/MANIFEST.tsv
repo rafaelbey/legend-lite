@@ -37,5 +37,11 @@
 # 87c44dfb84b728e5eefa2e0cc348ce5990abc1454fc1623d7872099865a07c8f (model-texts-java-2026-11-23-stageA.sha256 beside
 # it; checked by decompressing it). Previous SHA-256 of answers.tsv:
 # 36657e0d48d93020fccda0d4ca367ef72250b4aa7debd1e3467c587709a78c35.
-answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,564 lines	9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085
-attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	c5723c45b776a4847e89644b673a92cc681e98a42cdc14d87f7da3a60eb58918
+# STAGE A'S SUPPLEMENT (2026-11-23): the front oracle's question set gains 35 texts after its 52,143
+# (rust/oracles/front/MANIFEST.tsv), 10 of them model texts, so answers.tsv gains their 30 asks after the 87,564 --
+# 87,594 lines, 19 answered and 11 errors more (74,311 and 13,283). The two runs of the stage A re-freeze above are
+# over the whole set: their first 87,564 lines are the re-freeze's, byte for byte, and the supplement's moved nothing.
+# lite-builtin's door agrees on every ask: 87,594 of 87,594. The archived texts cover the supplement's asks. Previous
+# SHA-256 of answers.tsv: 9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085.
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines	c4dacd33e91a52616c7b51d6444334290d4758827a97bbb05622a0d8d979aad0
+attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	969c541d3933db3e623fae3107bfb918c1acfcd87f7639c44161747b09a3510c

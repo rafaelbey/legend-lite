@@ -45,7 +45,14 @@ fn floor(door: &str) -> usize {
         .find(|p| p.ends_with(&wanted))
         .unwrap_or_else(|| panic!("no {wanted} among LITE_FRONT_FLOORS"))
         .to_owned();
-    std::fs::read_to_string(&path).unwrap().trim().parse().unwrap()
+    // its `#` lines are the floor's dated history (since the merge of main at 4dfbb5b76, 2026-11-23), as
+    // rust/lite-dialect's floor files' are; the first other line is the floor
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read the floor {path}: {e}"));
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))
+        .and_then(|l| l.parse().ok())
+        .unwrap_or_else(|| panic!("{path} holds no floor (a count of questions)"))
 }
 
 /// The engine door an oracle ask is, if any: the model door at the engine's dialect is `document`, the lambda door

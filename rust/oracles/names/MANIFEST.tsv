@@ -31,7 +31,7 @@
 # declares the column 'A' twice", a ModelException) where Type.RelationType raised an IllegalArgumentException, so
 # stores.tsv moved 18 lines (the 6 texts holding such a view, at three dialects). queries, calls and duplicates
 # unchanged. //rust/lite-names:names_differential_test holds lite-names to the new files.
-models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,292 lines (re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	8fbe57a1eb04c2b49f33af6dbb7494ca3fa726d52576d36f7e5dce26a5656854
+models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	43a43a6fca22d67df756de208724df2c912ef5755a5dd00ba9d54bd0d9baaa25
 # QUERIES: one line per distinct (query, model) pair of the identity oracle whose model and query are both t: texts of
 # the front oracle, in first-seen order -- 31,297 pairs, 20,857 query texts, 2,321 model texts. The text: N
 # resolveQuery (the sectionless scope: no model), M resolveQueryIn(query, no imports, the model's universe), I with the
@@ -61,7 +61,7 @@ queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,297 l
 # 24 refused: two columns of one name), 11,308 view columns' inferred SQL types, each with the scope and the index, no
 # scope, no lookups (r), 1,485,730 column kinds of every table or view spelling's columns and one absent (n). No stack
 # overflow met. 3,402 distinct forms.
-stores.tsv.zst	NameAnswers' stores: text sha TAB dialect TAB hash, 74,292 lines (re-frozen 2026-11-13 by the names follow-ups, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7); re-frozen 2026-11-17 by the typer slice's stage 1c, item 1 (below)	c704c6bd7228c216454db9f89b37e92841e7618c19fab95b60bf06ba6b2846b0
+stores.tsv.zst	NameAnswers' stores: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; re-frozen 2026-11-13 by the names follow-ups, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7); re-frozen 2026-11-17 by the typer slice's stage 1c, item 1 (below); stage A's supplement at the end	4b8f492c08222d10285a33b44a5dcf1e82ac311266d5a36f21e9e0064b239f08
 # CALLS: one line per call shape, the shape's fields then the hash (NameAnswers.callShapes, callForm: the record codec's
 # JSON of the call Calls builds) -- 14,454 shapes: platform 6,504, like 3,380, renamed 2,452, infixRun 732, among 478,
 # infixRunAmong 478, form 370, exact 58, carrier 2; every name the builder's 206 call sites build (read from them), at the
@@ -95,7 +95,7 @@ calls.tsv.zst	NameAnswers' calls: builder TAB shape fields TAB hash, 14,454 line
 # bytes), the SHA-256 of the uncompressed text
 # 978eb98ce5af10bd8c115366d52778c1f356aad84f977a5236d3135b162cd0cc (names-texts-java.sha256; checked by decompressing
 # it). //rust/lite-names:names_differential_test holds lite-names to all five files.
-duplicates.tsv.zst	NameAnswers' duplicates: text sha TAB dialect TAB hash, 74,292 lines	cd2949dfac34dfc3e2c11212b1f4015ec471cd946ae5939d9ab9d5607c9102ef
+duplicates.tsv.zst	NameAnswers' duplicates: text sha TAB dialect TAB hash, 74,311 lines since stage A's supplement (74,292 before; at the end)	454b928c7babc09c999f82c26aca2900ed393f6ad563b0237f861c17a6bc2390
 # THE NAMES LANDINGS (2026-11-13, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 rulings 32 and 34; PHASE3.md, the
 # names slice's entry): the fixes the stop condition held back land again, each re-freezing here what its Java moves, from
 # two runs of that commit's Java (A, and B with --texts) byte-identical on every file, lite-names held to the new answers
@@ -223,4 +223,17 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # models' covers every model ask of the question set). Previous SHA-256s: models.tsv
 # 516d506f07adf37d8f0b66430f0f6d88d8485c28487640171f8fd75da8669c81, queries.tsv
 # a4f4ecd95667e1f529dbd1555063fe874305dc31e695499e26eeb5862f2b1f56.
-attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	53fec574541a6aa7dd97c9225c47854e0dd9925e47057630e6a290c7a6f500d4
+attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	396b97d115deb1b2a88791453f980f975a5f6a6812dbc3f62806c7903b200cbb
+# STAGE A'S SUPPLEMENT (2026-11-23): the front oracle's question set gains 35 texts (rust/oracles/front/MANIFEST.tsv),
+# 10 of them model texts, 19 of whose 30 asks the door parses: models.tsv, stores.tsv and duplicates.tsv each gain
+# their 19 lines after the 74,292 (74,311 lines); queries.tsv and calls.tsv are unchanged (no supplement text is an
+# identity pair; the call shapes are the builder's). The two runs of the stage A re-freeze above are over the whole
+# set: each file's first 74,292 lines are the re-freeze's (stores and duplicates as frozen before it), byte for byte.
+# lite-names answers all five files: 74,311, 74,311, 74,311, 31,297 and 14,454 identical. Run B's stores and
+# duplicates texts are archived beside the models' and queries' (names-stores-texts-java-2026-11-23-stageA.jsonl.zst,
+# 1,715,323 bytes; names-duplicates-texts-java-2026-11-23-stageA.jsonl.zst, 966,045 bytes; their SHA-256s in
+# names-texts-java-2026-11-23-stageA.sha256), their first 74,292 lines the archived 2026-11-17 stores texts
+# (8d83bf4c...) and 2026-11-13b duplicates texts (978eb98c...) byte for byte. Previous SHA-256s: models.tsv
+# 8fbe57a1eb04c2b49f33af6dbb7494ca3fa726d52576d36f7e5dce26a5656854, stores.tsv
+# c704c6bd7228c216454db9f89b37e92841e7618c19fab95b60bf06ba6b2846b0, duplicates.tsv
+# cd2949dfac34dfc3e2c11212b1f4015ec471cd946ae5939d9ab9d5607c9102ef.

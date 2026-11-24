@@ -1,1 +1,9 @@
-87564
+# The pmcd door's floor (tests/front_parser_differential.rs): how many of the front oracle's model questions
+# (PmcdParser.parse: every model text at all three dialects) must be answered as Java answers them or be listed
+# (rust/oracles/front/deliberate-differences.tsv). Measured at every one of them; a floor only rises.
+# 87564 -> 87594 (2026-11-23): the merge of main at 4dfbb5b76 (the owner's ruling 46, stage A, part A3): the question
+# set gains stage A's supplement (rust/oracles/front/MANIFEST.tsv), 30 pmcd asks, 10 model texts at three dialects: 7
+# with #TS and the other island languages in a body, a property and a service (main's e3aaf7f4b and 1082285b5), 3 with
+# the model arms no frozen text reaches (main's 5e25dba58 and 7fd31cf14); the oracle re-asked of main's Java at
+# 4dfbb5b76; measured: all 87,594.
+87594

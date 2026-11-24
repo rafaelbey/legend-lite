@@ -52,7 +52,7 @@
 # ~/.local/legend-lite/oracle-archive/element-forms-java-2026-11-16-typer-stage1a.jsonl.zst and
 # element-tags-java-2026-11-16-typer-stage1a.tsv.zst (their SHA-256s in element-texts-java.sha256). Previous SHA-256
 # of answers.tsv: 849acc611d851cdf714689d07a24696fe155071cd93de38a0ebe40633e989b36.
-answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,418 lines; re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	dfe04cde9e2a6c13719f5b0b17fdd19c785081e838a208211e130bc43c8acdde
+answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,437 lines since stage A's supplement (74,418 before); re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end)	6770439e31f3f57ad1e52fff0623e2162b2ed93637c3871a5acc97b312cfcfb8
 # BOOT: the boot layer's own answers -- the empty text's model, built as above, every boot element's cell forced (its C, N,
 # F and I lines), then the baselines every model shares (the sorted resolution universe, the classifiers' instances,
 # the tables' lists) -- and the boot layer as Compiler.boot() normalized it, one line per element (index TAB fqn TAB
@@ -107,4 +107,11 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the 2026-11-17 re-freeze's moved 
 # SHA-256s in element-texts-java-2026-11-23-stageA.sha256 beside them (checked by decompressing them). Previous
 # SHA-256s: answers.tsv 5b798b97885b4b6000fa522d48d2f91dd85a9edc5655a85afc2ad41c72a4fde7, boot.txt
 # e03c69d13e7f1562b01f8eff441476302b558390ffa4dbbeb571093238c8de5f.
-attribution-2026-11-23-stageA-element.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	aa747e788c1bca1e28c72ceab049e9bf02ba7fbdebf115de3b1290c72ca9156c
+attribution-2026-11-23-stageA-element.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	9b56639c3895ee106d10554f65a31d1a9b33c711c62203dbb4cd380e1c9e54a6
+# STAGE A'S SUPPLEMENT (2026-11-23): the front oracle's question set gains 35 texts (rust/oracles/front/MANIFEST.tsv),
+# 10 of them model texts, 19 of whose 30 asks the door parses: answers.tsv gains their 19 lines after the questions'
+# 74,292 and before the cases' 126 -- 74,437 lines (strict 16 answered and 3 ModelException, tolerant 16 answered and
+# 3 with walls); boot.txt and boot-normalized.tsv unchanged by it. The two runs of the stage A re-freeze above are
+# over the whole set: its other lines are the re-freeze's, byte for byte. lite-element answers all 74,437, the case
+# asks and the boot layer as Java's. The archived forms and tags cover the supplement's asks. Previous SHA-256 of
+# answers.tsv: dfe04cde9e2a6c13719f5b0b17fdd19c785081e838a208211e130bc43c8acdde.

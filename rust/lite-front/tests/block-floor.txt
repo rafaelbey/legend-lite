@@ -1,1 +1,8 @@
-5
+# The block door's floor (tests/front_parser_differential.rs): how many of the front oracle's block questions
+# (SpecParser.parseCodeBlock, at every dialect asked) must be answered as Java answers them or be listed
+# (rust/oracles/front/deliberate-differences.tsv). Measured at every one of them; a floor only rises.
+# 5 -> 80 (2026-11-23): the merge of main at 4dfbb5b76 (the owner's ruling 46, stage A, part A3): the question set
+# gains stage A's supplement (rust/oracles/front/MANIFEST.tsv), 75 block asks, 25 expression texts at three dialects:
+# #TS and a profile on every island language (main's e3aaf7f4b and 1082285b5); the oracle re-asked of main's Java at
+# 4dfbb5b76; measured: all 80.
+80
