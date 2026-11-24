@@ -481,7 +481,14 @@ fn source(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shap
             Ok(())
         }
         SqlSource::Subselect { inner, alias, .. } => {
-            query(d, w, inner, st)?;
+            // its own sources wrapped under their aliases inside a lookup (main's enterSubselect), the level popped
+            // whatever the query answered (Java's finally)
+            let scoped = d.enter_subselect();
+            let written = query(d, w, inner, st);
+            if scoped {
+                d.pop_scope();
+            }
+            written?;
             if shape == Shape::Wrapped {
                 st.begin(w)
                     .append("{\"$replaceWith\": {")

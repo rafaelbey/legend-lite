@@ -51,7 +51,8 @@ pub fn path(parts: &[&str]) -> String {
 }
 
 /// A `$let` variable's name from an alias or a lambda parameter: `v_`, then each UTF-16 unit an ASCII letter or digit
-/// kept and any other replaced by `_` (a character past the BMP is two units, so two `_`).
+/// kept and any other replaced by `_` (a character past the BMP is two units, so two `_`). Main's `letVariable` refuses
+/// a plan parameter's name (`lp[0-9]+`) here; a name that starts `v_` is never one, so its refusal has no input.
 pub fn variable(name: &str) -> String {
     let mut sb = String::from("v_");
     for c in name.chars() {

@@ -1961,6 +1961,9 @@ spellings):
   a parenthesized conjunction split; the identifier's one pre-quoted check (`ansi::quoted_identifier`).
 - **MongoDB's insert of a parameter**: refused by its own name (a parameter is a pipeline variable, which only an
   aggregate command's `let` binds), ahead of any other expression's refusal.
+- **MongoDB's subselect inside a lookup** (main's MongoDbPipeline, PR #81 round T2): its own pipeline keeps the
+  lookup's variables and reads no alias flat (`enter_subselect`), so a source of the lookup's flat alias inside it is
+  wrapped under that alias like any other; the level popped whatever the query answers.
 - **Postgres's raise where a boolean is required** (main's B1): a condition, or an operand of AND, OR or NOT, that IS
   error() raised as a BOOLEAN (`boolean_operand`), its CASE's WHEN written as a condition; Postgres's, MariaDB's and
   BigQuery's pre-quoted names through the one check (`ansi::quoted_identifier`).

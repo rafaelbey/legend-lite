@@ -184,6 +184,19 @@ impl MongoDb {
         self.scopes.borrow_mut().pop();
     }
 
+    /// A subselect's own pipeline inside a lookup: the lookup's variables kept, no alias read flat -- the subselect's
+    /// sources are its own, wrapped under their aliases, whatever they are named (Java's `enterSubselect`, main's PR
+    /// #81 round T2, 2026-11-13). Whether a level was pushed, for the caller to pop.
+    pub(crate) fn enter_subselect(&self) -> bool {
+        let mut scopes = self.scopes.borrow_mut();
+        let variables = match scopes.last() {
+            Some(top) if top.flat_alias.is_some() => top.variable_aliases.clone(),
+            _ => return false,
+        };
+        scopes.push(Scope::new(variables, None));
+        true
+    }
+
     /// The alias a select's wrapped row reads unqualified columns under, or none once the row is flat.
     pub(crate) fn sole_alias(&self, alias: Option<String>) -> Result<(), Refusal> {
         let mut scopes = self.scopes.borrow_mut();
