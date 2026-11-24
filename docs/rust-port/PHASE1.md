@@ -678,6 +678,22 @@ body differs, the module's start function (TeaVM's start-up initialiser, 548 KB)
 TeaVM's planner build is not byte-reproducible, so the planner's hash names the build committed, not every build of
 `c4a39e06d`. PHASE2.md §4 has the rest ("Browser modules re-frozen, baseline moved").
 
+**Re-frozen 2026-11-24** (the owner's rulings 16 and 46, PHASE3_SHIM_DESIGN.md §10; stage A, the merge of `main` at
+`4dfbb5b76`): after that merge the module of 2026-11-11 wrote PlanJson version 31 where `main`'s host runner reads 51,
+and lacked the exports `main`'s TypeScript calls (`snapCopyOrError`, `fileLoadOrError`, `remoteMountOrError`,
+`snapStreamOrError`, `synthesizeOrError`, `outputPlanOrError`; the lite API `grammar/tsItem`), so 45 targets of
+datacube, engine-client, query, site, studio and wasm were red. Both modules are now TeaVM's build of `//wasm:planner`
+and `//sdlc-server:page` on pristine `main` at `4dfbb5b76`, in a checkout there; the 45 pass on them, and fail again at
+the same head with the old modules put back. SHA-256: the planner's `classes.wasm`
+`dc60bd41f8ea88ff0370e299146d118d41c406d724ec97cea874d2fcbf0dd192` (9,217,484 bytes; was `34db9435...`), the page's
+`bc9b2a00dfdaa57b7f4ae6756ca8822836ed8b2d39bd2cec352f8fdee90abb49` (5,190,556 bytes; was `88260212...`), both runtimes
+`05a76aac...`, unchanged; the BUILD comments carry them. The TeaVM actions were local action-cache hits on the outputs
+that `main`'s own baseline suite (`bazel test //...` at `4dfbb5b76`, 594 of 598 targets passed, 4 skipped) built in
+that checkout, so the frozen files are the ones that suite passed on. Compiled again with no cache, this time the
+planner came out byte for byte the same and the page did not: its start function (300 KB) differs in 28 bytes at the
+same length. So both TeaVM builds can vary in the start function alone, and each hash names the build committed.
+`wasm/frozen_module_differs.json`, regenerated as on 2026-11-11, is byte for byte the file it replaces (66 inputs).
+
 ## 6. CI, emulated locally (2026-11-04)
 
 The user ruled out a CI run on the branch: `tools/ci-local` runs `gates-run.yml`'s lanes here instead -- macOS
