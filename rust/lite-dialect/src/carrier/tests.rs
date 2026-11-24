@@ -981,16 +981,50 @@ fn an_asof_join_is_a_left_join_pinned_to_the_extreme_key() {
             ),
         ],
     );
-    let asof = build::join(t, q, JoinKind::AsofLeft, Some(cond)).unwrap();
+    let asof = build::join(t.clone(), q.clone(), JoinKind::AsofLeft, Some(cond.clone())).unwrap();
     assert_eq!(as_of_key(&asof).unwrap(), Some((c("q", "ts", Scalar::Timestamp), true)));
+    // main's asOfByWindow (2026-11-07): one source a side, its keys and dates the sides' own columns -- the left side
+    // carries each row's match, a running MAX of the right's dates over one stream of both sides (inclusive: the right
+    // row, side 0, sorts first at an equal date)
+    let r = rewrite_source(&mut CarrierStrategies::new(H2), asof)
+        .unwrap()
+        .into_inner();
+    let SqlSource::Join { left, kind, .. } = &r else {
+        panic!("a join: {r:?}")
+    };
+    assert_eq!(*kind, JoinKind::Left);
+    assert!(
+        matches!(left.as_ref(), SqlSource::Subselect { alias, frame_name: Some(f), .. }
+            if alias == "t" && f == AS_OF_MATCHED)
+    );
+    let s = sel(vec![build::projection(build::star(None), None, None).unwrap()], r);
+    let text = sql_q(&build::query(s));
+    assert!(
+        text.contains("MAX(CASE WHEN _asu.__s = 0 THEN _asu.__t END) OVER (PARTITION BY _asu.__k0 ORDER BY _asu.__t")
+            && text.ends_with("ON t.k = q.k AND t.ts >= q.ts AND q.ts = t.__asof_m"),
+        "{text}"
+    );
+    // a shape it does not read (a joined left side): the correlated MAX
+    let p = table("P", "p", &[("k", Scalar::Bigint)]);
+    let joined = build::join(
+        t,
+        p,
+        JoinKind::Inner,
+        Some(call(
+            SqlFn::Equal,
+            vec![c("t", "k", Scalar::Bigint), c("p", "k", Scalar::Bigint)],
+        )),
+    )
+    .unwrap();
+    let asof = build::join(joined, q, JoinKind::AsofLeft, Some(cond)).unwrap();
     let r = rewrite_source(&mut CarrierStrategies::new(H2), asof)
         .unwrap()
         .into_inner();
     let s = sel(vec![build::projection(build::star(None), None, None).unwrap()], r);
     assert_eq!(
         sql_q(&build::query(s)),
-        "SELECT * FROM T AS t LEFT OUTER JOIN Q AS q ON t.k = q.k AND t.ts >= q.ts AND q.ts = (SELECT MAX(_asof.ts) FROM Q \
-         AS _asof WHERE t.k = _asof.k AND t.ts >= _asof.ts)"
+        "SELECT * FROM T AS t JOIN P AS p ON t.k = p.k LEFT OUTER JOIN Q AS q ON t.k = q.k AND t.ts >= q.ts AND q.ts = \
+         (SELECT MAX(_asof.ts) FROM Q AS _asof WHERE t.k = _asof.k AND t.ts >= _asof.ts)"
     );
     // bounded below: the least key
     let t = table("T", "t", &[("ts", Scalar::Timestamp)]);

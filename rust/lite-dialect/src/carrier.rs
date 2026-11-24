@@ -23,7 +23,7 @@ use crate::build::{self, call, cast, int_lit, string_lit, when};
 use crate::json::{self, Json};
 use crate::refusal::{Refusal, arg};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::typing::{children, source_alias};
+use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
     AggFn, Column, JoinKind, JsonArrayAggKey, Lambda, NullOrder, Origin, OutputCol, PivotUsing, Projection, Reducer,
     Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructLitField, TypeFact, When,
@@ -948,10 +948,14 @@ impl SqlRewriter for CarrierStrategies {
         "CarrierStrategies"
     }
 
-    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+    fn select(&mut self, written: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
         if self.caps.native_lists {
-            return Ok(Rw::Same(SqlQuery::Select(Box::new(s))));
+            return Ok(Rw::Same(SqlQuery::Select(Box::new(written))));
         }
+        // a star over an as-of join's matched left side spelled without its match (main's spelledOverAsOf)
+        let spelled = spelled_over_as_of(written)?;
+        let respelled = spelled.is_new();
+        let s = spelled.into_inner();
         // FULL OUTER emulation: LEFT branch UNION ALL RIGHT branch anti-joined on a copy of the LEFT source
         if !self.caps.native_full_outer
             && let SqlSource::Join {
@@ -985,7 +989,8 @@ impl SqlRewriter for CarrierStrategies {
         {
             return Ok(Rw::New(ex));
         }
-        Ok(Rw::Same(SqlQuery::Select(Box::new(s))))
+        let q = SqlQuery::Select(Box::new(s));
+        Ok(if respelled { Rw::New(q) } else { Rw::Same(q) })
     }
 
     fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
@@ -997,9 +1002,14 @@ impl SqlRewriter for CarrierStrategies {
             on: Some(_),
             ..
         } = &s
-            && let Some(em) = as_of_emulation(&s)?
         {
-            return Ok(Rw::New(em));
+            // one window pass where the shape reads so (main's asOfByWindow), else the correlated MAX
+            if let Some(by_window) = as_of_by_window(&s)? {
+                return Ok(Rw::New(by_window));
+            }
+            if let Some(em) = as_of_emulation(&s)? {
+                return Ok(Rw::New(em));
+            }
         }
         match pivot_as_group_by(&s)? {
             Some(sub) => Ok(Rw::New(sub)),
@@ -1141,6 +1151,375 @@ fn as_of_emulation(j: &SqlSource) -> Result<Option<SqlSource>, Refusal> {
     )?))
 }
 
+/// The frame name of an as-of join's left side that carries each row's match ([`as_of_by_window`]), and the match's
+/// column: a select over the join spells its stars without it ([`spelled_over_as_of`]) (Java's `AS_OF_MATCHED`,
+/// `AS_OF_MATCH`).
+pub const AS_OF_MATCHED: &str = "asOfMatched";
+pub const AS_OF_MATCH: &str = "__asof_m";
+
+/// AS-OF AS ONE WINDOW PASS (Java's `CarrierStrategies.asOfByWindow`, main's docs/TS_SCALE_2026_11_07.md F2): `l
+/// ASOF LEFT JOIN r ON keys AND l.t >= r.t` on a database without an ASOF JOIN, as one stream of the two sides' keys and
+/// dates ordered by keys and date, a running MAX (MIN) of the right's dates each left date's match, the left side under
+/// its own alias carrying it, the join the ON as written AND the right's date equal to it. Only the shape it reads: one
+/// source a side, the keys and the dates the sides' own columns, one inequality, no other condition over both -- else
+/// none (the correlated MAX, [`as_of_emulation`]).
+fn as_of_by_window(j: &SqlSource) -> Result<Option<SqlSource>, Refusal> {
+    let SqlSource::Join {
+        left,
+        right,
+        on: Some(on),
+        ..
+    } = j
+    else {
+        return Ok(None);
+    };
+    if matches!(left.as_ref(), SqlSource::Join { .. }) || matches!(right.as_ref(), SqlSource::Join { .. }) {
+        return Ok(None);
+    }
+    let la = source_alias(left)?;
+    let ra = source_alias(right)?;
+    if la == ra {
+        return Ok(None);
+    }
+    let mut conjuncts = Vec::new();
+    flatten_and(on, &mut conjuncts);
+    let mut left_keys: Vec<&Column> = Vec::new();
+    let mut right_keys: Vec<&Column> = Vec::new();
+    let mut right_only: Vec<&SqlExpr> = Vec::new();
+    let mut inequality: Option<(&Column, &Column, SqlFn)> = None;
+    for c in conjuncts {
+        let ml = mentions_alias(c, la);
+        let mr = mentions_alias(c, ra);
+        if !ml {
+            // the right's own condition (or a constant): which right rows may match
+            right_only.push(c);
+            continue;
+        }
+        if !mr {
+            // the left's own: the ON as written tests it
+            continue;
+        }
+        let SqlExpr::Call { r#fn, args, .. } = c else {
+            return Ok(None);
+        };
+        let [SqlExpr::Column(a), SqlExpr::Column(b)] = args.as_slice() else {
+            return Ok(None);
+        };
+        let (l, r, f) = if a.table.as_deref() == Some(la) && b.table.as_deref() == Some(ra) {
+            (a, b, *r#fn)
+        } else if a.table.as_deref() == Some(ra) && b.table.as_deref() == Some(la) {
+            let flipped = match r#fn {
+                SqlFn::Greater => SqlFn::Less,
+                SqlFn::GreaterEqual => SqlFn::LessEqual,
+                SqlFn::Less => SqlFn::Greater,
+                SqlFn::LessEqual => SqlFn::GreaterEqual,
+                other => *other,
+            };
+            (b, a, flipped)
+        } else {
+            return Ok(None);
+        };
+        match f {
+            SqlFn::Equal => {
+                left_keys.push(l);
+                right_keys.push(r);
+            }
+            SqlFn::Greater | SqlFn::GreaterEqual | SqlFn::Less | SqlFn::LessEqual => {
+                if inequality.is_some() {
+                    return Ok(None);
+                }
+                inequality = Some((l, r, f));
+            }
+            _ => return Ok(None),
+        }
+    }
+    let Some((lt, rt, op)) = inequality else {
+        return Ok(None);
+    };
+    let left_outs = source_outputs(left);
+    let right_outs = source_outputs(right);
+    let mut l_outs: Vec<Option<&OutputCol>> = left_keys.iter().map(|k| slot(left_outs, &k.name)).collect();
+    l_outs.push(slot(left_outs, &lt.name));
+    let match_type = slot(right_outs, &rt.name);
+    let (Some(l_outs), Some(match_type)) = (l_outs.into_iter().collect::<Option<Vec<_>>>(), match_type) else {
+        return Ok(None);
+    };
+    if right_keys.iter().any(|k| slot(right_outs, &k.name).is_none()) {
+        return Ok(None);
+    }
+    let greatest = matches!(op, SqlFn::Greater | SqlFn::GreaterEqual);
+    let strict = matches!(op, SqlFn::Greater | SqlFn::Less);
+    // at an equal date: inclusive, the right row first (it is the match); strict, last (it is not)
+    let right_side: i64 = if strict { 1 } else { 0 };
+    let left_side = 1 - right_side;
+    let n = left_keys.len();
+    // the stream: the left's own rows, each its (keys, date), and the right's (keys, date) under its own conditions,
+    // the left's columns NULL there -- so the left is read once
+    let (Some(l_copy), Some(r_copy)) = (copy_with_alias(left, "_asl"), copy_with_alias(right, "_asr")) else {
+        return Ok(None);
+    };
+    for oc in left_outs {
+        // a NULL of the column's type in the right's branch: a scalar's or a decimal's
+        let scalar = matches!(&oc.r#type, SqlType::Scalar(s) if *s != Scalar::Json);
+        if !scalar && !matches!(oc.r#type, SqlType::Decimal { .. }) {
+            return Ok(None);
+        }
+    }
+    let mut lps = Vec::new();
+    let mut rps = Vec::new();
+    let mut stream_outs = Vec::new();
+    let mut carried_outs = Vec::new();
+    for oc in left_outs {
+        let c = build::output_col(&oc.name, oc.r#type.clone(), true);
+        carried_outs.push(c.clone());
+        lps.push(build::projection(
+            SqlExpr::Column(build::column_of(Some("_asl"), oc)),
+            Some(oc.name.clone()),
+            Some(c.clone()),
+        )?);
+        rps.push(build::projection(
+            cast(build::null_lit(), oc.r#type.clone()),
+            Some(oc.name.clone()),
+            Some(c),
+        )?);
+    }
+    for i in 0..=n {
+        let name = if i < n { format!("__k{i}") } else { "__t".to_owned() };
+        let oc = build::output_col(&name, l_outs[i].r#type.clone(), true);
+        stream_outs.push(oc.clone());
+        let lc = if i < n { left_keys[i] } else { lt };
+        let rc = if i < n { right_keys[i] } else { rt };
+        lps.push(build::projection(
+            remap_alias(&SqlExpr::Column(lc.clone()), la, "_asl")?,
+            Some(name.clone()),
+            Some(oc.clone()),
+        )?);
+        rps.push(build::projection(
+            remap_alias(&SqlExpr::Column(rc.clone()), ra, "_asr")?,
+            Some(name),
+            Some(oc),
+        )?);
+    }
+    let side_out = build::output_col("__s", SqlType::Scalar(Scalar::Bigint), false);
+    stream_outs.push(side_out.clone());
+    lps.push(build::projection(
+        int_lit(left_side),
+        Some("__s".into()),
+        Some(side_out.clone()),
+    )?);
+    rps.push(build::projection(
+        int_lit(right_side),
+        Some("__s".into()),
+        Some(side_out.clone()),
+    )?);
+    let mut right_where: Option<SqlExpr> = None;
+    for c in right_only {
+        let rc = remap_alias(c, ra, "_asr")?;
+        right_where = Some(match right_where {
+            None => rc,
+            Some(w) => call(SqlFn::And, vec![w, rc]),
+        });
+    }
+    let mut union_outs = carried_outs.clone();
+    union_outs.extend(stream_outs.iter().cloned());
+    let l_branch = build::with_projections(build::star_of(l_copy)?, lps)?;
+    let r_branch = build::with_where(build::with_projections(build::star_of(r_copy)?, rps)?, right_where)?;
+    let stream = build::subselect(
+        SqlQuery::Union(build::union(
+            vec![build::query(l_branch), build::query(r_branch)],
+            true,
+            union_outs,
+        )?),
+        "_asu",
+        None,
+    );
+    // each row's match: the running MAX (MIN) of the right's dates, the stream by keys, date, then side
+    let mut wps = Vec::new();
+    for oc in &carried_outs {
+        wps.push(build::projection(
+            SqlExpr::Column(build::column_of(Some("_asu"), oc)),
+            Some(oc.name.clone()),
+            Some(oc.clone()),
+        )?);
+    }
+    let partition: Vec<SqlExpr> = stream_outs[..n]
+        .iter()
+        .map(|oc| SqlExpr::Column(build::column_of(Some("_asu"), oc)))
+        .collect();
+    let side = SqlExpr::Column(build::column_of(Some("_asu"), &side_out));
+    let date = SqlExpr::Column(build::column_of(Some("_asu"), &stream_outs[n]));
+    let right_date = build::case(
+        vec![when(
+            call(SqlFn::Equal, vec![side.clone(), int_lit(right_side)]),
+            date.clone(),
+        )],
+        None,
+    );
+    let running = build::window_call(
+        SqlAgg::Reducer(build::reducer(
+            if greatest { AggFn::Max } else { AggFn::Min },
+            vec![right_date],
+            false,
+            Vec::new(),
+        )),
+        partition,
+        vec![
+            build::sort_key(date, greatest, None, None),
+            build::sort_key(side.clone(), true, None, None),
+        ],
+        Some(lite_sql::Frame {
+            kind: lite_sql::FrameKind::Rows,
+            from: lite_sql::Bound::UnboundedPreceding,
+            to: lite_sql::Bound::CurrentRow,
+            checked: false,
+        }),
+    );
+    let m_out = build::output_col("__m", match_type.r#type.clone(), true);
+    wps.push(build::projection(side, Some("__s".into()), Some(side_out.clone()))?);
+    wps.push(build::projection(running, Some("__m".into()), Some(m_out.clone()))?);
+    let windowed = build::with_projections(build::star_of(stream)?, wps)?;
+    let w = build::subselect(build::query(windowed), "_asw", None);
+    // the left side's rows, under its own alias, each with its match: the stream's left rows
+    let mut ops = Vec::new();
+    for oc in left_outs {
+        ops.push(build::projection(
+            SqlExpr::Column(build::column_of(Some("_asw"), oc)),
+            Some(oc.name.clone()),
+            Some(oc.clone()),
+        )?);
+    }
+    let match_out = build::output_col(AS_OF_MATCH, match_type.r#type.clone(), true);
+    ops.push(build::projection(
+        SqlExpr::Column(build::column_of(Some("_asw"), &m_out)),
+        Some(AS_OF_MATCH.into()),
+        Some(match_out.clone()),
+    )?);
+    let carried = build::with_where(
+        build::with_projections(build::star_of(w)?, ops)?,
+        Some(call(
+            SqlFn::Equal,
+            vec![
+                SqlExpr::Column(build::column_of(Some("_asw"), &side_out)),
+                int_lit(left_side),
+            ],
+        )),
+    )?;
+    let matched = build::subselect(build::query(carried), la, Some(AS_OF_MATCHED.into()));
+    let on2 = call(
+        SqlFn::And,
+        vec![
+            on.as_ref().clone(),
+            call(
+                SqlFn::Equal,
+                vec![
+                    SqlExpr::Column(rt.clone()),
+                    SqlExpr::Column(build::column_of(Some(la), &match_out)),
+                ],
+            ),
+        ],
+    );
+    Ok(Some(build::join(
+        matched,
+        right.as_ref().clone(),
+        JoinKind::Left,
+        Some(on2),
+    )?))
+}
+
+/// `s` with its stars over an as-of join's matched left side ([`as_of_by_window`]) spelled column by column without
+/// the match's column -- the answer is the join's columns, as the star over the ASOF JOIN was (Java's
+/// `spelledOverAsOf`); itself where it holds none.
+fn spelled_over_as_of(s: SqlSelect) -> Result<Rw<SqlSelect>, Refusal> {
+    let mut leaves = Vec::new();
+    as_of_leaves(&s.from, false, &mut leaves);
+    if !leaves.iter().any(|(leaf, _)| matched_as_of(leaf)) {
+        return Ok(Rw::Same(s));
+    }
+    let bare = s.projections.is_empty();
+    let star = [build::projection(build::star(None), None, None)?];
+    let projections: &[Projection] = if bare { &star } else { &s.projections };
+    let mut out = Vec::new();
+    let mut changed = false;
+    for p in projections {
+        let (table, except): (Option<&str>, &[String]) = match &p.expr {
+            SqlExpr::Star { table, .. } => (table.as_deref(), &[]),
+            SqlExpr::StarExcept { table, except, .. } => (table.as_deref(), except),
+            _ => {
+                out.push(p.clone());
+                continue;
+            }
+        };
+        let mut touches = false;
+        for (leaf, _) in &leaves {
+            touches |= matched_as_of(leaf) && (table.is_none() || table == Some(source_alias(leaf)?));
+        }
+        if !touches {
+            out.push(p.clone());
+            continue;
+        }
+        changed = true;
+        for (leaf, padded) in &leaves {
+            if let Some(t) = table
+                && t != source_alias(leaf)?
+            {
+                continue;
+            }
+            for oc in source_outputs(leaf) {
+                if (matched_as_of(leaf) && oc.name == AS_OF_MATCH) || except.contains(&oc.name) {
+                    continue;
+                }
+                let slot = if *padded && !oc.nullable {
+                    OutputCol {
+                        nullable: true,
+                        ..oc.clone()
+                    }
+                } else {
+                    oc.clone()
+                };
+                out.push(build::projection(
+                    SqlExpr::Column(build::column_of(Some(source_alias(leaf)?), oc)),
+                    Some(oc.name.clone()),
+                    Some(slot),
+                )?);
+            }
+        }
+    }
+    if !changed {
+        return Ok(Rw::Same(s));
+    }
+    if bare {
+        // a star frame's outputs are its caller's fact: each spelled column keeps its declared slot
+        if out.len() != s.outputs.len() {
+            return Err(Refusal::illegal_state(format!(
+                "a star over an as-of join spelled as {} columns, its frame declares {}",
+                out.len(),
+                s.outputs.len()
+            )));
+        }
+        let kept = out
+            .into_iter()
+            .zip(s.outputs.iter())
+            .map(|(o, slot)| build::projection(o.expr, o.alias, Some(slot.clone())))
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(Rw::New(build::with_projections(s, kept)?));
+    }
+    Ok(Rw::New(build::with_projections(s, out)?))
+}
+
+fn matched_as_of(s: &SqlSource) -> bool {
+    matches!(s, SqlSource::Subselect { frame_name: Some(f), .. } if f == AS_OF_MATCHED)
+}
+
+/// `s`'s sources in order, each with whether a join pads it (Java's `CarrierStrategies.leaves`).
+fn as_of_leaves<'a>(s: &'a SqlSource, pad: bool, into: &mut Vec<(&'a SqlSource, bool)>) {
+    if let SqlSource::Join { left, right, kind, .. } = s {
+        as_of_leaves(left, pad || crate::typing::pads_left(*kind), into);
+        as_of_leaves(right, pad || crate::typing::pads_right(*kind), into);
+        return;
+    }
+    into.push((s, pad));
+}
+
 /// `CarrierStrategies.copyWithAlias`: a fresh re-aliased copy of a simple source (a table, a CTE reference, a
 /// subselect, VALUES), or none.
 pub fn copy_with_alias(src: &SqlSource, alias: &str) -> Option<SqlSource> {
@@ -1222,6 +1601,12 @@ pub fn as_of_key(j: &SqlSource) -> Result<Option<(SqlExpr, bool)>, Refusal> {
 }
 
 fn flatten_and<'a>(e: &'a SqlExpr, out: &mut Vec<&'a SqlExpr>) {
+    // a parenthesized conjunction is one (the library's as-of match, `(bd IS NOT NULL AND at >= bd)`: main's third
+    // review, the Postgres lane, 2026-11-07)
+    if let SqlExpr::Group { inner, .. } = e {
+        flatten_and(inner, out);
+        return;
+    }
     if let SqlExpr::Call {
         r#fn: SqlFn::And, args, ..
     } = e

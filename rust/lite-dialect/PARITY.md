@@ -1903,3 +1903,8 @@ The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
   `SqlExpr.raisesNothing`); MongoDB's `SharedRelationsInPlace` (with `AliasPrefix`), which the seam's
   `sharedRelationsInPlace` also answers for the database judge's side (`RustDialects.sharedRelationsInPlace`,
   `BodyDriver.planValue`). Their Java is deleted.
+- **The carriers** (main's CarrierStrategies, docs/TS_SCALE_2026_11_07.md F2): an as-of join on a database without one
+  as one window pass (`as_of_by_window`: the left side, frame `asOfMatched`, carrying each row's match `__asof_m`, the
+  running MAX or MIN of the right's dates over one stream of both sides) where its shape reads so, else the correlated
+  MAX; a star over the matched side spelled without the match (`spelled_over_as_of`); a parenthesized conjunction
+  flattened.
