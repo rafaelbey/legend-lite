@@ -17,6 +17,14 @@ same two guards. The table above is kept as [`rust/BASELINE-cf73e6ef7.tsv`](../.
 measurements of phases 0 to 2 below and in PHASE1.md and PHASE2.md were made against it. PHASE2.md §4 has the move
 ("Browser modules re-frozen, baseline moved").
 
+**The baseline moved with stage A (2026-11-24).** Once `main` was merged at `4dfbb5b76` (PHASE3_SHIM_DESIGN.md §10,
+ruling 46, stage A), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on pristine
+`main` at `4dfbb5b76` (macOS arm64): **598 test targets, 594 passed, 4 skipped** (`//tools/guards:classpath_test` and
+`:markdown_inputs_test`, and main's new `//core:ts_documents_clickhouse_test` and `:ts_replay_clickhouse_test`, each
+incompatible with the platform). The table of `c4a39e06d` is kept as
+[`rust/BASELINE-c4a39e06d.tsv`](../../rust/BASELINE-c4a39e06d.tsv). PHASE3.md has the stage ("the merge of main at
+4dfbb5b76").
+
 ## 2. The JVM's answers, frozen
 
 The answers that were build outputs are committed under [`rust/oracles/jvm/`](../../rust/oracles/jvm), each with its
