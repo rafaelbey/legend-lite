@@ -1,0 +1,11 @@
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A, the owner's ruling 46; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10),
+# THE NORMALIZER ORACLE'S RE-FREEZE, ATTRIBUTED (2026-11-23). Every ask of answers.tsv that moved, by the commit of main
+# that moved it -- MEASURED: NormalizerAnswers at the merged head (24685004e; core's normalizer and the tiers below it
+# as the merge 703432751 left them, main's) on one jar snapshot, two runs byte-identical on answers.tsv and its .tags
+# (B with --texts) and their 2026-11-05 questions' and cases' lines byte-identical to the A2 lower-tier replay's run at
+# f77087f58, compared with the frozen file ask by ask; then each moved ask's new form (run B's) with main's change
+# undone, re-hashed (port-scratch/mergeA/helpers/refreeze1/tools/attr.py, the A2 replay's): the smallest set of undos
+# that gives the frozen hash names the cause. Every moved ask is attributed. Columns: item, commit, oracle file, keys,
+# what moved, how measured, examples (sha dialect: old -> new).
+a connection names its row-mapping post-processors (PR #81; main's rowMappers)	5e25dba58	normalizer/answers.tsv.zst	11,778 of 74,364 asks over 4,067 texts, 0 unattributed: the model oracle's rowMappers asks exactly (its 11,722 and the 56 that S146 moves too there; a normalized model spells no S146 id, so S146's 111 move nothing here)	every connection of the NormalizedModel carries its rowMappers component, ,"rowMappers":[...] in its JSON (strict and tolerant forms alike)	NormalizerAnswers A and B against the frozen file; the new form with the component removed hashes to the frozen hash	000b91b9ea305567d9c436e2b2f4ec3b4353bc1af1faaf77cf5519e568787f72 LEGEND_ENGINE: 131a89ec9915b86a58d837a994e177234e047c62745dc080f41addb8a00e5d34 -> 60d370e2ccfefc0ed023b90ee78c689f1b0601310fc26274512d68a22225d80b
+the re-freeze	-	normalizer/answers.tsv.zst	11,778 of 74,364 asks moved (none of the 72 case asks); none added, none gone	the row above, nothing else	-	-

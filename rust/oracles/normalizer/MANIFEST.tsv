@@ -60,7 +60,7 @@ attribution-2026-11-15-normalizer-batch.tsv	the batch's re-freezes' attribution:
 #   4e: 42 asks over 14 texts -- item 4 (e) (ruling 34, ruling 29's second policy), superseding 47d13b73f (d) where legend-engine refuses at compile: a ModelJoin's parameter pairing (types 9 / 3, self-association names 9 / 3, cannot pair 9 / 3), a shared parameter name's body property 6 / 2, an XStore line's property 9 / 3 -- each in the engine's words (42 / 14, ENGINE-SOURCED, read and run)
 # RE-FROZEN BY THE NORMALIZER'S SECOND BATCH (end)
 attribution-2026-11-15-normalizer-batch2.tsv	the second batch's re-freezes' attribution: item, text sha, dialect, hash before, hash after (plain text: its own SHA-256)	f9f9314582a1384ab4d25aef294e62b3ceda0633c8502e89f136e90c06418313
-answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,364 lines; re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below)	6f6f11455add7e0fdf2a62565ad222331baf78ab090b49c6fd3161755e7cf5ae
+answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,364 lines; re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	06f7ba69d67828060707ba1b81225f0fab4a91a695ed345a957b65a1fe29fdaf
 # CASES: the slice's targeted model texts for the oracle-blind sites (EF_CENSUS.md §10 item 3, E's), in the front
 # oracle's question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every
 # dialect), written by port-scratch/normalizer/tools/make_cases.py: ten cases -- a view-on-view cycle mapped and alone,
@@ -82,3 +82,25 @@ cases.jsonl	the slice's 24 case texts (questions' form), read by NormalizerAnswe
 # answers.tsv: 95b796d7e839bac3bf75f38a9615c26580b1b5a58577a162ae7a332fd62f99b7.
 # RE-FROZEN BY THE TYPER SLICE'S STAGE 1C (end)
 attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1's re-freeze's attribution: item, text sha, dialect, hash before, hash after (plain text: its own SHA-256)	c7a7381554462da6a67a59b3e4ae163262a943dd12b43e86ffcfcd1df1f9ec15
+# RE-FROZEN BY THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (begin)
+# Re-frozen 2026-11-23 by the owner's ruling 46, stage A, part A3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10):
+# NormalizerAnswers re-run at the merged head, worktree-rust-port-phase0's 24685004e (core's normalizer and the tiers
+# below it as the merge of main at 4dfbb5b76, 703432751, left them: main's, ruling 14), on one jar snapshot of
+# //core:planner's closure, the build's JDK, the Rust parser from //rust/lite-ffi at the same commit: two runs (A; B
+# with --texts) byte-identical on answers.tsv and answers.tsv.tags (774 s and 782 s), and byte-identical to the A2
+# lower-tier replay's run at f77087f58. The asks and texts are unchanged (74,364 over 26,348). Moved: 11,778 asks over
+# 4,067 texts, every one main's 5e25dba58 (PR #81: a connection names its row-mapping post-processors, so every
+# connection of the NormalizedModel carries its rowMappers) -- the model oracle's rowMappers asks exactly; S146's ids
+# reach no normalized form; none of the 72 case asks moved. Each moved form with the component removed hashes to its
+# frozen hash, none unattributed (attribution-2026-11-23-stageA-normalizer.tsv). lite-normalizer answers all 74,364
+# and the 72 case asks as the new freeze (//rust/lite-normalizer:normalizer_differential_test). Run B's forms and the
+# tags archived beside the earlier freezes':
+# /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-forms-java-2026-11-23-stageA.jsonl.zst (36,673,412
+# bytes; df38ca5f02f1898b8816c6efe58f9f94b9846dbd8ca8b31d869efa930102e492) and
+# normalizer-tags-java-2026-11-23-stageA.tsv.zst (1,237,124 bytes;
+# dd8673fb8ea09b78dd960e976c652aa11ad718e2eb2f8102ce0c806dec674311), `zstd -d --long=27`, the SHA-256s of their
+# uncompressed texts in normalizer-texts-java-2026-11-23-stageA.sha256 beside them (checked by decompressing them; the
+# forms cover every model ask of the question set). Previous SHA-256 of answers.tsv:
+# 6f6f11455add7e0fdf2a62565ad222331baf78ab090b49c6fd3161755e7cf5ae.
+# RE-FROZEN BY THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
+attribution-2026-11-23-stageA-normalizer.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	8bd9373ad41638ea5be910045b594c27a9876c61d3a4ab65c58afbfab6644365
