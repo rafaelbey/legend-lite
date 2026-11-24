@@ -131,14 +131,14 @@
 # text), each attributed (identity/attribution-2026-11-15-normalizer-batch2-refreeze.tsv). No MirJson, execution plan or test plan id moved.
 # Previous SHA-256: hits.tsv 034721145be8273cb846d64085ec8fa44d56f5b75b9722558a4286815664e613.
 # THE NORMALIZER'S SECOND BATCH, ITEM 6 (end)
-hits.tsv.zst	kind, model, query, doors, use, counts: 73,648 rows (B 1, L 24, M 2,929, Q 70,694), 2,940 models, 67 tables; re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15 (below), 3 rows re-frozen and 3 dropped 2026-11-15 (item 6, below), 172 keys added 2026-11-16 (the typer slice's stage 1b; below); counts re-frozen 2026-11-17 (the typer slice's stage 1c, once); counts re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); counts re-frozen 2026-11-17 (the typer slice's stage 1c, 15g)	1aaa4bc83c289cc8e8912944012d96afb6ecd5cbeb22ffa1fa72884d7a91c2c2
+hits.tsv.zst	kind, model, query, doors, use, counts: 86,555 rows (B 1, L 114, M 4,374, Q 82,066), 4,391 models, 68 tables; re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15, 3 rows re-frozen and 3 dropped 2026-11-15 (item 6), 172 keys added 2026-11-16 (the typer slice's stage 1b), counts re-frozen 2026-11-17 (the typer slice's stage 1c: once, ask8b, 15g); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (73,567 keys kept, 81 dropped, 12,988 added; below)	a8751381b163e80ac58e913a4adb74493fdc14ecb9a636c20d4a742a6a45530b
 # Each lowering the question made (Lowerer.lower and lowerStoreWrite, in order): the SHA-256 of its MirJson text's UTF-16
 # units. !IllegalStateException:... is MirJson's refusal by design (a tagged value or list, resolved at its query's root;
 # 2,546 lowerings: 2,538 lists, 8 values). No id moved between the two runs (the first freeze's 72 ~moved, a VALUES row holding the host's
 # executionTraceID, are gone with the body driver: a test body is planned before it runs).
-mir-ids.tsv.zst	model, query, doors, use, ids: 51,626 rows, 167,882 lowerings, 40,632 distinct; re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7; below), 20 rows added 2026-11-16 (the typer slice's stage 1b; below)	ca5b5bd5a906805733b392db0c01e608f12ddab6693e50363c12d196f24b08ce
+mir-ids.tsv.zst	model, query, doors, use, ids: 62,042 rows, 190,898 lowerings (3,130 of them MirJson's refusal), 43,894 distinct; re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7), 20 rows added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	356edc818ad5540256f9ab45975c52dfcb471fd78872b43ee6d1cbdd723a6c2d
 # Every MirJson the ids name, once: Java's answer for "the corpora through a Rust CLI". 876,234,819 characters.
-mir-store.tsv.zst	id TAB MirJson, sorted by id: 40,632 lines; re-frozen 2026-11-16 (two texts replaced; below), 19 texts added 2026-11-16 (the typer slice's stage 1b; below)	f1f86f92c2308005cadf57067861b5456bbd38ba2289325c5964f4f6d0e1a012
+mir-store.tsv.zst	id TAB MirJson, sorted by id: 43,894 lines, 988,799,486 characters; re-frozen 2026-11-16 (two texts replaced), 19 texts added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (38,730 texts kept, 5,164 new, 1,902 named no more; below)	6b1154be5da8e132386361b19ba6c69eb043ed2a216e5e4cd4e5a751da93c9ac
 # THE NAMES FOLLOW-UPS' RE-FREEZE (2026-11-14, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 34; the plan
 # oracle's MANIFEST and rust/oracles/plan/attribution-2026-11-14.tsv): two complete probe v2 runs at c59296c31 (NZ1 and
 # NZ2, every lane, 143 of 145 targets passing each, the two probe-caused failures) agree on every key and answer all
@@ -205,3 +205,56 @@ attribution-2026-11-17-typer-stage1c-ask8b.tsv	the typer slice's stage 1c (ask8b
 attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): every re-frozen count -- key, table, frozen hits/misses, re-frozen (plain text: its own SHA-256)	38ba3d06c52c03cc1a3a8066b0647091837c046047d2be7555ef896d671cf28e
 # 2026-11-23 (the owner's ruling 46, stage A's renumbering): the register's port rows S300-S399 are S1300-S1399, so the
 # attribution text citing them reads S1395; attribution-2026-11-15-normalizer-batch2-refreeze.tsv's SHA-256 line above is recomputed. No frozen file moved.
+# THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (2026-11-23; begin)
+# RE-FROZEN, ATTRIBUTED (the owner's ruling 46, stage A, part A3, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; run
+# 2026-11-24). THE PROBE: rust/tools/identity-hits-probe-v2.patch's latest copy (the typer slice's stage 1c's, rebased
+# onto the S1026 fix forward) applied with `git apply --3way` at the head, e6b886079 (the merge, 703432751, and every
+# A2 replay), its nine conflicted files resolved by hand where main moved the code under a door (port-scratch/mergeA/
+# helpers/probe/probe/probe-v2-stageA-base.patch, each choice in that helper's RESUME.md): Compiler.programFacts went
+# with main's e31b8a2bb, so its door "programFacts" is kept, by the same name, on the public doors its frozen rows were
+# asked through -- Compiler.hasStatementEffects and TestPlanner.facts (8135f28e0: the runner reads a body's facts
+# there; inside TestPlanner.plan it nests and records nothing); TypedQuery.plan(runtime) keeps its door plan@<runtime>
+# (it plans the execution plan now, 169fedc97), TypedQuery.lower and planStreaming and the on-demand fixtures went with
+# main (795a7b8af, 961bf5352) and their doors and labels with them; a package's setup keeps its fixture: label around
+# runSetup; the JDBC seam's tap moved to main's one send. A door's name holds a runtime's name as given: main's new
+# InjectionFuzzTest and UpstreamProtocolFieldsTest name one "a<line break>ZQXMARK", which splits the probe's row, so
+# the reader joins such a row and this file writes the line break in a doors column as \n (a backslash as \\).
+# THE RUNS: two complete probe v2 runs at e6b886079, SA1 and SA2 (each its own tagged copy, every hunk checked to apply
+# first; 155 targets, 153 executed, 148 passing each: //core:census and //core:guardrails probe-caused, and the three
+# core_tests_server lanes' ModelTextInjectionFuzzTest, red at the head without the probe -- the port's lexer, the
+# front2 helper's), agreeing on every frozen key they answer and on every key both answer; a third, counter variant
+# F (SAF: the same probe with TestPlanner.plan's facts pass uncounted), equal to SA1 on every MirJson, execution plan
+# and test plan id, measures the counts the facts pass moves. THE RULE (refreeze2.py's, port-scratch/mergeA/helpers/
+# probe/tools/freeze_stageA.py): a frozen key both runs answer is re-frozen with their answer; one neither answers is
+# dropped where its cause is named (81: 31 renamed doors, 12 renamed models, 12 setups' facts no longer asked ahead
+# with the on-demand fixtures gone (961bf5352), 9 storeless test bodies, 4 shared contexts' query sets, 3 of the deleted
+# RowLoadDuckDbTest (20cd0a197), 2 of a Cypher island's spec (e3aaf7f4b), 1 PostgresDialectTest's query, 1 compiler
+# facts question, 1 asked twice in one lane two ways (below), and 5 PCT channel A expressions the head no longer
+# executes -- main at 4dfbb5b76 and the frozen run do: the lead's question); a key both runs answer alike that no
+# frozen key was is added (12,988: the questions of main's new and changed tests -- core_tests_sql 5,153 (main's
+# InjectionFuzzTest, UpstreamProtocolFieldsTest), ts_gsquant_parity 2,747, core_tests_root 1,632, core_tests_testdatagen
+# 696, ts_island 585, core_tests_server 581, the integration lanes, the planner's, timeseries_library_test 191, and the
+# rest -- and the renamed keys); left out: a key a run answers two ways (24: 20 the server's test-data routes', which
+# plan every statement over the placeholder query "|''" by TypedQuery.withBody, main's TestDataRoutes; 2 a load's file
+# rewritten between two plans of one test; 2 solo questions whose model-tier counts hold the process's once-made
+# platform catalog), a key only Postgres lanes answer (57), and each run's keys of its own (the Postgres lanes' and the
+# temporary-path models', 17,680 each). MOVED, of the 73,567 kept keys: counts 27,752, MirJson ids 3,984 (and the
+# plan oracle's execution plan ids 26,196, test plan ids 25,732), every one attributed by theme and main's commits:
+# attribution-2026-11-23-stageA.tsv (the themes) and attribution-2026-11-23-stageA-keys.tsv.zst (every moved, dropped
+# and added key, its causes) beside this file. Counts: the test planner's facts pass (8135f28e0, 7b920b86f; measured by
+# run F), a program planned twice (2169ba2b9, 560e99aea), the system catalog (a58c212b0, 700a558e8: ORDER-DEPENDENT, the
+# first solo question of a process pays the platform's rows -- the lead's question), the test door's steps, generated
+# test data planned whole (83c5c1bc9); MirJson: the codec (main's MirJson; mir/MirRewrite.java reads and writes every
+# frozen text with it first), a literal divisor's guard (b7ac79962), unread computed columns and a select merged into
+# its subselect (5b7803675), DECIMAL_TO_TEXT (a58084cd9), sourceUrl's RECORDS (862a4d02d), deterministic as-of
+# (a9a0ed2d4), WITH (4c3a2cfbe, 16eb248ef), the execution id's stamp (d9451a8a6), a parameter's declared kind
+# (4793298ba), function ids (7fd31cf14), S128's fold (3cfd5a4d8). NOT MAPPED to one commit, the report's stop list:
+# 126 keys' MirJson and 58 keys' counts. mir-store.tsv holds every id mir-ids.tsv names, once: 38,730 texts kept, 5,164
+# taken from SA1's identity-mir files (each hashed to its id; none holds a local path). The names oracle's query pairs
+# (its MANIFEST: the (t: query, t: model) pairs of this file that are front oracle texts): see the plan oracle's block.
+# Previous SHA-256s: hits.tsv 1aaa4bc83c289cc8e8912944012d96afb6ecd5cbeb22ffa1fa72884d7a91c2c2, mir-ids.tsv
+# ca5b5bd5a906805733b392db0c01e608f12ddab6693e50363c12d196f24b08ce, mir-store.tsv
+# f1f86f92c2308005cadf57067861b5456bbd38ba2289325c5964f4f6d0e1a012.
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	3a279e3dfcc478203934657718f27a464cbc8d04c4067eff6a49ce16594bcf8e
+attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes: 65,930 lines	bea3272c75eec3b89ea7fae444b08df9855d2da8e9ac325dbab19e40ffd736af
+# THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
