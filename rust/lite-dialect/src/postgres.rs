@@ -612,10 +612,7 @@ fn bare(name: &str) -> bool {
 
 /// A quote-bearing name that is already its own spelling: `"..."`, its interior a valid quoted body.
 fn pre_quoted(name: &str) -> bool {
-    name.len() > 1
-        && name.starts_with('"')
-        && name.ends_with('"')
-        && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
+    ansi::quoted_identifier(name, '"')
 }
 
 /// RE2's inline flags at the front of a pattern (Java's `RE2_FLAGS`, `\(\?([ims]+)\)`): the flags and the index after
@@ -3442,7 +3439,23 @@ impl AnsiSqlRenderer for Postgres {
         Ok(())
     }
 
-    /// The base CASE, with a branch that IS error() raised in the CASE's own type.
+    /// A condition, or an operand of AND or OR, that IS error() (a filter of fail(...): the timeseries library's
+    /// refusals) raised as a boolean, as a CASE's raising branch takes its CASE's type: the raise is text here, and
+    /// Postgres refuses a condition of text (Java's `booleanOperand`, main's B1, measured on 16).
+    fn boolean_operand(&self, w: &mut SqlWriter, e: &SqlExpr, prec: i32) -> Result<(), Refusal> {
+        if let SqlExpr::Call {
+            r#fn: SqlFn::Error,
+            args,
+            ..
+        } = e
+        {
+            return self.raise_in(args, Some(&SqlType::Scalar(Scalar::Boolean)))(w);
+        }
+        ansi::boolean_operand(self, w, e, prec)
+    }
+
+    /// The base CASE (its conditions as `condition` writes them), with a branch that IS error() raised in the CASE's
+    /// own type.
     fn case_expr(
         &self,
         w: &mut SqlWriter,
@@ -3453,7 +3466,9 @@ impl AnsiSqlRenderer for Postgres {
         let slot = fact_type(r#type);
         w.append("CASE");
         for wh in whens {
-            w.append(" WHEN ").expr(self, &wh.condition, 0)?.append(" THEN ");
+            w.append(" WHEN ");
+            self.condition(w, &wh.condition)?;
+            w.append(" THEN ");
             self.branch(&wh.then, slot)(w)?;
         }
         if let Some(o) = otherwise {

@@ -1961,5 +1961,8 @@ spellings):
   a parenthesized conjunction split; the identifier's one pre-quoted check (`ansi::quoted_identifier`).
 - **MongoDB's insert of a parameter**: refused by its own name (a parameter is a pipeline variable, which only an
   aggregate command's `let` binds), ahead of any other expression's refusal.
+- **Postgres's raise where a boolean is required** (main's B1): a condition, or an operand of AND, OR or NOT, that IS
+  error() raised as a BOOLEAN (`boolean_operand`), its CASE's WHEN written as a condition; Postgres's, MariaDB's and
+  BigQuery's pre-quoted names through the one check (`ansi::quoted_identifier`).
 - An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
   (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).

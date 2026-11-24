@@ -1620,11 +1620,7 @@ impl AnsiSqlRenderer for MariaDb {
 
     /// Every identifier quoted (ANSI_QUOTES): a double-quoted declaration is its own spelling.
     fn ident(&self, name: &str) -> String {
-        if name.len() > 1
-            && name.starts_with('"')
-            && name.ends_with('"')
-            && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
-        {
+        if ansi::quoted_identifier(name, '"') {
             return name.to_owned();
         }
         self.delimited(name)
