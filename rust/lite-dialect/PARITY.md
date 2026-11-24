@@ -1950,5 +1950,7 @@ spellings):
   the sub-day differences and fixed time buckets by an exact BIGINT floor division (`floor_div`), `strftime`'s six or
   nine digits read from the text; a nanosecond epoch refused in main's words.
 - **Databricks' exact floor division** (S13): the sub-day differences and fixed time buckets by `pmod` and `div`.
+- **SQLite's sample statistics** (main's W10): `stdev` and `variance` (the driver's extension, 0 over one value) none
+  where fewer than two values are read, `(CASE WHEN count(x) > 1 THEN stdev(x) END)`.
 - An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
   (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).

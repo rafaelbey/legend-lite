@@ -209,9 +209,11 @@ impl Sqlite {
             AggFn::Max => ansi::aggregate(self, w, "MAX", r),
             // any non-NULL value: the least (SQLite has no any_value)
             AggFn::AnyValue => self.wrapped(w, "min(", r),
-            // the driver's statistics extension: stdev and variance are the sample ones
-            AggFn::StddevSamp | AggFn::Stddev => self.wrapped(w, "stdev(", r),
-            AggFn::VarSamp | AggFn::Variance => self.wrapped(w, "variance(", r),
+            // the driver's statistics extension: stdev and variance are the sample ones -- each of one value 0 there,
+            // where the sample statistic of one value is none, so none where fewer than two values are read (main's
+            // W10, 2026-11-06)
+            AggFn::StddevSamp | AggFn::Stddev => self.sampled(w, "stdev(", r),
+            AggFn::VarSamp | AggFn::Variance => self.sampled(w, "variance(", r),
             AggFn::VarPop => self.population_variance(r)?(w),
             AggFn::StddevPop => {
                 w.append("sqrt(");
@@ -287,6 +289,17 @@ impl Sqlite {
     }
 
     /// `name([DISTINCT ]args)`.
+    /// `(CASE WHEN count(<args>) > 1 THEN <head><args>) END)`: a sample statistic of none where fewer than two values
+    /// are read.
+    fn sampled(&self, w: &mut SqlWriter, head: &str, r: &Reducer) -> Result<(), Refusal> {
+        w.append("(CASE WHEN count(");
+        self.aggregate_args(r)(w)?;
+        w.append(") > 1 THEN ");
+        self.wrapped(w, head, r)?;
+        w.append(" END)");
+        Ok(())
+    }
+
     fn wrapped(&self, w: &mut SqlWriter, head: &str, r: &Reducer) -> Result<(), Refusal> {
         w.append(head);
         self.aggregate_args(r)(w)?;
