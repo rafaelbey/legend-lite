@@ -259,6 +259,19 @@ impl Snowflake {
                 r.r#fn
             )));
         }
+        // its level must be a constant (main's 2026-11-07, measured): a continuous one of any other level is the group's
+        // values sorted and interpolated, as a window's is
+        if !number_literal(&r.args[1]) {
+            if r.r#fn != AggFn::QuantileCont {
+                return Err(Refusal::capability(format!(
+                    "{} of a level that is no literal reached Snowflake (its PERCENTILE_DISC takes a constant)",
+                    r.r#fn
+                )));
+            }
+            let p = self.window_quantile(r, None)?;
+            w.piece(&*p)?;
+            return Ok(());
+        }
         let desc = r.order_by.first().is_some_and(|k| !k.ascending);
         w.append(name)
             .append("(")
@@ -473,9 +486,12 @@ impl Snowflake {
             )));
         }
         if r.r#fn == AggFn::QuantileCont {
-            let p = self.window_quantile(r, win)?;
+            let p = self.window_quantile(r, Some(win))?;
             w.piece(&*p)?;
             return Ok(());
+        }
+        if matches!(r.r#fn, AggFn::Corr | AggFn::CovarSamp | AggFn::CovarPop) && ordered {
+            return self.pair_moments(w, r, win);
         }
         if string_or_list && ordered {
             if !r.order_by.is_empty() && r.order_by.as_slice() != win.order_by {
@@ -533,9 +549,112 @@ impl Snowflake {
         self.over(w, win)
     }
 
-    /// A continuous quantile over a window's partition, as DuckDB and the engine interpolate it (Java's
-    /// `windowQuantile`): the values and q bound once, in a one-element TRANSFORM.
-    fn window_quantile<'a>(&'a self, r: &'a Reducer, win: &Window<'a>) -> Result<P<'a>, Refusal> {
+    /// CORR, COVAR_SAMP and COVAR_POP over an ordered window, written from its frame's sums (Java's `pairMoments`, main's
+    /// TS decisions item 10): Snowflake takes them over a whole partition alone, and SUM and COUNT over every frame;
+    /// over the pairs both of whose values are present, `n` of them, `Σa`, `Σb`, `Σab` (and `Σa²`, `Σb²` for CORR). As
+    /// DuckDB: NULL over no pair, COVAR_SAMP NULL below two, CORR NULL where a side's values are all one.
+    fn pair_moments(&self, w: &mut SqlWriter, r: &Reducer, win: &Window<'_>) -> Result<(), Refusal> {
+        if r.args.len() != 2 || r.distinct || !r.order_by.is_empty() {
+            return Err(Refusal::capability(format!(
+                "{} of this shape reached Snowflake",
+                r.r#fn
+            )));
+        }
+        let d = self.double_args(r);
+        let (a, b) = (&d.args[0], &d.args[1]);
+        // each side present where the other is: a pair's values, or none
+        let pa: P<'_> = pc(move |w| {
+            w.append("CASE WHEN (")
+                .expr(self, b, 0)?
+                .append(") IS NULL THEN NULL ELSE (")
+                .expr(self, a, 0)?
+                .append(") END");
+            Ok(())
+        });
+        let pb: P<'_> = pc(move |w| {
+            w.append("CASE WHEN (")
+                .expr(self, a, 0)?
+                .append(") IS NULL THEN NULL ELSE (")
+                .expr(self, b, 0)?
+                .append(") END");
+            Ok(())
+        });
+        fn sum_over<'x>(d: &'x Snowflake, x: P<'x>, win: &'x Window<'_>) -> P<'x> {
+            pc(move |w| {
+                w.append("SUM(").piece(&*x)?.append(")");
+                d.over(w, win)
+            })
+        }
+        fn times<'x>(x: P<'x>, y: P<'x>) -> P<'x> {
+            pc(move |w| {
+                w.append("(").piece(&*x)?.append(") * (").piece(&*y)?.append(")");
+                Ok(())
+            })
+        }
+        let sum = |x| sum_over(self, x, win);
+        let pa2 = pa.clone();
+        let n: P<'_> = pc(move |w| {
+            w.append("COUNT(").piece(&*pa2)?.append(")");
+            self.over(w, win)
+        });
+        let sa = sum(pa.clone());
+        let sb = sum(pb.clone());
+        let sab = sum(times(pa.clone(), pb.clone()));
+        if r.r#fn == AggFn::Corr {
+            let saa = sum(times(pa.clone(), pa.clone()));
+            let sbb = sum(times(pb.clone(), pb.clone()));
+            // (n Σab - Σa Σb) / sqrt((n Σa² - (Σa)²) (n Σb² - (Σb)²)); a spread rounded below zero is none
+            w.append("(CASE WHEN ")
+                .piece(&*n)?
+                .append(" = 0 THEN NULL ELSE (")
+                .piece(&*n)?;
+            w.append(" * ")
+                .piece(&*sab)?
+                .append(" - ")
+                .piece(&*sa)?
+                .append(" * ")
+                .piece(&*sb)?;
+            w.append(") / NULLIF(SQRT(GREATEST(")
+                .piece(&*n)?
+                .append(" * ")
+                .piece(&*saa)?;
+            w.append(" - ")
+                .piece(&*sa)?
+                .append(" * ")
+                .piece(&*sa)?
+                .append(", 0) * GREATEST(");
+            w.piece(&*n)?
+                .append(" * ")
+                .piece(&*sbb)?
+                .append(" - ")
+                .piece(&*sb)?
+                .append(" * ")
+                .piece(&*sb)?;
+            w.append(", 0)), 0) END)");
+            return Ok(());
+        }
+        // Σab - Σa Σb / n, over n - 1 (sample) or n (population)
+        let sample = r.r#fn == AggFn::CovarSamp;
+        w.append("(CASE WHEN ")
+            .piece(&*n)?
+            .append(if sample { " < 2" } else { " = 0" })
+            .append(" THEN NULL ELSE (");
+        w.piece(&*sab)?
+            .append(" - ")
+            .piece(&*sa)?
+            .append(" * ")
+            .piece(&*sb)?
+            .append(" / ")
+            .piece(&*n)?;
+        w.append(") / ").append(if sample { "(" } else { "" }).piece(&*n)?;
+        w.append(if sample { " - 1)" } else { "" }).append(" END)");
+        Ok(())
+    }
+
+    /// A continuous quantile over a window's partition (or, with no window, over a group: an aggregate whose level is
+    /// no literal, `percentile`), as DuckDB and the engine interpolate it (Java's `windowQuantile`): the values and q
+    /// bound once, in a one-element TRANSFORM.
+    fn window_quantile<'a>(&'a self, r: &'a Reducer, win: Option<&Window<'a>>) -> Result<P<'a>, Refusal> {
         if r.args.len() != 2 || r.distinct || r.order_by.len() > 1 {
             return Err(Refusal::capability(format!(
                 "{} of this shape reached Snowflake",
@@ -549,11 +668,13 @@ impl Snowflake {
         let rn = format!("(CAST({n} - 1 AS DOUBLE) * CAST(GET({o}, 'q') AS DOUBLE))");
         let lo = format!("CAST(GET({sorted}, CAST(FLOOR({rn}) AS INTEGER)) AS DOUBLE)");
         let hi = format!("CAST(GET({sorted}, CAST(CEIL({rn}) AS INTEGER)) AS DOUBLE)");
-        let win = win.clone();
+        let win = win.cloned();
         Ok(pc(move |w| {
             w.append("CAST(GET(TRANSFORM(ARRAY_CONSTRUCT(OBJECT_CONSTRUCT_KEEP_NULL('s', ARRAY_SORT(ARRAY_COMPACT(");
             w.append("ARRAY_AGG(").expr(self, &r.args[0], 0)?.append(")");
-            self.over(w, &win)?;
+            if let Some(win) = &win {
+                self.over(w, win)?;
+            }
             w.append(&format!("), {}), 'q', CAST(", if ascending { "TRUE" } else { "FALSE" }));
             w.expr(self, &r.args[1], 0)?;
             w.append(&format!(
@@ -600,4 +721,20 @@ impl Snowflake {
         w.append(")");
         Ok(())
     }
+}
+
+/// Whether `e` is a number's literal, under casts and parentheses (Java's `numberLiteral`).
+fn number_literal(e: &SqlExpr) -> bool {
+    let mut x = e;
+    loop {
+        match x {
+            SqlExpr::Cast { value, .. } => x = value,
+            SqlExpr::Group { inner, .. } => x = inner,
+            _ => break,
+        }
+    }
+    matches!(
+        x,
+        SqlExpr::IntLit { .. } | SqlExpr::FloatLit { .. } | SqlExpr::DecimalLit { .. }
+    )
 }

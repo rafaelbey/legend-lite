@@ -1952,5 +1952,12 @@ spellings):
 - **Databricks' exact floor division** (S13): the sub-day differences and fixed time buckets by `pmod` and `div`.
 - **SQLite's sample statistics** (main's W10): `stdev` and `variance` (the driver's extension, 0 over one value) none
   where fewer than two values are read, `(CASE WHEN count(x) > 1 THEN stdev(x) END)`.
+- **Snowflake** (main's TS decisions item 10): CORR, COVAR_SAMP and COVAR_POP over an ordered window written from
+  their frame's sums (`pair_moments`: COUNT and SUM of the pairs both of whose values are present, NULL over no pair,
+  COVAR_SAMP NULL below two, CORR NULL where a side's values are all one); a group's continuous quantile of a level that
+  is no number's literal (under casts and parentheses) the group's values sorted and interpolated as a window's
+  (`window_quantile` with no window), a discrete one refused by name; an as-of join's conditions that read the right
+  side only a filter of the right side, written as its subselect, before the join, its ON refused unless equalities,
+  a parenthesized conjunction split; the identifier's one pre-quoted check (`ansi::quoted_identifier`).
 - An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
   (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).

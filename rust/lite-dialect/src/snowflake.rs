@@ -977,7 +977,9 @@ fn conjuncts<'a>(e: Option<&'a SqlExpr>, into: &mut Vec<&'a SqlExpr>) {
     if matches!(e, SqlExpr::BoolLit { value: true, .. }) {
         return;
     }
-    if let SqlExpr::Call {
+    if let SqlExpr::Group { inner, .. } = e {
+        conjuncts(Some(inner), into);
+    } else if let SqlExpr::Call {
         r#fn: SqlFn::And, args, ..
     } = e
     {
@@ -986,6 +988,26 @@ fn conjuncts<'a>(e: Option<&'a SqlExpr>, into: &mut Vec<&'a SqlExpr>) {
         }
     } else {
         into.push(e);
+    }
+}
+
+/// Whether `e` reads columns, every one of them `alias`'s (Java's `readsOnly`).
+fn reads_only(e: &SqlExpr, alias: &str) -> bool {
+    let mut read: Vec<String> = Vec::new();
+    tables_read(e, &mut read);
+    read.len() == 1 && read[0] == alias
+}
+
+/// The tables `e`'s columns name, each once (Java's `tablesRead`, a `LinkedHashSet`).
+fn tables_read(e: &SqlExpr, out: &mut Vec<String>) {
+    if let SqlExpr::Column(c) = e
+        && let Some(t) = &c.table
+        && !out.contains(t)
+    {
+        out.push(t.clone());
+    }
+    for child in typing::children(e) {
+        tables_read(&child, out);
     }
 }
 
@@ -1312,22 +1334,46 @@ impl AnsiSqlRenderer for Snowflake {
                 return Ok(());
             }
             // DuckDB's ASOF LEFT JOIN ... ON eq AND t >= u: the one inequality is the MATCH_CONDITION, the
-            // equalities ON
+            // equalities ON (an unmatched left row is kept, as DuckDB's). Snowflake's ON takes equalities alone, so a
+            // condition that reads the right side only filters the right side before the join (main's TS decisions
+            // item 10): a right row it rejects matches no left row either way
             if *kind == JoinKind::AsofLeft {
                 let mut all = Vec::new();
                 conjuncts(on.as_deref(), &mut all);
-                let matched: Vec<&SqlExpr> = all.iter().copied().filter(|e| inequality(e)).collect();
-                let rest: Vec<&SqlExpr> = all.iter().copied().filter(|e| !inequality(e)).collect();
+                let right_alias = source_alias(right)?;
+                let right_only: Vec<&SqlExpr> = all.iter().copied().filter(|e| reads_only(e, right_alias)).collect();
+                let kept = |e: &&SqlExpr| !right_only.contains(e);
+                let matched: Vec<&SqlExpr> = all.iter().copied().filter(|e| kept(e) && inequality(e)).collect();
+                let rest: Vec<&SqlExpr> = all.iter().copied().filter(|e| kept(e) && !inequality(e)).collect();
                 if matched.len() != 1 {
                     return Err(Refusal::capability(format!(
                         "an as-of join of {} inequalities reached Snowflake (its MATCH_CONDITION takes one)",
                         matched.len()
                     )));
                 }
+                if rest
+                    .iter()
+                    .any(|e| !matches!(e, SqlExpr::Call { r#fn: SqlFn::Equal, .. }))
+                {
+                    return Err(Refusal::capability(
+                        "an as-of join whose condition is more than equalities and one inequality reached Snowflake \
+                         (its ASOF JOIN's ON takes equalities)",
+                    ));
+                }
                 self.source(w, left, depth)?;
                 self.nl(w, depth);
                 w.append("ASOF JOIN ");
-                self.source(w, right, depth)?;
+                if right_only.is_empty() {
+                    self.source(w, right, depth)?;
+                } else {
+                    let mut filter = right_only[0].clone();
+                    for x in &right_only[1..] {
+                        filter = build::call(SqlFn::And, vec![filter, (*x).clone()]);
+                    }
+                    let filtered = build::with_where(build::star_of(right.as_ref().clone())?, Some(filter))?;
+                    let sub = build::subselect(build::query(filtered), right_alias, None);
+                    self.source(w, &sub, depth)?;
+                }
                 w.append(" MATCH_CONDITION (").expr(self, matched[0], 0)?.append(")");
                 if !rest.is_empty() {
                     w.append(" ON ").join(&rest, " AND ", |w, e| {
@@ -1483,11 +1529,7 @@ impl AnsiSqlRenderer for Snowflake {
 
     /// Every identifier quoted; a quote-bearing declaration is already its own spelling.
     fn ident(&self, name: &str) -> String {
-        if name.len() > 1
-            && name.starts_with('"')
-            && name.ends_with('"')
-            && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
-        {
+        if ansi::quoted_identifier(name, '"') {
             return name.to_owned();
         }
         self.delimited(name)
