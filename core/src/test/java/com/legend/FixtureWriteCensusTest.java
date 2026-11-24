@@ -87,7 +87,9 @@ class FixtureWriteCensusTest {
      *  TsScaleMeasureTest 5 at 10M rows, TimeseriesLibraryTest 2; the documents', the oracle's, the replay's and the
      *  spike's 1 each), the dialect tests' own tables (SelectLayersTest 2, SharedRelationsInPlaceTest 2) and the
      *  ClickHouse and Snowflake backends' schemas (2, 3); 25. 925, 947 -> 950 (2026-11-14, merged main 3a217086a
-     *  (#81) into the separation stream, measured by the census's run on the merged tree): both sides' moves together. */
+     *  (#81) into the separation stream, measured by the census's run on the merged tree): both sides' moves together.
+     *  (2026-11-23, stage A's dialect replay: SelectLayersTest retired with the Java pass it called, now the Rust
+     *  library's -- its two sends gone from the pins; the ceiling a ceiling.) */
     private static final int CEILING = 950;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
@@ -242,7 +244,6 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/integration/TsLineSpikeTest.java", 1),
             Map.entry("core/src/test/java/com/legend/integration/TsReplayTest.java", 1),
             Map.entry("core/src/test/java/com/legend/integration/TsScaleMeasureTest.java", 5),
-            Map.entry("core/src/test/java/com/legend/sql/dialect/SelectLayersTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/SharedRelationsInPlaceTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/ClickHouseBackend.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/SnowflakeBackend.java", 3));

@@ -16,6 +16,7 @@ use crate::build::{self, call, cast, int_lit, string_lit, when};
 use crate::float_text;
 use crate::refusal::{Refusal, arg};
 use crate::rewriter::{Rw, SqlRewriter, rewrite, rewrite_expr};
+use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
 use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
     AggFn, ColumnType, Hoist, JoinKind, Origin, OutputCol, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlExpr,
@@ -1412,6 +1413,11 @@ pub fn duckdb_passes(engine_scan_order: bool) -> Vec<Box<dyn SqlRewriter>> {
         Box::new(ConstantKeysAsExpressions::group_by_only()),
         // a LEFT JOIN condition's scalar subquery of the null-supplying side filters that side before the join
         Box::new(OuterJoinSubqueryFilters),
+        // a select over one subselect merged into it where the answer is kept: DuckDB plans every level (main's
+        // SelectMerge), a bare name labelled as written; and a chain of windowed levels laid out again, each value once
+        // (SelectLayers, #169)
+        Box::new(SelectMerge::new(BareLabel::AsWritten)),
+        Box::new(SelectLayers::new(BareLabel::AsWritten)),
     ];
     if engine_scan_order {
         ps.push(Box::new(StableScanOrder::new()));

@@ -22,6 +22,7 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
+use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
 use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, raw_sql};
@@ -2351,6 +2352,10 @@ impl AnsiSqlRenderer for Postgres {
             Box::new(crate::shared_passes::StringCountsAsInt),
             Box::new(crate::shared_passes::AggregatesDeliverDouble::new(DOUBLE_AGGREGATES)),
             Box::new(crate::shared_passes::QualifyToSubselect::by_outputs()),
+            // a select over one subselect merged into it where the answer is kept, and a chain of windowed levels laid
+            // out again (main's SelectMerge and SelectLayers): Postgres labels a bare name folded to lower case
+            Box::new(SelectMerge::new(BareLabel::Lower)),
+            Box::new(SelectLayers::new(BareLabel::Lower)),
             Box::new(crate::passes::ConstantKeysAsExpressions::default()),
             Box::new(crate::shared_passes::RootNumericTypes),
         ]

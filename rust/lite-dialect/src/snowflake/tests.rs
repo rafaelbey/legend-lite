@@ -563,6 +563,8 @@ fn the_passes_are_javas_in_javas_order() {
             "ExplosionMarkers.LateralUnnestAsMarker",
             "ExplosionMarkers.SelectListUnnestAsLateral",
             "ExplosionMarkers.StarOverExplosionUnwrapped",
+            "SelectMerge",
+            "SelectLayers",
             "ConstantKeysAsExpressions",
             "RootNumericTypes",
         ]

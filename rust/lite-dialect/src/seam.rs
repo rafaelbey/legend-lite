@@ -33,7 +33,8 @@ use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
-    MAX_DEPTH, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type, write_source,
+    MAX_DEPTH, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type, write_query,
+    write_source,
 };
 
 /// The dialects the seam opens, by the name a spec gives (Java's simple class name).
@@ -89,6 +90,7 @@ pub const OPS: &[&str] = &[
     "readsStored",
     "tableName",
     "scanOrderFirings",
+    "sharedRelationsInPlace",
     "engine.renderAsAliased",
     "engine.selectList",
     "engine.collectionSplice",
@@ -211,6 +213,13 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         "duckdb.tables" => duckdb_tables(),
         // the process's StableScanOrder firings, every dialect's (Java's `StableScanOrder.firings()` adds them)
         "scanOrderFirings" => number(crate::scan_order::firings() as i64),
+        // every dialect's: each relation the query reads more than once written back where each read stands (Java's
+        // `SharedRelationsInPlace.all().rewriteRoot(q)`, main's 4c3a2cfbe), which the database judge's side asks
+        // (BodyDriver.planValue): the rewritten query's MirJson
+        "sharedRelationsInPlace" => {
+            use crate::rewriter::SqlRewriter;
+            write_query(&crate::shared_relations::SharedRelationsInPlace::all().rewrite_root(query(a)?)?)
+        }
         // DuckDB's `readsStored(ColumnType)` (a function of the type alone), which the JVM's DuckDb still offers
         "duckdb.readsStored" => {
             let t = lite_sql::read_column_type(a.obj("type").map_err(json)?).map_err(json)?;

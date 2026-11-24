@@ -1,0 +1,1286 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! main's select passes (merged 2026-11-23, stage A), each its Java class ported
+//! (`core/src/main/java/com/legend/sql/dialect/<Name>.java` at `4dfbb5b76`):
+//!
+//! - [`ProjectionWrapsFold`] (`07ce4597b`): a projection-only wrap folded into its one subselect (H2);
+//! - [`SelectMerge`] (`5b7803675`, `c4afec56d`, `3b9e7d185`, `89774c3ce`): a select over one subselect written over
+//!   the subselect's source, where the rows, values and raises are kept (DuckDB, H2, SQLite, Postgres, ClickHouse,
+//!   Snowflake);
+//! - [`SelectLayers`] (`8b948df5d`, #169): a chain of windowed levels laid out again, each value once at its lowest
+//!   level (the same dialects).
+//!
+//! Each takes the dialect's bare label rule ([`BareLabel`]: how the database labels a table's column the dialect
+//! writes from its declared name), read by `named_as`. Each rebuilds through [`crate::build`] (Java's constructors)
+//! and answers [`Rw::Same`] exactly where Java hands back its input.
+
+use crate::build;
+use crate::refusal::Refusal;
+use crate::rewriter::{Rw, SqlRewriter, rewrite_expr};
+use crate::typing::{aggregates_select, children, raises_nothing};
+use lite_sql::{
+    Origin, OutputCol, Projection, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, TypeFact,
+};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
+
+#[cfg(test)]
+mod tests;
+
+/// How the database labels a table's column the dialect writes from its declared name (Java's `bareLabel`
+/// operator): the name as written (DuckDB, SQLite, ClickHouse; Snowflake, which quotes every name), folded to lower
+/// case (Postgres) or to upper case (H2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BareLabel {
+    AsWritten,
+    Lower,
+    Upper,
+}
+
+impl BareLabel {
+    fn apply(self, name: &str) -> String {
+        match self {
+            BareLabel::AsWritten => name.to_owned(),
+            BareLabel::Lower => name.to_lowercase(),
+            BareLabel::Upper => name.to_uppercase(),
+        }
+    }
+}
+
+/// `SqlSelect.Projection.outputName()`: the alias, else a bare column's own name (a stored read's column's).
+fn output_name(p: &Projection) -> Option<String> {
+    match (&p.alias, &p.expr) {
+        (Some(a), _) => Some(a.clone()),
+        (None, SqlExpr::Column(c)) => Some(c.name.clone()),
+        (None, SqlExpr::StoredRead { column, .. }) => Some(column.name.clone()),
+        _ => None,
+    }
+}
+
+fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+    Ok(Rw::Same(build::query(s)))
+}
+
+/// The eleven-argument `new SqlSelect(...)`: its outputs rebuilt from its projections.
+#[allow(clippy::too_many_arguments)]
+fn select_of(
+    projections: Vec<Projection>,
+    distinct: bool,
+    from: SqlSource,
+    r#where: Option<SqlExpr>,
+    group_by: Vec<SqlExpr>,
+    having: Option<SqlExpr>,
+    qualify: Option<SqlExpr>,
+    order_by: Vec<SortKey>,
+    limit: Option<i64>,
+    offset: Option<i64>,
+    outputs: Vec<OutputCol>,
+) -> Result<SqlSelect, Refusal> {
+    build::select(SqlSelect {
+        projections,
+        distinct,
+        from,
+        r#where,
+        group_by,
+        having,
+        qualify,
+        order_by,
+        limit,
+        offset,
+        outputs,
+    })
+}
+
+/// An expression walk with the rewriter's own traversal and one post-children hook (Java's `SqlRewriter` subclasses
+/// that override `expr` alone, applied with `rewriteExpr`).
+struct ExprHook<F: FnMut(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>>(F);
+
+impl<F: FnMut(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>> SqlRewriter for ExprHook<F> {
+    fn name(&self) -> &'static str {
+        "SqlRewriter"
+    }
+
+    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
+        (self.0)(e)
+    }
+}
+
+/// `e` rewritten by `hook` at every node, children first (Java's `rewriteExpr` of an anonymous rewriter).
+fn walk(e: SqlExpr, hook: impl FnMut(SqlExpr) -> Result<Rw<SqlExpr>, Refusal>) -> Result<SqlExpr, Refusal> {
+    Ok(rewrite_expr(&mut ExprHook(hook), e)?.into_inner())
+}
+
+/// Java's `SelectMerge.namedAs`: whether `e` is a column a select answers under `name` with no alias, so the alias may
+/// go -- a DERIVED column or one declared quoted, or a table's own column the database labels as the name itself.
+pub fn named_as(e: &SqlExpr, name: &str, bare: BareLabel) -> bool {
+    let SqlExpr::Column(c) = e else {
+        return false;
+    };
+    if c.name != name {
+        return false;
+    }
+    match c.origin {
+        Some(Origin::Derived) | Some(Origin::PhysicalQuoted) => true,
+        Some(Origin::Physical) => bare.apply(name) == name,
+        _ => false,
+    }
+}
+
+fn is_call(e: &SqlExpr, f: SqlFn) -> bool {
+    matches!(e, SqlExpr::Call { r#fn, .. } if *r#fn == f)
+}
+
+// ==================================================================
+// ProjectionWrapsFold
+// ==================================================================
+
+/// A PROJECTION-ONLY WRAP FOLDED INTO ITS SOURCE (Java's `ProjectionWrapsFold`, H2): a select that only names or
+/// narrows the columns of its one subselect is that subselect with its columns under the outer names, where narrowing
+/// it cannot change its rows or its order.
+#[derive(Debug)]
+pub struct ProjectionWrapsFold {
+    bare: BareLabel,
+}
+
+impl ProjectionWrapsFold {
+    pub fn new(bare: BareLabel) -> ProjectionWrapsFold {
+        ProjectionWrapsFold { bare }
+    }
+}
+
+/// Whether `s` does nothing but project its source's columns.
+fn wrap_only(s: &SqlSelect) -> bool {
+    !s.projections.is_empty()
+        && !s.distinct
+        && s.r#where.is_none()
+        && s.group_by.is_empty()
+        && s.having.is_none()
+        && s.qualify.is_none()
+        && s.order_by.is_empty()
+        && s.limit.is_none()
+        && s.offset.is_none()
+}
+
+/// Whether narrowing `inner`'s columns keeps its rows and their order.
+fn foldable(inner: &SqlSelect) -> bool {
+    !inner.projections.is_empty()
+        && !inner.distinct
+        && inner.order_by.is_empty()
+        && inner.limit.is_none()
+        && inner.offset.is_none()
+}
+
+impl SqlRewriter for ProjectionWrapsFold {
+    fn name(&self) -> &'static str {
+        "ProjectionWrapsFold"
+    }
+
+    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+        let (SqlSource::Subselect { inner, alias, .. }, true) = (&s.from, wrap_only(&s)) else {
+            return same(s);
+        };
+        let SqlQuery::Select(inner) = inner.as_ref() else {
+            return same(s);
+        };
+        if !foldable(inner) {
+            return same(s);
+        }
+        let mut by_name: HashMap<String, &Projection> = HashMap::new();
+        for p in &inner.projections {
+            let name = output_name(p);
+            let Some(name) = name.filter(|_| !matches!(p.expr, SqlExpr::Star { .. })) else {
+                return same(s);
+            };
+            if by_name.insert(name, p).is_some() {
+                return same(s);
+            }
+        }
+        let mut folded = Vec::with_capacity(s.projections.len());
+        let mut reads: HashMap<String, usize> = HashMap::new();
+        for p in &s.projections {
+            let name = output_name(p);
+            let (SqlExpr::Column(c), Some(name)) = (&p.expr, name) else {
+                return same(s);
+            };
+            if c.table.as_deref() != Some(alias.as_str()) {
+                return same(s);
+            }
+            let Some(source) = by_name.get(&c.name) else {
+                return same(s);
+            };
+            // a value the subselect computes is computed once: read twice, it would be written twice (SelectMerge's
+            // rule, the final review of PR #81, 2026-11-09)
+            let n = reads.entry(c.name.clone()).or_insert(0);
+            *n += 1;
+            if *n > 1 && !matches!(source.expr, SqlExpr::Column(_)) {
+                return same(s);
+            }
+            let named = named_as(&source.expr, &name, self.bare);
+            folded.push(build::projection(
+                source.expr.clone(),
+                if named { None } else { Some(name) },
+                p.out.clone(),
+            )?);
+        }
+        // a column the wrap does not read is dropped only where it keeps the rows and raises nothing
+        for (name, p) in &by_name {
+            if !reads.contains_key(name) && !raises_nothing(&p.expr) {
+                return same(s);
+            }
+        }
+        let SqlSource::Subselect { inner, .. } = s.from else {
+            unreachable!("matched above")
+        };
+        let SqlQuery::Select(inner) = *inner else {
+            unreachable!("matched above")
+        };
+        let inner = *inner;
+        Ok(Rw::New(build::query(select_of(
+            folded,
+            false,
+            inner.from,
+            inner.r#where,
+            inner.group_by,
+            inner.having,
+            inner.qualify,
+            inner.order_by,
+            inner.limit,
+            inner.offset,
+            s.outputs,
+        )?)))
+    }
+}
+
+// ==================================================================
+// SelectMerge
+// ==================================================================
+
+/// A SELECT OVER ONE SUBSELECT MERGED INTO IT (Java's `SelectMerge`, 2026-11-04): where the merge keeps every row,
+/// every value and every raise, the outer select is written over the subselect's own source with the subselect's
+/// expressions in place of its columns. Not on the engine-text printers.
+#[derive(Debug)]
+pub struct SelectMerge {
+    bare: BareLabel,
+}
+
+impl SelectMerge {
+    pub fn new(bare: BareLabel) -> SelectMerge {
+        SelectMerge { bare }
+    }
+}
+
+impl SqlRewriter for SelectMerge {
+    fn name(&self) -> &'static str {
+        "SelectMerge"
+    }
+
+    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+        let mut out = s;
+        let mut changed = false;
+        while let Some(next) = merged(&out, self.bare)? {
+            out = next;
+            changed = true;
+        }
+        let q = build::query(out);
+        Ok(if changed { Rw::New(q) } else { Rw::Same(q) })
+    }
+}
+
+/// Whether `e` reads no column: a constant, whatever its spelling.
+fn constant(e: &SqlExpr) -> bool {
+    if matches!(e, SqlExpr::Column(_) | SqlExpr::WindowCall { .. }) || aggregates_select(e) {
+        return false;
+    }
+    children(e).iter().all(|c| constant(c))
+}
+
+/// Whether `e` holds an aggregate or an UNNEST: a value of its select's groups or its rows' count.
+fn grouping(e: &SqlExpr) -> bool {
+    if matches!(e, SqlExpr::WindowCall { .. }) {
+        return false;
+    }
+    if aggregates_select(e) || is_call(e, SqlFn::Unnest) {
+        return true;
+    }
+    children(e).iter().any(|c| grouping(c))
+}
+
+/// Whether `e` holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its source.
+fn levelled(e: &SqlExpr) -> bool {
+    if matches!(e, SqlExpr::WindowCall { .. }) || aggregates_select(e) || is_call(e, SqlFn::Unnest) {
+        return true;
+    }
+    children(e).iter().any(|c| levelled(c))
+}
+
+/// The outer select's reads of the subselect `alias` (Java's `SelectMerge.Reads`): each column's count, the ones read
+/// as a projection of their own, whether it aggregates or has a window, and whether it reads in a way the pass does not
+/// follow.
+#[derive(Default)]
+struct Reads {
+    alias: String,
+    count: HashMap<String, usize>,
+    bare: HashSet<String>,
+    refused: bool,
+    levelled: bool,
+    grouping: bool,
+    windowed: HashSet<String>,
+}
+
+impl Reads {
+    fn new(alias: &str) -> Reads {
+        Reads {
+            alias: alias.to_owned(),
+            ..Reads::default()
+        }
+    }
+
+    fn of(&mut self, s: &SqlSelect, projections: &[Projection]) -> Result<(), Refusal> {
+        for p in projections {
+            if let SqlExpr::Column(c) = &p.expr
+                && c.table.as_deref() == Some(self.alias.as_str())
+            {
+                self.bare.insert(c.name.clone());
+            }
+            self.read(&p.expr)?;
+        }
+        if let Some(w) = &s.r#where {
+            self.read(w)?;
+        }
+        for g in &s.group_by {
+            self.read(g)?;
+        }
+        if let Some(h) = &s.having {
+            self.read(h)?;
+        }
+        if let Some(q) = &s.qualify {
+            self.read(q)?;
+        }
+        for k in &s.order_by {
+            self.read(&k.expr)?;
+        }
+        Ok(())
+    }
+
+    /// Whether `s` orders by a value of the subselect's level (an aggregate, a window).
+    fn orders_by(&self, s: &SqlSelect, by_name: &HashMap<String, SqlExpr>) -> Result<bool, Refusal> {
+        for k in &s.order_by {
+            let mut key_reads = Reads::new(&self.alias);
+            key_reads.walk(&k.expr)?;
+            for name in key_reads.count.keys() {
+                match by_name.get(name) {
+                    None => return Ok(true),
+                    Some(v) if levelled(v) => return Ok(true),
+                    Some(_) => {}
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn read(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
+        self.levelled |= levelled(e);
+        self.grouping |= grouping(e);
+        self.in_windows(e)?;
+        self.walk(e)
+    }
+
+    /// Each of the subselect's columns a window in `e` reads, into `windowed`.
+    fn in_windows(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
+        if let SqlExpr::WindowCall { .. } = e {
+            let mut inside = Reads::new(&self.alias);
+            inside.walk(e)?;
+            self.windowed.extend(inside.count.into_keys());
+            return Ok(());
+        }
+        for c in children(e) {
+            self.in_windows(&c)?;
+        }
+        Ok(())
+    }
+
+    /// Java's `rewriteExpr(e)` over this reader: its `expr` hook at every node.
+    fn walk(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
+        rewrite_expr(self, e.clone())?;
+        Ok(())
+    }
+}
+
+impl SqlRewriter for Reads {
+    fn name(&self) -> &'static str {
+        "SelectMerge.Reads"
+    }
+
+    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
+        match &e {
+            SqlExpr::Column(c) => match c.table.as_deref() {
+                None => self.refused = true,
+                Some(t) if t == self.alias => *self.count.entry(c.name.clone()).or_insert(0) += 1,
+                Some(_) => {}
+            },
+            SqlExpr::Star { .. }
+            | SqlExpr::StarExcept { .. }
+            | SqlExpr::ScalarSubquery { .. }
+            | SqlExpr::Exists { .. }
+            | SqlExpr::InSubquery { .. }
+            | SqlExpr::Quantified { .. }
+            | SqlExpr::DeferredTdsString { .. }
+            | SqlExpr::Lambda(_) => self.refused = true,
+            _ => {}
+        }
+        Ok(Rw::Same(e))
+    }
+}
+
+/// `e` with each column of the subselect `alias` replaced by the subselect's expression for it (Java's
+/// `SelectMerge.Substitute`).
+fn substitute(e: SqlExpr, alias: &str, by_name: &HashMap<String, SqlExpr>) -> Result<SqlExpr, Refusal> {
+    walk(e, |x| match &x {
+        SqlExpr::Column(c) if c.table.as_deref() == Some(alias) => match by_name.get(&c.name) {
+            // every read was checked to name one of the subselect's columns (merged)
+            Some(v) => Ok(Rw::New(v.clone())),
+            None => Err(Refusal::null_pointer(c.name.clone())),
+        },
+        _ => Ok(Rw::Same(x)),
+    })
+}
+
+/// `s` merged with its one subselect, or none where the merge could change the answer (Java's `SelectMerge.merged`).
+fn merged(s: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> {
+    let SqlSource::Subselect { inner, alias, .. } = &s.from else {
+        return Ok(None);
+    };
+    let SqlQuery::Select(inn) = inner.as_ref() else {
+        return Ok(None);
+    };
+    if inn.projections.is_empty()
+        || inn.distinct
+        || !inn.order_by.is_empty()
+        || inn.limit.is_some()
+        || inn.offset.is_some()
+    {
+        return Ok(None);
+    }
+    let mut by_name: HashMap<String, SqlExpr> = HashMap::new();
+    for p in &inn.projections {
+        let Some(name) = output_name(p) else {
+            return Ok(None);
+        };
+        if by_name.insert(name, p.expr.clone()).is_some() {
+            return Ok(None);
+        }
+    }
+    // SELECT * (no projections) reads each of the subselect's columns once, under its own name
+    let outer: Vec<Projection> = if !s.projections.is_empty() {
+        s.projections.clone()
+    } else {
+        inn.projections
+            .iter()
+            .map(|p| {
+                let name = output_name(p).expect("checked above");
+                build::projection(build::derived(Some(alias), &name), None, p.out.clone())
+            })
+            .collect::<Result<_, _>>()?
+    };
+    let mut reads = Reads::new(alias);
+    reads.of(s, &outer)?;
+    if reads.refused || !reads.count.keys().all(|k| by_name.contains_key(k)) {
+        return Ok(None);
+    }
+    let filters = s.r#where.is_some() || !s.group_by.is_empty() || s.having.is_some() || s.qualify.is_some();
+    // a subselect that groups (or qualifies, or unnests) is one level of its own; one with windows alone takes the
+    // outer's windows beside its own where they read none of its levelled values
+    let grouped = !inn.group_by.is_empty()
+        || inn.having.is_some()
+        || inn.qualify.is_some()
+        || inn.projections.iter().any(|p| grouping(&p.expr));
+    let windowed = inn.projections.iter().any(|p| levelled(&p.expr));
+    let in_levels = grouped || windowed;
+    if grouped && (filters || reads.levelled || reads.orders_by(s, &by_name)?) {
+        return Ok(None);
+    }
+    if !grouped
+        && windowed
+        && (filters
+            || reads.grouping
+            || reads.orders_by(s, &by_name)?
+            || reads.windowed.iter().any(|n| by_name.get(n).is_none_or(levelled)))
+    {
+        return Ok(None);
+    }
+    for p in &inn.projections {
+        let name = output_name(p).expect("checked above");
+        let n = reads.count.get(&name).copied().unwrap_or(0);
+        if n > 1 && !matches!(p.expr, SqlExpr::Column(_)) {
+            return Ok(None);
+        }
+        if !raises_nothing(&p.expr)
+            && (n != 1 || !reads.bare.contains(&name) || filters || s.limit.is_some() || s.offset.is_some())
+        {
+            return Ok(None);
+        }
+    }
+    if let (Some(w), Some(_)) = (&s.r#where, &inn.r#where)
+        && !raises_nothing(w)
+    {
+        return Ok(None);
+    }
+    let mut ps = Vec::with_capacity(outer.len());
+    for p in &outer {
+        let Some(name) = output_name(p) else {
+            return Ok(None);
+        };
+        let e = substitute(p.expr.clone(), alias, &by_name)?;
+        let named = named_as(&e, &name, bare);
+        ps.push(build::projection(
+            e,
+            if named { None } else { Some(name) },
+            p.out.clone(),
+        )?);
+    }
+    let outer_where = s.r#where.clone().map(|w| substitute(w, alias, &by_name)).transpose()?;
+    let r#where = match (inn.r#where.clone(), outer_where) {
+        (None, ow) => ow,
+        (Some(iw), None) => Some(iw),
+        (Some(iw), Some(ow)) => Some(build::call(SqlFn::And, vec![iw, ow])),
+    };
+    let mut order_by = Vec::with_capacity(s.order_by.len());
+    for k in &s.order_by {
+        order_by.push(build::sort_key(
+            substitute(k.expr.clone(), alias, &by_name)?,
+            k.ascending,
+            k.null_order,
+            k.output_name.clone(),
+        ));
+    }
+    // a levelled subselect brings its own clauses (the outer has none); a plain one has none of its own but WHERE
+    let group_by = if in_levels {
+        inn.group_by.clone()
+    } else {
+        s.group_by
+            .iter()
+            .map(|g| substitute(g.clone(), alias, &by_name))
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    // a constant GROUP BY or ORDER BY key is a column's position on some databases (GROUP BY 1): never made by a merge
+    if (!in_levels && group_by.iter().any(constant)) || order_by.iter().any(|k| constant(&k.expr)) {
+        return Ok(None);
+    }
+    let having = if in_levels {
+        inn.having.clone()
+    } else {
+        s.having.clone().map(|h| substitute(h, alias, &by_name)).transpose()?
+    };
+    let qualify = if in_levels {
+        inn.qualify.clone()
+    } else {
+        s.qualify.clone().map(|q| substitute(q, alias, &by_name)).transpose()?
+    };
+    Ok(Some(select_of(
+        ps,
+        s.distinct,
+        inn.from.clone(),
+        r#where,
+        group_by,
+        having,
+        qualify,
+        order_by,
+        s.limit,
+        s.offset,
+        s.outputs.clone(),
+    )?))
+}
+
+// ==================================================================
+// SelectLayers
+// ==================================================================
+
+/// A CHAIN OF LEVELS LAID OUT AGAIN, EACH VALUE ONCE, AT THE LOWEST LEVEL IT CAN BE (Java's `SelectLayers`,
+/// 2026-11-04, #169): a chain of selects each over the one below that keep every row is a set of values over the
+/// bottom's rows, each defined once and computed at the lowest level its reads allow, the chain written again as those
+/// levels -- only for a chain with windows, where it has fewer levels than it had and no more than twice its nodes.
+/// Not on the engine-text printers.
+#[derive(Debug)]
+pub struct SelectLayers {
+    bare: BareLabel,
+}
+
+impl SelectLayers {
+    pub fn new(bare: BareLabel) -> SelectLayers {
+        SelectLayers { bare }
+    }
+}
+
+impl SqlRewriter for SelectLayers {
+    fn name(&self) -> &'static str {
+        "SelectLayers"
+    }
+
+    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+        match laid_out(&s, self.bare)? {
+            Some(out) => Ok(Rw::New(build::query(out))),
+            None => same(s),
+        }
+    }
+}
+
+/// The table of a value's read inside this pass: no SQL name.
+const REF: &str = "\u{1}";
+
+/// The nodes an expression read more than once may add to the statement by being written into each reader.
+const INLINE: usize = 24;
+
+/// One value of the chain (Java's `SelectLayers.Def`), known by its place in the chain's list of values (Java's
+/// `id`).
+#[derive(Debug)]
+struct Def {
+    /// Over the bottom's columns and other values' reads (`REF`).
+    expr: SqlExpr,
+    /// A window call itself: computed at a level of its own, never written into its reader.
+    window: bool,
+    /// A column of the bottom's source: read at the first level, carried up.
+    base: bool,
+    name: Option<String>,
+    out: Option<OutputCol>,
+    reads: Vec<usize>,
+    /// How many times its expression reads each value.
+    times: HashMap<usize, usize>,
+    uses: usize,
+    size: usize,
+    once: bool,
+    /// Its evaluation may raise: computed on every row, as before.
+    raises: bool,
+    level: i64,
+    need: i64,
+    computed: bool,
+    column: Option<String>,
+    col: Option<OutputCol>,
+}
+
+impl Def {
+    /// Whether it is computed at a level of its own and read as a column, never written into its reader.
+    fn own(&self) -> bool {
+        self.window || self.once
+    }
+}
+
+/// The chain's values and the index of each expression (Java's `defs` and `byExpr`, a `HashMap` of the records'
+/// equality: an expression is known by its whole structure, its `Debug` text here).
+#[derive(Default)]
+struct Defs {
+    defs: Vec<Def>,
+    by_expr: HashMap<String, usize>,
+}
+
+fn key(e: &SqlExpr) -> String {
+    format!("{e:?}")
+}
+
+impl Defs {
+    /// The value `e` is a read of, if it is one (Java's `refOf`).
+    fn ref_of(&self, e: &SqlExpr) -> Result<Option<usize>, Refusal> {
+        let SqlExpr::Column(c) = e else {
+            return Ok(None);
+        };
+        if c.table.as_deref() != Some(REF) {
+            return Ok(None);
+        }
+        let id: usize = c
+            .name
+            .parse()
+            .map_err(|_| Refusal::illegal_state(format!("a value's read names no value: {}", c.name)))?;
+        if id >= self.defs.len() {
+            return Err(Refusal::illegal_state(format!(
+                "Index {id} out of bounds for length {}",
+                self.defs.len()
+            )));
+        }
+        Ok(Some(id))
+    }
+
+    /// The one value of `e`: the one already of it, else a new one (Java's `def`).
+    fn def(&mut self, e: SqlExpr, window: bool) -> Result<usize, Refusal> {
+        let k = key(&e);
+        if let Some(&known) = self.by_expr.get(&k) {
+            return Ok(known);
+        }
+        let base = matches!(&e, SqlExpr::Column(c) if c.table.as_deref() != Some(REF));
+        let mut reads = Vec::new();
+        let mut times = HashMap::new();
+        self.collect(&e, &mut reads, &mut times)?;
+        let id = self.defs.len();
+        let raises = !raises_nothing(&e);
+        self.defs.push(Def {
+            expr: e,
+            window,
+            base,
+            name: None,
+            out: None,
+            reads,
+            times,
+            uses: 0,
+            size: 0,
+            once: false,
+            raises,
+            level: -1,
+            need: 0,
+            computed: false,
+            column: None,
+            col: None,
+        });
+        self.by_expr.insert(k, id);
+        Ok(id)
+    }
+
+    /// Each value `e` reads, into `into` once each, and how many times, into `times`.
+    fn collect(&self, e: &SqlExpr, into: &mut Vec<usize>, times: &mut HashMap<usize, usize>) -> Result<(), Refusal> {
+        if let Some(d) = self.ref_of(e)? {
+            let n = times.entry(d).or_insert(0);
+            *n += 1;
+            if *n == 1 {
+                into.push(d);
+            }
+            return Ok(());
+        }
+        for c in parts(e) {
+            self.collect(&c, into, times)?;
+        }
+        Ok(())
+    }
+
+    /// The value of `e` (its reads already values'): each window call in it a value of its own, then the rest (Java's
+    /// `intern`).
+    fn intern(&mut self, e: SqlExpr) -> Result<usize, Refusal> {
+        if let Some(read) = self.ref_of(&e)? {
+            return Ok(read);
+        }
+        let rest = self.windows(e)?;
+        if let Some(window) = self.ref_of(&rest)? {
+            return Ok(window);
+        }
+        self.def(rest, false)
+    }
+
+    /// Each window call a value of its own, read where it was (Java's `Windows`).
+    fn windows(&mut self, e: SqlExpr) -> Result<SqlExpr, Refusal> {
+        walk(e, |x| {
+            if !matches!(x, SqlExpr::WindowCall { .. }) {
+                return Ok(Rw::Same(x));
+            }
+            // one window whichever spelling of its reads a level wrote: known by its expanded form, written as the
+            // first spelling met
+            let k = key(&self.expanded(x.clone())?);
+            let known = match self.by_expr.get(&k) {
+                Some(&known) => known,
+                None => {
+                    let known = self.def(x, true)?;
+                    self.by_expr.entry(k).or_insert(known);
+                    known
+                }
+            };
+            Ok(Rw::New(reference(known)))
+        })
+    }
+
+    /// `e` with each read of a value that is an expression -- no window, no column of the source, raising nothing --
+    /// that value's expression, again within it (Java's `expanded`): a window's identity alone.
+    fn expanded(&self, e: SqlExpr) -> Result<SqlExpr, Refusal> {
+        walk(e, |x| match self.ref_of(&x)? {
+            Some(d) if !self.defs[d].window && !self.defs[d].base && !self.defs[d].raises => {
+                Ok(Rw::New(self.expanded(self.defs[d].expr.clone())?))
+            }
+            _ => Ok(Rw::Same(x)),
+        })
+    }
+
+    /// Each column of the bottom's source a value of its own, read where it was (Java's `Bases`).
+    fn bases(&mut self, e: SqlExpr) -> Result<SqlExpr, Refusal> {
+        walk(e, |x| {
+            let SqlExpr::Column(c) = &x else {
+                return Ok(Rw::Same(x));
+            };
+            let name = c.name.clone();
+            let d = self.def(x, false)?;
+            if self.defs[d].name.is_none() {
+                self.defs[d].name = Some(name);
+            }
+            Ok(Rw::New(reference(d)))
+        })
+    }
+
+    /// `e`'s nodes, a value it reads counted as its own nodes where it is written into it, else as one.
+    fn size(&self, e: &SqlExpr) -> Result<usize, Refusal> {
+        if let Some(d) = self.ref_of(e)? {
+            let d = &self.defs[d];
+            return Ok(if d.own() || d.base { 1 } else { d.size });
+        }
+        let mut n = 1;
+        for c in parts(e) {
+            n += self.size(&c)?;
+        }
+        Ok(n)
+    }
+
+    /// `d` and every value it reads, into `reached`.
+    fn reach(&self, d: usize, reached: &mut HashSet<usize>) {
+        if reached.insert(d) {
+            for &r in &self.defs[d].reads {
+                self.reach(r, reached);
+            }
+        }
+    }
+
+    /// `d` computed at `level`: each value it reads written into it there, or read as a column.
+    fn compute_at(&mut self, d: usize, level: i64) {
+        for r in self.defs[d].reads.clone() {
+            if self.inline(r, level) {
+                self.compute_at(r, level);
+            } else {
+                self.read(r, level);
+            }
+        }
+    }
+
+    /// `d` read as a column at `level`: computed at its own, carried up to it.
+    fn read(&mut self, d: usize, level: i64) {
+        self.defs[d].need = self.defs[d].need.max(level);
+        if !self.defs[d].computed {
+            self.defs[d].computed = true;
+            let at = self.defs[d].level.max(1);
+            self.compute_at(d, at);
+        }
+    }
+
+    /// Whether `d` is written into a reader at `level`: an expression of that level, read there.
+    fn inline(&self, d: usize, level: i64) -> bool {
+        let d = &self.defs[d];
+        !d.own() && if d.base { level == 1 } else { d.level == level }
+    }
+
+    /// `d`'s expression at `level`: each value it reads written in, or its column of the level below (Java's `Write`).
+    fn write(&self, d: usize, level: i64, alias: Option<&str>) -> Result<SqlExpr, Refusal> {
+        self.write_expr(self.defs[d].expr.clone(), level, alias)
+    }
+
+    fn write_expr(&self, e: SqlExpr, level: i64, alias: Option<&str>) -> Result<SqlExpr, Refusal> {
+        walk(e, |x| match self.ref_of(&x)? {
+            None => Ok(Rw::Same(x)),
+            Some(d) if self.inline(d, level) => {
+                Ok(Rw::New(self.write_expr(self.defs[d].expr.clone(), level, alias)?))
+            }
+            Some(d) => Ok(Rw::New(self.column_of(d, alias)?)),
+        })
+    }
+
+    /// A read of `d`'s column in the level below, `alias`.
+    fn column_of(&self, d: usize, alias: Option<&str>) -> Result<SqlExpr, Refusal> {
+        let d = &self.defs[d];
+        match &d.col {
+            Some(c) => Ok(SqlExpr::Column(build::column_of(alias, c))),
+            None => {
+                let name = d
+                    .column
+                    .as_deref()
+                    .ok_or_else(|| Refusal::null_pointer("a value read as a column has none"))?;
+                Ok(build::derived(alias, name))
+            }
+        }
+    }
+}
+
+/// A read of value `d`.
+fn reference(d: usize) -> SqlExpr {
+    build::derived(Some(REF), &d.to_string())
+}
+
+/// `e`'s sub-expressions -- a window's function's arguments among them: a ranking function (LAG, RANK) is no
+/// expression of its own, so a window's children leave its arguments out (Java's `parts`).
+fn parts(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
+    if let SqlExpr::WindowCall { r#fn, .. } = e
+        && let SqlAgg::RankingFn { args, .. } | SqlAgg::ValueFn { args, .. } = r#fn.as_ref()
+    {
+        let mut out: Vec<Cow<'_, SqlExpr>> = args.iter().map(Cow::Borrowed).collect();
+        out.extend(children(e));
+        return out;
+    }
+    children(e)
+}
+
+/// `e`'s nodes.
+fn nodes(e: &SqlExpr) -> usize {
+    1 + parts(e).iter().map(|c| nodes(c)).sum::<usize>()
+}
+
+/// Whether `e` holds a window call.
+fn windowed(e: &SqlExpr) -> bool {
+    matches!(e, SqlExpr::WindowCall { .. }) || parts(e).iter().any(|c| windowed(c))
+}
+
+/// Whether `e` reads a column of `table`.
+fn reads_table(e: &SqlExpr, table: &str) -> bool {
+    if let SqlExpr::Column(c) = e {
+        return c.table.as_deref() == Some(table);
+    }
+    parts(e).iter().any(|c| reads_table(c, table))
+}
+
+/// Whether `e` is a value of a row or a window of rows this pass reads through: no star, subquery, lambda, aggregate,
+/// UNNEST or random draw, every column qualified.
+fn plain(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Column(c) => c.table.is_some(),
+        SqlExpr::Star { .. }
+        | SqlExpr::StarExcept { .. }
+        | SqlExpr::ScalarSubquery { .. }
+        | SqlExpr::Exists { .. }
+        | SqlExpr::InSubquery { .. }
+        | SqlExpr::Quantified { .. }
+        | SqlExpr::DeferredTdsString { .. }
+        | SqlExpr::Lambda(_) => false,
+        SqlExpr::WindowCall { .. } => {
+            // the window's own function is an aggregate of its frame: its arguments are read as any value
+            for c in parts(e) {
+                let xs = if let SqlExpr::Reducer(_) = c.as_ref() {
+                    children(&c).into_iter().map(|x| x.into_owned()).collect::<Vec<_>>()
+                } else {
+                    vec![c.into_owned()]
+                };
+                if xs.iter().any(|x| !plain(x) || windowed(x)) {
+                    return false;
+                }
+            }
+            true
+        }
+        _ => {
+            // a random draw or a uuid is a value of its own select, never written into its readers
+            if aggregates_select(e)
+                || matches!(e, SqlExpr::Call { r#fn, .. } if *r#fn == SqlFn::Unnest || r#fn.draws_afresh())
+            {
+                return false;
+            }
+            parts(e).iter().all(|c| plain(c))
+        }
+    }
+}
+
+/// Whether `s` is a level of a chain: it keeps its source's rows (a WHERE only where `bottom`), and every value of it
+/// is a named, qualified reading that raises nothing.
+fn keeps_rows(s: &SqlSelect, bottom: bool) -> bool {
+    if s.projections.is_empty()
+        || s.distinct
+        || !s.group_by.is_empty()
+        || s.having.is_some()
+        || s.qualify.is_some()
+        || !s.order_by.is_empty()
+        || s.limit.is_some()
+        || s.offset.is_some()
+        || (s.r#where.is_some() && !bottom)
+    {
+        return false;
+    }
+    let mut names = HashSet::new();
+    for p in &s.projections {
+        let Some(n) = output_name(p) else {
+            return false;
+        };
+        if !names.insert(n) || !plain(&p.expr) {
+            return false;
+        }
+    }
+    true
+}
+
+fn subselect_alias(s: &SqlSelect) -> Result<&str, Refusal> {
+    match &s.from {
+        SqlSource::Subselect { alias, .. } => Ok(alias),
+        _ => Err(Refusal::illegal_state("a chain's level reads no subselect")),
+    }
+}
+
+/// `top` and the chain below it laid out again, or none where it is not a chain or has no fewer levels (Java's
+/// `laidOut`).
+fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> {
+    // the chain, top first: levels each over the next as its one subselect, keeping its rows
+    if !keeps_rows(top, false) {
+        return Ok(None);
+    }
+    let mut chain: Vec<&SqlSelect> = vec![top];
+    let mut at = top;
+    loop {
+        let next = match (&at.r#where, &at.from) {
+            (None, SqlSource::Subselect { inner, .. }) => match inner.as_ref() {
+                SqlQuery::Select(inn) if keeps_rows(inn, true) => Some(inn.as_ref()),
+                _ => None,
+            },
+            _ => None,
+        };
+        match next {
+            Some(inn) => {
+                chain.push(inn);
+                at = inn;
+            }
+            None => break,
+        }
+    }
+    // a chain of windows: a chain of row values alone is the lowering's to lay out (its fold, SelectMerge)
+    if chain.len() < 2 || !chain.iter().any(|l| l.projections.iter().any(|p| windowed(&p.expr))) {
+        return Ok(None);
+    }
+    // each value once, bottom up: each level's columns by name, each read of the level below its value
+    let mut v = Defs::default();
+    let mut below: Option<HashMap<String, usize>> = None;
+    for level in chain.iter().rev() {
+        let mut mine = HashMap::new();
+        for p in &level.projections {
+            let mut e = p.expr.clone();
+            if let Some(below) = &below {
+                let alias = subselect_alias(level)?;
+                let mut refused = false;
+                e = walk(e, |x| {
+                    let SqlExpr::Column(c) = &x else {
+                        return Ok(Rw::Same(x));
+                    };
+                    let d = if c.table.as_deref() == Some(alias) {
+                        below.get(&c.name)
+                    } else {
+                        None
+                    };
+                    match d {
+                        Some(&d) => Ok(Rw::New(reference(d))),
+                        None => {
+                            refused = true;
+                            Ok(Rw::Same(x))
+                        }
+                    }
+                })?;
+                if refused {
+                    return Ok(None);
+                }
+            } else if reads_table(&e, REF) {
+                return Ok(None);
+            } else {
+                // the bottom's reads of its source: each column a value of its own, read at the first level
+                e = v.bases(e)?;
+            }
+            let d = v.intern(e)?;
+            if v.defs[d].name.is_none() {
+                v.defs[d].name = output_name(p);
+                v.defs[d].out = p.out.clone();
+            }
+            mine.insert(output_name(p).expect("a chain's level names each value"), d);
+        }
+        below = Some(mine);
+    }
+    let below = below.expect("a chain of two levels at least");
+    let outputs = &top.projections;
+    let mut tops = Vec::with_capacity(outputs.len());
+    for p in outputs {
+        let name = output_name(p).expect("a chain's level names each value");
+        tops.push(
+            *below
+                .get(&name)
+                .ok_or_else(|| Refusal::null_pointer("a top column of no value"))?,
+        );
+    }
+    // the values the top reads, each one's readers counted; each one's size where written into its reader
+    let mut reached = HashSet::new();
+    for &d in &tops {
+        v.defs[d].uses += 1;
+        v.reach(d, &mut reached);
+    }
+    for d in 0..v.defs.len() {
+        if reached.contains(&d) {
+            let times: Vec<(usize, usize)> = v.defs[d].times.iter().map(|(&r, &n)| (r, n)).collect();
+            for (r, n) in times {
+                v.defs[r].uses += n;
+            }
+        }
+    }
+    for d in 0..v.defs.len() {
+        let size = v.size(&v.defs[d].expr)?;
+        let def = &mut v.defs[d];
+        def.size = size;
+        def.once = !def.window && !def.base && def.uses > 1 && (def.uses - 1) * def.size > INLINE;
+    }
+    // the lowest level of each: a value computed at a level of its own is read one level above it
+    for d in 0..v.defs.len() {
+        let mut l: i64 = if v.defs[d].base { 0 } else { 1 };
+        for &r in &v.defs[d].reads {
+            let r = &v.defs[r];
+            l = l.max(if r.own() { r.level + 1 } else { r.level });
+        }
+        v.defs[d].level = l;
+    }
+    let mut levels: i64 = 1;
+    for &d in &tops {
+        levels = levels.max(v.defs[d].level.max(1));
+    }
+    // a value that may raise is computed whoever reads it, on every row, as its level computed it before: below the
+    // top, whose columns are the chain's
+    let mut raising = Vec::new();
+    for d in 0..v.defs.len() {
+        if v.defs[d].raises && !tops.contains(&d) {
+            raising.push(d);
+            levels = levels.max(v.defs[d].level + 1);
+        }
+    }
+    // written again only where it has fewer levels
+    if levels >= chain.len() as i64 {
+        return Ok(None);
+    }
+    for &d in &raising {
+        let at = v.defs[d].level + 1;
+        v.read(d, at);
+    }
+    // which values are columns, and up to which level each is carried
+    for &d in &tops {
+        if v.defs[d].level.max(1) == levels {
+            v.compute_at(d, levels);
+        } else {
+            v.read(d, levels);
+        }
+    }
+    // each column its name: the value's own where it is free, else one of its own
+    let mut taken = HashSet::new();
+    for level in &chain {
+        for p in &level.projections {
+            taken.insert(output_name(p).expect("a chain's level names each value"));
+        }
+    }
+    let mut used: HashSet<String> = HashSet::new();
+    for d in 0..v.defs.len() {
+        if v.defs[d].need > 0 {
+            let mut n = match &v.defs[d].name {
+                Some(name) if used.insert(name.clone()) => Some(name.clone()),
+                _ => None,
+            };
+            let mut k = 0;
+            while n.is_none() {
+                let c = if k == 0 {
+                    format!("lv_{d}")
+                } else {
+                    format!("lv_{d}_{k}")
+                };
+                if !taken.contains(&c) && used.insert(c.clone()) {
+                    n = Some(c);
+                }
+                k += 1;
+            }
+            let n = n.expect("named above");
+            let def = &mut v.defs[d];
+            def.col = def.out.as_ref().map(|o| OutputCol {
+                name: n.clone(),
+                r#type: o.r#type.clone(),
+                nullable: o.nullable,
+                origin: Origin::Derived,
+            });
+            def.column = Some(n);
+        }
+    }
+    // the levels, bottom up, each over the one below under an alias of the chain's own
+    let mut aliases = Vec::new();
+    for i in (0..chain.len() - 1).rev() {
+        aliases.push(subselect_alias(chain[i])?.to_owned());
+    }
+    let bottom = chain[chain.len() - 1];
+    let mut out: Option<SqlSelect> = None;
+    for k in 1..=levels {
+        let alias = if k == 1 {
+            None
+        } else {
+            Some(aliases[(k - 2) as usize].as_str())
+        };
+        let mut ps = Vec::new();
+        if k < levels {
+            for d in 0..v.defs.len() {
+                let (need, level) = (v.defs[d].need, v.defs[d].level.max(1));
+                if need > k && level == k {
+                    let e = v.write(d, k, alias)?;
+                    if v.defs[d].col.is_none()
+                        && let TypeFact::Typed { r#type, .. } = e.r#type()
+                    {
+                        // a value of no projection of its own (a window inside an expression): its written type
+                        let name = v.defs[d]
+                            .column
+                            .clone()
+                            .ok_or_else(|| Refusal::null_pointer("a computed value has no column"))?;
+                        v.defs[d].col = Some(OutputCol {
+                            name,
+                            r#type: r#type.clone(),
+                            nullable: true,
+                            origin: Origin::Derived,
+                        });
+                    }
+                    ps.push(build::projection(e, v.defs[d].column.clone(), v.defs[d].col.clone())?);
+                } else if need > k && level < k {
+                    ps.push(build::projection(
+                        v.column_of(d, alias)?,
+                        v.defs[d].column.clone(),
+                        v.defs[d].col.clone(),
+                    )?);
+                }
+            }
+        } else {
+            for (i, p) in outputs.iter().enumerate() {
+                let d = tops[i];
+                let e = if v.defs[d].level.max(1) == levels {
+                    v.write(d, k, alias)?
+                } else {
+                    v.column_of(d, alias)?
+                };
+                let name = output_name(p).expect("a chain's level names each value");
+                let named = named_as(&e, &name, bare);
+                ps.push(build::projection(
+                    e,
+                    if named { None } else { Some(name) },
+                    p.out.clone(),
+                )?);
+            }
+        }
+        let source = match out.take() {
+            None => bottom.from.clone(),
+            Some(below) => build::subselect(
+                build::query(below),
+                alias.ok_or_else(|| Refusal::null_pointer("a level's alias"))?,
+                None,
+            ),
+        };
+        out = Some(select_of(
+            ps,
+            false,
+            source,
+            if k == 1 { bottom.r#where.clone() } else { None },
+            Vec::new(),
+            None,
+            None,
+            Vec::new(),
+            None,
+            None,
+            Vec::new(),
+        )?);
+    }
+    let out = out.expect("one level at least");
+    // never a statement much larger (its columns carried up, its expressions written into readers)
+    let before: usize = chain
+        .iter()
+        .flat_map(|l| l.projections.iter())
+        .map(|p| nodes(&p.expr))
+        .sum();
+    let mut after = 0;
+    let mut at = &out;
+    for k in (1..=levels).rev() {
+        after += at.projections.iter().map(|p| nodes(&p.expr)).sum::<usize>();
+        if k == 1 {
+            break;
+        }
+        let SqlSource::Subselect { inner, .. } = &at.from else {
+            return Err(Refusal::illegal_state("a laid-out level reads no subselect"));
+        };
+        let SqlQuery::Select(inner) = inner.as_ref() else {
+            return Err(Refusal::illegal_state("a laid-out level reads no select"));
+        };
+        at = inner;
+    }
+    Ok(if after > 2 * before { None } else { Some(out) })
+}

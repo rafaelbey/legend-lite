@@ -144,6 +144,8 @@ fn the_passes_are_sqlites_in_javas_order() {
             "ExplosionMarkers.SelectListUnnestAsLateral",
             "ExplosionMarkers.StarOverExplosionUnwrapped",
             "QualifyToSubselect",
+            "SelectMerge",
+            "SelectLayers",
             "ConstantKeysAsExpressions",
             "CommonSubexpressions",
             "StoredReads",

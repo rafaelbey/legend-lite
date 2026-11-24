@@ -1102,6 +1102,9 @@ fn the_passes_are_h2s_in_its_order() {
         "ConstantLateralsAsRows",
         "LateralExplodeToUnion",
         "AggregatesDeliverDouble",
+        "ProjectionWrapsFold",
+        "SelectMerge",
+        "SelectLayers",
         "SourceSpelling",
     ];
     assert_eq!(names(H2::new().passes()), pipeline);

@@ -113,6 +113,22 @@ public final class RustDialectProvider implements RustDialects {
         return ((Json.Str) Json.parse(answer)).value();
     }
 
+    /** The seam's {@code sharedRelationsInPlace} (every dialect's, asked of DuckDb's as {@code scanOrderFirings} is):
+     *  the query read back as the library writes it, nested as deep as a plan's MirJson is read. */
+    @Override
+    public com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("query", MirJson.query(query));
+        String answer;
+        try {
+            answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
+        } catch (LiteRefusal refusal) {
+            throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
+        }
+        return MirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
+                com.legend.executionplan.PlanJson.MAX_DEPTH)));
+    }
+
     @Override
     public long scanOrderFirings() {
         String answer;

@@ -380,6 +380,8 @@ fn the_passes_are_javas_in_javas_order() {
             "CheckedDefectsToLists",
             "SubstringClamp",
             "AggregatesDeliverDouble",
+            "SelectMerge",
+            "SelectLayers",
             "ConstantKeysAsExpressions",
             "RootNumericTypes",
         ]

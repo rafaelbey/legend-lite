@@ -587,8 +587,13 @@ impl AnsiSqlRenderer for MongoDb {
         false
     }
 
+    /// A relation the statement reads more than once written back where each read stands: a pipeline has no common
+    /// table expressions (main's SharedRelationsInPlace, 2026-11-04), then the carriers.
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
-        vec![Box::new(carrier::CarrierStrategies::new(CAPS))]
+        vec![
+            Box::new(crate::shared_relations::SharedRelationsInPlace::all()),
+            Box::new(carrier::CarrierStrategies::new(CAPS)),
+        ]
     }
 
     /// A collection's `_id` declared `OTHER` (an objectId) is read as its hex text.

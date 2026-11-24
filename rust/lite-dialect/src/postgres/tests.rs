@@ -1385,6 +1385,8 @@ fn the_passes_are_postgres_list() {
             "StringCountsAsInt",
             "AggregatesDeliverDouble",
             "QualifyToSubselect",
+            "SelectMerge",
+            "SelectLayers",
             "ConstantKeysAsExpressions",
             "RootNumericTypes",
         ]

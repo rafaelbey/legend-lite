@@ -1895,3 +1895,11 @@ The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
   label, a root star is spelled as the columns it passes through (a join's sides in turn, a padded side nullable, a
   star's exceptions left out), a star over a source that declares no columns kept whole; the query's root and a
   snapshot's copy (`create_table_as`) alone; `labels_results` false on the engine-text printers and MongoDB.
+- **The select passes** (`src/select_levels.rs`, `src/shared_relations.rs`; main's `5b7803675`, `8b948df5d`,
+  `07ce4597b`, `4c3a2cfbe`): `SelectMerge` (a select over one subselect written over its source where every row, value
+  and raise is kept) and `SelectLayers` (a chain of windowed levels laid out again, each value once at its lowest level)
+  on DuckDB, H2, Postgres, SQLite, ClickHouse and Snowflake, each with its database's bare label (`BareLabel`: as
+  written, upper case on H2, lower case on Postgres); H2's `ProjectionWrapsFold`; `typing::raises_nothing` (Java's
+  `SqlExpr.raisesNothing`); MongoDB's `SharedRelationsInPlace` (with `AliasPrefix`), which the seam's
+  `sharedRelationsInPlace` also answers for the database judge's side (`RustDialects.sharedRelationsInPlace`,
+  `BodyDriver.planValue`). Their Java is deleted.

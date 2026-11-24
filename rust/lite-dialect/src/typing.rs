@@ -1456,6 +1456,88 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
     }
 }
 
+/// Java's `SqlExpr.raisesNothing(e)` (main's `5b7803675`, merged 2026-11-23): whether evaluating `e` can raise
+/// nothing and keeps its select's rows -- no raising call (`SqlFn::RAISING`), no UNNEST (a row per element), no checked
+/// narrowing or JSON cast, no cast that may fail to parse its text, no subquery, no plain aggregate (its select's
+/// grouping reads it), no star, deferred text or temp table. A window over such values is one, but one whose frame
+/// has a computed bound (written inside its check, which raises).
+pub fn raises_nothing(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Call { r#fn, .. } => {
+            !SqlFn::RAISING.contains(r#fn) && *r#fn != SqlFn::Unnest && children(e).iter().all(|c| raises_nothing(c))
+        }
+        SqlExpr::Cast { value, target, .. } => {
+            *target != SqlType::Scalar(Scalar::Json) && !may_fail_to_parse(value, target) && raises_nothing(value)
+        }
+        SqlExpr::WindowCall {
+            r#fn,
+            partition_by,
+            order_by,
+            frame,
+            ..
+        } => {
+            let (args, reducer_order): (&[SqlExpr], &[lite_sql::SortKey]) = match r#fn.as_ref() {
+                SqlAgg::Reducer(r) => (&r.args, &r.order_by),
+                SqlAgg::RankingFn { args, .. } | SqlAgg::ValueFn { args, .. } => (args, &[]),
+            };
+            args.iter().all(raises_nothing)
+                && reducer_order.iter().all(|k| raises_nothing(&k.expr))
+                && partition_by.iter().all(raises_nothing)
+                && order_by.iter().all(|k| raises_nothing(&k.expr))
+                // a bound the database computes is written inside its check, which raises (FrameGuard)
+                && frame
+                    .as_ref()
+                    .is_none_or(|f| !f.computed() && f.offsets().into_iter().all(raises_nothing))
+        }
+        SqlExpr::CheckedOne { .. }
+        | SqlExpr::CheckedDefects { .. }
+        | SqlExpr::CheckedChildValue { .. }
+        | SqlExpr::ScalarSubquery { .. }
+        | SqlExpr::Exists { .. }
+        | SqlExpr::InSubquery { .. }
+        | SqlExpr::Quantified { .. }
+        | SqlExpr::Star { .. }
+        | SqlExpr::StarExcept { .. }
+        | SqlExpr::DeferredTdsString { .. }
+        | SqlExpr::TempTableInSplice { .. } => false,
+        // an aggregate of any record keeps no row of its own: dropped unread, its select's rows would be its source's
+        _ => {
+            !matches!(e, SqlExpr::Reducer(_)) && !aggregates_select(e) && children(e).iter().all(|c| raises_nothing(c))
+        }
+    }
+}
+
+/// Java's `SqlExpr.mayFailToParse(c)`: whether a cast reads text as a value that text may not spell -- a number, a
+/// decimal, a Boolean, a date, a time -- its value text, or of a type not known.
+fn may_fail_to_parse(value: &SqlExpr, target: &SqlType) -> bool {
+    let parsed = match target {
+        SqlType::Scalar(s) => matches!(
+            s,
+            Scalar::Boolean
+                | Scalar::Integer
+                | Scalar::Bigint
+                | Scalar::Hugeint
+                | Scalar::Double
+                | Scalar::Date
+                | Scalar::Timestamp
+                | Scalar::Timestamptz
+                | Scalar::Time
+        ),
+        SqlType::Decimal { .. } => true,
+        _ => false,
+    };
+    if !parsed {
+        return false;
+    }
+    match value.r#type() {
+        TypeFact::Typed { r#type, .. } => {
+            *r#type == SqlType::Scalar(Scalar::Varchar) || *r#type == SqlType::Scalar(Scalar::Json)
+        }
+        TypeFact::Bottom | TypeFact::Raises => false,
+        TypeFact::Unknown => true,
+    }
+}
+
 /// Java's `SqlQuery.outputs()`: a select's and a union's own, a WITH's body's.
 pub fn query_outputs(q: &SqlQuery) -> &[OutputCol] {
     match q {

@@ -41,6 +41,7 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
+use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
 use crate::statement::RenderedStatement;
 use crate::typing::{children, source_alias};
 use crate::writer::SqlWriter;
@@ -1762,6 +1763,10 @@ impl AnsiSqlRenderer for Sqlite {
             Box::new(explosion_markers::SelectListUnnestAsLateral::default()),
             Box::new(explosion_markers::StarOverExplosionUnwrapped),
             Box::new(crate::shared_passes::QualifyToSubselect::by_outputs()),
+            // a select over one subselect merged into it, a chain of windowed levels laid out again (main's
+            // SelectMerge and SelectLayers), a bare name labelled as written
+            Box::new(SelectMerge::new(BareLabel::AsWritten)),
+            Box::new(SelectLayers::new(BareLabel::AsWritten)),
             Box::new(crate::passes::ConstantKeysAsExpressions::default()),
             Box::new(crate::common_subexpressions::CommonSubexpressions::new()),
         ]

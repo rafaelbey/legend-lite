@@ -578,13 +578,14 @@ fn the_facts_and_the_pass_list_are_javas() {
     assert_eq!(d.keys_snapshot().unwrap(), KeysSnapshot::None);
     assert_eq!(d.result_column_limit().unwrap(), None);
     let names: Vec<&str> = d.passes().iter().map(|p| p.name()).collect();
-    assert_eq!(names, ["CarrierStrategies"]);
+    assert_eq!(names, ["SharedRelationsInPlace", "CarrierStrategies"]);
     let rendered: Vec<&str> = ansi::render_passes(&d).iter().map(|p| p.name()).collect();
     assert_eq!(
         rendered,
         [
             "FloatPrintText.Expansion",
             "FloatCanonText.Expansion",
+            "SharedRelationsInPlace",
             "CarrierStrategies",
             "StoredReads"
         ]

@@ -57,22 +57,6 @@ const SUBQUERIES: &[SqlFn] = &[
     SqlFn::PureSplitPart,
 ];
 
-/// The calls that raise (or answer a fresh value) when evaluated: never moved out of a branch.
-const RAISING: &[SqlFn] = &[
-    SqlFn::Error,
-    SqlFn::ParseInt,
-    SqlFn::ParseDate,
-    SqlFn::Acos,
-    SqlFn::Asin,
-    SqlFn::AddInterval,
-    SqlFn::AddIntervalTemporal,
-    SqlFn::Strptime,
-    SqlFn::Guid,
-    SqlFn::Timezone,
-    SqlFn::MakeDate,
-    SqlFn::MakeTimestamp,
-];
-
 /// Java's `CommonSubexpressions`, one per render.
 #[derive(Debug, Default)]
 pub struct CommonSubexpressions {
@@ -351,7 +335,7 @@ fn bind_shape(e: &SqlExpr) -> Option<(&SqlSelect, &SqlSelect)> {
 /// window, or a subquery but a bind (Java's `movable`'s switch).
 fn own_movable(e: &SqlExpr) -> bool {
     match e {
-        SqlExpr::Call { r#fn, .. } => !RAISING.contains(r#fn),
+        SqlExpr::Call { r#fn, .. } => !SqlFn::RAISING.contains(r#fn),
         SqlExpr::Cast { target, .. } => *target != SqlType::Scalar(Scalar::Json),
         SqlExpr::CheckedOne { .. }
         | SqlExpr::CheckedDefects { .. }

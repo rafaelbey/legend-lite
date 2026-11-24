@@ -718,8 +718,9 @@ public final class BodyDriver {
             // mode composes the side into a verdict statement of its own (VerdictSql), as a derived table or a wrapped
             // select, and a WITH cannot sit there -- the corpus's database judge cast nine graph fetches' WITH to a
             // SELECT (2026-11-06, CI on #81). The side's rows are the same; the host judge and the program's own
-            // statements keep the WITH.
-            b = new BarePlan(null, com.legend.sql.dialect.SharedRelationsInPlace.all().rewriteRoot(b.plan()), b.root(),
+            // statements keep the WITH. The pass is the Rust library's (stage A, 2026-11-23: main's
+            // SharedRelationsInPlace replayed into lite-dialect, reached through the seam's sharedRelationsInPlace).
+            b = new BarePlan(null, com.legend.sql.dialect.RustDialects.provider().sharedRelationsInPlace(b.plan()), b.root(),
                     b.declaredInfo(), b.env(), b.storeFree());
         }
         return planned(b, rider);

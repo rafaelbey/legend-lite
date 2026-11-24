@@ -925,6 +925,8 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "SubstringClamp",
             "ConstantKeysAsExpressions",
             "OuterJoinSubqueryFilters",
+            "SelectMerge",
+            "SelectLayers",
             "VariantEgress",
             "StoredReads",
         ]
@@ -932,5 +934,13 @@ fn the_pass_pipeline_runs_in_javas_order() {
     let mut scan = DuckDb::new();
     scan.engine_scan_order = true;
     let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
-    assert_eq!(names[9..11], ["OuterJoinSubqueryFilters", "StableScanOrder"]);
+    assert_eq!(
+        names[9..13],
+        [
+            "OuterJoinSubqueryFilters",
+            "SelectMerge",
+            "SelectLayers",
+            "StableScanOrder"
+        ]
+    );
 }

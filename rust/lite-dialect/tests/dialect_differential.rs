@@ -11,7 +11,10 @@
 //! answers them: a query's text, a select list or null, a collection parameter's template, an alias, the temp table's
 //! read. Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
 //! its input the seam's `payload` (`{"source", "elements", "boundBefore", "runValues"}`) and its answer the delivered
-//! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text.
+//! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text; one is no
+//! dialect's but every dialect's (the provider asks DuckDb's), `sharedRelationsInPlace`, its input a MIR query and its
+//! answer the query with each shared relation written in place, as compact MirJson (main's `SharedRelationsInPlace`,
+//! which `BodyDriver.planValue` asks through the seam).
 //!
 //! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
 //! `LITE_DIALECT_FLOORS`) of its statements are identical. Each prints the counts by op and by MIR kind, the first
@@ -31,7 +34,8 @@ use lite_dialect::{DataPayload, EngineTextDialect, PlanParam, Refusal, RenderedS
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
 use lite_sql::{
     AggFn, ColumnKind, ColumnType, JoinKind, MAX_DEPTH, Origin, Projection, Scalar, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_expr, read_query, read_source, write_source,
+    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_expr, read_query, read_source, write_query,
+    write_source,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -675,8 +679,18 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
         "deliver" => (text(delivered(d, mir)?), None),
         // main's CsvLoad (A3, merged 2026-11-23): its record text
         "csvLoad" => (text(d.csv_load(&read_dml(mir)?).map(|l| l.to_string())), None),
+        // main's SharedRelationsInPlace.all() (4c3a2cfbe, merged 2026-11-23), every dialect's: the query it rewrites,
+        // as MirJson writes it
+        "sharedRelationsInPlace" => (text(in_place(read_query(mir)?)), None),
         other => panic!("unknown op {other}"),
     })
+}
+
+/// `q` with each shared relation written in place, as compact MirJson.
+fn in_place(q: SqlQuery) -> Result<String, Refusal> {
+    lite_dialect::shared_relations::SharedRelationsInPlace::all()
+        .rewrite_root(q)
+        .map(|q| to_compact(&write_query(&q)))
 }
 
 /// `deliver`'s input (`{"source", "elements", "boundBefore", "runValues"}`, the seam's `payload`) delivered by `d`: the
@@ -1441,7 +1455,8 @@ fn input_key_of(op: &str) -> &'static str {
         | "query.renderInline"
         | "query.renderStatement"
         | "engine.renderAsAliased"
-        | "engine.selectList" => "query",
+        | "engine.selectList"
+        | "sharedRelationsInPlace" => "query",
         "ddl.render" => "ddl",
         "dml.render" | "dml.renderStatement" => "dml",
         "deliver" => "payload",
@@ -1482,6 +1497,7 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
             engine(d.as_ref()).in_temp_table_select(mir.as_str().unwrap()),
         )),
         "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
+        "sharedRelationsInPlace" => in_place(read_query(obj()).unwrap()).map(Direct::Json),
         "csvLoad" => d.csv_load(&read_dml(obj()).unwrap()).map(|l| {
             let texts = |v: &[String]| Node::Arr(v.iter().cloned().map(Node::Str).collect());
             let mut o = Obj::new();

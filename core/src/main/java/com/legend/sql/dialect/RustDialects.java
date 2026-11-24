@@ -44,6 +44,13 @@ public interface RustDialects {
     /** The statements the library's {@link StableScanOrder} has changed in this process, every dialect's. */
     long scanOrderFirings();
 
+    /** {@code query} with each relation it reads more than once (the lowering's {@code WITH __let<n>},
+     *  {@link com.legend.sql.SqlWith#SHARED_PREFIX}) written back where each read stands, a derived table whose aliases
+     *  are prefixed: the library's {@code SharedRelationsInPlace} (main's, 2026-11-04; its Java went to the library in
+     *  stage A, 2026-11-23), every dialect's. The database judge composes a side into a verdict statement of its own,
+     *  where a WITH cannot sit (testplan's BodyDriver). */
+    com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query);
+
     /**
      * An engine-text dialect as the Rust library answers it (rust/lite-dialect/SEAM.md §3b): a {@link SqlDialect} and
      * the engine text's own entry points. Not {@link EngineTextDialect}, which the engine-text shims implement over
