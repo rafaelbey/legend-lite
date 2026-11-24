@@ -222,15 +222,18 @@ pub fn select<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlSelect, depth
     }
     if let Some(wh) = &s.r#where {
         d.nl(w, depth);
-        w.append("WHERE ").expr(d, wh, 0)?;
+        w.append("WHERE ");
+        d.condition(w, wh)?;
     }
     if !s.group_by.is_empty() {
         d.nl(w, depth);
-        w.append("GROUP BY ").list(d, &s.group_by)?;
+        w.append("GROUP BY ");
+        d.group_by_keys(w, s)?;
     }
     if let Some(h) = &s.having {
         d.nl(w, depth);
-        w.append("HAVING ").expr(d, h, 0)?;
+        w.append("HAVING ");
+        d.condition(w, h)?;
     }
     if s.qualify.is_some() {
         d.append_qualify(w, s, depth)?;
@@ -553,7 +556,8 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             d.source(w, right, depth)?;
             if let Some(on) = on {
                 let condition = d.join_condition(*kind, on);
-                w.append(" ON ").expr(d, &condition, 0)?;
+                w.append(" ON ");
+                d.condition(w, &condition)?;
             }
             Ok(())
         }
@@ -1049,6 +1053,23 @@ pub fn json_array_agg<D: AnsiSqlRenderer>(
 
 // ---- the helpers a dialect's call arms name (Java's protected final methods)
 
+/// A statement's condition (Java's `condition`): the value where a boolean is required, at the lowest precedence.
+pub fn condition<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr) -> Result<(), Refusal> {
+    d.boolean_operand(w, e, 0)
+}
+
+/// A value where a boolean is required (Java's `booleanOperand`): the expression as any other.
+pub fn boolean_operand<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, prec: i32) -> Result<(), Refusal> {
+    w.expr(d, e, prec)?;
+    Ok(())
+}
+
+/// `s`'s GROUP BY keys (Java's `groupByKeys`): each its expression.
+pub fn group_by_keys<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+    w.list(d, &s.group_by)?;
+    Ok(())
+}
+
 /// The ANSI infix operators: semantic entry -> (sql, precedence); higher binds tighter.
 pub fn infix_of(f: SqlFn) -> Option<(&'static str, i32)> {
     Some(match f {
@@ -1090,15 +1111,17 @@ pub fn infix<D: AnsiSqlRenderer>(
         if i > 0 {
             w.append(&pad).append(sql).append(&pad);
         }
-        w.expr(
-            d,
-            a,
-            if (i > 0 && trailing_own_value) || non_associative {
-                prec + 1
-            } else {
-                prec
-            },
-        )?;
+        let operand_prec = if (i > 0 && trailing_own_value) || non_associative {
+            prec + 1
+        } else {
+            prec
+        };
+        if matches!(f, SqlFn::And | SqlFn::Or) {
+            // a logical operand, where the database requires a boolean (condition's rule)
+            d.boolean_operand(w, a, operand_prec)?;
+        } else {
+            w.expr(d, a, operand_prec)?;
+        }
     }
     if wrap {
         w.append(")");
@@ -1175,7 +1198,8 @@ pub fn not_prefix<D: AnsiSqlRenderer>(
     if 3 < parent_prec {
         w.append("(");
     }
-    w.append("NOT ").expr(d, arg(a, 0)?, 3)?;
+    w.append("NOT ");
+    d.boolean_operand(w, arg(a, 0)?, 3)?;
     if 3 < parent_prec {
         w.append(")");
     }
@@ -1453,10 +1477,9 @@ pub fn case_expr<D: AnsiSqlRenderer>(
 ) -> Result<(), Refusal> {
     w.append("CASE");
     for wh in whens {
-        w.append(" WHEN ")
-            .expr(d, &wh.condition, 0)?
-            .append(" THEN ")
-            .expr(d, &wh.then, 0)?;
+        w.append(" WHEN ");
+        d.condition(w, &wh.condition)?;
+        w.append(" THEN ").expr(d, &wh.then, 0)?;
     }
     if let Some(o) = otherwise {
         w.append(" ELSE ").expr(d, o, 0)?;
@@ -2822,7 +2845,8 @@ pub fn standard_update<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<SqlWri
             .expr(d, &read.projections[i].expr, 0)?;
     }
     if let Some(wh) = &read.r#where {
-        w.append(" WHERE ").expr(d, wh, 0)?;
+        w.append(" WHERE ");
+        d.condition(&mut w, wh)?;
     }
     w.append(";");
     Ok(w)
@@ -2850,7 +2874,8 @@ pub fn standard_delete_where<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<
     );
     w.append(&head);
     if let Some(wh) = &read.r#where {
-        w.append(" WHERE ").expr(d, wh, 0)?;
+        w.append(" WHERE ");
+        d.condition(&mut w, wh)?;
     }
     w.append(";");
     Ok(w)

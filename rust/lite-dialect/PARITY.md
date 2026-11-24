@@ -1915,3 +1915,8 @@ The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
   its bound is written), the engine-text printers and ClickHouse's RANGE frames; Snowflake's ROWS frames past 1000 rows
   as RANGE frames over the rows' numbers (`long_rows.rs`, Java's LongRowsFramesAsRanges). FrameGuard.java and
   LongRowsFramesAsRanges.java are deleted.
+- **The base renderer's other hooks** (main's AnsiSqlRenderer at `4dfbb5b76`): `condition` (a WHERE, a HAVING, a join's
+  ON, a CASE's WHEN, an UPDATE's and a DELETE's WHERE) and `boolean_operand` (an operand of AND, OR and NOT), where a
+  database requires a boolean, and `group_by_keys`, each the expression as any other in the base -- the hooks
+  Postgres's raise in a condition and ClickHouse's grouping by a numbered raise's name override (their dialects'
+  replay).

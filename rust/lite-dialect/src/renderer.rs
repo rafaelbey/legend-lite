@@ -494,6 +494,24 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::variant_aware_cast(self, w, value, target, conform)
     }
 
+    /// A statement's condition -- its WHERE, its HAVING, a join's ON, a CASE's WHEN -- where the database requires a
+    /// boolean (Java's `condition`, main's 2026-11): the expression as any other unless the dialect writes one there
+    /// otherwise.
+    fn condition(&self, w: &mut SqlWriter, e: &SqlExpr) -> Result<(), Refusal> {
+        ansi::condition(self, w, e)
+    }
+
+    /// A value where a boolean is required -- a condition, an operand of AND or OR, NOT's -- at precedence `prec`
+    /// (Java's `booleanOperand`): the expression as any other unless the dialect writes one there otherwise.
+    fn boolean_operand(&self, w: &mut SqlWriter, e: &SqlExpr, prec: i32) -> Result<(), Refusal> {
+        ansi::boolean_operand(self, w, e, prec)
+    }
+
+    /// `s`'s GROUP BY keys, written (Java's `groupByKeys`): each its expression here.
+    fn group_by_keys(&self, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+        ansi::group_by_keys(self, w, s)
+    }
+
     // ---- window, aggregate, case
 
     /// A CASE; `r#type` is its own type fact (Java's `c.type()`).
