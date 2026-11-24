@@ -19,4 +19,23 @@
 # /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-java.jsonl.zst (54,899,413 bytes, `zstd -d --long=27`),
 # the SHA-256 of its uncompressed text 95b0ef82aeaf692e5c58b369fae02c7f56340fa3cc8dbc921bfa94a47d8604a4
 # (model-texts-java.sha256 beside it; checked 2026-11-12 by decompressing it).
-answers.tsv.zst	ModelAnswers at b3c01005e, cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,564 lines	36657e0d48d93020fccda0d4ca367ef72250b4aa7debd1e3467c587709a78c35
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A). RE-FROZEN 2026-11-23, the owner's ruling 46, stage A, part A3
+# (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10): ModelAnswers re-run at the merged head,
+# worktree-rust-port-phase0's 24685004e (the model package and the text's door as the merge of main at 4dfbb5b76,
+# 703432751, left them: main's, ruling 14), on one jar snapshot of //core:builtin, :door, :model and their closure,
+# the build's JDK, the Rust parser from //rust/lite-ffi at the same commit, no overlay registered: two runs (A, and B
+# with --texts) byte-identical, and byte-identical to the A2 lower-tier replay's run at f77087f58. 11,889 of 87,564
+# asks moved, over 4,125 texts, every one A -> A: 11,722 main's 5e25dba58 (PR #81: a connection names its row-mapping
+# post-processors, ConnectionDefinition.rowMappers, in every connection's JSON), 111 main's S146 (7fd31cf14 with
+# 474af0a89 and 8ba9b87ed: a user function's id spells its relation's columns), 56 both; each moved form with its
+# cause undone hashes to its frozen hash, none unattributed (attribution-2026-11-23-stageA-model.tsv). Still 74,292
+# answered and 13,272 errors. Rust's door agrees on every ask: 87,564 of 87,564
+# (//rust/lite-builtin:model_differential_test). The canonical texts of run B, every pmcd ask of the question set, are
+# archived beside the first freeze's:
+# /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-java-2026-11-23-stageA.jsonl.zst (42,042,803 bytes,
+# `zstd -d --long=27`), the SHA-256 of its uncompressed text
+# 87c44dfb84b728e5eefa2e0cc348ce5990abc1454fc1623d7872099865a07c8f (model-texts-java-2026-11-23-stageA.sha256 beside
+# it; checked by decompressing it). Previous SHA-256 of answers.tsv:
+# 36657e0d48d93020fccda0d4ca367ef72250b4aa7debd1e3467c587709a78c35.
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,564 lines	9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085
+attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	c5723c45b776a4847e89644b673a92cc681e98a42cdc14d87f7da3a60eb58918
