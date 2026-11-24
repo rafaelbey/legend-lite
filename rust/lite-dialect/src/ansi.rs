@@ -924,6 +924,15 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             frame,
             ..
         } => {
+            // a window with a computed frame offset is written inside its check (FrameGuard), by this dialect's CASE
+            if let Some(SqlExpr::Case {
+                whens,
+                otherwise,
+                r#type,
+            }) = frame_guarded(e)?
+            {
+                return d.case_expr(w, &whens, otherwise.as_deref(), &r#type);
+            }
             return d.window_call(w, r#fn, partition_by, order_by, frame.as_ref());
         }
         SqlExpr::Lambda(l) => return d.lambda(w, l),
@@ -1496,25 +1505,144 @@ pub fn over<D: AnsiSqlRenderer>(
             .join(order_by, ", ", |w, k| d.sort_key(w, k))?;
     }
     if let Some(fr) = frame {
-        // STAGE-A-REPLAY: AnsiSqlRenderer.java:writeBound (main's fa9ecbe27): an offset the database computes,
-        // written as its expression, parenthesized, into the writer
-        if fr.computed() {
-            return Err(Refusal::capability(
-                "a frame bound the database computes is not yet replayed into the Rust dialects (stage A)",
-            ));
-        }
-        let text = format!(
-            " {} {} {} {} {}",
-            kw(fr.kind.as_str()),
-            kw("BETWEEN"),
-            d.bound(&fr.from)?,
-            kw("AND"),
-            d.bound(&fr.to)?
-        );
-        w.append(&text);
+        w.append(" ")
+            .append(&kw(fr.kind.as_str()))
+            .append(" ")
+            .append(&kw("BETWEEN"))
+            .append(" ");
+        write_bound(d, w, &fr.from)?;
+        w.append(" ").append(&kw("AND")).append(" ");
+        write_bound(d, w, &fr.to)?;
     }
     w.append(")");
     Ok(())
+}
+
+/// A frame bound into the writer (Java's `writeBound`, main's fa9ecbe27): an offset the database computes as its
+/// expression, parenthesized, so a bound parameter is written at its place (`(? - 1) PRECEDING`); any other as
+/// `bound`'s text.
+pub fn write_bound<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, b: &Bound) -> Result<(), Refusal> {
+    match b {
+        Bound::ComputedPreceding { offset } => {
+            w.append("(").expr(d, offset, 0)?.append(") ");
+            w.append(&d.keyword("PRECEDING"));
+        }
+        Bound::ComputedFollowing { offset } => {
+            w.append("(").expr(d, offset, 0)?.append(") ");
+            w.append(&d.keyword("FOLLOWING"));
+        }
+        other => {
+            let text = d.bound(other)?;
+            w.append(&text);
+        }
+    }
+    Ok(())
+}
+
+/// Upstream's text for a frame that starts after it ends (legend-pure's `rows`/`_range` assert), verbatim, as the
+/// lowering raises it for literal bounds (Java's `FrameGuard.ORDER`).
+pub const FRAME_ORDER: &str =
+    "Invalid window frame boundary - lower bound of window frame cannot be greater than the upper bound!";
+
+/// A computed offset that is negative or empty: lite reads a bound's direction from its shape (S170; Java's
+/// `FrameGuard.SIGN`).
+pub const FRAME_SIGN: &str = "Invalid window frame boundary - a window frame bound written -(n) is n before the current \
+                              row and any other n after it, so a computed n must be neither negative nor empty \
+                              (docs/SEMANTICS_REGISTER.md S170)";
+
+/// A window inside the check of its computed offsets (Java's `FrameGuard.guarded`, main's fa9ecbe27): `CASE WHEN <a
+/// start after the end> THEN <raise> WHEN <a negative or empty offset> THEN <raise> ELSE <window> END`, the database
+/// working out the offsets as upstream checks the numbers it computed; none where its frame has no computed offset or
+/// is already inside its check.
+pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
+    let SqlExpr::WindowCall {
+        r#fn,
+        partition_by,
+        order_by,
+        frame: Some(f),
+        r#type,
+    } = e
+    else {
+        return Ok(None);
+    };
+    if f.checked || !f.computed() {
+        return Ok(None);
+    }
+    let raise = |message: &str| crate::build::call(SqlFn::Error, vec![crate::build::string_lit(message)]);
+    let mut whens = Vec::with_capacity(2);
+    if let (Some(lo), Some(hi)) = (signed(&f.from)?, signed(&f.to)?) {
+        whens.push(crate::build::when(
+            crate::build::call(SqlFn::Greater, vec![lo, hi]),
+            raise(FRAME_ORDER),
+        ));
+    }
+    let mut bad: Option<SqlExpr> = None;
+    for o in f.offsets() {
+        let b = crate::build::call(
+            SqlFn::Or,
+            vec![
+                crate::build::call(SqlFn::IsNull, vec![o.clone()]),
+                crate::build::call(SqlFn::Less, vec![o.clone(), crate::build::int_lit(0)]),
+            ],
+        );
+        bad = Some(match bad {
+            None => b,
+            Some(prev) => crate::build::call(SqlFn::Or, vec![prev, b]),
+        });
+    }
+    if let Some(bad) = bad {
+        whens.push(crate::build::when(bad, raise(FRAME_SIGN)));
+    }
+    let checked = SqlExpr::WindowCall {
+        r#fn: r#fn.clone(),
+        partition_by: partition_by.clone(),
+        order_by: order_by.clone(),
+        frame: Some(f.as_checked()),
+        r#type: r#type.clone(),
+    };
+    Ok(Some(crate::build::case(whens, Some(checked))))
+}
+
+/// A bound's signed place, before the current row negative (Java's `FrameGuard.signed`): none for an unbounded side.
+fn signed(b: &Bound) -> Result<Option<SqlExpr>, Refusal> {
+    Ok(match b {
+        Bound::ComputedPreceding { offset } => Some(crate::build::call(SqlFn::Negate, vec![offset.as_ref().clone()])),
+        Bound::ComputedFollowing { offset } => Some(offset.as_ref().clone()),
+        Bound::Preceding { offset } => Some(signed_literal(offset, true)),
+        Bound::Following { offset } => Some(signed_literal(offset, false)),
+        Bound::CurrentRow => Some(crate::build::int_lit(0)),
+        Bound::UnboundedPreceding | Bound::UnboundedFollowing => None,
+        // an interval frame keeps literal bounds (Frames.intervalBound): never beside a computed one
+        Bound::IntervalPreceding { .. } | Bound::IntervalFollowing { .. } => {
+            return Err(Refusal::illegal_state("an interval frame bound beside a computed one"));
+        }
+    })
+}
+
+/// Java's `FrameGuard.literal`: a literal frame offset as a number literal, negated before the current row.
+fn signed_literal(n: &Offset, negative: bool) -> SqlExpr {
+    match n {
+        Offset::Int(v) => crate::build::int_lit(if negative { v.wrapping_neg() } else { *v }),
+        Offset::Dec(v) => crate::build::decimal_lit(if negative { negated(v) } else { v.clone() }),
+        Offset::Float(v) => crate::build::float_lit(if negative { -v.value() } else { v.value() }),
+    }
+}
+
+/// `BigDecimal.negate()`: the sign turned, a zero kept as it is.
+fn negated(v: &BigDecimal) -> BigDecimal {
+    let text = v.as_str();
+    let zero = text
+        .split(['E', 'e'])
+        .next()
+        .is_some_and(|m| m.chars().all(|c| matches!(c, '0' | '.' | '-' | '+')));
+    if zero {
+        return v.clone();
+    }
+    let turned = match text.strip_prefix('-') {
+        Some(rest) => rest.to_owned(),
+        None => format!("-{text}"),
+    };
+    BigDecimal::parse(&turned).unwrap_or_else(|_| v.clone())
 }
 
 /// A window frame bound.

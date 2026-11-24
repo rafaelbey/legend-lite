@@ -3176,6 +3176,14 @@ impl AnsiSqlRenderer for EngineStyle {
         order_by: &[SortKey],
         frame: Option<&Frame>,
     ) -> Result<(), Refusal> {
+        if frame.is_some_and(Frame::computed) {
+            // legend-engine's text holds the number its planning computed; this printer computes none (main's
+            // fa9ecbe27)
+            return Err(Refusal::capability(
+                "a window frame offset the database computes reached legend-engine's text, which holds the number \
+                 its planning computed",
+            ));
+        }
         if let SqlAgg::Reducer(r) = f
             && r.r#fn == AggFn::StringAgg
             && !r.order_by.is_empty()

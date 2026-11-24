@@ -1908,3 +1908,10 @@ The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
   running MAX or MIN of the right's dates over one stream of both sides) where its shape reads so, else the correlated
   MAX; a star over the matched side spelled without the match (`spelled_over_as_of`); a parenthesized conjunction
   flattened.
+- **The frames** (main's `fa9ecbe27`, `c77bb9948`): a bound the database computes written as its expression,
+  parenthesized, into the writer (`ansi::write_bound`; SQLite's own frame writer too), the window inside the CASE that
+  checks its offsets (`ansi::frame_guarded`, Java's FrameGuard: upstream's text for a start after the end, S170's for
+  a negative or empty offset); refused by name on MariaDB and MySQL, BigQuery, Databricks, Snowflake, MongoDB (where
+  its bound is written), the engine-text printers and ClickHouse's RANGE frames; Snowflake's ROWS frames past 1000 rows
+  as RANGE frames over the rows' numbers (`long_rows.rs`, Java's LongRowsFramesAsRanges). FrameGuard.java and
+  LongRowsFramesAsRanges.java are deleted.

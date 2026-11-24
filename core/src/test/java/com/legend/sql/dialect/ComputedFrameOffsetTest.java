@@ -28,6 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ComputedFrameOffsetTest {
 
+    /** Upstream's text for a start after the end, verbatim (legend-pure's {@code rows}/{@code _range} assert). */
+    private static final String ORDER = "Invalid window frame boundary - lower bound of window frame cannot be greater"
+            + " than the upper bound!";
+
     private static final SqlSource.Table T = new SqlSource.Table("T", "t0", List.of(), false, java.util.Map.of(),
             com.legend.sql.NameQuoting.BARE);
 
@@ -52,7 +56,9 @@ class ComputedFrameOffsetTest {
             assertTrue(sql.matches("(?s).*ROWS BETWEEN \\(.*3.* - .*1.*\\) PRECEDING AND CURRENT ROW.*"),
                     t + ": " + sql);
             assertTrue(sql.contains("CASE WHEN"), t + ": the check: " + sql);
-            assertTrue(sql.contains(FrameGuard.ORDER) && sql.contains("S170"), t + ": both refusals: " + sql);
+            // upstream's text for a start after the end (main's FrameGuard.ORDER; FrameGuard is the Rust library's since
+            // stage A, 2026-11-23: ansi::FRAME_ORDER)
+            assertTrue(sql.contains(ORDER) && sql.contains("S170"), t + ": both refusals: " + sql);
         }
     }
 

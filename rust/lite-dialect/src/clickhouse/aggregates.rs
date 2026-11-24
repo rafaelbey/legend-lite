@@ -99,6 +99,12 @@ fn millis(b: &Bound) -> Result<Bound, Refusal> {
         Bound::IntervalFollowing { n, unit } => Bound::Following {
             offset: Offset::Int(multiply_exact(*n, unit_millis(unit)?)?),
         },
+        // an interval frame keeps literal bounds (Frames.intervalBound): never beside a computed one
+        Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
+            return Err(Refusal::illegal_state(
+                "a computed frame offset in an interval RANGE frame",
+            ));
+        }
         other => other.clone(),
     })
 }
@@ -623,6 +629,17 @@ impl ClickHouse {
         order_by: &[SortKey],
         frame: Option<&Frame>,
     ) -> Result<(), Refusal> {
+        if let Some(fr) = frame
+            && fr.computed()
+            && fr.kind == FrameKind::Range
+        {
+            // a RANGE frame of offsets is rewritten here (nullsAtEdge, fractionalRange) by its numbers; a ROWS frame's
+            // computed offset is ClickHouse's own (main's fa9ecbe27, measured 2026-10-31)
+            return Err(Refusal::capability(
+                "a RANGE window frame offset the database computes reached ClickHouse, whose RANGE frames of offsets \
+                 are rewritten by their numbers",
+            ));
+        }
         let mut keys: Vec<SortKey> = order_by.to_vec();
         let mut frame: Option<Frame> = frame.cloned();
         if let Some(fr) = &frame

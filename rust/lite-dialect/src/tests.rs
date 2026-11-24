@@ -944,3 +944,41 @@ fn the_pass_pipeline_runs_in_javas_order() {
         ]
     );
 }
+
+#[test]
+fn a_computed_frame_offset_is_written_inside_its_check() {
+    // main's fa9ecbe27 (FrameGuard, writeBound): (3 - 1) PRECEDING, the window inside the CASE the database works out
+    let v = SqlExpr::Column(lite_sql::Column {
+        table: Some("t0".into()),
+        name: "V".into(),
+        r#type: TypeFact::Typed {
+            r#type: SqlType::Scalar(Scalar::Bigint),
+            nullable: true,
+        },
+        origin: Some(Origin::Physical),
+    });
+    let offset = call(SqlFn::Minus, vec![int_lit(3), int_lit(1)]);
+    let w = crate::build::window_call(
+        lite_sql::SqlAgg::Reducer(crate::build::reducer(lite_sql::AggFn::Sum, vec![v], false, Vec::new())),
+        vec![col("t0", "P", Origin::Physical)],
+        vec![SortKey {
+            expr: col("t0", "O", Origin::Physical),
+            ascending: true,
+            null_order: None,
+            output_name: None,
+        }],
+        Some(lite_sql::Frame {
+            kind: lite_sql::FrameKind::Rows,
+            from: lite_sql::Bound::ComputedPreceding {
+                offset: Box::new(offset),
+            },
+            to: lite_sql::Bound::CurrentRow,
+            checked: false,
+        }),
+    );
+    let s = select(vec![proj(w, Some("s"))], table("T", "t0"));
+    let sql = SqlDialect::render(&DuckDb::new(), query(s)).unwrap();
+    assert!(sql.contains("ROWS BETWEEN (3 - 1) PRECEDING AND CURRENT ROW"), "{sql}");
+    assert!(sql.starts_with("SELECT CASE WHEN -(3 - 1) > 0 THEN error("), "{sql}");
+    assert!(sql.contains(crate::ansi::FRAME_ORDER) && sql.contains("S170"), "{sql}");
+}

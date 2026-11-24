@@ -1331,13 +1331,6 @@ fn windows(
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for i in 0..rewrite.found.len() {
         let c = parts(&rewrite.found[i]);
-        // STAGE-A-REPLAY: MongoDbPipeline.java:bound (main's fa9ecbe27) refuses a computed offset where it writes the
-        // bound; refused here, before any window is written, with main's words
-        if c.frame.is_some_and(Frame::computed) {
-            return Err(Refusal::capability(
-                "a window frame offset the database computes reached MongoDB, whose window bounds are numbers",
-            ));
-        }
         let mut placed = false;
         for group in groups.iter_mut() {
             let first = parts(&rewrite.found[group[0]]);
@@ -1450,7 +1443,7 @@ fn windows(
                 w.append(if comma { ", " } else { "" });
                 comma = true;
                 let field = format!("{WINDOW_MARKER}{i}");
-                let window = documents_window(&c);
+                let window = documents_window(&c)?;
                 let read = aggregates::window_output(d, w, c.r#fn, &field, &window)?;
                 put(&mut reads, field, read);
             }
@@ -1469,7 +1462,7 @@ fn windows(
                 w.append(if comma { ", " } else { "" });
                 comma = true;
                 let field = format!("{WINDOW_MARKER}{i}");
-                let window = to_current_window(&c);
+                let window = to_current_window(&c)?;
                 let read = aggregates::window_output(d, w, c.r#fn, &field, &window)?;
                 put(&mut reads, field, read);
             }
@@ -1572,37 +1565,37 @@ fn partition_by(d: &MongoDb, w: &mut SqlWriter, spec: &Call<'_>) -> Result<(), R
 }
 
 /// A sorted-stage call's `, "window": {"documents": [...]}` for a ROWS frame; nothing otherwise.
-fn documents_window(c: &Call<'_>) -> Pc<'static> {
-    match c.frame {
+fn documents_window(c: &Call<'_>) -> Result<Pc<'static>, Refusal> {
+    Ok(match c.frame {
         Some(f) if f.kind == FrameKind::Rows => text(
             [
                 ", \"window\": {\"documents\": [",
-                &bound(&f.from, false),
+                &bound(&f.from, false)?,
                 ", ",
-                &bound(&f.to, false),
+                &bound(&f.to, false)?,
                 "]}",
             ]
             .concat(),
         ),
         _ => text(""),
-    }
+    })
 }
 
 /// A dense-rank-sorted call's `, "window": {"range": [...]}`: the frame's unbounded and current bounds, or SQL's
 /// default over an order, unbounded preceding to the current row.
-fn to_current_window(c: &Call<'_>) -> Pc<'static> {
+fn to_current_window(c: &Call<'_>) -> Result<Pc<'static>, Refusal> {
     let (from, to) = match c.frame {
         None => ("\"unbounded\"".to_owned(), "0".to_owned()),
-        Some(f) => (bound(&f.from, true), bound(&f.to, true)),
+        Some(f) => (bound(&f.from, true)?, bound(&f.to, true)?),
     };
-    text([", \"window\": {\"range\": [", &from, ", ", &to, "]}"].concat())
+    Ok(text([", \"window\": {\"range\": [", &from, ", ", &to, "]}"].concat()))
 }
 
 /// A key-sorted call's `, "window": {"range": [...], "unit": ...}`: the frame's bounds as offsets of the key, which the
 /// stage sorts ascending -- a descending order's bounds negated and swapped.
 fn offset_window(f: &Frame, ascending: bool) -> Result<Pc<'static>, Refusal> {
-    let mut from = bound(&f.from, true);
-    let mut to = bound(&f.to, true);
+    let mut from = bound(&f.from, true)?;
+    let mut to = bound(&f.to, true)?;
     let from_unit = unit_of(&f.from)?;
     let to_unit = unit_of(&f.to)?;
     let mut unit = from_unit.or(to_unit);
@@ -1674,19 +1667,21 @@ fn number_text(n: &lite_sql::Offset) -> String {
 }
 
 /// A frame bound as `$setWindowFields` spells it. The current row of a range window is the offset 0.
-fn bound(b: &Bound, range: bool) -> String {
-    match b {
+fn bound(b: &Bound, range: bool) -> Result<String, Refusal> {
+    Ok(match b {
         Bound::UnboundedPreceding | Bound::UnboundedFollowing => "\"unbounded\"".to_owned(),
         Bound::CurrentRow => (if range { "0" } else { "\"current\"" }).to_owned(),
         Bound::Preceding { offset: n } => format!("-{}", number_text(n)),
         Bound::Following { offset: n } => number_text(n),
         Bound::IntervalPreceding { n, .. } => format!("-{n}"),
         Bound::IntervalFollowing { n, .. } => n.to_string(),
-        // main's (fa9ecbe27): refused by name before a bound is written (the window groups' walk)
+        // a $setWindowFields window's bounds are numbers in the stage itself (main's fa9ecbe27)
         Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => {
-            unreachable!("a computed frame offset is refused before its window is written")
+            return Err(Refusal::capability(
+                "a window frame offset the database computes reached MongoDB, whose window bounds are numbers",
+            ));
         }
-    }
+    })
 }
 
 /// The unit of an interval bound, in `$setWindowFields`' names; none for a plain bound.

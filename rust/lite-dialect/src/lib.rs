@@ -59,6 +59,7 @@ pub mod host_ops;
 pub mod java;
 pub mod java_time;
 pub mod json;
+pub mod long_rows;
 pub mod mariadb;
 pub mod mongodb;
 pub mod passes;

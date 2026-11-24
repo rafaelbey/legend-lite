@@ -738,15 +738,26 @@ impl Sqlite {
             any = true;
         }
         if let Some(f) = frame {
-            let from = self.frame_bound(&f.from, days)?;
-            let to = self.frame_bound(&f.to, days)?;
             w.append(if any { " " } else { "" })
                 .append(f.kind.as_str())
-                .append(" BETWEEN ")
-                .append(&from);
-            w.append(" AND ").append(&to);
+                .append(" BETWEEN ");
+            self.write_frame_bound(w, &f.from, days)?;
+            w.append(" AND ");
+            self.write_frame_bound(w, &f.to, days)?;
         }
         w.append(")");
+        Ok(())
+    }
+
+    /// A frame bound into the writer (Java's `frameBound(SqlWriter, ...)`, main's fa9ecbe27): an offset the database
+    /// computes as its expression (`ansi::write_bound`; measured 2026-10-31: SQLite takes an expression and a
+    /// parameter, refuses a negative offset), any other as its text.
+    fn write_frame_bound(&self, w: &mut SqlWriter, b: &Bound, days: bool) -> Result<(), Refusal> {
+        if matches!(b, Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. }) {
+            return ansi::write_bound(self, w, b);
+        }
+        let text = self.frame_bound(b, days)?;
+        w.append(&text);
         Ok(())
     }
 
@@ -754,11 +765,6 @@ impl Sqlite {
         match b {
             Bound::IntervalPreceding { n, unit } => Ok(format!("{} PRECEDING", interval_days(*n, unit, days)?)),
             Bound::IntervalFollowing { n, unit } => Ok(format!("{} FOLLOWING", interval_days(*n, unit, days)?)),
-            // STAGE-A-REPLAY: SQLite.java:frameBound and AnsiSqlRenderer.java:writeBound (main's fa9ecbe27): SQLite
-            // takes an offset the database computes as its expression, written into the writer
-            Bound::ComputedPreceding { .. } | Bound::ComputedFollowing { .. } => Err(Refusal::capability(
-                "a frame bound the database computes is not yet replayed into the Rust dialects (stage A)",
-            )),
             other => self.bound(other),
         }
     }

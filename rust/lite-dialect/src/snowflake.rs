@@ -1073,6 +1073,26 @@ impl SqlRewriter for PivotAsGroupBy {
 // The renderer (Java's overrides of AnsiSqlRenderer)
 // ==================================================================
 
+/// The aggregates a window over a RANGE frame of the rows' numbers is written with (Java's `Snowflake.OVER_NUMBERS`,
+/// main's `c77bb9948`): SUM, COUNT, AVG, MIN, MAX, the variances and the deviations, each measured over 2000 rows, and
+/// CORR and the covariances, written from those sums.
+const OVER_NUMBERS: &[AggFn] = &[
+    AggFn::Sum,
+    AggFn::Count,
+    AggFn::Avg,
+    AggFn::Min,
+    AggFn::Max,
+    AggFn::VarSamp,
+    AggFn::VarPop,
+    AggFn::Variance,
+    AggFn::StddevSamp,
+    AggFn::StddevPop,
+    AggFn::Stddev,
+    AggFn::Corr,
+    AggFn::CovarSamp,
+    AggFn::CovarPop,
+];
+
 impl AnsiSqlRenderer for Snowflake {
     /// A `data:` payload bound as one parameter, split here (main's round 2, 2026-11-11): each element a VARIANT, a
     /// frame's record its place as FLATTEN's index from 0; an empty array no row.
@@ -1160,6 +1180,13 @@ impl AnsiSqlRenderer for Snowflake {
             // main's SelectMerge and SelectLayers (2026-11-06): every name quoted, labelled as written
             Box::new(SelectMerge::new(BareLabel::AsWritten)),
             Box::new(SelectLayers::new(BareLabel::AsWritten)),
+            // a window of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (main's
+            // LongRowsFramesAsRanges, c77bb9948)
+            Box::new(crate::long_rows::LongRowsFramesAsRanges::new(
+                "Snowflake",
+                1000,
+                OVER_NUMBERS,
+            )),
             Box::new(passes::ConstantKeysAsExpressions::default()),
             Box::new(shared_passes::RootNumericTypes),
         ]

@@ -565,6 +565,7 @@ fn the_passes_are_javas_in_javas_order() {
             "ExplosionMarkers.StarOverExplosionUnwrapped",
             "SelectMerge",
             "SelectLayers",
+            "LongRowsFramesAsRanges",
             "ConstantKeysAsExpressions",
             "RootNumericTypes",
         ]
@@ -576,4 +577,81 @@ fn the_passes_are_javas_in_javas_order() {
     let names: Vec<&str> = ansi::render_passes(&d).iter().map(|p| p.name()).collect();
     assert_eq!(names.first(), Some(&"CarrierStrategies"));
     assert_eq!(names.last(), Some(&"StoredReads"));
+}
+
+/// A table `t` (`t0`) of a partition key `k`, an order `o` and a value `v`.
+fn kov() -> SqlSource {
+    let out = |n: &str, s: Scalar| lite_sql::OutputCol {
+        name: n.into(),
+        r#type: SqlType::Scalar(s),
+        nullable: true,
+        origin: Origin::Physical,
+    };
+    SqlSource::Table {
+        name: "t".into(),
+        alias: "t0".into(),
+        outputs: vec![
+            out("k", Scalar::Varchar),
+            out("o", Scalar::Bigint),
+            out("v", Scalar::Double),
+        ],
+        call: false,
+        stored_types: Vec::new(),
+        quoting: NameQuoting::default(),
+    }
+}
+
+fn rows_window(f: AggFn, preceding: i64) -> SqlExpr {
+    build::window_call(
+        SqlAgg::Reducer(build::reducer(
+            f,
+            vec![col("v", typed(Scalar::Double))],
+            false,
+            Vec::new(),
+        )),
+        vec![col("k", typed(Scalar::Varchar))],
+        vec![build::sort_key(col("o", typed(Scalar::Bigint)), true, None, None)],
+        Some(Frame {
+            kind: lite_sql::FrameKind::Rows,
+            from: Bound::Preceding {
+                offset: lite_sql::Offset::Int(preceding),
+            },
+            to: Bound::CurrentRow,
+            checked: false,
+        }),
+    )
+}
+
+#[test]
+fn a_window_of_rows_past_the_limit_is_a_range_over_the_rows_numbers() {
+    // main's LongRowsFramesAsRanges (c77bb9948): 249999 PRECEDING is past Snowflake's 1000 rows
+    let q = |w: SqlExpr| {
+        build::query(
+            build::select_of(
+                vec![build::projection(w, Some("p".into()), None).unwrap()],
+                kov(),
+                vec![],
+            )
+            .unwrap(),
+        )
+    };
+    let sql = SqlDialect::render(&Snowflake::new(), q(rows_window(AggFn::Avg, 249999))).unwrap();
+    assert!(
+        sql.contains("ORDER BY \"t0\".\"__rn0_0\" NULLS LAST RANGE BETWEEN 249999 PRECEDING AND CURRENT ROW")
+            && sql.contains(
+                "ROW_NUMBER() OVER (PARTITION BY \"t0\".\"k\" ORDER BY \"t0\".\"o\" NULLS LAST) AS \"__rn0_0\""
+            ),
+        "{sql}"
+    );
+    // a frame within the limit is written as it is
+    let sql = SqlDialect::render(&Snowflake::new(), q(rows_window(AggFn::Avg, 999))).unwrap();
+    assert!(sql.contains("ROWS BETWEEN 999 PRECEDING AND CURRENT ROW"), "{sql}");
+    // an aggregate not written over numbers is refused by name, naming the ones that are, in Java's enum order
+    let r = SqlDialect::render(&Snowflake::new(), q(rows_window(AggFn::Median, 2000))).unwrap_err();
+    assert_eq!(
+        r.message,
+        "MEDIAN over a ROWS frame of more than 1000 rows reached Snowflake (its limit; the aggregates written over \
+         the rows' numbers: [SUM, COUNT, AVG, MIN, MAX, STDDEV_SAMP, STDDEV_POP, VAR_SAMP, VAR_POP, CORR, COVAR_SAMP, \
+         COVAR_POP, VARIANCE, STDDEV])"
+    );
 }

@@ -94,7 +94,7 @@ fn offset(n: &Offset) -> String {
     }
 }
 
-fn bound(b: &Bound) -> String {
+pub(crate) fn bound(b: &Bound) -> String {
     match b {
         Bound::UnboundedPreceding => "UnboundedPreceding[]".to_owned(),
         Bound::Preceding { offset: n } => format!("Preceding[offset={}]", offset(n)),
