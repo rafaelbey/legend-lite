@@ -45,7 +45,9 @@ pub(crate) mod passes_own;
 
 /// The settings every statement carries (Java's `SETTINGS`).
 pub const SETTINGS: &str = "SETTINGS join_use_nulls = 1, union_default_mode = 'DISTINCT', cast_keep_nullable = 1, \
-                            session_timezone = 'UTC', query_plan_merge_expressions = 0";
+                            session_timezone = 'UTC', query_plan_merge_expressions = 0, \
+                            query_plan_filter_push_down = 0, optimize_functions_to_subcolumns = 0, \
+                            query_plan_use_new_logical_join_step = 0";
 
 /// The correlated subqueries' setting on (Java's `CORRELATED`) and off (`UNCORRELATED`).
 pub const CORRELATED: &str = ", allow_experimental_correlated_subqueries = 1";
@@ -55,6 +57,9 @@ pub const UNCORRELATED: &str = ", allow_experimental_correlated_subqueries = 0";
 #[derive(Debug, Default)]
 pub struct ClickHouse {
     ansi: AnsiState,
+    /// Java's `raises`: numbers each raise this dialect writes (its `error`), so no two of a statement are one
+    /// expression.
+    raises: Cell<u64>,
     /// Java's `nesting`: how deep the writer is in `query` (the root writes the SETTINGS clause).
     nesting: Cell<usize>,
     /// Java's `correlatedExists`: whether the root statement being written holds a correlated subquery.
@@ -474,12 +479,22 @@ fn unnest_of_untyped_empty(e: &SqlExpr) -> bool {
 }
 
 /// Whether a value is a Float literal or Float-typed member beside a Decimal one (Java's `unified`'s test).
-fn needs_unifying(members: &[SqlExpr]) -> bool {
-    let dbl = members.iter().any(|e| is_scalar(e, Scalar::Double));
+fn needs_unifying<'a>(members: impl Iterator<Item = &'a SqlExpr> + Clone) -> bool {
+    let dbl = members.clone().any(|e| is_scalar(e, Scalar::Double));
     let dec = members
-        .iter()
+        .clone()
         .any(|e| matches!(type_of(e), Some(SqlType::Decimal { .. })));
-    dbl && dec
+    // an integer beside a Float64 is its Float64, as DuckDB's DOUBLE (main's `unified`)
+    let whole = members.clone().any(|e| integral(type_of(e)));
+    dbl && (dec || whole)
+}
+
+/// Java's `integral(t)`: an integer scalar type.
+fn integral(t: Option<&SqlType>) -> bool {
+    matches!(
+        t,
+        Some(SqlType::Scalar(Scalar::Bigint | Scalar::Integer | Scalar::Hugeint))
+    )
 }
 
 // ==================================================================
@@ -533,10 +548,10 @@ impl ClickHouse {
         Ok(self.list(xs))
     }
 
-    /// Members written to share a type: where a Float64 and a Decimal meet, each Decimal member is its Float64 (Java's
-    /// `unified`).
+    /// Members written to share a type: where a Float64 meets a Decimal or an integer, each Decimal or integer member
+    /// is its Float64 (Java's `unified`).
     fn unified_member(&self, w: &mut SqlWriter, e: &SqlExpr, unify: bool) -> Result<(), Refusal> {
-        if unify && matches!(type_of(e), Some(SqlType::Decimal { .. })) {
+        if unify && (matches!(type_of(e), Some(SqlType::Decimal { .. })) || integral(type_of(e))) {
             w.append("toFloat64(").expr(self, e, 0)?.append(")");
         } else {
             w.expr(self, e, 0)?;
@@ -567,8 +582,8 @@ impl ClickHouse {
         list
     }
 
-    /// A branch that IS the raise, as the CASE's own type (Java's `branch`).
-    fn branch<'a>(&'a self, e: &'a SqlExpr, slot: Option<&SqlType>) -> Result<P<'a>, Refusal> {
+    /// A branch that IS the raise, as the CASE's own type; any other as its members share a type (Java's `branch`).
+    fn branch<'a>(&'a self, e: &'a SqlExpr, slot: Option<&SqlType>, unify: bool) -> Result<P<'a>, Refusal> {
         if is_raise(e)
             && let Some(slot @ SqlType::Array { .. }) = slot
         {
@@ -589,7 +604,7 @@ impl ClickHouse {
                 Ok(())
             }));
         }
-        Ok(self.ex(e, 0))
+        Ok(pc(move |w| self.unified_member(w, e, unify)))
     }
 
     /// EXISTS; over a select of constants, the rows' own columns selected instead (Java's `exists`).
@@ -1208,16 +1223,19 @@ impl AnsiSqlRenderer for ClickHouse {
 
     // ---- lexical: identifiers, literals, types
 
-    /// Every identifier quoted; a double-quoted declaration is its own spelling.
+    /// Every identifier quoted (ClickHouse's are case-sensitive); a double-quoted declaration is its inner name,
+    /// re-escaped as ClickHouse reads it (its doubled quotes the name's quotes).
     fn ident(&self, name: &str) -> String {
-        if name.len() > 1
-            && name.starts_with('"')
-            && name.ends_with('"')
-            && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
-        {
-            return name.to_owned();
+        if ansi::quoted_identifier(name, '"') {
+            return self.delimited(&name[1..name.len() - 1].replace("\"\"", "\""));
         }
         self.delimited(name)
+    }
+
+    /// ClickHouse's lexer reads a backslash escape inside a quoted identifier as inside a string: a backslash and the
+    /// quote each escaped by a backslash (Java's `delimitedBody`, main's ruling of 2026-11-13).
+    fn delimited_body(&self, name: &str) -> String {
+        name.replace('\\', "\\\\").replace('"', "\\\"")
     }
 
     /// A backslash and a quote escaped by a backslash, a NUL as `\0`.
@@ -1405,7 +1423,43 @@ impl AnsiSqlRenderer for ClickHouse {
         ansi::projection(self, w, p)
     }
 
-    /// A branch that IS the raise is cast to the CASE's own type.
+    /// A computed key its select names is written by that name (Java's `groupByKeys`): a raise is written with its own
+    /// `rand(n)`, so a key holding one is written two ways, and ClickHouse, which matches a select's values to its keys
+    /// by their text, refused the select (measured on 26.3.60.2). A key is its projection by Java's record equality
+    /// (the whole structure, its `Debug` text here).
+    fn group_by_keys(&self, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+        let mut separator = "";
+        for key in &s.group_by {
+            w.append(separator);
+            separator = ", ";
+            let alias = if matches!(key, SqlExpr::Column(_)) {
+                None
+            } else {
+                let text = format!("{key:?}");
+                s.projections
+                    .iter()
+                    .filter(|p| {
+                        p.alias.is_some()
+                            && p.out.as_ref().is_none_or(|o| o.origin != Origin::PerKey)
+                            && format!("{:?}", p.expr) == text
+                    })
+                    .find_map(|p| p.alias.as_deref())
+            };
+            match alias {
+                Some(a) => {
+                    w.append(&self.alias_ident(a));
+                }
+                None => {
+                    w.expr(self, key, 0)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A branch that IS the raise is cast to the CASE's own type (the raise is an Int64, which a CASE of another type
+    /// refuses); and the branches share a type as a list's members do (Java's `unified`: a Decimal or an integer
+    /// beside a computed Float64 is its Float64).
     fn case_expr(
         &self,
         w: &mut SqlWriter,
@@ -1414,15 +1468,16 @@ impl AnsiSqlRenderer for ClickHouse {
         r#type: &TypeFact,
     ) -> Result<(), Refusal> {
         let slot = fact_type(r#type);
+        let unify = needs_unifying(whens.iter().map(|wh| &wh.then).chain(otherwise));
         w.append("CASE");
         for wh in whens {
             w.append(" WHEN ").expr(self, &wh.condition, 0)?.append(" THEN ");
-            let b = self.branch(&wh.then, slot)?;
+            let b = self.branch(&wh.then, slot, unify)?;
             b(w)?;
         }
         if let Some(o) = otherwise {
             w.append(" ELSE ");
-            let b = self.branch(o, slot)?;
+            let b = self.branch(o, slot, unify)?;
             b(w)?;
         }
         w.append(" END");
@@ -1531,7 +1586,7 @@ impl AnsiSqlRenderer for ClickHouse {
             w.append(EMPTY_UNTYPED);
             return Ok(());
         }
-        let unify = needs_unifying(elements);
+        let unify = needs_unifying(elements.iter());
         w.append("[")
             .join(elements, ", ", |w, e| self.unified_member(w, e, unify))?
             .append("]");

@@ -686,6 +686,13 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::delimited(self, name)
     }
 
+    /// `name` escaped for the inside of a delimited identifier, as this database's lexer reads one (Java's
+    /// `delimitedBody`, main's ruling of 2026-11-13): the quote doubled; a dialect whose lexer reads a backslash escape
+    /// there overrides it (ClickHouse, BigQuery).
+    fn delimited_body(&self, name: &str) -> String {
+        ansi::delimited_body(self, name)
+    }
+
     fn star_except_name(&self, name: &str) -> String {
         self.delimited(name)
     }

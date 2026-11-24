@@ -1456,9 +1456,10 @@ impl AnsiSqlRenderer for BigQuery {
         self.delimited(name)
     }
 
-    /// A backtick and a backslash inside a quoted identifier escaped by a backslash.
-    fn delimited(&self, name: &str) -> String {
-        format!("`{}`", name.replace('\\', "\\\\").replace('`', "\\`"))
+    /// A backtick inside a quoted identifier is escaped by a backslash (GoogleSQL has no doubled-quote escape), and a
+    /// backslash by one too: its lexer reads backslash escapes there (Java's `delimitedBody`).
+    fn delimited_body(&self, name: &str) -> String {
+        name.replace('\\', "\\\\").replace('`', "\\`")
     }
 
     /// Backslash escapes: a quote `\'`, the control characters `\xHH`, a `?` `\x3f`.

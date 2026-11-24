@@ -17,31 +17,70 @@ use lite_sql::{Column, JoinKind, Projection, SqlExpr, SqlFn, SqlQuery, SqlSelect
 // ArrayJoinColumnsNamed
 // ==================================================================
 
-/// ClickHouse's `*` does not include an ARRAY JOIN's columns, so a select over a lateral explosion names them after
-/// its star, each labeled with its own name (Java's `ClickHouse.ArrayJoinColumnsNamed`).
+/// ClickHouse's `*` does not include an ARRAY JOIN's columns, so a select over a lateral explosion names them, each
+/// labeled with its own name, its star spelled in the join's order: a star over each source that is not an explosion,
+/// each explosion's columns in its place (Java's `ClickHouse.ArrayJoinColumnsNamed`, main's round 37).
 #[derive(Debug, Default)]
 pub struct ArrayJoinColumnsNamed;
 
 /// Each lateral marker's alias in `src`'s joins and its projections, in the order a `LinkedHashMap` keeps them (a
 /// repeated alias keeps its first place, its last projections) (Java's `markerAliases`).
 fn marker_aliases<'a>(src: &'a SqlSource, into: &mut Vec<(String, &'a [Projection])>) {
-    if let SqlSource::Join { left, right, kind, .. } = src {
+    if let SqlSource::Join { left, right, .. } = src {
         marker_aliases(left, into);
-        match right.as_ref() {
-            SqlSource::Subselect { inner, alias, .. }
-                if is_marker(inner) && matches!(kind, JoinKind::CrossLateral | JoinKind::LeftLateral) =>
-            {
-                let SqlQuery::Select(marker) = inner.as_ref() else {
-                    unreachable!("a marker is a select")
-                };
-                match into.iter_mut().find(|(a, _)| a == alias) {
-                    Some(slot) => slot.1 = &marker.projections,
-                    None => into.push((alias.clone(), &marker.projections)),
-                }
-            }
-            other => marker_aliases(other, into),
+        match explodes(src) {
+            Some((alias, marker)) => match into.iter_mut().find(|(a, _)| a == alias) {
+                Some(slot) => slot.1 = &marker.projections,
+                None => into.push((alias.to_owned(), &marker.projections)),
+            },
+            None => marker_aliases(right, into),
         }
     }
+}
+
+/// Whether the join `j`'s right side is a lateral explosion marker, written as an ARRAY JOIN: its alias and marker
+/// select (Java's `explodes`).
+fn explodes(j: &SqlSource) -> Option<(&str, &SqlSelect)> {
+    let SqlSource::Join { right, kind, .. } = j else {
+        return None;
+    };
+    match right.as_ref() {
+        SqlSource::Subselect { inner, alias, .. }
+            if is_marker(inner) && matches!(kind, JoinKind::CrossLateral | JoinKind::LeftLateral) =>
+        {
+            let SqlQuery::Select(marker) = inner.as_ref() else {
+                unreachable!("a marker is a select")
+            };
+            Some((alias, marker))
+        }
+        _ => None,
+    }
+}
+
+/// `src`'s columns in the join's order: a star over each source that is not an explosion, each explosion's named
+/// columns (`named`, by its alias) in its place (Java's `inJoinOrder`, main's round 37). Every source but a join and a
+/// Dual has its alias here (Java's refusal of a source with none has no Rust input).
+fn in_join_order(
+    src: &SqlSource,
+    named: &[(String, Vec<Projection>)],
+    into: &mut Vec<Projection>,
+) -> Result<(), Refusal> {
+    if let SqlSource::Join { left, right, .. } = src {
+        in_join_order(left, named, into)?;
+        match explodes(src) {
+            Some((alias, _)) => {
+                let cols = &named.iter().find(|(a, _)| a == alias).expect("a marker alias").1;
+                into.extend(cols.iter().cloned());
+            }
+            None => in_join_order(right, named, into)?,
+        }
+        return Ok(());
+    }
+    if matches!(src, SqlSource::Dual) {
+        return Ok(());
+    }
+    into.push(build::projection(build::star(Some(source_alias(src)?)), None, None)?);
+    Ok(())
 }
 
 /// `StarExcept`'s record `toString`, which the refusal embeds.
@@ -78,11 +117,11 @@ impl SqlRewriter for ArrayJoinColumnsNamed {
             }
             named.push((alias, cols));
         }
-        let all: Vec<Projection> = named.iter().flat_map(|(_, ps)| ps.iter().cloned()).collect();
+        let mut in_order = Vec::new();
+        in_join_order(&s.from, &named, &mut in_order)?;
         let mut ps = Vec::new();
         if s.projections.is_empty() {
-            ps.push(build::projection(build::star(None), None, None)?);
-            ps.extend(all.iter().cloned());
+            ps.extend(in_order.iter().cloned());
         }
         for p in &s.projections {
             match &p.expr {
@@ -91,8 +130,7 @@ impl SqlRewriter for ArrayJoinColumnsNamed {
                     ps.extend(cols.iter().cloned());
                 }
                 SqlExpr::Star { table: None, .. } => {
-                    ps.push(p.clone());
-                    ps.extend(all.iter().cloned());
+                    ps.extend(in_order.iter().cloned());
                 }
                 SqlExpr::StarExcept { table, except, r#type } => {
                     return Err(Refusal::capability(format!(

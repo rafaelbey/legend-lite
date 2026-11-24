@@ -27,7 +27,8 @@ fn wrap(key: &str, mir: &str) -> String {
 /// The SETTINGS clause a root statement closes with, its correlated subqueries' setting off (as JSON text).
 const SETTINGS: &str = "SETTINGS join_use_nulls = 1, union_default_mode = 'DISTINCT', cast_keep_nullable = 1, \
                         session_timezone = 'UTC', query_plan_merge_expressions = 0, \
-                        allow_experimental_correlated_subqueries = 0";
+                        query_plan_filter_push_down = 0, optimize_functions_to_subcolumns = 0, \
+                        query_plan_use_new_logical_join_step = 0, allow_experimental_correlated_subqueries = 0";
 
 #[test]
 fn facts_are_clickhouses() {
@@ -88,7 +89,7 @@ fn names_are_clickhouses() {
     );
     assert_eq!(
         name("insertColumnName", r#"{"name":"a\"b","declaredQuoted":false}"#),
-        r#""\"a\"\"b\"""#
+        r#""\"a\\\"b\"""#
     );
     let r = refused(CH, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
     assert_eq!(

@@ -1117,7 +1117,7 @@ impl ClickHouse {
             SqlFn::Tanh => self.wrap(w, "(1 - 2 / (pow(e(), 2 * toFloat64(", a0()?, ")) + 1))"),
             // a Decimal and a Float64 have no supertype here: unified
             SqlFn::Greatest | SqlFn::Least => {
-                let unify = super::needs_unifying(a);
+                let unify = super::needs_unifying(a.iter());
                 w.append(if f == SqlFn::Greatest { "greatest(" } else { "least(" });
                 w.join(a, ", ", |w, e| self.unified_member(w, e, unify))?.append(")");
                 Ok(())
@@ -1400,16 +1400,21 @@ impl ClickHouse {
         Ok(())
     }
 
-    /// The `ERROR` arm: its text cast to an integer raises it, the platform's markers around it (Java's `error`).
+    /// The `ERROR` arm: its text cast to an integer raises it, the platform's markers around it (Java's `error`). It
+    /// ends in an empty text of `rand(n)`'s, `n` its own in the statement (Java's `++raises[0]`), so the server neither
+    /// folds it as a constant nor makes two raises one.
     pub(super) fn error(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-        w.append("toInt64(materialize(concat(char(31), ");
+        w.append("toInt64(concat(char(31), ");
         if a.len() > 1 {
             w.expr(self, &a[1], 0)?.append(", char(30), ");
         }
         // each quote travels as the envelope's quote mark
         w.append("replaceAll(toString(")
             .expr(self, arg(a, 0)?, 0)?
-            .append(r"), '\'', char(29)), char(31))))");
+            .append(r"), '\'', char(29)), char(31), substring(toString(rand(");
+        let n = self.raises.get() + 1;
+        self.raises.set(n);
+        w.append(&n.to_string()).append(")), 1, 0)))");
         Ok(())
     }
 
@@ -1711,6 +1716,12 @@ impl ClickHouse {
                 return Err(Refusal::capability(
                     "a time of day: ClickHouse's Time type is experimental",
                 ));
+            }
+            // a plain value read as a wall time in the zone (instantIn's inner call): its text read in the zone, the
+            // instant as the naive UTC value every other arm reads (main's S3, A6)
+            SqlFn::Timezone if !ansi::zoned_instant(a1()?) => {
+                w.append("toTimeZone(toDateTime64(toString(").expr(self, a1()?, 0)?;
+                w.append("), 6, ").expr(self, a0()?, 0)?.append("), 'UTC')");
             }
             SqlFn::Timezone => {
                 w.append("addSeconds(toDateTime64(").expr(self, a1()?, 0)?;

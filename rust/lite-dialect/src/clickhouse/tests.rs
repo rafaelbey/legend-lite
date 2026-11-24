@@ -284,12 +284,13 @@ fn literals_answer_as_java() {
 #[test]
 fn identifiers_and_types_answer_as_java() {
     let d = ClickHouse::new();
-    // every identifier quoted; a double-quoted declaration is its own spelling
+    // every identifier quoted; a double-quoted declaration is its inner name, a quote and a backslash escaped by a
+    // backslash (main's delimitedBody; mainA's answers)
     assert_eq!(d.ident("plain"), r#""plain""#);
     assert_eq!(d.ident(r#""Mixed""#), r#""Mixed""#);
-    assert_eq!(d.ident(r#""a""b""#), r#""a""b""#);
-    assert_eq!(d.ident(r#"a"b"#), r#""a""b""#);
-    assert_eq!(d.ident(r#"""#), r#""""""#);
+    assert_eq!(d.ident(r#""a""b""#), r#""a\"b""#);
+    assert_eq!(d.ident(r#"a"b"#), r#""a\"b""#);
+    assert_eq!(d.ident(r#"""#), r#""\"""#);
     assert_eq!(
         d.map_type_name("Nullable(String)", "Nullable(Int64)"),
         "Map(String, Nullable(Int64))"

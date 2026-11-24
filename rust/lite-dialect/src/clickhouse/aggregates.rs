@@ -618,6 +618,47 @@ impl ClickHouse {
         Ok(())
     }
 
+    /// `lagInFrame` (`lag`) or `leadInFrame` of `args`' nullable value over the whole partition, its offset `offset`
+    /// where given, else `args`' own (Java's `inFrame`).
+    fn in_frame(
+        &self,
+        w: &mut SqlWriter,
+        partition_by: &[SqlExpr],
+        keys: &[SortKey],
+        lag: bool,
+        args: &[SqlExpr],
+        offset: Option<&P<'_>>,
+    ) -> Result<(), Refusal> {
+        w.append(if lag {
+            "lagInFrame(toNullable("
+        } else {
+            "leadInFrame(toNullable("
+        });
+        w.expr(self, arg(args, 0)?, 0)?.append(")");
+        for (i, e) in args.iter().enumerate().skip(1) {
+            w.append(", ");
+            match offset {
+                Some(o) if i == 1 => {
+                    w.piece(&**o)?;
+                }
+                _ => {
+                    w.expr(self, e, 0)?;
+                }
+            }
+        }
+        w.append(") OVER (");
+        if !partition_by.is_empty() {
+            w.append("PARTITION BY ").list(self, partition_by)?;
+        }
+        if !keys.is_empty() {
+            w.append(if partition_by.is_empty() { "" } else { " " })
+                .append("ORDER BY ");
+            w.join(keys, ", ", |w, k| self.sort_key(w, k))?;
+        }
+        w.append(" ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)");
+        Ok(())
+    }
+
     /// `lag` and `lead` over the whole partition, `cume_dist` as counts, a count or a rank an Int64, an average a
     /// DOUBLE; a RANGE frame of intervals by epoch milliseconds, of offsets with NULL at the key's edge (Java's
     /// `windowCall`).
@@ -689,25 +730,27 @@ impl ClickHouse {
             args,
         } = f
         {
-            w.append(if *v == AggFn::Lag {
-                "lagInFrame(toNullable("
-            } else {
-                "leadInFrame(toNullable("
+            let lag = *v == AggFn::Lag;
+            if args.len() < 2 || positive_literal(&args[1]) {
+                return self.in_frame(w, partition_by, &keys, lag, args, None);
+            }
+            // an offset of any sign (a lag of -1 is a lead of 1, as DuckDB's, Postgres's and Snowflake's LAG read it):
+            // ClickHouse takes an offset in (0, max] alone (measured), so the database picks the function by the
+            // offset's sign, each offset at least 1, and the value itself at 0
+            let k = &args[1];
+            w.append("multiIf((").expr(self, k, 0)?.append(") >= 1, ");
+            let at_least_one = pc(|w| {
+                w.append("greatest(").expr(self, k, 0)?.append(", 1)");
+                Ok(())
             });
-            w.expr(self, arg(args, 0)?, 0)?.append(")");
-            for e in &args[1..] {
-                w.append(", ").expr(self, e, 0)?;
-            }
-            w.append(") OVER (");
-            if !partition_by.is_empty() {
-                w.append("PARTITION BY ").list(self, partition_by)?;
-            }
-            if !keys.is_empty() {
-                w.append(if partition_by.is_empty() { "" } else { " " })
-                    .append("ORDER BY ");
-                w.join(&keys, ", ", |w, k| self.sort_key(w, k))?;
-            }
-            w.append(" ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)");
+            self.in_frame(w, partition_by, &keys, lag, args, Some(&at_least_one))?;
+            w.append(", (").expr(self, k, 0)?.append(") <= -1, ");
+            let negated = pc(|w| {
+                w.append("greatest(-(").expr(self, k, 0)?.append("), 1)");
+                Ok(())
+            });
+            self.in_frame(w, partition_by, &keys, !lag, args, Some(&negated))?;
+            w.append(", toNullable(").expr(self, arg(args, 0)?, 0)?.append("))");
             return Ok(());
         }
         // cume_dist: the rows up to the current one's value over the partition's rows
@@ -997,4 +1040,13 @@ pub(super) fn wire_type_name(driver_type_name: Option<&str>) -> String {
         "Nothing" => "NULL",
         other => other,
     }))
+}
+
+/// Whether `e` is an integer literal of 1 or more, under casts (Java's `positiveLiteral`).
+fn positive_literal(e: &SqlExpr) -> bool {
+    let mut x = e;
+    while let SqlExpr::Cast { value, .. } = x {
+        x = value;
+    }
+    matches!(x, SqlExpr::IntLit { value, .. } if *value >= 1)
 }

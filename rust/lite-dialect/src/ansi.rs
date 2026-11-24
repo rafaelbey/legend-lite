@@ -421,11 +421,12 @@ fn per_key(p: &Projection) -> bool {
     p.out.as_ref().is_some_and(|o| o.origin == Origin::PerKey)
 }
 
-/// A per-key name: delimited, the key's position written into it by the runner after its `_pk`.
+/// A per-key name: delimited, the key's position written into it by the runner after its `_pk`, its body as the
+/// dialect's `delimited_body` escapes it.
 pub fn per_key_name<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, stem: &str) -> Result<(), Refusal> {
     let q = d.lexicon().quote_char().to_string();
     w.append(&format!("{q}_pk")).counter()?;
-    let rest = format!("_{stem}").replace(&q, &format!("{q}{q}")) + &q;
+    let rest = d.delimited_body(&format!("_{stem}")) + &q;
     w.append(&rest);
     Ok(())
 }
@@ -1930,6 +1931,29 @@ pub fn strftime_text(parts: &[DateFmt]) -> String {
     out
 }
 
+/// Whether `e` is an INSTANT for `SqlFn::Timezone`'s two meanings, DuckDB's `timezone(zone, t)` (Java's
+/// `zonedInstant`, main's S3, A6): a plain `t` read as a wall time in the zone is an instant, and an instant becomes the
+/// zone's wall time, a plain value. An operand is an instant by its type (a zoned timestamp) or as a `timezone()` of a
+/// plain one -- the inner call is typed plain though it is an instant.
+pub fn zoned_instant(e: &SqlExpr) -> bool {
+    if let SqlExpr::Call {
+        r#fn: SqlFn::Timezone,
+        args,
+        ..
+    } = e
+        && args.len() == 2
+    {
+        return !zoned_instant(&args[1]);
+    }
+    matches!(
+        e.r#type(),
+        TypeFact::Typed {
+            r#type: SqlType::Scalar(Scalar::Timestamptz),
+            ..
+        }
+    )
+}
+
 /// Java's `varcharCast(x)` written (main's `a58084cd9`): `x` as the VARCHAR cast a dialect wrote for a Decimal's or a
 /// Number's text until the Lowerer marked it (`SqlFn.DECIMAL_TO_TEXT`), at `parent_prec`.
 pub fn varchar_cast<D: AnsiSqlRenderer>(
@@ -2307,13 +2331,20 @@ pub fn column_name<D: AnsiSqlRenderer>(d: &D, c: &Column) -> String {
     }
 }
 
-/// `name` as a delimited identifier: always quoted, the quote doubled inside.
+/// `name` as a delimited identifier: always quoted, its body escaped as the database's own lexer reads a delimited
+/// identifier (its `delimited_body`).
 pub fn delimited<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
+    let q = d.lexicon().quote_char();
+    format!("{q}{}{q}", d.delimited_body(name))
+}
+
+/// `name` escaped for the inside of a delimited identifier (Java's base `delimitedBody`): the quote character doubled.
+pub fn delimited_body<D: AnsiSqlRenderer>(d: &D, name: &str) -> String {
     let q = d.lexicon().quote_char();
     let mut doubled = String::new();
     doubled.push(q);
     doubled.push(q);
-    format!("{q}{}{q}", name.replace(q, &doubled))
+    name.replace(q, &doubled)
 }
 
 /// Whether `name` is ALREADY a delimited identifier in `quote` (Java's `quotedIdentifier`, main's C4 audit): it starts

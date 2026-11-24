@@ -1042,12 +1042,23 @@ from their JSON equal and with Java's record text, 430 refusals).
 - **The shared renderer**: the `date_lit`, `timestamp_lit` and `array_type_name` hooks may refuse (ClickHouse's dates
   outside 1900 to 2299; BigQuery's list of lists); every other dialect's output unchanged.
 
+- **Stage A (main at `4dfbb5b76`)**: main's SETTINGS (the filter push-down, the subcolumn rewrite and 26.3's logical
+  join step off), each raise numbered (`substring(toString(rand(n)), 1, 0)`, no `materialize`), the identifier's body
+  escaped as ClickHouse's lexer reads it (`delimited_body`: a backslash and a quote each by a backslash; a valid
+  double-quoted declaration its inner name, re-escaped), TIMEZONE's two meanings (`ansi::zoned_instant`: a plain value
+  read as a wall time in the zone by `toTimeZone(toDateTime64(toString(t), 6, zone), 'UTC')`), `lag`/`lead` of an offset
+  that is no positive literal as a `multiIf` by its sign, the CASE's branches unified as a list's members (an integer
+  beside a Float64 its Float64, there and in a list), a computed GROUP BY key its select names written by that name
+  (`group_by_keys`), and `ArrayJoinColumnsNamed`'s star spelled in the join's order (each source's star, each
+  explosion's columns in its place).
+
 ## Identity and state
 
-- Java's two per-render counters, `nesting` (how deep the writer is in `query`: the root writes the SETTINGS clause) and
-  `correlatedExists` (whether the root holds a correlated subquery, set by the subqueries it writes), are `Cell`s of the
-  dialect object, reset where Java resets them: the flag at the root's entry, the depth decremented whether or not the
-  query wrote. A subquery written inline is no root; nothing outlives a render.
+- Java's three per-render counters, `nesting` (how deep the writer is in `query`: the root writes the SETTINGS clause),
+  `correlatedExists` (whether the root holds a correlated subquery, set by the subqueries it writes) and `raises` (each
+  raise's number, from 1, never reset: main's), are `Cell`s of the dialect object, reset where Java resets them: the
+  flag at the root's entry, the depth decremented whether or not the query wrote. A subquery written inline is no root;
+  the seam makes a fresh dialect per call, so nothing outlives a render.
 - `ArrayJoinColumnsNamed`: every select as it came but one over a lateral marker, rebuilt through `new SqlSelect` (its
   outputs recomputed), each named column `new Projection` over `Column.derived`; the markers by alias in a
   `LinkedHashMap`'s order (a repeated alias keeps its place, its last projections).
