@@ -701,11 +701,7 @@ impl AnsiSqlRenderer for Trino {
 
     /// Every identifier quoted; a double-quoted declaration (`"date"`) is already its own spelling.
     fn ident(&self, name: &str) -> String {
-        if name.len() > 1
-            && name.starts_with('"')
-            && name.ends_with('"')
-            && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
-        {
+        if ansi::quoted_identifier(name, '"') {
             return name.to_owned();
         }
         self.delimited(name)
@@ -1285,8 +1281,10 @@ impl AnsiSqlRenderer for Trino {
             Scalar::Double => "DOUBLE",
             Scalar::Varchar | Scalar::TemporalText => "VARCHAR",
             Scalar::Date => "DATE",
-            Scalar::Timestamp => "TIMESTAMP(6)",
-            Scalar::Timestamptz => "TIMESTAMP(6) WITH TIME ZONE",
+            // nine digits (main's M1, 2026-11-11): a cast to TIMESTAMP(6) ROUNDS a value's digits past the microsecond
+            // (measured on 483), so every cast to a date-time keeps the nine Trino holds; a column's DDL is ddlType's
+            Scalar::Timestamp => "TIMESTAMP(9)",
+            Scalar::Timestamptz => "TIMESTAMP(9) WITH TIME ZONE",
             Scalar::Json => "JSON",
             Scalar::Time => "TIME(6)",
             Scalar::DecimalText => {

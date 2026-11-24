@@ -706,7 +706,9 @@ impl AnsiSqlRenderer for H2 {
             Scalar::Varchar | Scalar::TemporalText => "VARCHAR",
             Scalar::Date => "DATE",
             Scalar::Timestamp => "TIMESTAMP",
-            Scalar::Timestamptz => "TIMESTAMPTZ",
+            // H2 names a zoned timestamp so, to the nanosecond as its TIMESTAMP(9) is (main's A6: "TIMESTAMPTZ" is no
+            // H2 type)
+            Scalar::Timestamptz => "TIMESTAMP(9) WITH TIME ZONE",
             Scalar::Json => "JSON",
             // to the nanosecond: H2's TIME keeps no fraction of a second by default
             Scalar::Time => "TIME(9)",
@@ -1198,7 +1200,26 @@ impl AnsiSqlRenderer for H2 {
             F::Sha1 => self.digest(w, "SHA-1", a),
             F::Sha256 => self.digest(w, "SHA-256", a),
             F::MakeDate => self.plain(w, "make_date", a),
-            F::Timezone => self.plain(w, "timezone", a),
+            // DuckDB's timezone(zone, t), which H2 lacks (main's S3, A6): an instant becomes the zone's wall time, its
+            // text in the zone's own offset read back as a plain timestamp; a plain value is read as a wall time in
+            // the zone, its text (read as a timestamp first, so a date's has its time) with the zone's name, cast to an
+            // instant
+            F::Timezone if ansi::zoned_instant(arg(a, 1)?) => {
+                w.append("CAST(FORMATDATETIME((")
+                    .expr(self, arg(a, 1)?, 0)?
+                    .append(") AT TIME ZONE ")
+                    .expr(self, arg(a, 0)?, 0)?
+                    .append(", 'yyyy-MM-dd HH:mm:ss.SSSSSSSSS') AS TIMESTAMP(9))");
+                Ok(())
+            }
+            F::Timezone => {
+                w.append("CAST(CONCAT(CAST(CAST(")
+                    .expr(self, arg(a, 1)?, 0)?
+                    .append(" AS TIMESTAMP(9)) AS VARCHAR), ' ', ")
+                    .expr(self, arg(a, 0)?, 0)?
+                    .append(") AS TIMESTAMP(9) WITH TIME ZONE)");
+                Ok(())
+            }
             // H2 adds a date and a time to a timestamp
             F::DateAtTime => ansi::op(w, parent_prec, &|w| {
                 w.expr(self, arg(a, 0)?, 5)?.append(" + ").expr(self, arg(a, 1)?, 6)?;

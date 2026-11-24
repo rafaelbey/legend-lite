@@ -1931,3 +1931,24 @@ The replay's part 2 (helpers/dialect2's arms, `StageArms.java`'s `labels` ...):
   database requires a boolean, and `group_by_keys`, each the expression as any other in the base -- the hooks
   Postgres's raise in a condition and ClickHouse's grouping by a numbered raise's name override (their dialects'
   replay).
+
+The replay's part 3 (helpers/dialect3's arms, `StageArms.java`'s `clickhouse`, `temporal` ...: each dialect's own
+spellings):
+
+- **ClickHouse** (above, its own section's stage A note): main's SETTINGS, the numbered raises, the identifier's
+  backslash escape (`delimited_body`, the base renderer's hook: the quote doubled; ClickHouse's and BigQuery's a
+  backslash escape), TIMEZONE's two meanings, `lag`/`lead` of any sign, the CASE's branches unified, the GROUP BY keys
+  by their names, a star over an ARRAY JOIN in the join's order.
+- **TIMEZONE's two meanings** (main's `a58084cd9`, `b8337475d`; `ansi::zoned_instant`, Java's `zonedInstant`): a plain
+  value read as a wall time in the zone becomes its instant, an instant the zone's wall time -- Trino's
+  `at_timezone(with_timezone(t, zone), 'UTC')`, Databricks' `to_utc_timestamp`, H2's text with the zone's name cast to
+  a `TIMESTAMP(9) WITH TIME ZONE` (an instant's text in the zone's offset by `FORMATDATETIME`), ClickHouse's
+  `toTimeZone(toDateTime64(toString(t), 6, zone), 'UTC')`. H2's zoned type is `TIMESTAMP(9) WITH TIME ZONE`.
+- **Trino's nine digits** (main's round 34, B, M1, S13): every cast to a date-time a `TIMESTAMP(9)` (a
+  `TIMESTAMP(6)` rounds), the epoch's microseconds and nanoseconds read from its `TIMESTAMP(9)` text, a microsecond's
+  addition through the epoch's nanoseconds (`from_nanos`), a microsecond truncation through its epoch microseconds,
+  the sub-day differences and fixed time buckets by an exact BIGINT floor division (`floor_div`), `strftime`'s six or
+  nine digits read from the text; a nanosecond epoch refused in main's words.
+- **Databricks' exact floor division** (S13): the sub-day differences and fixed time buckets by `pmod` and `div`.
+- An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
+  (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).

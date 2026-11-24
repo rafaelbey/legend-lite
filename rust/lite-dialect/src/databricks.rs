@@ -804,11 +804,7 @@ impl AnsiSqlRenderer for Databricks {
 
     /// Every identifier in backticks; a double-quoted declaration (`"date"`) is its inner name.
     fn ident(&self, name: &str) -> String {
-        if name.len() > 1
-            && name.starts_with('"')
-            && name.ends_with('"')
-            && !name[1..name.len() - 1].replace("\"\"", "").contains('"')
-        {
+        if ansi::quoted_identifier(name, '"') {
             return self.delimited(&name[1..name.len() - 1].replace("\"\"", "\""));
         }
         self.delimited(name)

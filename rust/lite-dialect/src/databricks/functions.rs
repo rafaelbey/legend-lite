@@ -149,13 +149,37 @@ fn has_back_reference(p: &str) -> bool {
 
 /// The floored epoch (in microseconds per unit) of `to` less `from`'s (Java's `epochBoundaries`).
 fn epoch_boundaries<'a>(from: P<'a>, to: P<'a>, per_unit: i64) -> P<'a> {
+    let unit: P<'a> = text(per_unit.to_string());
+    let micros = |t: P<'a>| -> P<'a> {
+        pc(move |v| {
+            v.append("unix_micros(CAST(").piece(&*t)?.append(" AS TIMESTAMP))");
+            Ok(())
+        })
+    };
+    let (to, from) = (micros(to), micros(from));
     pc(move |w| {
-        w.append("(floor(unix_micros(CAST(")
-            .piece(&*to)?
-            .append(&format!(" AS TIMESTAMP)) / {per_unit}) - floor("));
-        w.append("unix_micros(CAST(")
-            .piece(&*from)?
-            .append(&format!(" AS TIMESTAMP)) / {per_unit}))"));
+        w.append("(")
+            .piece(&*floor_div(to.clone(), unit.clone()))?
+            .append(" - ")
+            .piece(&*floor_div(from.clone(), unit.clone()))?
+            .append(")");
+        Ok(())
+    })
+}
+
+/// `a` divided by the positive `b`, floored (before 1970 too), in BIGINT: `a` less its non-negative remainder (`pmod`),
+/// divided exactly (`div`) (Java's `floorDiv`, main's S13).
+fn floor_div<'a>(a: P<'a>, b: P<'a>) -> P<'a> {
+    pc(move |w| {
+        w.append("((")
+            .piece(&*a)?
+            .append(" - pmod(")
+            .piece(&*a)?
+            .append(", ")
+            .piece(&*b)?
+            .append(")) div ")
+            .piece(&*b)?
+            .append(")");
         Ok(())
     })
 }
@@ -367,11 +391,23 @@ impl Databricks {
         });
         if let Some(per) = bucket_micros(unit) {
             let origin: i64 = if unit == DatePart::Week { -3 * 86_400_000_000 } else { 0 };
+            // exact BIGINT floor division (main's S13: Spark's / answers a DOUBLE)
+            let size: P<'a> = pc(move |w| {
+                w.append("(").piece(&*n)?.append(&format!(" * {per})"));
+                Ok(())
+            });
+            let since: P<'a> = pc(move |w| {
+                w.append("(unix_micros(")
+                    .piece(&*t)?
+                    .append(&format!(") - ({origin}))"));
+                Ok(())
+            });
             return Ok(pc(move |w| {
-                w.append("timestamp_micros(CAST(floor((unix_micros(").piece(&*t)?;
-                w.append(&format!(") - ({origin})) / (")).piece(&*n)?;
-                w.append(&format!(" * {per})) AS BIGINT) * ")).piece(&*n)?;
-                w.append(&format!(" * {per} + ({origin}))"));
+                w.append("timestamp_micros(")
+                    .piece(&*floor_div(since.clone(), size.clone()))?
+                    .append(" * ")
+                    .piece(&*size)?
+                    .append(&format!(" + ({origin}))"));
                 Ok(())
             }));
         }
@@ -965,13 +1001,19 @@ impl Databricks {
             SqlFn::DateDiff => self.date_diff(a)?(w),
             SqlFn::TimeBucket => self.time_bucket(a)?(w),
             SqlFn::DateAtTime => Err(Refusal::capability("a time of day: Databricks has no TIME type")),
-            // the zone's wall time of the instant t (the platform's timestamps are UTC instants)
+            // DuckDB's timezone(zone, t) in its two meanings (main's A6, `ansi::zoned_instant`): an instant becomes
+            // the zone's wall time, from_utc_timestamp; a plain value read as a wall time in the zone becomes its
+            // instant, to_utc_timestamp
             SqlFn::Timezone => {
-                w.append("from_utc_timestamp(")
-                    .expr(self, a1()?, 0)?
-                    .append(", ")
-                    .expr(self, a0()?, 0)?
-                    .append(")");
+                w.append(if ansi::zoned_instant(a1()?) {
+                    "from_utc_timestamp("
+                } else {
+                    "to_utc_timestamp("
+                })
+                .expr(self, a1()?, 0)?
+                .append(", ")
+                .expr(self, a0()?, 0)?
+                .append(")");
                 Ok(())
             }
             // DuckDB's epoch(ts) is DOUBLE seconds; epoch_ms truncates toward zero

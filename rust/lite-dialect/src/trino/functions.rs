@@ -138,36 +138,84 @@ fn has_back_reference(p: &str) -> bool {
     p.as_bytes().windows(2).any(|w| w[0] == b'\\' && w[1].is_ascii_digit())
 }
 
-/// `t`'s microseconds since 1970 (BIGINT): its whole seconds (floored) and its six fraction digits, read from its text
-/// (Java's `micros`).
+/// `t`'s microseconds since 1970 (BIGINT), floored: its whole seconds (floored) and the first six of the nine fraction
+/// digits of its `TIMESTAMP(9)` text (Java's `micros`; a `TIMESTAMP(6)` would round the second, main's B).
 fn micros(t: P<'_>) -> P<'_> {
     pc(move |w| {
         w.append("(date_diff('second', TIMESTAMP '1970-01-01 00:00:00', date_trunc('second', CAST(")
             .piece(&*t)?
-            .append(" AS TIMESTAMP(6)))) * 1000000 + CAST(substr(CAST(CAST(")
+            .append(" AS TIMESTAMP(9)))) * 1000000 + CAST(substr(CAST(CAST(")
             .piece(&*t)?
-            .append(" AS TIMESTAMP(6)) AS VARCHAR), 21, 6) AS BIGINT))");
+            .append(" AS TIMESTAMP(9)) AS VARCHAR), -9, 6) AS BIGINT))");
         Ok(())
     })
 }
 
-/// The naive UTC timestamp `x` microseconds after 1970 (Java's `fromMicros`).
+/// `t`'s nanoseconds since 1970, a `DECIMAL(38, 0)` (a BIGINT stops at 2262): its whole seconds and the nine fraction
+/// digits of its `TIMESTAMP(9)` text (Java's `nanos`).
+fn nanos(t: P<'_>) -> P<'_> {
+    pc(move |w| {
+        w.append("(CAST(date_diff('second', TIMESTAMP '1970-01-01 00:00:00', date_trunc('second', CAST(")
+            .piece(&*t)?
+            .append(" AS TIMESTAMP(9)))) AS DECIMAL(38, 0)) * 1000000000 + CAST(substr(CAST(CAST(")
+            .piece(&*t)?
+            .append(" AS TIMESTAMP(9)) AS VARCHAR), -9) AS DECIMAL(38, 0)))");
+        Ok(())
+    })
+}
+
+/// The naive UTC timestamp `x` microseconds after 1970, its nanoseconds a `DECIMAL(38, 0)`: a BIGINT's overflows past
+/// 2262 (Java's `fromMicros`, main's S13).
 fn from_micros(x: P<'_>) -> P<'_> {
     pc(move |w| {
-        w.append("CAST(at_timezone(from_unixtime_nanos((")
+        w.append("CAST(at_timezone(from_unixtime_nanos(CAST(")
             .piece(&*x)?
-            .append(") * 1000), 'UTC') AS TIMESTAMP(6))");
+            .append(" AS DECIMAL(38, 0)) * 1000), 'UTC') AS TIMESTAMP(6))");
         Ok(())
     })
 }
 
-/// The floored epoch (in microseconds per unit) of `to` less `from`'s (Java's `epochBoundaries`).
-fn epoch_boundaries<'a>(from: P<'a>, to: P<'a>, per_unit: i64) -> P<'a> {
+/// The naive UTC timestamp `x` nanoseconds after 1970 (a `DECIMAL`), its nine digits kept (Java's `fromNanos`).
+fn from_nanos(x: P<'_>) -> P<'_> {
     pc(move |w| {
-        w.append("(floor(CAST(").piece(&*micros(to.clone()))?;
-        w.append(&format!(" AS DOUBLE) / {per_unit}) - floor(CAST("));
-        w.piece(&*micros(from.clone()))?
-            .append(&format!(" AS DOUBLE) / {per_unit}))"));
+        w.append("CAST(at_timezone(from_unixtime_nanos(")
+            .piece(&*x)?
+            .append("), 'UTC') AS TIMESTAMP(9))");
+        Ok(())
+    })
+}
+
+/// The floored epoch (in microseconds per unit) of `to` less `from`'s, in exact BIGINT arithmetic (Java's
+/// `epochBoundaries`, main's S13: a DOUBLE holds a microsecond epoch exactly only to about 2255).
+fn epoch_boundaries<'a>(from: P<'a>, to: P<'a>, per_unit: i64) -> P<'a> {
+    let unit: P<'a> = text(per_unit.to_string());
+    pc(move |w| {
+        w.append("(")
+            .piece(&*floor_div(micros(to.clone()), unit.clone()))?
+            .append(" - ")
+            .piece(&*floor_div(micros(from.clone()), unit.clone()))?
+            .append(")");
+        Ok(())
+    })
+}
+
+/// `a` divided by the positive `b`, floored (before 1970 too), in BIGINT: `a` less its non-negative remainder,
+/// divided exactly (Java's `floorDiv`).
+fn floor_div<'a>(a: P<'a>, b: P<'a>) -> P<'a> {
+    pc(move |w| {
+        w.append("((")
+            .piece(&*a)?
+            .append(" - mod(mod(")
+            .piece(&*a)?
+            .append(", ")
+            .piece(&*b)?
+            .append(") + ")
+            .piece(&*b)?
+            .append(", ")
+            .piece(&*b)?
+            .append(")) / ")
+            .piece(&*b)?
+            .append(")");
         Ok(())
     })
 }
@@ -402,8 +450,9 @@ impl Trino {
     /// 1969-12-29) in microseconds, floored; months and years by the month index since 1970-01.
     fn time_bucket<'a>(&'a self, a: &'a [SqlExpr]) -> Result<P<'a>, Refusal> {
         let unit = part(arg(a, 0)?)?;
+        // read at nine digits: its microseconds floored (`micros`), never a rounded TIMESTAMP(6)
         let t: P<'a> = pc(move |w| {
-            w.append("CAST(").expr(self, arg(a, 2)?, 0)?.append(" AS TIMESTAMP(6))");
+            w.append("CAST(").expr(self, arg(a, 2)?, 0)?.append(" AS TIMESTAMP(9))");
             Ok(())
         });
         let n: P<'a> = pc(move |w| {
@@ -412,11 +461,22 @@ impl Trino {
         });
         if let Some(per) = bucket_micros(unit) {
             let origin: i64 = if unit == DatePart::Week { -3 * 86_400_000_000 } else { 0 };
+            // exact BIGINT floor division (main's S13: a DOUBLE rounded a microsecond epoch past about 2255)
+            let size: P<'a> = pc(move |w| {
+                w.append("(").piece(&*n)?.append(&format!(" * {per})"));
+                Ok(())
+            });
+            let since: P<'a> = pc(move |w| {
+                w.append("(")
+                    .piece(&*micros(t.clone()))?
+                    .append(&format!(" - ({origin}))"));
+                Ok(())
+            });
             let inner = pc(move |v| {
-                v.append("CAST(floor(CAST(").piece(&*micros(t.clone()))?;
-                v.append(&format!(" - ({origin}) AS DOUBLE) / (")).piece(&*n)?;
-                v.append(&format!(" * {per})) AS BIGINT) * ")).piece(&*n)?;
-                v.append(&format!(" * {per} + ({origin})"));
+                v.piece(&*floor_div(since.clone(), size.clone()))?
+                    .append(" * ")
+                    .piece(&*size)?
+                    .append(&format!(" + ({origin})"));
                 Ok(())
             });
             return Ok(from_micros(inner));
@@ -464,6 +524,12 @@ impl Trino {
                 )));
             }
         };
+        if part == DatePart::Microsecond {
+            // Trino's date_trunc takes no microsecond unit (measured on 483, main's S13): the value's exact epoch
+            // microseconds, floored, as a timestamp
+            let t = self.arg_ex(a, 1, 0);
+            return from_micros(micros(t))(w);
+        }
         w.append(if to_date { "CAST(date_trunc(" } else { "date_trunc(" });
         let unit = self.string_lit(interval_unit(part)?)?;
         w.append(&unit).append(", ").expr(self, arg(a, 1)?, 0)?.append(")");
@@ -494,12 +560,16 @@ impl Trino {
         let part = part(arg(a, 0)?)?;
         let unit = interval_unit(part)?;
         if part == DatePart::Microsecond {
+            // date_add has no microsecond unit: through the value's epoch nanoseconds, so its own nine digits stay
             let t = self.arg_ex(a, 2, 0);
             let x = pc(move |w| {
-                w.piece(&*micros(t.clone()))?.append(" + ").expr(self, arg(a, 1)?, 6)?;
+                w.piece(&*nanos(t.clone()))?
+                    .append(" + CAST(")
+                    .expr(self, arg(a, 1)?, 0)?
+                    .append(" AS DECIMAL(38, 0)) * 1000");
                 Ok(())
             });
-            return from_micros(x)(w);
+            return from_nanos(x)(w);
         }
         let unit = self.string_lit(unit)?;
         w.append("date_add(")
@@ -511,22 +581,33 @@ impl Trino {
         Ok(())
     }
 
-    /// The `TIMEZONE` arm: the zone's wall time of the instant.
+    /// The `TIMEZONE` arm: the zone's wall time of the instant; a plain value read as a wall time in the zone, its
+    /// instant as the naive UTC value (main's S3, A6: `ansi::zoned_instant`).
     fn timezone(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-        w.append("CAST(at_timezone(");
         let t = arg(a, 1)?;
+        if !ansi::zoned_instant(t) {
+            let z = self.zone(arg(a, 0)?);
+            w.append("CAST(at_timezone(with_timezone(")
+                .expr(self, t, 0)?
+                .append(", ")
+                .piece(&*z)?
+                .append("), 'UTC') AS TIMESTAMP(9))");
+            return Ok(());
+        }
+        w.append("CAST(at_timezone(");
         if matches!(type_of(t), Some(SqlType::Scalar(Scalar::Timestamptz))) {
             w.expr(self, t, 0)?;
         } else {
             w.append("with_timezone(").expr(self, t, 0)?.append(", 'UTC')");
         }
         let z = self.zone(arg(a, 0)?);
-        w.append(", ").piece(&*z)?.append(") AS TIMESTAMP(6))");
+        w.append(", ").piece(&*z)?.append(") AS TIMESTAMP(9))");
         Ok(())
     }
 
     /// The `STRFTIME` arm: `format_datetime`, whose Joda letters carry no digit finer than a millisecond, so a
-    /// microsecond or nanosecond part is the value's own six digits, the parts around it `format_datetime`'s.
+    /// microsecond or nanosecond part is the value's own digits, read from its `TIMESTAMP(9)` text (six or nine of its
+    /// nine), the parts around it `format_datetime`'s.
     fn strftime(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
         let x = arg(a, 0)?;
         let SqlExpr::FormatLit { parts, .. } = arg(a, 1)? else {
@@ -543,15 +624,15 @@ impl Trino {
                 if !run.is_empty() {
                     pieces.push(format_datetime(std::mem::take(&mut run)));
                 }
+                let nano = *part == DateFmtPart::SubsecNano;
                 pieces.push(pc(move |w| {
                     w.append("substr(CAST(CAST(")
                         .expr(self, x, 0)?
-                        .append(" AS TIMESTAMP(6)) AS VARCHAR), -6)");
+                        .append(" AS TIMESTAMP(9)) AS VARCHAR), -9")
+                        .append(if nano { "" } else { ", 6" })
+                        .append(")");
                     Ok(())
                 }));
-                if *part == DateFmtPart::SubsecNano {
-                    pieces.push(text("'000'"));
-                }
             } else {
                 run.push(p.clone());
             }
@@ -1127,8 +1208,9 @@ impl Trino {
                 Ok(())
             }
             SqlFn::DateTrunc => self.date_trunc(w, a),
+            // the text's own digits, nine at most (a TIMESTAMP(6) rounds a nanosecond text: measured)
             SqlFn::ParseDate => {
-                w.append("CAST(").expr(self, a0()?, 0)?.append(" AS TIMESTAMP(6))");
+                w.append("CAST(").expr(self, a0()?, 0)?.append(" AS TIMESTAMP(9))");
                 Ok(())
             }
             SqlFn::Extract => self.extract(a)?(w),
@@ -1152,7 +1234,7 @@ impl Trino {
                 w.append("CAST(CAST(")
                     .expr(self, a0()?, 0)?
                     .append(" AS VARCHAR) || ' ' || CAST(");
-                w.expr(self, a1()?, 0)?.append(" AS VARCHAR) AS TIMESTAMP(6))");
+                w.expr(self, a1()?, 0)?.append(" AS VARCHAR) AS TIMESTAMP(9))");
                 Ok(())
             }
             SqlFn::EpochSeconds => {
@@ -1162,7 +1244,7 @@ impl Trino {
                 Ok(())
             }
             SqlFn::EpochNs | SqlFn::FromEpochNs => Err(Refusal::capability(
-                "a nanosecond epoch: Trino keeps microseconds (the Cypher island's nanosecond leg is DuckDB's)",
+                "a nanosecond epoch has no Trino spelling here (the Cypher island's nanosecond leg is DuckDB's)",
             )),
             SqlFn::EpochMs => {
                 w.append("CAST(truncate(to_unixtime(with_timezone(")
