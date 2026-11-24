@@ -52,13 +52,13 @@
 # ~/.local/legend-lite/oracle-archive/element-forms-java-2026-11-16-typer-stage1a.jsonl.zst and
 # element-tags-java-2026-11-16-typer-stage1a.tsv.zst (their SHA-256s in element-texts-java.sha256). Previous SHA-256
 # of answers.tsv: 849acc611d851cdf714689d07a24696fe155071cd93de38a0ebe40633e989b36.
-answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,418 lines; re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below)	5b798b97885b4b6000fa522d48d2f91dd85a9edc5655a85afc2ad41c72a4fde7
+answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,418 lines; re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	dfe04cde9e2a6c13719f5b0b17fdd19c785081e838a208211e130bc43c8acdde
 # BOOT: the boot layer's own answers -- the empty text's model, built as above, every boot element's cell forced (its C, N,
 # F and I lines), then the baselines every model shares (the sorted resolution universe, the classifiers' instances,
 # the tables' lists) -- and the boot layer as Compiler.boot() normalized it, one line per element (index TAB fqn TAB
 # the SHA-256 of its record-codec text), then its imports', legacy surfaces' and whole NormalizedModel's: what the Rust
 # boot is held to before F's answers can be (1,013 elements).
-boot.txt.zst	ElementAnswers' boot answers and baselines (answers.tsv.boot.txt)	e03c69d13e7f1562b01f8eff441476302b558390ffa4dbbeb571093238c8de5f
+boot.txt.zst	ElementAnswers' boot answers and baselines (answers.tsv.boot.txt); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	a1b35ec804339a498f86fa8a560278a99ce05b6a4a6de8e11b82e7b5cde64d38
 boot-normalized.tsv	the boot layer's NormalizedModel, per element (answers.tsv.boot-normalized.tsv; plain text: its own SHA-256)	21e74e3b9d0587c82a4f4130a881af0b68d7bd47eaabf4b38787ae90b2b3afae
 # CASES: the slice's targeted model texts (EF_CENSUS.md §10 item 3, F's; the brief's step 2), in the front oracle's
 # question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every dialect), written
@@ -86,3 +86,25 @@ attribution-2026-11-16-typer-stage1a.tsv	the 2026-11-16 re-freeze's moved asks: 
 # element-tags-java-2026-11-17-typer-stage1c.tsv.zst (their SHA-256s in element-texts-java.sha256). Previous SHA-256 of
 # answers.tsv: 996e62e599fd967252fbcbf8eac3aed56b6a13b31b266645511ff277ad17b17a.
 attribution-2026-11-17-typer-stage1c-s1006.tsv	the 2026-11-17 re-freeze's moved asks: line, text sha, dialect, hash before, hash after, the change (plain text: its own SHA-256)	b60a122dcfbb67da7a2fd38dda180d1bbe37f7e103b41f7bbf78fd94c9bc4110
+# RE-FROZEN 2026-11-23 (the merge of main at 4dfbb5b76, the owner's ruling 46, stage A, part A3;
+# docs/rust-port/PHASE3_SHIM_DESIGN.md section 10): ElementAnswers re-run at the merged head,
+# worktree-rust-port-phase0's 24685004e (core's compiler and the tiers below it as the merge 703432751 left them:
+# main's, ruling 14), on one jar snapshot of //core:planner's closure, the build's JDK, the Rust parser from
+# //rust/lite-ffi at the same commit: two runs (A, B with --texts) byte-identical on answers.tsv, its .tags, .boot.txt
+# and .boot-normalized.tsv (840 s and 853 s), and byte-identical to the A2 lower-tier replay's run at f77087f58. The
+# asks and texts are unchanged. Moved: 74,382 of 74,418 lines (124 of the 126 case lines; the 36 others strict
+# refusals before F's universe is read), every one main's 911c08fa3 (PR #81: read over several columns, a new native,
+# meta::legend::lite::read_T_1__ColSpecArray_1__Any_MANY_, in the boot layer): 74,214 lines over 26,253 texts its
+# universe alone (U 2475 where 2474), 167 over 79 texts with main's S146 too (7fd31cf14: a user function's id spells
+# its relation's columns; the model oracle's S146 asks exactly), 1 a text declaring meta::legend::lite::read (its F
+# and D@ lines name the new overload); each moved form with its causes undone hashes to its frozen hash, none
+# unattributed (attribution-2026-11-23-stageA-element.tsv). boot.txt moved one line, the baselines' U (2474 -> 2475
+# ids, the new native's among them); boot-normalized.tsv and cases.jsonl unchanged. lite-element answers all 74,418,
+# the 126 case asks and the boot layer as the new freeze (//rust/lite-element:element_differential_test). The forms
+# and tags of run B (every model ask of the question set, its supplement's included, then the cases') are archived
+# beside the earlier freezes': ~/.local/legend-lite/oracle-archive/element-forms-java-2026-11-23-stageA.jsonl.zst
+# (19,779,011 bytes) and element-tags-java-2026-11-23-stageA.tsv.zst (1,350,053 bytes), `zstd -d --long=27`, their
+# SHA-256s in element-texts-java-2026-11-23-stageA.sha256 beside them (checked by decompressing them). Previous
+# SHA-256s: answers.tsv 5b798b97885b4b6000fa522d48d2f91dd85a9edc5655a85afc2ad41c72a4fde7, boot.txt
+# e03c69d13e7f1562b01f8eff441476302b558390ffa4dbbeb571093238c8de5f.
+attribution-2026-11-23-stageA-element.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	aa747e788c1bca1e28c72ceab049e9bf02ba7fbdebf115de3b1290c72ca9156c
