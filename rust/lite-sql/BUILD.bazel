@@ -20,8 +20,8 @@ rust_test(
     visibility = ["//gates:__pkg__"],
 )
 
-# every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 28,951 statements, :h2_dump, 24,001 entries, and
-# :dialects_dump, the ten dialects left after the H2 family, 13,918 entries, :sqlite_arms, 371 SQLite inputs rendered
+# every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 28,841 lines since stage A's re-freeze, :h2_dump,
+# 23,900, and :dialects_dump, the ten dialects left after the H2 family, 13,863, :sqlite_arms, 371 SQLite inputs rendered
 # by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching every arm they decide;
 # :merge_arms, and stage A's arms and the suite's dump at main's 4dfbb5b76, 2026-11-23: :stage_arms, :suite_dump,
 # :suite_scan), read into the MIR

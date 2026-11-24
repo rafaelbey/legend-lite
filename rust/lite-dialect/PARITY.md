@@ -58,6 +58,17 @@ Snowflake 2,716, MariaDb 2,705, MySql 2,705, MongoDb 2,677. The per-dialect sect
 merge, over the old answers; their counts are history, their findings stand unless `main`'s Java changed them (H2's
 navigation, the list bound once, MySQL's JSON null, ClickHouse's NOT, the alias's block).
 
+**Since `main`'s merge at `4dfbb5b76` (stage A, ruling 46, 2026-11-23).** The six frozen files are `main`'s Java's
+answers again (`oracles/mir/ReAnswer.java --refreeze`): 12,102 answers moved, each a hunk of the A2 replay, measured
+commit by commit (`oracles/mir/attribution-2026-11-23-stageA.tsv`); 252 lines whose input `main`'s MirJson no longer
+reads (a sourceUrl with no form, a loadCsv with no types) are gone, and a line `main` reads but writes otherwise carries
+its frozen `input` before `main`'s `mir`. Sixteen files join them: `//rust/oracles:stage_arms` (the replay's arms, one
+per theme, `oracles/mir/StageArms.java`) and the suite's own calls at the seam (`:suite_dump`, `:suite_scan` under the
+corpus lanes' scan order, `:suite_enginetext`). Every dialect renders all of its distinct inputs as `main`'s Java does:
+DuckDb 69,929, H2 33,610, EngineStyleH2 3,564, EngineStyleDB2 1,464, EngineStyleComposite 1,431, Postgres 20,602,
+SQLite 5,220, Trino 4,566, Databricks 4,562, ClickHouse 4,572, BigQuery 4,563, Snowflake 4,572, MariaDb 4,553, MySql
+4,547, MongoDb 3,985.
+
 # DuckDB
 
 ## The numbers

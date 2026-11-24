@@ -40,12 +40,11 @@ rust_test(
 )
 
 # every statement of the golden oracles (//rust/oracles:mir_dump, :h2_dump, :dialects_dump, :sqlite_arms, :dialect_arms,
-# :merge_arms and the tagged engine-text query; re-frozen from main's Java at c4a39e06d, 2026-11-10; and stage A's arms
-# and the suite's dump at main's 4dfbb5b76, 2026-11-23: :stage_arms, :suite_dump, :suite_scan, :suite_enginetext) of each
-# dialect Rust
-# answers -- DuckDb 16,225, H2 22,259, EngineStyleH2 2,176, EngineStyleDB2 127, EngineStyleComposite 95, Postgres 11,701,
-# SQLite 2,600, Trino 2,701, Databricks 2,702, ClickHouse 2,714, BigQuery 2,714, Snowflake 2,716, MariaDb 2,705, MySql
-# 2,705, MongoDb 2,677 -- rendered by a fresh
+# :merge_arms and the tagged engine-text query; re-frozen from main's Java at 4dfbb5b76, 2026-11-23; and stage A's arms
+# and the suite's dump: :stage_arms, :suite_dump, :suite_scan, :suite_enginetext) of each dialect Rust
+# answers -- DuckDb 69,929, H2 33,610, EngineStyleH2 3,564, EngineStyleDB2 1,464, EngineStyleComposite 1,431, Postgres
+# 20,602, SQLite 5,220, Trino 4,566, Databricks 4,562, ClickHouse 4,572, BigQuery 4,563, Snowflake 4,572, MariaDb 4,553,
+# MySql 4,547, MongoDb 3,985 -- rendered by a fresh
 # Rust dialect and
 # held to Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles

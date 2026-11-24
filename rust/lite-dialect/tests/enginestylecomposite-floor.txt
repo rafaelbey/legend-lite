@@ -4,4 +4,8 @@
 # 24 -> 95 (2026-11-10): the oracles re-frozen from main's Java at c4a39e06d (its merge into the port) and
 # the oracle of main's new arms (mir/merge-arms.jsonl.zst) added; measured: all of them, every row that moved
 # a hunk of the replay (docs/rust-port/PHASE2.md §4, the merge's entry).
-95
+# 95 -> 1431 (2026-11-23): the oracles re-frozen from main's Java at 4dfbb5b76 (stage A, the merge of main
+# into the port; ruling 46), the lines main no longer reads dropped, and stage A's arms and the suite's dump
+# (mir/stage-*-arms.jsonl.zst, mir/suite-*.jsonl.zst) added; measured 2026-11-24: all of them, every row that
+# moved a hunk of the replay (mir/attribution-2026-11-23-stageA.tsv).
+1431
