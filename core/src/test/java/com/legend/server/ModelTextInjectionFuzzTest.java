@@ -384,7 +384,11 @@ class ModelTextInjectionFuzzTest {
             Map.entry("createClass, the class's name", 1),
             Map.entry("createClass, the package", 2),
             Map.entry("createClass, the place's name", 1),
-            Map.entry("createClass, the source's column", 28),
+            // 28 -> 24 (2026-11-24, the Rust port's merge of main at 4dfbb5b76, stage A; the owner's ruling 47, register
+            // S1088): ruling 18 holds against main's F2 (d00692eee) -- the port's front refuses a raw line break inside
+            // a quoted Relational name at LEGEND_ENGINE, as legend-engine's grammar does, so the four line-break payloads
+            // (a\nZQXMARK, a\r\nZQXMARK, a)\nZQXMARK, a';\n}...) are refused by name at this place, never written
+            Map.entry("createClass, the source's column", 24),
             Map.entry("createClass, the source's table", 1),
             Map.entry("createDataSpace, the data space's description", 29),
             Map.entry("createDataSpace, the data space's name", 1),
