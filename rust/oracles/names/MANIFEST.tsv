@@ -31,7 +31,7 @@
 # declares the column 'A' twice", a ModelException) where Type.RelationType raised an IllegalArgumentException, so
 # stores.tsv moved 18 lines (the 6 texts holding such a view, at three dialects). queries, calls and duplicates
 # unchanged. //rust/lite-names:names_differential_test holds lite-names to the new files.
-models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,292 lines (re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7)	516d506f07adf37d8f0b66430f0f6d88d8485c28487640171f8fd75da8669c81
+models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,292 lines (re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-15 by the normalizer batch, item 7; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	8fbe57a1eb04c2b49f33af6dbb7494ca3fa726d52576d36f7e5dce26a5656854
 # QUERIES: one line per distinct (query, model) pair of the identity oracle whose model and query are both t: texts of
 # the front oracle, in first-seen order -- 31,297 pairs, 20,857 query texts, 2,321 model texts. The text: N
 # resolveQuery (the sectionless scope: no model), M resolveQueryIn(query, no imports, the model's universe), I with the
@@ -39,7 +39,7 @@ models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,292 lines 
 # added, asked as PureModelContext.resolutionUniverse asks. M equals N on all 31,297; I differs from M on 183. Run A also
 # held M and I against the live compiled model's universe (Compiler.compileModel(text).resolutionUniverse()): 31,297 of
 # 31,297 the same, every model compiling (a measurement, not frozen).
-queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,297 lines (re-frozen 2026-11-13 by the names landings, at the end)	a4f4ecd95667e1f529dbd1555063fe874305dc31e695499e26eeb5862f2b1f56
+queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,297 lines (re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	85e721dd0df5fab6ed7ea2865b735d7a42556218658765911e8e6baefc74dfed
 # The full texts the hashes are of -- 4,325,762,099 characters of model forms, 51,301,278 bytes of query-form JSON lines
 # ({"sha","dialect","form"}, {"query","model","form"}) -- are archived outside git, for a mismatch to be read once Java is
 # gone: /Users/cocobey73/.local/legend-lite/oracle-archive/names-model-texts-java.jsonl.zst (53,377,759 bytes) and
@@ -200,3 +200,27 @@ duplicates.tsv.zst	NameAnswers' duplicates: text sha TAB dialect TAB hash, 74,29
 # files identical (//rust/lite-names:names_differential_test). Previous SHA-256 of stores.tsv:
 # ecf69539d0860d3b4f12013446a59ab49d92eef9f7ddc3c3b62d99ea9b64367b.
 attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1 (S1006): every moved ask of stores.tsv -- line, text sha, dialect, frozen hash, new hash, the rule, the change (plain text: its own SHA-256)	002452ab4ea6a4b3eeb1041b508e30e0bd6d6b1900d38289a15c88571173c707
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A). RE-FROZEN 2026-11-23, the owner's ruling 46, stage A, part A3
+# (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10): NameAnswers re-run at the merged head,
+# worktree-rust-port-phase0's 24685004e (the compiler's root package, the model, builtin and platform as the merge of
+# main at 4dfbb5b76, 703432751, left them: main's, ruling 14), on one jar snapshot of //core:planner's closure, the
+# build's JDK, the Rust parser from //rust/lite-ffi at the same commit; the query pairs the frozen queries.tsv's
+# (31,297, the identity oracle's keys as the names freeze read them): two runs (A with --live, B with --texts)
+# byte-identical on all five files, and byte-identical to the A2 lower-tier replay's run at f77087f58. models.tsv
+# moved 11,889 of 74,292 lines over 4,125 texts -- the model oracle's moved asks exactly: 11,722 main's 5e25dba58 (PR
+# #81, a connection's rowMappers), 111 main's S146 (7fd31cf14 with 474af0a89 and 8ba9b87ed, a user function's id
+# spells its relation's columns), 56 both; queries.tsv moved 10,879 of 31,297 lines over 5,079 query texts and 1,178
+# models, every one main's e3aaf7f4b (PR #81, a Cypher island's language "CYPHER" where it was "Cypher"); stores,
+# calls and duplicates unchanged. Each moved form with its cause undone hashes to its frozen hash, none unattributed
+# (attribution-2026-11-23-stageA-names.tsv). Run A held M and I against the live compiled models' universes: 31,297 of
+# 31,297 the same (a measurement). lite-names answers all five files as frozen: 74,292, 74,292, 74,292, 31,297 and
+# 14,454 identical (//rust/lite-names:names_differential_test). Texts of run B archived beside the earlier freezes':
+# /Users/cocobey73/.local/legend-lite/oracle-archive/names-models-texts-java-2026-11-23-stageA.jsonl.zst (57,754,595
+# bytes; d4de4e012295f1acbfdef5d7a8c0ce7a95a3c0fb5229b524dda250215314fdb7) and
+# names-queries-texts-java-2026-11-23-stageA.jsonl.zst (1,554,256 bytes;
+# 28f96232e4d63c617d01181505da06a1b1383ae7d950ac6a09f4a3b0b03ed0c3), `zstd -d --long=27`, the SHA-256s of their
+# uncompressed texts in names-texts-java-2026-11-23-stageA.sha256 beside them (checked by decompressing them; the
+# models' covers every model ask of the question set). Previous SHA-256s: models.tsv
+# 516d506f07adf37d8f0b66430f0f6d88d8485c28487640171f8fd75da8669c81, queries.tsv
+# a4f4ecd95667e1f529dbd1555063fe874305dc31e695499e26eeb5862f2b1f56.
+attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	53fec574541a6aa7dd97c9225c47854e0dd9925e47057630e6a290c7a6f500d4
