@@ -252,8 +252,10 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # keys gain a plan id where the frozen row had none (169fedc97's plan@ doors, 83c5c1bc9's generated test data, the H2
 # and SQLite integration lanes' plans the frozen run refused). Each moved plan's JSON parsed old (the frozen stores)
 # and new and compared: attribution-2026-11-23-stageA.tsv beside this file (the themes), and every key's causes in the
-# identity oracle's attribution-2026-11-23-stageA-keys.tsv.zst. NOT MAPPED to one commit (the report's stop list): 159
-# keys' execution plans and 44 keys' test plans with a MIR tree no transform or rule names. plan-ids.tsv: 61,962 rows
+# identity oracle's attribution-2026-11-23-stageA-keys.tsv.zst. TIERS: the version's move VERIFIED in every plan; the
+# content's themes RULE-NAMED (a rule over the JSON's shape names the commit; the renders' MIR equality measured);
+# NOT MAPPED to one commit (the report's stop list): 159 keys' execution plans and 44 keys' test plans with a MIR tree
+# no transform or rule names. plan-ids.tsv: 61,962 rows
 # (73,567 frozen keys kept, 81 dropped, 12,988 added: the identity oracle's), 35,256 execution plans, 26,745 test plans
 # -- HOST 18,378 rows (12,966 under lite's rules, 5,412 the compatibility rules), DATABASE 6,051, BOTH 2,316; query ids
 # test 10,218, service 11,559, spec 4,115, fixture 432, t 421. 48,542 plan ids are new and 40,157 named no more; every
@@ -279,5 +281,5 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # a7726fd1d38c28afb04c0ce4ddb66f4243b3a911729c9ef69b114fbd5cc73612, test-plan-values-index.tsv
 # c02a5d18bbb9a58b8015193a5feea18693c2625bb86e18b3b54d64ca80ae47f1, test-plan-frames.tsv
 # da03254ee8b02feb3991004ebe7e838880f1a09ecfcc07f0a3e8329bf25c2134.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	27a68182492f0b7b246e2e3d1a1d2fcf1e7c4791d0030f61ae39074534d6bca7
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	60c7a330a6c8f0147f6488f5a90d05ac51069b2d97be3e6f1f326bb69ac81044
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)

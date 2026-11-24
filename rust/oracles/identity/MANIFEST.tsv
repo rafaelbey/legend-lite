@@ -248,13 +248,19 @@ attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): e
 # frozen text with it first), a literal divisor's guard (b7ac79962), unread computed columns and a select merged into
 # its subselect (5b7803675), DECIMAL_TO_TEXT (a58084cd9), sourceUrl's RECORDS (862a4d02d), deterministic as-of
 # (a9a0ed2d4), WITH (4c3a2cfbe, 16eb248ef), the execution id's stamp (d9451a8a6), a parameter's declared kind
-# (4793298ba), function ids (7fd31cf14), S128's fold (3cfd5a4d8). NOT MAPPED to one commit, the report's stop list:
-# 126 keys' MirJson and 58 keys' counts. mir-store.tsv holds every id mir-ids.tsv names, once: 38,730 texts kept, 5,164
+# (4793298ba), function ids (7fd31cf14), S128's fold (3cfd5a4d8). TIERS (each theme's in the themes file): of the
+# moved counts 11,207 keys MEASURED by run F (its value the frozen one), 16,487 RULE-NAMED (the facts pass's memo and
+# shared reads inferred from run F, the doubled programs, the catalog, the test door's steps, the generated test
+# data, the typed root read again) and 58 UNMAPPED; of the moved MirJson ids 2,609 keys VERIFIED (the codec, or a
+# transform of the frozen text that gives the run's exactly), 1,249 RULE-NAMED and 126 UNMAPPED. NOT MAPPED to one
+# commit, the report's stop list: 126 keys' MirJson and 58 keys' counts; and STOP-CLASS (the lead's): 5 PCT channel A
+# keys dropped and their 5 replacements added -- at the head the expression's lets come in another order than main's
+# at 4dfbb5b76 and the frozen run's (the same assertions; without the probe too). mir-store.tsv holds every id mir-ids.tsv names, once: 38,730 texts kept, 5,164
 # taken from SA1's identity-mir files (each hashed to its id; none holds a local path). The names oracle's query pairs
 # (its MANIFEST: the (t: query, t: model) pairs of this file that are front oracle texts): see the plan oracle's block.
 # Previous SHA-256s: hits.tsv 1aaa4bc83c289cc8e8912944012d96afb6ecd5cbeb22ffa1fa72884d7a91c2c2, mir-ids.tsv
 # ca5b5bd5a906805733b392db0c01e608f12ddab6693e50363c12d196f24b08ce, mir-store.tsv
 # f1f86f92c2308005cadf57067861b5456bbd38ba2289325c5964f4f6d0e1a012.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	3a279e3dfcc478203934657718f27a464cbc8d04c4067eff6a49ce16594bcf8e
-attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes: 65,930 lines	bea3272c75eec3b89ea7fae444b08df9855d2da8e9ac325dbab19e40ffd736af
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	d19337c656f15f38499ef5fa5690c5e7cc8a60f16adb12489908f653c09bf714
+attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes: 65,930 lines	1948c6aebee9c27fd61b5b7d501162a2b9b3b5056927e1bad7b3ac096ad51937
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
