@@ -10,4 +10,17 @@
 # them) and 536 strings, each op's answer or refusal (exception class and message); every type against every type for
 # equality. Run twice: byte-identical. Plain text, read by //rust/lite-types:type_differential_test. Regenerate only to
 # re-freeze: Java's answers are the oracle, never Rust's.
-type-facts.tsv	java rust/oracles/types/TypeOracle.java (TypeOracle's header)	965fa1d04 (type layer at def2fc58f), 25.0.4+7-LTS	a0674d87453300e602983f31b70b1780e45b9c646fbf9bd830e4d632f1397365
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A). RE-FROZEN 2026-11-23, the owner's ruling 46, stage A, part A3
+# (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10): TypeOracle re-run at the merged head, worktree-rust-port-phase0's
+# 24685004e (core's type layer as the merge of main at 4dfbb5b76, 703432751, left it: main's, ruling 14), on one jar
+# snapshot of //core:compiler_element_type's closure, the build's JDK, the Rust parser from //rust/lite-ffi at the same
+# commit: two runs (A, B) byte-identical, and byte-identical to the A2 lower-tier replay's run at f77087f58. 26,429 ->
+# 26,339 lines over 80 ops: 355 types, 17 multiplicities, 20 decimals, 533 strings. Every moved line main's 8e5f43c4a
+# (PR #95: the TDG appeal deleted, PlatformTypes.ASSERT_SQL_EQUALS_TDG with it): one type and three strings fewer
+# asked (90 lines gone), the types after it renumbered and every equality row a bit shorter (2,573 moved); undoing it
+# leaves the frozen lines in order but the deleted constant's (attribution-2026-11-23-stageA-types.tsv).
+# //rust/lite-types:type_differential_test holds lite-types to the new file, every line; its FLOOR moved 26,429 ->
+# 26,339 with the A2 replay (82e2d02e8, dated there). Previous SHA-256:
+# a0674d87453300e602983f31b70b1780e45b9c646fbf9bd830e4d632f1397365.
+type-facts.tsv	java rust/oracles/types/TypeOracle.java (TypeOracle's header)	24685004e (the merged head's type layer, main's at 4dfbb5b76), 25.0.4+7-LTS	55e9f16516fce549dfbb4572a42dd2bb6b1186fce6c905f25b3fd9981b60671a
+attribution-2026-11-23-stageA-types.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	653363c8b33d3b07e50d1d2c69fd38e854ae62daba7901eec9e3043a747f3cf4

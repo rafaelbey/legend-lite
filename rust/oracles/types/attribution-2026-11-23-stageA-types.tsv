@@ -1,0 +1,10 @@
+# THE MERGE OF MAIN AT 4dfbb5b76 (stage A, the owner's ruling 46; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10),
+# THE TYPE ORACLE'S RE-FREEZE, ATTRIBUTED (2026-11-23). Every line of type-facts.tsv that moved, by the commit of main
+# that moved it -- MEASURED: TypeOracle at the merged head (24685004e; core's type layer as the merge 703432751 left it,
+# main's at 4dfbb5b76) on one jar snapshot, two runs byte-identical and byte-identical to the A2 lower-tier helper's run
+# at f77087f58, compared with the frozen file; then the move undone (port-scratch/mergeA/helpers/refreeze1/tools/
+# types_shift2.py, the lower helper's types_shift.py: the gone type's lines and the gone strings' lines dropped, later
+# type indices renumbered, the gone type's bit dropped from every type.equals string), which leaves the frozen file's
+# lines in its order but for the one const line the deletion takes: nothing moved that the commit does not explain.
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples (old -> new).
+main's TDG appeal deleted (PR #95, the total wall; B2d.2 slice 4)	8e5f43c4a	types/type-facts.tsv (26,429 -> 26,339 lines; its 82 comment lines restated)	2,663 frozen lines: 90 gone, 2,573 moved, 0 unattributed	PlatformTypes.ASSERT_SQL_EQUALS_TDG deleted with its isVerdictFunction arm: TypeOracle asks one type sample (type 30, the class meta::relational::testDataGeneration::tests::assertSqlEquals) and three string samples fewer -- the const line, the type's own line and its 22 single-type ops, its 17 relationValued lines and its type.equals row, 16 string ops at 3 strings (90 lines); the 325 types after it (31..355) renumbered in every op that names a type index, and every type.equals bit string one bit shorter (2,573 lines)	TypeOracle A and B at 24685004e against the frozen file; types_shift2.py undoes it to the frozen lines, order and all, but the const line	type 30 ["C","meta::relational::testDataGeneration::tests::assertSqlEquals"] gone; const "PlatformTypes.ASSERT_SQL_EQUALS_TDG" gone; type 31 -> type 30

@@ -27,8 +27,9 @@ rust_test(
 )
 
 # every line of Java's answers, frozen in //rust/oracles:types/type-facts.tsv by rust/oracles/types/TypeOracle.java
-# (26,429 lines over 80 ops: every platform type, every operation the layer has that needs no later layer), asked of
-# this crate and held to Java's byte for byte (tests/type_differential.rs)
+# (26,339 lines over 80 ops since the merge of main at 4dfbb5b76, 26,429 before: every platform type, every operation
+# the layer has that needs no later layer), asked of this crate and held to Java's byte for byte
+# (tests/type_differential.rs)
 rust_test(
     name = "type_differential_test",
     srcs = ["tests/type_differential.rs"],
