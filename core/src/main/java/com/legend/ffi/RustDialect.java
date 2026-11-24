@@ -235,21 +235,30 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
      *  4dfbb5b76: the type hole gone with P4, so a {@code hole} is no binding's; the dialect replay, 2026-11-23). */
     private static RenderedStatement.Binding binding(Json.Obj o) {
         String tag = o.getString("_type");
-        switch (tag) {
-            case "one" -> components(o, "_type", "nullType", "asText");
-            case "array" -> components(o, "_type", "elementSqlType", "fraction");
-            case "key" -> components(o, "_type", "cell");
-            case "source" -> components(o, "_type", "location");
-            case "payload" -> components(o, "_type", "json");
-            default -> throw new IllegalStateException("not a binding of the seam: " + tag);
-        }
+        // one switch over the seam's tags: each arm checks its record's components, then builds it
         return switch (tag) {
-            case "one" -> new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")));
-            case "array" -> new RenderedStatement.Binding.Array(o.getString("elementSqlType"),
-                    nullableInt(o.get("fraction")));
-            case "key" -> new RenderedStatement.Binding.Key(o.getInt("cell"));
-            case "source" -> new RenderedStatement.Binding.Source(o.getString("location"));
-            default -> new RenderedStatement.Binding.Payload(o.getString("json"));
+            case "one" -> {
+                components(o, "_type", "nullType", "asText");
+                yield new RenderedStatement.Binding.One(o.getString("nullType"), asText(o.get("asText")));
+            }
+            case "array" -> {
+                components(o, "_type", "elementSqlType", "fraction");
+                yield new RenderedStatement.Binding.Array(o.getString("elementSqlType"),
+                        nullableInt(o.get("fraction")));
+            }
+            case "key" -> {
+                components(o, "_type", "cell");
+                yield new RenderedStatement.Binding.Key(o.getInt("cell"));
+            }
+            case "source" -> {
+                components(o, "_type", "location");
+                yield new RenderedStatement.Binding.Source(o.getString("location"));
+            }
+            case "payload" -> {
+                components(o, "_type", "json");
+                yield new RenderedStatement.Binding.Payload(o.getString("json"));
+            }
+            default -> throw new IllegalStateException("not a binding of the seam: " + tag);
         };
     }
 
