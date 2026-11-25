@@ -297,11 +297,14 @@ attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): e
 # testdatagen test plans main's but for ASK 15 (g)'s facts (measured: the head without the arm, X15G, plans them as
 # main), 35 counts once's form; added keys main does not ask (105): 58 questions of the port's own compiler tests, 42
 # whose input as given holds source positions where main's holds null (each paired with main's key, the answers equal;
-# where the positions are kept or dropped not established: main's Java parser spans such a lambda when asked directly,
-# and the probe's codec and given hook are the same at both), 5 PCT-LETS (left out). ASK 15 (g) (42d5425c5) now moves
-# the facts (effects, the shape's L -> E) of 542 test plans against main (424 measured, 118 by signature) where ruling
-# 44 measured it moving 4 counts and no plan: main's facts in the test plan (8135f28e0) carry it -- the lead's to rule. Per key: the keys file's last column (main's answer, and the
+# ROUND 3 traced it: both parsers span the lambda -- main's Java run on its own jars -- and main's NameResolver drops a
+# rebuilt node's span, `new LambdaFunction(params, body)`, where the port's keeps every component but its names,
+# ec4889721, the names landings' items 1 and 2, the owner's ruling 32), 5 PCT-LETS (left out). ROUND 3: ruling 44's
+# (g) (42d5425c5), made visible in test plans by main's 8135f28e0, moves the facts (effects, the shape's L -> E) of 542
+# test plans against main, where stage 1c measured it moving 4 counts and no plan: MEASURED, the head without the arm
+# (X15G, //core:core_tests_testdatagen; X15GC, //spec:corpus_h2 and corpus_duckdb) gives main's facts in all 542 (the
+# corpus's 118 main's but for the port's seed). Per key: the keys file's last column (main's answer, and the
 # rule a third answer measures to). The names oracle's query pairs: the plan oracle's block.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	043e12a46eb74f147858a79fd690c79d58151f17a48d929ee1ade678765faff9
-attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes and (round 2) main's answer: 65,925 lines	242cbea46e06c169edd24e96a320a1a66e06aea11259e5725e414775ebf4028a
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	eec935a26d1b143aafb9d4373791add7d4b05f0bcdad235a56e354462c0714c6
+attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes and (round 2) main's answer: 65,925 lines	1b01a4c91517c8f044c1a6045b9a4fece450e1e8f5e6ff2ef81ce57a92bbf07a
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)

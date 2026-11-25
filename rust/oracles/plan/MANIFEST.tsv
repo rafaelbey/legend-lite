@@ -294,8 +294,10 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # seed (its typing rulings, S1006's re-ruling among them; main changed none of the seed's producers since the merge
 # base c4a39e06d: at every seeded row where main and the head differ, the head's is the frozen one's -- 761 keys row by
 # row; 114 with no frozen test plan, each seed load byte for byte one of theirs) and ASK 15 (g)'s facts where a body
-# generates test data (118, by the facts' signature). THE NAMES ORACLE'S QUERY PAIRS, round 2: the
+# generates test data (118: ruling 44's (g), 42d5425c5, made visible in test plans by main's 8135f28e0 -- ROUND 3
+# measured it: X15GC, the head without the arm, gives main's facts in all 118, 4 exactly main's plans, 114 but the
+# seed, the corpus's other 760 unmoved; with core_tests_testdatagen's 424, 542 test plans). THE NAMES ORACLE'S QUERY PAIRS, round 2: the
 # re-frozen identity oracle holds 31,260 of them, 31,258 of the names oracle's 31,297 -- 39 gone (round 1's 13 and 26
 # more pairs of PCT-LETS keys) and 2 new; the names oracle is not re-frozen here (the lead's).
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	fd38cb80d76baa509aa3fe84ed6fb7b06479fd0225a2d8b05dc64a3efdf472d7
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	96183bf55213399adcb1420e9745e10da8cbfa81289358db385b6f3223f16fc2
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
