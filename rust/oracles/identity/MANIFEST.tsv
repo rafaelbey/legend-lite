@@ -131,14 +131,14 @@
 # text), each attributed (identity/attribution-2026-11-15-normalizer-batch2-refreeze.tsv). No MirJson, execution plan or test plan id moved.
 # Previous SHA-256: hits.tsv 034721145be8273cb846d64085ec8fa44d56f5b75b9722558a4286815664e613.
 # THE NORMALIZER'S SECOND BATCH, ITEM 6 (end)
-hits.tsv.zst	kind, model, query, doors, use, counts: 86,555 rows (B 1, L 114, M 4,374, Q 82,066), 4,391 models, 68 tables; re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15, 3 rows re-frozen and 3 dropped 2026-11-15 (item 6), 172 keys added 2026-11-16 (the typer slice's stage 1b), counts re-frozen 2026-11-17 (the typer slice's stage 1c: once, ask8b, 15g); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (73,567 keys kept, 81 dropped, 12,988 added; below)	a8751381b163e80ac58e913a4adb74493fdc14ecb9a636c20d4a742a6a45530b
+hits.tsv.zst	kind, model, query, doors, use, counts: 86,505 rows (B 1, L 114, M 4,374, Q 82,016), 4,391 models, 68 tables; re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15, 3 rows re-frozen and 3 dropped 2026-11-15 (item 6), 172 keys added 2026-11-16 (the typer slice's stage 1b), counts re-frozen 2026-11-17 (the typer slice's stage 1c: once, ask8b, 15g); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (73,522 keys kept, 126 dropped, 12,983 added -- round 2, 2026-11-24, the PCT-LETS rule applied; below)	54623194b6d11903238633400602b4c26ee1fa21f7d2eef9f432fac6f0087baf
 # Each lowering the question made (Lowerer.lower and lowerStoreWrite, in order): the SHA-256 of its MirJson text's UTF-16
 # units. !IllegalStateException:... is MirJson's refusal by design (a tagged value or list, resolved at its query's root;
 # 2,546 lowerings: 2,538 lists, 8 values). No id moved between the two runs (the first freeze's 72 ~moved, a VALUES row holding the host's
 # executionTraceID, are gone with the body driver: a test body is planned before it runs).
-mir-ids.tsv.zst	model, query, doors, use, ids: 62,042 rows, 190,898 lowerings (3,130 of them MirJson's refusal), 43,894 distinct; re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7), 20 rows added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	356edc818ad5540256f9ab45975c52dfcb471fd78872b43ee6d1cbdd723a6c2d
+mir-ids.tsv.zst	model, query, doors, use, ids: 61,992 rows, 190,848 lowerings (3,130 of them MirJson's refusal), 43,857 distinct; re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7), 20 rows added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (round 2, 2026-11-24; below)	a0590880a502fa6ddb17a42848ab699bf97b5c9fa212f8d4b0ad15fcedb0ec20
 # Every MirJson the ids name, once: Java's answer for "the corpora through a Rust CLI". 876,234,819 characters.
-mir-store.tsv.zst	id TAB MirJson, sorted by id: 43,894 lines, 988,799,486 characters; re-frozen 2026-11-16 (two texts replaced), 19 texts added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (38,730 texts kept, 5,164 new, 1,902 named no more; below)	6b1154be5da8e132386361b19ba6c69eb043ed2a216e5e4cd4e5a751da93c9ac
+mir-store.tsv.zst	id TAB MirJson, sorted by id: 43,857 lines, 987,550,450 characters; re-frozen 2026-11-16 (two texts replaced), 19 texts added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (38,693 texts kept, 5,164 new, 1,939 named no more -- round 2, 2026-11-24; below)	a30c8112fb39ff5b45aa5c8092e7c185be723154539d253a04d07629076f0c08
 # THE NAMES FOLLOW-UPS' RE-FREEZE (2026-11-14, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 34; the plan
 # oracle's MANIFEST and rust/oracles/plan/attribution-2026-11-14.tsv): two complete probe v2 runs at c59296c31 (NZ1 and
 # NZ2, every lane, 143 of 145 targets passing each, the two probe-caused failures) agree on every key and answer all
@@ -261,6 +261,41 @@ attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): e
 # Previous SHA-256s: hits.tsv 1aaa4bc83c289cc8e8912944012d96afb6ecd5cbeb22ffa1fa72884d7a91c2c2, mir-ids.tsv
 # ca5b5bd5a906805733b392db0c01e608f12ddab6693e50363c12d196f24b08ce, mir-store.tsv
 # f1f86f92c2308005cadf57067861b5456bbd38ba2289325c5964f4f6d0e1a012.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	d19337c656f15f38499ef5fa5690c5e7cc8a60f16adb12489908f653c09bf714
-attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes: 65,930 lines	1948c6aebee9c27fd61b5b7d501162a2b9b3b5056927e1bad7b3ac096ad51937
+# ROUND 2 (2026-11-24; the lead's round 2 of part A3: every stop-list key's cause measured, or a port defect fixed).
+# THE PCT-LETS RULE (the lead's option (a)): the freeze leaves out every PCT channel A key whose expression prepends two
+# or more captured lets. Mechanism: legend-pure's interpreted capturedObjects (the PCT adapter's, pct_adapter.pure,
+# unchanged) reads a lambda's open variables from a MapCoreInstance whose key hash is the String type's identity hash
+# (EqualityUtilities.coreInstanceHashCode: a primitive's type.hashCode() ^ name.hashCode(); AbstractCoreInstance.hashCode
+# is Object.hashCode), so the lets' order is the JVM's identity-hash order, not a function of the code. Measured: the
+# head at e6b886079 with -XX:hashCode=3 (the test's JAVA_TOOL_OPTIONS) runs main's order of the fork's expressions, the
+# default the head's; the port before the merge (3b54a4e58), the merge (703432751) and f2c08dad0 all run the head's
+# order without the probe. Applied to channel A's whole key set (port-scratch/mergeA/helpers/probe/tools/pct_lets.py
+# counts each Executing: text's leading object lets; freeze_stageA.py's sixth argument, attr/ruled.tsv): left out 50
+# frozen keys (pct_duckdb_grammar 43, pct_duckdb_essential 5, pct_duckdb_standard 2 -- 5 of them the frozen keys no run
+# answers, round 1's stop class, relabelled) and 5 new (pct_duckdb_grammar 4, pct_duckdb_essential 1, round 1's
+# stop-class replacements). Other oracles holding keys of that construction, not re-frozen here (the lead's): the
+# front oracle, 46 such texts (spec LEGEND_LITE questions), and the names oracle's queries.tsv, 35 such pairs. The second
+# re-freeze: hits.tsv 86,505 rows (73,522 kept, 126 dropped, 12,983 added), mir-ids.tsv 61,992, mir-store.tsv 43,857
+# texts; the moved, of the kept: counts 27,752, MirJson 3,984 (the plan oracle's execution plans 26,151, test plans
+# 25,732). THE STOP LIST AGAINST MAIN: main at 4dfbb5b76 with the probe fitted (MAINP1: wtA-bisect, probe/probe-v2-on-
+# main-MAINP1.patch, mainA's MirJson -- the head's -- every lane) asked key by key (tools/vs_main.py): no key anywhere
+# answers as the frozen oracle where the head moved it (no PORT class: no port defect); round 1's 58 counts and 126
+# MirJson stop-list keys answer as the head (2 counts keys under channel B's model as main names it, S1026): main's.
+# Named by merge where measured: the 115 MirJson keys of the Cypher, IQ and SQL parity lanes answer as the head at
+# main's #81 (3a217086a), and their execution plans' SQL as the frozen oracle at #81's first parent #98 (082a3cc00) but
+# for the result columns' labels (5102ab129, #95) (tools/merge_run.sh, merge_cmp.py: the parity lanes with the probe
+# fitted at each merge); the rest named by shape in the themes file; the counts' merge not split (the doors the probe
+# counts under differ at main's earlier merges). WHERE MAIN ANSWERS A THIRD WAY, the residual is the port's own rule,
+# measured: counts 1,601 keys -- head minus main, table by table, is exactly the port's stage 1c delta for the same key
+# (once 1,553 tables, ask8b 56; 96 keys' lambdaBound and timeZone.seen the once delta of the same query's programFacts
+# door, which main's facts pass now counts under the test door; 2 by the same law with no frozen row); every stage 1c
+# (key, table) both runs ask: head minus main == its delta (once 2,329, ask8b 96; 15g's 4 equal, its arm at the head).
+# Added keys main answers otherwise (3,948): the ts lanes' MirJson and plans main's renamed by place (c759ca718), the
+# testdatagen test plans main's but for ASK 15 (g)'s facts (measured: the head without the arm, X15G, plans them as
+# main), 35 counts once's form; added keys main does not ask (105): 58 of the port's own compiler tests, 42 whose input
+# as given holds source positions the head's Rust front gives and main's Java parser leaves null (each paired with
+# main's key, the answers equal), 5 PCT-LETS (left out). Per key: the keys file's last column (main's answer, and the
+# rule a third answer measures to). The names oracle's query pairs: the plan oracle's block.
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	c0b835787655ee3d2c462324ba5e3d1b0dcc12c34fa3e409c8849eb4f618b2be
+attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes and (round 2) main's answer: 65,925 lines	bbcf59b2083ce7e6aeab495ad11484ecde26b67131976b33c5251ddfce56002d
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)

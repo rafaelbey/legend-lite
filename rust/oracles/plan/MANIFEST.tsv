@@ -35,9 +35,9 @@
 # toString was): the query ids above are now test 10,076, service 11,538, spec 3,551 (the vs: ids renamed), fixture 432;
 # no row split or merged, so the plan ids and the rows' count are unchanged. Previous SHA-256:
 # 33c6cef3eae91d5ccca79b69b20619287aabf99bbaecf852886005fed3280c5c.
-plan-ids.tsv.zst	model, query, doors, use, execution plan ids, test plan ids: 61,962 rows; 35,256 execution plans (32,938 rows through executionPlan, 84 projectPlan, 2,195 plan@ -- the text plan renders from the execution plan since 169fedc97), 26,745 test plans; re-keyed 2026-11-13, re-frozen 2026-11-13, 2026-11-14 twice, 2026-11-16 and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every plan id new (below)	d095b163c1876d68f8a4fee8032f9601fdb46b759665e531059c0c11b4301e7c
+plan-ids.tsv.zst	model, query, doors, use, execution plan ids, test plan ids: 61,912 rows; 35,206 execution plans (32,888 rows through executionPlan, 84 projectPlan, 2,195 plan@ -- the text plan renders from the execution plan since 169fedc97), 26,745 test plans; re-keyed 2026-11-13, re-frozen 2026-11-13, 2026-11-14 twice, 2026-11-16 and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every plan id new (round 2, 2026-11-24, the PCT-LETS rule applied; below)	a3c3849972753e473218c8e3d75dc121fcfd597104884ebbe83ec87e1850fc50
 # Every execution plan the ids name, once: id TAB E TAB the PlanJson (v31) text, sorted by id. 424,296,853 characters.
-execution-plans.tsv.zst	id TAB E TAB PlanJson (v51), sorted by id: 24,195 lines, 591,786,151 characters; RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every text new (below)	557d6b055766551a0195307235caf8b95df2d19e14464cd0347dc168d1c0a973
+execution-plans.tsv.zst	id TAB E TAB PlanJson (v51), sorted by id: 24,157 lines, 590,381,613 characters; RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every text new (round 2, 2026-11-24; below)	4b83aff247f8316e65a21ef9d4ccdfb4be76fd11b6151f7a2ca4ec2a9bfe67db
 # THE HOST JUDGE'S TEST PLANS, DEDUPLICATED (2026-11-11; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 18;
 # docs/rust-port/PHASE3.md step 0): every test plan a host-judge row names, once, 16,247 plans of 30,212,521,643
 # characters, rebuilt exactly from four files. THE FORMAT is rust/tools/test-plan-texts.py's header (the writer, the
@@ -281,5 +281,19 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # a7726fd1d38c28afb04c0ce4ddb66f4243b3a911729c9ef69b114fbd5cc73612, test-plan-values-index.tsv
 # c02a5d18bbb9a58b8015193a5feea18693c2625bb86e18b3b54d64ca80ae47f1, test-plan-frames.tsv
 # da03254ee8b02feb3991004ebe7e838880f1a09ecfcc07f0a3e8329bf25c2134.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	60c7a330a6c8f0147f6488f5a90d05ac51069b2d97be3e6f1f326bb69ac81044
+# ROUND 2 (2026-11-24): the PCT-LETS rule applied (the identity oracle's block: 50 frozen keys and 5 new left out) and
+# every key measured against main (MAINP1). plan-ids.tsv 61,912 rows: 35,206 execution plans (32,888 rows through
+# executionPlan, 84 projectPlan, 2,195 plan@), 26,745 test plans; execution-plans.tsv 24,157 plans. The host store and
+# both new archives are round 1's byte for byte (no host test plan id moved with the rule: build_plans_t4.py remade
+# them, host 4aee1b0d..., database 4000a42d..., the in-tree check passing against these plan ids). The stop list: the
+# 159 execution plans' and 44 test plans' keys answer at main as at the head (42 test plans exactly, 2 a third way --
+# the corpus seed, below); the parity lanes' 151 measured to main's #81 (3a217086a) and #95's labels (5102ab129),
+# core_tests_planner's 8 the system catalog's schema (a58c212b0, 700a558e8: #95). Where main answers a third way: 6
+# execution plans main's renamed by place (c759ca718's own six keys), 879 test plans the port's own system-metamodel
+# seed (S1006's re-ruling and the typing rulings before it: at every seeded row where main and the head differ, the
+# head's is the frozen one's -- 761 keys row by row; 114 with no frozen test plan, each seed load byte for byte one of
+# theirs) and ASK 15 (g)'s facts where a body generates test data (118). THE NAMES ORACLE'S QUERY PAIRS, round 2: the
+# re-frozen identity oracle holds 31,260 of them, 31,258 of the names oracle's 31,297 -- 39 gone (round 1's 13 and 26
+# more pairs of PCT-LETS keys) and 2 new; the names oracle is not re-frozen here (the lead's).
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	f33fe4b2299561bc90540b1020eb7e20c3850d97e5c301b71687cc36af92a39d
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
