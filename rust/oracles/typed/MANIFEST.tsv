@@ -42,7 +42,7 @@
 # Timing (a cheap timing mode, never hashed: each phase's wall time per ask in the tags): D-E-F 120 s, G over every body
 # 670 s (strict and tolerant), a query's G 22 s, G-half 232 s, programFacts 27 s, summed over the four JVMs.
 models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,575 lines since stage A's supplement (74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end)	6832d6a6d6434d5bb7d1fa6d01a30b249ad6a0866057b19ace308a116eebfb44
-queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,530 lines; re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	5d28d3ca9f90ffbb35ae47604e6d7d4e04b0fe59128775ce89e470cc63e1144d
+queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end)	b128a96972ff5358841f8b96c3689e7be1850b3c74017ca86165b2555fa85f26
 # CASES: the typer's own (port-scratch/typer1b/tools/gen_typed_cases.py; JSON per line, the element cases' form with
 # "queries", "site", "note" and, where the owner ruled it, "status"): ruling 36's 74 one-view models (r36.c00-c73, each
 # with the bare view and a select of its column), item6's nine relational spellings (generated from the i6 template with
@@ -129,4 +129,21 @@ attribution-2026-11-23-typer-stage1c-s1026.tsv	the typer slice's stage 1c (S1026
 # typed-tags-models-... and typed-tags-queries-java-2026-11-23-stageA.tsv.zst (`zstd -d --long=31`), the SHA-256 of
 # each text in typed-texts-java-2026-11-23-stageA.sha256 beside them (checked by decompressing them). Previous
 # SHA-256s: models.tsv a7bad237115e903f8f3f255c90e14e72d6c6b469d381917b218ffb19a7a5a2cf, queries.tsv 81ad59a41a3e191d29d24d55212849f443cf26a1cf3518f567354906bafb227b, schema.txt 9267aad7dacc8a22b1415822cb4696cc6d4accdcbe713781fb242ad509017f60.
-attribution-2026-11-23-stageA-typed.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	30bcce3e08ef130eb567af1e112dc9c80cb1c2dae7771d5c52d3088e0c1402f8
+attribution-2026-11-23-stageA-typed.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them, and the query pairs' re-key's dropped and added asks by their rule: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	1673f65a658915fa32f0c1256993dab5c6b12b10d779365d542d8eb9e78bb80a
+# RE-KEYED 2026-11-24 (the merge of main at 4dfbb5b76, stage A, part A3; the lead's follow-up): the query asks keyed
+# to the identity oracle's stage A re-freeze (rust/oracles/identity/hits.tsv at 895dedca1). Its (t: query, t: model)
+# pairs that are texts of the question set or the cases, as TypedAnswers takes them: 31,297 -> 31,260, the kept pairs
+# in the same order. Dropped 39, each by the identity's own rule for its key (identity/attribution-2026-11-23-stageA-
+# keys.tsv.zst): 31 the PCT-LETS rule (the lead's option (a): a PCT channel A expression prepending two or more captured
+# lets, whose order is the JVM's identity hash's; 26 the rule's own, 5 the identity's round 1 stop class relabelled by
+# it), 6 a test's model text that moved with main (UserFunctionIntegrationTest: 474af0a89, 61cc125c6, 5cb50e74b), 1 a
+# test's query that moved with main (PostgresDialectTest: 1e2c23b3b, 169fedc97), 1 a key the identity leaves out as
+# CONFLICTED (asked twice with two counts). Added 2 (query 0a77d3c7... over models 564a029b... and d8b83bb6..., the
+# identity's ADDED keys of main's tests in core_tests_integration_h2 and _sqlite), answered by TypedAnswers at
+# 895dedca1 (its jars byte-identical to e6b886079's) with the re-frozen hits.tsv, --queries-only --keys over the 118
+# pairs of the 14 models the re-key touches, twice (the second --texts), byte-identical: the 2 added answer
+# a4b44dac..., the 116 kept as frozen; spliced at their places in the pair order. queries.tsv 31,530 -> 31,493 lines;
+# models.tsv unchanged (its asks read no pair). 7 of the dropped had moved at stage A: 6 of 3cfd5a4d8's 17 query
+# asks (the UserFunctionIntegrationTest pairs), 1 of c4afec56d's (the PostgresDialectTest pair). The per-pair rows:
+# attribution-2026-11-23-stageA-typed.tsv's last six.
+# Previous SHA-256s: queries.tsv 5d28d3ca9f90ffbb35ae47604e6d7d4e04b0fe59128775ce89e470cc63e1144d, attribution-2026-11-23-stageA-typed.tsv 30bcce3e08ef130eb567af1e112dc9c80cb1c2dae7771d5c52d3088e0c1402f8.
