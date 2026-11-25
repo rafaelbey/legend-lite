@@ -262,6 +262,8 @@ attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): e
 # ca5b5bd5a906805733b392db0c01e608f12ddab6693e50363c12d196f24b08ce, mir-store.tsv
 # f1f86f92c2308005cadf57067861b5456bbd38ba2289325c5964f4f6d0e1a012.
 # ROUND 2 (2026-11-24; the lead's round 2 of part A3: every stop-list key's cause measured, or a port defect fixed).
+# It SUPERSEDES the figures above where they differ (73,567 kept, 81 dropped, 12,988 added, the counts of the moved
+# execution plans, the stop list and its STOP-CLASS, the names pairs): the file rows above and this paragraph are current.
 # THE PCT-LETS RULE (the lead's option (a)): the freeze leaves out every PCT channel A key whose expression prepends two
 # or more captured lets. Mechanism: legend-pure's interpreted capturedObjects (the PCT adapter's, pct_adapter.pure,
 # unchanged) reads a lambda's open variables from a MapCoreInstance whose key hash is the String type's identity hash
@@ -282,20 +284,24 @@ attribution-2026-11-17-typer-stage1c-15g.tsv	the typer slice's stage 1c (15g): e
 # answers as the frozen oracle where the head moved it (no PORT class: no port defect); round 1's 58 counts and 126
 # MirJson stop-list keys answer as the head (2 counts keys under channel B's model as main names it, S1026): main's.
 # Named by merge where measured: the 115 MirJson keys of the Cypher, IQ and SQL parity lanes answer as the head at
-# main's #81 (3a217086a), and their execution plans' SQL as the frozen oracle at #81's first parent #98 (082a3cc00) but
-# for the result columns' labels (5102ab129, #95) (tools/merge_run.sh, merge_cmp.py: the parity lanes with the probe
-# fitted at each merge); the rest named by shape in the themes file; the counts' merge not split (the doors the probe
-# counts under differ at main's earlier merges). WHERE MAIN ANSWERS A THIRD WAY, the residual is the port's own rule,
+# main's #81 (3a217086a), and their execution plans' SQL at #81's first parent #98 (082a3cc00) as the frozen oracle's
+# (115 of 151) or but for the result columns' labels (36: 5102ab129, #95) (tools/merge_run.sh, merge_cmp.py: the
+# parity lanes with the probe fitted at each merge); the other 11 MirJson keys named by shape in the themes file (one
+# without a commit); NOT split by merge: the 58 counts (the doors the probe counts under differ at main's earlier
+# merges) and the corpus lanes' 42 test plans. WHERE MAIN ANSWERS A THIRD WAY, the residual is the port's own rule,
 # measured: counts 1,601 keys -- head minus main, table by table, is exactly the port's stage 1c delta for the same key
 # (once 1,553 tables, ask8b 56; 96 keys' lambdaBound and timeZone.seen the once delta of the same query's programFacts
 # door, which main's facts pass now counts under the test door; 2 by the same law with no frozen row); every stage 1c
 # (key, table) both runs ask: head minus main == its delta (once 2,329, ask8b 96; 15g's 4 equal, its arm at the head).
 # Added keys main answers otherwise (3,948): the ts lanes' MirJson and plans main's renamed by place (c759ca718), the
 # testdatagen test plans main's but for ASK 15 (g)'s facts (measured: the head without the arm, X15G, plans them as
-# main), 35 counts once's form; added keys main does not ask (105): 58 of the port's own compiler tests, 42 whose input
-# as given holds source positions the head's Rust front gives and main's Java parser leaves null (each paired with
-# main's key, the answers equal), 5 PCT-LETS (left out). Per key: the keys file's last column (main's answer, and the
+# main), 35 counts once's form; added keys main does not ask (105): 58 questions of the port's own compiler tests, 42
+# whose input as given holds source positions where main's holds null (each paired with main's key, the answers equal;
+# where the positions are kept or dropped not established: main's Java parser spans such a lambda when asked directly,
+# and the probe's codec and given hook are the same at both), 5 PCT-LETS (left out). ASK 15 (g) (42d5425c5) now moves
+# the facts (effects, the shape's L -> E) of 542 test plans against main (424 measured, 118 by signature) where ruling
+# 44 measured it moving 4 counts and no plan: main's facts in the test plan (8135f28e0) carry it -- the lead's to rule. Per key: the keys file's last column (main's answer, and the
 # rule a third answer measures to). The names oracle's query pairs: the plan oracle's block.
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	c0b835787655ee3d2c462324ba5e3d1b0dcc12c34fa3e409c8849eb4f618b2be
-attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes and (round 2) main's answer: 65,925 lines	bbcf59b2083ce7e6aeab495ad11484ecde26b67131976b33c5251ddfce56002d
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the re-freeze's themes -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	043e12a46eb74f147858a79fd690c79d58151f17a48d929ee1ade678765faff9
+attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage A): every moved, dropped and added key of hits.tsv (and its mir-ids and plan-ids rows), its causes and (round 2) main's answer: 65,925 lines	242cbea46e06c169edd24e96a320a1a66e06aea11259e5725e414775ebf4028a
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)

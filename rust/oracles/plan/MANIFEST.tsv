@@ -281,19 +281,21 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # a7726fd1d38c28afb04c0ce4ddb66f4243b3a911729c9ef69b114fbd5cc73612, test-plan-values-index.tsv
 # c02a5d18bbb9a58b8015193a5feea18693c2625bb86e18b3b54d64ca80ae47f1, test-plan-frames.tsv
 # da03254ee8b02feb3991004ebe7e838880f1a09ecfcc07f0a3e8329bf25c2134.
-# ROUND 2 (2026-11-24): the PCT-LETS rule applied (the identity oracle's block: 50 frozen keys and 5 new left out) and
+# ROUND 2 (2026-11-24; it SUPERSEDES the figures above where they differ -- rows, plans, the stop list, the names
+# pairs): the PCT-LETS rule applied (the identity oracle's block: 50 frozen keys and 5 new left out) and
 # every key measured against main (MAINP1). plan-ids.tsv 61,912 rows: 35,206 execution plans (32,888 rows through
 # executionPlan, 84 projectPlan, 2,195 plan@), 26,745 test plans; execution-plans.tsv 24,157 plans. The host store and
 # both new archives are round 1's byte for byte (no host test plan id moved with the rule: build_plans_t4.py remade
 # them, host 4aee1b0d..., database 4000a42d..., the in-tree check passing against these plan ids). The stop list: the
 # 159 execution plans' and 44 test plans' keys answer at main as at the head (42 test plans exactly, 2 a third way --
-# the corpus seed, below); the parity lanes' 151 measured to main's #81 (3a217086a) and #95's labels (5102ab129),
+# the corpus seed, below); the parity lanes' 151 measured to main's #81 (3a217086a) and #95's labels (5102ab129; 36),
 # core_tests_planner's 8 the system catalog's schema (a58c212b0, 700a558e8: #95). Where main answers a third way: 6
 # execution plans main's renamed by place (c759ca718's own six keys), 879 test plans the port's own system-metamodel
-# seed (S1006's re-ruling and the typing rulings before it: at every seeded row where main and the head differ, the
-# head's is the frozen one's -- 761 keys row by row; 114 with no frozen test plan, each seed load byte for byte one of
-# theirs) and ASK 15 (g)'s facts where a body generates test data (118). THE NAMES ORACLE'S QUERY PAIRS, round 2: the
+# seed (its typing rulings, S1006's re-ruling among them; main changed none of the seed's producers since the merge
+# base c4a39e06d: at every seeded row where main and the head differ, the head's is the frozen one's -- 761 keys row by
+# row; 114 with no frozen test plan, each seed load byte for byte one of theirs) and ASK 15 (g)'s facts where a body
+# generates test data (118, by the facts' signature). THE NAMES ORACLE'S QUERY PAIRS, round 2: the
 # re-frozen identity oracle holds 31,260 of them, 31,258 of the names oracle's 31,297 -- 39 gone (round 1's 13 and 26
 # more pairs of PCT-LETS keys) and 2 new; the names oracle is not re-frozen here (the lead's).
-attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	f33fe4b2299561bc90540b1020eb7e20c3850d97e5c301b71687cc36af92a39d
+attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	fd38cb80d76baa509aa3fe84ed6fb7b06479fd0225a2d8b05dc64a3efdf472d7
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
