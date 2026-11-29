@@ -237,7 +237,8 @@ attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by t
 # 8fbe57a1eb04c2b49f33af6dbb7494ca3fa726d52576d36f7e5dce26a5656854, stores.tsv
 # c704c6bd7228c216454db9f89b37e92841e7618c19fab95b60bf06ba6b2846b0, duplicates.tsv
 # cd2949dfac34dfc3e2c11212b1f4015ec471cd946ae5939d9ab9d5607c9102ef.
-# THE QUERY PAIRS RE-KEYED TO THE RE-FROZEN IDENTITY (stage A, part A3; the lead's follow-up, 2026-11-24):
+# THE QUERY PAIRS RE-KEYED TO THE RE-FROZEN IDENTITY (stage A, part A3; the lead's follow-up, 2026-11-24; the two
+# NameAnswers runs made 2026-11-29, held for AC power -- the archive's name keeps the follow-up's date):
 # queries.tsv's pairs were the identity oracle's of before stage A (its hits at 24685004e give the frozen 31,297
 # exactly, in order); the identity re-frozen at stage A (954011d1d, round 2 464e23697) gives 31,260. NameAnswers
 # re-run at the lead's head 895dedca1 (the names tier's jars byte-identical to the stage A re-freeze's snapshot; only
