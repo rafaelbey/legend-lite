@@ -118,6 +118,9 @@ test runners, `testdatagen`, `probe` (already scheduled for deletion), `protocol
 6. Fresh-name counters on dialect objects are never reset per render (`SQLite` `binds`, `Snowflake` `fresh`,
    `CommonSubexpressions` `fresh`), so Java's SQL depends on what the dialect rendered before → the Rust renderer
    resets them per render ([`PHASE0.md`](PHASE0.md) §4: 28 of about 5.64M renders, queries and statements).
+   ClickHouse's `raises` (main's numbered raises, met at the merge of main at `4dfbb5b76`) is one more: never reset
+   on a Java dialect object, started at 1 per seam call in Rust; its number only keeps one statement's raises apart,
+   so the SQL means the same (`rust/lite-dialect/SEAM.md` §6).
 
 ## Sources
 

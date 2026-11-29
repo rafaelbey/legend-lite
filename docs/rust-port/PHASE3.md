@@ -2067,6 +2067,58 @@ done, in the order of the design's §3.
      text parsed only at the platform's level, which legend-pure compiles, and the full suite found the census's same
      two bodies refused (//spec:spec_tests, outside the early gates then): fixed forward by grammar level
 
+   **The merge of main at `4dfbb5b76` (the owner's ruling 46, stage A; 2026-11-23 to 2026-11-29;**
+   [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** main's merge point of 2026-11-15 (PRs #95, #81, #101,
+   #105, with #98, #103, #111), past the port's first merge at `c4a39e06d`. Every measurement and tool is in
+   `port-scratch/mergeA/` (its RESUME.md).
+
+   - *The register renumbered first* (`f2c08dad0`): the port's rows S300-S399 are S1300-S1399 (878 citations in 79
+     files; the dated records of earlier renumberings kept; the register's "Renumbered 2026-11-23" note maps them).
+   - *The merge* (A1, `703432751`, parents `f2c08dad0` and `4dfbb5b76`): 47 conflicts (33 content, 14
+     modify/delete), exactly merge-tree's list, resolved by class (its message): the shims fitted to main's
+     SqlDialect, the seam's five new facts and `host.transaction` in Rust; Frames by ruling 43 (main's `Frames.bound`,
+     the interval form's refusal kept); PR #102's files untouched by main; guards main's text with the port's moves;
+     ratchets re-measured. `0476ee6b0`: the pins that follow main's answers (ruling 43's frame, `7fd31cf14`'s function
+     ids) and main's two censuses fitted.
+   - *The replay* (A2), crate by crate, each zero-diff against main's Java at `4dfbb5b76` (asked of a throwaway
+     checkout): lite-sql and MirJson (5 commits, `1508ea135` to `e24eacfeb`; a DropTable's temporary on the seam,
+     `f77087f58`; the round trip over 70,807 texts, 0 diffs); lite-front (the island registry and #TS, `6bb68bbaa`);
+     lite-error, lite-types, lite-builtin, lite-platform, lite-model, lite-names, lite-element (6 commits, `1cbb7cb05`
+     to `33bb15778`: RawSqlRefusal, rowMappers, S146's function ids, layerOf; the lower tiers' targets are the merged
+     head's Java, the port's rulings in it); lite-dialect (20 commits by theme, `b3a05ffe9` to `7f85c5b42`: the
+     statement and the type hole's end, data delivery, the CSV load, the host's operations, tables and sessions, the
+     result labels, the select passes, CarrierStrategies, frames, each dialect's own spellings) -- every dialect 0
+     mismatches over the frozen inputs, 13 arms files and the suite's dump (75,722 lines from the merged head's suite,
+     answered by main's Java); main's six new Java passes deleted (SelectMerge, SelectLayers, ProjectionWrapsFold,
+     SharedRelationsInPlace -- BodyDriver now through the seam op `sharedRelationsInPlace` --, FrameGuard,
+     LongRowsFramesAsRanges). The replay needed no register row.
+   - *The re-freeze* (A3), every moved key attributed (`attribution-2026-11-23-stageA*.tsv` beside each oracle):
+     builtin, types, front, model, names, normalizer and element (`43d99885f` to `d853aaa6e`), with stage A's
+     supplement (`ccb4714ed`: 35 texts the frozen questions lacked -- #TS and a profile on each island, and three
+     lower-tier arms -- answered by every question-keyed oracle); mir (`22c1b02a9`, `375aab7f9`: 12,354 moved rows,
+     each the replay commit that moves it); typed (`867594d57`: 19,507 asks; S128's `3cfd5a4d8` 17, `fa9ecbe27` 2);
+     the browser modules (`64e6b811e`, ruling 16); identity and plan (`954011d1d`, `c5f39beb5`, rounds 2 and 3 to
+     `fe8b8f154`): of 73,648 frozen keys 73,522 kept, 126 dropped, 12,983 added, every plan id new (main's plan
+     formats v51 / v21), every moved key measured against main itself; left out by rule: 24 keys a run answers two
+     ways, 57 only Postgres lanes answer, and PCT-LETS, 50 frozen and 5 new (every PCT channel A key whose expression
+     prepends two or more captured lets: their order is the JVM's identity-hash order, measured by `-XX:hashCode=3`;
+     the lead's option (a)); register rows S1089 (ruling 44's (g), in the 542 test plans main's `8135f28e0` makes it
+     visible in) and S1090 (`ec4889721`, ruling 32: 42 testdatagen keys' positions), `895dedca1`; the typed and names
+     query pairs re-keyed to the new identity (`98129ca4e`, `d58488c7d`): 31,297 -> 31,260 pairs, 39 dropped by the
+     identity's rules (31 PCT-LETS), 2 added.
+   - *Ruling 47* (`cbc3cee77`; the owner, 2026-11-24, "Keep ruling 18"): the Rust front keeps refusing a raw line
+     break inside a quoted Relational name at LEGEND_ENGINE, as legend-engine 4.145.0's grammar does, where main's
+     Java accepts it and main's createClass writes such a column (F2, `d00692eee`): ModelTextInjectionFuzzTest's pin
+     at "createClass, the source's column" 28 -> 24, register row S1088 (LITE-ONLY); two rules of the engine's grammar
+     not yet written join S1352 (carried, below).
+   - *The baseline and the suite* (`3cfd42c4d`): rust/BASELINE.tsv is main at `4dfbb5b76`, 598 targets, 594 passed, 4
+     skipped (the old table kept as rust/BASELINE-c4a39e06d.tsv). The full suite at `ff44ee434`: verified by the
+     coordinator. Every changed test file named in rust/RETIRED_TESTS.md (144 of 144 against `4dfbb5b76`).
+   - *Noted*: main's FromProtocol drops an inline island's rowMappers when it names no store (ported as is);
+     ClickHouse's numbered raises' counter is never reset on a Java dialect object and starts at 1 per seam call
+     (TRIAGE item 6's class, `rust/lite-dialect/SEAM.md` §6); lite-names' `cargo fmt` and clippy drift, there before
+     the stage (carried, below).
+
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
@@ -2229,11 +2281,33 @@ when that slice lands.
   view's function is typed, planned as legend-engine 4.145.0 plans them per dialect (DuckDB `cast(fmod(F,G) as
   integer)`, H2 `legend_h2_extension_hash_md5(I)`, `V - W`; `port-scratch/typer/research/item2/engine/out`, run).
   `like`, `charindex`, `locate`, `COUNT`, `SUM` and `ABS` keep lite's refusal (ruled).
-- **The next merge of main: the rows-sized window frame** (the owner's ruling 43, 2026-11-16, as applied). The port's
+- ~~**The next merge of main: the rows-sized window frame** (the owner's ruling 43, 2026-11-16, as applied). The port's
   `Frames.bound` :109-112 refuses `rows($n, 0)` (stage 1a, `129154736`); origin/main's `fa9ecbe27` plans it, as the
   engine does, and takes its place at the merge. The interval form's refusal (`intervalBound` :122-129) stays: main
-  throws a raw IllegalStateException there.
+  throws a raw IllegalStateException there.~~ Done at the merge of main at `4dfbb5b76` (`703432751`: main's
+  `Frames.bound`, the interval form's refusal kept; RawExceptionRefusalsTest's frame sized by a parameter and the typed
+  oracle's frames109 moved, attributed to `fa9ecbe27`).
 - **testplan: ASK 15 (i)** (the owner's ruling 44, 2026-11-17). VerdictQueries :63/:652/:735/:741 and
   AssertMessages :123 pick by arity whatever the types (10-20 frozen keys: assertAsPredicate's not/abs and
   lessThanEqual); pinned as Java when testplan is re-expressed, or picked by type then with the plan oracle's
   re-freeze.
+- **The front: ruling 18's two rules not yet written** (the owner's ruling 47, 2026-11-24; register rows S1088 and
+  S1352; carried, not closed in stage A). A lone `\r` inside a quoted Relational name, and a raw line break in
+  `~mainTable`'s quoted path, both still accepted at LEGEND_ENGINE where legend-engine 4.145.0's grammar refuses them
+  (`RelationalLexerGrammar.g4:63`; measured by stage A's front check,
+  `port-scratch/mergeA/helpers/front2/evidence.tsv`). Refused there in the Rust front's words, as ruling 18 does the
+  rest, with the front oracle's moved answers re-frozen and attributed and ModelTextInjectionFuzzTest's pins
+  re-measured.
+- **The oracles' PCT-LETS texts** (stage A's re-freeze, the lead's option (a), accepted by the coordinator
+  2026-11-24; `rust/oracles/identity/MANIFEST.tsv`, "THE PCT-LETS RULE"). A PCT channel A expression that prepends
+  two or more captured lets writes them in the JVM's identity-hash order (legend-pure's capturedObjects, measured by
+  `-XX:hashCode=3`), so a corpus run need not make the same text twice. The identity, plan, typed and names keys of
+  that construction are left out by rule (50 frozen and 5 new identity keys; the typed and names oracles' 31 pairs,
+  `98129ca4e`, `d58488c7d`; the names oracle's 4 others are core's ObjectIdentityTest literal texts, their order the
+  source's, kept). Still frozen: the front oracle's 46 such texts (spec questions at LEGEND_LITE), each answered as
+  written, which a re-made question set may not hold again. Re-examined at stage B's re-freeze, or settled by the
+  owner's option (b): the PCT adapter (`pct_adapter.pure`) sorting the captured lets.
+- **lite-names: `cargo fmt` and clippy drift** (found at stage A's start head `3b54a4e58`, before the merge; left out
+  of the stage's commits, the coordinator's decision). `cargo fmt --check` differs in `relational_type_inference.rs`
+  and `tests.rs`; clippy's `question_mark` lint at `relational_type_inference.rs:706`. A formatting commit of its
+  own, no behaviour.

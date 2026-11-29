@@ -804,5 +804,17 @@ Each with my recommendation first.
       before stage A, every citation updated; main's numbers stay main's on every merge. The port's new rows stay S1000
       and up, outside S1300-S1399.
 
+47. **Ruling 18 holds against main's F2** (2026-11-24; the owner's answer, "Keep ruling 18", to stage A's first stop;
+    `port-scratch/mergeA/helpers/front2/evidence.tsv`). main's Java at `4dfbb5b76` accepts a raw line break inside a
+    quoted Relational name at every grammar level, and main's createClass writes such a column (F2, `d00692eee`);
+    legend-engine 4.145.0's grammar refuses it (`RelationalLexerGrammar.g4:63`). The Rust front keeps ruling 18's
+    refusal at LEGEND_ENGINE (`pmcd` and `document`) and accepts it at LEGEND_LITE and LEGEND_PLATFORM, as main does:
+    - Nothing in the Rust front changes and no frozen front answer moves; ModelTextInjectionFuzzTest's
+      `WRITTEN_BY_PLACE` at "createClass, the source's column" is what the port measures, 28 -> 24 (`cbc3cee77`).
+    - Register row S1088, LITE-ONLY: a difference from main, not from the engine.
+    - The two rules of the engine's grammar the stage's check found not yet written -- a lone `\r` inside a quoted
+      name, a raw line break in `~mainTable`'s quoted path -- join S1352's list, carried, not closed in stage A
+      (PHASE3.md, "Carried to the slices not yet begun").
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
