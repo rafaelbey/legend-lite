@@ -2093,19 +2093,19 @@ done, in the order of the design's §3.
      SharedRelationsInPlace -- BodyDriver now through the seam op `sharedRelationsInPlace` --, FrameGuard,
      LongRowsFramesAsRanges). The replay needed no register row.
    - *The re-freeze* (A3), every moved key attributed (`attribution-2026-11-23-stageA*.tsv` beside each oracle):
-     builtin, types, front, model, names, normalizer and element (`43d99885f` to `d853aaa6e`), with stage A's
-     supplement (`ccb4714ed`: 35 texts the frozen questions lacked -- #TS and a profile on each island, and three
-     lower-tier arms -- answered by every question-keyed oracle); mir (`22c1b02a9`, `375aab7f9`: 12,354 moved rows,
-     each the replay commit that moves it); typed (`867594d57`: 19,507 asks; S128's `3cfd5a4d8` 17, `fa9ecbe27` 2);
-     the browser modules (`64e6b811e`, ruling 16); identity and plan (`954011d1d`, `c5f39beb5`, rounds 2 and 3 to
-     `fe8b8f154`): of 73,648 frozen keys 73,522 kept, 126 dropped, 12,983 added, every plan id new (main's plan
-     formats v51 / v21), every moved key measured against main itself; left out by rule: 24 keys a run answers two
-     ways, 57 only Postgres lanes answer, and PCT-LETS, 50 frozen and 5 new (every PCT channel A key whose expression
-     prepends two or more captured lets: their order is the JVM's identity-hash order, measured by `-XX:hashCode=3`;
-     the lead's option (a)); register rows S1089 (ruling 44's (g), in the 542 test plans main's `8135f28e0` makes it
-     visible in) and S1090 (`ec4889721`, ruling 32: 42 testdatagen keys' positions), `895dedca1`; the typed and names
-     query pairs re-keyed to the new identity (`98129ca4e`, `d58488c7d`): 31,297 -> 31,260 pairs, 39 dropped by the
-     identity's rules (31 PCT-LETS), 2 added.
+     builtin with its platform tables, types, front, model, names, normalizer and element (`43d99885f` to
+     `d853aaa6e`), with stage A's supplement (`ccb4714ed`: 35 texts the frozen questions lacked -- #TS and a profile
+     on each island, and three lower-tier arms -- answered by every question-keyed oracle); mir (`22c1b02a9`,
+     `375aab7f9`: 12,354 moved rows, each the replay commit that moves it); typed (`867594d57`: 19,507 asks; S128's
+     `3cfd5a4d8` 17, `fa9ecbe27` 2); the browser modules (`64e6b811e`, ruling 16); identity and plan (`954011d1d`,
+     `c5f39beb5`, rounds 2 and 3 to `fe8b8f154`): of 73,648 frozen keys 73,522 kept, 126 dropped, 12,983 added, every
+     plan id new (main's plan formats v51 / v21), every moved key measured against main itself; left out by rule: 24
+     keys a run answers two ways, 57 only Postgres lanes answer, and PCT-LETS, 50 frozen and 5 new (every PCT channel
+     A key whose expression prepends two or more captured lets: their order is the JVM's identity-hash order, measured
+     by `-XX:hashCode=3`; the lead's option (a)); register rows S1089 (ruling 44's (g), in the 542 test plans main's
+     `8135f28e0` makes it visible in) and S1090 (`ec4889721`, ruling 32: 42 testdatagen keys' positions), `895dedca1`;
+     the typed and names query pairs re-keyed to the new identity (`98129ca4e`, `d58488c7d`): 31,297 -> 31,260 pairs,
+     39 dropped by the identity's rules (31 PCT-LETS), 2 added.
    - *Ruling 47* (`cbc3cee77`; the owner, 2026-11-24, "Keep ruling 18"): the Rust front keeps refusing a raw line
      break inside a quoted Relational name at LEGEND_ENGINE, as legend-engine 4.145.0's grammar does, where main's
      Java accepts it and main's createClass writes such a column (F2, `d00692eee`): ModelTextInjectionFuzzTest's pin
