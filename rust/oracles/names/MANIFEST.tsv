@@ -39,7 +39,7 @@ models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,311 lines 
 # added, asked as PureModelContext.resolutionUniverse asks. M equals N on all 31,297; I differs from M on 183. Run A also
 # held M and I against the live compiled model's universe (Compiler.compileModel(text).resolutionUniverse()): 31,297 of
 # 31,297 the same, every model compiling (a measurement, not frozen).
-queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,297 lines (re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	85e721dd0df5fab6ed7ea2865b735d7a42556218658765911e8e6baefc74dfed
+queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,260 lines since the re-key to the identity re-frozen at stage A (31,297 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end)	1e4894e5620993a915a858db792133bdeb50e293ed502ae241fdfabbcc3fc406
 # The full texts the hashes are of -- 4,325,762,099 characters of model forms, 51,301,278 bytes of query-form JSON lines
 # ({"sha","dialect","form"}, {"query","model","form"}) -- are archived outside git, for a mismatch to be read once Java is
 # gone: /Users/cocobey73/.local/legend-lite/oracle-archive/names-model-texts-java.jsonl.zst (53,377,759 bytes) and
@@ -223,7 +223,7 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # models' covers every model ask of the question set). Previous SHA-256s: models.tsv
 # 516d506f07adf37d8f0b66430f0f6d88d8485c28487640171f8fd75da8669c81, queries.tsv
 # a4f4ecd95667e1f529dbd1555063fe874305dc31e695499e26eeb5862f2b1f56.
-attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	396b97d115deb1b2a88791453f980f975a5f6a6812dbc3f62806c7903b200cbb
+attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	b4b3ed4a7324d433b2fb9515949187db8a0ecf4e59022ad18e0bcdd940cb9704
 # STAGE A'S SUPPLEMENT (2026-11-23): the front oracle's question set gains 35 texts (rust/oracles/front/MANIFEST.tsv),
 # 10 of them model texts, 19 of whose 30 asks the door parses: models.tsv, stores.tsv and duplicates.tsv each gain
 # their 19 lines after the 74,292 (74,311 lines); queries.tsv and calls.tsv are unchanged (no supplement text is an
@@ -237,3 +237,23 @@ attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by t
 # 8fbe57a1eb04c2b49f33af6dbb7494ca3fa726d52576d36f7e5dce26a5656854, stores.tsv
 # c704c6bd7228c216454db9f89b37e92841e7618c19fab95b60bf06ba6b2846b0, duplicates.tsv
 # cd2949dfac34dfc3e2c11212b1f4015ec471cd946ae5939d9ab9d5607c9102ef.
+# THE QUERY PAIRS RE-KEYED TO THE RE-FROZEN IDENTITY (stage A, part A3; the lead's follow-up, 2026-11-24):
+# queries.tsv's pairs were the identity oracle's of before stage A (its hits at 24685004e give the frozen 31,297
+# exactly, in order); the identity re-frozen at stage A (954011d1d, round 2 464e23697) gives 31,260. NameAnswers
+# re-run at the lead's head 895dedca1 (the names tier's jars byte-identical to the stage A re-freeze's snapshot; only
+# the dialect's moved) with the re-frozen rust/oracles/identity/hits.tsv (54623194...): two runs (A with --live, B
+# with --texts) byte-identical on all five files; models, stores, calls and duplicates as frozen, byte for byte.
+# queries.tsv: 31,258 pairs kept, each line as frozen and in the same relative order; 39 dropped -- 8 whose identity
+# keys the re-freeze dropped (6 MODEL renamed: UserFunctionIntegrationTest's model text moved with main, 474af0a89
+# 61cc125c6 5cb50e74b; 1 PostgresDialectTest's query moved with main, 1e2c23b3b; 1 CONFLICTED, the freeze's
+# conflicted-key rule) and 31 by the PCT-LETS rule (26 answered and left out, 5 round 1's stop class); 2 added (the
+# re-freeze's added keys: one query over its model's H2 and SQLite variants). Of the 35 frozen pairs whose query
+# prepends two object lets, the 4 kept are ObjectIdentityTest's own literal texts, not PCT channel A expressions:
+# their order is the source's, stable (attribution-2026-11-23-stageA-names.tsv, the re-key's rows). Run A held M and I
+# against the live compiled models' universes: 31,260 of 31,260 the same, every model compiling (a measurement).
+# lite-names answers all five files: 74,311, 74,311, 74,311, 31,260 and 14,454 identical
+# (//rust/lite-names:names_differential_test). Run B's queries texts archived:
+# oracle-archive/names-queries-texts-java-2026-11-24-stageA-rekey.jsonl.zst (1,554,523 bytes;
+# bf7358f18923e28a061992750dfb89bab524bd6d79c13f875038930d6e098294, in
+# names-texts-java-2026-11-24-stageA-rekey.sha256; checked by decompressing it). Previous SHA-256 of queries.tsv:
+# 85e721dd0df5fab6ed7ea2865b735d7a42556218658765911e8e6baefc74dfed.
