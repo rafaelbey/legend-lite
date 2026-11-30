@@ -841,7 +841,23 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::nl(self, w, depth)
     }
 
+    /// A Float literal of the DOUBLE fact (Java's `floatLiteral`, main's S20 at `8d6bc27c5`): the double's shortest
+    /// digits in exponent form (`1.5E0`), which DuckDB, Trino and Databricks read as a DOUBLE; a dialect whose exponent
+    /// literal is no DOUBLE spells its own. Not finite: the plain form.
     fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+        ansi::float_literal(v)
+    }
+
+    /// A Float literal of any other fact (Java's `decimalFloatLiteral`): its plain digits, a DECIMAL of them, or an
+    /// extreme magnitude in exponent form (the numeric charter's Rule 1).
+    fn decimal_float_literal(&self, v: f64) -> Result<String, Refusal> {
         crate::java::plain_float(v)
+    }
+
+    /// A Float literal of the DECIMAL kind as a double where an operator needs one (Java's `floatLiteralAsDouble`):
+    /// `CAST(x AS DOUBLE)`; DuckDB writes the double itself.
+    fn float_literal_as_double(&self, w: &mut SqlWriter, f: &SqlExpr) -> Result<(), Refusal> {
+        w.append("CAST(").expr(self, f, 0)?.append(" AS DOUBLE)");
+        Ok(())
     }
 }

@@ -1572,7 +1572,11 @@ impl AnsiSqlRenderer for Snowflake {
 
     /// A Float literal's plain spelling, its type spelled where its trailing zeros carry its scale; NaN and the
     /// infinities as FLOAT text.
-    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+    fn decimal_float_literal(&self, v: f64) -> Result<String, Refusal> {
+        // a negative zero keeps its sign, cast from its text (main's round 56)
+        if v == 0.0 && v.is_sign_negative() {
+            return Ok("CAST('-0.0' AS DOUBLE)".to_owned());
+        }
         if v.is_nan() {
             return Ok("CAST('NaN' AS DOUBLE)".to_owned());
         }

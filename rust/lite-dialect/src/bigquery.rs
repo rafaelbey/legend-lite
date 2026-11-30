@@ -1493,7 +1493,11 @@ impl AnsiSqlRenderer for BigQuery {
     }
 
     /// A Float literal is an exact BIGNUMERIC; a magnitude BIGNUMERIC cannot hold, NaN and the infinities FLOAT64.
-    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+    fn decimal_float_literal(&self, v: f64) -> Result<String, Refusal> {
+        // a negative zero keeps its sign, cast from its text (main's round 56)
+        if v == 0.0 && v.is_sign_negative() {
+            return Ok("CAST('-0' AS FLOAT64)".to_owned());
+        }
         if v.is_nan() {
             return Ok("CAST('nan' AS FLOAT64)".to_owned());
         }

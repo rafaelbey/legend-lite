@@ -395,13 +395,21 @@ fn the_regular_expressions_read_as_java_reads_them() {
 fn literals_identifiers_and_types_answer_as_java() {
     let d = Snowflake::new();
     // a decimal whose trailing zeros carry its scale spells its type (Snowflake drops it: 17.0 is a NUMBER(2,0))
-    assert_eq!(d.float_literal(17.0).unwrap(), "CAST(17.0 AS NUMBER(3,1))");
-    assert_eq!(d.float_literal(0.0).unwrap(), "CAST(0.0 AS NUMBER(1,1))");
-    assert_eq!(d.float_literal(1.0e-5).unwrap(), "CAST(0.000010 AS NUMBER(6,6))");
-    assert_eq!(d.float_literal(1.5).unwrap(), "1.5");
-    assert_eq!(d.float_literal(1.0e20).unwrap(), "1.0E20");
-    assert_eq!(d.float_literal(f64::NAN).unwrap(), "CAST('NaN' AS DOUBLE)");
-    assert_eq!(d.float_literal(f64::NEG_INFINITY).unwrap(), "CAST('-inf' AS DOUBLE)");
+    // (a Float literal of the DECIMAL kind: main's S20, Snowflake's floatLiteralKind)
+    assert_eq!(d.decimal_float_literal(17.0).unwrap(), "CAST(17.0 AS NUMBER(3,1))");
+    assert_eq!(d.decimal_float_literal(0.0).unwrap(), "CAST(0.0 AS NUMBER(1,1))");
+    assert_eq!(
+        d.decimal_float_literal(1.0e-5).unwrap(),
+        "CAST(0.000010 AS NUMBER(6,6))"
+    );
+    assert_eq!(d.decimal_float_literal(1.5).unwrap(), "1.5");
+    assert_eq!(d.decimal_float_literal(1.0e20).unwrap(), "1.0E20");
+    assert_eq!(d.decimal_float_literal(-0.0).unwrap(), "CAST('-0.0' AS DOUBLE)");
+    assert_eq!(d.decimal_float_literal(f64::NAN).unwrap(), "CAST('NaN' AS DOUBLE)");
+    assert_eq!(
+        d.decimal_float_literal(f64::NEG_INFINITY).unwrap(),
+        "CAST('-inf' AS DOUBLE)"
+    );
     let typed_decimal = build::decimal_lit(BigDecimal::parse("1.50").unwrap());
     assert_eq!(render(&typed_decimal), "CAST(1.50 AS DECIMAL(3, 2))");
     let untyped = SqlExpr::DecimalLit {

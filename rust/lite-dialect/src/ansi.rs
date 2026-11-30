@@ -878,9 +878,14 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::IntLit { value, .. } => {
             w.append_long(*value);
         }
-        // the numeric charter's Rule 1: a Float literal renders BARE in the plain Float spelling
+        // a Float literal of the DOUBLE fact is the database's double (main's S20); any other the DECIMAL of its
+        // digits, bare (the numeric charter's Rule 1)
         SqlExpr::FloatLit { value, .. } => {
-            let text = d.float_literal(value.value())?;
+            let text = if e.is_double_float_lit() {
+                d.float_literal(value.value())?
+            } else {
+                d.decimal_float_literal(value.value())?
+            };
             w.append(&text);
         }
         // a scale-0 DECIMAL-fact literal casts so the wire reads DECIMAL; a HUGEINT-fact big integer and a
@@ -1337,14 +1342,56 @@ pub fn not_distinct_from<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, a: &[SqlE
     Ok(())
 }
 
-/// Pure's divide is a Float division: both operands cast to DOUBLE before it.
+/// Pure's divide is a Float division: each operand as a double ([`divided_as_double`]).
 pub fn divide_as_doubles<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-    w.append("(CAST(")
-        .expr(d, arg(a, 0)?, 0)?
-        .append(" AS DOUBLE) / CAST(")
-        .expr(d, arg(a, 1)?, 0)?
-        .append(" AS DOUBLE))");
+    w.append("(");
+    divided_as_double(d, w, arg(a, 0)?)?;
+    w.append(" / ");
+    divided_as_double(d, w, arg(a, 1)?)?;
+    w.append(")");
     Ok(())
+}
+
+/// `x` as a double (Java's `dividedAsDouble`, main's S20 waste look): a double's finite Float literal as it is (the
+/// dialect writes it as its double), a DECIMAL one as the dialect makes it a double, any other operand cast.
+fn divided_as_double<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+    if let SqlExpr::FloatLit { value, .. } = x
+        && value.value().is_finite()
+    {
+        return if x.is_double_float_lit() {
+            d.expr(w, x, 0)
+        } else {
+            d.float_literal_as_double(w, x)
+        };
+    }
+    w.append("CAST(").expr(d, x, 0)?.append(" AS DOUBLE)");
+    Ok(())
+}
+
+/// Java's `AnsiSqlRenderer.floatLiteral` (main's S20): a finite double's shortest digits in exponent form, else the
+/// plain form.
+pub fn float_literal(v: f64) -> Result<String, Refusal> {
+    if v.is_finite() {
+        Ok(crate::java::double_literal(v))
+    } else {
+        crate::java::plain_float(v)
+    }
+}
+
+/// Java's `alreadyWhole` (main's S20 waste look): a rounding to no places (`ROUND`, `ROUND_HALF_UP` or the database's
+/// own `ROUND_RAW` of one operand, or of a literal 0 places), a floor or a ceiling -- a whole number already, whose
+/// cast to an integer needs no rounding of its own.
+pub fn already_whole(v: &SqlExpr) -> bool {
+    let SqlExpr::Call { r#fn, args, .. } = v else {
+        return false;
+    };
+    match r#fn {
+        SqlFn::Round | SqlFn::RoundHalfUp | SqlFn::RoundRaw => {
+            args.len() == 1 || (args.len() == 2 && matches!(args[1], SqlExpr::IntLit { value: 0, .. }))
+        }
+        SqlFn::Floor | SqlFn::Ceiling | SqlFn::FloorRaw => args.len() == 1,
+        _ => false,
+    }
 }
 
 /// Pure's mod: the remainder with the divisor's sign.

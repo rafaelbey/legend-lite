@@ -1356,16 +1356,25 @@ impl AnsiSqlRenderer for ClickHouse {
     }
 
     /// A Float literal is an exact Decimal of its own digits; NaN and the infinities are Float64.
-    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+    fn decimal_float_literal(&self, v: f64) -> Result<String, Refusal> {
+        // a negative zero keeps its sign, cast from its text (main's round 56)
+        if v == 0.0 && v.is_sign_negative() {
+            return Ok("toFloat64('-0.0')".to_owned());
+        }
         if v.is_nan() {
             return Ok("nan".to_owned());
         }
         if v.is_infinite() {
             return Ok(if v > 0.0 { "inf" } else { "-inf" }.to_owned());
         }
+        // an extreme magnitude is the NUMBER in exponent form, never its text parsed (ClickHouse's parse of a text is
+        // its fast one, a last digit off for some values: main's measurement of 2026-11-26)
         match crate::java::float_decimal(v)? {
             Some(plain) => decimal(&plain),
-            None => Ok(format!("toFloat64('{}')", lite_javacompat::double_to_string(v))),
+            None => Ok(format!(
+                "toFloat64({})",
+                lite_javacompat::double_to_string(v).replace('E', "e")
+            )),
         }
     }
 

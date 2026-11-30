@@ -773,7 +773,11 @@ impl MariaDb {
             w.piece(&*t)?;
             return Ok(());
         }
-        let cast = self.cast_to(self.ex(v, 0), type_of(v), target);
+        // a whole number already (a rounding to no places, a floor, a ceiling): cast as it is, never rounded again
+        // (main's S20 waste look)
+        let whole =
+            crate::ansi::already_whole(v) && matches!(target, SqlType::Scalar(Scalar::Integer | Scalar::Bigint));
+        let cast = self.cast_to(self.ex(v, 0), if whole { None } else { type_of(v) }, target);
         w.piece(&*cast)?;
         Ok(())
     }

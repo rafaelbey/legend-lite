@@ -805,17 +805,8 @@ impl AnsiSqlRenderer for Trino {
         Ok(())
     }
 
-    /// A Float literal is its digits, a DECIMAL; past a DECIMAL's 38 digits Trino refuses it: it is the double's
-    /// shortest text instead.
-    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
-        let plain = crate::java::plain_float(v)?;
-        let digits = plain.replace(['-', '.'], "");
-        Ok(if digits.trim_start_matches('0').len() > 38 {
-            lite_javacompat::double_to_string(v)
-        } else {
-            plain
-        })
-    }
+    // (A Float literal: the base's -- the double, or the DECIMAL of its digits -- since main's S20 deleted Trino's
+    // override, which wrote the double's text past a DECIMAL's 38 digits.)
 
     /// An integer past a signed BIGINT: a bare one is refused; a DECIMAL's holds 38 digits.
     fn huge_int_literal(&self, v: &lite_sql::BigDecimal) -> String {

@@ -49,7 +49,8 @@ pub fn plain(negative: bool, digits: &str, scale: i64) -> String {
 }
 
 /// `SqlTyping.floatDecimal(v)`'s plain text: a Float's plain digits (a point always present), or none for an extreme
-/// magnitude (at least 10^15, or below 10^-6 and not zero). Java's `BigDecimal.valueOf(NaN)` refuses NaN.
+/// magnitude (at least 10^15, or below 10^-6 and not zero). Java's `BigDecimal.valueOf(NaN)` refuses NaN, in JDK 25's
+/// words (main's answers at `8d6bc27c5`).
 pub fn float_decimal(v: f64) -> Result<Option<String>, Refusal> {
     let a = v.abs();
     if a >= 1e15 || (a > 0.0 && a < 1e-6) {
@@ -58,9 +59,7 @@ pub fn float_decimal(v: f64) -> Result<Option<String>, Refusal> {
     if v.is_nan() {
         return Err(Refusal {
             class: Refusal::NUMBER_FORMAT,
-            message:
-                "Character N is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark."
-                    .to_owned(),
+            message: "Infinite or NaN".to_owned(),
         });
     }
     let s = big_decimal_plain(&lite_javacompat::double_to_string(v));
@@ -68,9 +67,19 @@ pub fn float_decimal(v: f64) -> Result<Option<String>, Refusal> {
 }
 
 /// `AnsiSqlRenderer.plainFloat`: the numeric charter's Rule 1 -- plain digits, or an extreme magnitude in
-/// `Double.toString`'s exponent form.
+/// `Double.toString`'s exponent form; a negative zero keeps its sign as a double literal, `-0.0E0` (main's at
+/// `8d6bc27c5`: BigDecimal has no -0).
 pub fn plain_float(v: f64) -> Result<String, Refusal> {
+    if v == 0.0 && v.is_sign_negative() {
+        return Ok("-0.0E0".to_owned());
+    }
     Ok(float_decimal(v)?.unwrap_or_else(|| lite_javacompat::double_to_string(v)))
+}
+
+/// `AnsiSqlRenderer.doubleLiteral` (main's S20): the double's shortest digits (`Double.toString`) in exponent form.
+pub fn double_literal(v: f64) -> String {
+    let s = lite_javacompat::double_to_string(v);
+    if s.contains('E') { s } else { s + "E0" }
 }
 
 /// `SqlType`'s `toString` (an enum constant's name, a record's `Name[component=value, ...]`).

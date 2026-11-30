@@ -746,9 +746,8 @@ None of these reaches the oracles.
 - The pattern is read by UTF-16 units, as Java's; a refusal naming a lone surrogate unit (a flag, an escape) writes
   U+FFFD where Java writes the unit.
 - `ddlType`'s `toUpperCase(Locale.ROOT)` is Rust's `to_uppercase`: the same casing, each from its own Unicode version.
-- A non-finite Float literal: Java's `FloatLit` cannot hold one (its constructor types it through
-  `BigDecimal.valueOf`); a MirJson `NaN` read in Rust is refused and an infinity written `9e999`, as `floatLiteral`
-  would.
+- A non-finite Float literal: only a DOUBLE-fact `FloatLit` holds one (main's S20: any other is typed through
+  `BigDecimal.valueOf`, which refuses it); NaN is refused and an infinity written `9e999`, as `floatLiteral` would.
 - The seam refuses `duckdb.*` and `engine.*` on SQLite: ops no Java method of SQLite answers.
 
 # Trino
@@ -802,7 +801,7 @@ from their JSON equal and with Java's record text, 355 refusals).
   ORDINALITY` for a bare one, `CROSS JOIN` or `LEFT JOIN ... ON TRUE` for a lateral one, a lateral subquery as `LEFT
   JOIN LATERAL`), the refused star exclusion, row order, as-of clause and PIVOT, every identifier quoted, the timestamp
   literal's space, the explicit labels and the typed NULL or raise in a declared slot, the CASE's raise cast to its
-  slot, the Float literal past 38 digits as `Double.toString` (never reached: below), `BIGINT` integer literals, a big
+  slot, `BIGINT` integer literals, a big
   decimal as `DOUBLE`, the ordered list aggregate, the typed list of rows and ROW literals, the field read (a field
   number as a subscript), the lambdas, every list call (an index lambda over `zip_with` and the positions, the moments
   as rows reduced), the list predicates, membership, the collection reductions, the fold as `reduce`, Pure's splitPart,
@@ -846,9 +845,8 @@ Each is Java's text or refusal as it is, reproduced; none is fixed here.
 - A list call whose lambda is no lambda (`LIST_TRANSFORM` or `LIST_FILTER` over a column, a shape no lowering builds;
   likewise `LIST_EXISTS` and `LIST_FOR_ALL`) is Java's `ClassCastException` from `(SqlExpr.Lambda) args.get(1)`, not a
   refusal by name; the arms oracle could not hold its message (below).
-- `floatLiteral`'s fallback past a DECIMAL's 38 digits (`Double.toString`) can never fire: `plainFloat` writes plain
-  digits only for a magnitude from 10^-6 to below 10^15, at most 17 significant digits -- never 39 places. Ported as
-  written; unit-tested on the plain path.
+- (Trino's `floatLiteral` override, the double's text past a DECIMAL's 38 digits, is gone on main with S20 (merged
+  2026-11-30 at `8d6bc27c5`): a Float literal is the base's, the double `1.5E0` or the DECIMAL of its digits.)
 - `hashSigned` of no argument writes `concat_ws(chr(31), )` (unit-tested).
 
 ## What Java does that this does not reproduce exactly
