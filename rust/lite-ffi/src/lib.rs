@@ -798,7 +798,7 @@ mod tests {
         assert_eq!(
             dialect(DUCKDB, "query.renderStatement", PARAM_SELECT),
             "OK\n{\"sql\":\"SELECT ? AS value\",\"binds\":[{\"parameter\":\"#count\",\"binding\":{\"_type\":\"one\",\
-             \"nullType\":\"BIGINT\",\"asText\":null}}],\"regions\":[]}"
+             \"nullType\":\"BIGINT\",\"asText\":null}}],\"regions\":[],\"sites\":[]}"
         );
         assert_eq!(
             dialect(DUCKDB, "physicalName", r#"{"name":"order"}"#),
