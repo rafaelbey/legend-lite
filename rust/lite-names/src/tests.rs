@@ -1706,3 +1706,59 @@ fn a_views_join_terminal_reading_a_missing_column_is_refused() {
         assert_eq!(signature("V8"), "X:Integer[1], Y:String[0..1]");
     });
 }
+
+/// main's `compiler/InternalNativeCallTest` (3a86cd5fee, the PR #118 fix round's N1, with step 6B's doors' comparisons,
+/// 615b11e363), ported at the merge of main at 8d6bc27c5 (stage B, 2026-11-30): a user's call to one of the compiler's
+/// own natives -- by its full name or an overload's signature id, in a query or a function's body, or a reference to
+/// one under eval -- is refused by name where the user's names are resolved; every overload of each is refused by its
+/// id.
+#[test]
+fn a_users_call_to_the_compilers_own_natives_is_refused_by_name() {
+    use lite_builtin::pure::{compiler_own, compiler_own_ids, lite};
+    let calls = [
+        format!("{}('CAST_IMPOSSIBLE', 'a', 'b')", lite::TYPE_RAISE),
+        format!("{}('x')", lite::CELL_TEXT),
+        format!("{}('ASSERT_TRUE')", lite::ASSERT_RAISE),
+        format!("{}(1, 1)", lite::EQUAL_AS_WRITTEN),
+        format!("{}(1, 1)", lite::EQUAL_AS_WRITTEN_IN_PLACE),
+        format!("{}(1, 2)", lite::LESS_THAN_AS_WRITTEN),
+        format!("{}(1, [1, 2])", lite::IN_AS_WRITTEN),
+        format!("{}([1, 2], 1)", lite::CONTAINS_AS_WRITTEN_IN_PLACE),
+    ];
+    // a LegendCompileException (the query's a ResolutionException; a model's walled per element, a ModelException)
+    let refused = |e: &crate::Thrown, fqn: &str| {
+        assert!(matches!(e, crate::Thrown::Compile(_)), "{e:?}");
+        let m = e.message().unwrap().lossy();
+        assert!(m.contains(&format!("'{fqn}' is the compiler's own")), "{m}");
+    };
+    on_parse_stack(|| {
+        let query = |text: &str| {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            resolver::resolve_query(&lite_front::doors::spec(&units, Dialect::LegendLite).unwrap())
+        };
+        for call in &calls {
+            let fqn = &call[..call.find('(').unwrap()];
+            refused(&query(&format!("|{call}")).unwrap_err(), fqn);
+            let m = model(&format!("function demo::f(): Any[1] {{ {call} }}"));
+            refused(&resolver::resolve(&m).unwrap_err(), fqn);
+        }
+        // the two routes around the call's own name: a function reference under eval, a call by the signature id
+        for q in [
+            format!("|{}->eval('x')", lite::CELL_TEXT),
+            format!("|{}_String_$0_1$__String_1_('x')", lite::CELL_TEXT),
+        ] {
+            refused(&query(&q).unwrap_err(), lite::CELL_TEXT);
+        }
+        // the ids are every overload of every compiler-own native, and name nothing else
+        let named: std::collections::HashSet<String> = compiler_own_ids().iter().map(|(_, v)| v.lossy()).collect();
+        let own: std::collections::HashSet<String> = compiler_own().map(str::to_owned).collect();
+        assert_eq!(named, own);
+        for o in compiler_own() {
+            for n in lite_builtin::pure::catalog().native_functions_at(&j(o)).unwrap() {
+                let id =
+                    lite_model::function_id::mangle(&lite_model::Function::NativeFunctionDefinition(n.def().clone()));
+                assert_eq!(lite_builtin::pure::compiler_own_by_id(&id), Some(&j(o)), "{id} of {o}");
+            }
+        }
+    });
+}

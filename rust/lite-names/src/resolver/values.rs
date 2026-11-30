@@ -345,7 +345,11 @@ pub fn resolve_vs(vs: &VS, scope: &Scope<'_>) -> Rs<VS> {
                 }
                 // a function referenced BY ITS SIGNATURE ID resolves like any element name; an id nobody declares
                 // still names its base function, qualified under the first tier that knows it
-                _ => qualify_id_by_base(resolve_name(&ptr.full_path, scope)?, scope),
+                _ => {
+                    let r = qualify_id_by_base(resolve_name(&ptr.full_path, scope)?, scope);
+                    refuse_compilers_own(&r)?;
+                    r
+                }
             };
             if r == ptr.full_path {
                 None
@@ -435,6 +439,35 @@ pub fn resolve_vs(vs: &VS, scope: &Scope<'_>) -> Rs<VS> {
     })
 }
 
+/// `NameResolver.refuseCompilersOwn(fn, candidates)`: a user's call to one of the compiler's own natives
+/// (`Pure.COMPILER_OWN`), by its full name or a bare name an import reaches, refused by name -- only the compiler
+/// writes them, born resolved, so a call this resolver names is the user's (main's PR #118 fix round, N1, 3a86cd5fee;
+/// replayed at the merge of main at 8d6bc27c5, stage B, 2026-11-30).
+fn refuse_compilers_own_call(function: &JStr, candidates: &[JStr]) -> Result<(), Thrown> {
+    if candidates.is_empty() {
+        return refuse_compilers_own(function);
+    }
+    candidates.iter().try_for_each(refuse_compilers_own)
+}
+
+/// `NameResolver.refuseCompilersOwn(name)`: `name` refused where it names one of the compiler's own natives, by its
+/// name or by an overload's signature id (`cellText_String_$0_1$__String_1_`) -- a call, or a function reference.
+fn refuse_compilers_own(name: &JStr) -> Result<(), Thrown> {
+    let own = if lite_builtin::pure::is_compiler_own(&name.lossy()) {
+        Some(name.clone())
+    } else {
+        lite_builtin::pure::compiler_own_by_id(name).cloned()
+    };
+    match own {
+        Some(own) => Err(Thrown::resolution(cat!(
+            "'",
+            &own,
+            "' is the compiler's own function: a query or a model cannot call it"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// An `AppliedFunction` node resolved and handed back as a node (the quoted carriers' `(AppliedFunction)
 /// resolveVs(original)`).
 fn applied_function_arc(af: &Arc<p::AppliedFunction>, scope: &Scope<'_>) -> Result<Arc<p::AppliedFunction>, Thrown> {
@@ -453,6 +486,7 @@ fn applied_function(af: &p::AppliedFunction, scope: &Scope<'_>) -> Rs<p::Applied
         scope.prelude,
         af.parameters.len(),
     );
+    refuse_compilers_own_call(&named.function, &named.referents)?;
     let params = vs_list(&af.parameters, scope)?;
     if named.function == af.function && params.is_none() && named.referents.is_empty() {
         return Ok(None);
