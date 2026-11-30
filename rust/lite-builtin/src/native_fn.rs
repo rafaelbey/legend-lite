@@ -216,6 +216,19 @@ family! {
         ASSERT_IS("meta::pure::functions::asserts::assertIs",
             ASSERT_IS__ANY_1__ANY_1, ASSERT_IS__ANY_1__ANY_1__STRING_1, ASSERT_IS__ANY_1__ANY_1__STRING_1__ANY_MANY,
             ASSERT_IS__ANY_1__ANY_1__FN_1),
+        // the four default-message asserts, platform-claimed (main's #28): each judged as its positive family negated
+        ASSERT_NOT_EQ("meta::pure::functions::asserts::assertNotEq",
+            ASSERT_NOT_EQ__ANY_1__ANY_1, ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1,
+            ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY, ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1),
+        ASSERT_IS_NOT("meta::pure::functions::asserts::assertIsNot",
+            ASSERT_IS_NOT__ANY_1__ANY_1, ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1,
+            ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY, ASSERT_IS_NOT__ANY_1__ANY_1__FN_1),
+        ASSERT_NOT_CONTAINS("meta::pure::functions::asserts::assertNotContains",
+            ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1, ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1,
+            ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY, ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1),
+        ASSERT_NOT_SIZE("meta::pure::functions::asserts::assertNotSize",
+            ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1, ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1,
+            ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY, ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1),
         ASSERT_EMPTY("meta::pure::functions::asserts::assertEmpty",
             ASSERT_EMPTY__ANY_MANY, ASSERT_EMPTY__ANY_MANY__STRING_1, ASSERT_EMPTY__ANY_MANY__STRING_1__ANY_MANY,
             ASSERT_EMPTY__ANY_MANY__FN_1),
@@ -299,7 +312,9 @@ family! {
     /// lowered by RelationPredicates as SQL subquery predicates (IN / op ANY|ALL / EXISTS).
     RelationQuantifier {
         EXISTS("meta::pure::functions::relation::exists", EXISTS__RELATION_1__FUNCTION_1),
-        IN("meta::pure::functions::relation::in", IN__U_0_1__RELATION_1),
+        // (with the compatibility doors' functions beside lite's, `Comparisons::IN_RELATION`)
+        IN("meta::pure::functions::relation::in", IN__U_0_1__RELATION_1,
+            IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1, IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1),
         EQUAL_ANY("meta::pure::functions::relation::equalAny", EQUAL_ANY__U_0_1__RELATION_1),
         EQUAL_ALL("meta::pure::functions::relation::equalAll", EQUAL_ALL__U_0_1__RELATION_1),
         GREATER_THAN_ANY("meta::pure::functions::relation::greaterThanAny", GREATER_THAN_ANY__U_0_1__RELATION_1),
@@ -375,8 +390,14 @@ family! {
     /// alloyConfig, the from() mapping markers, the relational-mapper post-processor, a mapped instance's identity, the
     /// class writes.
     ResolverForm {
+        // (with the compatibility doors' functions beside lite's, `Comparisons::TDS_CONTAINS`: the resolver rewrites
+        // each as it rewrites lite's)
         TDS_CONTAINS("meta::pure::tds::tdsContains",
-            TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1),
+            TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+            TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1,
+            TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+            TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1,
+            TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1),
         VARIANT_GET("meta::pure::functions::variant::navigation::get",
             GET__VARIANT_0_1__STRING_1, GET__VARIANT_0_1__INTEGER_1),
         ALLOY_CONFIG("meta::pure::graphFetch::execution::alloyConfig",
@@ -547,6 +568,27 @@ impl Handle {
         matches!(
             Handle::of(id),
             Some(Handle::EXECUTE | Handle::EXECUTION_PLAN_EXECUTE | Handle::EXECUTE_LEGEND_QUERY)
+        )
+    }
+
+    /// `handsEngineAQuery(id)`: a call that hands legend-engine a QUERY, written as its first argument: to run
+    /// ([`Handle::runs_a_frame`]), or to give its SQL text or its plan (`toSQL`, `executionPlan`, and `toSQLString`
+    /// with its forms, [`JavaRoutine`]). In a test of legend-engine's the query is legend-engine's code and everything
+    /// around the call is the test's own (main's edition program, step 3, 2026-11-26).
+    pub fn hands_engine_a_query(id: Option<&FunctionId>) -> bool {
+        if Handle::runs_a_frame(id) {
+            return true;
+        }
+        if matches!(Handle::of(id), Some(Handle::TO_SQL | Handle::EXECUTION_PLAN)) {
+            return true;
+        }
+        matches!(
+            JavaRoutine::of(id),
+            Some(
+                JavaRoutine::TO_SQL_STRING
+                    | JavaRoutine::TO_SQL_STRING_PRETTY
+                    | JavaRoutine::TO_NON_EXECUTABLE_SQL_STRING
+            )
         )
     }
 

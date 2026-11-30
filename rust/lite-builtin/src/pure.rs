@@ -219,10 +219,21 @@ pub mod lite {
     pub const INSTANT_IN: &str = lite!("instantIn");
     pub const LOCAL_IN: &str = lite!("localIn");
     pub const QUOTIENT: &str = lite!("quotient");
+    /// SQL's SUBSTRING and POSITION by name (A3 of main's compatibility program, PR1): the database's SUBSTRING and
+    /// STRPOS verbatim, which the islands and the `###Relational` dynaFunctions write, so Pure's `substring` and
+    /// `indexOf` take Pure's meaning.
+    pub const SQL_SUBSTRING: &str = lite!("sqlSubstring");
+    pub const SQL_POSITION: &str = lite!("sqlPosition");
     pub const DATE_TIME_OF_TEXT: &str = lite!("dateTimeOfText");
     pub const TIME_OF_TEXT: &str = lite!("timeOfText");
     pub const TDS: &str = lite!("tds");
     pub const TRUST_ONE: &str = lite!("trustOne");
+    /// A TDS cell's text (`$r.get('c')->toString()`): the text, empty where the cell is.
+    pub const CELL_TEXT: &str = lite!("cellText");
+    /// A run-time type check's failure as the product's raise: `typeRaise(kind, from, to)`.
+    pub const TYPE_RAISE: &str = lite!("typeRaise");
+    /// An in-body assert's failure where its caller gave no message: `assertRaise(kind)`.
+    pub const ASSERT_RAISE: &str = lite!("assertRaise");
     pub const INLINE_VIEW: &str = lite!("inlineView");
     pub const RECURSE: &str = lite!("recurse");
     pub const STAGE: &str = lite!("stage");
@@ -256,6 +267,28 @@ pub mod lite {
     pub const MERGE: &str = lite!("merge");
     pub const WITHOUT: &str = lite!("without");
     pub const READ: &str = lite!("read");
+    /// Two sides' elements the same in ANY order (main's edition program, step 6): a function, no operator.
+    pub const HAS_SAME_ELEMENTS: &str = lite!("hasSameElements");
+    // THE COMPATIBILITY DOORS' COMPARISONS (main's step 6B, slice 7): a number compared by its written type and a date
+    // by its written precision, a function of its own beside each of lite's comparisons; legend-engine's equality and
+    // the memberships it defines `...InPlace`
+    pub const EQUAL_AS_WRITTEN: &str = lite!("equalAsWritten");
+    pub const EQUAL_AS_WRITTEN_IN_PLACE: &str = lite!("equalAsWrittenInPlace");
+    pub const EQ_AS_WRITTEN: &str = lite!("eqAsWritten");
+    pub const CONTAINS_AS_WRITTEN: &str = lite!("containsAsWritten");
+    pub const IN_AS_WRITTEN: &str = lite!("inAsWritten");
+    pub const CONTAINS_AS_WRITTEN_IN_PLACE: &str = lite!("containsAsWrittenInPlace");
+    pub const IN_AS_WRITTEN_IN_PLACE: &str = lite!("inAsWrittenInPlace");
+    pub const TDS_CONTAINS_AS_WRITTEN: &str = lite!("tdsContainsAsWritten");
+    pub const TDS_CONTAINS_AS_WRITTEN_IN_PLACE: &str = lite!("tdsContainsAsWrittenInPlace");
+    pub const IN_RELATION_AS_WRITTEN: &str = lite!("inRelationAsWritten");
+    pub const IN_RELATION_AS_WRITTEN_IN_PLACE: &str = lite!("inRelationAsWrittenInPlace");
+    pub const INDEX_OF_AS_WRITTEN: &str = lite!("indexOfAsWritten");
+    pub const REMOVE_DUPLICATES_AS_WRITTEN: &str = lite!("removeDuplicatesAsWritten");
+    pub const LESS_THAN_AS_WRITTEN: &str = lite!("lessThanAsWritten");
+    pub const LESS_THAN_EQUAL_AS_WRITTEN: &str = lite!("lessThanEqualAsWritten");
+    pub const GREATER_THAN_AS_WRITTEN: &str = lite!("greaterThanAsWritten");
+    pub const GREATER_THAN_EQUAL_AS_WRITTEN: &str = lite!("greaterThanEqualAsWritten");
 
     /// Every constant of `Pure.Lite` by its Java name, in declaration order.
     pub const ALL: &[(&str, &str)] = &[
@@ -281,10 +314,15 @@ pub mod lite {
         ("INSTANT_IN", INSTANT_IN),
         ("LOCAL_IN", LOCAL_IN),
         ("QUOTIENT", QUOTIENT),
+        ("SQL_SUBSTRING", SQL_SUBSTRING),
+        ("SQL_POSITION", SQL_POSITION),
         ("DATE_TIME_OF_TEXT", DATE_TIME_OF_TEXT),
         ("TIME_OF_TEXT", TIME_OF_TEXT),
         ("TDS", TDS),
         ("TRUST_ONE", TRUST_ONE),
+        ("CELL_TEXT", CELL_TEXT),
+        ("TYPE_RAISE", TYPE_RAISE),
+        ("ASSERT_RAISE", ASSERT_RAISE),
         ("INLINE_VIEW", INLINE_VIEW),
         ("RECURSE", RECURSE),
         ("STAGE", STAGE),
@@ -316,12 +354,118 @@ pub mod lite {
         ("MERGE", MERGE),
         ("WITHOUT", WITHOUT),
         ("READ", READ),
+        ("HAS_SAME_ELEMENTS", HAS_SAME_ELEMENTS),
+        ("EQUAL_AS_WRITTEN", EQUAL_AS_WRITTEN),
+        ("EQUAL_AS_WRITTEN_IN_PLACE", EQUAL_AS_WRITTEN_IN_PLACE),
+        ("EQ_AS_WRITTEN", EQ_AS_WRITTEN),
+        ("CONTAINS_AS_WRITTEN", CONTAINS_AS_WRITTEN),
+        ("IN_AS_WRITTEN", IN_AS_WRITTEN),
+        ("CONTAINS_AS_WRITTEN_IN_PLACE", CONTAINS_AS_WRITTEN_IN_PLACE),
+        ("IN_AS_WRITTEN_IN_PLACE", IN_AS_WRITTEN_IN_PLACE),
+        ("TDS_CONTAINS_AS_WRITTEN", TDS_CONTAINS_AS_WRITTEN),
+        ("TDS_CONTAINS_AS_WRITTEN_IN_PLACE", TDS_CONTAINS_AS_WRITTEN_IN_PLACE),
+        ("IN_RELATION_AS_WRITTEN", IN_RELATION_AS_WRITTEN),
+        ("IN_RELATION_AS_WRITTEN_IN_PLACE", IN_RELATION_AS_WRITTEN_IN_PLACE),
+        ("INDEX_OF_AS_WRITTEN", INDEX_OF_AS_WRITTEN),
+        ("REMOVE_DUPLICATES_AS_WRITTEN", REMOVE_DUPLICATES_AS_WRITTEN),
+        ("LESS_THAN_AS_WRITTEN", LESS_THAN_AS_WRITTEN),
+        ("LESS_THAN_EQUAL_AS_WRITTEN", LESS_THAN_EQUAL_AS_WRITTEN),
+        ("GREATER_THAN_AS_WRITTEN", GREATER_THAN_AS_WRITTEN),
+        ("GREATER_THAN_EQUAL_AS_WRITTEN", GREATER_THAN_EQUAL_AS_WRITTEN),
     ];
 
     /// An FQN of the package, as its bare name (`liteLocalName`).
     pub fn local_name(fqn: &str) -> &str {
         &fqn[PKG.len()..]
     }
+}
+
+/// `Pure.DOORS_COMPARISONS`: the compatibility doors' comparisons by name (main's step 6B, slice 7; a `Set.of`, asked
+/// for membership: declaration order here).
+pub const DOORS_COMPARISONS: &[&str] = &[
+    lite::EQUAL_AS_WRITTEN,
+    lite::EQUAL_AS_WRITTEN_IN_PLACE,
+    lite::EQ_AS_WRITTEN,
+    lite::CONTAINS_AS_WRITTEN,
+    lite::CONTAINS_AS_WRITTEN_IN_PLACE,
+    lite::IN_AS_WRITTEN,
+    lite::IN_AS_WRITTEN_IN_PLACE,
+    lite::TDS_CONTAINS_AS_WRITTEN,
+    lite::TDS_CONTAINS_AS_WRITTEN_IN_PLACE,
+    lite::IN_RELATION_AS_WRITTEN,
+    lite::IN_RELATION_AS_WRITTEN_IN_PLACE,
+    lite::INDEX_OF_AS_WRITTEN,
+    lite::REMOVE_DUPLICATES_AS_WRITTEN,
+    lite::LESS_THAN_AS_WRITTEN,
+    lite::LESS_THAN_EQUAL_AS_WRITTEN,
+    lite::GREATER_THAN_AS_WRITTEN,
+    lite::GREATER_THAN_EQUAL_AS_WRITTEN,
+];
+
+/// `Pure.COMPILER_OWN`: the compiler's own natives, which only the compiler writes (main's PR #118 fix round, N1): the
+/// type raise, the cell text and the assert raise, then [`DOORS_COMPARISONS`]. Java's is a `LinkedHashSet` over a
+/// `Set.of` (its tail in the JVM's hash order): asked for membership.
+pub fn compiler_own() -> impl Iterator<Item = &'static str> {
+    [lite::TYPE_RAISE, lite::CELL_TEXT, lite::ASSERT_RAISE]
+        .into_iter()
+        .chain(DOORS_COMPARISONS.iter().copied())
+}
+
+/// Whether `name` is one of [`compiler_own`]'s FQNs.
+pub fn is_compiler_own(name: &str) -> bool {
+    compiler_own().any(|own| own == name)
+}
+
+/// `Pure.COMPILER_OWN_IDS`: the engine id (`SignatureMangle.mangle`) of every overload of the compiler's own natives,
+/// each to its function's FQN, in Java's order.
+pub fn compiler_own_ids() -> &'static [(JStr, JStr)] {
+    static IDS: LazyLock<Vec<(JStr, JStr)>> = LazyLock::new(|| {
+        [
+            natives::TYPE_RAISE__STRING_1__STRING_1__STRING_1,
+            natives::CELL_TEXT__STRING_0_1,
+            natives::ASSERT_RAISE__STRING_1,
+            natives::EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY,
+            natives::EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY,
+            natives::EQ_AS_WRITTEN__ANY_1__ANY_1,
+            natives::CONTAINS_AS_WRITTEN__ANY_MANY__ANY_1,
+            natives::CONTAINS_AS_WRITTEN__Z_MANY__Z_1__FUNCTION_1,
+            natives::IN_AS_WRITTEN__ANY_1__ANY_MANY,
+            natives::IN_AS_WRITTEN__ANY_0_1__ANY_MANY,
+            natives::CONTAINS_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_1,
+            natives::CONTAINS_AS_WRITTEN_IN_PLACE__Z_MANY__Z_1__FUNCTION_1,
+            natives::IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY,
+            natives::IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY,
+            natives::TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1,
+            natives::TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+            natives::TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1,
+            natives::TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+            natives::IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1,
+            natives::IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1,
+            natives::INDEX_OF_AS_WRITTEN__T_MANY__T_1,
+            natives::REMOVE_DUPLICATES_AS_WRITTEN__T_MANY,
+            natives::REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_0_1__FUNCTION_0_1,
+            natives::REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_1,
+            natives::LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1,
+            natives::LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1,
+            natives::GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1,
+            natives::GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1,
+        ]
+        .into_iter()
+        .map(|n| {
+            let def = n.def();
+            (
+                lite_model::function_id::mangle(&Function::NativeFunctionDefinition(def.clone())),
+                def.qualified_name.clone(),
+            )
+        })
+        .collect()
+    });
+    &IDS
+}
+
+/// `COMPILER_OWN_IDS.get(id)`: the FQN of the compiler's own native whose overload's engine id is `id`.
+pub fn compiler_own_by_id(id: &JStr) -> Option<&'static JStr> {
+    compiler_own_ids().iter().find(|(k, _)| k == id).map(|(_, v)| v)
 }
 
 /// `Pure.INTERNAL_DESUGAR`: the bare names of the internal desugar IR, in order.
@@ -337,6 +481,9 @@ pub const INTERNAL_DESUGAR: &[&str] = &[
     "tds",
     "adjustTemporal",
     "trustOne",
+    "cellText",
+    "typeRaise",
+    "assertRaise",
     "asorPkValue",
     "asorDecodePkMap",
     "groupByOverInstances",
@@ -361,6 +508,8 @@ pub const INTERNAL_DESUGAR: &[&str] = &[
     "dateTimeOfText",
     "timeOfText",
     "quotient",
+    "sqlSubstring",
+    "sqlPosition",
 ];
 
 /// `Pure.ENGINE_VOCAB_SHIMS`: the bare names of the engine-vocabulary typing shims, in order.
@@ -391,6 +540,7 @@ pub const LITE_SURFACE: &[&str] = &[
     "merge",
     "without",
     "read",
+    "hasSameElements",
 ];
 
 /// `Pure.liteSurfaceFunctions()`: each bare name of the lite surface and the overload group it stands for.
@@ -405,6 +555,7 @@ pub fn lite_surface_functions() -> Vec<(&'static str, &'static [NativeId])> {
         ("merge", natives::AT_LEGEND_LITE_MERGE),
         ("without", natives::AT_LEGEND_LITE_WITHOUT),
         ("read", natives::AT_LEGEND_LITE_READ),
+        ("hasSameElements", natives::AT_LEGEND_LITE_HAS_SAME_ELEMENTS),
     ]
 }
 

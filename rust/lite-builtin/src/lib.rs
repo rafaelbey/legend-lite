@@ -13,7 +13,8 @@
 //! - The hand-written declarations over them: [`pure`] (the catalog parsed, its indexes, the lite vocabulary),
 //!   [`dyna_fn_decisions`] (the platform's decision on each dynafunction), [`engine_handlers`] (the engine's bare-name
 //!   surface joined to the platform's declarations), [`prelude`] (the generated prelude module), [`native_fn`] (the
-//!   native function families), [`system_metamodel`] (the system metamodel store), [`subsumed`] (`Subsumed` and
+//!   native function families), [`comparisons`] (the comparison families, lite's overloads and the compatibility
+//!   doors' beside them), [`system_metamodel`] (the system metamodel store), [`subsumed`] (`Subsumed` and
 //!   `TdsLegacy`).
 //!
 //! Every table is held to Java's by `tests/builtin_tables.rs` over rust/oracles/builtin/builtin-tables.tsv. Not
@@ -23,6 +24,7 @@
 #![forbid(unsafe_code)]
 
 pub mod canonical;
+pub mod comparisons;
 pub mod door;
 #[rustfmt::skip] // generated, and held byte for byte to its generator: //rust/lite-builtin:update_generated_test
 pub mod dyna_fn;
