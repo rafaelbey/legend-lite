@@ -19,6 +19,19 @@ rust_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# every compile kind of the one error catalog as Java holds it, frozen in //rust/oracles:error/catalog.tsv by
+# rust/oracles/error/ErrorCatalog.java (the merge of main at 8d6bc27c5, ruling 48: main's 27 kinds and the port's own
+# block), held to this crate's CompileKind line for line (tests/catalog_differential.rs)
+rust_test(
+    name = "catalog_differential_test",
+    srcs = ["tests/catalog_differential.rs"],
+    data = ["//rust/oracles:error/catalog.tsv"],
+    edition = "2024",
+    env = {"LITE_ERROR_CATALOG": "$(rootpath //rust/oracles:error/catalog.tsv)"},
+    visibility = ["//gates:__pkg__"],
+    deps = [":lite_error"],
+)
+
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards
 filegroup(
     name = "sources",

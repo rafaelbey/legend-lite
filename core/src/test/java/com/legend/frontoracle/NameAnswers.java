@@ -70,7 +70,10 @@ import java.util.function.Supplier;
  *       ({@link #index}), every record named by its place in the model (an identity label), never by a private field.</li>
  * </ul>
  * A model is {@code A} and the record codec's JSON ({@link RecordCodec}, the model differential's form), a tolerant one
- * its walls ({@code [[key,line],...]}) then its model; an error {@code E}, its class, phase, element and message.
+ * its walls ({@code [[key,line],...]}) then its model; an error {@code E}, its class, phase, element and message, then
+ * (the owner's ruling 48, 2026-11-30) its record's suffix, {@code TAB @record} ({@link ErrorLines#suffix}), as
+ * a refused probe's {@code !class: message} line has it too. {@code --legacy FILE} writes each form's hash without the
+ * suffixes ({@link ErrorLines#noteLegacy}).
  *
  * <p><b>Queries</b>: every distinct (model, query) pair of the identity oracle whose model and query are both {@code t:}
  * texts of the front oracle ({@code rust/oracles/identity/hits.tsv.zst}, decompressed): the query parsed at lite's
@@ -109,7 +112,7 @@ import java.util.function.Supplier;
  *
  * <pre>
  *   java ... NameAnswers.java QUESTIONS.jsonl HITS.tsv MODELS-OUT.tsv QUERIES-OUT.tsv STORES-OUT.tsv CALLS-OUT.tsv
- *       DUPLICATES-OUT.tsv [--texts DIR] [--limit N] [--live]
+ *       DUPLICATES-OUT.tsv [--texts DIR] [--limit N] [--live] [--legacy FILE]
  * </pre>
  */
 public final class NameAnswers {
@@ -142,6 +145,7 @@ public final class NameAnswers {
                 case "--texts" -> texts = Path.of(args[++i]);
                 case "--limit" -> limit = Long.parseLong(args[++i]);
                 case "--live" -> live = true;
+                case "--legacy" -> ErrorLines.openLegacy(Path.of(args[++i]));
                 default -> throw new IllegalArgumentException("unknown option " + args[i]);
             }
         }
@@ -320,10 +324,13 @@ public final class NameAnswers {
             }
         }
         System.out.printf("[name-answers] call shapes %s%n", builders);
+        ErrorLines.close("name-answers");
     }
 
     private static String hash(MessageDigest md, String form) {
-        return HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        String hash = HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        ErrorLines.noteLegacy(md, form, hash);
+        return hash;
     }
 
     // =================================================================
@@ -453,15 +460,17 @@ public final class NameAnswers {
         return sb.append(']').toString();
     }
 
-    /** {@code E TAB class TAB phase TAB element TAB message}. */
+    /** {@code E TAB class TAB phase TAB element TAB message TAB @record}. */
     static String error(RuntimeException e) {
         String phase = e instanceof LegendCompileException lce ? lce.phase().name() : "-";
         String element = e instanceof LegendCompileException lce && lce.element() != null ? lce.element() : "-";
-        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage();
+        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage()
+                + ErrorLines.suffix(e);
     }
 
+    /** {@code !class: message TAB @record}: a refused probe. */
     private static String fail(RuntimeException e) {
-        return "!" + e.getClass().getName() + ": " + e.getMessage();
+        return "!" + e.getClass().getName() + ": " + e.getMessage() + ErrorLines.suffix(e);
     }
 
     // =================================================================

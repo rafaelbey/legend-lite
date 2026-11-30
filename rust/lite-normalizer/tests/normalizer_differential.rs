@@ -98,8 +98,8 @@ impl F {
 // One ask, as NormalizerAnswers.form writes it
 // =====================================================================
 
-/// `NormalizerAnswers.error`: `E TAB class TAB phase TAB element TAB message` (`-` for no phase or element, `null` for no
-/// message, as Java's concatenation of `getMessage()`).
+/// `NormalizerAnswers.error`: `E TAB class TAB phase TAB element TAB message TAB @record` (`-` for no phase or element,
+/// `null` for no message, as Java's concatenation of `getMessage()`; the record's suffix, `ErrorLines.suffix`).
 fn error(e: &Thrown) -> Vec<u16> {
     let mut f = F::default();
     f.s("E\t").s(e.java_class()).s("\t");
@@ -113,7 +113,35 @@ fn error(e: &Thrown) -> Vec<u16> {
         Some(m) => f.u(&m.0),
         None => f.s("null"),
     };
+    f.u(&record_suffix(e.record()));
     f.0
+}
+
+/// `ErrorLines.suffix(e)`: the suffix an error line gains (the owner's ruling 48, 2026-11-30: the frozen error lines gain
+/// the code and its values) -- `TAB @-` where the error carries no record, else `TAB @` and the record as JSON,
+/// `{"code":..,"values":[..],"position":..,"frames":0}` (a Rust record holds no frame), strings as the record codec
+/// writes them.
+fn record_suffix(record: Option<&lite_error::ErrorRecord>) -> Vec<u16> {
+    let Some(r) = record else {
+        return "\t@-".encode_utf16().collect();
+    };
+    let mut w = Writer::new();
+    w.raw("\t@{\"code\":");
+    w.string(&JStr::from(r.code.qualified().as_str()));
+    w.raw(",\"values\":[");
+    for (i, v) in r.values.iter().enumerate() {
+        if i > 0 {
+            w.raw(",");
+        }
+        w.string(&JStr(v.clone()));
+    }
+    w.raw("],\"position\":");
+    match &r.position {
+        None => w.raw("null"),
+        Some(p) => w.string(&JStr(p.clone())),
+    }
+    w.raw(",\"frames\":0}");
+    w.finish().encode_utf16().collect()
 }
 
 /// `NormalizerAnswers.walls`: `[[key,line],...]`, each string as the record codec writes one.

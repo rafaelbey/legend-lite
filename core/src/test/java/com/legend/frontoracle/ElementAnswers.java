@@ -79,12 +79,13 @@ import java.util.stream.Collectors;
  *   S TAB strict       walls null throughout: the first error is D's, E's or F's
  *   T TAB tolerant     one walls map threaded through D, E and F, as buildModule threads it; {@code =S} when equal
  * </pre>
- * a run is an error {@code E TAB class TAB phase TAB element TAB message} (the message as thrown: the positions
+ * a run is an error {@code E TAB class TAB phase TAB element TAB message TAB @record} (the record's suffix since the
+ * owner's ruling 48, 2026-11-30: {@link ErrorLines#suffix}; the message as thrown: the positions
  * {@code Compiler.compileModel(String)} prefixes are the text door's, not F's), or the built model's answer: the walls
  * when a tolerant run has any ({@code W TAB [[key,line],...]}, D's, E's and F's in the order they were met, F's in
  * {@code ModelIntegrity}'s order), then {@code A}, then one line per question about the graph's OWN elements (those the
  * boot layer did not bring: compared by identity), in their ingest order, every element's lazy cell forced, a cell
- * that refuses written as {@code R TAB class TAB first line} in its place:
+ * that refuses written as {@code R TAB class TAB first line TAB @record} in its place:
  * <pre>
  *   C fqn ClassView         findClass: the typed class (its supertypes, properties, constraints, key flags, realizers)
  *   N fqn TypedEnum         findEnum
@@ -119,8 +120,9 @@ import java.util.stream.Collectors;
  * asks reach each F family) are printed to stdout and written per ask to {@code OUT.tsv.tags}, never hashed.
  *
  * <pre>
- *   java ... ElementAnswers.java OUT.tsv QUESTIONS.jsonl [MORE.jsonl ...] [--texts DIR] [--limit N]
+ *   java ... ElementAnswers.java OUT.tsv QUESTIONS.jsonl [MORE.jsonl ...] [--texts DIR] [--limit N] [--legacy FILE]
  * </pre>
+ * {@code --legacy FILE} writes each form's hash without its records' suffixes ({@link ErrorLines#noteLegacy}).
  */
 public final class ElementAnswers {
 
@@ -263,6 +265,7 @@ public final class ElementAnswers {
             switch (args[i]) {
                 case "--texts" -> texts = Path.of(args[++i]);
                 case "--limit" -> limit = Long.parseLong(args[++i]);
+                case "--legacy" -> ErrorLines.openLegacy(Path.of(args[++i]));
                 default -> questions.add(Path.of(args[i]));
             }
         }
@@ -338,6 +341,7 @@ public final class ElementAnswers {
                 }
             }
         }
+        ErrorLines.close("element-answers");
         System.out.printf("[element-answers] %d asks answered%n", asks);
         for (Map.Entry<String, Long> e : STATS.entrySet()) {
             System.out.printf("[element-answers] %s\t%d%n", e.getKey(), e.getValue());
@@ -347,7 +351,9 @@ public final class ElementAnswers {
     }
 
     private static String hash(MessageDigest md, String form) {
-        return HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        String hash = HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        ErrorLines.noteLegacy(md, form, hash);
+        return hash;
     }
 
     /** One ask: {@code S} strict, {@code T} tolerant (or {@code =S}). */
@@ -961,7 +967,7 @@ public final class ElementAnswers {
         } catch (RuntimeException | StackOverflowError e) {
             tags.add("refused:" + what + ":" + e.getClass().getName());
             raw("cell " + what, e);
-            return "R\t" + e.getClass().getName() + "\t" + firstLine(e);
+            return "R\t" + e.getClass().getName() + "\t" + firstLine(e) + ErrorLines.suffix(e);
         }
     }
 
@@ -1050,11 +1056,12 @@ public final class ElementAnswers {
         return sb.append(']').toString();
     }
 
-    /** {@code E TAB class TAB phase TAB element TAB message}. */
+    /** {@code E TAB class TAB phase TAB element TAB message TAB @record}. */
     static String error(Throwable e) {
         String phase = e instanceof LegendCompileException lce ? lce.phase().name() : "-";
         String element = e instanceof LegendCompileException lce && lce.element() != null ? lce.element() : "-";
-        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage();
+        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage()
+                + ErrorLines.suffix(e);
     }
 
     private static void count(String key) {

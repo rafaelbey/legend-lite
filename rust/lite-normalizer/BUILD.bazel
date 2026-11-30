@@ -56,6 +56,7 @@ rust_test(
     deps = [
         ":lite_normalizer",
         "//rust/lite-builtin:lite_builtin",
+        "//rust/lite-error:lite_error",
         "//rust/lite-front:lite_front",
         "//rust/lite-model:lite_model",
         "//rust/lite-names:lite_names",
