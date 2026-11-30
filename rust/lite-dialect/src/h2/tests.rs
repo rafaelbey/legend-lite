@@ -1100,6 +1100,8 @@ fn the_passes_are_h2s_in_its_order() {
         "CarrierStrategies",
         "ConstantLateralsAsRows",
         "LateralExplodeToUnion",
+        // main's 0387cc567b (merged 2026-11-30)
+        "CorrelatedFiltersAsJoins",
         "AggregatesDeliverDouble",
         "ProjectionWrapsFold",
         "SelectMerge",

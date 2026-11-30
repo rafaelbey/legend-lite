@@ -279,8 +279,11 @@ refusals).
   native lists, no correlated explosion, no JSON carrier, no native FULL OUTER: `src/carrier.rs`, ported with DuckDB and
   first exercised here), `QualifyToSubselect` where QUALIFY is not native (never on H2; its plain form, `new
   QualifyToSubselect()`, ported and unit-tested; the by-outputs form is Postgres's), `ConstantLateralsAsRows`,
-  `LateralExplodeToUnion`, `AggregatesDeliverDouble` over AVG, and `SourceSpelling` last. `render_passes` runs the Float
-  expansions before them and `StoredReads` after, as for DuckDB.
+  `LateralExplodeToUnion`, `CorrelatedFiltersAsJoins` (main's `0387cc567b`, merged 2026-11-30: a lateral that only
+  filters its source by the row before it, a join on those conjuncts; `src/correlated_filters.rs`, its Java test's
+  assertions in its tests module and its trees held to main's answers by stage B's arms), `AggregatesDeliverDouble` over
+  AVG, and `SourceSpelling` last. `render_passes` runs the Float expansions before them and `StoredReads` after, as for
+  DuckDB.
 - **The shared renderer**, three changes the port needed: `column_name`, `column_ref` and `implicit_label` may refuse
   (H2's origin-less and per-key columns), `SqlDialect::server_versions` may refuse (H2Modern's, written in the facts as
   `keysSnapshot` is), and the base's `variant_get`, `struct_lit` and `struct_get` refusals are `ansi`'s free functions
@@ -295,6 +298,9 @@ refusals).
   only where its left side changed or its lateral became rows. Its explosions are a `LinkedHashMap` (an alias replaced
   in place), only looked up.
 - `LateralExplodeToUnion`: the select as it came on every guard, `withFrom` otherwise.
+- `CorrelatedFiltersAsJoins`: the source as it came on every guard (its readers, `Reads` and `Respell`, see each node and
+  rebuild none but a respelled column); a new join (`build::join`, its delivered columns recomputed) over the subselect
+  rebuilt with its local conjuncts (`withWhere`) otherwise.
 - `AggregatesDeliverDouble`: each AVG reducer the walk's hook sees, cast to DOUBLE (`new SqlExpr.Cast`); a window's
   reducer is handed to no hook (`rewriteAgg`), so a windowed AVG stays as Java leaves it.
 - `SourceSpelling`: a reference re-stamped (`Column.of(table, out)`, the output's type and origin) only where its origin

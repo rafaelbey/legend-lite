@@ -18,7 +18,7 @@ use crate::carrier::{CarrierStrategies, map_children};
 use crate::java::type_fact_text;
 use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
-use crate::select_levels::{BareLabel, ProjectionWrapsFold, SelectLayers, SelectMerge};
+use crate::select_levels::{BareLabel, ProjectionWrapsFold, Queried, SelectLayers, SelectMerge};
 use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
     AggFn, JoinKind, OutputCol, Projection, Scalar, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType,
@@ -39,12 +39,14 @@ pub fn h2_passes(supports_qualify: bool) -> Vec<Box<dyn SqlRewriter>> {
     // a lateral over a constant list first: its rows need no correlation
     ps.push(Box::new(ConstantLateralsAsRows));
     ps.push(Box::new(LateralExplodeToUnion));
+    // a lateral that only filters its source by the row before it: a join (main's CorrelatedFiltersAsJoins, 0387cc567b)
+    ps.push(Box::new(crate::correlated_filters::CorrelatedFiltersAsJoins));
     ps.push(Box::new(AggregatesDeliverDouble::new(&[AggFn::Avg])));
     // a projection-only wrap folded into its source: H2 plans every nested derived table again at each level above
     // it (main's ProjectionWrapsFold), a bare name labelled in upper case; a select over one subselect merged into it
     // where the answer is kept (SelectMerge); a chain of windowed levels laid out again, each value once (SelectLayers)
     ps.push(Box::new(ProjectionWrapsFold::new(BareLabel::Upper)));
-    ps.push(Box::new(SelectMerge::new(BareLabel::Upper)));
+    ps.push(Box::new(SelectMerge::new(BareLabel::Upper, Queried::InPlace)));
     ps.push(Box::new(SelectLayers::new(BareLabel::Upper)));
     ps.push(Box::new(SourceSpelling::default()));
     ps

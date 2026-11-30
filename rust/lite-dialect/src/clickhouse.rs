@@ -25,7 +25,7 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
+use crate::select_levels::{BareLabel, Queried, SelectLayers, SelectMerge};
 use crate::statement::RenderedStatement;
 use crate::typing::{source_alias, unscaled};
 use crate::writer::SqlWriter;
@@ -114,6 +114,44 @@ impl ClickHouse {
             self.raise_guards.borrow_mut().0.pop();
         }
         written
+    }
+}
+
+/// Java's `UncorrelatableExistsAsJoins` (main's edge audit J19, `d249130094`, register S367, merged 2026-11-30): a
+/// correlated EXISTS ClickHouse would answer wrong (its filter reads the outer row other than as a comparison's operand,
+/// `correlated_right`) written as a join to the distinct keys (`exists_joins::rewrite`), before every other pass; every
+/// other EXISTS kept.
+#[derive(Debug, Default)]
+pub struct UncorrelatableExistsAsJoins {
+    keys: usize,
+}
+
+impl SqlRewriter for UncorrelatableExistsAsJoins {
+    fn name(&self) -> &'static str {
+        "ClickHouse.UncorrelatableExistsAsJoins"
+    }
+
+    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+        let keys = &mut self.keys;
+        let mut alias = || {
+            *keys += 1;
+            format!("__ej{keys}")
+        };
+        let which = |ex: &SqlExpr| -> Result<bool, Refusal> {
+            let SqlExpr::Exists { subquery, .. } = ex else {
+                return Ok(false);
+            };
+            let SqlQuery::Select(q) = subquery.as_ref() else {
+                return Ok(false);
+            };
+            Ok(correlated(q)? && !correlated_right(q)?)
+        };
+        Ok(
+            match crate::exists_joins::rewrite(&s, &mut alias, crate::exists_joins::encounter_order, &which)? {
+                Some(rewritten) => Rw::New(build::query(rewritten)),
+                None => Rw::Same(build::query(s)),
+            },
+        )
     }
 }
 
@@ -1062,6 +1100,9 @@ impl AnsiSqlRenderer for ClickHouse {
     /// their declared types.
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
         vec![
+            // a correlated EXISTS ClickHouse would answer wrong, a join to the distinct keys, before every other pass
+            // (main's J19, d249130094)
+            Box::new(UncorrelatableExistsAsJoins::default()),
             Box::new(carrier::CarrierStrategies::new(CAPS)),
             Box::new(shared_passes::PivotAsGroupBy),
             Box::new(passes_own::OuterJoinResidualsAsMatches::default()),
@@ -1072,7 +1113,7 @@ impl AnsiSqlRenderer for ClickHouse {
             Box::new(passes::SubstringClamp),
             Box::new(shared_passes::AggregatesDeliverDouble::new(&[AggFn::Avg])),
             // main's SelectMerge and SelectLayers (W9, 2026-11-06), a bare name labelled as written
-            Box::new(SelectMerge::new(BareLabel::AsWritten)),
+            Box::new(SelectMerge::new(BareLabel::AsWritten, Queried::InPlace)),
             Box::new(SelectLayers::new(BareLabel::AsWritten)),
             Box::new(passes::ConstantKeysAsExpressions::default()),
             Box::new(shared_passes::RootNumericTypes),

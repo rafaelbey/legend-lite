@@ -536,9 +536,14 @@ impl H2 {
         Ok(())
     }
 
-    /// A list of the group's values: `JSON_ARRAYAGG(x[ ORDER BY keys] NULL ON NULL)`.
+    /// A list of the group's values: `JSON_ARRAYAGG(x[ ORDER BY keys] NULL ON NULL)`. H2 2.5.252 rewrites an ORDERED
+    /// `JSON_ARRAYAGG` nested in a derived table with its null clause before its `ORDER BY` and then refuses its own
+    /// text, so an ordered list of a value the typing proves never NULL is written with no null clause (main's item 3
+    /// S4, `ce1c25387d`, merged 2026-11-30); every other list keeps NULL ON NULL.
     fn list_of_values(&self, w: &mut SqlWriter, r: &Reducer) -> Result<(), Refusal> {
-        w.append("JSON_ARRAYAGG(").expr(self, arg(&r.args, 0)?, 0)?;
+        let value = arg(&r.args, 0)?;
+        let never_null = !r.order_by.is_empty() && matches!(value.r#type(), TypeFact::Typed { nullable: false, .. });
+        w.append("JSON_ARRAYAGG(").expr(self, value, 0)?;
         if !r.order_by.is_empty() {
             w.append(" ORDER BY ").join(&r.order_by, ", ", |w, k: &SortKey| {
                 w.expr(self, &k.expr, 0)?
@@ -551,7 +556,7 @@ impl H2 {
                 Ok(())
             })?;
         }
-        w.append(" NULL ON NULL)");
+        w.append(if never_null { ")" } else { " NULL ON NULL)" });
         Ok(())
     }
 

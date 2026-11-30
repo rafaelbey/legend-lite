@@ -5,7 +5,7 @@
 //! `4dfbb5b76`; retired with the Java passes in stage A, 2026-11-23): each pass called on its own, its levels and names
 //! read back, and a pass that keeps its input answering it as it was.
 
-use super::{BareLabel, ProjectionWrapsFold, SelectLayers, SelectMerge};
+use super::{BareLabel, ProjectionWrapsFold, Queried, SelectLayers, SelectMerge};
 use crate::build::{self, call, int_lit};
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
 use crate::shared_relations::{AliasPrefix, SharedRelationsInPlace};
@@ -369,7 +369,7 @@ fn a_select_merged_keeps_a_table_columns_alias_where_its_database_labels_it_othe
         below(inner(), "t1"),
         vec![r#as(col("t1", "SYMBOL"), "SYMBOL"), r#as(col("t1", "CLOSE"), "c")],
     );
-    let merged = |bare| rewrite(&mut SelectMerge::new(bare), build::query(s.clone())).unwrap();
+    let merged = |bare| rewrite(&mut SelectMerge::new(bare, Queried::InPlace), build::query(s.clone())).unwrap();
     let upper = merged(BareLabel::Upper);
     let SqlQuery::Select(u) = upper.get() else { panic!() };
     assert_eq!(u.from, prices());
@@ -435,4 +435,116 @@ fn a_shared_relation_is_written_at_each_read_its_aliases_prefixed() {
         .unwrap(),
     );
     assert_eq!(SharedRelationsInPlace::all().rewrite_root(own.clone()).unwrap(), own);
+}
+
+// ---- main's SelectMergeQueriedOperandsTest (e201769df3, merged 2026-11-30): a window read through a list operation
+
+/// A typed column of `table`: the table's (physical) or a level's below (derived).
+fn typed(table: &str, name: &str, t: lite_sql::Scalar) -> SqlExpr {
+    SqlExpr::Column(Column {
+        table: Some(table.into()),
+        name: name.into(),
+        r#type: TypeFact::Typed {
+            r#type: lite_sql::SqlType::Scalar(t),
+            nullable: true,
+        },
+        origin: Some(if table == "t0" {
+            Origin::Physical
+        } else {
+            Origin::Derived
+        }),
+    })
+}
+
+/// `length(reverse(sort(split(w, ':'))))` over a select whose `w` is a group's names joined by a window (or the name
+/// itself where `windowed` is false): the shape of PCT's testExtendJoinStringOnNull, as the lowering makes it.
+fn read_through_a_list(windowed: bool) -> SqlQuery {
+    use lite_sql::Scalar::{Bigint, Varchar};
+    let grp = typed("t0", "grp", Bigint);
+    let name = typed("t0", "name", Varchar);
+    let w = if windowed {
+        build::window_call(
+            SqlAgg::Reducer(build::reducer(
+                AggFn::StringAgg,
+                vec![name, build::string_lit(":")],
+                false,
+                Vec::new(),
+            )),
+            vec![grp.clone()],
+            Vec::new(),
+            None,
+        )
+    } else {
+        name
+    };
+    let below = build::select(SqlSelect {
+        projections: vec![
+            build::projection(grp, Some("grp".into()), None).unwrap(),
+            build::projection(
+                w,
+                Some("w".into()),
+                Some(build::output_col("w", lite_sql::SqlType::Scalar(Varchar), true)),
+            )
+            .unwrap(),
+        ],
+        ..build::star_of(prices()).unwrap()
+    })
+    .unwrap();
+    let read = typed("t1", "w", Varchar);
+    let sorted = call(
+        SqlFn::ListSort,
+        vec![call(SqlFn::Split, vec![read, build::string_lit(":")])],
+    );
+    let joined = call(SqlFn::Length, vec![call(SqlFn::ListReverse, vec![sorted])]);
+    let mut top = build::star_of(build::subselect(build::query(below), "t1", None)).unwrap();
+    top.projections = vec![
+        build::projection(typed("t1", "grp", Bigint), Some("grp".into()), None).unwrap(),
+        build::projection(joined, Some("n".into()), None).unwrap(),
+    ];
+    build::query(build::select(top).unwrap())
+}
+
+fn from_of(q: &SqlQuery) -> &SqlSource {
+    let SqlQuery::Select(s) = q else { panic!("a select") };
+    &s.from
+}
+
+#[test]
+fn a_window_read_through_a_list_operation_stays_a_level_where_the_list_is_a_query() {
+    let q = read_through_a_list(true);
+    let sqlite = Queried::By(crate::sqlite::OPERANDS_IN_A_QUERY);
+    let postgres = Queried::By(crate::postgres::OPERANDS_IN_A_QUERY);
+    for (bare, queried) in [(BareLabel::AsWritten, sqlite), (BareLabel::Lower, postgres)] {
+        let out = SelectMerge::new(bare, queried).rewrite_root(q.clone()).unwrap();
+        assert!(
+            matches!(from_of(&out), SqlSource::Subselect { .. }),
+            "the window's level kept: {out:?}"
+        );
+    }
+    // DuckDB writes the list operations in place: the window merged into its reader, one level
+    let merged = SelectMerge::new(BareLabel::AsWritten, Queried::InPlace)
+        .rewrite_root(q)
+        .unwrap();
+    assert!(
+        matches!(from_of(&merged), SqlSource::Table { .. }),
+        "DuckDB's one level: {merged:?}"
+    );
+    // the same select's plain column (no level's value) still merges on SQLite
+    let plain = SelectMerge::new(BareLabel::AsWritten, sqlite)
+        .rewrite_root(read_through_a_list(false))
+        .unwrap();
+    assert!(
+        matches!(from_of(&plain), SqlSource::Table { .. }),
+        "a row's value merges: {plain:?}"
+    );
+}
+
+#[test]
+fn every_operation_a_dialect_writes_as_a_query_is_one_of_main_s_functions() {
+    for name in crate::sqlite::OPERANDS_IN_A_QUERY
+        .iter()
+        .chain(crate::postgres::OPERANDS_IN_A_QUERY)
+    {
+        assert!(SqlFn::from_name(name).is_some(), "{name} is no SqlFn");
+    }
 }

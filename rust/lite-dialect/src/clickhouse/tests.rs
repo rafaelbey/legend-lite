@@ -381,6 +381,8 @@ fn the_passes_are_javas_in_javas_order() {
     assert_eq!(
         names,
         [
+            // main's J19 (d249130094, merged 2026-11-30)
+            "ClickHouse.UncorrelatableExistsAsJoins",
             "CarrierStrategies",
             "PivotAsGroupBy",
             "OuterJoinResidualsAsMatches",

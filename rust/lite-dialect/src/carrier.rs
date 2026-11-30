@@ -1917,16 +1917,43 @@ impl CarrierStrategies {
         {
             return Ok(Some(picked));
         }
-        // the collection's rows riding beside its value (main's step 6B, slice 6; merged 2026-11-30): main's membership rule
-        // writes the needle among them, an EXISTS over the rows -- not yet replayed, refused by name where main reads them
-        // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/CarrierStrategies.java:membershipRule (m.rows())
-        if let SqlExpr::Membership { rows: Some(rows), .. } = e
+        // the collection's ROWS ride beside its value (a membership over a side bound once; main's step 6B, slice 6,
+        // merged 2026-11-30): the needle among them -- EXISTS over the rows with the equality in its WHERE, as the collect
+        // rule writes a list folded in place. The rows hold no empty slot, and a needle that is no value matches none
+        if let SqlExpr::Membership {
+            needle,
+            rows: Some(rows),
+            ..
+        } = e
             && let SqlExpr::ScalarSubquery { subquery, .. } = rows.as_ref()
-            && !crate::typing::query_outputs(subquery).is_empty()
+            && let Some(first) = crate::typing::query_outputs(subquery).first()
         {
-            return Err(Refusal::capability(
-                "a membership over its collection's rows is not yet replayed into the Rust dialects (stage B)",
-            ));
+            let one = build::output_col("__one", SqlType::Scalar(Scalar::Bigint), false);
+            let eq = call(
+                SqlFn::Equal,
+                vec![
+                    SqlExpr::Column(build::column_of(Some("__m"), first)),
+                    needle.as_ref().clone(),
+                ],
+            );
+            let select = build::select(lite_sql::SqlSelect {
+                projections: vec![build::projection(
+                    int_lit(1),
+                    Some("__one".to_owned()),
+                    Some(one.clone()),
+                )?],
+                distinct: false,
+                from: build::subselect(subquery.as_ref().clone(), "__m", None),
+                r#where: Some(eq),
+                group_by: Vec::new(),
+                having: None,
+                qualify: None,
+                order_by: Vec::new(),
+                limit: None,
+                offset: None,
+                outputs: vec![one],
+            })?;
+            return Ok(Some(build::exists(build::query(select))));
         }
         if let SqlExpr::Membership { needle, collection, .. } = e
             && let Some(rewritten) = membership_rule(needle, collection)?

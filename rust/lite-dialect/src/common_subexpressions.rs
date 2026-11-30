@@ -43,6 +43,8 @@ const WALKS: &[SqlFn] = &[
     SqlFn::RegexpReplace,
     SqlFn::RegexpFullMatch,
     SqlFn::Matches,
+    // a full match of the numeric text (main's census J20, merged 2026-11-30)
+    SqlFn::IsNumeric,
 ];
 
 /// The calls written as a subquery over a list's elements.
