@@ -184,6 +184,13 @@ pub trait AnsiSqlRenderer: Sized {
 
     /// The Float carrier (Java's `exactFloatText`, main's Phase 8): a Float carried as text that must read back as the
     /// same double -- the database's own cast where it reads back (the default), an exact form where it does not.
+    /// A parseFloat (Java's `variantAwareCast` where `isParseFloat`, main's Phase 8): a user's cast of a text to a Float,
+    /// held to legend-pure's grammar ([`ansi::guarded_parse_float`]) by the dialect's own spelling, else TEXT_NOT_FLOAT
+    /// by name. Default: the cast as any other.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        self.variant_aware_cast(w, value, target, false)
+    }
+
     fn exact_float_text(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
         self.variant_aware_cast(w, value, target, false)
     }

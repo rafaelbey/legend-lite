@@ -506,6 +506,29 @@ fn element_only(l: &Lambda, f: SqlFn) -> Result<(), Refusal> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Trino {
+    /// A parseFloat (main's Phase 8): a refusal raised Trino's own "Cannot cast" -- legend-pure's grammar in Java regex
+    /// (`\s` for the POSIX class), the trailing f stripped and the text trimmed before the cast, else lite's kind.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = ansi::FLOAT_GRAMMAR.replace("[[:space:]]", "\\s");
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.append("regexp_like(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", '{grammar}')"));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(trim(regexp_replace(")
+                    .expr(self, value, 0)?
+                    .append(", '[fF]\\s*$', '')) AS DOUBLE)");
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `format`'s six decimals (Java's, NaN and the infinities by name),
     /// trimmed by the standard's trailing trim.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {

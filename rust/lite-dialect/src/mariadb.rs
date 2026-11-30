@@ -1474,6 +1474,13 @@ fn inlineable(s: &SqlSelect) -> bool {
 // ==================================================================
 
 impl AnsiSqlRenderer for MariaDb {
+    /// A parseFloat (main's Phase 8), after the casts Java's variantAwareCast writes first (a NULL as it is).
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        if matches!(value, SqlExpr::NullLit { .. }) {
+            return self.variant_aware_cast(w, value, target, false);
+        }
+        self.parse_float_arm(w, value)
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `FORMAT`'s six decimals in the `en_US` locale, its grouping commas
     /// taken out, trimmed by the standard's trailing trim; MySQL's (Java's override) from 1e60 the value's leading 21
     /// digits formatted and the rest written as zeros, then `.0`.

@@ -1637,16 +1637,25 @@ impl Postgres {
         Ok(())
     }
 
-    /// The ACOS, ASIN arm: the engine's out-of-domain answer is NaN; Postgres raises.
+    /// The ACOS, ASIN arm, and their `_IN_DOMAIN` forms' (main's): the engine's out-of-domain answer is NaN, Postgres
+    /// raises; the function alone where the statement's own guard holds the value within the domain.
     fn acos(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr]) -> Result<(), Refusal> {
-        let name = if f == SqlFn::Acos { "acos" } else { "asin" };
+        let name = if matches!(f, SqlFn::Acos | SqlFn::AcosInDomain) {
+            "acos"
+        } else {
+            "asin"
+        };
+        if matches!(f, SqlFn::AcosInDomain | SqlFn::AsinInDomain) {
+            w.function(self, name, a)?;
+            return Ok(());
+        }
         w.append("(CASE WHEN (")
             .expr(self, arg(a, 0)?, 0)?
             .append(") BETWEEN -1 AND 1 THEN ")
             .append(name);
-        w.append("(")
-            .expr(self, arg(a, 0)?, 0)?
-            .append(") ELSE CAST('NaN' AS DOUBLE PRECISION) END)");
+        w.append("(").expr(self, arg(a, 0)?, 0)?.append(") WHEN (");
+        w.expr(self, arg(a, 0)?, 0)?
+            .append(") IS NOT NULL THEN CAST('NaN' AS DOUBLE PRECISION) END)");
         Ok(())
     }
 
@@ -2295,6 +2304,26 @@ fn jaro_winkler<'a>(d: &'a Postgres, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Postgres {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar, the f stripped before Postgres's cast, which reads NaN,
+    /// Infinity and whitespace itself.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.expr(self, value, 6)?.append(&format!(" ~ '{}'", ansi::FLOAT_GRAMMAR));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(regexp_replace(")
+                    .expr(self, value, 0)?
+                    .append(", '[fF][[:space:]]*$', '') AS DOUBLE PRECISION)");
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): the value's NUMERIC rounded to six places, trimmed: a NUMERIC
     /// holds every double, NaN and the infinities by Pure's names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -2933,19 +2962,16 @@ impl AnsiSqlRenderer for Postgres {
             Ok(())
         };
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Postgres.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain | F::AsinInDomain => self.acos(w, f, a),
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            F::SameInOrder | F::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "round", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.function(self, "concat_ws", a)?;
@@ -2990,7 +3016,20 @@ impl AnsiSqlRenderer for Postgres {
             // joinStrings' interleaved concat, never flattened
             F::ConcatJoin => plain(w, "concat"),
             // 64-bit parse
-            F::ParseInt => ansi::cast_as(self, w, &typed_text(arg(a, 0)?), "BIGINT"),
+            // PARSE_INT (64-bit): the text's grammar guarded, then a BIGINT cast (main's Phase 8)
+            F::ParseInt => {
+                let x = typed_text(arg(a, 0)?);
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    arg(a, 0)?,
+                    &|w| {
+                        w.expr(self, &x, 6)?.append(" ~ '^[+-]?[0-9]+$'");
+                        Ok(())
+                    },
+                    &|w| ansi::cast_as(self, w, &x, "BIGINT"),
+                )
+            }
             // parseDate(text): the ISO text as a timestamp
             F::ParseDate => ansi::cast_as(self, w, &typed_text(arg(a, 0)?), "TIMESTAMP"),
             F::Pi => {

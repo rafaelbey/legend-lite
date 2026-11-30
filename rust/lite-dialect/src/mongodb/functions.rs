@@ -61,19 +61,38 @@ pub fn call(
 ) -> Result<(), Refusal> {
     let _ = r#type;
     match f {
-        // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-        // replay's
-        // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MongoDb.java:call
-        SqlFn::CastInt
-        | SqlFn::CastFloat
-        | SqlFn::AcosInDomain
-        | SqlFn::AsinInDomain
-        | SqlFn::IsNumeric
-        | SqlFn::SubstringAsGiven
-        | SqlFn::SameInOrder
-        | SqlFn::SameInAnyOrder
-        | SqlFn::RoundRaw
-        | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+        // main's new functions at 8d6bc27c5
+        SqlFn::CastInt | SqlFn::CastFloat => ansi::raw_cast(d, w, f, a, parent_prec),
+        SqlFn::AsinInDomain => {
+            w.append("{\"$asin\": ");
+            unfolded(arg(a, 0)?)(d, w)?;
+            w.append("}");
+            Ok(())
+        }
+        SqlFn::AcosInDomain => {
+            w.append("{\"$acos\": ");
+            unfolded(arg(a, 0)?)(d, w)?;
+            w.append("}");
+            Ok(())
+        }
+        SqlFn::IsNumeric => ansi::is_numeric(d, w, arg(a, 0)?, parent_prec),
+        SqlFn::SubstringAsGiven => Err(Refusal::capability(
+            "the database's own SUBSTRING over the arguments as given reached MongoDb, which has no SUBSTRING of its \
+             own: its $substrCP form is lite's translation, its start clamped",
+        )),
+        // the two-value form in order is the equality this pipeline wrote for two list values; its rows form is not a
+        // pipeline's to judge
+        SqlFn::SameInOrder | SqlFn::SameInAnyOrder => {
+            if f == SqlFn::SameInOrder && a.len() == 2 {
+                return crate::mongodb::json::guarded_op(d, w, "$eq", a);
+            }
+            Err(Refusal::capability(
+                "a verdict over two sides' typed values (item 3's S4): MongoDB's pipeline judges no assert",
+            ))
+        }
+        SqlFn::RoundRaw | SqlFn::DecimalRaw => Err(Refusal::capability(format!(
+            "the database's own function as given ({f}): MongoDB has no SQL function of its own to answer as"
+        ))),
         // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
         // a row's cells joined where the database has no separator join: each present part after the separator
         SqlFn::ConcatWs => {
@@ -149,7 +168,14 @@ pub fn call(
             }
         }
         // ---- numbers
-        SqlFn::ParseInt => op1(d, w, "$toLong", arg(a, 0)?),
+        SqlFn::ParseInt => guarded_parse(
+            d,
+            w,
+            arg(a, 0)?,
+            "^[+-]?[0-9]+$",
+            &format!("{{\"$toLong\": {G0}}}"),
+            lite_sql::RaiseKind::TextNotInteger,
+        ),
         SqlFn::Sqrt => {
             w.append("{\"$sqrt\": ");
             unfolded(arg(a, 0)?)(d, w)?;
@@ -660,6 +686,28 @@ fn in_list(d: &MongoDb, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal>
         Ok(())
     });
     guarded(d, w, std::slice::from_ref(needle), &body)
+}
+
+/// Java's `guardedParse` (main's Phase 8): a parse guarded by legend-pure's grammar -- the text matched, then
+/// `conversion` over it, else `kind`'s raise by name.
+pub(crate) fn guarded_parse(
+    d: &MongoDb,
+    w: &mut SqlWriter,
+    text: &SqlExpr,
+    grammar: &str,
+    conversion: &str,
+    kind: lite_sql::RaiseKind,
+) -> Result<(), Refusal> {
+    let head = format!(
+        "{{\"$cond\": [{{\"$regexMatch\": {{\"input\": {G0}, \"regex\": {}}}}}, {conversion}, ",
+        json::string(grammar)
+    );
+    let raise = ansi::raise_call(kind, vec![text.clone()]);
+    let body = pc(move |d: &MongoDb, w: &mut SqlWriter| {
+        w.append(&head).expr(d, &raise, 0)?.append("]}");
+        Ok(())
+    });
+    guarded(d, w, std::slice::from_ref(text), &body)
 }
 
 /// NaN outside [-1, 1], the engine's answer, where MongoDB's operator errors.

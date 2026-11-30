@@ -904,6 +904,26 @@ impl ClickHouse {
 // ==================================================================
 
 impl AnsiSqlRenderer for ClickHouse {
+    /// A parseFloat (main's Phase 8): ClickHouse's cast read any bad text as NULL; legend-pure's grammar, the text
+    /// trimmed and the f stripped before toFloat64, which reads '0' where the grammar refuses (multiIf evaluates every
+    /// branch).
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let matches = |w: &mut SqlWriter| -> Result<(), Refusal> {
+            w.append("match(")
+                .expr(self, value, 0)?
+                .append(&format!(", '{}')", ansi::FLOAT_GRAMMAR));
+            Ok(())
+        };
+        ansi::guarded_parse_float(self, w, value, &matches, &|w| {
+            w.append("toFloat64(trimBoth(replaceRegexpOne(if(");
+            matches(w)?;
+            w.append(", ")
+                .expr(self, value, 0)?
+                .append(", '0'), '[fF][[:space:]]*$', '')))");
+            Ok(())
+        })
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed by the standard's trailing trim;
     /// its `nan` and `inf` by Pure's names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {

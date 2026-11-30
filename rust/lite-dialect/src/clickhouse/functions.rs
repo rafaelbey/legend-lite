@@ -885,19 +885,23 @@ impl ClickHouse {
             Ok(())
         };
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/ClickHouse.java:call
-            SqlFn::CastInt
-            | SqlFn::CastFloat
-            | SqlFn::AcosInDomain
-            | SqlFn::AsinInDomain
-            | SqlFn::IsNumeric
-            | SqlFn::SubstringAsGiven
-            | SqlFn::SameInOrder
-            | SqlFn::SameInAnyOrder
-            | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            SqlFn::CastInt | SqlFn::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            SqlFn::AcosInDomain => {
+                w.function(self, "acos", a)?;
+                Ok(())
+            }
+            SqlFn::AsinInDomain => {
+                w.function(self, "asin", a)?;
+                Ok(())
+            }
+            SqlFn::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            SqlFn::SubstringAsGiven => {
+                w.append("substringUTF8(").list(self, a)?.append(")");
+                Ok(())
+            }
+            SqlFn::SameInOrder | SqlFn::SameInAnyOrder => ansi::same_values(self, w, f, a),
+            SqlFn::RoundRaw | SqlFn::DecimalRaw => ansi::as_given(self, w, f, a, "round", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             // a row's cells joined: each part goes into the array as it is (already a text), the NULLs filtered out
             SqlFn::ConcatWs => {
@@ -965,7 +969,22 @@ impl ClickHouse {
             SqlFn::IsNotNull => ansi::is_not_null_test(self, w, a),
             SqlFn::In => ansi::in_list(self, w, a, parent_prec),
             // 64-bit parse
-            SqlFn::ParseInt => ansi::cast_as(self, w, a0()?, "BIGINT"),
+            // parseInteger, guarded: multiIf evaluates every branch, so the cast reads '0' where the grammar refuses
+            // (main's Phase 8)
+            SqlFn::ParseInt => {
+                let x = a0()?;
+                let matches = |w: &mut SqlWriter| -> Result<(), Refusal> {
+                    w.append("match(").expr(self, x, 0)?.append(", '^[+-]?[0-9]+$')");
+                    Ok(())
+                };
+                let bigint = ansi::cast_type_name(self, &SqlType::Scalar(Scalar::Bigint))?;
+                ansi::guarded_parse_int(self, w, x, &matches, &|w| {
+                    w.append("CAST(if(");
+                    matches(w)?;
+                    w.append(", ").expr(self, x, 0)?.append(&format!(", '0') AS {bigint})"));
+                    Ok(())
+                })
+            }
             SqlFn::Pi => {
                 w.append("pi()");
                 Ok(())

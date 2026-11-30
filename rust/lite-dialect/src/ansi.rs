@@ -958,8 +958,9 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             inline(d, w, subquery)?;
             w.append(")");
         }
+        // (IN binds tighter than a comparison: a comparison as the value sought is parenthesised -- main's 2026-11-28)
         SqlExpr::InSubquery { value, subquery, .. } => {
-            w.expr(d, value, 4)?.append(" IN (");
+            w.expr(d, value, 5)?.append(" IN (");
             inline(d, w, subquery)?;
             w.append(")");
         }
@@ -1044,6 +1045,11 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Cast {
             value, target, reason, ..
         } if carries_float_as_text(value, target, *reason) => return d.exact_float_text(w, value, target),
+        // a parseFloat (main's Phase 8): a user's cast of text to a Float, held to legend-pure's grammar where the
+        // dialect writes its guard (Java's variantAwareCast's `isParseFloat` arm)
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } if is_parse_float(value, target, *reason) => return d.parse_float(w, value, target),
         // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
         SqlExpr::Cast {
             value, target, reason, ..
@@ -1327,7 +1333,9 @@ pub fn in_list<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, a: &[SqlExpr], pare
     {
         return any_of(d, w, &a[0], &p, parent_prec);
     }
-    w.expr(d, arg(a, 0)?, 4)?
+    // (IN binds tighter than a comparison: `1.0 < 1.5 IN (TRUE)` is read as 1.0 < (1.5 IN (TRUE)), so a comparison as
+    // the value sought is parenthesised -- main's grid order rows, 2026-11-28)
+    w.expr(d, arg(a, 0)?, 5)?
         .append(" IN (")
         .list(d, tail(a, 1)?)?
         .append(")");
@@ -1579,6 +1587,220 @@ pub fn float_shortest_text_by_cast<D: AnsiSqlRenderer>(
     parent_prec: i32,
 ) -> Result<(), Refusal> {
     d.expr(w, &float_text::print_of(arg(args, 0)?.clone()), parent_prec)
+}
+
+/// Java's `FLOAT_GRAMMAR`: legend-pure's parseFloat grammar as a POSIX pattern, anchored -- an optional sign, digits
+/// with an optional point, an optional exponent, one trailing f, surrounding whitespace, NaN and Infinity as spelled.
+pub const FLOAT_GRAMMAR: &str =
+    "^[[:space:]]*[+-]?(NaN|Infinity|([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?[fF]?)[[:space:]]*$";
+
+/// Java's `isParseFloat`: a user's cast of text to a Float.
+pub fn is_parse_float(value: &SqlExpr, target: &SqlType, reason: Reason) -> bool {
+    *target == SqlType::Scalar(Scalar::Double)
+        && reason == Reason::User
+        && matches!(
+            value.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Varchar),
+                ..
+            }
+        )
+}
+
+/// `ERROR` of `kind`'s raise over `operands` (Java's `SqlExpr.Call.of(ERROR, new SqlExpr.RaiseText(kind, operands))`).
+pub fn raise_call(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
+    crate::build::call(SqlFn::Error, vec![SqlExpr::RaiseText { kind, operands }])
+}
+
+/// Java's `guardedParseFloat` (main's Phase 8): `s` held to legend-pure's parseFloat grammar in this dialect's own
+/// spelling (`matches`), then `cast`, else TEXT_NOT_FLOAT by name, typed as a double ([`AnsiSqlRenderer::raise_as`]).
+/// NULL stays NULL.
+pub fn guarded_parse_float<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    s: &SqlExpr,
+    matches: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+    cast: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    guarded_parse(
+        d,
+        w,
+        s,
+        matches,
+        cast,
+        lite_sql::RaiseKind::TextNotFloat,
+        Scalar::Double,
+    )
+}
+
+/// Java's `guardedParseInt` (main's Phase 8): legend-pure's parseInteger -- an optional sign and digits, no
+/// whitespace -- in this dialect's own pattern spelling (`matches`), then `cast`, else TEXT_NOT_INTEGER by name, typed as
+/// a BIGINT. NULL stays NULL.
+pub fn guarded_parse_int<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    s: &SqlExpr,
+    matches: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+    cast: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    guarded_parse(
+        d,
+        w,
+        s,
+        matches,
+        cast,
+        lite_sql::RaiseKind::TextNotInteger,
+        Scalar::Bigint,
+    )
+}
+
+fn guarded_parse<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    s: &SqlExpr,
+    matches: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+    cast: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+    kind: lite_sql::RaiseKind,
+    slot: Scalar,
+) -> Result<(), Refusal> {
+    w.append("(CASE WHEN ")
+        .expr(d, s, 4)?
+        .append(" IS NULL THEN NULL WHEN ");
+    matches(w)?;
+    w.append(" THEN ");
+    cast(w)?;
+    w.append(" ELSE ");
+    d.raise_as(w, &raise_call(kind, vec![s.clone()]), &SqlType::Scalar(slot))?;
+    w.append(" END)");
+    Ok(())
+}
+
+/// Java's `rawCast` (the `CAST_INT` and `CAST_FLOAT` arm of every dialect's `call`, main's at `8d6bc27c5`): the
+/// database's own cast of a text, as given -- this dialect's plain cast to its 64-bit integer or its double, which no
+/// parse guard reads.
+pub fn raw_cast<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    f: SqlFn,
+    a: &[SqlExpr],
+    parent_prec: i32,
+) -> Result<(), Refusal> {
+    let t = if f == SqlFn::CastInt {
+        Scalar::Bigint
+    } else {
+        Scalar::Double
+    };
+    let cast = crate::build::cast_reason(arg(a, 0)?.clone(), SqlType::Scalar(t), Reason::Dialect);
+    d.expr(w, &cast, parent_prec)
+}
+
+/// Java's `asGiven` (the `ROUND_RAW` and `DECIMAL_RAW` arm of a dialect's `call`): the database's own functions as
+/// given -- its plain ROUND by the name `round` this dialect spells it, and a cast to its DECIMAL with no precision
+/// written where `bare_decimal` names one; none where that default is not measured, refused by name.
+pub fn as_given<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    f: SqlFn,
+    a: &[SqlExpr],
+    round: &str,
+    bare_decimal: Option<&str>,
+) -> Result<(), Refusal> {
+    if f == SqlFn::RoundRaw {
+        w.function(d, round, a)?;
+        return Ok(());
+    }
+    let Some(bare) = bare_decimal else {
+        return Err(Refusal::capability(format!(
+            "a cast to the database's own DECIMAL with no precision written (DECIMAL_RAW) is not written on {}: its \
+             default precision is not measured there",
+            d.simple_name()
+        )));
+    };
+    cast_as(d, w, arg(a, 0)?, bare)
+}
+
+/// Java's base `isNumeric` (`IS_NUMERIC`, census J20): the dialect's own full match of `NUMERIC_TEXT`, the same rule on
+/// every database, written by the dialect's `call`.
+pub fn is_numeric<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlExpr, parent_prec: i32) -> Result<(), Refusal> {
+    let c = crate::build::call(
+        SqlFn::RegexpFullMatch,
+        vec![s.clone(), crate::build::string_lit(SqlFn::NUMERIC_TEXT)],
+    );
+    let SqlExpr::Call { r#fn, args, r#type } = &c else {
+        unreachable!("a call")
+    };
+    d.call(w, *r#fn, args, r#type, parent_prec)
+}
+
+/// Java's `nullSafe`: the null-safe comparisons as ANSI spells them -- `IS [NOT] DISTINCT FROM`, and two sides' values
+/// the same in the portable form ([`same_values`]).
+pub fn null_safe<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr]) -> Result<(), Refusal> {
+    match f {
+        SqlFn::SameInOrder | SqlFn::SameInAnyOrder => same_values(d, w, f, a),
+        SqlFn::NullSafeEqual => not_distinct_from(d, w, a),
+        SqlFn::IsDistinctFrom | SqlFn::NullSafeNotEqual => distinct_from(d, w, a),
+        _ => Err(Refusal::illegal_state(format!("not a null-safe comparison: {f}"))),
+    }
+}
+
+/// Java's `sameValues`: `SAME_IN_ORDER` / `SAME_IN_ANY_ORDER` in the PORTABLE form -- the Boolean select over the two
+/// sides' rows (its third and fourth arguments), as a scalar subquery ([`crate::same_values`]); the two values alone in
+/// order this database's own comparison of them, in any order refused by name.
+pub fn same_values<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr]) -> Result<(), Refusal> {
+    if a.len() == 2 && f == SqlFn::SameInOrder {
+        w.append("(");
+        d.expr(w, &crate::build::call(SqlFn::Equal, a.to_vec()), 0)?;
+        w.append(")");
+        return Ok(());
+    }
+    if a.len() == 2 {
+        return Err(Refusal::capability(
+            "hasSameElements over values of the row or element it stands in reached a dialect that compares two \
+             lists by their rows: compute the two sides with let, outside the lambda, then compare them",
+        ));
+    }
+    if a.len() != 4 {
+        return Err(Refusal::illegal_state(format!(
+            "{f}: two side values, or two side values and the two sides' rows"
+        )));
+    }
+    let (SqlExpr::ScalarSubquery { subquery: e, .. }, SqlExpr::ScalarSubquery { subquery: s, .. }) = (&a[2], &a[3])
+    else {
+        return Err(Refusal::illegal_state(format!(
+            "{f}: its third and fourth arguments are the sides' rows"
+        )));
+    };
+    let q = crate::same_values::bound_once((**e).clone(), (**s).clone(), f == SqlFn::SameInOrder)?;
+    w.append("(");
+    inline(d, w, &q)?;
+    w.append(")");
+    Ok(())
+}
+
+/// Java's `sameLists`: `SAME_IN_ORDER` / `SAME_IN_ANY_ORDER` over two LISTS a database compares itself --
+/// `(e IS NOT DISTINCT FROM a)`, in any order each list sorted by `sort` (its name for a list's sort).
+pub fn same_lists<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    f: SqlFn,
+    a: &[SqlExpr],
+    sort: &str,
+) -> Result<(), Refusal> {
+    let ordered = f == SqlFn::SameInOrder;
+    w.append("(");
+    if ordered {
+        w.expr(d, arg(a, 0)?, 4)?;
+    } else {
+        w.append(sort).append("(").expr(d, arg(a, 0)?, 0)?.append(")");
+    }
+    w.append(" IS NOT DISTINCT FROM ");
+    if ordered {
+        w.expr(d, arg(a, 1)?, 4)?;
+    } else {
+        w.append(sort).append("(").expr(d, arg(a, 1)?, 0)?.append(")");
+    }
+    w.append(")");
+    Ok(())
 }
 
 /// Java's `javaPattern` (main's audit of 2026-11-22): a Java-style date pattern (DateTimeFormatter's, Joda's), each

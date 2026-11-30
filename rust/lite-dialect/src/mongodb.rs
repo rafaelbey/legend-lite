@@ -581,6 +581,23 @@ impl MongoDb {
 // ==================================================================
 
 impl AnsiSqlRenderer for MongoDb {
+    /// A parseFloat (main's Phase 8): `$convert` refused ' 1 ' and '1f' and raised its own ConversionFailure; legend-pure's
+    /// grammar, then the text trimmed of its whitespace and its one trailing f before the conversion, else lite's kind.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let conversion = format!(
+            "{{\"$toDouble\": {{\"$trim\": {{\"input\": {G0}, \"chars\": {}}}}}}}",
+            json::string(" \t\n\u{000b}\u{000c}\rfF")
+        );
+        crate::mongodb::functions::guarded_parse(
+            self,
+            w,
+            value,
+            crate::ansi::FLOAT_GRAMMAR,
+            &conversion,
+            lite_sql::RaiseKind::TextNotFloat,
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): the value as a Decimal128 rounded to six places, its text trimmed
     /// of its trailing zeros (a whole value keeping one); from 1e34 its digits spelled out, then `.0`.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {

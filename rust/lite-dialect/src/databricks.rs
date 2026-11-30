@@ -529,6 +529,27 @@ impl Databricks {
 // ==================================================================
 
 impl AnsiSqlRenderer for Databricks {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar, lite's TEXT_NOT_FLOAT by name, never CAST_INVALID_INPUT;
+    /// Spark's regex is Java's, without POSIX bracket classes: `\p{Space}`, its backslash escaped for the string literal.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = ansi::FLOAT_GRAMMAR.replace("[[:space:]]", "\\\\p{Space}");
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.expr(self, value, 6)?.append(&format!(" RLIKE '{grammar}'"));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(trim(regexp_replace(")
+                    .expr(self, value, 0)?
+                    .append(", '[fF]\\\\p{Space}*$', '')) AS DOUBLE)");
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `format_string`'s six decimals (Java's, NaN and the infinities by
     /// name), trimmed by the standard's trailing trim.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {

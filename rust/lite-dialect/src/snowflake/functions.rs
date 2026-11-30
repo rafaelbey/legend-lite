@@ -327,19 +327,23 @@ impl Snowflake {
             Ok(())
         };
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Snowflake.java:call
-            SqlFn::CastInt
-            | SqlFn::CastFloat
-            | SqlFn::AcosInDomain
-            | SqlFn::AsinInDomain
-            | SqlFn::IsNumeric
-            | SqlFn::SubstringAsGiven
-            | SqlFn::SameInOrder
-            | SqlFn::SameInAnyOrder
-            | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            SqlFn::CastInt | SqlFn::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            SqlFn::AcosInDomain => {
+                w.function(self, "ACOS", a)?;
+                Ok(())
+            }
+            SqlFn::AsinInDomain => {
+                w.function(self, "ASIN", a)?;
+                Ok(())
+            }
+            SqlFn::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            SqlFn::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            SqlFn::SameInOrder | SqlFn::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            SqlFn::RoundRaw | SqlFn::DecimalRaw => ansi::as_given(self, w, f, a, "ROUND", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             // a row's cells joined: Snowflake's CONCAT_WS is NULL for any NULL part, so the parts are an array compacted
             // of its NULLs and joined
@@ -515,7 +519,9 @@ impl Snowflake {
                 w.append("(CASE WHEN (")
                     .expr(self, a0()?, 0)?
                     .append(&format!(") BETWEEN -1 AND 1 THEN {name}("));
-                w.expr(self, a0()?, 0)?.append(") ELSE CAST('NaN' AS DOUBLE) END)");
+                w.expr(self, a0()?, 0)?.append(") WHEN (");
+                w.expr(self, a0()?, 0)?
+                    .append(") IS NOT NULL THEN CAST('NaN' AS DOUBLE) END)");
                 Ok(())
             }
             SqlFn::Log10 => {
@@ -539,19 +545,26 @@ impl Snowflake {
                 w.append("BITNOT(").expr(self, a0()?, 0)?.append(")");
                 Ok(())
             }
-            // a 64-bit integer text: CAST rounds a decimal text, so the text is checked first
+            // a 64-bit integer text: CAST rounds a decimal text, so the text is checked first; legend-pure's
+            // parseInteger, lite's TEXT_NOT_INTEGER by name, never the cast's own error (main's Phase 8)
             SqlFn::ParseInt => {
-                w.append("CAST(CASE WHEN REGEXP_LIKE(")
-                    .expr(self, a0()?, 0)?
-                    .append(", ");
-                let lit = self.string_lit("\\s*[-+]?[0-9]+\\s*")?;
-                w.append(&lit)
-                    .append(") THEN ")
-                    .expr(self, a0()?, 0)?
-                    .append(" ELSE ")
-                    .expr(self, a0()?, 0)?;
-                w.append(" || ' is not an integer' END AS BIGINT)");
-                Ok(())
+                let x = a0()?;
+                let pattern = self.string_lit("^[+-]?[0-9]+$")?;
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    x,
+                    &|w| {
+                        w.append("REGEXP_LIKE(")
+                            .expr(self, x, 0)?
+                            .append(&format!(", {pattern})"));
+                        Ok(())
+                    },
+                    &|w| {
+                        w.append("CAST(").expr(self, x, 0)?.append(" AS BIGINT)");
+                        Ok(())
+                    },
+                )
             }
             // an ISO text with an offset is its UTC instant
             SqlFn::ParseDate => {

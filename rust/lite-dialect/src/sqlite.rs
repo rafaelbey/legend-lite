@@ -475,6 +475,36 @@ const REPEATING: &[SqlFn] = &[
     SqlFn::MakeTimestamp,
 ];
 
+/// The arithmetic a Decimal operand is refused in here (Java's `DECIMAL_ARITHMETIC`, main's D2a of 2026-11-17).
+const DECIMAL_ARITHMETIC: &[SqlFn] = &[
+    SqlFn::Plus,
+    SqlFn::Minus,
+    SqlFn::Times,
+    SqlFn::Divide,
+    SqlFn::Mod,
+    SqlFn::Rem,
+];
+
+/// Java's `holdsADecimal`: whether `e` is a Decimal value -- of a Decimal fact, and holding a Decimal of the user's (a
+/// Decimal literal, a cast to a Decimal, or a column read as one), not the lowering's own Float literal.
+fn holds_a_decimal(e: &SqlExpr) -> bool {
+    if !matches!(
+        e.r#type(),
+        TypeFact::Typed {
+            r#type: SqlType::Decimal { .. },
+            ..
+        }
+    ) {
+        return false;
+    }
+    match e {
+        SqlExpr::DecimalLit { .. } | SqlExpr::Column(_) => true,
+        SqlExpr::Cast { value, target, .. } => matches!(target, SqlType::Decimal { .. }) || holds_a_decimal(value),
+        SqlExpr::FloatLit { .. } => false,
+        other => crate::typing::children(other).iter().any(|k| holds_a_decimal(k)),
+    }
+}
+
 /// A double's shortest round-trip text, of `__t.v` (Java's `SHORTEST`).
 const SHORTEST: &str = "CASE WHEN __t.v IS NULL THEN NULL WHEN CAST(printf('%!.15g', __t.v) AS REAL) = __t.v THEN \
                         printf('%!.15g', __t.v) WHEN CAST(printf('%!.16g', __t.v) AS REAL) = __t.v THEN printf('%!.16g', \
@@ -1620,6 +1650,13 @@ fn padded(text: P<'_>) -> P<'_> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Sqlite {
+    /// A parseFloat (main's Phase 8), after the casts Java's variantAwareCast writes first (a NULL as it is).
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        if matches!(value, SqlExpr::NullLit { .. }) {
+            return self.variant_aware_cast(w, value, target, false);
+        }
+        self.parse_float_arm(w, value)
+    }
     /// The Float carrier (Java's `exactFloatText`): seventeen significant digits ([`exact_text`]), SQLite's own cast
     /// writing fifteen.
     fn exact_float_text(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
@@ -2493,6 +2530,14 @@ impl AnsiSqlRenderer for Sqlite {
     }
 
     fn call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], t: &TypeFact, parent_prec: i32) -> Result<(), Refusal> {
+        // a Decimal's arithmetic refused (main's D2a): SQLite holds no exact decimal, so the sum, difference, product,
+        // quotient or remainder would be the double's, silently approximate
+        if DECIMAL_ARITHMETIC.contains(&f) && a.iter().any(holds_a_decimal) {
+            return Err(Refusal::capability(format!(
+                "a Decimal's arithmetic ({f}) reached SQLite, which holds no exact decimal (a decimal is a REAL \
+                 there): refused, never approximated"
+            )));
+        }
         if REPEATING.contains(&f) && a.iter().any(bindable) {
             let p = self.over(a, |refs| {
                 pc(move |w| {

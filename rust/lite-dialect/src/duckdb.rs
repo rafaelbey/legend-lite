@@ -286,14 +286,17 @@ impl DuckDb {
         Ok(())
     }
 
-    /// The `ACOS` and `ASIN` arms: NaN outside the domain, as the engine's H2.
+    /// The `ACOS` and `ASIN` arms: NaN outside the domain, as the engine's H2; NULL stays NULL (main's: `WHEN (x) IS
+    /// NOT NULL THEN NaN`).
     fn domain_guarded(&self, w: &mut SqlWriter, f: &str, a: &[SqlExpr]) -> Result<(), Refusal> {
         w.append("(CASE WHEN (")
             .expr(self, arg(a, 0)?, 0)?
             .append(") BETWEEN -1 AND 1 THEN ")
             .append(f)
             .append("(");
-        w.expr(self, arg(a, 0)?, 0)?.append(") ELSE 'NaN'::DOUBLE END)");
+        w.expr(self, arg(a, 0)?, 0)?.append(") WHEN (");
+        w.expr(self, arg(a, 0)?, 0)?
+            .append(") IS NOT NULL THEN 'NaN'::DOUBLE END)");
         Ok(())
     }
 
@@ -368,7 +371,79 @@ impl DuckDb {
     }
 }
 
+/// Java's `holdsASubquery`: whether what DuckDB WRITES of a lambda's body holds a sub-query -- of the "same values"
+/// instruction its two list values alone (`same_lists`), the two sides' rows that ride with it never written here.
+fn holds_a_subquery(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::ScalarSubquery { .. }
+        | SqlExpr::Exists { .. }
+        | SqlExpr::InSubquery { .. }
+        | SqlExpr::Quantified { .. } => true,
+        SqlExpr::Call {
+            r#fn: SqlFn::SameInOrder | SqlFn::SameInAnyOrder,
+            args,
+            ..
+        } if args.len() == 4 => args[..2].iter().any(holds_a_subquery),
+        other => crate::typing::children(other).iter().any(|k| holds_a_subquery(k)),
+    }
+}
+
+/// Java's `decimalProductWidened` (main's D1, 2026-11-17, FloatAndDecimalTest): a product of two Decimals whose digits
+/// together pass 18 -- which DuckDB keeps a DECIMAL(18) when both operands fit 18 digits, raising "Overflow in
+/// multiplication of DECIMAL(18)" for a value Pure computes exactly -- with a DECIMAL(38) one before them,
+/// `CAST(1 AS DECIMAL(38,0)) * x * y`; any other product as written (none).
+fn decimal_product_widened(a: &[SqlExpr]) -> Option<Vec<SqlExpr>> {
+    let decimal_of = |e: &SqlExpr| match e.r#type() {
+        TypeFact::Typed {
+            r#type: SqlType::Decimal { precision, .. },
+            ..
+        } => Some(*precision),
+        _ => None,
+    };
+    if a.len() == 2
+        && let (Some(x), Some(y)) = (decimal_of(&a[0]), decimal_of(&a[1]))
+        && x + y > 18
+    {
+        let wide = crate::build::cast_reason(
+            crate::build::int_lit(1),
+            SqlType::Decimal {
+                precision: 38,
+                scale: 0,
+            },
+            lite_sql::Reason::Operator,
+        );
+        return Some(vec![wide, a[0].clone(), a[1].clone()]);
+    }
+    None
+}
+
 impl AnsiSqlRenderer for DuckDb {
+    /// A Float parsed from text (main's Phase 8): DuckDB's CAST accepts forms legend-pure raises on, so the text is held
+    /// to legend-pure's grammar as its compiled mode reads it, any other raising TEXT_NOT_FLOAT (after the navigation
+    /// and stored-variant reads, as Java's variantAwareCast orders them).
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let navigated = matches!(
+            value,
+            SqlExpr::Call {
+                r#fn: SqlFn::VariantGet,
+                ..
+            }
+        );
+        if navigated || stored_variant(value) {
+            return self.variant_aware_cast(w, value, target, false);
+        }
+        w.append("(CASE WHEN ")
+            .expr(self, value, 4)?
+            .append(" IS NULL THEN NULL WHEN regexp_full_match(")
+            .expr(self, value, 0)?
+            .append(", '\\s*[+-]?(NaN|Infinity|(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?[fF]?)\\s*')")
+            .append(" THEN CAST(regexp_replace(")
+            .expr(self, value, 0)?
+            .append(", '[fF]\\s*$', '') AS DOUBLE) ELSE ");
+        let raise = ansi::raise_call(lite_sql::RaiseKind::TextNotFloat, vec![value.clone()]);
+        w.expr(self, &raise, 0)?.append(" END)");
+        Ok(())
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed; its `nan` and `inf` by Pure's
     /// names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -617,19 +692,24 @@ impl AnsiSqlRenderer for DuckDb {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/DuckDb.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain => {
+                w.function(self, "acos", a)?;
+                Ok(())
+            }
+            F::AsinInDomain => {
+                w.function(self, "asin", a)?;
+                Ok(())
+            }
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            // two lists DuckDB compares itself, in any order each sorted
+            F::SameInOrder | F::SameInAnyOrder => ansi::same_lists(self, w, f, a, "list_sort"),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "ROUND", Some("DECIMAL")),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.function(self, "concat_ws", a)?;
@@ -684,8 +764,12 @@ impl AnsiSqlRenderer for DuckDb {
             | F::Greater
             | F::GreaterEqual
             | F::Plus
-            | F::Minus
-            | F::Times => ansi::infix(self, w, f, a, parent_prec),
+            | F::Minus => ansi::infix(self, w, f, a, parent_prec),
+            // a product of two Decimals whose digits together pass 18 widened to a DECIMAL(38) (main's D1)
+            F::Times => match decimal_product_widened(a) {
+                Some(wide) => ansi::infix(self, w, f, &wide, parent_prec),
+                None => ansi::infix(self, w, f, a, parent_prec),
+            },
             F::Not => ansi::not_prefix(self, w, a, parent_prec),
             F::Divide => ansi::divide_as_doubles(self, w, a),
             F::Mod => ansi::mod_floored(self, w, a),
@@ -694,7 +778,22 @@ impl AnsiSqlRenderer for DuckDb {
             F::IsNull => ansi::is_null_test(self, w, a),
             F::IsNotNull => ansi::is_not_null_test(self, w, a),
             F::In => ansi::in_list(self, w, a, parent_prec),
-            F::ParseInt => ansi::cast_as(self, w, arg(a, 0)?, "BIGINT"),
+            // 64-bit parse (PCT Long.MIN/MAX round-trips), legend-pure's grammar (main's Phase 8)
+            F::ParseInt => {
+                let x = arg(a, 0)?;
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    x,
+                    &|w| {
+                        w.append("regexp_full_match(")
+                            .expr(self, x, 0)?
+                            .append(", '[+-]?[0-9]+')");
+                        Ok(())
+                    },
+                    &|w| ansi::cast_as(self, w, x, "BIGINT"),
+                )
+            }
             F::Concat => ansi::concat_flat(self, w, a),
             F::ConcatJoin => self.plain(w, "concat", a),
             F::Pi => {
@@ -973,7 +1072,16 @@ impl AnsiSqlRenderer for DuckDb {
         Ok(())
     }
 
+    /// A sub-query inside a list's function is refused by name here (main's, the equality measure of 2026-11-27): DuckDB
+    /// runs none there ("subqueries in lambda expressions are not supported").
     fn lambda(&self, w: &mut SqlWriter, l: &Lambda) -> Result<(), Refusal> {
+        if holds_a_subquery(&l.body) {
+            return Err(Refusal::capability(
+                "a value that needs a statement of its own (a comparison of two tables or of two maps, a read of \
+                 another query) stands inside a list's function, where DuckDB runs no sub-query: write it outside the \
+                 function",
+            ));
+        }
         let params = ansi::lambda_params(l);
         w.append(&params).append(" -> ").expr(self, &l.body, 0)?;
         Ok(())

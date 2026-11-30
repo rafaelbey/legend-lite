@@ -1127,6 +1127,29 @@ fn spell(src: &SqlSource, table: Option<&str>, into: &mut Vec<Projection>) -> Re
 // ==================================================================
 
 impl AnsiSqlRenderer for BigQuery {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar, lite's TEXT_NOT_FLOAT by name, never the cast's own error.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = self.string_lit(ansi::FLOAT_GRAMMAR)?;
+        let trailing = self.string_lit("[fF][[:space:]]*$")?;
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.append("REGEXP_CONTAINS(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", {grammar})"));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(TRIM(REGEXP_REPLACE(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", {trailing}, '')) AS FLOAT64)"));
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `FORMAT`'s six decimals, trimmed; its `nan` and `inf` by Pure's
     /// names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
