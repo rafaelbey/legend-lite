@@ -1885,6 +1885,10 @@ fn within_group_shaped(r: &Reducer) -> bool {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for H2 {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// H2's non-keywords (Java's `H2.SESSION_SETUP`, main's J22).
     fn session_setup(&self) -> Vec<String> {
         session_setup()

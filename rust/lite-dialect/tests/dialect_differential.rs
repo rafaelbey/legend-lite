@@ -15,7 +15,9 @@
 //! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text; one is no
 //! dialect's but every dialect's (the provider asks DuckDb's), `sharedRelationsInPlace`, its input a MIR query and its
 //! answer the query with each shared relation written in place, as compact MirJson (main's `SharedRelationsInPlace`,
-//! which `BodyDriver.planValue` asks through the seam).
+//! which `BodyDriver.planValue` asks through the seam); one more, `passed` (main's `AnsiSqlRenderer.passed`, which the
+//! cast-and-case census reads through `PassedTrees`): its input a MIR query and its answer the query after the
+//! dialect's render passes, as compact MirJson.
 //!
 //! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
 //! `LITE_DIALECT_FLOORS`) of its statements are identical. Each prints the counts by op and by MIR kind, the first
@@ -694,6 +696,12 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
         // main's SharedRelationsInPlace.all() (4c3a2cfbe, merged 2026-11-23), every dialect's: the query it rewrites,
         // as MirJson writes it
         "sharedRelationsInPlace" => (text(in_place(read_query(mir)?)), None),
+        // main's AnsiSqlRenderer.passed (PassedTrees, the cast-and-case census's reader; the seam's `passed`, stage B):
+        // the query after the dialect's render passes, as MirJson writes it
+        "passed" => {
+            let q = read_query(mir)?;
+            (text(d.passed(q.clone()).map(|p| to_compact(&write_query(&p)))), Some(q))
+        }
         other => panic!("unknown op {other}"),
     })
 }
@@ -1473,7 +1481,8 @@ fn input_key_of(op: &str) -> &'static str {
         | "query.renderStatement"
         | "engine.renderAsAliased"
         | "engine.selectList"
-        | "sharedRelationsInPlace" => "query",
+        | "sharedRelationsInPlace"
+        | "passed" => "query",
         "ddl.render" => "ddl",
         "dml.render" | "dml.renderStatement" => "dml",
         "deliver" => "payload",
@@ -1515,6 +1524,9 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
         )),
         "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
         "sharedRelationsInPlace" => in_place(read_query(obj()).unwrap()).map(Direct::Json),
+        "passed" => d
+            .passed(read_query(obj()).unwrap())
+            .map(|p| Direct::Json(to_compact(&write_query(&p)))),
         "csvLoad" => d.csv_load(&read_dml(obj()).unwrap()).map(|l| {
             let texts = |v: &[String]| Node::Arr(v.iter().cloned().map(Node::Str).collect());
             let mut o = Obj::new();

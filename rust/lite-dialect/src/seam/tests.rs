@@ -53,6 +53,10 @@ fn facts_are_duckdbs() {
 struct Plain;
 
 impl SqlDialect for Plain {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        Ok(query)
+    }
+
     fn dialect_name(&self) -> &'static str {
         "Plain"
     }
@@ -165,6 +169,20 @@ fn the_interfaces_defaults_answer_as_javas() {
         "a project's own database on Plain is not built: only DuckDB makes one so far \
          (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5)"
     );
+}
+
+#[test]
+fn a_dialects_passed_tree_crosses_the_seam_as_mirjson() {
+    // main's AnsiSqlRenderer.passed (PassedTrees, the cast-and-case census's reader): the tree after the render passes,
+    // as MirJson writes it (an absent HAVING, QUALIFY and OFFSET unwritten, main's) -- a raw source no pass changes
+    // comes back as it went
+    assert_eq!(
+        ok("passed", &wrap("query", RAW_SELECT)),
+        r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"rawSql","sql":"select 3 as V","alias":"_p","outputs":[],"writtenFor":"DuckDB"},"where":null,"groupBy":[],"orderBy":[],"limit":0,"outputs":[]}"#
+    );
+    // a refusal of the passes is the seam's
+    let r = refused("passed", r#"{"query":{"_type":"nope"}}"#);
+    assert_eq!(r.kind(), "ILLEGAL_ARGUMENT", "{r}");
 }
 
 #[test]

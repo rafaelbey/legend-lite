@@ -3459,6 +3459,10 @@ fn arg_query(branches: &[SqlQuery]) -> Result<&SqlQuery, Refusal> {
 }
 
 impl SqlDialect for EngineStyle {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// H2's (Java's `H2.SESSION_SETUP`, main's J22): a plan this text is written into runs on the same H2.
     fn session_setup(&self) -> Vec<String> {
         crate::h2::session_setup()

@@ -2218,6 +2218,10 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for ClickHouse {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): its driver writes it
     /// into the statement's text, bounded by the connection's `max_query_size`.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {

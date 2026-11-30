@@ -284,6 +284,11 @@ pub trait SqlDialect {
     fn render_inline(&self, query: SqlQuery) -> Result<String, Refusal>;
     /// Java's `renderStatement(SqlQuery)`.
     fn render_statement(&self, query: SqlQuery) -> Result<RenderedStatement, Refusal>;
+
+    /// Java's `AnsiSqlRenderer.passed` (the cast-and-case census's reader, main's E-4 of 2026-11-12, `PassedTrees`):
+    /// `query` after this dialect's render passes, before its result's labels and its text -- the tree its render
+    /// writes.
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal>;
     /// Java's `render(SqlDdl)`.
     fn render_ddl(&self, ddl: &SqlDdl) -> Result<String, Refusal>;
     /// Java's `render(SqlDml)`.

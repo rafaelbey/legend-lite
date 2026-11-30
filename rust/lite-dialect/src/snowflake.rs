@@ -2144,6 +2144,10 @@ fn is_number(driver_type_name: Option<&str>) -> bool {
 }
 
 impl crate::dialect::SqlDialect for Snowflake {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// S20's DOUBLE literal waits on this lane's measurement (an F-row of the edge program, 2026-11-17): the DECIMAL of
     /// its digits (`main`'s Java, merged 2026-11-30).
     fn float_literal_kind(&self) -> &'static str {

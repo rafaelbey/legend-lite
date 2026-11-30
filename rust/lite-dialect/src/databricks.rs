@@ -1474,6 +1474,10 @@ fn databricks_json_text(e: &SqlExpr) -> Option<&SqlExpr> {
 const DATABRICKS_MAX_PARAMETER_CHARS: i64 = 1_048_576;
 
 impl crate::dialect::SqlDialect for Databricks {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter while the statement's parameters fit its driver's limit together
     /// (`MAX_PARAMETER_CHARS`; a statement that binds a value only its run knows binds none); else the statement's own
     /// rows (main's JSON pass, 2026-11-11, and the B checkpoint's C3).

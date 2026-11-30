@@ -51,6 +51,12 @@ public interface RustDialects {
      *  where a WITH cannot sit (testplan's BodyDriver). */
     com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query);
 
+    /** {@code query} as {@code dialect} renders it after its passes, before its labels and its text (main's
+     *  {@code AnsiSqlRenderer.passed}, which the cast-and-case census reads through {@code PassedTrees}; stage B's
+     *  replay, 2026-11-30): the Rust library's dialect of the shim's name (its class's simple name), or the Rust
+     *  dialect itself. */
+    com.legend.sql.SqlQuery passed(SqlDialect dialect, com.legend.sql.SqlQuery query);
+
     /**
      * An engine-text dialect as the Rust library answers it (rust/lite-dialect/SEAM.md §3b): a {@link SqlDialect} and
      * the engine text's own entry points. Not {@link EngineTextDialect}, which the engine-text shims implement over

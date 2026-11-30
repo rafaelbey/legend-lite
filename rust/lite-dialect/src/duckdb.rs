@@ -1664,6 +1664,10 @@ impl DuckDb {
 }
 
 impl crate::dialect::SqlDialect for DuckDb {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
         Ok(payload.bound())

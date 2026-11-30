@@ -2358,6 +2358,10 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for MariaDb {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): bounded by the
     /// connection's `max_allowed_packet`. MySQL's the same.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {

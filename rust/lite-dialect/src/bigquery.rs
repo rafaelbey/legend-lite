@@ -2113,6 +2113,10 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for BigQuery {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload as one bound parameter, split by the database (main's ruling of 2026-11-11, round 2).
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
         Ok(payload.bound())
