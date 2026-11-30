@@ -78,6 +78,9 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/ResultWritersTest.java",
     "src/test/java/com/legend/compiler/spec/MultiplicityStrictnessTest.java",
     "src/test/java/com/legend/edge/EngineSpansTest.java",
+    # the context reader's quoteIdentifiers refusal (ruling 42, S1008) where legend-engine's plan text reads it, moved from
+    # compiler.spec.ContextReadingRefusalsTest at the merge of main at 8d6bc27c5 (2026-11-30)
+    "src/test/java/com/legend/edge/ContextReadingAtTheEdgeTest.java",
     # legend-pure's text of a relation in Java, each rule at the pinned sources' examples (stage B's B2b S1, 2026-11-24)
     "src/test/java/com/legend/edge/PureRelationTextTest.java",
     # a program's final toString/toCSV of a relation lifted at the doors (stage B's B2b S2, 2026-11-24)

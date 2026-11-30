@@ -309,8 +309,18 @@ class EdgeOnlyMembersTest {
             // (ModelInput$Data#model, ModelInput$Text#code: gone 2026-11-18 with the type to the edge, J40.ModelInput)
             // (DateFmt#TIME_ONLY: gone 2026-11-25, a shrink -- its one reader, edge.RelationTextLowering, went with stage B's
             // B2b S5c, and the format with it)
-            Map.entry("com.legend.sql.SqlDdl$DropSchema#<init>(java.lang.String, boolean)",
-                    "2026-11-18: MIR DDL, lite's own vocabulary (the edge cannot add one: MIR is sealed)"),
+            // (SqlDdl$DropSchema#<init>(String, boolean): the product uses it again on the Rust port, its seam reading a
+            // host operation's statement back (RustDialectJson); out 2026-11-30 at the merge of main at 8d6bc27c5)
+            // the Rust port's members only the edge reads (pinned 2026-11-30, the merge of main at 8d6bc27c5, measured on
+            // the merged tree)
+            Map.entry("com.legend.compiler.spec.typed.ExecutionContext#quoteIdentifiersRead()",
+                    "2026-11-30: the context reader's read of a connection's quoteIdentifiers, refused by name where it does not fold (the owner's ruling 42, S1008); legend-engine's plan text, the edge's, its one reader"),
+            Map.entry("com.legend.sql.dialect.RustDialects#scanOrderFirings()",
+                    "2026-11-30: the Rust library's count of the engine scan order's pass (the port's seam since 2026-11-04), which the edge's StableScanOrder reads for the corpus runner"),
+            Map.entry("com.legend.protocol.ProtocolEmitter#emitElement(com.legend.protocol.Protocol$Element)",
+                    "2026-11-30: the protocol's writer of one element, lite's own vocabulary; its product caller was the Java parser, deleted on the Rust port (2026-11-06)"),
+            Map.entry("com.legend.sql.ExistsJoins#rewrite(com.legend.sql.SqlSelect, java.util.function.Supplier, java.util.function.BiFunction, java.util.function.Predicate)",
+                    "2026-11-30: the SQL tree's rewrite, whose product callers were the Java dialects' passes, the Rust library's on the port since 2026-11-04; the edge's reader until stage B's upstream style (ruling 48)"),
             Map.entry("com.legend.testdatagen.TestDataPlanner#seedFacts(com.legend.compiler.element.ModelContext, com.legend.testdatagen.TestDataPlanner$Seed)",
                     "2026-11-18: lite's test-data generator's own facts (its seed, its keys, its refusals), which the edge writes as upstream's JSON"),
             Map.entry("com.legend.testdatagen.TestDataPlanner$NoRowIdentifiers#database()",
@@ -383,8 +393,14 @@ class EdgeOnlyMembersTest {
                     "J21 (2026-11-18): one parser (G1), its legend-engine level reached by the edge alone (ArchitectureTest.legendEnginesGrammarIsTheEdgesAlone); the user's \"parse legend-pure and legend-engine projects as-is\""),
             Map.entry("com.legend.door.Parse#engineRecords(java.lang.String)",
                     "J21 (2026-11-18): one parser (G1), its legend-engine level reached by the edge alone (ArchitectureTest.legendEnginesGrammarIsTheEdgesAlone); the user's \"parse legend-pure and legend-engine projects as-is\""),
-            Map.entry("com.legend.parser.PmcdParser#parseDocument(java.lang.String, boolean)",
-                    "J21 (2026-11-18): one parser (G1), its legend-engine level reached by the edge alone (ArchitectureTest.legendEnginesGrammarIsTheEdgesAlone); the user's \"parse legend-pure and legend-engine projects as-is\""),
+            // (PmcdParser#parseDocument(String, boolean): the product uses it again on the Rust port, its one-argument
+            // door's; out 2026-11-30 at the merge of main at 8d6bc27c5)
+            // the Rust port's legend-engine-level entries the edge alone reaches (2026-11-30, the merge of main at
+            // 8d6bc27c5): the records door door.Parse.engineRecords calls, and the Rust library's lambda JSON
+            Map.entry("com.legend.parser.PmcdParser#parseModel(java.lang.String)",
+                    "J21 (2026-11-18; the Rust port, 2026-11-30): one parser (G1), its legend-engine level reached by the edge alone (door.Parse.engineRecords)"),
+            Map.entry("com.legend.parser.RustParsers#lambdaJson(java.lang.String, boolean)",
+                    "J21 (2026-11-18; the Rust port, 2026-11-30): the Rust library's answer of SpecParser.lambdaJson(String, boolean), legend-engine's level, the edge's alone"),
             Map.entry("com.legend.parser.SpecParser#lambdaJson(java.lang.String, boolean)",
                     "J21 (2026-11-18): one parser (G1), its legend-engine level reached by the edge alone (ArchitectureTest.legendEnginesGrammarIsTheEdgesAlone); the user's \"parse legend-pure and legend-engine projects as-is\""));
 

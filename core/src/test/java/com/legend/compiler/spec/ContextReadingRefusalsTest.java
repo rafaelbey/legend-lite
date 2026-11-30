@@ -129,25 +129,10 @@ class ContextReadingRefusalsTest {
                 + ":JsonModelConnection(class=t::S, url=t::url()))))").startsWith("JsonModelConnection url is not statically readable"));
     }
 
-    @Test
-    @DisplayName("a computed quoteIdentifiers is refused where the plan text reads it, never assumed false")
-    void aComputedQuoteIdentifiersIsRefusedWhereItIsRead() {
-        com.legend.TypedQuery computed = com.legend.Compiler.query(CTX, "meta::pure::executionPlan::executionPlan(|t::P.all()->project([x|$x.name], ['n']), t::M, ^meta::core"
-                + "::runtime::Runtime(connectionStores=^meta::core::runtime::ConnectionStore(element=t::Db, connection="
-                + "^meta::external::store::relational::runtime::RelationalDatabaseConnection(type=meta::relational::run"
-                + "time::DatabaseType.H2, datasourceSpecification=^meta::pure::alloy::connections::alloy::specification"
-                + "::LocalH2DatasourceSpecification(), authenticationStrategy=^t::Auth(), quoteIdentifiers=today() > %2"
-                + "020-01-01))), [])->meta::pure::executionPlan::toString::planToString([])");
-        assertEquals("String[1]", computed.resultType().type().typeName() + computed.resultType().multiplicity().text());
-        assertTrue(assertThrows(NotImplementedException.class, () -> computed.executionPlan("t::R")).getMessage()
-                .startsWith("the connection's quoteIdentifiers is not statically readable"));
-        assertDoesNotThrow(() -> com.legend.Compiler.query(CTX, "meta::pure::executionPlan::executionPlan(|t::P.all()->project([x|$x.name], ['n']), t::M, ^meta::core"
-                + "::runtime::Runtime(connectionStores=^meta::core::runtime::ConnectionStore(element=t::Db, connection="
-                + "^meta::external::store::relational::runtime::RelationalDatabaseConnection(type=meta::relational::run"
-                + "time::DatabaseType.H2, datasourceSpecification=^meta::pure::alloy::connections::alloy::specification"
-                + "::LocalH2DatasourceSpecification(), authenticationStrategy=^t::Auth(), quoteIdentifiers=true))), [])"
-                + "->meta::pure::executionPlan::toString::planToString([])").executionPlan("t::R"));
-    }
+    // (aComputedQuoteIdentifiersIsRefusedWhereItIsRead moved 2026-11-30, at the merge of main at 8d6bc27c5, to the edge's
+    // tests, edge.ContextReadingAtTheEdgeTest: legend-engine's plan text, where the reader meets a connection's
+    // quoteIdentifiers, is the compatibility edge's -- main's product door refuses its facet (S309) and pure/v1's door
+    // refuses the plan-text functions -- so the owner's ruling 42's refusal (S1008) is reached through the edge's styles)
 
     @Test
     @DisplayName("a let re-bound to a value of its own name: the reader refuses by name where its chase overflowed")
