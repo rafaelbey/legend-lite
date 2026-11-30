@@ -224,11 +224,20 @@ fn literals_and_identifiers_answer_as_java() {
         "the date-time 2024-01-02T03:04:05.123456789 has 9 fraction digits; BigQuery keeps 6: refused, never cut \
          (S181)"
     );
-    assert_eq!(d.float_literal(1.5).unwrap(), "BIGNUMERIC '1.5'");
-    assert_eq!(d.float_literal(f64::NAN).unwrap(), "CAST('nan' AS FLOAT64)");
-    assert_eq!(d.float_literal(f64::INFINITY).unwrap(), "CAST('inf' AS FLOAT64)");
-    assert_eq!(d.float_literal(f64::NEG_INFINITY).unwrap(), "CAST('-inf' AS FLOAT64)");
-    assert_eq!(d.float_literal(1.0e20).unwrap(), "CAST('1.0E20' AS FLOAT64)");
+    // a Float literal of the DECIMAL kind (main's S20: BigQuery's floatLiteralKind) and one of the DOUBLE fact
+    assert_eq!(d.decimal_float_literal(1.5).unwrap(), "BIGNUMERIC '1.5'");
+    assert_eq!(d.decimal_float_literal(-0.0).unwrap(), "CAST('-0' AS FLOAT64)");
+    assert_eq!(d.decimal_float_literal(f64::NAN).unwrap(), "CAST('nan' AS FLOAT64)");
+    assert_eq!(
+        d.decimal_float_literal(f64::INFINITY).unwrap(),
+        "CAST('inf' AS FLOAT64)"
+    );
+    assert_eq!(
+        d.decimal_float_literal(f64::NEG_INFINITY).unwrap(),
+        "CAST('-inf' AS FLOAT64)"
+    );
+    assert_eq!(d.decimal_float_literal(1.0e20).unwrap(), "CAST('1.0E20' AS FLOAT64)");
+    assert_eq!(d.float_literal(1.5).unwrap(), "1.5E0");
     let big = format!("1{}", "0".repeat(39));
     let r = render_result(&build::decimal_lit(BigDecimal::parse(&big).unwrap())).unwrap_err();
     assert_eq!(

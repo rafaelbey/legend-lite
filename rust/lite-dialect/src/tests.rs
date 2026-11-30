@@ -332,7 +332,8 @@ fn a_big_decimal_is_written_plain() {
 #[test]
 fn a_float_literal_is_the_numeric_charters_plain_spelling() {
     assert_eq!(plain_float(1.0).unwrap(), "1.0");
-    assert_eq!(plain_float(-0.0).unwrap(), "0.0");
+    // a negative zero keeps its sign as a double literal (main's at 8d6bc27c5: BigDecimal has no -0)
+    assert_eq!(plain_float(-0.0).unwrap(), "-0.0E0");
     assert_eq!(plain_float(123.456).unwrap(), "123.456");
     assert_eq!(plain_float(1e-6).unwrap(), "0.0000010");
     assert_eq!(plain_float(1e7).unwrap(), "10000000.0");
@@ -344,6 +345,19 @@ fn a_float_literal_is_the_numeric_charters_plain_spelling() {
     assert_eq!(plain_float(9.007199254740992e15).unwrap(), "9.007199254740992E15");
     assert_eq!(plain_float(f64::INFINITY).unwrap(), "Infinity");
     assert_eq!(plain_float(f64::NAN).unwrap_err().class, Refusal::NUMBER_FORMAT);
+    assert_eq!(plain_float(f64::NAN).unwrap_err().message, "Infinite or NaN");
+}
+
+/// A Float literal of the DOUBLE fact is the double's shortest digits in exponent form (main's S20, Java's
+/// `floatLiteral` and `doubleLiteral`); not finite, the plain form.
+#[test]
+fn a_double_float_literal_is_the_doubles_exponent_form() {
+    assert_eq!(crate::ansi::float_literal(1.5).unwrap(), "1.5E0");
+    assert_eq!(crate::ansi::float_literal(-0.0).unwrap(), "-0.0E0");
+    assert_eq!(crate::ansi::float_literal(1e20).unwrap(), "1.0E20");
+    assert_eq!(crate::ansi::float_literal(10000.0).unwrap(), "10000.0E0");
+    assert_eq!(crate::ansi::float_literal(f64::INFINITY).unwrap(), "Infinity");
+    assert_eq!(crate::java::double_literal(2.5), "2.5E0");
 }
 
 #[test]

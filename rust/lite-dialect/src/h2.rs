@@ -676,6 +676,21 @@ impl AnsiSqlRenderer for H2 {
         &LEXICON
     }
 
+    /// A Float literal is the double (main's S20): H2 reads an exponent literal as a DECFLOAT and a plain one as a
+    /// NUMERIC, so the double's digits cast; a negative zero cast from its text.
+    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+        if v == 0.0 && v.is_sign_negative() {
+            return Ok("CAST('-0.0' AS DOUBLE PRECISION)".to_owned());
+        }
+        if v.is_finite() {
+            return Ok(format!(
+                "CAST({} AS DOUBLE PRECISION)",
+                lite_javacompat::double_to_string(v)
+            ));
+        }
+        ansi::float_literal(v)
+    }
+
     fn ansi_state(&self) -> &AnsiState {
         &self.ansi
     }
@@ -1512,6 +1527,15 @@ impl AnsiSqlRenderer for H2 {
         target: &SqlType,
         conform: bool,
     ) -> Result<(), Refusal> {
+        // a double's Float literal is H2's double already (float_literal: CAST(x AS DOUBLE PRECISION)): its cast to a
+        // double is the identity, never written again (main's S20 waste look)
+        if *target == SqlType::Scalar(Scalar::Double)
+            && let SqlExpr::FloatLit { value: f, .. } = value
+            && value.is_double_float_lit()
+            && f.value().is_finite()
+        {
+            return self.expr(w, value, 0);
+        }
         if *target == SqlType::Scalar(Scalar::Json) {
             return self.json_parse_cast(w, value);
         }

@@ -1288,7 +1288,25 @@ impl AnsiSqlRenderer for DuckDb {
             w.append(&t).append(")");
             return Ok(());
         }
+        // a Float literal cast to DOUBLE is the double itself, its exponent form, which DuckDB reads correctly rounded
+        // (its DECIMAL-to-DOUBLE cast is not: main's B3 step 1b)
+        if *target == SqlType::Scalar(Scalar::Double)
+            && let SqlExpr::FloatLit { value: f, .. } = value
+            && f.value().is_finite()
+        {
+            return self.float_literal_as_double(w, value);
+        }
         ansi::variant_aware_cast(self, w, value, target, conform)
+    }
+
+    /// A Float literal as DuckDB's double: the double itself, its exponent form (main's B3 step 1b).
+    fn float_literal_as_double(&self, w: &mut SqlWriter, f: &SqlExpr) -> Result<(), Refusal> {
+        if let SqlExpr::FloatLit { value, .. } = f {
+            w.append(&crate::java::double_literal(value.value()));
+            return Ok(());
+        }
+        w.append("CAST(").expr(self, f, 0)?.append(" AS DOUBLE)");
+        Ok(())
     }
 
     /// splitPart over the list encoding: `list_extract(list_filter(string_split(s, t), x -> x <> ''), p)`.

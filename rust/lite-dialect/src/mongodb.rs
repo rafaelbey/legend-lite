@@ -701,7 +701,7 @@ impl AnsiSqlRenderer for MongoDb {
             }
             SqlExpr::FloatLit { value, .. } => {
                 w.append("{\"$numberDouble\": \"");
-                let text = self.float_literal(value.value())?;
+                let text = crate::java::plain_float(value.value())?;
                 w.append(&text).append("\"}");
             }
             SqlExpr::DecimalLit { value, .. } => {

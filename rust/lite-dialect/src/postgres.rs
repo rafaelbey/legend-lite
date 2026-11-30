@@ -2295,6 +2295,18 @@ fn jaro_winkler<'a>(d: &'a Postgres, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Postgres {
+    /// A Float literal: the double's digits cast (`::float8`: an exponent literal is a NUMERIC here, main's S20); a
+    /// negative zero cast from its text.
+    fn float_literal(&self, v: f64) -> Result<String, Refusal> {
+        if v == 0.0 && v.is_sign_negative() {
+            return Ok("CAST('-0' AS DOUBLE PRECISION)".to_owned());
+        }
+        if v.is_finite() {
+            return Ok(format!("{}::float8", lite_javacompat::double_to_string(v)));
+        }
+        ansi::float_literal(v)
+    }
+
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element a `JSONB`, a
     /// frame's record its place as the ordinality from 0; an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {

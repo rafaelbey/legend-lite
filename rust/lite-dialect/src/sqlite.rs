@@ -2420,7 +2420,14 @@ impl AnsiSqlRenderer for Sqlite {
             };
             return self.as_text(v)(w);
         }
-        self.cast_to(self.ex(value, 0), type_of(value), target)(w)
+        // a whole number already (a rounding to no places, a floor, a ceiling): cast as it is, never rounded again
+        // (main's S20 waste look)
+        let whole = crate::ansi::already_whole(value)
+            && matches!(
+                target,
+                SqlType::Scalar(Scalar::Integer | Scalar::Bigint | Scalar::Hugeint)
+            );
+        self.cast_to(self.ex(value, 0), if whole { None } else { type_of(value) }, target)(w)
     }
 
     fn call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], t: &TypeFact, parent_prec: i32) -> Result<(), Refusal> {

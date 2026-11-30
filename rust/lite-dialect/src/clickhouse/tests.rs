@@ -256,13 +256,22 @@ fn literals_answer_as_java() {
         "{r}"
     );
     // a Float literal an exact Decimal of its digits; NaN and the infinities Float64; an extreme one its text
-    assert_eq!(d.float_literal(1.5).unwrap(), "CAST('1.5' AS Decimal(2, 1))");
-    assert_eq!(d.float_literal(0.001).unwrap(), "CAST('0.001' AS Decimal(4, 3))");
-    assert_eq!(d.float_literal(1.0e7).unwrap(), "CAST('10000000.0' AS Decimal(9, 1))");
-    assert_eq!(d.float_literal(f64::NAN).unwrap(), "nan");
-    assert_eq!(d.float_literal(f64::INFINITY).unwrap(), "inf");
-    assert_eq!(d.float_literal(f64::NEG_INFINITY).unwrap(), "-inf");
-    assert_eq!(d.float_literal(1.0e20).unwrap(), "toFloat64('1.0E20')");
+    // (main's S20: ClickHouse's floatLiteralKind is DECIMAL; an extreme one is the number in exponent form, a negative
+    // zero cast from its text)
+    assert_eq!(d.decimal_float_literal(1.5).unwrap(), "CAST('1.5' AS Decimal(2, 1))");
+    assert_eq!(
+        d.decimal_float_literal(0.001).unwrap(),
+        "CAST('0.001' AS Decimal(4, 3))"
+    );
+    assert_eq!(
+        d.decimal_float_literal(1.0e7).unwrap(),
+        "CAST('10000000.0' AS Decimal(9, 1))"
+    );
+    assert_eq!(d.decimal_float_literal(f64::NAN).unwrap(), "nan");
+    assert_eq!(d.decimal_float_literal(f64::INFINITY).unwrap(), "inf");
+    assert_eq!(d.decimal_float_literal(f64::NEG_INFINITY).unwrap(), "-inf");
+    assert_eq!(d.decimal_float_literal(1.0e20).unwrap(), "toFloat64(1.0e20)");
+    assert_eq!(d.decimal_float_literal(-0.0).unwrap(), "toFloat64('-0.0')");
     assert_eq!(render(&float_lit(-2.5)), "CAST('-2.5' AS Decimal(2, 1))");
     // a DECIMAL literal past 76 digits is refused; a HUGEINT-typed one is an Int128
     let big = format!("1.{}", "0".repeat(76));
