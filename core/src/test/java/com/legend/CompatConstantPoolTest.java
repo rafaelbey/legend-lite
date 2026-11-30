@@ -76,11 +76,8 @@ class CompatConstantPoolTest {
             Map.entry("com.legend.lowering.InstanceEquality | TDSNull", BORROWED_TDS_NULL_FQN),
             Map.entry("com.legend.lowering.Lowerer | TDSNull", BORROWED_TDS_NULL_FQN),
             Map.entry("com.legend.testplan.JudgePlans | TDSNull", BORROWED_TDS_NULL_FQN),
-            // H2's session statement folded with its own list: "SET NON_KEYWORDS " + NON_KEYWORDS, one constant no
-            // single literal holds -- the spelling the register's RULED row counts (S5, 2026-11-16: the user's ruling
-            // on H2's lexicon, its session half)
-            Map.entry("com.legend.sql.dialect.H2 | SET NON_KEYWORDS", "folded in its own file with H2.NON_KEYWORDS;"
-                    + " RULED (S5, 2026-11-16), the register's H2.java row"),
+            // (com.legend.sql.dialect.H2 | SET NON_KEYWORDS: GONE 2026-11-30, the Rust port's merge of main at 8d6bc27c5 --
+            // the port's H2.java is a shim over rust/lite-dialect, which holds the session statement; a dated shrink)
             // the one catalog's sentences written across two lines in their own file (a long sentence's literal pieces
             // folded by javac into the one constant the pool holds): the register's RULED rows of the file (stage B's
             // BE, the user's ruling of 2026-11-21)

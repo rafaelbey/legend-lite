@@ -53,7 +53,12 @@ class TerminalRowsFrozenTest {
             Map.entry("error/AssertKind.java | Should not be identical to | 1 | RULED", ASSERT_CATALOG),
             Map.entry("error/AssertKind.java | does not contain | 1 | RULED", ASSERT_CATALOG),
             Map.entry("error/AssertKind.java | should not equal | 2 | RULED", ASSERT_CATALOG),
-            Map.entry("error/CompileKind.java | Can't find | 6 | RULED", ONE_CATALOG),
+            // (6 -> 15, 2026-11-30: the port's engine-worded refusals are catalog kinds, the coordinator's condition 3
+            // under the owner's ruling 48; CompatSpellingGuardTest's row)
+            Map.entry("error/CompileKind.java | Can't find | 15 | RULED", ONE_CATALOG
+                    + "; the port's own kinds, the coordinator's condition 3 under ruling 48, 2026-11-30"),
+            Map.entry("error/CompileKind.java | does not contain | 1 | RULED", ONE_CATALOG
+                    + "; the port's kind JOIN_MISSES_SOURCE_TABLE, the coordinator's condition 3 under ruling 48, 2026-11-30"),
             Map.entry("error/CompileKind.java | Default values are supported only | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated class mappings | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated element | 1 | RULED", ONE_CATALOG),
@@ -95,9 +100,8 @@ class TerminalRowsFrozenTest {
             Map.entry("lowering/LiteralSpelling.java | +0000 | 1 | STAYS", "C5 step C 2026-11-17 (input read)"),
             Map.entry("lowering/Scalars.java | +0000 | 1 | STAYS", "D1.2 2026-11-15 (input read)"),
             Map.entry("protocol/ts/TsShow.java | +0000 | 1 | STAYS", "main 3a217086a (#81) 2026-11-14 (input read)"),
-            // the user's ruling on H2's keywords and its session half
-            Map.entry("sql/dialect/H2.java | ENGINE_LEXICON | 3 | RULED", "the user's ruling (H2's lexicon), listed 2026-11-16"),
-            Map.entry("sql/dialect/H2.java | SET NON_KEYWORDS | 1 | RULED", "S5 2026-11-16 (the same ruling's session half)"),
+            // (the user's ruling on H2's keywords and its session half: sql/dialect/H2.java's ENGINE_LEXICON and SET
+            // NON_KEYWORDS rows, GONE from the register 2026-11-30 -- the port's H2.java is a shim over rust/lite-dialect)
             // TDSNull as INPUT and LANGUAGE: the #TDS cell token, Pure's class, the sentinel ^TDSNull() lowers to
             Map.entry("compiler/element/type/PlatformTypes.java | TDSNull | 1 | STAYS", "C5 step C, C-2 2026-11-17 (language)"),
             Map.entry("compiler/spec/TdsChecker.java | TDSNull | 1 | STAYS", "C5 step C, C-2 2026-11-17 (language)"),
