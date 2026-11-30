@@ -52,6 +52,7 @@ pub mod dialect;
 pub mod duckdb;
 pub mod duckdb_spellings;
 pub mod engine_style;
+pub mod exists_joins;
 pub mod explosion_markers;
 pub mod float_text;
 pub mod h2;

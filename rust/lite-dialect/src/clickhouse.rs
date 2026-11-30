@@ -117,6 +117,44 @@ impl ClickHouse {
     }
 }
 
+/// Java's `UncorrelatableExistsAsJoins` (main's edge audit J19, `d249130094`, register S367, merged 2026-11-30): a
+/// correlated EXISTS ClickHouse would answer wrong (its filter reads the outer row other than as a comparison's operand,
+/// `correlated_right`) written as a join to the distinct keys (`exists_joins::rewrite`), before every other pass; every
+/// other EXISTS kept.
+#[derive(Debug, Default)]
+pub struct UncorrelatableExistsAsJoins {
+    keys: usize,
+}
+
+impl SqlRewriter for UncorrelatableExistsAsJoins {
+    fn name(&self) -> &'static str {
+        "ClickHouse.UncorrelatableExistsAsJoins"
+    }
+
+    fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
+        let keys = &mut self.keys;
+        let mut alias = || {
+            *keys += 1;
+            format!("__ej{keys}")
+        };
+        let which = |ex: &SqlExpr| -> Result<bool, Refusal> {
+            let SqlExpr::Exists { subquery, .. } = ex else {
+                return Ok(false);
+            };
+            let SqlQuery::Select(q) = subquery.as_ref() else {
+                return Ok(false);
+            };
+            Ok(correlated(q)? && !correlated_right(q)?)
+        };
+        Ok(
+            match crate::exists_joins::rewrite(&s, &mut alias, crate::exists_joins::encounter_order, &which)? {
+                Some(rewritten) => Rw::New(build::query(rewritten)),
+                None => Rw::Same(build::query(s)),
+            },
+        )
+    }
+}
+
 /// Java's `allOf`: the conjunction of `conditions`, true where there are none.
 fn all_of(conditions: &[SqlExpr]) -> SqlExpr {
     let Some((first, rest)) = conditions.split_first() else {
@@ -1031,6 +1069,9 @@ impl AnsiSqlRenderer for ClickHouse {
     /// their declared types.
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
         vec![
+            // a correlated EXISTS ClickHouse would answer wrong, a join to the distinct keys, before every other pass
+            // (main's J19, d249130094)
+            Box::new(UncorrelatableExistsAsJoins::default()),
             Box::new(carrier::CarrierStrategies::new(CAPS)),
             Box::new(shared_passes::PivotAsGroupBy),
             Box::new(passes_own::OuterJoinResidualsAsMatches::default()),
