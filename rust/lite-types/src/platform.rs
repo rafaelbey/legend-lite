@@ -3,9 +3,10 @@
 
 //! Java's `PlatformTypes`: the one home of the platform's distinguished names and the exact checks on them, never by
 //! a suffix (a user's `my::domain::List` is not the platform's `List`). Every constant is Java's, in Java's order,
-//! held to Java's value by the oracle; three are spelled by another layer in Java and here until that layer is
-//! ported: `TDS_NULL_CELL` (the SQL tree's, `lite_sql::TDS_NULL_CELL`), `TDS_ROW` (`builtin`'s
-//! `NativeFn.TDS_ROW_OWNER`) and `FEATURE` (`platform`'s `Feature.FQN`).
+//! held to Java's value by the oracle; two are spelled by another layer in Java and here until that layer is
+//! ported: `TDS_ROW` (`builtin`'s `NativeFn.TDS_ROW_OWNER`) and `FEATURE` (`platform`'s `Feature.FQN`). (A third,
+//! `TDS_NULL_CELL`, legend-pure's "TDSNull" sentinel, is gone with main's census C5, step C, replayed at the merge of
+//! main at 8d6bc27c5, stage B, 2026-11-30, with the eight constants main's J40 moved to the edge or deleted.)
 //!
 //! [`erase_tds_row`] (`eraseTdsRow`) reads `builtin`'s `NativeFn.RowGetter` (2026-11-15, the element slice, step 3:
 //! the crate reaches lite-builtin now). Not ported with them, for the slice that first calls them
@@ -13,8 +14,9 @@
 
 use lite_base::Alloc;
 
+use crate::multiplicity::Multiplicity;
 use crate::primitive::Primitive;
-use crate::ty::{FunctionType, GenericType, RelationType, Type};
+use crate::ty::{ExprType, FunctionType, GenericType, RelationType, Type};
 
 macro_rules! constants {
     ($($name:ident = $value:expr;)*) => {
@@ -28,8 +30,8 @@ macro_rules! constants {
 constants! {
     ROWS_MARKER = "rows";
     CLASS_METACLASS = "meta::pure::metamodel::type::Class";
-    TDS_NULL_CELL = lite_sql::TDS_NULL_CELL;
     TDS_NULL_FQN = "meta::pure::tds::TDSNull";
+    SQL_NULL_FQN = "meta::relational::metamodel::SQLNull";
     ANY = "meta::pure::metamodel::type::Any";
     NIL = "meta::pure::metamodel::type::Nil";
     ENUM = "meta::pure::metamodel::type::Enum";
@@ -76,10 +78,7 @@ constants! {
     DROP_AND_CREATE_TABLE_IN_DB = "meta::relational::functions::toDDL::dropAndCreateTableInDb";
     LOAD_CSV_TO_DB_TABLE = "meta::relational::metamodel::execute::loadCsvToDbTable";
     DROP_AND_CREATE_SCHEMA_IN_DB = "meta::relational::functions::toDDL::dropAndCreateSchemaInDb";
-    DROP_SCHEMA_STATEMENT = "meta::relational::functions::toDDL::dropSchemaStatement";
-    CREATE_SCHEMA_STATEMENT = "meta::relational::functions::toDDL::createSchemaStatement";
     CREATE_TABLE_STATEMENT = "meta::relational::functions::toDDL::createTableStatement";
-    DROP_TABLE_STATEMENT = "meta::relational::functions::toDDL::dropTableStatement";
     DATATYPE_BIGINT = "meta::relational::metamodel::datatype::BigInt";
     DATATYPE_SMALLINT = "meta::relational::metamodel::datatype::SmallInt";
     DATATYPE_TINYINT = "meta::relational::metamodel::datatype::TinyInt";
@@ -103,10 +102,6 @@ constants! {
     DATATYPE_NUMERIC = "meta::relational::metamodel::datatype::Numeric";
     STORE_SCHEMA_NAV = "meta::relational::metamodel::schema";
     STORE_TABLE_NAV = "meta::relational::metamodel::table";
-    TO_SQL_STRING = "meta::relational::functions::sqlstring::toSQLString";
-    TO_SQL_STRING_PRETTY = "meta::relational::functions::sqlstring::toSQLStringPretty";
-    TO_SQL = "meta::relational::functions::sqlstring::toSQL";
-    TO_NON_EXECUTABLE_SQL_STRING = "meta::relational::functions::sqlstring::toNonExecutableSQLString";
     SET_UP_DATA_SQLS_V2 = "meta::alloy::service::execution::setUpDataSQLsV2";
     SET_UP_DATA_SQLS = "meta::alloy::service::execution::setUpDataSQLs";
     EXECUTION_PLAN = "meta::pure::executionPlan::executionPlan";
@@ -184,6 +179,11 @@ constants! {
     FORMAT = "meta::pure::functions::string::format";
     PRINT = "meta::pure::functions::io::print";
     PRINTLN = "meta::pure::functions::io::println";
+    VARIANT_EQUALITY_REFUSED = concat!(
+        "an equality between two whole Variants is not computed:",
+        " legend-pure compares Variants by identity, which a database cannot compute (register S401); compare a",
+        " path (get), a typed value (to(@T)) or the JSON text (toString())"
+    );
     JSON_ELEMENT = "meta::json::JSONElement";
     JSON_OBJECT = "meta::json::JSONObject";
     JSON_ARRAY = "meta::json::JSONArray";
@@ -379,6 +379,30 @@ pub fn is_post_processor_config_property(name: &str) -> bool {
 /// The top type.
 pub fn is_any(t: Type<'_>) -> bool {
     t == Type::ClassType(ANY)
+}
+
+/// `isEnumClass(t)`: the class every enumeration extends (`Enum`).
+pub fn is_enum_class(t: Type<'_>) -> bool {
+    t == Type::ClassType(ENUM)
+}
+
+/// `isTdsNull(t)`: the TDSNull sentinel's class.
+pub fn is_tds_null(t: Type<'_>) -> bool {
+    t == Type::ClassType(TDS_NULL_FQN)
+}
+
+/// `isSqlNull(t)`: the relational SQL null's class, what a bare `TDSNull` reference types as (a presence test).
+pub fn is_sql_null(t: Type<'_>) -> bool {
+    t == Type::ClassType(SQL_NULL_FQN)
+}
+
+/// `isTdsCsvRead(property, source, read)`: whether a read of `property`, typed `read`, over a `source`-typed value is
+/// the TDS class's csv property (`csv : String[1]`), never a relation's column named csv, which the typer reads as the
+/// column's cells (`[*]`).
+pub fn is_tds_csv_read(property: &str, source: Type<'_>, read: ExprType<'_>) -> bool {
+    property == TDS_CSV_PROPERTY
+        && is_tds_shaped(source)
+        && matches!(read.multiplicity, Multiplicity::Bounded(b) if b.is_to_one())
 }
 
 /// Whether `g` is the metaclass `Class<...>`.

@@ -3,7 +3,8 @@
 
 //! legend-lite's type family, ported from core's `compiler_element_type` layer
 //! (core/src/main/java/com/legend/compiler/element/type/: `Type`, `PlatformTypes`, `Multiplicity`, `ExprType`;
-//! docs/rust-port/PHASE3.md, slice 1a, 2026-11-11).
+//! docs/rust-port/PHASE3.md, slice 1a, 2026-11-11; `EqualityFacts`, [`equality_facts`], main's, at the merge of main at
+//! 8d6bc27c5, stage B, 2026-11-30).
 //!
 //! [`Type<'a>`](Type) is one `Copy` family with a lifetime (PHASE3_SHIM_DESIGN.md §7.3 c, the owner's ruling 9): its
 //! records live in an arena -- the model's [`lite_base::ModelArena`] for a model's types, a query's
@@ -22,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 mod decimal;
+pub mod equality_facts;
 mod error;
 mod multiplicity;
 pub mod platform;
