@@ -1380,6 +1380,19 @@ impl AnsiSqlRenderer for DuckDb {
 
     /// A scalar cast of a variant access extracts text first (`->>`); a whole stored Variant casts as it is, but to
     /// text.
+    /// A Float literal cast to DOUBLE is written bare here (`float_literal_as_double`): a negative one starts with a
+    /// minus (Java's `writesLeadingMinus`, main's `90cc680618`).
+    fn writes_leading_minus(&self, x: &SqlExpr) -> bool {
+        if let SqlExpr::Cast { value, target, .. } = x
+            && *target == SqlType::Scalar(Scalar::Double)
+            && let SqlExpr::FloatLit { value: f, .. } = value.as_ref()
+            && f.value().is_finite()
+        {
+            return f.value().is_sign_negative();
+        }
+        ansi::writes_leading_minus(self, x)
+    }
+
     /// A literal only (main's register S399, merged 2026-11-30): a TIMESTAMP literal is microseconds; any other value
     /// DuckDB types as a date-time may be a `TIMESTAMP_NS` its type does not say, read by `judged_cast`.
     fn judges_as_held(&self, value: &SqlExpr, target: &SqlType, reason: lite_sql::Reason) -> bool {
@@ -1759,6 +1772,10 @@ impl DuckDb {
 }
 
 impl crate::dialect::SqlDialect for DuckDb {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
         Ok(payload.bound())

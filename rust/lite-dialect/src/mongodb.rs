@@ -1380,6 +1380,10 @@ impl AnsiSqlRenderer for MongoDb {
 // ==================================================================
 
 impl crate::dialect::SqlDialect for MongoDb {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The pipeline's own `$documents` stage, each element the document it spells (main's JSON pass, 2026-11-11):
     /// MongoDB holds no session collection.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {

@@ -65,14 +65,10 @@ fn queries_render_as_sqlite_writes_them() {
         ok(SQ, "query.renderInline", &wrap("query", OFFSET_SELECT)),
         r#""SELECT 1 AS b LIMIT -1 OFFSET 3""#
     );
-    // raw text written for the engine's H2 is refused: SQLite has no translation of it
-    let r = refused(SQ, "query.render", &wrap("query", RAW_SELECT));
+    // raw text written for the engine's H2 is run as written (main's 21102e98f5)
     assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached SQLite, which has no translation of it"
-        )
+        ok(SQ, "query.render", &wrap("query", RAW_SELECT)),
+        r#""SELECT *\nFROM (select 1) AS _p\nLIMIT 0""#
     );
 }
 
@@ -151,14 +147,13 @@ fn names_are_sqlites() {
             "the engine's H2 text reached SQLite, which has no translation of it"
         )
     );
-    let r = refused(
-        SQ,
-        "raw",
-        r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#,
-    );
+    // the engine's H2 text too, as written (main's 21102e98f5)
     assert_eq!(
-        r.message,
-        "the engine's H2 text reached SQLite, which has no translation of it"
+        name(
+            "raw",
+            r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
+        ),
+        r#""insert into T (A) values (1)""#
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"SQLite"}"#),

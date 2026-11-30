@@ -129,6 +129,13 @@ public final class RustDialectProvider implements RustDialects {
                 com.legend.executionplan.PlanJson.MAX_DEPTH)));
     }
 
+    /** The seam's {@code passed}: the dialect's tree after its render passes. */
+    @Override
+    public com.legend.sql.SqlQuery passed(SqlDialect dialect, com.legend.sql.SqlQuery query) {
+        return (dialect instanceof RustDialect r ? r : new RustDialect(dialect.getClass().getSimpleName()))
+                .passed(query);
+    }
+
     @Override
     public long scanOrderFirings() {
         String answer;

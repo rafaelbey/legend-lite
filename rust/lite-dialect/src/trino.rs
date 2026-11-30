@@ -1392,6 +1392,10 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Trino {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11): its driver writes it
     /// into the statement's text, bounded by the server's `query.max-length`, which the database enforces.
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {

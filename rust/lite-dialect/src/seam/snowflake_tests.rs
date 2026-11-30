@@ -117,10 +117,10 @@ fn names_are_snowflakes() {
         name("raw", r#"{"statement":"select 1","writtenFor":"Snowflake"}"#),
         r#""select 1""#
     );
-    let r = refused(SF, "raw", r#"{"statement":"select 1","writtenFor":"H2"}"#);
+    // the engine's H2 text too, as written (main's 21102e98f5)
     assert_eq!(
-        r.message,
-        "the engine's H2 text reached Snowflake, which has no translation of it"
+        name("raw", r#"{"statement":"select 1","writtenFor":"H2"}"#),
+        r#""select 1""#
     );
     assert_eq!(
         name(

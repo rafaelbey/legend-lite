@@ -171,6 +171,19 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         return string(call("query.renderInline", args("query", MirJson.query(query))));
     }
 
+    /** The seam's {@code passed} (main's {@code AnsiSqlRenderer.passed}): {@code query} after this dialect's render
+     *  passes, read back as the library writes it, nested as deep as a plan's MirJson is read. */
+    public SqlQuery passed(SqlQuery query) {
+        String answer;
+        try {
+            answer = Lite.shared().dialect(spec(), "passed", Json.toCompact(args("query", MirJson.query(query))));
+        } catch (LiteRefusal refusal) {
+            throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
+        }
+        return MirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
+                com.legend.executionplan.PlanJson.MAX_DEPTH)));
+    }
+
     @Override
     public RenderedStatement renderStatement(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");

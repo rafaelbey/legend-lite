@@ -91,6 +91,7 @@ pub const OPS: &[&str] = &[
     "tableName",
     "scanOrderFirings",
     "sharedRelationsInPlace",
+    "passed",
     "engine.renderAsAliased",
     "engine.selectList",
     "engine.collectionSplice",
@@ -216,6 +217,9 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         // every dialect's: each relation the query reads more than once written back where each read stands (Java's
         // `SharedRelationsInPlace.all().rewriteRoot(q)`, main's 4c3a2cfbe), which the database judge's side asks
         // (BodyDriver.planValue): the rewritten query's MirJson
+        // main's AnsiSqlRenderer.passed (PassedTrees, the cast-and-case census's reader): the dialect's tree after its
+        // render passes, as MirJson writes it
+        "passed" => write_query(&d.passed(query(a)?)?),
         "sharedRelationsInPlace" => {
             use crate::rewriter::SqlRewriter;
             write_query(&crate::shared_relations::SharedRelationsInPlace::all().rewrite_root(query(a)?)?)

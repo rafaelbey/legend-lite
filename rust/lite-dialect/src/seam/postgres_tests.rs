@@ -69,14 +69,14 @@ fn queries_render_as_postgres_writes_them() {
         "{declared}"
     );
     assert_eq!(declared.matches(r#""asText":{"fraction":6}"#).count(), 7);
-    // raw text written for the engine's H2 is translated, with Postgres's types and folded names
+    // raw text written for the engine's H2 is run as written (main's 21102e98f5)
     assert_eq!(
         ok(PG, "query.render", &wrap("query", RAW_SELECT)),
-        r#""SELECT *\nFROM (CREATE TABLE T (\"a\" SMALLINT)) AS \"_p\"\nLIMIT 0""#
+        r#""SELECT *\nFROM (CREATE TABLE T (A TINYINT)) AS \"_p\"\nLIMIT 0""#
     );
     assert_eq!(
         ok(PG, "query.renderInline", &wrap("query", RAW_SELECT)),
-        r#""SELECT * FROM (CREATE TABLE T (\"a\" SMALLINT)) AS \"_p\" LIMIT 0""#
+        r#""SELECT * FROM (CREATE TABLE T (A TINYINT)) AS \"_p\" LIMIT 0""#
     );
     let r = refused(PG, "query.render", &wrap("query", PARAM_SELECT));
     assert_eq!(r.class, Refusal::ILLEGAL_STATE);
@@ -143,12 +143,13 @@ fn names_are_postgres() {
         ),
         r#""CREATE TABLE T (\"x\" DOUBLE PRECISION, \"y\" DOUBLE PRECISION)""#
     );
+    // a raw statement as written, the engine's H2 text too (main's 21102e98f5)
     assert_eq!(
         name(
             "raw",
             r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
         ),
-        r#""insert into T (\"a\") values (1)""#
+        r#""insert into T (A) values (1)""#
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":null}"#),

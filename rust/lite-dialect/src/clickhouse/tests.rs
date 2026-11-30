@@ -482,3 +482,23 @@ fn a_from_less_subquery_has_no_alias_to_check_its_correlation() {
         )
     );
 }
+
+#[test]
+fn an_unused_slot_of_a_never_null_type_holds_its_default() {
+    // main's ClickHouseDialectTest.anUnusedSlotOfANeverNullTypeHoldsItsDefault (round 53, merged 2026-11-30)
+    let map = SqlType::Map {
+        key: Box::new(SqlType::Scalar(Scalar::Varchar)),
+        value: Box::new(SqlType::Scalar(Scalar::Bigint)),
+    };
+    let slot = |t: SqlType, reason| build::cast_reason(null_lit(), t, reason);
+    assert_eq!(
+        render(&slot(map.clone(), lite_sql::Reason::Slot)),
+        "defaultValueOfTypeName('Map(String, Nullable(Int64))')"
+    );
+    assert_eq!(
+        render(&slot(SqlType::Scalar(Scalar::Bigint), lite_sql::Reason::Slot)),
+        "CAST(NULL AS Nullable(Int64))"
+    );
+    // the product's own NULL of a Map is not a slot: it is not made a value
+    assert!(!render(&slot(map, lite_sql::Reason::Declared)).contains("defaultValueOfTypeName"));
+}

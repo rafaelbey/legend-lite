@@ -3459,6 +3459,10 @@ fn arg_query(branches: &[SqlQuery]) -> Result<&SqlQuery, Refusal> {
 }
 
 impl SqlDialect for EngineStyle {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// H2's (Java's `H2.SESSION_SETUP`, main's J22): a plan this text is written into runs on the same H2.
     fn session_setup(&self) -> Vec<String> {
         crate::h2::session_setup()
@@ -3485,7 +3489,7 @@ impl SqlDialect for EngineStyle {
 
     /// H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23: `H2.DATABASE_SETTINGS`).
     fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
-        Some(crate::h2::database_settings())
+        Some(crate::h2::database_settings(crate::h2::ENGINE_SETTINGS))
     }
 
     fn dialect_name(&self) -> &'static str {

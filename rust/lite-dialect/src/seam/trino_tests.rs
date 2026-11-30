@@ -61,14 +61,10 @@ fn queries_render_as_trino_writes_them() {
         ok(TR, "query.renderStatement", &wrap("query", OFFSET_SELECT)),
         r#"{"sql":"SELECT BIGINT '1' AS \"b\"\nOFFSET 3\nLIMIT 5","binds":[],"regions":[],"sites":[]}"#
     );
-    // raw text written for the engine's H2 is refused: Trino has no translation of it
-    let r = refused(TR, "query.render", &wrap("query", RAW_SELECT));
+    // raw text written for the engine's H2 is run as written (main's 21102e98f5)
     assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached Trino, which has no translation of it"
-        )
+        ok(TR, "query.render", &wrap("query", RAW_SELECT)),
+        r#""SELECT *\nFROM (select 1) AS \"_p\"\nLIMIT 0""#
     );
 }
 
@@ -136,14 +132,13 @@ fn names_are_trinos() {
             "the engine's H2 text reached Trino, which has no translation of it"
         )
     );
-    let r = refused(
-        TR,
-        "raw",
-        r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#,
-    );
+    // the engine's H2 text too, as written (main's 21102e98f5)
     assert_eq!(
-        r.message,
-        "the engine's H2 text reached Trino, which has no translation of it"
+        name(
+            "raw",
+            r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
+        ),
+        r#""insert into T (A) values (1)""#
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"Trino"}"#),

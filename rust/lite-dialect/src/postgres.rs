@@ -4084,6 +4084,10 @@ mod tests;
 // ==================================================================
 
 impl crate::dialect::SqlDialect for Postgres {
+    fn passed(&self, query: SqlQuery) -> Result<SqlQuery, Refusal> {
+        ansi::passed(self, query)
+    }
+
     /// The payload bound as one parameter, split by the database (main's JSON pass, 2026-11-11).
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<lite_sql::SqlSource, Refusal> {
         Ok(payload.bound())

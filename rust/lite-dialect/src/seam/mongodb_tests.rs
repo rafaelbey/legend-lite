@@ -147,10 +147,8 @@ fn names_are_json_strings() {
         r#""{\"find\": 1}""#
     );
     assert_eq!(ok("raw", r#"{"statement":"x","writtenFor":"MongoDb"}"#), r#""x""#);
-    assert_eq!(
-        refused("raw", r#"{"statement":"x","writtenFor":"H2"}"#).message,
-        r.message
-    );
+    // the engine's H2 text too, as written: the product runs a raw statement as written (main's 21102e98f5)
+    assert_eq!(ok("raw", r#"{"statement":"x","writtenFor":"H2"}"#), r#""x""#);
 }
 
 #[test]

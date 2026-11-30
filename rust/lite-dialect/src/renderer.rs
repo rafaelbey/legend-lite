@@ -419,6 +419,12 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::site(self, kind, operands)
     }
 
+    /// Java's `writesLeadingMinus`: whether `x`'s text starts with a minus (a predicate over the written text, which a
+    /// negation reads: `ansi::negation`).
+    fn writes_leading_minus(&self, x: &SqlExpr) -> bool {
+        ansi::writes_leading_minus(self, x)
+    }
+
     /// A raise written as a CASE's branch whose other branches are `slot` (Java's `raiseAs`): the raise itself here; a
     /// database whose raise has a type of its own (Postgres: text) types it as the slot, so the branches unify.
     fn raise_as(&self, w: &mut SqlWriter, raise: &SqlExpr, slot: &SqlType) -> Result<(), Refusal> {
