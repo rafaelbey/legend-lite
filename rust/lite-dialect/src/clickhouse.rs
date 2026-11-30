@@ -25,7 +25,7 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon, PlanParam};
 use crate::rewriter::{Rw, SqlRewriter};
-use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
+use crate::select_levels::{BareLabel, Queried, SelectLayers, SelectMerge};
 use crate::statement::RenderedStatement;
 use crate::typing::{source_alias, unscaled};
 use crate::writer::SqlWriter;
@@ -1041,7 +1041,7 @@ impl AnsiSqlRenderer for ClickHouse {
             Box::new(passes::SubstringClamp),
             Box::new(shared_passes::AggregatesDeliverDouble::new(&[AggFn::Avg])),
             // main's SelectMerge and SelectLayers (W9, 2026-11-06), a bare name labelled as written
-            Box::new(SelectMerge::new(BareLabel::AsWritten)),
+            Box::new(SelectMerge::new(BareLabel::AsWritten, Queried::InPlace)),
             Box::new(SelectLayers::new(BareLabel::AsWritten)),
             Box::new(passes::ConstantKeysAsExpressions::default()),
             Box::new(shared_passes::RootNumericTypes),

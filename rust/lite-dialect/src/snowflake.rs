@@ -1227,7 +1227,10 @@ impl AnsiSqlRenderer for Snowflake {
             Box::new(explosion_markers::SelectListUnnestAsLateral::default()),
             Box::new(explosion_markers::StarOverExplosionUnwrapped),
             // main's SelectMerge and SelectLayers (2026-11-06): every name quoted, labelled as written
-            Box::new(SelectMerge::new(BareLabel::AsWritten)),
+            Box::new(SelectMerge::new(
+                BareLabel::AsWritten,
+                crate::select_levels::Queried::InPlace,
+            )),
             Box::new(SelectLayers::new(BareLabel::AsWritten)),
             // a window of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (main's
             // LongRowsFramesAsRanges, c77bb9948)

@@ -22,7 +22,46 @@ use crate::pieces::{Ex, P, pc, text};
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
-use crate::select_levels::{BareLabel, SelectLayers, SelectMerge};
+use crate::select_levels::{BareLabel, Queried, SelectLayers, SelectMerge};
+
+/// The operations Postgres writes as a query of their own, their operands inside it (Java's `OPERANDS_IN_A_QUERY`,
+/// main's H11 record P1, `e201769df3`, merged 2026-11-30): a list operation over `unnest`, a map over `jsonb_each`, a
+/// regular expression's matches over `generate_series`, Levenshtein and Jaro-Winkler as walks, a format's arguments. A
+/// window's or an aggregate's value is never merged under one (`SelectMerge`).
+pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
+    "UNNEST",
+    "REGEXP_EXTRACT_ALL",
+    "MAP_FROM_LISTS",
+    "MAP_CONCAT",
+    "LEVENSHTEIN",
+    "JARO_WINKLER",
+    "LIST_DISTINCT",
+    "LIST_SUM",
+    "LIST_MIN",
+    "LIST_MAX",
+    "LIST_AVG",
+    "LIST_MEDIAN",
+    "LIST_MODE",
+    "LIST_SORT",
+    "LIST_SORT_DESC",
+    "RANGE_FN",
+    "LIST_BOOL_AND",
+    "LIST_BOOL_OR",
+    "ALL_DISTINCT",
+    "LIST_REVERSE",
+    "VARIANT_ELEMENTS",
+    // a lambda's operations, a map's and a format's, over unnest, jsonb_each and the format's arguments
+    "LIST_FILTER",
+    "LIST_TRANSFORM",
+    "LIST_EXISTS",
+    "LIST_FOR_ALL",
+    "LIST_REDUCE",
+    "MAP_FROM_ENTRIES",
+    "MAP_EXTRACT",
+    "MAP_KEYS",
+    "MAP_VALUES",
+    "FORMAT",
+];
 use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
 use crate::{build, carrier, raw_sql};
@@ -2396,7 +2435,7 @@ impl AnsiSqlRenderer for Postgres {
             Box::new(crate::shared_passes::QualifyToSubselect::by_outputs()),
             // a select over one subselect merged into it where the answer is kept, and a chain of windowed levels laid
             // out again (main's SelectMerge and SelectLayers): Postgres labels a bare name folded to lower case
-            Box::new(SelectMerge::new(BareLabel::Lower)),
+            Box::new(SelectMerge::new(BareLabel::Lower, Queried::By(OPERANDS_IN_A_QUERY))),
             Box::new(SelectLayers::new(BareLabel::Lower)),
             Box::new(crate::passes::ConstantKeysAsExpressions::default()),
             Box::new(crate::shared_passes::RootNumericTypes),

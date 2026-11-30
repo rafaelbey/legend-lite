@@ -262,11 +262,87 @@ impl SqlRewriter for ProjectionWrapsFold {
 #[derive(Debug)]
 pub struct SelectMerge {
     bare: BareLabel,
+    queried: Queried,
 }
 
 impl SelectMerge {
-    pub fn new(bare: BareLabel) -> SelectMerge {
-        SelectMerge { bare }
+    /// Java's `new SelectMerge(bareLabel, queried)` (main's `e201769df3`, merged 2026-11-30).
+    pub fn new(bare: BareLabel, queried: Queried) -> SelectMerge {
+        SelectMerge { bare, queried }
+    }
+}
+
+/// Whether the dialect writes an expression's operands inside a query of its own (Java's `SelectMerge.queried`, main's
+/// H11 record §8 P1, `e201769df3`, merged 2026-11-30): a value of the subselect's level (a window's, an aggregate's, an
+/// UNNEST's) read there would be computed over that query's rows, so it stays the subselect's column.
+#[derive(Debug, Clone, Copy)]
+pub enum Queried {
+    /// Java's `SelectMerge.IN_PLACE`: every operation's operands written in its own select (DuckDB, H2, ClickHouse,
+    /// Snowflake).
+    InPlace,
+    /// Java's `SelectMerge.queriedBy(fns)`: a call of one of `fns` (by `SqlFn`'s name), and every expression that is not
+    /// a leaf, a parenthesis or a CASE (SQLite, Postgres).
+    By(&'static [&'static str]),
+}
+
+impl Queried {
+    fn test(self, e: &SqlExpr) -> bool {
+        match self {
+            Queried::InPlace => false,
+            Queried::By(fns) => queried_by(fns, e),
+        }
+    }
+}
+
+/// Java's `queriedBy(fns)` rule, exhaustive over the MIR's expressions, so a new one is decided here.
+fn queried_by(fns: &[&str], e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Call { r#fn, .. } => fns.contains(&r#fn.as_str()),
+        SqlExpr::Column(_)
+        | SqlExpr::Star { .. }
+        | SqlExpr::StarExcept { .. }
+        | SqlExpr::StringLit { .. }
+        | SqlExpr::IntLit { .. }
+        | SqlExpr::FloatLit { .. }
+        | SqlExpr::DecimalLit { .. }
+        | SqlExpr::BoolLit { .. }
+        | SqlExpr::NullLit { .. }
+        | SqlExpr::DateLit { .. }
+        | SqlExpr::TimestampLit { .. }
+        | SqlExpr::TimeLit { .. }
+        | SqlExpr::FormatLit { .. }
+        | SqlExpr::DatePartLit { .. }
+        | SqlExpr::JsonKindLit { .. }
+        | SqlExpr::TypeNameLit { .. }
+        | SqlExpr::PlanParam { .. }
+        | SqlExpr::KeyCell { .. }
+        | SqlExpr::RowOrder { .. }
+        | SqlExpr::Group { .. }
+        | SqlExpr::Case { .. } => false,
+        SqlExpr::ArrayLit { .. }
+        | SqlExpr::OrderedListAgg { .. }
+        | SqlExpr::JsonArray { .. }
+        | SqlExpr::StructLit { .. }
+        | SqlExpr::StructGet { .. }
+        | SqlExpr::Exists { .. }
+        | SqlExpr::ScalarSubquery { .. }
+        | SqlExpr::CheckedOne { .. }
+        | SqlExpr::CheckedDefects { .. }
+        | SqlExpr::CheckedChildValue { .. }
+        | SqlExpr::InSubquery { .. }
+        | SqlExpr::Quantified { .. }
+        | SqlExpr::CompactList { .. }
+        | SqlExpr::RaiseText { .. }
+        | SqlExpr::WindowCall { .. }
+        | SqlExpr::Lambda(_)
+        | SqlExpr::Cast { .. }
+        | SqlExpr::FoldCall { .. }
+        | SqlExpr::JsonObject { .. }
+        | SqlExpr::JsonArrayAgg { .. }
+        | SqlExpr::ReduceCollection { .. }
+        | SqlExpr::Membership { .. }
+        | SqlExpr::StoredRead { .. }
+        | SqlExpr::Reducer(_) => true,
     }
 }
 
@@ -278,7 +354,7 @@ impl SqlRewriter for SelectMerge {
     fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
         let mut out = s;
         let mut changed = false;
-        while let Some(next) = merged(&out, self.bare)? {
+        while let Some(next) = merged(&out, self.bare, self.queried)? {
             out = next;
             changed = true;
         }
@@ -317,10 +393,12 @@ fn levelled(e: &SqlExpr) -> bool {
 /// The outer select's reads of the subselect `alias` (Java's `SelectMerge.Reads`): each column's count, the ones read
 /// as a projection of their own, whether it aggregates or has a window, and whether it reads in a way the pass does not
 /// follow.
-#[derive(Default)]
 struct Reads {
     alias: String,
+    queried_by: Queried,
     count: HashMap<String, usize>,
+    /// the subselect's columns read inside an expression the dialect writes as a query of its own
+    queried: HashSet<String>,
     bare: HashSet<String>,
     refused: bool,
     levelled: bool,
@@ -329,10 +407,17 @@ struct Reads {
 }
 
 impl Reads {
-    fn new(alias: &str) -> Reads {
+    fn new(alias: &str, queried_by: Queried) -> Reads {
         Reads {
             alias: alias.to_owned(),
-            ..Reads::default()
+            queried_by,
+            count: HashMap::new(),
+            queried: HashSet::new(),
+            bare: HashSet::new(),
+            refused: false,
+            levelled: false,
+            grouping: false,
+            windowed: HashSet::new(),
         }
     }
 
@@ -366,7 +451,7 @@ impl Reads {
     /// Whether `s` orders by a value of the subselect's level (an aggregate, a window).
     fn orders_by(&self, s: &SqlSelect, by_name: &HashMap<String, SqlExpr>) -> Result<bool, Refusal> {
         for k in &s.order_by {
-            let mut key_reads = Reads::new(&self.alias);
+            let mut key_reads = Reads::new(&self.alias, self.queried_by);
             key_reads.walk(&k.expr)?;
             for name in key_reads.count.keys() {
                 match by_name.get(name) {
@@ -383,13 +468,29 @@ impl Reads {
         self.levelled |= levelled(e);
         self.grouping |= grouping(e);
         self.in_windows(e)?;
+        self.in_queries(e)?;
         self.walk(e)
+    }
+
+    /// Each of the subselect's columns read inside an expression of `e` the dialect writes as a query of its own, into
+    /// `queried`: all of that expression's reads, its operands' and theirs (Java's `inQueries`).
+    fn in_queries(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
+        if self.queried_by.test(e) {
+            let mut inside = Reads::new(&self.alias, self.queried_by);
+            inside.walk(e)?;
+            self.queried.extend(inside.count.into_keys());
+            return Ok(());
+        }
+        for c in children(e) {
+            self.in_queries(&c)?;
+        }
+        Ok(())
     }
 
     /// Each of the subselect's columns a window in `e` reads, into `windowed`.
     fn in_windows(&mut self, e: &SqlExpr) -> Result<(), Refusal> {
         if let SqlExpr::WindowCall { .. } = e {
-            let mut inside = Reads::new(&self.alias);
+            let mut inside = Reads::new(&self.alias, self.queried_by);
             inside.walk(e)?;
             self.windowed.extend(inside.count.into_keys());
             return Ok(());
@@ -446,7 +547,7 @@ fn substitute(e: SqlExpr, alias: &str, by_name: &HashMap<String, SqlExpr>) -> Re
 }
 
 /// `s` merged with its one subselect, or none where the merge could change the answer (Java's `SelectMerge.merged`).
-fn merged(s: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> {
+fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<SqlSelect>, Refusal> {
     let SqlSource::Subselect { inner, alias, .. } = &s.from else {
         return Ok(None);
     };
@@ -482,10 +583,18 @@ fn merged(s: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> 
             })
             .collect::<Result<_, _>>()?
     };
-    let mut reads = Reads::new(alias);
+    let mut reads = Reads::new(alias, queried);
     reads.of(s, &outer)?;
     if reads.refused || !reads.count.keys().all(|k| by_name.contains_key(k)) {
         return Ok(None);
+    }
+    // a value of the subselect's level read where the dialect writes a query of its own would be computed there, over
+    // that query's rows (main's H11 P1): it stays the subselect's column
+    for n in &reads.queried {
+        let v = by_name.get(n).ok_or_else(|| Refusal::null_pointer(n.clone()))?;
+        if levelled(v) {
+            return Ok(None);
+        }
     }
     let filters = s.r#where.is_some() || !s.group_by.is_empty() || s.having.is_some() || s.qualify.is_some();
     // a subselect that groups (or qualifies, or unnests) is one level of its own; one with windows alone takes the

@@ -45,6 +45,7 @@ pub mod catalog;
 pub mod catalog_model;
 pub mod clickhouse;
 pub mod common_subexpressions;
+pub mod correlated_filters;
 pub mod databricks;
 pub mod decode_shapes;
 pub mod dialect;

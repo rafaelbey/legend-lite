@@ -536,9 +536,14 @@ impl H2 {
         Ok(())
     }
 
-    /// A list of the group's values: `JSON_ARRAYAGG(x[ ORDER BY keys] NULL ON NULL)`.
+    /// A list of the group's values: `JSON_ARRAYAGG(x[ ORDER BY keys] NULL ON NULL)`. H2 2.5.252 rewrites an ORDERED
+    /// `JSON_ARRAYAGG` nested in a derived table with its null clause before its `ORDER BY` and then refuses its own
+    /// text, so an ordered list of a value the typing proves never NULL is written with no null clause (main's item 3
+    /// S4, `ce1c25387d`, merged 2026-11-30); every other list keeps NULL ON NULL.
     fn list_of_values(&self, w: &mut SqlWriter, r: &Reducer) -> Result<(), Refusal> {
-        w.append("JSON_ARRAYAGG(").expr(self, arg(&r.args, 0)?, 0)?;
+        let value = arg(&r.args, 0)?;
+        let never_null = !r.order_by.is_empty() && matches!(value.r#type(), TypeFact::Typed { nullable: false, .. });
+        w.append("JSON_ARRAYAGG(").expr(self, value, 0)?;
         if !r.order_by.is_empty() {
             w.append(" ORDER BY ").join(&r.order_by, ", ", |w, k: &SortKey| {
                 w.expr(self, &k.expr, 0)?
@@ -551,7 +556,7 @@ impl H2 {
                 Ok(())
             })?;
         }
-        w.append(" NULL ON NULL)");
+        w.append(if never_null { ")" } else { " NULL ON NULL)" });
         Ok(())
     }
 
@@ -1597,6 +1602,14 @@ impl AnsiSqlRenderer for H2 {
         target: &SqlType,
         conform: bool,
     ) -> Result<(), Refusal> {
+        // the EMPTY list given its element type: H2 carries a list as JSON, which has no element type to cast to -- the
+        // list as it is written (main's step 6B, slice 6: CAST(JSON_ARRAY() AS BIGINT[]) was a syntax error)
+        if matches!(target, SqlType::Array { .. })
+            && let SqlExpr::ArrayLit { elements, .. } = value
+            && elements.is_empty()
+        {
+            return self.expr(w, value, 0);
+        }
         // a double's Float literal is H2's double already (float_literal: CAST(x AS DOUBLE PRECISION)): its cast to a
         // double is the identity, never written again (main's S20 waste look)
         if *target == SqlType::Scalar(Scalar::Double)

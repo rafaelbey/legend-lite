@@ -1508,6 +1508,72 @@ fn laterals_of(src: &SqlSource, into: &mut Markers) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// The operations SQLite writes as a query of their own, their operands inside it (Java's `OPERANDS_IN_A_QUERY`, main's
+/// H11 record P1, `e201769df3`, merged 2026-11-30): a list operation, a correlated subquery over `json_each`; a split, a
+/// regular expression, base64, Levenshtein and Jaro-Winkler, recursive walks; a digest, a map, a Float's or a decimal's
+/// text, a date's parse, each a subquery. A window's or an aggregate's value is never merged under one (`SelectMerge`).
+pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
+    "CONCAT",
+    "LENGTH",
+    "CONCAT_JOIN",
+    "LIST_CONCAT",
+    "LIST_POSITION",
+    "UNNEST",
+    "LIST_FLATTEN",
+    "REGEXP_EXTRACT",
+    "REGEXP_EXTRACT_ALL",
+    "REGEXP_REPLACE",
+    "REGEXP_FULL_MATCH",
+    "IS_NUMERIC",
+    "MAP_FROM_LISTS",
+    "MAP_EXTRACT",
+    "MAP_KEYS",
+    "MAP_VALUES",
+    "MAP_CONCAT",
+    "MATCHES",
+    "SPLIT",
+    "SPLIT_PART",
+    "PURE_SPLIT_PART",
+    "ENCODE_BASE64",
+    "LEVENSHTEIN",
+    "HASH",
+    "MD5",
+    "SHA1",
+    "SHA256",
+    "JARO_WINKLER",
+    "DECODE_BASE64",
+    "LIST_ZIP",
+    "LIST_DISTINCT",
+    "LIST_SUM",
+    "LIST_MIN",
+    "LIST_MAX",
+    "LIST_AVG",
+    "LIST_MEDIAN",
+    "LIST_MODE",
+    "LIST_SORT",
+    "LIST_SORT_DESC",
+    "LIST_TAIL",
+    "LIST_INIT",
+    "RANGE_FN",
+    "LIST_PRODUCT",
+    "LIST_SLICE",
+    "REPEAT_VALUE",
+    "LIST_BOOL_AND",
+    "LIST_BOOL_OR",
+    "ALL_DISTINCT",
+    "PARSE_DATE",
+    "LIST_REVERSE",
+    "DECIMAL_TO_TEXT",
+    "FLOAT_SHORTEST_TEXT",
+    // a lambda's operations and a map of entries, over json_each
+    "LIST_FILTER",
+    "LIST_TRANSFORM",
+    "LIST_EXISTS",
+    "LIST_FOR_ALL",
+    "LIST_REDUCE",
+    "MAP_FROM_ENTRIES",
+];
+
 /// A judged date-time text's second where SQLite's date functions read none -- a year outside 0000 to 9999, which they
 /// answer NULL -- its own day and time as written, to the second (Java's `WIDE_YEAR_SECOND`; `__it.t`: the text, its
 /// 'T' a space and its day's fields padded).
@@ -1844,7 +1910,10 @@ impl AnsiSqlRenderer for Sqlite {
             Box::new(crate::shared_passes::QualifyToSubselect::by_outputs()),
             // a select over one subselect merged into it, a chain of windowed levels laid out again (main's
             // SelectMerge and SelectLayers), a bare name labelled as written
-            Box::new(SelectMerge::new(BareLabel::AsWritten)),
+            Box::new(SelectMerge::new(
+                BareLabel::AsWritten,
+                crate::select_levels::Queried::By(OPERANDS_IN_A_QUERY),
+            )),
             Box::new(SelectLayers::new(BareLabel::AsWritten)),
             Box::new(crate::passes::ConstantKeysAsExpressions::default()),
             Box::new(crate::common_subexpressions::CommonSubexpressions::new()),
