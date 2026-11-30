@@ -889,6 +889,25 @@ pub fn compact_list<D: AnsiSqlRenderer>(
     d.expr(w, &filtered, parent_prec)
 }
 
+/// Java's `AnsiSqlRenderer.tagged`: a tagged value reached the renderer -- a refusal, never a defect: lite lowers no
+/// other consumer of a mixed selection, a gap no dialect spells (main's DialectCapability, which the planner, D and
+/// lite's API treat as unsupported). Its words name the candidates' count and the kinds of its tagged type's slots
+/// (`t.slots()`: the distinct (kind, slot) pairs, in order of first appearance).
+pub fn tagged_reached(candidates: usize, r#type: &lite_sql::TypeFact) -> Refusal {
+    let kinds: Vec<&str> = match r#type {
+        lite_sql::TypeFact::Typed {
+            r#type: SqlType::Tagged { slots },
+            ..
+        } => slots.iter().map(|s| s.kind.as_str()).collect(),
+        _ => Vec::new(),
+    };
+    Refusal::capability(format!(
+        "a tagged value reached the renderer: a mixed max, min, greatest, least or mode is returned, compared or \
+         printed, and any other consumer of it is not lowered ({candidates} candidates of kinds [{}])",
+        kinds.join(", ")
+    ))
+}
+
 /// An expression, written: a leaf spelled as text, a sub-expression written into the same writer.
 pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_prec: i32) -> Result<(), Refusal> {
     match e {
@@ -1091,11 +1110,24 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             return d.checked_one(w, list, *scalar_carrier, *at_least_only, *stated_size, parent_prec);
         }
         SqlExpr::CompactList { list, .. } => return d.compact_list(w, list, parent_prec),
+        // a value whose kind the database decides (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a): its root projects it
+        // as its tag and slots, and a rule consuming it reads a channel; no dialect writes it (main's `tagged`: the
+        // seam's form of 2026-11-30 carries it here)
+        SqlExpr::Tagged { r#type, candidates, .. } => return Err(tagged_reached(candidates.len(), r#type)),
         // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as sites,
         // merged 2026-11-30)
         SqlExpr::RaiseText { kind, operands } => {
             let message = d.raise_message(*kind, operands)?;
             return d.expr(w, &message, parent_prec);
+        }
+        // a list of such values (§5a's step B, track L): its root unnests its channels into rows, and a rule consuming
+        // it reads its channels; no dialect writes it
+        SqlExpr::TaggedList { channels, .. } => {
+            return Err(Refusal::capability(format!(
+                "a tagged list reached the renderer: a mixed list is returned, sorted, deduplicated, searched, \
+                 indexed, mapped or printed, and any other consumer of it is not lowered (channels of kinds [{}])",
+                channels.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>().join(", ")
+            )));
         }
         SqlExpr::WindowCall {
             r#fn,

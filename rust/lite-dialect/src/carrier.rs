@@ -193,6 +193,36 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
             kind: *kind,
             operands: (0..operands.len()).map(|_| next()).collect(),
         },
+        // main's `new Tagged(cs.get(0), cs.get(1), candidates)` and `new TaggedList(cs.get(0), cs.get(1), cs.get(2),
+        // channels, rows, order, UNKNOWN)`: each candidate's or channel's kind and slot kept (the seam's form, 2026-11-30)
+        SqlExpr::Tagged { candidates, .. } => {
+            let tag = next();
+            let comparable = next();
+            let cs = candidates
+                .iter()
+                .map(|c| lite_sql::TaggedCandidate {
+                    value: next(),
+                    ..c.clone()
+                })
+                .collect();
+            build::tagged(tag, comparable, cs)?
+        }
+        SqlExpr::TaggedList {
+            channels, rows, order, ..
+        } => {
+            let positions = next();
+            let tags = next();
+            let comparable = next();
+            let chs = channels
+                .iter()
+                .map(|c| lite_sql::TaggedChannel {
+                    values: next(),
+                    ..c.clone()
+                })
+                .collect();
+            let rows = rows.as_ref().map(|_| next());
+            build::tagged_list(positions, tags, comparable, chs, rows, *order)?
+        }
         SqlExpr::ArrayLit { elements, r#type } => {
             build::array_lit_given((0..elements.len()).map(|_| next()).collect(), r#type.clone())
         }

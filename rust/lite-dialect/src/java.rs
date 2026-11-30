@@ -186,6 +186,8 @@ pub fn simple_name(e: &SqlExpr) -> &'static str {
         SqlExpr::CheckedOne { .. } => "CheckedOne",
         SqlExpr::CompactList { .. } => "CompactList",
         SqlExpr::RaiseText { .. } => "RaiseText",
+        SqlExpr::Tagged { .. } => "Tagged",
+        SqlExpr::TaggedList { .. } => "TaggedList",
         SqlExpr::JsonObject { .. } => "JsonObject",
         SqlExpr::JsonArray { .. } => "JsonArray",
         SqlExpr::JsonArrayAgg { .. } => "JsonArrayAgg",

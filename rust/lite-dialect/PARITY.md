@@ -118,8 +118,8 @@ them), `VariantEgress` (28), `QuantileOrder` (18), `StoredReads` (7), `CheckedDe
   `decimalLitType` (over BigDecimal's text: precision, scale, `setScale(0)`, `bitLength`), the decimal and numeric
   promotions, `uniform`/`branchPromote`, `slotNullable`, `reconcileSlot`, `reconcileUnionLabels`,
   `wherePadNeutralized`; and `SqlExpr.children()`, `SqlAgg.aggregatesSelect`, `SqlQuery`/`SqlSource` `outputs()` and
-  `alias()`, `Join.delivered`. Not ported: `taggedType`/`taggedListType` (no `Tagged` node in the Rust MIR),
-  `subsumes` and `whereNullRejections` (no dialect calls them).
+  `alias()`, `Join.delivered`; `taggedType`/`taggedListType` (2026-11-30: a tagged value or list crosses the seam in
+  its own form, below). Not ported: `subsumes` and `whereNullRejections` (no dialect calls them).
 - **The constructors** (`src/build.rs`): every MIR record's canonical constructor as Java writes it, each computing its
   fact through `typing` -- `Call`, `Case`, `Cast`, `Group`, `ArrayLit` (with and without a given type), `StructGet`
   (likewise), `StructLit`, `Membership`, `ReduceCollection`, `OrderedListAgg`, `Reducer`, `ScalarSubquery`,
@@ -202,8 +202,17 @@ not run.
 - `RawSqlBoundary.translated`'s regular expressions are hand-written matchers, Java's semantics (ASCII `(?i)`, `\w`,
   `\s` and `\b`); a `CREATE TABLE ... (` at the very end of the text, which Java refuses with a
   `StringIndexOutOfBoundsException`, is written as it came.
-- A `SqlExpr.Tagged`/`TaggedList` reaching the renderer (Java's `tagged` hook and its refusal): the Rust MIR has no such
-  node; MirJson refuses it before a dialect sees it.
+- A `SqlExpr.Tagged`/`TaggedList` reaching a dialect (the merge of main at `8d6bc27c5`, stage B's tagged helper,
+  2026-11-30): it crosses the seam in MirJson's SEAM form (`tagged`, `taggedList`: `MirJson.seamQuery`, every
+  component; a plan's entries keep main's refusal) and is answered where main's Java answers it -- `ansi::expr`'s arms
+  (`tagged_reached`: main's `AnsiSqlRenderer.tagged`, DialectCapability with its candidates' count and its slots'
+  kinds; the TaggedList arm with its channels' kinds), MongoDb's IllegalStateException arms, a cast to the tagged
+  carrier written as its value (also under a negation's leading minus); main's passes carry it -- `children`,
+  `with_children`, the rewriter (`same ? t : t.withChildren(cs)`), FoldToListReduce's and UnqualifyPivotArgs's
+  `withChildren` (`build::tagged_mapped`), SelectMerge's `queriedBy` (true), CSE's identity (its kinds and slots).
+  Held by the tagged helper's arms (port-scratch/mergeB/helpers/tagged/arms: 1,378 inputs, 10,697 lines, the two
+  renders, `passed` and `sharedRelationsInPlace`), 0 mismatches on every product dialect. Java's `tagged` is a hook no
+  dialect overrides at main; it is the free function `ansi::tagged_reached` here.
 - Not ported, as no DuckDB render reaches it: `starsAsSourceColumns` (MariaDB, MySQL and BigQuery's). DuckDB's
   non-rendering surface -- the rest of `SqlDialect` (its catalog types and rules, host operations, session setup,
   scripts, `copySelectList`, the facts) -- is ported with the seam the JVM calls it through (`SEAM.md`, whose §6 says
@@ -1576,7 +1585,8 @@ By MIR kind every one is identical: `SqlSelect` 2,506, `CreateTable` 36, `Insert
 The arms oracle reaches 179 of the 181 `SqlFn` arms, 79 of the 80 `SqlAgg.Fn` labels, 74 of MongoDb's 80 own walls and
 148 of its 158 pattern labels (PHASE1.md, 6a). What it cannot hold is unit-tested from the Java (`src/mongodb/tests.rs`,
 16): FLOAT_CANON and FLOAT_PRINT (expanded before every pass: the base's portable compositions, written here), the
-`Tagged` and `TaggedList` arms having no MirJson (no lite_sql variant); `reduceArray`'s COUNT (`arrayReduction` answers
+`Tagged` and `TaggedList` arms having no MirJson (no lite_sql variant) until the seam's form of 2026-11-30 (now held by
+the tagged helper's arms); `reduceArray`'s COUNT (`arrayReduction` answers
 `$size` first); `scalarTypeName`'s BOOLEAN, TIMESTAMPTZ, JSON and DECIMAL_TEXT (`variantAwareCast` takes each first);
 `structTypeName`'s wall; `ddlType`'s 21 labels and its walls (its `render(SqlDdl)` writes no column type); the
 nested-query wall (the pipeline writes every query itself) and the flat-join wall (`join` refuses a joined right side

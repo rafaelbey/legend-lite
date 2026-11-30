@@ -332,6 +332,8 @@ fn queried_by(fns: &[&str], e: &SqlExpr) -> bool {
         | SqlExpr::InSubquery { .. }
         | SqlExpr::Quantified { .. }
         | SqlExpr::CompactList { .. }
+        | SqlExpr::Tagged { .. }
+        | SqlExpr::TaggedList { .. }
         | SqlExpr::RaiseText { .. }
         | SqlExpr::WindowCall { .. }
         | SqlExpr::Lambda(_)

@@ -1095,3 +1095,98 @@ fn a_computed_frame_offset_is_written_inside_its_check() {
          operands=[]]]"
     );
 }
+
+#[test]
+fn a_tagged_value_or_list_reaching_a_renderer_is_refused_by_name() {
+    // main's AnsiSqlRenderer.tagged and its TaggedList arm (the dialect seam's form of 2026-11-30 carries them here):
+    // a DialectCapability naming the candidates' count and the distinct (kind, slot) pairs' kinds, the channels' kinds
+    let candidate = |kind: &str, slot: Scalar, value: SqlExpr| lite_sql::TaggedCandidate {
+        kind: kind.to_owned(),
+        slot: SqlType::Scalar(slot),
+        value,
+    };
+    let tagged = crate::build::tagged(
+        int_lit(1),
+        col("t0", "d", Origin::Physical),
+        vec![
+            candidate("Integer", Scalar::Bigint, int_lit(3)),
+            candidate("Integer", Scalar::Bigint, int_lit(1)),
+            candidate("Integer", Scalar::Double, int_lit(2)),
+            candidate("Float", Scalar::Double, col("t0", "d", Origin::Physical)),
+        ],
+    )
+    .unwrap();
+    // the slots are the distinct pairs, nullable where a candidate is
+    assert!(
+        matches!(tagged.r#type(), TypeFact::Typed { r#type: SqlType::Tagged { slots }, nullable: true }
+        if slots.len() == 3)
+    );
+    let channel = |kind: &str, slot: Scalar| lite_sql::TaggedChannel {
+        kind: kind.to_owned(),
+        slot: SqlType::Scalar(slot),
+        values: crate::build::array_lit(vec![int_lit(1)]),
+    };
+    let ints = || crate::build::array_lit(vec![int_lit(1)]);
+    let list = crate::build::tagged_list(
+        ints(),
+        ints(),
+        ints(),
+        vec![channel("Integer", Scalar::Bigint), channel("String", Scalar::Varchar)],
+        None,
+        lite_sql::TaggedOrder::Position,
+    )
+    .unwrap();
+    // a (kind, slot) pair twice is the constructor's refusal, as Java's taggedListType's
+    let twice = crate::build::tagged_list(
+        ints(),
+        ints(),
+        ints(),
+        vec![channel("Integer", Scalar::Bigint), channel("Integer", Scalar::Bigint)],
+        None,
+        lite_sql::TaggedOrder::Position,
+    )
+    .unwrap_err();
+    assert_eq!(
+        (twice.class, twice.message.as_str()),
+        (
+            Refusal::ILLEGAL_ARGUMENT,
+            "a tagged list's channels are distinct (kind, slot) pairs; Slot[kind=Integer, type=BIGINT] twice"
+        )
+    );
+    let d = DuckDb::new();
+    let r = d.expr(&mut SqlWriter::new(), &tagged, 0).unwrap_err();
+    assert_eq!(
+        (r.class, r.message.as_str()),
+        (
+            Refusal::DIALECT_CAPABILITY,
+            "a tagged value reached the renderer: a mixed max, min, greatest, least or mode is returned, compared or \
+             printed, and any other consumer of it is not lowered (4 candidates of kinds [Integer, Integer, Float])"
+        )
+    );
+    let r = d.expr(&mut SqlWriter::new(), &list, 0).unwrap_err();
+    assert_eq!(
+        (r.class, r.message.as_str()),
+        (
+            Refusal::DIALECT_CAPABILITY,
+            "a tagged list reached the renderer: a mixed list is returned, sorted, deduplicated, searched, indexed, \
+             mapped or printed, and any other consumer of it is not lowered (channels of kinds [Integer, String])"
+        )
+    );
+    // main's MongoDb: an illegal state, without the counts
+    let m = crate::MongoDb::new();
+    let r = m.expr(&mut SqlWriter::new(), &tagged, 0).unwrap_err();
+    assert_eq!(
+        (r.class, r.message.as_str()),
+        (
+            Refusal::ILLEGAL_STATE,
+            "a tagged value reached the renderer: a mixed max, min, greatest, least or mode is returned, compared or \
+             printed, and any other consumer of it is not lowered"
+        )
+    );
+    let r = m.expr(&mut SqlWriter::new(), &list, 0).unwrap_err();
+    assert_eq!(r.class, Refusal::ILLEGAL_STATE);
+    assert!(
+        r.message
+            .starts_with("a tagged list reached the renderer: a mixed list is returned")
+    );
+}

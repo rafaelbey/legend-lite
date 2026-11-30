@@ -1828,6 +1828,12 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         } => typing::fold_type(source, lambda, init, *acc_is_list),
         SqlExpr::Reducer(r) => typing::reducer_fact(r),
         SqlExpr::StoredRead { column, .. } => column.r#type.clone(),
+        // a tagged value's or list's (the dialect seam's form, 2026-11-30): main's taggedType and taggedListType
+        SqlExpr::Tagged { candidates, .. } => typing::tagged_type(candidates),
+        SqlExpr::TaggedList { channels, .. } => match typing::tagged_list_type(channels) {
+            Ok(t) => t,
+            Err(_) => return,
+        },
         // a raise's text is always VARCHAR (main's RaiseText, merged 2026-11-30)
         SqlExpr::StringLit { .. }
         | SqlExpr::JsonKindLit { .. }

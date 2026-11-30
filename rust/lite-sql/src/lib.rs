@@ -13,7 +13,10 @@
 //!   2026-11-30 at `8d6bc27c5`),
 //!   a long or an int as a JSON integer, and a double, a BigDecimal and a window bound's number as the text Java
 //!   wrote -- so for any MirJson Java wrote, `write_x(&read_x(o)?)` is `o` again, byte for byte;
-//! - its refusals: an unknown tag or constant is refused by name, worded as Java's `named` words it.
+//! - its refusals: an unknown tag or constant is refused by name, worded as Java's `named` words it;
+//! - the dialect seam's own form (the port's extension of 2026-11-30, MirJson's seam entries): a tagged value or list,
+//!   `tagged` and `taggedList` ([`SEAM_EXPR_TAGS`]) -- a plan never holds one, but a dialect is handed one, so this
+//!   codec, the seam's alone, reads and writes it.
 //!
 //! A MirJson tree nests deep: parse it with `lite_json::parse_with_depth(text, MAX_DEPTH)`.
 
@@ -32,15 +35,17 @@ pub use lite_json::Error;
 pub use mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NULL_CELL_WIRE,
     NameQuoting, Offset, OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg,
-    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot,
-    TypeFact, When, pivot_presented,
+    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate,
+    TaggedChannel, TaggedSlot, TypeFact, When, pivot_presented,
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart,
     JoinKind, JsonKind, NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
+    TaggedOrder,
 };
 pub use read::{
-    EXPR_TAGS, read_agg, read_column_type, read_ddl, read_dml, read_expr, read_fact, read_query, read_source, read_type,
+    EXPR_TAGS, SEAM_EXPR_TAGS, read_agg, read_column_type, read_ddl, read_dml, read_expr, read_fact, read_query,
+    read_source, read_type,
 };
 pub use stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
 pub use write::{

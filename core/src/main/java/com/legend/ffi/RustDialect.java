@@ -162,13 +162,13 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     @Override
     public String render(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return string(call("query.render", args("query", MirJson.query(query))));
+        return string(call("query.render", args("query", MirJson.seamQuery(query))));
     }
 
     @Override
     public String renderInline(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return string(call("query.renderInline", args("query", MirJson.query(query))));
+        return string(call("query.renderInline", args("query", MirJson.seamQuery(query))));
     }
 
     /** The seam's {@code passed} (main's {@code AnsiSqlRenderer.passed}): {@code query} after this dialect's render
@@ -176,18 +176,18 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     public SqlQuery passed(SqlQuery query) {
         String answer;
         try {
-            answer = Lite.shared().dialect(spec(), "passed", Json.toCompact(args("query", MirJson.query(query))));
+            answer = Lite.shared().dialect(spec(), "passed", Json.toCompact(args("query", MirJson.seamQuery(query))));
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        return MirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
+        return MirJson.readSeamQuery((Json.Obj) Json.parse(answer, new Json.Config(
                 com.legend.executionplan.PlanJson.MAX_DEPTH)));
     }
 
     @Override
     public RenderedStatement renderStatement(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return statement((Json.Obj) call("query.renderStatement", args("query", MirJson.query(query))));
+        return statement((Json.Obj) call("query.renderStatement", args("query", MirJson.seamQuery(query))));
     }
 
     @Override
@@ -199,19 +199,19 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     @Override
     public String render(SqlDml dml) {
         com.legend.base.RunScope.planning("render a statement");
-        return string(call("dml.render", args("dml", MirJson.dml(dml))));
+        return string(call("dml.render", args("dml", MirJson.seamDml(dml))));
     }
 
     @Override
     public RenderedStatement renderStatement(SqlDml dml) {
         com.legend.base.RunScope.planning("render a statement");
-        return statement((Json.Obj) call("dml.renderStatement", args("dml", MirJson.dml(dml))));
+        return statement((Json.Obj) call("dml.renderStatement", args("dml", MirJson.seamDml(dml))));
     }
 
     @Override
     public CsvLoad csvLoad(SqlDml.LoadCsv load) {
         // main's CsvLoad (merged 2026-11-23, 4dfbb5b76): the database's reader, its statements and those that undo it
-        Json.Obj o = (Json.Obj) call("csvLoad", args("load", MirJson.dml(load)));
+        Json.Obj o = (Json.Obj) call("csvLoad", args("load", MirJson.seamDml(load)));
         // its raise sites (main's raises as sites at 8d6bc27c5, merged 2026-11-30): its statements' one site table
         return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")), sites(o.getArr("sites")));
     }
@@ -220,9 +220,9 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     public com.legend.sql.SqlSource deliver(DataPayload payload) {
         // main's deliver (merged 2026-11-23, 4dfbb5b76): the source a statement reads a data: payload from
         com.legend.base.RunScope.planning("render a statement");
-        Map<String, Object> p = args("source", MirJson.source(payload.source()), "elements", payload.elements(),
+        Map<String, Object> p = args("source", MirJson.seamSource(payload.source()), "elements", payload.elements(),
                 "boundBefore", payload.boundBefore(), "runValues", payload.runValues());
-        return MirJson.readSource((Json.Obj) call("deliver", args("payload", p)));
+        return MirJson.readSeamSource((Json.Obj) call("deliver", args("payload", p)));
     }
 
     /** SEAM.md §4's STATEMENT, through the records' own constructors. */
@@ -256,7 +256,7 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
             components(s, "n", "kind", "operands");
             List<SqlExpr> operands = new ArrayList<>();
             for (Json.Node e : s.getArr("operands").items()) {
-                operands.add(MirJson.readExpr((Json.Obj) e));
+                operands.add(MirJson.readSeamExpr((Json.Obj) e));
             }
             sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands));
         }

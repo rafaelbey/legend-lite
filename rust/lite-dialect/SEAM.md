@@ -108,9 +108,16 @@ EngineStyleH2(q)` is `{"dialect":"EngineStyleH2","quoteIdentifiers":q}`, and `ne
 nesting limit of 4,097: the args object, and a MIR in it nested at most 4,096 deep (MirJson's own limit, `lite_sql::
 MAX_DEPTH`).
 
-A **MIR** is MirJson exactly as `com.legend.executionplan.MirJson` writes it: a query is `MirJson.query(q)`, a DDL
-statement `MirJson.ddl(d)`, a DML statement `MirJson.dml(d)`, a type `MirJson.type(t)`. It is read with MirJson's
-reader rules and refused in its words (`unknown query tag 'x'`, `unknown scalar type 'X'`, ...).
+A **MIR** is MirJson exactly as `com.legend.executionplan.MirJson` writes it at the seam: a query is
+`MirJson.seamQuery(q)`, a DDL statement `MirJson.ddl(d)`, a DML statement `MirJson.seamDml(d)`, a source
+`MirJson.seamSource(s)`, a type `MirJson.type(t)`; a tree the seam answers is read back by `MirJson.readSeamQuery`
+(`readSeamSource`, `readSeamExpr`). It is read with MirJson's reader rules and refused in its words (`unknown query tag
+'x'`, `unknown scalar type 'X'`, ...). The seam's entries write and read one form a plan never holds (the merge of main
+at `8d6bc27c5`, 2026-11-30): a tagged value or list (`SqlExpr.Tagged`, `SqlExpr.TaggedList`), which main's MirJson
+refuses before a plan is written, crosses as `{"_type": "tagged", "type", "tag", "comparable", "candidates": [{"kind",
+"slot", "value"}]}` and `{"_type": "taggedList", "type", "positions", "tags", "comparable", "channels": [{"kind",
+"slot", "values"}], "rows" (null where none), "order"}`, so the dialect answers it where main's Java does (its
+renderer's refusal by name; a pass carrying it). Every other node is written at the seam as in a plan.
 
 A field read as a **string** must be present and a JSON string; a **boolean** present and `true`/`false`; a
 **nullable** field may be null or missing. JSON-level refusals are `lite_json`'s (Java's `Json`) words: `missing field

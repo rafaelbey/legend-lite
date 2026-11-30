@@ -833,6 +833,20 @@ impl AnsiSqlRenderer for MongoDb {
                 let message = self.raise_message(*kind, operands)?;
                 return self.expr(w, &message, parent_prec);
             }
+            // main's MongoDb: a tagged value or list reaching the expression writer is an illegal state (the seam's
+            // form of 2026-11-30 carries it here)
+            SqlExpr::Tagged { .. } => {
+                return Err(Refusal::illegal_state(
+                    "a tagged value reached the renderer: a mixed max, min, greatest, least or mode is returned, \
+                     compared or printed, and any other consumer of it is not lowered",
+                ));
+            }
+            SqlExpr::TaggedList { .. } => {
+                return Err(Refusal::illegal_state(
+                    "a tagged list reached the renderer: a mixed list is returned, sorted, deduplicated, searched, \
+                     indexed, mapped or printed, and any other consumer of it is not lowered",
+                ));
+            }
             SqlExpr::WindowCall {
                 r#fn,
                 partition_by,
