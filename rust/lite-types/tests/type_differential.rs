@@ -23,7 +23,12 @@ use lite_types::{
 /// A of ruling 46, the merge of main at 4dfbb5b76): main's 8e5f43c4a deleted `PlatformTypes.ASSERT_SQL_EQUALS_TDG`, so
 /// the oracle asks one type sample and three string samples fewer (90 lines: the constant, the sample, its 22 ops, its
 /// 17 relation-valued pairs and its equality row, the strings' 48), every other line the same once the samples renumber.
-const FLOOR: usize = 26_339;
+/// 26,339 -> 34,889 on 2026-11-30 (stage B, the merge of main at 8d6bc27c5): main removed eight `PlatformTypes` constants
+/// (TDS_NULL_CELL, the toDDL and toSQL names: 8 type samples and their 320 ops, 23 strings' 368 lines, 8 const lines) and
+/// added two (SQL_NULL_FQN, VARIANT_EQUALITY_REFUSED: 2 samples, 80 ops, 6 strings' 96 lines, 2 const lines), and the
+/// oracle asks main's four new predicates and EqualityFacts of every sample (9 ops, 8,774 lines); measured by
+/// helpers/lower/tools/types_attr.py on the merged head's re-asked answers, no other line moved. Part B3 freezes them.
+const FLOOR: usize = 34_889;
 
 // ---- the oracle's text form, written
 
