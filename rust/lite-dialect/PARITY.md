@@ -745,12 +745,14 @@ Each is Java's text or refusal as it is, reproduced; none is fixed here.
 None of these reaches the oracles but the first, whose oracle answers main gives two ways.
 
 - **`CommonSubexpressions`' tie.** Of two repeated nodes of the same largest size, Java binds the first its
-  `IdentityHashMap` iterates -- identity-hash order, which differs from run to run of the JVM; Rust binds the first met
+  `IdentityHashMap` iterates -- identity-hash order, the JVM's implementation's, not a rule; Rust binds the first met
   in a pre-order walk. The arms oracle holds no tie. The product oracle at 8d6bc27c5 holds six, all SQLite
   (`suite-8d6bc27c5.jsonl` lines 162549, 162552, 163115, 163118, 163121, 163122: `__cse2` and `__cse3` bound to two
-  equal-size nodes in either order); main itself answers each of them two ways -- asked 40 times in one JVM, a fresh
-  dialect over a fresh read of the MIR each time, it gave the oracle's answer 14 to 29 times and the other the rest
-  (measured 2026-11-30 on main's jars at 8d6bc27c5) -- and Rust's answer is, for each, one of main's two.
+  equal-size nodes in either order). Measured 2026-11-30 on main's jars at 8d6bc27c5: a fresh JVM in the default
+  identity-hash mode answers line 162549 as the oracle (six JVMs), `-XX:hashCode=2`, `3` or `4` the other way; within
+  one JVM the answer moves with the identity-hash stream (40 asks of each line, a fresh dialect over a fresh read of
+  the MIR each time and objects hashed between asks: the oracle's answer 14 to 29 times over two such runs, the other
+  the rest); Rust's answer is, for each line, one of main's two.
 - `CommonSubexpressions`' `canonical` rebuilds a parent whose child was re-pooled, through `withChildren` (its fact
   recomputed); Rust keeps the tree as it came, whose facts are the recomputed ones wherever the typing holds (0
   different over the oracles).

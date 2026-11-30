@@ -21,9 +21,9 @@
 //! first one's rewrite, a node Java's `==` tells apart from its input.
 //!
 //! **Not exact.** Among repeated nodes of the same size Java binds the first its `IdentityHashMap` iterates --
-//! identity-hash order, which differs from run to run of the JVM; Rust binds the first met in a pre-order walk of the
+//! identity-hash order, the JVM's implementation's, not a rule; Rust binds the first met in a pre-order walk of the
 //! expression. Six answers of the product oracle at 8d6bc27c5 meet such a tie, and main answers each of them two ways
-//! (PARITY.md: Rust's answer is one of the two).
+//! as the identity-hash stream moves (PARITY.md: Rust's answer is one of the two).
 
 use crate::build;
 use crate::carrier::map_children;
