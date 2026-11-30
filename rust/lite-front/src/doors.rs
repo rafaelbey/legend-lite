@@ -2134,6 +2134,62 @@ mod refusal_tests {
             "a door with no section and no token: the text's start"
         );
     }
+
+    /// The owner's ruling 47 (2026-11-24: ruling 18 holds against main's F2; register S1088), pinned directly by the
+    /// coordinator's condition 2 of stage B (2026-11-30): ModelTextInjectionFuzzTest's four line-break payloads, each
+    /// in a quoted Relational column name of the test's trades model (its `trades` and `quotedName`), are refused by
+    /// name at the engine's dialect -- the model door and the document door, with its source information and without
+    /// -- and accepted at lite's and the platform's, the column named as written, as main's Java accepts them.
+    #[test]
+    fn a_line_break_in_a_quoted_relational_column_name_is_refused_at_the_engines_dialect_alone() {
+        const MARK: &str = "ZQXMARK";
+        let payloads = [
+            format!("a\n{MARK}"),
+            format!("a\r\n{MARK}"),
+            format!("a)\n{MARK}"),
+            format!("a';\n}}\nClass x::Injected {{}}\n{MARK}"),
+        ];
+        for payload in payloads {
+            // quotedName: quoted, its backslash and quote escaped
+            let quoted = format!("\"{}\"", payload.replace('\\', "\\\\").replace('"', "\\\""));
+            // trades(table, column): the trades table's column `notional` named `payload`
+            let text = format!(
+                "###Relational\nDatabase local::DB ( Table trades ( trade_id INTEGER NOT NULL, customer_id INTEGER, \
+                 {quoted} DOUBLE ) )\n###Connection\nRelationalDatabaseConnection local::Conn {{ type: DuckDB; \
+                 specification: DuckDB {{ }}; auth: Test; }}\n###Runtime\nRuntime local::RT {{ mappings: []; \
+                 connections: [ local::DB: [ c1: local::Conn ] ]; }}\n"
+            );
+            let units = u(&text);
+            let by_name = format!("[2:85] Unexpected token '{quoted}'");
+            let refused = |e: JavaError, door: &str| {
+                assert!(e.is_parse_exception(), "{door}, {payload:?}: {e:?}");
+                assert_eq!(e.position, Some((2, 85)), "{door}, {payload:?}: {e:?}");
+                assert_eq!(
+                    e.message.map(|m| m.lossy()),
+                    Some(by_name.clone()),
+                    "{door}, {payload:?}"
+                );
+            };
+            refused(
+                pmcd(&units, Dialect::LegendEngine, &[]).parsed.expect_err("pmcd"),
+                "pmcd",
+            );
+            refused(document(&units, true).expect_err("document"), "document");
+            refused(document(&units, false).expect_err("document"), "document without spans");
+            let mut named = codec::Writer::new();
+            named.string(&JStr::from(quoted.as_str()));
+            let named = named.finish();
+            for d in [Dialect::LegendLite, Dialect::LegendPlatform] {
+                let parsed = pmcd(&units, d, &[])
+                    .parsed
+                    .unwrap_or_else(|e| panic!("{d:?}, {payload:?}: {e:?}"));
+                assert!(
+                    codec::write(&parsed, true).contains(&named),
+                    "{d:?}, {payload:?}: the column named as written"
+                );
+            }
+        }
+    }
 }
 
 #[cfg(test)]
