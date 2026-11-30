@@ -188,6 +188,7 @@ impl Thrown {
                     message: e.message,
                     element: Some(element_fqn.0.clone()),
                     unjudged_reason: None,
+                    record: None,
                 })
             }
             other => other,
