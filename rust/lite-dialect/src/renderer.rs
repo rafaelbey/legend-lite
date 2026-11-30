@@ -312,15 +312,18 @@ pub trait AnsiSqlRenderer: Sized {
 
     // ---- expressions
 
+    /// Java's `checkedOne(writer, co, parentPrec)`: the check's fields, `stated_size` the size its typed multiplicity
+    /// states (main's B1, merged 2026-11-30).
     fn checked_one(
         &self,
         w: &mut SqlWriter,
         list: &SqlExpr,
         scalar_carrier: bool,
         at_least_only: bool,
+        stated_size: Option<i32>,
         parent_prec: i32,
     ) -> Result<(), Refusal> {
-        ansi::checked_one(self, w, list, scalar_carrier, at_least_only, parent_prec)
+        ansi::checked_one(self, w, list, scalar_carrier, at_least_only, stated_size, parent_prec)
     }
 
     fn compact_list(&self, w: &mut SqlWriter, list: &SqlExpr, parent_prec: i32) -> Result<(), Refusal> {

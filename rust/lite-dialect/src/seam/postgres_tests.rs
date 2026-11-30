@@ -64,7 +64,7 @@ fn queries_render_as_postgres_writes_them() {
     let length = format!("LENGTH({value})");
     assert!(
         declared.starts_with(&format!(
-            r#"{{"sql":"SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN CAST(CAST(chr(31) || ('the DateTime parameter ''t'' has more fraction digits than Postgres keeps (6): refused, never cut (S181)') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS \"x\"","binds":[{{"parameter":"t","binding":{{"_type":"one","nullType":"TIMESTAMP","asText":{{"fraction":6}}}}}},"#
+            r#"{{"sql":"SELECT CAST(CASE WHEN {length} > 19 AND SUBSTRING({value}, {length} - 2) <> '000' THEN CAST(CAST(chr(31) || ('\u001cLG#1') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) WHEN {length} > 19 THEN SUBSTRING({value}, 1, {length} - 3) ELSE {value} END AS TIMESTAMP) AS \"x\"","binds":[{{"parameter":"t","binding":{{"_type":"one","nullType":"TIMESTAMP","asText":{{"fraction":6}}}}}},"#
         )),
         "{declared}"
     );

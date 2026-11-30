@@ -32,9 +32,24 @@ const NULL_STRICT_LISTS: &[SqlFn] = &[
     SqlFn::ListInit,
 ];
 
-/// The message a date past ClickHouse's years raises (Java's `DATE_RANGE`).
-pub(super) const DATE_RANGE: &str =
-    "a date outside the years 1900 to 2299 has no ClickHouse value (it clamps one to the end it passed)";
+/// A raise of `kind` over `operands` (Java's `new SqlExpr.RaiseText(kind, operands)`, the message of an `ERROR` call).
+pub(super) fn raise_text(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
+    SqlExpr::RaiseText { kind, operands }
+}
+
+/// Java's `computed`: whether a raise's operand is a value the database computes (no literal), which `error` reads.
+fn computed(operand: &SqlExpr) -> bool {
+    !matches!(
+        operand,
+        SqlExpr::StringLit { .. }
+            | SqlExpr::IntLit { .. }
+            | SqlExpr::FloatLit { .. }
+            | SqlExpr::DecimalLit { .. }
+            | SqlExpr::BoolLit { .. }
+            | SqlExpr::DateLit { .. }
+            | SqlExpr::TimestampLit { .. }
+    )
+}
 
 fn wall(f: SqlFn, why: &str) -> Refusal {
     Refusal::capability(format!("{f} reached ClickHouse: {why}"))
@@ -1421,18 +1436,55 @@ impl ClickHouse {
     /// The `ERROR` arm: its text cast to an integer raises it, the platform's markers around it (Java's `error`). It
     /// ends in an empty text of `rand(n)`'s, `n` its own in the statement (Java's `++raises[0]`), so the server neither
     /// folds it as a constant nor makes two raises one.
-    pub(super) fn error(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-        w.append("toInt64(concat(char(31), ");
+    pub(super) fn error(&self, w: &mut SqlWriter, original: &[SqlExpr]) -> Result<(), Refusal> {
+        // a raise's message as this dialect writes it (raised: its site's token; main's raises as sites), in main's
+        // unfoldable form (each raise its own rand(n), #81)
+        let a = ansi::raised(self, SqlFn::Error, original)?;
+        w.append("toInt64(");
+        // inside a lambda's CASE every branch is evaluated (lambdas): the raise carries the condition its branch is
+        // taken on, and elsewhere casts '0', which raises nothing (main's b87d3e789a)
+        let guards = self.raise_guards.borrow().0.clone();
+        let guarded = self.lambdas.get() > 0 && !guards.is_empty();
+        if guarded {
+            w.append("if(");
+            if guards.len() == 1 {
+                guards[0](self, w)?;
+            } else {
+                // a branch inside another's: each condition its own operand of the AND, outermost first
+                for (i, g) in guards.iter().enumerate() {
+                    if i > 0 {
+                        w.append(" AND ");
+                    }
+                    w.append("(");
+                    g(self, w)?;
+                    w.append(")");
+                }
+            }
+            w.append(", ");
+        }
+        w.append("concat(char(31), ");
         if a.len() > 1 {
             w.expr(self, &a[1], 0)?.append(", char(30), ");
         }
         // each quote travels as the envelope's quote mark
         w.append("replaceAll(toString(")
-            .expr(self, arg(a, 0)?, 0)?
+            .expr(self, arg(&a, 0)?, 0)?
             .append(r"), '\'', char(29)), char(31), substring(toString(rand(");
         let n = self.raises.get() + 1;
         self.raises.set(n);
-        w.append(&n.to_string()).append(")), 1, 0)))");
+        w.append(&n.to_string()).append(")), 1, 0)");
+        // each value the database computes for the raise, read and kept empty, never NULL (a NULL concat raises
+        // nothing): a raise that reads no column, in a CASE after an ARRAY JOIN, is evaluated on every row (main's
+        // raises as sites, B1) -- no words, no value in the text
+        if let Some(SqlExpr::RaiseText { operands, .. }) = original.first() {
+            for operand in operands.iter().filter(|o| computed(o)) {
+                w.append(", substring(coalesce(toString(")
+                    .expr(self, operand, 0)?
+                    .append("), ''), 1, 0)");
+            }
+        }
+        w.append(")");
+        w.append(if guarded { ", '0'))" } else { ")" });
         Ok(())
     }
 
@@ -1690,17 +1742,28 @@ impl ClickHouse {
                         return Err(wall(f, &format!("the unit {unit}")));
                     }
                 };
-                // the date the arithmetic reaches, in a wider integer, is checked first and raised outside them
-                // Java's `error(x, raised(DATE_RANGE))`: the raise's one argument, its message
-                let raised = build::string_lit(DATE_RANGE);
+                // the date the arithmetic reaches, in a wider integer, is checked first and raised outside them:
+                // DATE_OUTSIDE_YEARS, its facts the years and the database (main's BE-P); in a lambda the raise
+                // carries the range check (guarded_error, main's b87d3e789a)
+                let raised = [raise_text(
+                    lite_sql::RaiseKind::DateOutsideYears,
+                    vec![
+                        build::string_lit("1900"),
+                        build::string_lit("2299"),
+                        build::string_lit("ClickHouse"),
+                    ],
+                )];
+                let (date, count) = (arg(a, 2)?.clone(), a1()?.clone());
+                let outside_guard: super::RaiseGuard =
+                    std::rc::Rc::new(move |d: &ClickHouse, w: &mut SqlWriter| d.outside_dates(unit, &date, &count)?(w));
                 w.append("CASE WHEN ");
                 let outside = self.outside_dates(unit, arg(a, 2)?, a1()?)?;
                 w.piece(&*outside)?.append(" THEN ");
                 match super::fact_type(t) {
-                    None => self.error(w, std::slice::from_ref(&raised))?,
+                    None => self.guarded_error(w, &raised, outside_guard)?,
                     Some(slot) => {
                         w.append("CAST(");
-                        self.error(w, std::slice::from_ref(&raised))?;
+                        self.guarded_error(w, &raised, outside_guard)?;
                         let ty = cast_type_name(self, slot)?;
                         w.append(&format!(" AS {ty})"));
                     }

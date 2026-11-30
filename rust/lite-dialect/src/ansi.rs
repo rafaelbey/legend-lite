@@ -705,54 +705,51 @@ pub fn join_keyword<D: AnsiSqlRenderer>(d: &D, kind: JoinKind) -> Result<String,
 // Expressions
 // ==================================================================
 
-/// The checked-narrowing spelling: execution dialects emit Pure's toOne size guard. (Main's raise reads the check's
-/// stated size as its size operand, a RaiseText's, merged 2026-11-30: the raise sites' replay writes it.)
-// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:checkedOne (co.statedSize(), the
-// SIZE_NOT_MULTIPLICITY RaiseText)
+/// The CHECKED-NARROWING spelling (Java's `checkedOne`): execution dialects emit Pure's toOne size guard, its raise
+/// SIZE_NOT_MULTIPLICITY placed by the bound (main's raises as sites, merged 2026-11-30) -- its operands the bound and
+/// the size: the size the typed multiplicity states where it states one (`stated_size`, main's B1), else the
+/// database's count.
 pub fn checked_one<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
     list: &SqlExpr,
     scalar_carrier: bool,
     at_least_only: bool,
+    stated_size: Option<i32>,
     parent_prec: i32,
 ) -> Result<(), Refusal> {
-    use crate::build::{call, case, cast, int_lit, string_lit, when};
+    use crate::build::{call, case_reason, int_lit, string_lit, when};
     let bound = if at_least_only { "[1..*]" } else { "[1]" };
+    let raise = |operands: Vec<SqlExpr>| {
+        call(
+            SqlFn::Error,
+            vec![SqlExpr::RaiseText {
+                kind: RaiseKind::SizeNotMultiplicity,
+                operands,
+            }],
+        )
+    };
     if scalar_carrier {
         // a scalar ([0..1]) carrier: NULL is the empty collection
-        let guard = case(
+        let guard = case_reason(
             vec![when(
                 call(SqlFn::IsNull, vec![list.clone()]),
-                call(
-                    SqlFn::Error,
-                    vec![string_lit(&format!(
-                        "Cannot cast a collection of size 0 to multiplicity {bound}"
-                    ))],
-                ),
+                raise(vec![string_lit(bound)]),
             )],
             Some(list.clone()),
+            Reason::Raise,
         );
         return d.expr(w, &guard, parent_prec);
     }
     let len = call(SqlFn::ListLength, vec![list.clone()]);
-    let size_err = call(
-        SqlFn::Error,
-        vec![call(
-            SqlFn::Concat,
-            vec![
-                string_lit("Cannot cast a collection of size "),
-                cast(
-                    call(SqlFn::Coalesce, vec![len.clone(), int_lit(0)]),
-                    SqlType::Scalar(Scalar::Varchar),
-                ),
-                string_lit(&format!(" to multiplicity {bound}")),
-            ],
-        )],
-    );
+    let size = match stated_size {
+        Some(n) => int_lit(i64::from(n)),
+        None => call(SqlFn::Coalesce, vec![len.clone(), int_lit(0)]),
+    };
+    let size_err = raise(vec![string_lit(bound), size]);
     let guard = if at_least_only {
         // toOneMany: at least one -- the list rides through intact
-        case(
+        case_reason(
             vec![when(
                 call(
                     SqlFn::Or,
@@ -764,10 +761,11 @@ pub fn checked_one<D: AnsiSqlRenderer>(
                 size_err,
             )],
             Some(list.clone()),
+            Reason::Dialect,
         )
     } else {
         // exactly one: size != 1 raises, 1 extracts
-        case(
+        case_reason(
             vec![when(
                 call(
                     SqlFn::Or,
@@ -779,6 +777,7 @@ pub fn checked_one<D: AnsiSqlRenderer>(
                 size_err,
             )],
             Some(call(SqlFn::ListGet, vec![list.clone(), int_lit(1)])),
+            Reason::Dialect,
         )
     };
     d.expr(w, &guard, parent_prec)
@@ -997,9 +996,10 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             list,
             scalar_carrier,
             at_least_only,
+            stated_size,
             ..
         } => {
-            return d.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
+            return d.checked_one(w, list, *scalar_carrier, *at_least_only, *stated_size, parent_prec);
         }
         SqlExpr::CompactList { list, .. } => return d.compact_list(w, list, parent_prec),
         // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as sites,
@@ -1696,17 +1696,6 @@ pub fn write_bound<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, b: &Bound) -> R
     Ok(())
 }
 
-/// Upstream's text for a frame that starts after it ends (legend-pure's `rows`/`_range` assert), verbatim, as the
-/// lowering raises it for literal bounds (Java's `FrameGuard.ORDER`).
-pub const FRAME_ORDER: &str =
-    "Invalid window frame boundary - lower bound of window frame cannot be greater than the upper bound!";
-
-/// A computed offset that is negative or empty: lite reads a bound's direction from its shape (S170; Java's
-/// `FrameGuard.SIGN`).
-pub const FRAME_SIGN: &str = "Invalid window frame boundary - a window frame bound written -(n) is n before the current \
-                              row and any other n after it, so a computed n must be neither negative nor empty \
-                              (docs/SEMANTICS_REGISTER.md S170)";
-
 /// A window inside the check of its computed offsets (Java's `FrameGuard.guarded`, main's fa9ecbe27): `CASE WHEN <a
 /// start after the end> THEN <raise> WHEN <a negative or empty offset> THEN <raise> ELSE <window> END`, the database
 /// working out the offsets as upstream checks the numbers it computed; none where its frame has no computed offset or
@@ -1725,12 +1714,22 @@ pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
     if f.checked || !f.computed() {
         return Ok(None);
     }
-    let raise = |message: &str| crate::build::call(SqlFn::Error, vec![crate::build::string_lit(message)]);
+    // the raise of a kind (main's D1.1 for #81's frame guard, 637765d6bc): the product writes the kind, the edge its
+    // sentence
+    let raise = |kind: RaiseKind| {
+        crate::build::call(
+            SqlFn::Error,
+            vec![SqlExpr::RaiseText {
+                kind,
+                operands: Vec::new(),
+            }],
+        )
+    };
     let mut whens = Vec::with_capacity(2);
     if let (Some(lo), Some(hi)) = (signed(&f.from)?, signed(&f.to)?) {
         whens.push(crate::build::when(
             crate::build::call(SqlFn::Greater, vec![lo, hi]),
-            raise(FRAME_ORDER),
+            raise(RaiseKind::WindowFrameInverted),
         ));
     }
     let mut bad: Option<SqlExpr> = None;
@@ -1748,7 +1747,7 @@ pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
         });
     }
     if let Some(bad) = bad {
-        whens.push(crate::build::when(bad, raise(FRAME_SIGN)));
+        whens.push(crate::build::when(bad, raise(RaiseKind::WindowFrameOffsetInvalid)));
     }
     let checked = SqlExpr::WindowCall {
         r#fn: r#fn.clone(),
@@ -1757,7 +1756,7 @@ pub fn frame_guarded(e: &SqlExpr) -> Result<Option<SqlExpr>, Refusal> {
         frame: Some(f.as_checked()),
         r#type: r#type.clone(),
     };
-    Ok(Some(crate::build::case(whens, Some(checked))))
+    Ok(Some(crate::build::case_reason(whens, Some(checked), Reason::Raise)))
 }
 
 /// A bound's signed place, before the current row negative (Java's `FrameGuard.signed`): none for an unbounded side.
@@ -2181,13 +2180,19 @@ pub fn placeholder<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, p: &PlanParam<'
     } else {
         "DateTime"
     };
+    // PARAMETER_FRACTION_NOT_KEPT: its facts the operands -- the kind, the parameter's name, the database, the digits
+    // it keeps (main's BE-P, merged 2026-11-30)
     let raise = crate::build::call(
         SqlFn::Error,
-        vec![crate::build::string_lit(&format!(
-            "the {kind} parameter '{}' has more fraction digits than {} keeps ({kept}): refused, never cut (S181)",
-            p.name,
-            d.simple_name()
-        ))],
+        vec![SqlExpr::RaiseText {
+            kind: RaiseKind::ParameterFractionNotKept,
+            operands: vec![
+                crate::build::string_lit(kind),
+                crate::build::string_lit(p.name),
+                crate::build::string_lit(d.product()),
+                crate::build::int_lit(i64::from(kept)),
+            ],
+        }],
     );
     let value = |w: &mut SqlWriter| -> Result<(), Refusal> {
         w.append("CAST(")
@@ -2837,17 +2842,20 @@ pub fn csv_record_check<D: AnsiSqlRenderer>(d: &D, width: usize) -> Result<Strin
             origin: Origin::Derived,
         },
     );
-    let check = crate::build::case(
+    let width_lit = i64::try_from(width).map_err(|_| Refusal::illegal_argument("a CSV table of too many columns"))?;
+    let check = crate::build::case_reason(
         vec![crate::build::when(
             crate::build::call(SqlFn::IsNotNull, vec![SqlExpr::Column(column)]),
             crate::build::call(
                 SqlFn::Error,
-                vec![crate::build::string_lit(&format!(
-                    "a record of the CSV file has more cells than its table's {width} column(s)"
-                ))],
+                vec![SqlExpr::RaiseText {
+                    kind: RaiseKind::CsvTooWide,
+                    operands: vec![crate::build::int_lit(width_lit)],
+                }],
             ),
         )],
         Some(crate::build::bool_lit(true)),
+        Reason::Raise,
     );
     let mut w = SqlWriter::new();
     w.expr(d, &check, 0)?;

@@ -1315,7 +1315,7 @@ fn delivered_value(e: &SqlExpr, label: &SqlType) -> Option<SqlExpr> {
 
 /// A big integer's value, raised past 64 bits.
 fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
-    build::case(
+    build::case_reason(
         vec![build::when(
             build::call(
                 SqlFn::Or,
@@ -1324,12 +1324,17 @@ fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
                     build::call(SqlFn::Less, vec![e.clone(), build::int_lit(i64::MIN)]),
                 ],
             ),
+            // INTEGER_PAST_64_BITS, its fact the database (main's raises as sites, merged 2026-11-30)
             build::call(
                 SqlFn::Error,
-                vec![build::string_lit("an integer past 64 bits has no SQLite value")],
+                vec![SqlExpr::RaiseText {
+                    kind: lite_sql::RaiseKind::IntegerPast64Bits,
+                    operands: vec![build::string_lit("SQLite")],
+                }],
             ),
         )],
         Some(e.clone()),
+        lite_sql::Reason::Raise,
     )
 }
 

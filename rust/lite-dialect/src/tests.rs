@@ -658,9 +658,17 @@ fn a_plan_parameter_is_bound_and_a_declared_one_typed_by_its_kind() {
         "{}",
         st.sql
     );
+    // its raise a site of the statement, PARAMETER_FRACTION_NOT_KEPT, its facts the operands (main's BE-P)
     assert!(
+        st.sql.contains("error(chr(31) || ('\u{1c}LG#1') || chr(31))"),
+        "{}",
         st.sql
-            .contains("the DateTime parameter ''ts'' has more fraction digits than DuckDb keeps (6)")
+    );
+    assert_eq!(
+        list_text(&st.sites),
+        "[RaiseSite[n=1, kind=PARAMETER_FRACTION_NOT_KEPT, operands=[StringLit[value=DateTime, type=Typed[type=VARCHAR, \
+         nullable=false]], StringLit[value=ts, type=Typed[type=VARCHAR, nullable=false]], StringLit[value=DuckDB, \
+         type=Typed[type=VARCHAR, nullable=false]], IntLit[value=6, type=Typed[type=BIGINT, nullable=false]]]]]"
     );
     assert_eq!(st.binds.len(), 7);
     assert!(
@@ -751,10 +759,19 @@ fn a_checked_one_spells_puress_size_guard() {
         stated_size: None,
         r#type: TypeFact::Unknown,
     };
+    // its raise a site of the statement (main's raises as sites): SIZE_NOT_MULTIPLICITY, the bound and the size
+    let st = SqlDialect::render_statement(&DuckDb::new(), of_one(one)).unwrap();
     assert_eq!(
-        render(one),
-        "CASE WHEN t0.XS IS NULL OR len(t0.XS) <> 1 THEN error(chr(31) || (concat('Cannot cast a collection of size ', \
-         CAST(coalesce(len(t0.XS), 0) AS VARCHAR), ' to multiplicity [1]')) || chr(31)) ELSE list_extract(t0.XS, 1) END"
+        st.sql,
+        "SELECT CASE WHEN t0.XS IS NULL OR len(t0.XS) <> 1 THEN error(chr(31) || ('\u{1c}LG#1') || chr(31)) ELSE \
+         list_extract(t0.XS, 1) END AS v"
+    );
+    assert_eq!(
+        list_text(&st.sites),
+        "[RaiseSite[n=1, kind=SIZE_NOT_MULTIPLICITY, operands=[StringLit[value=[1], type=Typed[type=VARCHAR, \
+         nullable=false]], Call[fn=COALESCE, args=[Call[fn=LIST_LENGTH, args=[Column[table=t0, name=XS, \
+         type=Typed[type=BIGINT, nullable=true], origin=PHYSICAL]], type=Typed[type=BIGINT, nullable=true]], \
+         IntLit[value=0, type=Typed[type=BIGINT, nullable=false]]], type=Typed[type=BIGINT, nullable=false]]]]]"
     );
 }
 
@@ -1061,8 +1078,15 @@ fn a_computed_frame_offset_is_written_inside_its_check() {
         }),
     );
     let s = select(vec![proj(w, Some("s"))], table("T", "t0"));
-    let sql = SqlDialect::render(&DuckDb::new(), query(s)).unwrap();
+    let st = SqlDialect::render_statement(&DuckDb::new(), query(s)).unwrap();
+    let sql = &st.sql;
     assert!(sql.contains("ROWS BETWEEN (3 - 1) PRECEDING AND CURRENT ROW"), "{sql}");
     assert!(sql.starts_with("SELECT CASE WHEN -(3 - 1) > 0 THEN error("), "{sql}");
-    assert!(sql.contains(crate::ansi::FRAME_ORDER) && sql.contains("S170"), "{sql}");
+    // its two raises are kinds, the statement's sites (main's 637765d6bc, merged 2026-11-30)
+    assert!(sql.contains("\u{1c}LG#1") && sql.contains("\u{1c}LG#2"), "{sql}");
+    assert_eq!(
+        list_text(&st.sites),
+        "[RaiseSite[n=1, kind=WINDOW_FRAME_INVERTED, operands=[]], RaiseSite[n=2, kind=WINDOW_FRAME_OFFSET_INVALID, \
+         operands=[]]]"
+    );
 }

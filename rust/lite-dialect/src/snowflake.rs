@@ -1936,11 +1936,27 @@ impl AnsiSqlRenderer for Snowflake {
                 ..
             } = &p.expr
         {
-            let raised = self.raise(args, Some(&out.r#type))?;
+            // its raise's message made this dialect's text first (Java's `raise(raised(call).args(), ...)`)
+            let raised = self.raise(ansi::raised(self, SqlFn::Error, args)?, Some(&out.r#type))?;
             w.piece(&*raised)?;
             return Ok(());
         }
         ansi::projection_value(self, w, p)
+    }
+
+    /// A guarded parse's raise, typed as the slot (the bare raise is VARCHAR here, `raise`; Java's `raiseAs`).
+    fn raise_as(&self, w: &mut SqlWriter, raise: &SqlExpr, slot: &SqlType) -> Result<(), Refusal> {
+        let SqlExpr::Call {
+            r#fn: SqlFn::Error,
+            args,
+            ..
+        } = raise
+        else {
+            return w.expr(self, raise, 0).map(|_| ());
+        };
+        let raised = self.raise(ansi::raised(self, SqlFn::Error, args)?, Some(slot))?;
+        w.piece(&*raised)?;
+        Ok(())
     }
 
     /// The base CASE, with a branch that IS error() raised in the CASE's own type.
@@ -2083,7 +2099,7 @@ impl Snowflake {
                 r#fn: SqlFn::Error,
                 args,
                 ..
-            } => self.raise(args, slot),
+            } => self.raise(ansi::raised(self, SqlFn::Error, args)?, slot),
             other => Ok(self.ex(other, 0)),
         }
     }

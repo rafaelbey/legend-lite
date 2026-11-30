@@ -2859,9 +2859,10 @@ impl AnsiSqlRenderer for EngineStyle {
         list: &SqlExpr,
         scalar_carrier: bool,
         at_least_only: bool,
+        stated_size: Option<i32>,
         parent_prec: i32,
     ) -> Result<(), Refusal> {
-        let _ = (scalar_carrier, at_least_only);
+        let _ = (scalar_carrier, at_least_only, stated_size);
         w.expr(self, list, parent_prec)?;
         Ok(())
     }
