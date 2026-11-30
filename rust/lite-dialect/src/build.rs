@@ -150,10 +150,10 @@ pub fn call(f: SqlFn, args: Vec<SqlExpr>) -> SqlExpr {
 }
 
 /// A dialect's own CASE: `new SqlExpr.Case(whens, otherwise, Reason.DIALECT)`, the reason main's dialects give the
-/// nodes they build for a database's own requirement (merged 2026-11-30 at `8d6bc27c5`). A rebuilt node keeps its own
-/// reason ([`case_reason`]).
-// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:Case (each dialect site's own Reason: main's dialects
-// build a few CASEs for another reason -- PRINT, RAISE -- which the dialect replay names site by site)
+/// nodes they build for a database's own requirement (merged 2026-11-30 at `8d6bc27c5`). Every site main's dialects
+/// build a CASE at for another reason names it with [`case_reason`] -- RAISE (checkedOne's scalar guard, FrameGuard,
+/// csvRecordCheck, SQLite's big integer) and PRINT (FloatShortestText, CellTexts, DateTimeCanonText) -- and a rebuilt
+/// node keeps its own (the stage B dialect replay, 2026-11-30: each site held to main's).
 pub fn case(whens: Vec<When>, otherwise: Option<SqlExpr>) -> SqlExpr {
     case_reason(whens, otherwise, Reason::Dialect)
 }
@@ -176,10 +176,9 @@ pub fn when(condition: SqlExpr, then: SqlExpr) -> When {
 
 /// A dialect's own CAST: `new SqlExpr.Cast(value, target, Reason.DIALECT)`, the reason main's dialects give the nodes
 /// they build for a database's own requirement (merged 2026-11-30 at `8d6bc27c5`; until then `new Cast(value, target)`,
-/// not conform). A rebuilt node keeps its own reason ([`cast_reason`]).
-// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:Cast (each dialect site's own Reason: main's dialects
-// build a few CASTs for another reason -- PRINT in FloatShortestText, RAISE, OPERATOR -- which the dialect replay names
-// site by site)
+/// not conform). Every site main's dialects build a CAST at for another reason names it with [`cast_reason`] -- PRINT
+/// (FloatShortestText, a Float's text's `asDouble`), JUDGE (H2's judged navigation), OPERATOR (DuckDB's widened decimal
+/// product, written with its arm) -- and a rebuilt node keeps its own (the stage B dialect replay, 2026-11-30).
 pub fn cast(value: SqlExpr, target: SqlType) -> SqlExpr {
     cast_reason(value, target, Reason::Dialect)
 }
