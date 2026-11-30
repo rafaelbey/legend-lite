@@ -9,7 +9,6 @@
 use crate::float_text;
 use crate::java::{big_decimal_plain, column_type_text, expr_text, output_cols_text, plain, simple_name};
 use crate::passes::{FloatShortestTextExpansion, StoredReads};
-use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
 use crate::rewriter::SqlRewriter;
@@ -250,13 +249,11 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     ps
 }
 
-/// Java's `raw`: the engine's H2 text is the one translated language.
+/// Java's `raw`: a raw statement AS WRITTEN (main's Phase 6 B4 (ii), `21102e98f5`, merged 2026-11-30: the product runs
+/// executeInDb's text as written; legend-engine's H2 text is translated by the compatibility edge's dialects alone).
 pub fn raw<D: AnsiSqlRenderer>(d: &D, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
-    if written_for == Some(raw_sql::ENGINE_TEXT) {
-        d.from_engine_text(statement)
-    } else {
-        Ok(statement.to_owned())
-    }
+    let _ = (d, written_for);
+    Ok(statement.to_owned())
 }
 
 /// A HUGEINT-fact integer literal: bare.
@@ -1401,9 +1398,38 @@ pub fn not_prefix<D: AnsiSqlRenderer>(
     Ok(())
 }
 
+/// Java's `negation`: `-x`; `-(x)` when x's text starts with a minus, which after this one would write `--`, a comment
+/// (main's B3 step 1b review, `90cc680618`, merged 2026-11-30).
 pub fn negation<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-    w.append("-").expr(d, arg(a, 0)?, 7)?;
+    let x = arg(a, 0)?;
+    if d.writes_leading_minus(x) {
+        w.append("-(").expr(d, x, 0)?.append(")");
+    } else {
+        w.append("-").expr(d, x, 7)?;
+    }
     Ok(())
+}
+
+/// Java's base `writesLeadingMinus`: whether `x`'s text starts with a minus -- a negative number literal, written bare,
+/// a negation, or a cast written as its value alone (to the tagged carrier) over one of those.
+pub fn writes_leading_minus<D: AnsiSqlRenderer>(d: &D, x: &SqlExpr) -> bool {
+    match x {
+        SqlExpr::IntLit { value, .. } => *value < 0,
+        SqlExpr::FloatLit { value, .. } => value.value().is_sign_negative(),
+        SqlExpr::DecimalLit { value, .. } => {
+            let s = value.as_str();
+            s.starts_with('-') && s.bytes().any(|b| (b'1'..=b'9').contains(&b))
+        }
+        SqlExpr::Call {
+            r#fn: SqlFn::Negate, ..
+        } => true,
+        SqlExpr::Cast {
+            value,
+            target: SqlType::Tagged { .. },
+            ..
+        } => d.writes_leading_minus(value),
+        _ => false,
+    }
 }
 
 pub fn is_null_test<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {

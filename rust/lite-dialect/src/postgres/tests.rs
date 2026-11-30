@@ -1246,9 +1246,10 @@ fn the_engines_h2_text_is_read_with_postgres_types_and_folded_bare_names() {
         "select CURRENT_TIMESTAMP from dual"
     );
     assert_eq!(d.raw("select 1", Some("H2")), Ok("select 1".into()));
+    // the product runs a raw statement as written, the engine's H2 text too (main's 21102e98f5)
     assert_eq!(
         d.raw("CREATE TABLE T (A TINYINT)", Some("H2")),
-        Ok("CREATE TABLE T (\"a\" SMALLINT)".into())
+        Ok("CREATE TABLE T (A TINYINT)".into())
     );
     assert_eq!(
         d.raw("CREATE TABLE T (A TINYINT)", Some("Postgres")),

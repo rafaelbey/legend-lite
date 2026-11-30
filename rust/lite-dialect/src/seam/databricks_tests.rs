@@ -60,13 +60,10 @@ fn queries_render_as_databricks_writes_them() {
         ok(DB, "query.renderStatement", &wrap("query", SELECT)),
         r#"{"sql":"SELECT 1L AS `b`, 'it\\'s' AS `s`\nLIMIT 5\nOFFSET 3","binds":[],"regions":[],"sites":[]}"#
     );
-    let r = refused(DB, "query.render", &wrap("query", RAW_SELECT));
+    // raw text written for the engine's H2 is run as written (main's 21102e98f5)
     assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached Databricks, which has no translation of it"
-        )
+        ok(DB, "query.render", &wrap("query", RAW_SELECT)),
+        r#""SELECT *\nFROM (select 1) AS `_p`\nLIMIT 0""#
     );
 }
 

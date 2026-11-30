@@ -3485,7 +3485,7 @@ impl SqlDialect for EngineStyle {
 
     /// H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` (main's EngineStyleH2.java at 4dfbb5b76, merged 2026-11-23: `H2.DATABASE_SETTINGS`).
     fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
-        Some(crate::h2::database_settings())
+        Some(crate::h2::database_settings(crate::h2::ENGINE_SETTINGS))
     }
 
     fn dialect_name(&self) -> &'static str {

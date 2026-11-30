@@ -278,10 +278,12 @@ fn names_are_spelled_by_duckdbs_rules() {
 }
 
 #[test]
-fn raw_text_is_translated_only_from_the_engines_h2() {
+fn raw_text_is_run_as_written_and_only_the_engines_text_op_translates() {
+    // the product runs a raw statement as written, the engine's H2 text too (main's 21102e98f5): the translation is
+    // the compatibility edge's
     assert_eq!(
         ok("raw", r#"{"statement":"create schema S","writtenFor":"H2"}"#),
-        r#""Create schema if not exists S""#
+        r#""create schema S""#
     );
     assert_eq!(
         ok("raw", r#"{"statement":"create schema S","writtenFor":"DuckDB"}"#),

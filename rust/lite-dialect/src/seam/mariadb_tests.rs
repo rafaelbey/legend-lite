@@ -166,10 +166,10 @@ fn names_are_each_databases() {
             answer("raw", r#"{"statement":"select 1","writtenFor":null}"#),
             r#""select 1""#
         );
-        let r = refused(spec, "raw", r#"{"statement":"select 1","writtenFor":"H2"}"#);
+        // the engine's H2 text too, as written: the product runs a raw statement as written (main's 21102e98f5)
         assert_eq!(
-            r.message,
-            "the engine's H2 text reached MariaDB, which has no translation of it"
+            answer("raw", r#"{"statement":"select 1","writtenFor":"H2"}"#),
+            r#""select 1""#
         );
         assert_eq!(
             answer(

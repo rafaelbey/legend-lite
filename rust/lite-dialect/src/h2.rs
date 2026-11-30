@@ -1906,9 +1906,10 @@ impl crate::dialect::SqlDialect for H2 {
         None
     }
 
-    /// H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` (main's H2.java at 4dfbb5b76, merged 2026-11-23: `H2.DATABASE_SETTINGS`).
+    /// The product's H2's settings: H2's own defaults, `MODE=REGULAR` and `DEFAULT_NULL_ORDERING=LOW` (main's
+    /// `ProductDatabaseSettings`, the audit's J22 RULED 2026-11-17; merged 2026-11-30 at `8d6bc27c5`).
     fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
-        Some(crate::h2::database_settings())
+        Some(crate::h2::database_settings(PRODUCT_SETTINGS))
     }
 
     fn dialect_name(&self) -> &'static str {
@@ -1997,9 +1998,15 @@ impl crate::dialect::SqlDialect for H2 {
     }
 }
 
-/// H2's required settings (main's `H2.DATABASE_SETTINGS` at `4dfbb5b76`, merged 2026-11-23): `MODE=LEGACY` and
-/// `DEFAULT_NULL_ORDERING=HIGH`, with main's `differing` statement answering each the database has otherwise
-/// (`NAME=VALUE`, or `NAME=(not reported)`), by name.
+/// The product's H2 settings (Java's `ProductDatabaseSettings.REQUIRED`, the audit's J22, RULED by the user 2026-11-17;
+/// merged 2026-11-30 at `8d6bc27c5`): H2's own defaults, what a bare 2.5.252 database answers; the null placement is
+/// written on every sort key, as on every other database.
+pub const PRODUCT_SETTINGS: &[(&str, &str)] = &[("MODE", "REGULAR"), ("DEFAULT_NULL_ORDERING", "LOW")];
+
+/// Legend-engine's H2 settings (the edge's form of the kind, `EngineDatabaseSettings`): `MODE=LEGACY` and
+/// `DEFAULT_NULL_ORDERING=HIGH`, the engine-text dialects' until the edge's replay deletes them.
+pub const ENGINE_SETTINGS: &[(&str, &str)] = &[("MODE", "LEGACY"), ("DEFAULT_NULL_ORDERING", "HIGH")];
+
 /// The words H2 2.x reserves that legend-engine's own H2 session frees (Java's `H2.NON_KEYWORDS`: H2Manager's list,
 /// 4.145.0, main's J22), so a golden replayed here reads as it did in the engine's run.
 pub const NON_KEYWORDS: &str = "ANY,ASYMMETRIC,AUTHORIZATION,CAST,CURRENT_PATH,CURRENT_ROLE,DAY,DEFAULT,ELSE,END,HOUR,KEY,\
@@ -2032,11 +2039,14 @@ fn freed_by_the_engine(name: &str) -> bool {
     bare_part(name) && FREED_BY_THE_ENGINE.iter().any(|w| *w == name.to_lowercase())
 }
 
-pub(crate) fn database_settings() -> crate::dialect::DatabaseSettings {
-    let required = vec![
-        ("MODE".to_owned(), "LEGACY".to_owned()),
-        ("DEFAULT_NULL_ORDERING".to_owned(), "HIGH".to_owned()),
-    ];
+/// Java's `H2.settings(required)`: `required` with the statement answering each of them the database does NOT have,
+/// as one text (`NAME=VALUE`, by name; `NAME=(not reported)` for one it does not report at all): none where it has them
+/// all.
+pub(crate) fn database_settings(required: &[(&str, &str)]) -> crate::dialect::DatabaseSettings {
+    let required: Vec<(String, String)> = required
+        .iter()
+        .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+        .collect();
     let mut sql = String::from("SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ");
     for (i, (name, value)) in required.iter().enumerate() {
         if i > 0 {
