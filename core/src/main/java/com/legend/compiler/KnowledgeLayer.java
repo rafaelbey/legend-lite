@@ -240,10 +240,12 @@ public final class KnowledgeLayer {
      * silently empty answer (F7.8). Until 2026-11-15 a raw
      * IllegalStateException, "class unresolved on a hierarchy walk (a real
      * model gap)", from 4 of the normalizer oracle's texts (the normalizer
-     * batch, item 7, ruling 29's second policy). */
+     * batch, item 7, ruling 29's second policy). Since 2026-11-30 the
+     * catalog's MISSING over [type, fqn], the same words (the coordinator's
+     * condition 3 under ruling 48: until then a literal here). */
     private ClassDefinition superClass(String fqn) {
         return hierarchyClass(fqn).orElseThrow(() -> new ModelException(LegendCompileException.Phase.MODEL,
-                "Can't find type '" + fqn + "'"));
+                com.legend.error.CompileKind.MISSING, java.util.List.of("type", fqn)));
     }
 
     /** The declared type of property {@code name} as seen from

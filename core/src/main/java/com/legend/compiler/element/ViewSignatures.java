@@ -243,21 +243,23 @@ public final class ViewSignatures {
         }
     }
 
-    /** The engine's getColumn refusal (HelperRelationalBuilder.java:160-165). */
+    /** The engine's getColumn refusal (HelperRelationalBuilder.java:160-165): the catalog's MISSING over [column, c],
+     *  the same words (2026-11-30, the coordinator's condition 3 under ruling 48: until then a literal here). */
     private static com.legend.error.ModelException cantFindColumn(String column) {
         return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                "Can't find column '" + column + "'");
+                com.legend.error.CompileKind.MISSING, List.of("column", column));
     }
 
     /** The engine's getRelation refusal (HelperRelationalBuilder.java:284-293): the table, its schema ({@code default}
-     *  when unwritten) and the database's own name. */
+     *  when unwritten) and the database's own name -- the port's kind MISSING_TABLE (2026-11-30, the coordinator's
+     *  condition 3 under ruling 48: until then a literal here, the same words). */
     private static com.legend.error.ModelException cantFindTable(String spelled, String dbFqn) {
         int dot = spelled.lastIndexOf('.');
         String schema = schemaOf(spelled);
         String table = dot < 0 ? spelled : spelled.substring(dot + 1);
         return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                "Can't find table '" + table + "' in schema '" + schema + "' and database '"
-                        + com.legend.protocol.Protocol.splitFqn(dbFqn)[1] + "'");
+                com.legend.error.CompileKind.MISSING_TABLE,
+                List.of(table, schema, com.legend.protocol.Protocol.splitFqn(dbFqn)[1]));
     }
 
     /** A spelled relation's schema: what precedes its last dot, {@code default} when there is none. */
@@ -270,8 +272,10 @@ public final class ViewSignatures {
      *  database 'D'}, the database written as its own name (the engine concatenates the Database itself, whose text is
      *  its name: asked of the engine, 2026-11-14, the names batch). */
     private static com.legend.error.ModelException cantFindSchema(String schema, String dbFqn) {
+        // the port's kind MISSING_SCHEMA (2026-11-30, condition 3 under ruling 48: until then a literal, the same words)
         return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                "Can't find schema '" + schema + "' in database '" + com.legend.protocol.Protocol.splitFqn(dbFqn)[1] + "'");
+                com.legend.error.CompileKind.MISSING_SCHEMA,
+                List.of(schema, com.legend.protocol.Protocol.splitFqn(dbFqn)[1]));
     }
 
     /** Whether the engine's schemaExists is false (HelperRelationalBuilder.java:369-379): the schema is not default, the

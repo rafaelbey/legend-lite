@@ -97,9 +97,11 @@ final class AssociationSynthesis {
             // an association mapping compiles). Until 2026-11-15 (the normalizer's second batch, item 1, AS:87;
             // ENGINE-SOURCED read, the residue a tolerant build's: a strict one's name resolution qualifies the name
             // first)
+            // (the catalog's MISSING over [association, name] since 2026-11-30, the same words: the coordinator's
+            // condition 3 under ruling 48)
             AssociationDefinition ad = resolveAssociation(model, relOwners.get(ri), rel.associationName()).orElseThrow(() ->
-                    new ModelException(LegendCompileException.Phase.MAPPING,
-                            "Can't find association '" + rel.associationName() + "'"));
+                    new ModelException(LegendCompileException.Phase.MAPPING, com.legend.error.CompileKind.MISSING,
+                            java.util.List.of("association", rel.associationName())));
             // per (source set, property): a pair group whose TARGET class
             // is union- or inheritance-mapped (or cannot anchor a
             // predicate) is a ROUTED group — ALL its entries, single-hop
@@ -516,8 +518,9 @@ final class AssociationSynthesis {
         // the mapping's kind, "Association mapping kind Cross not supported" (census ASK 13, ruling 30; the normalizer
         // batch, item 2)
         if (!(am instanceof AssociationMapping.Relational rel)) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "Can't find association '" + am.associationName() + "'");
+            // the catalog's MISSING since 2026-11-30, the same words (condition 3 under ruling 48)
+            throw new ModelException(LegendCompileException.Phase.NORMALIZE, com.legend.error.CompileKind.MISSING,
+                    java.util.List.of("association", am.associationName()));
         }
         AssociationDefinition ad = resolveAssociation(model, md, am)
                 .orElseThrow(() -> new ModelException(LegendCompileException.Phase.NORMALIZE, 

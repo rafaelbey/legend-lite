@@ -12,7 +12,8 @@
 //! a Java record's frames and position, so one that had any would differ).
 //!
 //! Values are UTF-16 units, as Java's strings are; a sentence substitutes them unit for unit, so a lone surrogate in a
-//! name survives.
+//! name survives. The kinds are main's 27, then the port's own block (Java's CompileKind holds the same, marked and
+//! dated: the coordinator's condition 3 under ruling 48, 2026-11-30).
 
 use std::fmt;
 
@@ -139,6 +140,42 @@ compile_kinds! {
     /// A Data element's table more than one Database declares: the element, the table, the Databases (lite's own).
     DataTableDeclaredTwice = "DATA_TABLE_DECLARED_TWICE",
         "the Data element %1$s fills %2$s, which more than one Database declares %3$s", Compiling;
+
+    // ---- THE PORT'S OWN KINDS (2026-11-30: the coordinator's condition 3 under the owner's ruling 48; register row
+    // S1105): Java's CompileKind's marked block, mirrored -- refusals the port raises in legend-engine's words where
+    // main raises none, each its site's literal until the merge of main at 8d6bc27c5, its bytes unchanged. ----
+
+    /// A table a view's join or filter names that the view's schema does not have: the table, its schema, the
+    /// database's own name (lite-names' view signatures, register S1376).
+    MissingTable = "MISSING_TABLE", "Can't find table '%1$s' in schema '%2$s' and database '%3$s'", Compiling;
+    /// A schema a view's join or filter names that the database and its includes do not declare: the schema, the
+    /// database's own name (lite-names' view signatures, register S1376).
+    MissingSchema = "MISSING_SCHEMA", "Can't find schema '%1$s' in database '%2$s'", Compiling;
+    /// A join a view or a mapping names that its database does not have: the join, the database's own name
+    /// (lite-normalizer's mapping validation, register S1376).
+    MissingJoin = "MISSING_JOIN", "Can't find join '%1$s' in database '%2$s'", Compiling;
+    /// A property mapping's join chain whose hop does not depart from the table it is at: the join, the table
+    /// (lite-normalizer's mapping validation, ruling 37 (b)).
+    JoinMissesSourceTable = "JOIN_MISSES_SOURCE_TABLE",
+        "Mapping error: the join %1$s does not contain the source table %2$s", Compiling;
+    /// A ModelJoin body's or an XStore line's property its receiver's class does not have: the property, the class
+    /// (lite-normalizer's mapping validation).
+    MissingPropertyInClass = "MISSING_PROPERTY_IN_CLASS", "Can't find property '%1$s' in class '%2$s'", Compiling;
+    /// An M2M property binding of a property the class does not have: the property, the class and its
+    /// generalizations by simple name, nearest first, then `Any`, joined by ", " (register S1389).
+    MissingPropertyInHierarchy = "MISSING_PROPERTY_IN_HIERARCHY", "Can't find property '%1$s' in [%2$s]", Compiling;
+    /// An M2M class-typed property's set id no set of the closure answers to: the id (register S1395).
+    MissingClassMappingId = "MISSING_CLASS_MAPPING_ID", "Can't find class mapping '%1$s'", Compiling;
+    /// An enumeration mapping's value its enumeration does not declare: the value, the enumeration's path.
+    MissingEnumValue = "MISSING_ENUM_VALUE", "Can't find enum value '%1$s' in enumeration '%2$s'", Compiling;
+    /// A relational set reading no table and extending none: the set's id as written, `null` for an unlabelled one
+    /// (register S1097).
+    MainTableUninferred = "MAIN_TABLE_UNINFERRED",
+        "Can't find the main table for class '%1$s'. Please specify a main table using the ~mainTable directive.",
+        Compiling;
+    /// A call no overload takes: the call with its arguments' types, then the candidates' sections (the typer's,
+    /// Java's alone until G is ported; register S1007).
+    NoMatchingFunction = "NO_MATCHING_FUNCTION", "Can't find a match for function '%1$s'.\n%2$s", Compiling;
 }
 
 /// A format's piece: text, or the operand at a 0-based index.

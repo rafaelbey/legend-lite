@@ -154,15 +154,11 @@ pub fn validate_pm_names(
 /// 'J' not found in db 'D'; ..." (a view's: the normalizer batch, item 5; a mapping's: the normalizer's second batch,
 /// item 4 (a); register row S1376).
 pub fn join_not_found(join_name: &JStr, db: &JStr) -> Thrown {
-    Thrown::model(
+    // the port's kind MISSING_JOIN since 2026-11-30, the same words (the coordinator's condition 3 under ruling 48)
+    Thrown::model_kind(
         Phase::Normalize,
-        cat!(
-            "Can't find join '",
-            join_name,
-            "' in database '",
-            &lite_names::view_signatures::db_name(db),
-            "'"
-        ),
+        CompileKind::MissingJoin,
+        vec![join_name.clone(), lite_names::view_signatures::db_name(db)],
         None,
     )
 }
@@ -240,14 +236,11 @@ fn validate_chain(chain: &[Arc<JoinChainElement>], db: &JStr, start: &JStr, mode
             }
         }
         if !tables.contains(&at) {
-            return Err(Thrown::model(
+            // the port's kind JOIN_MISSES_SOURCE_TABLE since 2026-11-30, the same words (condition 3 under ruling 48)
+            return Err(Thrown::model_kind(
                 Phase::Mapping,
-                cat!(
-                    "Mapping error: the join ",
-                    &hop.join_name,
-                    " does not contain the source table ",
-                    &bare_table(&at)
-                ),
+                CompileKind::JoinMissesSourceTable,
+                vec![hop.join_name.clone(), bare_table(&at)],
                 None,
             ));
         }
@@ -286,11 +279,13 @@ pub fn validate_m2m_routes(
 
 // ==== legend-engine's compile of an association mapping's lambdas (the normalizer's second batch, item 4 (e)) ====
 
-/// A check that cannot be made exact here: lite's own refusal (or deferral) stands.
+/// A check that cannot be made exact here: lite's own refusal (or deferral) stands. (A missing property is its kind's
+/// operands since 2026-11-30, [the property, the class]: the port's kind MISSING_PROPERTY_IN_CLASS, the same words --
+/// the coordinator's condition 3 under ruling 48; until then the sentence was built here.)
 const HOLD: &str = "\u{0}hold";
 
-fn hold() -> JStr {
-    JStr::from(HOLD)
+fn hold() -> Vec<JStr> {
+    vec![JStr::from(HOLD)]
 }
 
 /// `MappingValidation.requireEngineModelJoin`: legend-engine's checks of a ModelJoin association mapping's lambda when
@@ -337,7 +332,12 @@ pub fn require_engine_model_join(
         miss = first_missing(body, &binding(&pm2.1, &c2, &pm2.0, &c1), &none, model)?;
     }
     match miss {
-        Some(m) if m != hold() => Err(Thrown::model(Phase::Mapping, m, None)),
+        Some(m) if m != hold() => Err(Thrown::model_kind(
+            Phase::Mapping,
+            CompileKind::MissingPropertyInClass,
+            m,
+            None,
+        )),
         _ => Ok(()),
     }
 }
@@ -380,7 +380,12 @@ pub fn require_engine_xstore(
         }
         if let Some(m) = first_missing(&line.expression, &bind, &locals, model)? {
             if m != hold() {
-                return Err(Thrown::model(Phase::Mapping, m, None));
+                return Err(Thrown::model_kind(
+                    Phase::Mapping,
+                    CompileKind::MissingPropertyInClass,
+                    m,
+                    None,
+                ));
             }
             return Ok(());
         }
@@ -516,13 +521,14 @@ fn binding(tgt_var: &JStr, tgt_cls: &JStr, src_var: &JStr, src_cls: &JStr) -> Ha
 }
 
 /// `MappingValidation.firstMissing`: the first property the expression reads of a class that has it not, in the
-/// engine's typing order; none when it reads none; [`HOLD`] outside the shapes where that is exact.
+/// engine's typing order, as [the property, the class]; none when it reads none; [`HOLD`] outside the shapes where that
+/// is exact.
 fn first_missing(
     v: &p::ValueSpecification,
     bind: &HashMap<JStr, JStr>,
     locals: &HashMap<JStr, HashSet<JStr>>,
     model: &ModelIndex,
-) -> Result<Option<JStr>, Thrown> {
+) -> Result<Option<Vec<JStr>>, Thrown> {
     match v {
         p::ValueSpecification::AppliedFunction(root) if boolean_call(root) => missing_in(root, bind, locals, model),
         _ => Ok(Some(hold())),
@@ -547,7 +553,7 @@ fn missing_in(
     bind: &HashMap<JStr, JStr>,
     locals: &HashMap<JStr, HashSet<JStr>>,
     model: &ModelIndex,
-) -> Result<Option<JStr>, Thrown> {
+) -> Result<Option<Vec<JStr>>, Thrown> {
     let equal = names_native(af, EQUAL__ANY_MANY__ANY_MANY);
     for arg in af.parameters.iter() {
         let r = match arg {
@@ -568,14 +574,14 @@ fn missing_in(
     Ok(None)
 }
 
-/// `MappingValidation.chain`: a property chain's walk -- its refusal (a missing property's words, or HOLD), else the
+/// `MappingValidation.chain`: a property chain's walk -- its refusal (a missing property's operands, or HOLD), else the
 /// class it lands on (none for a primitive or a local mapping property).
 fn chain(
     v: &p::ValueSpecification,
     bind: &HashMap<JStr, JStr>,
     locals: &HashMap<JStr, HashSet<JStr>>,
     model: &ModelIndex,
-) -> Result<(Option<JStr>, Option<JStr>), Thrown> {
+) -> Result<(Option<Vec<JStr>>, Option<JStr>), Thrown> {
     let ap = match v {
         p::ValueSpecification::Variable(var) => {
             return Ok(match bind.get(&var.name) {
@@ -617,10 +623,7 @@ fn chain(
         if derived || !own.is_empty() {
             return Ok((Some(hold()), None));
         }
-        return Ok((
-            Some(cat!("Can't find property '", &ap.property, "' in class '", &cls, "'")),
-            None,
-        ));
+        return Ok((Some(vec![ap.property.clone(), cls]), None));
     };
     Ok((
         None,

@@ -25,7 +25,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use lite_builtin::pure::catalog;
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_model::linked::LinkedMap;
 use lite_model::protocol as p;
 use lite_model::{
@@ -193,10 +193,17 @@ impl<'m> Knowledge<'m> {
 
     /// `superClass(fqn)`: the class behind a superclass met on a hierarchy walk; a class extending a class the model has
     /// not is the model's error in the engine's words (2026-11-15, the normalizer batch, item 7: it was an
-    /// IllegalStateException).
+    /// IllegalStateException). The catalog's MISSING over [type, fqn] since 2026-11-30, the same words (the coordinator's
+    /// condition 3 under ruling 48).
     fn super_class(&self, fqn: &JStr) -> Result<&'m Arc<ClassDefinition>, Thrown> {
-        self.hierarchy_class(Some(fqn))
-            .ok_or_else(|| Thrown::model(Phase::Model, cat!("Can't find type '", fqn, "'"), None))
+        self.hierarchy_class(Some(fqn)).ok_or_else(|| {
+            Thrown::model_kind(
+                Phase::Model,
+                CompileKind::Missing,
+                vec![JStr::from("type"), fqn.clone()],
+                None,
+            )
+        })
     }
 
     /// `propertyType(cd, name)`: the declared type of property `name` seen from `cd`: its own stored property, else an

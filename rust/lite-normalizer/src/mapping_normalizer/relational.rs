@@ -48,7 +48,7 @@ pub fn synth_relational(
             // a set reading no table and extending none: the model's error, in the engine's words (since 2026-11-15,
             // S1390); a set extending another keeps the deferred refusal
             if rcm.extends_set_id.is_none() {
-                return Err(Thrown::model(Phase::Mapping, main_table_refusal(&rcm), None));
+                return Err(main_table_refusal(&rcm));
             }
             return Err(Thrown::not_implemented(cat!(
                 "Relational mapping without ~mainTable, sourceUrl, or an inferable column binding; class=",
@@ -220,12 +220,14 @@ fn class_simple_name(rcm: &ClassMappingRelational) -> Result<JStr, Thrown> {
 
 /// `MappingNormalizer.mainTableRefusal`: legend-engine's refusal of a set reading no table and extending none, the set's
 /// id as written (`null` for an unlabelled one): the port's refusal by name, kept by the owner's ruling 48 where main
-/// throws a raw NotImplementedException (register row S1097, proposed).
-pub fn main_table_refusal(rcm: &ClassMappingRelational) -> JStr {
-    cat!(
-        "Can't find the main table for class '",
-        &or_null_id(rcm.set_id.as_ref()),
-        "'. Please specify a main table using the ~mainTable directive."
+/// throws a raw NotImplementedException (register row S1097, proposed) -- the port's kind MAIN_TABLE_UNINFERRED over
+/// `String.valueOf(setId)` since 2026-11-30, the same words (the coordinator's condition 3 under ruling 48).
+pub fn main_table_refusal(rcm: &ClassMappingRelational) -> Thrown {
+    Thrown::model_kind(
+        Phase::Mapping,
+        CompileKind::MainTableUninferred,
+        vec![or_null_id(rcm.set_id.as_ref())],
+        None,
     )
 }
 

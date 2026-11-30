@@ -26,7 +26,7 @@
 use std::sync::Arc;
 
 use lite_base::{Alloc, IdSet};
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_model::{
     DatabaseDefinition, DatabaseDefinitionViewDefinition, DatabaseDefinitionViewDefinitionViewColumnMapping, JStr,
     RelationalOperation as Op, cat,
@@ -311,31 +311,29 @@ fn require_columns(store: &dyn StoreLookups, db_fqn: &JStr, op: &Op) -> Result<(
     }
 }
 
-/// The engine's `getColumn` refusal (HelperRelationalBuilder.java:160-165).
+/// The engine's `getColumn` refusal (HelperRelationalBuilder.java:160-165): the catalog's MISSING over [column, c], the
+/// same words (2026-11-30, the coordinator's condition 3 under ruling 48).
 fn cant_find_column(column: &JStr) -> Thrown {
-    Thrown::model(Phase::Model, cat!("Can't find column '", column, "'"), None)
+    Thrown::model_kind(
+        Phase::Model,
+        CompileKind::Missing,
+        vec![JStr::from("column"), column.clone()],
+        None,
+    )
 }
 
 /// The engine's `getRelation` refusal (HelperRelationalBuilder.java:284-293): the table, its schema (`default` when
-/// unwritten) and the database's own name.
+/// unwritten) and the database's own name -- the port's kind MISSING_TABLE (2026-11-30, condition 3 under ruling 48).
 fn cant_find_table(spelled: &JStr, db_fqn: &JStr) -> Thrown {
     let units = &spelled.0;
     let (schema, table) = match units.iter().rposition(|&u| u == u16::from(b'.')) {
         Some(dot) => (JStr::from(&units[..dot]), JStr::from(&units[dot + 1..])),
         None => (JStr::from("default"), spelled.clone()),
     };
-    let name = db_name(db_fqn);
-    Thrown::model(
+    Thrown::model_kind(
         Phase::Model,
-        cat!(
-            "Can't find table '",
-            &table,
-            "' in schema '",
-            &schema,
-            "' and database '",
-            &name,
-            "'"
-        ),
+        CompileKind::MissingTable,
+        vec![table, schema, db_name(db_fqn)],
         None,
     )
 }
@@ -359,11 +357,12 @@ fn schema_of(spelled: &JStr) -> JStr {
 }
 
 /// The engine's `validateSchemaExists` refusal (HelperRelationalBuilder.java:348-354): the database written as its own
-/// name (asked of the engine, 2026-11-14, the names batch).
+/// name (asked of the engine, 2026-11-14, the names batch): the port's kind MISSING_SCHEMA (2026-11-30, condition 3).
 fn cant_find_schema(schema: &JStr, db_fqn: &JStr) -> Thrown {
-    Thrown::model(
+    Thrown::model_kind(
         Phase::Model,
-        cat!("Can't find schema '", schema, "' in database '", &db_name(db_fqn), "'"),
+        CompileKind::MissingSchema,
+        vec![schema.clone(), db_name(db_fqn)],
         None,
     )
 }
