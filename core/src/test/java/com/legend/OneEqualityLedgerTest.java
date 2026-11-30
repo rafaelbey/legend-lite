@@ -46,7 +46,9 @@ class OneEqualityLedgerTest {
             "planner/SidePlanner.java", "testplan/DatabaseJudge.java", "testplan/JudgmentFacts.java",
             "testplan/AssertVerdicts.java", "compiler/spec/EqualityClasses.java",
             "compiler/spec/LiteCrossTypeRule.java", "compiler/spec/VerdictQueries.java",
-            "sql/dialect/SameValuesForm.java",
+            // (sql/dialect/SameValuesForm.java left, 2026-11-30, the Rust port's merge of main at 8d6bc27c5, stage B:
+            // the dialects' portable form of the one instruction is the Rust library's, rust/lite-dialect/src/
+            // same_values.rs, as every other dialect source of the port is -- rust/RETIRED_TESTS.md)
             // the comparison families (step 6B, slice 7, T1, 2026-11-28): which functions are comparisons
             "builtin/Comparisons.java");
 
@@ -176,7 +178,10 @@ class OneEqualityLedgerTest {
     // projectionOf, rowsOf) had no caller once every assert was the product's condition; deleted.
     // 12,188 -> 12,186 (2026-11-30, the landing audit's fixes): VerdictQueries.contained, a copy of containsOf,
     // deleted; a per-element verdict whose comparison answers no value fails.
-    private static final int LINES = 12_186;
+    // 12,186 -> 11,973 (2026-11-30, the Rust port's merge of main at 8d6bc27c5, stage B): sql/dialect/SameValuesForm
+    // (213 lines, main's own) left the Java tree for the Rust library's same_values.rs with the rest of the port's
+    // dialects; no comparison was deleted or added, it is counted where its language is (rust/RETIRED_TESTS.md).
+    private static final int LINES = 11_973;
 
     /** The ceiling of the CLEAN equality's own classes ({@link #CLEAN_EQUALITY}), counted apart from the
      *  old code (the user, 2026-11-28: "Yes own pin for new classes"; the ceiling ruled the same day with the design,
