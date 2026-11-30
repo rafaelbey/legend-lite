@@ -59,7 +59,7 @@ fn queries_render_as_trino_writes_them() {
     );
     assert_eq!(
         ok(TR, "query.renderStatement", &wrap("query", OFFSET_SELECT)),
-        r#"{"sql":"SELECT BIGINT '1' AS \"b\"\nOFFSET 3\nLIMIT 5","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT BIGINT '1' AS \"b\"\nOFFSET 3\nLIMIT 5","binds":[],"regions":[],"sites":[]}"#
     );
     // raw text written for the engine's H2 is refused: Trino has no translation of it
     let r = refused(TR, "query.render", &wrap("query", RAW_SELECT));
@@ -93,7 +93,7 @@ fn ddl_and_dml_render_and_a_session_table_is_refused() {
     assert_eq!(ok(TR, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
     assert_eq!(
         ok(TR, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
-        r#"{"sql":"INSERT INTO \"Trades\" (\"ID\", \"Amt\") VALUES (BIGINT '1', NULL);","binds":[],"regions":[]}"#
+        r#"{"sql":"INSERT INTO \"Trades\" (\"ID\", \"Amt\") VALUES (BIGINT '1', NULL);","binds":[],"regions":[],"sites":[]}"#
     );
     // the store writes are refused by the base, naming Trino
     let delete = r#"{"dml":{"_type":"deleteWhere","schema":null,"table":"T","quoting":{"schema":false,"table":false},"alias":"t","storedTypes":{},"where":null}}"#;

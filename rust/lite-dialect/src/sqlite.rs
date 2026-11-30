@@ -1675,6 +1675,10 @@ impl AnsiSqlRenderer for Sqlite {
         "SQLite"
     }
 
+    fn product(&self) -> &'static str {
+        "SQLite"
+    }
+
     /// A statement's own fresh names start over at an outermost render; its labels and root selects are the
     /// statement's while it is written.
     fn render(&self, query: SqlQuery) -> Result<String, Refusal> {

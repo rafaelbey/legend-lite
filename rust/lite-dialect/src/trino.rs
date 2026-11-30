@@ -547,6 +547,10 @@ impl AnsiSqlRenderer for Trino {
         "Trino"
     }
 
+    fn product(&self) -> &'static str {
+        "Trino"
+    }
+
     /// The engine's H2 text is refused here: Trino has no translation of it.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
         let _ = statement;

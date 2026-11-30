@@ -87,7 +87,7 @@ fn queries_render_as_each_database_writes_them() {
     );
     assert_eq!(
         ok(MARIA, "query.renderStatement", &wrap("query", SELECT)),
-        r#"{"sql":"SELECT 1 AS \"b\", 'it''s' AS \"s\"\nLIMIT 5\nOFFSET 3","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT 1 AS \"b\", 'it''s' AS \"s\"\nLIMIT 5\nOFFSET 3","binds":[],"regions":[],"sites":[]}"#
     );
     // an OFFSET takes a LIMIT here
     for (spec, _) in BOTH {
@@ -115,7 +115,7 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
         assert_eq!(ok(spec, "dml.render", delete), r#""DELETE FROM \"T\";""#);
         assert_eq!(
             ok(spec, "dml.renderStatement", delete),
-            r#"{"sql":"DELETE FROM \"T\";","binds":[],"regions":[]}"#
+            r#"{"sql":"DELETE FROM \"T\";","binds":[],"regions":[],"sites":[]}"#
         );
         // a nanosecond date-time column: MariaDB's DATETIME keeps microseconds
         let ns = CREATE_TABLE.replace(r#""kind":"TINYINT""#, r#""kind":"TIMESTAMP_NS""#);

@@ -948,6 +948,10 @@ impl AnsiSqlRenderer for ClickHouse {
         "ClickHouse"
     }
 
+    fn product(&self) -> &'static str {
+        "ClickHouse"
+    }
+
     /// The engine's H2 text is refused here: ClickHouse has no translation of it.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
         let _ = statement;

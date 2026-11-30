@@ -58,7 +58,7 @@ fn queries_render_as_databricks_writes_them() {
     );
     assert_eq!(
         ok(DB, "query.renderStatement", &wrap("query", SELECT)),
-        r#"{"sql":"SELECT 1L AS `b`, 'it\\'s' AS `s`\nLIMIT 5\nOFFSET 3","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT 1L AS `b`, 'it\\'s' AS `s`\nLIMIT 5\nOFFSET 3","binds":[],"regions":[],"sites":[]}"#
     );
     let r = refused(DB, "query.render", &wrap("query", RAW_SELECT));
     assert_eq!(

@@ -16,6 +16,7 @@ import com.legend.sql.dialect.CatalogModel;
 import com.legend.sql.dialect.CatalogType;
 import com.legend.sql.dialect.HostOperation;
 import com.legend.sql.dialect.HostOperations;
+import com.legend.sql.dialect.RaiseSite;
 import com.legend.sql.dialect.RenderedStatement;
 import com.legend.sql.dialect.RustDialects;
 import com.legend.sql.dialect.SqlDialect;
@@ -198,7 +199,8 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     public CsvLoad csvLoad(SqlDml.LoadCsv load) {
         // main's CsvLoad (merged 2026-11-23, 4dfbb5b76): the database's reader, its statements and those that undo it
         Json.Obj o = (Json.Obj) call("csvLoad", args("load", MirJson.dml(load)));
-        return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")));
+        // its raise sites (main's raises as sites at 8d6bc27c5, merged 2026-11-30): its statements' one site table
+        return new CsvLoad(strings(o.getArr("statements")), strings(o.getArr("after")), sites(o.getArr("sites")));
     }
 
     @Override
@@ -228,7 +230,24 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
                     r.getString("separator"), r.getStringOr("empty", null), r.getInt("firstBind"),
                     r.getInt("bindCount"), counters));
         }
-        return new RenderedStatement(o.getString("sql"), binds, regions);
+        return new RenderedStatement(o.getString("sql"), binds, regions, sites(o.getArr("sites")));
+    }
+
+    /** SEAM.md §4's RAISE SITES (main's raises as sites at 8d6bc27c5, merged 2026-11-30), read strictly through
+     *  {@link RaiseSite}'s constructor: each exactly {@code n}, {@code kind} (a {@link com.legend.sql.RaiseKind}'s name)
+     *  and {@code operands} (MirJson expressions). */
+    private static List<RaiseSite> sites(Json.Arr a) {
+        List<RaiseSite> sites = new ArrayList<>();
+        for (Json.Node n : a.items()) {
+            Json.Obj s = (Json.Obj) n;
+            components(s, "n", "kind", "operands");
+            List<SqlExpr> operands = new ArrayList<>();
+            for (Json.Node e : s.getArr("operands").items()) {
+                operands.add(MirJson.readExpr((Json.Obj) e));
+            }
+            sites.add(new RaiseSite(s.getInt("n"), com.legend.sql.RaiseKind.valueOf(s.getString("kind")), operands));
+        }
+        return sites;
     }
 
     /** SEAM.md §4's BINDING, read strictly: exactly its record's components, each present (main's bindings at

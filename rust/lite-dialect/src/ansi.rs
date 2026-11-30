@@ -13,27 +13,112 @@ use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
 use crate::rewriter::SqlRewriter;
-use crate::statement::{AsText, Bind, Binding, RenderedStatement, list_text};
+use crate::statement::{AsText, Bind, Binding, RaiseSite, RenderedStatement, list_text};
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
     GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, Projection,
-    Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    RaiseKind, Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
+use std::borrow::Cow;
 
 // ==================================================================
 // The entry points
 // ==================================================================
 
-/// Java's `render(SqlQuery)`: the query after this dialect's passes, written, as text.
+/// Java's `render(SqlQuery)`: the query after this dialect's passes, written, as text -- a text a caller reads, never a
+/// statement a run sends: its raises numbered as a statement's are, the sites dropped (main's raises as sites).
 pub fn render<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<String, Refusal> {
-    write(d, query)?.into_text()
+    collecting_sites(d, || write(d, query)?.into_text(), |text, _| Ok(text))
 }
 
-/// Java's `renderStatement(SqlQuery)`.
+/// Java's `renderStatement(SqlQuery)`: the statement with the raise sites its render wrote.
 pub fn render_statement<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<RenderedStatement, Refusal> {
-    write(d, query)?.into_statement()
+    collecting_raises(d, || write(d, query)?.into_statement())
+}
+
+/// Java's `collectingRaises`: `render`'s statement with the sites of every raise written while it ran -- the outermost
+/// render collects, a nested one adds to it.
+pub fn collecting_raises<D: AnsiSqlRenderer>(
+    d: &D,
+    render: impl FnOnce() -> Result<RenderedStatement, Refusal>,
+) -> Result<RenderedStatement, Refusal> {
+    collecting_sites(d, render, RenderedStatement::raising)
+}
+
+/// Java's `collectingSites`: `render`'s answer given the raise sites written while it ran (`attach`) -- the outermost
+/// render collects and numbers them 1..k, a nested one adds to the outer's (and attaches nothing). The collection
+/// ends with the outermost render, however it ends (Java's `finally`).
+pub fn collecting_sites<D: AnsiSqlRenderer, T>(
+    d: &D,
+    render: impl FnOnce() -> Result<T, Refusal>,
+    attach: impl FnOnce(T, Vec<RaiseSite>) -> Result<T, Refusal>,
+) -> Result<T, Refusal> {
+    let state = &d.ansi_state().raise_sites;
+    if state.borrow().is_some() {
+        return render();
+    }
+    /// Java's `finally { raiseSites = null; }`: the outermost render's collection ended on every path.
+    struct Ended<'a>(&'a std::cell::RefCell<Option<Vec<RaiseSite>>>);
+    impl Drop for Ended<'_> {
+        fn drop(&mut self) {
+            *self.0.borrow_mut() = None;
+        }
+    }
+    *state.borrow_mut() = Some(Vec::new());
+    let _ended = Ended(state);
+    let out = render()?;
+    let written = state.borrow().clone().unwrap_or_default();
+    attach(out, written)
+}
+
+/// Java's `site`: `kind`'s raise with `operands` as a SITE of the statement under way -- the user's own message where it
+/// is a fail, else the token `LG#<n>` of its site (the next one, or the one an identical raise of the statement
+/// already holds), recorded with its kind and its operands. A raise written outside a statement's render has no table
+/// to declare it, refused by name.
+pub fn site<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) -> Result<SqlExpr, Refusal> {
+    if kind == RaiseKind::UserFail {
+        // the user's own message, its one operand (Java's operands().get(0))
+        return arg(operands, 0).cloned();
+    }
+    let mut state = d.ansi_state().raise_sites.borrow_mut();
+    let Some(sites) = state.as_mut() else {
+        return Err(Refusal::illegal_state(format!(
+            "a raise of {kind} written outside a statement's render: no statement's site table declares it ({})",
+            d.simple_name()
+        )));
+    };
+    // the same raise written again in the statement (a guard a dialect writes twice, a CASE copied): its one site,
+    // said once
+    if let Some(held) = sites.iter().find(|h| h.kind == kind && h.operands == operands) {
+        return Ok(crate::build::string_lit(&RaiseKind::token(held.n)));
+    }
+    let n =
+        i32::try_from(sites.len() + 1).map_err(|_| Refusal::illegal_state("a statement of too many raise sites"))?;
+    sites.push(RaiseSite::new(n, kind, operands.to_vec())?);
+    Ok(crate::build::string_lit(&RaiseKind::token(n)))
+}
+
+/// Java's `raised`: an `ERROR` call's raise message (a `RaiseText`) made the text this dialect writes
+/// (`raise_message`); any other call's arguments as they are. Every dialect's raise then writes that text through its
+/// own mechanism, unchanged.
+pub fn raised<'a, D: AnsiSqlRenderer>(d: &D, r#fn: SqlFn, args: &'a [SqlExpr]) -> Result<Cow<'a, [SqlExpr]>, Refusal> {
+    if r#fn != SqlFn::Error {
+        return Ok(Cow::Borrowed(args));
+    }
+    let Some(SqlExpr::RaiseText { kind, operands }) = args.first() else {
+        return Ok(Cow::Borrowed(args));
+    };
+    let mut out = args.to_vec();
+    out[0] = d.raise_message(*kind, operands)?;
+    Ok(Cow::Owned(out))
+}
+
+/// Java's `raiseArgs`: a raise's arguments as a dialect's own raise helper takes them -- `kind`'s text as this dialect
+/// writes it (`raise_message`). For a raise a dialect writes itself, outside a planned `ERROR` call.
+pub fn raise_args<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) -> Result<Vec<SqlExpr>, Refusal> {
+    Ok(vec![d.raise_message(kind, operands)?])
 }
 
 /// Java's `renderInline`: this dialect's own `render`, in the single-line mode `inline` writes a subquery in.
@@ -857,7 +942,11 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::ArrayLit { elements, .. } => return d.array_lit(w, elements),
         SqlExpr::StructLit { fields, .. } => return d.struct_lit(w, fields),
         SqlExpr::StructGet { source, field, r#type } => return d.struct_get(w, source, field, r#type),
-        SqlExpr::Call { r#fn, args, r#type } => return d.call(w, *r#fn, args, r#type, parent_prec),
+        // a raise's message made this dialect's text first (Java's `call(writer, raised(c), parentPrec)`)
+        SqlExpr::Call { r#fn, args, r#type } => {
+            let args = raised(d, *r#fn, args)?;
+            return d.call(w, *r#fn, &args, r#type, parent_prec);
+        }
         SqlExpr::Case {
             whens,
             otherwise,
@@ -919,12 +1008,11 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             return d.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
         }
         SqlExpr::CompactList { list, .. } => return d.compact_list(w, list, parent_prec),
-        // a raise's message (main's RaiseText, merged 2026-11-30): each dialect writes its kind as main's raise sites do
-        // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:expr (RaiseText, the raise sites)
-        SqlExpr::RaiseText { kind, .. } => {
-            return Err(Refusal::capability(format!(
-                "a raise's text ({kind}) is not yet replayed into the Rust dialects (stage B)"
-            )));
+        // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as sites,
+        // merged 2026-11-30)
+        SqlExpr::RaiseText { kind, operands } => {
+            let message = d.raise_message(*kind, operands)?;
+            return d.expr(w, &message, parent_prec);
         }
         SqlExpr::WindowCall {
             r#fn,
@@ -2596,7 +2684,12 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
     })
 }
 
+/// Java's `render(SqlDml)`: a text, its raises numbered as a statement's are and the sites dropped (`render`'s rule).
 pub fn render_dml<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Refusal> {
+    collecting_sites(d, || dml_text(d, dml), |text, _| Ok(text))
+}
+
+fn dml_text<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<String, Refusal> {
     match dml {
         SqlDml::InsertValues {
             schema,
@@ -2921,7 +3014,12 @@ pub fn load_csv(load: &SqlDml) -> Result<LoadCsvParts, Refusal> {
     }
 }
 
+/// Java's `renderStatement(SqlDml)`: the statement with the raise sites its render wrote.
 pub fn render_dml_statement<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<RenderedStatement, Refusal> {
+    collecting_raises(d, || dml_statement(d, dml))
+}
+
+fn dml_statement<D: AnsiSqlRenderer>(d: &D, dml: &SqlDml) -> Result<RenderedStatement, Refusal> {
     match dml {
         // a seed's rows, a copy, a table emptied: setup's statements, which bind no value
         SqlDml::InsertValues { .. } | SqlDml::InsertFromTable { .. } | SqlDml::DeleteAll { .. } => {

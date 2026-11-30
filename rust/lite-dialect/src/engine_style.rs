@@ -2616,6 +2616,15 @@ impl AnsiSqlRenderer for EngineStyle {
         self.profile.simple_name()
     }
 
+    /// The database a raise of the engine's text names (Java's `product()`; the engine style goes with the edge's
+    /// replay, wave 3): H2's, or DB2's.
+    fn product(&self) -> &'static str {
+        match self.profile {
+            Profile::H2 => "H2",
+            Profile::Db2 | Profile::Composite => "DB2",
+        }
+    }
+
     /// The query planned with the engine's aliases, written on one line.
     fn render(&self, query: SqlQuery) -> Result<String, Refusal> {
         let planned = self.planned(query, true)?;

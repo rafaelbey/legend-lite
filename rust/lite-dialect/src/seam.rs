@@ -29,12 +29,12 @@ use crate::refusal::Refusal;
 use crate::renderer::PlanParam;
 use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
-use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement};
+use crate::statement::{AsText, Bind, Binding, RaiseSite, Region, RenderedStatement};
 use crate::trino::Trino;
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
-    MAX_DEPTH, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type, write_query,
-    write_source,
+    MAX_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
+    write_expr, write_query, write_source,
 };
 
 /// The dialects the seam opens, by the name a spec gives (Java's simple class name).
@@ -255,7 +255,11 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
                 return Err(Refusal::illegal_argument("csvLoad's load is a loadCsv statement"));
             }
             let l = d.csv_load(&load)?;
-            object(vec![("statements", texts(l.statements)), ("after", texts(l.after))])
+            object(vec![
+                ("statements", texts(l.statements)),
+                ("after", texts(l.after)),
+                ("sites", sites_json(&l.sites)),
+            ])
         }
         "deliver" => {
             let p = a.obj("payload").map_err(json)?;
@@ -482,13 +486,61 @@ fn query(a: &Obj) -> Result<SqlQuery, Refusal> {
 
 // ---- the records' JSON forms
 
-/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region]}`.
+/// A rendered statement: `{"sql", "binds": [Bind], "regions": [Region], "sites": [RaiseSite]}`.
 pub fn statement_json(s: &RenderedStatement) -> Node {
     object(vec![
         ("sql", Node::Str(s.sql.clone())),
         ("binds", Node::Arr(s.binds.iter().map(bind_json).collect())),
         ("regions", Node::Arr(s.regions.iter().map(region_json).collect())),
+        ("sites", sites_json(&s.sites)),
     ])
+}
+
+/// A statement's raise sites (main's raises as sites, merged 2026-11-30): each `{"n", "kind", "operands": [MIR expr]}`,
+/// its kind by its `name()`, its operands in MirJson's form.
+pub fn sites_json(sites: &[RaiseSite]) -> Node {
+    Node::Arr(
+        sites
+            .iter()
+            .map(|r| {
+                object(vec![
+                    ("n", number(i64::from(r.n))),
+                    ("kind", Node::Str(r.kind.as_str().to_owned())),
+                    ("operands", Node::Arr(r.operands.iter().map(write_expr).collect())),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// The raise sites read back from [`sites_json`]'s form, strictly (exactly a site's components), through
+/// `RaiseSite`'s constructor and its checks.
+pub fn read_sites(sites: &[Node]) -> Result<Vec<RaiseSite>, Refusal> {
+    sites
+        .iter()
+        .map(|n| {
+            let o = n.as_obj().map_err(json)?;
+            for (key, _) in o.iter() {
+                if !["n", "kind", "operands"].contains(&key) {
+                    return Err(Refusal::illegal_argument(format!(
+                        "a raise site has no component '{key}'"
+                    )));
+                }
+            }
+            let kind = string(o, "kind")?;
+            let kind = RaiseKind::from_name(kind)
+                .ok_or_else(|| Refusal::illegal_argument(format!("no raise kind '{kind}'")))?;
+            let n = o.i64("n").map_err(json)?;
+            let n = i32::try_from(n).map_err(|_| Refusal::illegal_argument(format!("a raise site numbered {n}")))?;
+            let operands = o
+                .arr("operands")
+                .map_err(json)?
+                .iter()
+                .map(|e| read_expr(e.as_obj().map_err(json)?).map_err(json))
+                .collect::<Result<Vec<_>, Refusal>>()?;
+            RaiseSite::new(n, kind, operands)
+        })
+        .collect()
 }
 
 fn bind_json(b: &Bind) -> Node {
@@ -623,7 +675,8 @@ pub fn read_statement(o: &Obj) -> Result<RenderedStatement, Refusal> {
             )
         })
         .collect::<Result<Vec<_>, Refusal>>()?;
-    RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)
+    let sites = read_sites(o.arr("sites").map_err(json)?)?;
+    RenderedStatement::new(o.str("sql").map_err(json)?.to_owned(), binds, regions)?.raising(sites)
 }
 
 fn read_binding(o: &Obj) -> Result<Binding, Refusal> {

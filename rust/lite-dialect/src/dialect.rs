@@ -30,32 +30,45 @@ pub enum KeysSnapshot {
 /// A CSV file's load as a dialect spells it (Java's `SqlDialect.CsvLoad`, main's A3 of the data delivery design,
 /// merged 2026-11-23): the database's reader, its statements in order, each `?` the runner's copy's path; `after`, the
 /// statements that undo what they set on the session (H2's path variable), run on every exit, a failed load's too.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CsvLoad {
     /// the reader's statements, in order
     pub statements: Vec<String>,
     /// the statements that undo what they set on the session
     pub after: Vec<String>,
+    /// the raise sites its render wrote (main's phase D Phase 2, merged 2026-11-30: its statements' one site table)
+    pub sites: Vec<crate::statement::RaiseSite>,
 }
 
 impl CsvLoad {
-    /// Java's canonical constructor: refused for no statement.
+    /// Java's constructor of a load whose render wrote no raise yet (its sites added by the render that returns it,
+    /// `with_sites`): refused for no statement.
     pub fn new(statements: Vec<String>, after: Vec<String>) -> Result<CsvLoad, Refusal> {
         if statements.is_empty() {
             return Err(Refusal::illegal_argument("a CSV load of no statement"));
         }
-        Ok(CsvLoad { statements, after })
+        Ok(CsvLoad {
+            statements,
+            after,
+            sites: Vec::new(),
+        })
+    }
+
+    /// Java's `withSites`: this load with the raise sites its render wrote.
+    pub fn with_sites(self, written: Vec<crate::statement::RaiseSite>) -> CsvLoad {
+        CsvLoad { sites: written, ..self }
     }
 }
 
 impl std::fmt::Display for CsvLoad {
-    /// Java's record `toString`: `CsvLoad[statements=[...], after=[...]]`.
+    /// Java's record `toString`: `CsvLoad[statements=[...], after=[...], sites=[...]]`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "CsvLoad[statements={}, after={}]",
+            "CsvLoad[statements={}, after={}, sites={}]",
             crate::statement::list_text(&self.statements),
-            crate::statement::list_text(&self.after)
+            crate::statement::list_text(&self.after),
+            crate::statement::list_text(&self.sites)
         )
     }
 }

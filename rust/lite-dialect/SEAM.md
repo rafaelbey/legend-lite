@@ -135,7 +135,7 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `ddl.render` | `{"ddl": MIR DDL}` | string: `render(SqlDdl)` |
 | `dml.render` | `{"dml": MIR DML}` | string: `render(SqlDml)` (a `createTableAs` -- a host's copy, main's 2026-11-12 -- DuckDB's `CREATE TABLE ["<schema>".]"<table>" AS <query>`, every other dialect's refused by name) |
 | `dml.renderStatement` | `{"dml": MIR DML}` | STATEMENT: `renderStatement(SqlDml)` (a `loadCsv` refused: `IllegalStateException`, its placeholders are the runner's) |
-| `csvLoad` | `{"load": MIR loadCsv}` | `{"statements": [string], "after": [string]}`: `csvLoad(SqlDml.LoadCsv)` (main's A3 of the data delivery design, merged 2026-11-23), the database's reader over the runner's copy, each `?` the copy's path, and the statements that undo what they set on the session. DuckDB's one `INSERT INTO <t> (<columns>) SELECT * FROM read_csv(?, header = true, delim = <d>, quote = <q>, escape = <q>, auto_detect = false, strict_mode = true, nullstr = '', max_line_size = <limit>, buffer_size = <limit>, columns = {'c0': 'VARCHAR', ...})` (the limit the load's megabytes in bytes), `after` none; H2's `SET @legend_csv = ?` then `INSERT INTO <t> (<columns>) SELECT NULLIF(C0, ''), ... FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0<d>C1<d>...C<width>', 'charset=UTF-8 fieldSeparator=<d> fieldDelimiter=<q> escape=<q> preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE <record check>` (a cell in the column past the table's raises), `after` `SET @legend_csv = NULL`, a white-space delimiter or quote refused (`a CSV file whose delimiter or quote is white space: H2's CSVREAD takes none in its options`); MongoDB's refused in its own words; every other dialect refuses it (`a CSV file's load into <table> reached <Dialect>, whose database reads no file of the runner's: refused by name, not split by the platform`). `dml.render` of a load is its statements joined by `;\n` |
+| `csvLoad` | `{"load": MIR loadCsv}` | `{"statements": [string], "after": [string], "sites": [RAISE SITE]}` (§4; its statements' one site table, main's at `8d6bc27c5`): `csvLoad(SqlDml.LoadCsv)` (main's A3 of the data delivery design, merged 2026-11-23), the database's reader over the runner's copy, each `?` the copy's path, and the statements that undo what they set on the session. DuckDB's one `INSERT INTO <t> (<columns>) SELECT * FROM read_csv(?, header = true, delim = <d>, quote = <q>, escape = <q>, auto_detect = false, strict_mode = true, nullstr = '', max_line_size = <limit>, buffer_size = <limit>, columns = {'c0': 'VARCHAR', ...})` (the limit the load's megabytes in bytes), `after` none; H2's `SET @legend_csv = ?` then `INSERT INTO <t> (<columns>) SELECT NULLIF(C0, ''), ... FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0<d>C1<d>...C<width>', 'charset=UTF-8 fieldSeparator=<d> fieldDelimiter=<q> escape=<q> preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE <record check>` (a cell in the column past the table's raises), `after` `SET @legend_csv = NULL`, a white-space delimiter or quote refused (`a CSV file whose delimiter or quote is white space: H2's CSVREAD takes none in its options`); MongoDB's refused in its own words; every other dialect refuses it (`a CSV file's load into <table> reached <Dialect>, whose database reads no file of the runner's: refused by name, not split by the platform`). `dml.render` of a load is its statements joined by `;\n` |
 | `deliver` | `{"payload": {"source": MIR sourceUrl, "elements": [string], "boundBefore": n, "runValues": boolean}}` | MIR source: `deliver(DataPayload)` (main's JSON pass, 2026-11-11, merged 2026-11-23), the source a statement reads the payload from. DuckDB's (and Postgres', SQLite's, Trino's, ClickHouse's, BigQuery's, Snowflake's, MariaDB's, MySQL's) the payload bound: the `sourceUrl` of `data:application/json,<the elements' array>`, its alias, outputs and form kept, which each such dialect's render splits from one bound `payload` (§4); Databricks' bound while `boundBefore` and the array fit 1,048,576 characters and `runValues` is false, else the statement's own rows; H2's and MongoDB's the statement's own rows (`inlineRows`: a `values` of each element cast to JSON, its place an integer where the source is placed; no element a `subselect` of one typed NULL row under `WHERE FALSE`); the engine-text dialects refuse it (`a data: source reached the engine's H2 text, which no database executes`). Refused: a negative `boundBefore` (`a payload's characters bound before it: <n>`), a source that is no `sourceUrl` (`deliver's payload source is a sourceUrl, not <_type>`) |
 | `physicalName` | `{"name": string}` | string |
 | `storedName` | `{"name": string, "declaredQuoted": boolean}` | string |
@@ -556,11 +556,21 @@ enum by its `name()`; an absent nullable component `null`, always written.
 {"sql": string,
  "binds": [{"parameter": string, "binding": BINDING}],
  "regions": [{"start": n, "end": n, "lead": string, "separator": string, "empty": string | null,
-              "firstBind": n, "bindCount": n, "counters": [n]}]}
+              "firstBind": n, "bindCount": n, "counters": [n]}],
+ "sites": [RAISE SITE]}
 ```
 
 Every position (`start`, `end`, `counters`) is Java's: a UTF-16 index into `sql` (`String.length()`
 counts), so the JVM uses them as they come. The JVM builds its records through their constructors, whose checks hold.
+
+**RAISE SITE** (`RaiseSite`, main's phase D Phase 2, raises as sites at `8d6bc27c5`, merged 2026-11-30): the `n`th raise
+the render wrote, numbered 1..k as written (the statement's text raises its token `LG#<n>`), its kind a `RaiseKind`'s
+`name()`, its operands MirJson expressions; read strictly, exactly these components, through `RaiseSite`'s constructor
+(numbered from 1, never `USER_FAIL`) and the statement's (numbered in order):
+
+```json
+{"n": n, "kind": string, "operands": [MIR expr]}
+```
 
 **BINDING**, by its record (main's at `4dfbb5b76`: the type hole and its `TYPEHOLE` went with P4, `4793298ba`, merged
 2026-11-23; the JVM reads a binding strictly, exactly its components):

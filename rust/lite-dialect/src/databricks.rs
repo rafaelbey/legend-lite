@@ -570,6 +570,10 @@ impl AnsiSqlRenderer for Databricks {
         "Databricks"
     }
 
+    fn product(&self) -> &'static str {
+        "Databricks"
+    }
+
     /// The engine's H2 text is refused here: Databricks has no translation of it.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
         let _ = statement;

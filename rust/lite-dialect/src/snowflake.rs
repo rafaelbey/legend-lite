@@ -1176,6 +1176,10 @@ impl AnsiSqlRenderer for Snowflake {
         "Snowflake"
     }
 
+    fn product(&self) -> &'static str {
+        "Snowflake"
+    }
+
     /// The statement's labels in scope while it is written; the outermost render starts the fresh names over.
     fn render(&self, query: SqlQuery) -> Result<String, Refusal> {
         if self.roots.borrow().is_empty() {

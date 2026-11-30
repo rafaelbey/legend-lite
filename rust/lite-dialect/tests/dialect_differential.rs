@@ -21,7 +21,8 @@
 //! `LITE_DIALECT_FLOORS`) of its statements are identical. Each prints the counts by op and by MIR kind, the first
 //! mismatches, and each mismatch's likely cause: the pass whose signature its first difference carries, else the first
 //! pass, in the order the dialect runs its passes, whose trigger the statement holds (`rust/lite-dialect/PARITY.md`).
-//! With `LITE_DIALECT_MISMATCHES` naming a directory, each dialect writes its every mismatch to `<dialect>.txt` there.
+//! With `LITE_DIALECT_MISMATCHES` naming a directory, each dialect writes its every mismatch to `<dialect>.txt` there
+//! (and the seam test its every difference to `seam-<dialect>.txt`, each tagged by the check it failed).
 //!
 //! A typing test holds the typing rules (`lite_dialect::typing`, Java's `SqlTyping`) to the facts Java stored on every
 //! node of every distinct statement of the oracles. A seam test per dialect holds the seam (`lite_dialect::dispatch`,
@@ -29,7 +30,7 @@
 //! answers it.
 
 use lite_dialect::rewriter::{Rw, SqlRewriter, rewrite};
-use lite_dialect::seam::{open, read_statement, statement_json};
+use lite_dialect::seam::{open, read_statement, sites_json, statement_json};
 use lite_dialect::statement::list_text;
 use lite_dialect::{DataPayload, EngineTextDialect, PlanParam, Refusal, RenderedStatement, SqlDialect, dispatch};
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
@@ -1352,6 +1353,10 @@ fn the_seam_answers_as_the_renderer_does(dialect: &'static str) {
         let _ = writeln!(report, "{d}");
     }
     eprintln!("{report}");
+    if let Ok(dir) = std::env::var("LITE_DIALECT_MISMATCHES") {
+        let out = format!("{dir}/seam-{dialect}.txt");
+        std::fs::write(&out, tally.different.join("\n")).unwrap_or_else(|e| panic!("{out}: {e}"));
+    }
     assert!(tally.ops > 0, "the oracles hold no {dialect} statement");
     assert!(
         tally.different.is_empty(),
@@ -1515,6 +1520,7 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
             let mut o = Obj::new();
             o.insert("statements", texts(&l.statements));
             o.insert("after", texts(&l.after));
+            o.insert("sites", sites_json(&l.sites));
             Direct::Json(to_compact(&Node::Obj(o)))
         }),
         other => panic!("unknown op {other}"),
@@ -1546,11 +1552,20 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
                 }
                 _ => true,
             };
-            if *json == to_compact(&statement_json(st)) && back == *st && javas {
+            let written = *json == to_compact(&statement_json(st));
+            if written && back == *st && javas {
                 tally.statements += 1;
                 None
             } else {
-                Some(format!("seam {json}\n    direct {st:?}\n    java {java:?}"))
+                // which check failed: the seam's JSON, its reading back, or Java's record text (the dialect's own
+                // difference from Java, which the dialect test counts)
+                let failed = [(!written, "written"), (back != *st, "read back"), (!javas, "java")]
+                    .iter()
+                    .filter(|(f, _)| *f)
+                    .map(|(_, n)| *n)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Some(format!("[{failed}] seam {json}\n    direct {st:?}\n    java {java:?}"))
             }
         }
         (s, r) => Some(format!("seam {s:?}\n    direct {:?}", r.as_ref().map(|_| "an answer"))),

@@ -2349,6 +2349,10 @@ impl AnsiSqlRenderer for Postgres {
         "Postgres"
     }
 
+    fn product(&self) -> &'static str {
+        "Postgres"
+    }
+
     /// The engine's H2 text in the flavour DuckDB shares, its column types Postgres's (the 8-byte double is DOUBLE
     /// PRECISION, SMALLINT the smallest integer) and a bare column name in lower case, as Postgres folds a bare name.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {

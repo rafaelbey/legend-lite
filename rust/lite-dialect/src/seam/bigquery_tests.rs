@@ -58,7 +58,7 @@ fn queries_render_as_bigquery_writes_them() {
     );
     assert_eq!(
         ok(BQ, "query.renderStatement", &wrap("query", SELECT)),
-        r#"{"sql":"SELECT 1 AS `b`, 'it\\'s' AS `s`\nLIMIT 5\nOFFSET 3","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT 1 AS `b`, 'it\\'s' AS `s`\nLIMIT 5\nOFFSET 3","binds":[],"regions":[],"sites":[]}"#
     );
     // an OFFSET only after a LIMIT: the largest one
     assert_eq!(
@@ -84,7 +84,7 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temp_table() {
     assert_eq!(ok(BQ, "dml.render", delete), r#""DELETE FROM `T` WHERE TRUE;""#);
     assert_eq!(
         ok(BQ, "dml.renderStatement", delete),
-        r#"{"sql":"DELETE FROM `T` WHERE TRUE;","binds":[],"regions":[]}"#
+        r#"{"sql":"DELETE FROM `T` WHERE TRUE;","binds":[],"regions":[],"sites":[]}"#
     );
     let drop = r#"{"ddl":{"_type":"dropSchema","schema":"S","quoted":true}}"#;
     assert_eq!(ok(BQ, "ddl.render", drop), r#""DROP SCHEMA IF EXISTS `S` CASCADE;""#);

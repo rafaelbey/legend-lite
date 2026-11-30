@@ -89,6 +89,76 @@ fn render(e: SqlExpr) -> String {
     w.into_text().unwrap()
 }
 
+// ---- raise sites (main's phase D Phase 2, raises as sites; merged 2026-11-30)
+
+/// `SELECT <e> AS "v"` over no table.
+fn of_one(e: SqlExpr) -> SqlQuery {
+    query(select(vec![proj(e, Some("v"))], SqlSource::Dual))
+}
+
+fn raise(kind: lite_sql::RaiseKind, operands: Vec<SqlExpr>) -> SqlExpr {
+    call(SqlFn::Error, vec![SqlExpr::RaiseText { kind, operands }])
+}
+
+#[test]
+fn a_statements_raises_are_its_sites_numbered_as_written_and_an_identical_one_said_once() {
+    use lite_sql::RaiseKind;
+    let d = DuckDb::new();
+    let q = of_one(call(
+        SqlFn::Coalesce,
+        vec![
+            raise(RaiseKind::DivideByZero, vec![]),
+            raise(RaiseKind::SizeNotMultiplicity, vec![string_lit("[1]")]),
+            raise(RaiseKind::DivideByZero, vec![]),
+        ],
+    ));
+    let s = SqlDialect::render_statement(&d, q.clone()).unwrap();
+    assert_eq!(
+        list_text(&s.sites),
+        "[RaiseSite[n=1, kind=DIVIDE_BY_ZERO, operands=[]], RaiseSite[n=2, kind=SIZE_NOT_MULTIPLICITY, operands=\
+         [StringLit[value=[1], type=Typed[type=VARCHAR, nullable=false]]]]]"
+    );
+    assert_eq!(s.sql.matches("\u{1c}LG#1").count(), 2, "{}", s.sql);
+    assert_eq!(s.sql.matches("\u{1c}LG#2").count(), 1, "{}", s.sql);
+    // a text a caller reads: the raises numbered as a statement's are, the sites dropped
+    assert_eq!(SqlDialect::render(&d, q).unwrap(), s.sql);
+    // a user's fail raises its own message, no site
+    let fail = SqlDialect::render_statement(&d, of_one(raise(RaiseKind::UserFail, vec![string_lit("mine")]))).unwrap();
+    assert!(fail.sites.is_empty() && fail.sql.contains("'mine'"), "{}", fail.sql);
+}
+
+#[test]
+fn a_refused_render_leaves_no_site_table_behind() {
+    use lite_sql::RaiseKind;
+    let d = DuckDb::new();
+    // refused while its raise was written (a tagged list reaches no dialect): the next render numbers from 1 again
+    let refused = of_one(call(
+        SqlFn::Coalesce,
+        vec![
+            raise(RaiseKind::DivideByZero, vec![]),
+            SqlExpr::DatePartLit {
+                part: lite_sql::DatePart::Year,
+                r#type: TypeFact::Unknown,
+            },
+        ],
+    ));
+    assert!(SqlDialect::render_statement(&d, refused).is_err());
+    let s = SqlDialect::render_statement(&d, of_one(raise(RaiseKind::RangeStepZero, vec![]))).unwrap();
+    assert_eq!(
+        list_text(&s.sites),
+        "[RaiseSite[n=1, kind=RANGE_STEP_ZERO, operands=[]]]"
+    );
+    // outside a statement's render a raise has no table to declare it, refused by name
+    let mut w = SqlWriter::new();
+    assert_eq!(
+        d.expr(&mut w, &raise(RaiseKind::RangeStepZero, vec![]), 0).unwrap_err(),
+        Refusal::illegal_state(
+            "a raise of RANGE_STEP_ZERO written outside a statement's render: no statement's site table declares it \
+             (DuckDb)"
+        )
+    );
+}
+
 // ---- the writer, its binds and regions
 
 #[test]
