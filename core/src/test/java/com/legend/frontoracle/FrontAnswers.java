@@ -150,7 +150,7 @@ public final class FrontAnswers {
                     declared = ValueSpecification.class;
                 }
                 case "lambda" -> {
-                    value = SpecParser.parseLambda(q.text());
+                    value = SpecParser.parseLambda(q.text(), q.dialect());
                     declared = LambdaFunction.class;
                 }
                 case "block" -> {

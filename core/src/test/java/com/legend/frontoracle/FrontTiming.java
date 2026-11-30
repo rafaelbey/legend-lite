@@ -62,7 +62,8 @@ public final class FrontTiming {
                     GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     if (!engine) {
                         asks.add(new Ask(door, dialect, sha, text));
-                    } else if (door.equals("pmcd") && dialect == GrammarLevel.LEGEND_ENGINE || door.equals("lambda")) {
+                    } else if (door.equals("pmcd") && dialect == GrammarLevel.LEGEND_ENGINE
+                            || door.equals("lambda") && dialect == GrammarLevel.LEGEND_ENGINE) {
                         String engineDoor = door.equals("pmcd") ? "document" : "lambdaJson";
                         asks.add(new Ask(engineDoor + " spans", dialect, sha, text));
                         asks.add(new Ask(engineDoor + " bare", dialect, sha, text));
@@ -86,7 +87,7 @@ public final class FrontTiming {
                         switch (a.door()) {
                             case "pmcd" -> PmcdParser.parse(a.text(), a.dialect());
                             case "spec" -> SpecParser.parse(a.text(), a.dialect());
-                            case "lambda" -> SpecParser.parseLambda(a.text());
+                            case "lambda" -> SpecParser.parseLambda(a.text(), a.dialect());
                             case "block" -> SpecParser.parseCodeBlock(a.text(), a.dialect());
                             default -> throw new IllegalArgumentException("no door " + a.door());
                         }

@@ -55,13 +55,14 @@ fn floor(door: &str) -> usize {
         .unwrap_or_else(|| panic!("{path} holds no floor (a count of questions)"))
 }
 
-/// The engine door an oracle ask is, if any: the model door at the engine's dialect is `document`, the lambda door
-/// `lambdaJson`.
+/// The engine door an oracle ask is, if any: the model door at the engine's dialect is `document`, the lambda door at
+/// the engine's dialect `lambdaJson` (the lambda door takes a level since main's J21, merged at `8d6bc27c5`: its
+/// level-less door, legend-engine's, is the engine-JSON door's).
 fn engine_door(pair: &[wire::Json]) -> Option<&'static str> {
     let (oracle_door, dialect) = (pair[0].as_string().unwrap(), pair[1].as_string().unwrap());
     match oracle_door.as_str() {
         "pmcd" if dialect == "LEGEND_ENGINE" => Some("document"),
-        "lambda" => Some("lambdaJson"),
+        "lambda" if dialect == "LEGEND_ENGINE" => Some("lambdaJson"),
         _ => None,
     }
 }

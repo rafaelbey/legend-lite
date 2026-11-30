@@ -57,7 +57,7 @@ public final class FrontEngineAnswers {
                     String door = ((Json.Str) pair.get(0)).value();
                     GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     String engineDoor = door.equals("pmcd") && dialect == GrammarLevel.LEGEND_ENGINE ? "document"
-                            : door.equals("lambda") ? "lambdaJson" : null;
+                            : door.equals("lambda") && dialect == GrammarLevel.LEGEND_ENGINE ? "lambdaJson" : null;
                     if (engineDoor == null) {
                         continue;
                     }
