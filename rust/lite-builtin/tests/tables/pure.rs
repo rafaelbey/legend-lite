@@ -248,4 +248,56 @@ pub fn dump(out: &mut Out) {
     for (t, name, fqn) in TdsLegacy::ROWS {
         out.line("tdsLegacy", &[name.to_owned(), fqn.to_owned(), t.bare().to_owned()]);
     }
+    // ---- main's compiler-own natives and the comparison families (the merge of main at 8d6bc27c5, stage B,
+    // 2026-11-30): the two sets sorted, the ids in their order, Comparisons asked of every catalog id and FQN
+    out.line(
+        "pure.doorsComparisons",
+        &[sorted(lite_builtin::pure::DOORS_COMPARISONS.iter())],
+    );
+    out.line("pure.compilerOwn", &[sorted(lite_builtin::pure::compiler_own())]);
+    for (id, fqn) in lite_builtin::pure::compiler_own_ids() {
+        out.line("pure.compilerOwnIds", &[id.lossy(), fqn.lossy()]);
+    }
+    comparisons(out, &fqns);
+}
+
+/// One answer of `Comparisons`, or `!` and the refusal's message (Java's `IllegalStateException`).
+fn answer(r: Result<lite_model::FunctionId, String>) -> String {
+    match r {
+        Ok(id) => id.to_string(),
+        Err(m) => format!("!{m}"),
+    }
+}
+
+fn comparisons(out: &mut Out, fqns: &BTreeSet<String>) {
+    use lite_builtin::comparisons as c;
+    for (family, ids) in c::families() {
+        out.line("comparisons.family", &[family.to_owned(), join(ids.iter())]);
+    }
+    out.line("comparisons.doors", &[join(c::doors())]);
+    let mut ids: BTreeSet<JStr> = lite_builtin::pure::NativeId::all()
+        .map(|n| n.id().qualified.clone())
+        .collect();
+    ids.insert(JStr::from("meta::pure::functions::math::plus"));
+    for q in ids {
+        let id = lite_model::FunctionId::new(q.clone());
+        out.line(
+            "comparisons.of",
+            &[
+                q.lossy(),
+                b(c::read_by_a_door(&id)),
+                c::lites(&id).to_string(),
+                answer(c::as_written(&id)),
+                answer(c::as_written_in_place(&id)),
+                b(c::empty_side_by_place(&id)),
+                answer(c::equality_of(&id)),
+            ],
+        );
+    }
+    let mut names: BTreeSet<String> = fqns.clone();
+    names.extend(["", "a::b", "containsAsWritten"].map(str::to_owned));
+    for n in names {
+        let r = c::name(&JStr::from(n.as_str())).lossy();
+        out.line("comparisons.name", &[n, r]);
+    }
 }

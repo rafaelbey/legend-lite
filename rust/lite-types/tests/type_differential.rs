@@ -16,7 +16,7 @@ use lite_json::Node;
 use lite_sql::{Scalar, SqlType, StructField, TaggedSlot};
 use lite_types::{
     Bounded, Column, Family, FunctionType, GenericType, Multiplicity, Op, PRECISE_PRIMITIVES, Param, PrecisionDecimal,
-    Primitive, RelationType, SchemaAlgebra, Type, TypeError, Var, platform,
+    Primitive, RelationType, SchemaAlgebra, Type, TypeError, Var, equality_facts, platform,
 };
 
 /// The oracle's size when it was frozen: fewer lines asked is a truncated oracle. 26,429 -> 26,339 on 2026-11-23 (stage
@@ -388,6 +388,26 @@ fn ask<'a>(cx: &'a QueryArena, k: &Samples<'a>, op: &str, args: &[&str]) -> Stri
             r#type: t(),
             multiplicity: k.mults[index(args[1])],
         })),
+        // main's PlatformTypes.isTdsCsvRead and EqualityFacts.castNeverFails (the merge of main at 8d6bc27c5, stage B)
+        "type.isTdsCsvRead" => bool_text(platform::is_tds_csv_read(
+            &arg_str(1),
+            t(),
+            lite_types::ExprType {
+                r#type: t(),
+                multiplicity: k.mults[index(args[2])],
+            },
+        )),
+        "type.castNeverFails" => k
+            .types
+            .iter()
+            .map(|u| {
+                if equality_facts::cast_never_fails(t(), *u) {
+                    '1'
+                } else {
+                    '0'
+                }
+            })
+            .collect::<String>(),
         _ if op.starts_with("type.") => type_op(op, t()),
         "decimal.basePrimitive" => match t() {
             Type::PrecisionDecimal(pd) => type_text(Type::Primitive(pd.base_primitive())),
@@ -522,6 +542,14 @@ fn type_op(op: &str, t: Type<'_>) -> String {
         "type.printsByOwnToString" => bool_text(platform::prints_by_own_to_string(t)),
         "type.typeValuePath" => text(&platform::type_value_path(t)),
         "type.functionTypeOf" => opt(platform::function_type_of(t), |f| type_text(Type::FunctionType(f))),
+        // main's PlatformTypes predicates and EqualityFacts (the merge of main at 8d6bc27c5, stage B, 2026-11-30)
+        "type.isTdsNull" => bool_text(platform::is_tds_null(t)),
+        "type.isSqlNull" => bool_text(platform::is_sql_null(t)),
+        "type.isEnumClass" => bool_text(platform::is_enum_class(t)),
+        "type.exactNumber" => bool_text(equality_facts::exact_number(t)),
+        "type.numberPlace" => equality_facts::number_place(t).to_string(),
+        "type.aDate" => bool_text(equality_facts::a_date(t)),
+        "type.declaredOpen" => bool_text(equality_facts::declared_open(t)),
         _ => panic!("no op {op}"),
     }
 }
@@ -602,8 +630,12 @@ fn every_answer_of_the_type_family_is_javas() {
             "const" => constant(st(&json(args[0]))),
             _ => ask(&cx, &samples, op, args),
         };
-        // a type.equals answer is a JSON string of bits
-        let actual = if op == "type.equals" { text(&actual) } else { actual };
+        // a type.equals or type.castNeverFails answer is a JSON string of bits
+        let actual = if op == "type.equals" || op == "type.castNeverFails" {
+            text(&actual)
+        } else {
+            actual
+        };
         if actual != expected {
             wrong
                 .entry(op.to_owned())

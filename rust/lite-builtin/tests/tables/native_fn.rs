@@ -170,6 +170,8 @@ fn by_id(out: &mut Out, section: &str, key: String, id: Option<&FunctionId>) {
     }
     fields.push(b(Handle::is_execute(id)));
     fields.push(b(Handle::runs_a_frame(id)));
+    // main's handsEngineAQuery (d69cd2a05d), after runsAFrame as Handle declares it (the merge of main at 8d6bc27c5)
+    fields.push(b(Handle::hands_engine_a_query(id)));
     fields.push(b(Handle::forces_at_value_position(id)));
     for n in 0..=4 {
         fields.push(Handle::orchestration_argument(id, n).to_string());

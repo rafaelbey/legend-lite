@@ -101,6 +101,9 @@ final class NativeFnTables {
         List<Object> p = new ArrayList<>();
         p.add(NativeFn.Handle.isExecute(id));
         p.add(NativeFn.Handle.runsAFrame(id));
+        // main's handsEngineAQuery (d69cd2a05d), after runsAFrame as Handle declares it (the merge of main at 8d6bc27c5,
+        // stage B, 2026-11-30)
+        p.add(NativeFn.Handle.handsEngineAQuery(id));
         p.add(NativeFn.Handle.forcesAtValuePosition(id));
         for (int n = 0; n <= 4; n++) {
             p.add(NativeFn.Handle.orchestrationArgument(id, n));

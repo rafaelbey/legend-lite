@@ -1,6 +1,7 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import com.legend.compiler.element.type.EqualityFacts;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.PlatformTypes;
@@ -477,6 +478,28 @@ public final class TypeOracle {
                 eq.append(t.equals(u) ? '1' : '0');
             }
             line("type.equals", id, str(eq.toString()));
+            // main's PlatformTypes predicates and EqualityFacts (the merge of main at 8d6bc27c5, stage B, 2026-11-30):
+            // each type's answers; isTdsCsvRead's read over every multiplicity (its type the sample's own); every type
+            // against every type for castNeverFails, as for equality
+            line("type.isTdsNull", id, answer(() -> PlatformTypes.isTdsNull(t)));
+            line("type.isSqlNull", id, answer(() -> PlatformTypes.isSqlNull(t)));
+            line("type.isEnumClass", id, answer(() -> PlatformTypes.isEnumClass(t)));
+            line("type.exactNumber", id, answer(() -> EqualityFacts.exactNumber(t)));
+            line("type.numberPlace", id, answer(() -> EqualityFacts.numberPlace(t)));
+            line("type.aDate", id, answer(() -> EqualityFacts.aDate(t)));
+            line("type.declaredOpen", id, answer(() -> EqualityFacts.declaredOpen(t)));
+            for (int m = 0; m < MULTS.size(); m++) {
+                int mi = m;
+                line("type.isTdsCsvRead", id, str("csv"), Integer.toString(m),
+                        answer(() -> PlatformTypes.isTdsCsvRead("csv", t, new ExprType(t, MULTS.get(mi)))));
+            }
+            line("type.isTdsCsvRead", id, str("x"), "0",
+                    answer(() -> PlatformTypes.isTdsCsvRead("x", t, new ExprType(t, MULTS.get(0)))));
+            StringBuilder cast = new StringBuilder();
+            for (Type u : TYPES) {
+                cast.append(EqualityFacts.castNeverFails(t, u) ? '1' : '0');
+            }
+            line("type.castNeverFails", id, str(cast.toString()));
             switch (t) {
                 case Type.Primitive p -> line("primitive.ofType", id, str(p.name()));
                 case Type.PrecisionDecimal d -> line("decimal.basePrimitive", id, answer(d::basePrimitive));

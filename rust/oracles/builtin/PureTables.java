@@ -1,6 +1,7 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import com.legend.builtin.Comparisons;
 import com.legend.builtin.DynaFn;
 import com.legend.builtin.EngineHandlers;
 import com.legend.builtin.Prelude;
@@ -188,6 +189,50 @@ final class PureTables {
         }
         for (TdsLegacy t : TdsLegacy.values()) {
             out.line("tdsLegacy", t.name(), t.fqn(), t.bare());
+        }
+        // ---- main's compiler-own natives and the comparison families (the merge of main at 8d6bc27c5, stage B,
+        // 2026-11-30: Pure.DOORS_COMPARISONS, COMPILER_OWN -- each a Set.of at heart, written sorted -- COMPILER_OWN_IDS
+        // in its order; builtin.Comparisons asked of every catalog id and FQN)
+        out.line("pure.doorsComparisons", BuiltinAnswers.Out.sorted(Pure.DOORS_COMPARISONS));
+        out.line("pure.compilerOwn", BuiltinAnswers.Out.sorted(Pure.COMPILER_OWN));
+        for (Map.Entry<String, String> e : Pure.COMPILER_OWN_IDS.entrySet()) {
+            out.line("pure.compilerOwnIds", e.getKey(), e.getValue());
+        }
+        comparisons(out, all, fqns);
+    }
+
+    /** One answer of {@code Comparisons}, or {@code !} and the refusal's message. */
+    private static String answer(java.util.function.Supplier<Object> s) {
+        try {
+            return String.valueOf(s.get());
+        } catch (IllegalStateException e) {
+            return "!" + e.getMessage();
+        }
+    }
+
+    private static void comparisons(BuiltinAnswers.Out out, List<NativeFunctionDefinition> all, TreeSet<String> fqns)
+            throws Exception {
+        for (String family : List.of("EQUAL", "EQ", "LESS_THAN", "LESS_THAN_EQUAL", "GREATER_THAN",
+                "GREATER_THAN_EQUAL", "CONTAINS", "IN", "TDS_CONTAINS", "IN_RELATION", "INDEX_OF", "REMOVE_DUPLICATES")) {
+            out.line("comparisons.family", family,
+                    BuiltinAnswers.Out.join((List<?>) Comparisons.class.getField(family).get(null)));
+        }
+        out.line("comparisons.doors", BuiltinAnswers.Out.join(Comparisons.doors()));
+        TreeSet<String> ids = new TreeSet<>();
+        for (NativeFunctionDefinition d : all) {
+            ids.add(FunctionId.of(d).qualified());
+        }
+        ids.add("meta::pure::functions::math::plus");
+        for (String q : ids) {
+            FunctionId id = new FunctionId(q);
+            out.line("comparisons.of", q, Comparisons.readByADoor(id), Comparisons.lites(id),
+                    answer(() -> Comparisons.asWritten(id)), answer(() -> Comparisons.asWrittenInPlace(id)),
+                    Comparisons.emptySideByPlace(id), answer(() -> Comparisons.equalityOf(id)));
+        }
+        TreeSet<String> names = new TreeSet<>(fqns);
+        names.addAll(List.of("", "a::b", "containsAsWritten"));
+        for (String n : names) {
+            out.line("comparisons.name", n, Comparisons.name(n));
         }
     }
 }
