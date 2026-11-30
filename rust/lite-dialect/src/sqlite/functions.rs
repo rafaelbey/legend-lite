@@ -1364,8 +1364,14 @@ impl Sqlite {
     }
 
     fn range(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
-        let start: P<'_> = if a.len() == 1 { text("0") } else { self.ex(&a[0], 0) };
+        // Java's `a.get(...)` for the bound first, its start a piece read only once written: with no argument the
+        // bound's read is the one refused (Index 1 out of bounds for length 0), never a panic
         let last = arg(a, if a.len() == 1 { 0 } else { 1 })?;
+        let start: P<'_> = if a.len() == 1 {
+            text("0")
+        } else {
+            self.ex(arg(a, 0)?, 0)
+        };
         let stop = self.ex(last, 0);
         let step: P<'_> = if a.len() > 2 { self.ex(&a[2], 0) } else { text("1") };
         w.append("(CASE WHEN ((");

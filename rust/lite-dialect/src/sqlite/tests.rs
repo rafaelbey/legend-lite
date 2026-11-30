@@ -72,6 +72,16 @@ fn a_float_literal_is_a_real_and_nan_has_none() {
     assert_eq!(d.float_literal(1.0e20).unwrap(), "1.0E20");
 }
 
+/// A range with no argument (a malformed tree, MaySkipCensusTest's kind) is refused as Java's `a.get(1)` refuses it, its
+/// bound read first: never a panic (stage B: the crash inputs' pass, 2026-11-30).
+#[test]
+fn a_range_with_no_argument_is_refused_as_javas_list_read_never_a_panic() {
+    let d = Sqlite::new();
+    let refusal = SqlDialect::render(&d, select_of(build::call(SqlFn::RangeFn, Vec::new()))).unwrap_err();
+    assert_eq!(refusal.class, Refusal::INDEX_OUT_OF_BOUNDS);
+    assert_eq!(refusal.message, "Index 1 out of bounds for length 0");
+}
+
 #[test]
 fn the_fresh_names_start_over_at_each_render_and_a_dml_render_counts_on() {
     let d = Sqlite::new();
