@@ -879,8 +879,9 @@ impl<'t, 's> SpecParser<'t, 's> {
         ))
     }
 
-    /// `NumberLiterals.floating`: a float; at lite's and the platform's dialects its exact digits kept when the double
-    /// loses them (`new BigDecimal(text)` against `BigDecimal.valueOf(d)`).
+    /// `NumberLiterals.floating`: a float, the double, on every dialect -- main's register S20 (`62e87db69`, Phase 5b,
+    /// 2026-11-17; merged 2026-11-30 at `8d6bc27c5`, stage B): lite's and the platform's dialects no longer keep the
+    /// exact digits a double loses. What ruling 11 refuses at those dialects, an infinite double, stays refused.
     fn parse_float(&mut self) -> R<ValueSpecification> {
         let tok = self.pos;
         self.pos += 1;
@@ -905,19 +906,11 @@ impl<'t, 's> SpecParser<'t, 's> {
                     jcat!("float literal out of range: '", self.tokens.text(tok), "'"),
                 )
             };
-            let exact = BigDecimal::parse_units(text).map_err(|_| refused())?;
-            // BigDecimal.valueOf(d): refuses an infinite or NaN double, else Double.toString's digits
+            // an infinite double, as the rows name it (`BigDecimal.valueOf(d)` refused it while the digits were kept); a
+            // finite double whose text no BigDecimal reads (`1.5e-99999999999`, the double 0.0) is the double, as main
+            // reads it since S20
             if !d.is_finite() {
                 return Err(refused());
-            }
-            let shown = BigDecimal::parse_units(&u(&lite_javacompat::double_to_string(d)))
-                .expect("a finite double's text is a decimal");
-            if exact.compare_to(&shown) != std::cmp::Ordering::Equal {
-                return Ok(VS::CFloat(Arc::new(CFloat {
-                    value: d,
-                    exact: Some(exact),
-                    pos: span,
-                })));
             }
         }
         Ok(VS::CFloat(Arc::new(CFloat {
