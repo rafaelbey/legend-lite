@@ -1907,6 +1907,7 @@ pub struct FunctionDefinitionSynthesized {
     pub owner_fqn: JStr,
     pub member_name: JStr,
     pub forward_property: Option<JStr>,
+    pub relational_language: bool,
 }
 
 impl Codec for FunctionDefinitionSynthesized {
@@ -1921,6 +1922,8 @@ impl Codec for FunctionDefinitionSynthesized {
         { let v = &self.member_name; w.string(v); }
         w.raw(",\"forwardProperty\":");
         match &self.forward_property { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw(",\"relationalLanguage\":");
+        { let v = &self.relational_language; w.boolean(*v); }
         w.raw("}");
     }
 }

@@ -67,6 +67,7 @@ pub fn lift(cd: &ClassDefinition, dp: &p::DerivedPropertyDefinition) -> Result<F
             owner_fqn: cd.qualified_name.clone(),
             member_name: dp.name.clone(),
             forward_property: None,
+            relational_language: false,
         })),
         pre_constraints: Arc::default(),
         post_constraints: Arc::default(),

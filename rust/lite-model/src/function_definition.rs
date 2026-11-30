@@ -107,13 +107,27 @@ impl FunctionDefinition {
 
 impl FunctionDefinitionSynthesized {
     /// `new Synthesized(hat, ownerFqn, memberName)`: provenance with no forward property (only an association's
-    /// synthesis names one).
+    /// synthesis names one), a body of Pure (not the relational mapping language's).
     pub fn new(hat: SynthHat, owner_fqn: JStr, member_name: JStr) -> FunctionDefinitionSynthesized {
         FunctionDefinitionSynthesized {
             hat,
             owner_fqn,
             member_name,
             forward_property: None,
+            relational_language: false,
+        }
+    }
+
+    /// `ofRelationalLanguage()`: this provenance for a body that is the RELATIONAL MAPPING LANGUAGE's translation (a
+    /// relational class mapping, its filters and joins, a view, an association mapped through a join): code written in
+    /// another language, which compares by SQL's rule, so the type-checker's comparison setting is never asked about
+    /// it. A body of Pure (a model-to-model mapping's transforms, a cross-store association's condition, a derived
+    /// property) is not one. Main's `FunctionDefinition.Synthesized.ofRelationalLanguage` (the edition program's step
+    /// 4, 2026-11-26), replayed at the merge of main at 8d6bc27c5 (stage B, 2026-11-30).
+    pub fn of_relational_language(&self) -> FunctionDefinitionSynthesized {
+        FunctionDefinitionSynthesized {
+            relational_language: true,
+            ..self.clone()
         }
     }
 }

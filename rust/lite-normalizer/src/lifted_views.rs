@@ -136,11 +136,11 @@ impl<'m> LiftedViews<'m> {
             empty(),
             empty(),
         )
-        .with_synthesized_from(Arc::new(FunctionDefinitionSynthesized::new(
-            SynthHat::VIEW,
-            owner.owner_db.clone(),
-            view.name.clone(),
-        )));
+        // a view is the relational mapping language's translation (LV:110, `ofRelationalLanguage()`)
+        .with_synthesized_from(Arc::new(
+            FunctionDefinitionSynthesized::new(SynthHat::VIEW, owner.owner_db.clone(), view.name.clone())
+                .of_relational_language(),
+        ));
         self.functions.borrow_mut().insert(view.clone(), Arc::new(function));
         Ok(body)
     }

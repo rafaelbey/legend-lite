@@ -591,6 +591,7 @@ fn synthesized(f: Function, hat: SynthHat, owner: &str, member: &str) -> Functio
             owner_fqn: j(owner),
             member_name: j(member),
             forward_property: None,
+            relational_language: false,
         })),
         ..(*f).clone()
     }))

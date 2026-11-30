@@ -700,12 +700,18 @@ pub fn synthesize_association_mapping(
         empty(),
         empty(),
     )
-    .with_synthesized_from(Arc::new(FunctionDefinitionSynthesized {
-        hat: SynthHat::ASSOC,
-        owner_fqn: md.qualified_name().clone(),
-        member_name: am.association_name().clone(),
-        forward_property: Some(first_am.property_name().clone()),
-    }));
+    // an association mapped through a join: the relational mapping language's translation (AS:660,
+    // `ofRelationalLanguage()`)
+    .with_synthesized_from(Arc::new(
+        FunctionDefinitionSynthesized {
+            hat: SynthHat::ASSOC,
+            owner_fqn: md.qualified_name().clone(),
+            member_name: am.association_name().clone(),
+            forward_property: Some(first_am.property_name().clone()),
+            relational_language: false,
+        }
+        .of_relational_language(),
+    ));
     Ok(Some(function))
 }
 

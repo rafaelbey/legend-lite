@@ -65,11 +65,21 @@ pub fn synthesize_class_mapping(
         empty(),
         empty(),
     )
-    .with_synthesized_from(Arc::new(FunctionDefinitionSynthesized::new(
-        SynthHat::CLASS,
-        md.qualified_name().clone(),
-        cm.class_name().clone(),
+    .with_synthesized_from(Arc::new(provenance(
+        cm,
+        FunctionDefinitionSynthesized::new(SynthHat::CLASS, md.qualified_name().clone(), cm.class_name().clone()),
     ))))
+}
+
+/// `MappingNormalizer.provenance(cm, from)`: a class mapping's provenance -- the relational mapping language's
+/// translation where the mapping is a relational one (its columns, filters and joins compare by SQL's rule); Pure
+/// otherwise (main's edition program step 4, `ofRelationalLanguage`).
+fn provenance(cm: &ClassMapping, from: FunctionDefinitionSynthesized) -> FunctionDefinitionSynthesized {
+    if matches!(cm, ClassMapping::ClassMappingRelational(_)) {
+        from.of_relational_language()
+    } else {
+        from
+    }
 }
 
 #[cfg(test)]

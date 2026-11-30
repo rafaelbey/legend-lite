@@ -308,12 +308,15 @@ pub fn synthesize(
             require(end_b.pipeline.clone(), None)?,
         ),
     };
-    predicate_function(md, name, class_a, class_b, arg_a, arg_b, src_row, tgt_row, cond)
+    // a cross-store association's condition is a body of Pure (XS:267: no ofRelationalLanguage)
+    predicate_function(md, name, class_a, class_b, arg_a, arg_b, src_row, tgt_row, cond, false)
 }
 
 /// The predicate function both association routes and the ModelJoin's end in (XS:234-260, MN:1037-1059, :1132-1148):
 /// `legacyAssocPredicate(a, b, endA, endB, {srcRow, tgtRow | cond})` as `(a: A[1], b: B[1]): Boolean[1]`, named by
-/// `SynthFqn.mappingAssoc` and tagged with its provenance.
+/// `SynthFqn.mappingAssoc` and tagged with its provenance: the relational mapping language's translation for the
+/// ModelJoin's (`relational_language`, MN:1257's `ofRelationalLanguage()`, main's edition program step 4), Pure for the
+/// XStore association's.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn predicate_function(
     md: &ResolvedMapping<'_>,
@@ -325,6 +328,7 @@ pub(crate) fn predicate_function(
     src_row: Arc<p::Variable>,
     tgt_row: Arc<p::Variable>,
     cond: p::ValueSpecification,
+    relational_language: bool,
 ) -> Result<FunctionDefinition, Thrown> {
     let a = V::Variable(variable("a"));
     let b = V::Variable(variable("b"));
@@ -350,11 +354,14 @@ pub(crate) fn predicate_function(
         empty(),
         empty(),
     )
-    .with_synthesized_from(Arc::new(FunctionDefinitionSynthesized::new(
-        SynthHat::ASSOC,
-        md.qualified_name().clone(),
-        assoc_name.clone(),
-    ))))
+    .with_synthesized_from(Arc::new({
+        let from = FunctionDefinitionSynthesized::new(SynthHat::ASSOC, md.qualified_name().clone(), assoc_name.clone());
+        if relational_language {
+            from.of_relational_language()
+        } else {
+            from
+        }
+    })))
 }
 
 /// `XStorePureEnds.renameReads` (:268): `this.p` / `that.p` as the rows' property reads (a local property through

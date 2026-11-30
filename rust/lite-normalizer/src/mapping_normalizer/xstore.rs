@@ -264,5 +264,6 @@ pub fn synthesize_model_join_mapping(
     // `List.of(a, b, pipeA, pipeB, ...)`: a null pipeline is its NullPointerException
     let pipe_a = require(nh.pipe_a, None)?;
     let pipe_b = require(nh.pipe_b, None)?;
-    xstore_pure_ends::predicate_function(md, name, class_a, class_b, pipe_a, pipe_b, src_row, tgt_row, cond)
+    // the ModelJoin's predicate is the relational mapping language's translation (MN:1257, `ofRelationalLanguage()`)
+    xstore_pure_ends::predicate_function(md, name, class_a, class_b, pipe_a, pipe_b, src_row, tgt_row, cond, true)
 }
