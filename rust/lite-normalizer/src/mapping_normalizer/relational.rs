@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::list;
 use lite_model::{
@@ -152,11 +152,11 @@ pub fn infer_main_table_told(
         names.add(canonical_table(&r.table));
     }
     if names.len() > 1 {
-        // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_UNNAMED, operands [the class's simple name,
-        // names.toString()]; the sentence prints the first alone
-        return Err(Thrown::model(
+        // the class's simple name, the tables' names (`names.toString()`); the sentence prints the first alone
+        return Err(Thrown::model_kind(
             Phase::Normalize,
-            main_table_unnamed(&class_simple_name(rcm)?),
+            CompileKind::MainTableUnnamed,
+            vec![class_simple_name(rcm)?, names.to_java_string()],
             None,
         ));
     }
@@ -177,25 +177,25 @@ pub fn infer_main_table_told(
             }
         }
         if tables.len() > 1 {
-            // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_UNNAMED, operands [the class's simple name, the
-            // tables as found, "[<db>]<table>" each, in a LinkedHashSet's toString()]
-            return Err(Thrown::model(
+            // the record's second value the tables as found, each under its database (main's BE audit 6's N-3)
+            let found: LinkedSet<JStr> = refs
+                .iter()
+                .map(|r| cat!("[", &r.database, "]", &canonical_table(&r.table)))
+                .collect();
+            return Err(Thrown::model_kind(
                 Phase::Normalize,
-                main_table_unnamed(&class_simple_name(rcm)?),
+                CompileKind::MainTableUnnamed,
+                vec![class_simple_name(rcm)?, found.to_java_string()],
                 None,
             ));
         }
     }
     if dbs.len() > 1 {
-        // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_DATABASES_INCONSISTENT, operands [the class's simple
-        // name, dbs.toString()]; the sentence prints the first alone
-        return Err(Thrown::model(
+        // the class's simple name, the databases (`dbs.toString()`); the sentence prints the first alone
+        return Err(Thrown::model_kind(
             Phase::Normalize,
-            cat!(
-                "Can't find the main table for class '",
-                &class_simple_name(rcm)?,
-                "'. Inconsistent database definitions for the mapping"
-            ),
+            CompileKind::MainTableDatabasesInconsistent,
+            vec![class_simple_name(rcm)?, dbs.to_java_string()],
             None,
         ));
     }
@@ -208,16 +208,6 @@ pub fn infer_main_table_told(
         database: first.database.clone(),
         table: canonical_table(&first.table),
     })))
-}
-
-/// legend-pure's sentence for a class mapping whose properties read several tables and name none as its main one
-/// (main's `CompileKind.MAIN_TABLE_UNNAMED`, over the class's simple name).
-fn main_table_unnamed(simple_name: &JStr) -> JStr {
-    cat!(
-        "Can't find the main table for class '",
-        simple_name,
-        "'. Please specify a main table using the ~mainTable directive."
-    )
 }
 
 /// `Protocol.splitFqn(rcm.className())[1]`: the class's simple name (its only refusal, a quoted segment's short unicode

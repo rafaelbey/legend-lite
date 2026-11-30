@@ -14,7 +14,7 @@ use lite_builtin::natives::{
     AND__BOOLEAN_1__BOOLEAN_1, EQUAL__ANY_MANY__ANY_MANY, NOT__BOOLEAN_1, OR__BOOLEAN_1__BOOLEAN_1,
 };
 use lite_builtin::pure::NativeId;
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::LinkedMap;
 use lite_model::{
@@ -39,8 +39,7 @@ pub fn run(r: &ResolvedMapping<'_>, model: &ModelIndex) -> Result<LinkedMap<JStr
     let dup_ids = closure.duplicate_ids()?;
     if !dup_ids.is_empty() {
         // the first id alone, as legend-engine's MappingValidator names it (main's BE audit 2's M1, 8a4d11fae's catalog
-        // words; until the merge of main at 8d6bc27c5 every id listed with its mappings, lite's own).
-        // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_CLASS_MAPPING_IDS, operands [the first id, the mapping]
+        // words; until the merge of main at 8d6bc27c5 every id listed with its mappings, lite's own)
         let first = &dup_ids[0];
         let Some(cut) = lite_model::text::index_of(&first.0, &[u16::from(b' '), u16::from(b'(')]) else {
             // Java's `substring(0, indexOf(" ("))` over an id with no owners: unreachable (walkIds writes each)
@@ -51,15 +50,10 @@ pub fn run(r: &ResolvedMapping<'_>, model: &ModelIndex) -> Result<LinkedMap<JStr
                 )),
             ));
         };
-        return Err(Thrown::model(
+        return Err(Thrown::model_kind(
             Phase::Model,
-            cat!(
-                "Duplicated class mappings found with ID '",
-                &first.0[..cut],
-                "' in mapping '",
-                &md.qualified_name,
-                "'"
-            ),
+            CompileKind::DuplicateClassMappingIds,
+            vec![JStr::from(&first.0[..cut]), md.qualified_name.clone()],
             Some(&md.qualified_name),
         ));
     }
@@ -110,15 +104,10 @@ pub fn validate_union_members(u: &ClassMappingUnion, r: &ResolvedMapping<'_>) ->
     }
     for member in u.member_set_ids.iter() {
         if !ids.contains(member) {
-            return Err(Thrown::model(
+            return Err(Thrown::model_kind(
                 Phase::Mapping,
-                cat!(
-                    "Can't find class mapping '",
-                    member,
-                    "' in mapping '",
-                    &r.raw().qualified_name,
-                    "'"
-                ),
+                CompileKind::MissingClassMapping,
+                vec![member.clone(), r.raw().qualified_name.clone()],
                 Some(&r.raw().qualified_name),
             ));
         }

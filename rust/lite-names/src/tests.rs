@@ -473,8 +473,13 @@ fn the_index_records_a_duplicate_and_answers_by_registration_order() {
         let m = model("Class a::A {}\nClass a::B extends a::A {}\nEnum a::A { X }\n");
         let ix = ModelIndex::from(&m).unwrap();
         let dups: Vec<_> = ix.duplicate_elements().collect();
-        assert_eq!(dups.len(), 1);
-        assert_eq!(dups[0].1, j("Duplicated element 'a::A'"));
+        assert_eq!(dups, vec![&j("a::A")]);
+        // the refusal is the catalog kind's, its record kept (main's one error model, merged 2026-11-30)
+        let refused = ix.refuse_duplicates(None).unwrap_err();
+        assert_eq!(refused.message(), Some(j("Duplicated element 'a::A'")));
+        let record = refused.record().expect("a kind's record");
+        assert_eq!(record.code, lite_error::CompileKind::DuplicateElement.into());
+        assert_eq!(record.values, vec![j("a::A").0]);
         let names: Vec<_> = ix.classes().map(|c| c.qualified_name.clone()).collect();
         assert_eq!(names, vec![j("a::A"), j("a::B")]);
         assert_eq!(ix.direct_subclasses(&j("a::A")), &[j("a::B")]);

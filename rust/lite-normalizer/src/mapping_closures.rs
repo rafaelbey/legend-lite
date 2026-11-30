@@ -33,7 +33,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_model::linked::{LinkedMap, empty, list};
 use lite_model::names::set_id_of;
 use lite_model::text::{contains, last_index_of};
@@ -50,7 +50,12 @@ use crate::store_substitution_rewrite;
 
 /// An include naming a mapping the model has not: the model's error, in legend-engine's words (`PureModel.getMapping`).
 fn missing_mapping(path: &JStr) -> Thrown {
-    Thrown::model(Phase::Mapping, cat!("Can't find mapping '", path, "'"), None)
+    Thrown::model_kind(
+        Phase::Mapping,
+        CompileKind::Missing,
+        vec![JStr::from("mapping"), path.clone()],
+        None,
+    )
 }
 
 /// The include-order facts of one model's mappings, for one `normalize` call.
@@ -627,9 +632,10 @@ impl<'a> Closure<'a> {
                 continue;
             };
             let ad = model.find_association(am.association_name()).ok_or_else(|| {
-                Thrown::model(
+                Thrown::model_kind(
                     Phase::Mapping,
-                    cat!("Can't find association '", am.association_name(), "'"),
+                    CompileKind::Missing,
+                    vec![JStr::from("association"), am.association_name().clone()],
                     None,
                 )
             })?;

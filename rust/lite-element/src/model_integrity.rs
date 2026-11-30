@@ -45,7 +45,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use lite_base::QueryArena;
-use lite_error::Phase;
+use lite_error::{CompileError, CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::LinkedMap;
 use lite_model::{
@@ -223,11 +223,9 @@ pub fn require_valid_bounds(m: &p::Multiplicity, site: &JStr) -> Result<(), Thro
 /// would be.
 pub fn require_valid_bounds_at(m: &p::Multiplicity, site: &JStr, element: &JStr) -> Result<(), Thrown> {
     require_valid_bounds(m, site).map_err(|t| match t {
-        // `new ModelException(e.phase(), e.getMessage(), element)` (:458): the same phase and message
-        Thrown::Compile(mut e) if is_model_exception(&e) => {
-            e.element = Some(element.0.clone());
-            Thrown::Compile(e)
-        }
+        // `ModelException.attributed(e, element)` (:459): the same phase, the record kept where it has one, else the
+        // message
+        Thrown::Compile(e) if is_model_exception(&e) => Thrown::Compile(CompileError::attributed(e, element.0.clone())),
         other => other,
     })
 }
@@ -249,7 +247,8 @@ pub fn association_end_site(
 /// `withElement(elementFqn, work, wallSink)` (:234): the fold (the module's docs). `work` is the check's outcome.
 /// Only a `ModelException` is caught (Java's class is final): with a sink, its first line (`String.valueOf(message)
 /// .split("\n")[0]`) is put if absent under its own element, else `element_fqn`, and the pass goes on; without one it
-/// is returned, given `element_fqn` when it names no element (`new ModelException(phase, message, elementFqn)`).
+/// is returned, given `element_fqn` when it names no element (`ModelException.attributed(e, elementFqn)`: its record
+/// kept where it has one, else its message).
 /// Anything else is returned as it is, in both modes.
 fn with_element(
     element_fqn: &JStr,
@@ -271,9 +270,7 @@ fn with_element(
     if e.element.is_some() {
         return Err(Thrown::Compile(e));
     }
-    let mut attributed = e;
-    attributed.element = Some(element_fqn.0.clone());
-    Err(Thrown::Compile(attributed))
+    Err(Thrown::Compile(CompileError::attributed(e, element_fqn.0.clone())))
 }
 
 /// `catch (com.legend.error.ModelException e)` (:238, :457): whether a `com.legend.error` throw is a `ModelException`,
@@ -282,10 +279,16 @@ fn is_model_exception(e: &lite_error::CompileError) -> bool {
     e.kind == lite_error::ErrorKind::Model
 }
 
-/// `new ModelException(LegendCompileException.Phase.MODEL, message)` (:133 and every check's throw): a refusal of the
-/// pass's own, naming no element (`withElement` attributes it).
+/// `new ModelException(LegendCompileException.Phase.MODEL, message)` (every check's throw with a text of its own): a
+/// refusal of the pass's own, naming no element (`withElement` attributes it), with no record.
 fn model_exception(message: JStr) -> Thrown {
     Thrown::model(Phase::Model, message, None)
+}
+
+/// `new ModelException(LegendCompileException.Phase.MODEL, kind, operands)` (main's one error model, the catalog's
+/// kinds: :133 and the checks that raise one): its message the kind's sentence, its record kept.
+fn kind_exception(kind: CompileKind, operands: Vec<JStr>) -> Thrown {
+    Thrown::model_kind(Phase::Model, kind, operands, None)
 }
 
 /// `checkRuntime(rt, model)` (:124): its mappings, its connection bindings' stores and connections exist.
@@ -300,7 +303,10 @@ fn check_runtime(rt: &RuntimeDefinition, model: &ModelIndex) -> Result<(), Throw
                 && !model.is_model_connection(connection)
                 && !model.has_element(connection)
             {
-                return Err(model_exception(cat!("Can't find connection '", connection, "'")));
+                return Err(kind_exception(
+                    CompileKind::Missing,
+                    vec![JStr::from("connection"), connection.clone()],
+                ));
             }
         }
     }
@@ -332,24 +338,22 @@ fn require_annotations(
             .stereotypes
             .contains(&st.stereotype_name)
         {
-            return Err(model_exception(cat!(
-                "Can't find stereotype '",
-                &st.stereotype_name,
-                "' in profile '",
-                &st.profile_name,
-                "'"
-            )));
+            return Err(kind_exception(
+                CompileKind::MissingProfileMember,
+                vec![
+                    JStr::from("stereotype"),
+                    st.stereotype_name.clone(),
+                    st.profile_name.clone(),
+                ],
+            ));
         }
     }
     for tv in tagged_values {
         if !profile(&tv.profile_name, model)?.tags.contains(&tv.tag_name) {
-            return Err(model_exception(cat!(
-                "Can't find tag '",
-                &tv.tag_name,
-                "' in profile '",
-                &tv.profile_name,
-                "'"
-            )));
+            return Err(kind_exception(
+                CompileKind::MissingProfileMember,
+                vec![JStr::from("tag"), tv.tag_name.clone(), tv.profile_name.clone()],
+            ));
         }
     }
     Ok(())
@@ -385,7 +389,7 @@ fn require_derived_annotations(dp: &p::DerivedPropertyDefinition, model: &ModelI
 fn profile<'i>(fqn: &JStr, model: &'i ModelIndex) -> Result<&'i Arc<ProfileDefinition>, Thrown> {
     model
         .find_profile(fqn)
-        .ok_or_else(|| model_exception(cat!("Can't find the profile '", fqn, "'")))
+        .ok_or_else(|| kind_exception(CompileKind::MissingProfile, vec![fqn.clone()]))
 }
 
 /// `requireMapping(mapping, model)` (:192): a named mapping exists (none: a reference not written).
@@ -393,7 +397,10 @@ fn require_mapping(mapping: Option<&JStr>, model: &ModelIndex) -> Result<(), Thr
     if let Some(mapping) = mapping
         && model.find_mapping(mapping).is_none()
     {
-        return Err(model_exception(cat!("Can't find mapping '", mapping, "'")));
+        return Err(kind_exception(
+            CompileKind::Missing,
+            vec![JStr::from("mapping"), mapping.clone()],
+        ));
     }
     Ok(())
 }
@@ -403,7 +410,10 @@ fn require_runtime(runtime: Option<&JStr>, model: &ModelIndex) -> Result<(), Thr
     if let Some(runtime) = runtime
         && model.find_runtime(runtime).is_none()
     {
-        return Err(model_exception(cat!("Can't find runtime '", runtime, "'")));
+        return Err(kind_exception(
+            CompileKind::Missing,
+            vec![JStr::from("runtime"), runtime.clone()],
+        ));
     }
     Ok(())
 }
@@ -415,7 +425,7 @@ fn require_store(store: Option<&JStr>, model: &ModelIndex) -> Result<(), Thrown>
         && model.find_database(store).is_none()
         && !model.has_element(store)
     {
-        return Err(model_exception(cat!("The store '", store, "' can't be found.")));
+        return Err(kind_exception(CompileKind::MissingStore, vec![store.clone()]));
     }
     Ok(())
 }
@@ -454,29 +464,21 @@ fn check_class(
                 Type::ClassType(_)
             )
         {
-            return Err(model_exception(cat!(
-                "Invalid supertype: '",
-                simple_name(qn)?,
-                "' cannot extend '",
-                sup_fqn,
-                "' as it is not a class."
-            )));
+            return Err(kind_exception(
+                CompileKind::InvalidSupertype,
+                vec![simple_name(qn)?, sup_fqn.clone()],
+            ));
         }
     }
     let mut property_names: HashSet<JStr> = HashSet::new();
     for pd in cd.properties.iter() {
         if !property_names.insert(pd.name.clone()) {
             // legend-pure's ClassValidator, the class's simple name (main's BE audit 2's S1; until the merge of main at
-            // 8d6bc27c5 legend-engine's warning, "Found duplicated property 'x' in class 'a::C'").
-            // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_PROPERTY, operands [the class's simple name, the
-            // property]
-            return Err(model_exception(cat!(
-                "Property conflict on class ",
-                simple_name(qn)?,
-                ": property '",
-                &pd.name,
-                "' defined more than once"
-            )));
+            // 8d6bc27c5 legend-engine's warning, "Found duplicated property 'x' in class 'a::C'")
+            return Err(kind_exception(
+                CompileKind::DuplicateProperty,
+                vec![simple_name(qn)?, pd.name.clone()],
+            ));
         }
         classifier.classify(scratch, &pd.r#type, type_params)?;
         classifier.require_arguments(&pd.r#type, type_params)?;
@@ -486,11 +488,7 @@ fn check_class(
             && m.lower_bound == 0
         {
             // legend-pure's PropertyValidator, in its words (:304)
-            return Err(model_exception(cat!(
-                "Default values are supported only for mandatory fields, and property '",
-                &pd.name,
-                "' is optional."
-            )));
+            return Err(kind_exception(CompileKind::DefaultOnOptional, vec![pd.name.clone()]));
         }
     }
     for dp in cd.derived_properties.iter() {
@@ -681,14 +679,11 @@ fn check_enum(ed: &EnumDefinition) -> Result<(), Thrown> {
             }
             joined.extend_from_slice(&v.0);
         }
-        // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_ENUM_VALUE, operands [the enumeration's path, the
-        // duplicated values sorted and joined]
-        return Err(model_exception(cat!(
-            "Enumeration ",
-            &ed.qualified_name,
-            " has duplicate values: ",
-            &JStr(joined)
-        )));
+        // the enumeration's path, every duplicated value sorted and joined by ", " (:482)
+        return Err(kind_exception(
+            CompileKind::DuplicateEnumValue,
+            vec![ed.qualified_name.clone(), JStr(joined)],
+        ));
     }
     Ok(())
 }
@@ -756,7 +751,10 @@ fn walk_supers(
 fn check_database(db: &DatabaseDefinition, model: &ModelIndex) -> Result<(), Thrown> {
     for include in db.includes.iter() {
         if model.find_database(include).is_none() {
-            return Err(model_exception(cat!("Can't find database '", include, "'")));
+            return Err(kind_exception(
+                CompileKind::Missing,
+                vec![JStr::from("database"), include.clone()],
+            ));
         }
     }
     for j in db.joins.iter() {
@@ -858,29 +856,21 @@ fn check_column_ref(
 ) -> Result<(), Thrown> {
     if let Some(table) = model.find_table_definition(&db.qualified_name, &cr.table) {
         if !has_column(table, &cr.column) {
-            // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_COLUMN, operands [the column, the table's name]
-            return Err(model_exception(cat!(
-                "The column '",
-                &cr.column,
-                "' can't be found in the table '",
-                &table.name,
-                "'"
-            )));
+            return Err(kind_exception(
+                CompileKind::MissingStoreColumn,
+                vec![cr.column.clone(), table.name.clone()],
+            ));
         }
         return Ok(());
     }
     if let Some(view) = model.find_view(&db.qualified_name, &cr.table) {
         let hit = view.column_mappings.iter().any(|cm| cm.name == cr.column);
         if !hit {
-            // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_COLUMN, operands [the column, the view's name]
-            // ("in the table" for a view too, as legend-pure's)
-            return Err(model_exception(cat!(
-                "The column '",
-                &cr.column,
-                "' can't be found in the table '",
-                &view.name,
-                "'"
-            )));
+            // "in the table" for a view too, as legend-pure's
+            return Err(kind_exception(
+                CompileKind::MissingStoreColumn,
+                vec![cr.column.clone(), view.name.clone()],
+            ));
         }
         return Ok(());
     }
@@ -893,30 +883,17 @@ fn check_column_ref(
     // the SCHEMA first, as legend-pure's DatabaseProcessor.findTableForAlias decides (its schemaExists: the default
     // schema always, else one the database or an include declares; main's BE audit 3's S1)
     if schema != "default" && !schema_declared(model, &db.qualified_name, &schema, &mut HashSet::new()) {
-        // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_SCHEMA, operands [the schema, the database's name]
-        return Err(model_exception(cat!(
-            "The schema '",
-            &schema,
-            "' can't be found in the database '",
-            &db_name,
-            "'"
-        )));
+        return Err(kind_exception(CompileKind::MissingStoreSchema, vec![schema, db_name]));
     }
     let table = match dot {
         Some(i) => JStr(cr.table.0[i + 1..].to_vec()),
         None => cr.table.clone(),
     };
-    // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_TABLE, operands [the table, its schema ("default" where
-    // none is written), the database's name]
-    Err(model_exception(cat!(
-        "The table '",
-        &table,
-        "' can't be found in the schema '",
-        &schema,
-        "' in the database '",
-        &db_name,
-        "'"
-    )))
+    // the table, its schema ("default" where none is written), the database's name
+    Err(kind_exception(
+        CompileKind::MissingStoreTable,
+        vec![table, schema, db_name],
+    ))
 }
 
 /// `schemaDeclared(model, dbFqn, name, seen)`: whether `db_fqn` or a database it includes declares the schema `name`

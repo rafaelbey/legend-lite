@@ -5,7 +5,7 @@
 //! element ([`CompileError`], lite-error's), or a JDK exception by its class and message (an `IllegalStateException` the
 //! index raises on a model it cannot hold, an `IllegalArgumentException` a synthesized name refuses).
 
-use lite_error::{CompileError, Phase};
+use lite_error::{CompileError, CompileKind, Phase};
 use lite_model::JStr;
 
 pub const ILLEGAL_STATE: &str = "java.lang.IllegalStateException";
@@ -30,6 +30,33 @@ impl Thrown {
     /// `new ModelException(phase, message[, element])`.
     pub fn model(phase: Phase, message: JStr, element: Option<&JStr>) -> Thrown {
         Thrown::Compile(CompileError::model(phase, message.0, element.map(|e| e.0.clone())))
+    }
+
+    /// `new ModelException(phase, kind, operands[, element])`: an error of a catalog kind, its message the kind's
+    /// sentence, its record kept (main's one error model, ruling 48).
+    pub fn model_kind(phase: Phase, kind: CompileKind, operands: Vec<JStr>, element: Option<&JStr>) -> Thrown {
+        Thrown::Compile(CompileError::model_kind(
+            phase,
+            kind,
+            operands.into_iter().map(|o| o.0).collect(),
+            element.map(|e| e.0.clone()),
+        ))
+    }
+
+    /// `new TypeInferenceException(kind, operands)` (TYPE): its message the kind's sentence, its record kept.
+    pub fn type_inference_kind(kind: CompileKind, operands: Vec<JStr>) -> Thrown {
+        Thrown::Compile(CompileError::type_inference_kind(
+            kind,
+            operands.into_iter().map(|o| o.0).collect(),
+        ))
+    }
+
+    /// The error's record (`LegendError.record()`), where it is a compile error raised as a kind.
+    pub fn record(&self) -> Option<&lite_error::ErrorRecord> {
+        match self {
+            Thrown::Compile(e) => e.record.as_deref(),
+            Thrown::Java { .. } => None,
+        }
     }
 
     /// `new IllegalStateException(message)`.

@@ -428,8 +428,10 @@ fn attempt(r: Result<Vec<u16>, Thrown>) -> Vec<u16> {
 
 fn index(f: &mut F, m: &ParsedModel, ix: &ModelIndex) {
     let labels = Labels::of(m);
-    for (k, v) in ix.duplicate_elements() {
-        f.s("d\t").j(k).s("\t").j(v).s("\n");
+    // the duplicates as their refusal reads, the kind's sentence (NameAnswers.index)
+    for k in ix.duplicate_elements() {
+        let sentence = lite_error::CompileKind::DuplicateElement.sentence(std::slice::from_ref(&k.0));
+        f.s("d\t").j(k).s("\t").j(&JStr(sentence)).s("\n");
     }
     f.s("o\tclasses\t").u(&labels.all(ix.classes())).s("\n");
     f.s("o\tassociations\t").u(&labels.all(ix.associations())).s("\n");

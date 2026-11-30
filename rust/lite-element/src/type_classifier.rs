@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 use lite_base::Alloc;
 use lite_builtin::pure::catalog;
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::mapping_from_protocol::string_value_of;
 use lite_model::{BigDecimal, ClassDefinition, EnumDefinition, JStr, JValue, cat};
@@ -341,14 +341,10 @@ impl<'i> TypeClassifier<'i> {
             printed = cat!(printed, "(", joined, ")");
         }
         if declared.len() != values.len() {
-            return Err(Thrown::model(
+            return Err(Thrown::model_kind(
                 Phase::Model,
-                cat!(
-                    "Wrong type variables count (",
-                    values.len().to_string(),
-                    ") for type: ",
-                    printed
-                ),
+                CompileKind::TypeVariablesCount,
+                vec![JStr::from(values.len().to_string().as_str()), printed],
                 None,
             ));
         }
@@ -490,17 +486,14 @@ fn arity_mismatch(def: &ClassDefinition, kind: &str, got: usize) -> Thrown {
         cat!(out, ">")
     };
     match simple_name(&def.qualified_name) {
-        Ok(name) => Thrown::model(
+        Ok(name) => Thrown::model_kind(
             Phase::Model,
-            cat!(
-                "Wrong ",
-                kind,
-                " arguments count (",
-                got.to_string(),
-                ") for type: ",
-                name,
-                params
-            ),
+            CompileKind::TypeArgumentsCount,
+            vec![
+                JStr::from(kind),
+                JStr::from(got.to_string().as_str()),
+                cat!(name, params),
+            ],
             None,
         ),
         Err(e) => e,
