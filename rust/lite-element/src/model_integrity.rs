@@ -466,12 +466,16 @@ fn check_class(
     let mut property_names: HashSet<JStr> = HashSet::new();
     for pd in cd.properties.iter() {
         if !property_names.insert(pd.name.clone()) {
+            // legend-pure's ClassValidator, the class's simple name (main's BE audit 2's S1; until the merge of main at
+            // 8d6bc27c5 legend-engine's warning, "Found duplicated property 'x' in class 'a::C'").
+            // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_PROPERTY, operands [the class's simple name, the
+            // property]
             return Err(model_exception(cat!(
-                "Found duplicated property '",
+                "Property conflict on class ",
+                simple_name(qn)?,
+                ": property '",
                 &pd.name,
-                "' in class '",
-                qn,
-                "'"
+                "' defined more than once"
             )));
         }
         classifier.classify(scratch, &pd.r#type, type_params)?;
@@ -657,19 +661,34 @@ fn check_mapping(
     Ok(())
 }
 
-/// `checkEnum(ed)` (:469): no value twice ("Found duplicated value 'X' in enumeration 'E'").
+/// `checkEnum(ed)` (:470): no value twice -- legend-pure's EnumerationValidator, "Enumeration E has duplicate values:
+/// X, Y", every duplicated value sorted (a `TreeSet`: UTF-16 units, as `JStr`'s order) and joined by ", " (main's BE
+/// audit 2's S1; until the merge of main at 8d6bc27c5 legend-engine's warning for the first, "Found duplicated value 'X'
+/// in enumeration 'E'").
 fn check_enum(ed: &EnumDefinition) -> Result<(), Thrown> {
     let mut seen: HashSet<&JStr> = HashSet::new();
+    let mut duplicated: std::collections::BTreeSet<&JStr> = std::collections::BTreeSet::new();
     for v in ed.values.iter() {
         if !seen.insert(v) {
-            return Err(model_exception(cat!(
-                "Found duplicated value '",
-                v,
-                "' in enumeration '",
-                &ed.qualified_name,
-                "'"
-            )));
+            duplicated.insert(v);
         }
+    }
+    if !duplicated.is_empty() {
+        let mut joined: Vec<u16> = Vec::new();
+        for (i, v) in duplicated.iter().enumerate() {
+            if i > 0 {
+                joined.extend(", ".encode_utf16());
+            }
+            joined.extend_from_slice(&v.0);
+        }
+        // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_ENUM_VALUE, operands [the enumeration's path, the
+        // duplicated values sorted and joined]
+        return Err(model_exception(cat!(
+            "Enumeration ",
+            &ed.qualified_name,
+            " has duplicate values: ",
+            &JStr(joined)
+        )));
     }
     Ok(())
 }
@@ -827,26 +846,25 @@ fn check_store_refs(
     Ok(())
 }
 
-/// `checkColumnRef(db, model, cr, site)` (:603): the table (include closure) has the column, else the view does,
-/// else the table is unknown (each in its words).
+/// `checkColumnRef(db, model, cr, site)` (:609): the table (include closure) has the column, else the view does, else
+/// the schema, then the table, is unknown -- each in legend-pure's DatabaseProcessor's words (main's BE audits 2 and 3,
+/// M1 and S1; until the merge of main at 8d6bc27c5 lite's, which named the site and the database's path; `site` no
+/// longer printed, as in Java).
 fn check_column_ref(
     db: &DatabaseDefinition,
     model: &ModelIndex,
     cr: &RelationalOperationColumnRef,
-    site: &JStr,
+    _site: &JStr,
 ) -> Result<(), Thrown> {
     if let Some(table) = model.find_table_definition(&db.qualified_name, &cr.table) {
         if !has_column(table, &cr.column) {
+            // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_COLUMN, operands [the column, the table's name]
             return Err(model_exception(cat!(
                 "The column '",
                 &cr.column,
                 "' can't be found in the table '",
                 &table.name,
-                "' (",
-                site,
-                " of database '",
-                &db.qualified_name,
-                "')"
+                "'"
             )));
         }
         return Ok(());
@@ -854,29 +872,63 @@ fn check_column_ref(
     if let Some(view) = model.find_view(&db.qualified_name, &cr.table) {
         let hit = view.column_mappings.iter().any(|cm| cm.name == cr.column);
         if !hit {
+            // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_COLUMN, operands [the column, the view's name]
+            // ("in the table" for a view too, as legend-pure's)
             return Err(model_exception(cat!(
                 "The column '",
                 &cr.column,
-                "' can't be found in the view '",
+                "' can't be found in the table '",
                 &view.name,
-                "' (",
-                site,
-                " of database '",
-                &db.qualified_name,
-                "')"
+                "'"
             )));
         }
         return Ok(());
     }
+    let dot = lite_model::text::last_index_of(&cr.table.0, &[u16::from(b'.')]);
+    let schema = match dot {
+        Some(i) => JStr(cr.table.0[..i].to_vec()),
+        None => JStr::from("default"),
+    };
+    let db_name = simple_name(&db.qualified_name)?;
+    // the SCHEMA first, as legend-pure's DatabaseProcessor.findTableForAlias decides (its schemaExists: the default
+    // schema always, else one the database or an include declares; main's BE audit 3's S1)
+    if schema != "default" && !schema_declared(model, &db.qualified_name, &schema, &mut HashSet::new()) {
+        // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_SCHEMA, operands [the schema, the database's name]
+        return Err(model_exception(cat!(
+            "The schema '",
+            &schema,
+            "' can't be found in the database '",
+            &db_name,
+            "'"
+        )));
+    }
+    let table = match dot {
+        Some(i) => JStr(cr.table.0[i + 1..].to_vec()),
+        None => cr.table.clone(),
+    };
+    // STAGE-B-REPLAY (error helper): CompileKind.MISSING_STORE_TABLE, operands [the table, its schema ("default" where
+    // none is written), the database's name]
     Err(model_exception(cat!(
         "The table '",
-        &cr.table,
-        "' can't be found in the database '",
-        &db.qualified_name,
-        "' (",
-        site,
-        ")"
+        &table,
+        "' can't be found in the schema '",
+        &schema,
+        "' in the database '",
+        &db_name,
+        "'"
     )))
+}
+
+/// `schemaDeclared(model, dbFqn, name, seen)`: whether `db_fqn` or a database it includes declares the schema `name`
+/// (legend-pure's schemaExists).
+fn schema_declared(model: &ModelIndex, db_fqn: &JStr, name: &JStr, seen: &mut HashSet<JStr>) -> bool {
+    if !seen.insert(db_fqn.clone()) {
+        return false;
+    }
+    let Some(db) = model.find_database(db_fqn) else {
+        return false;
+    };
+    db.schemas.iter().any(|s| s.name == *name) || db.includes.iter().any(|inc| schema_declared(model, inc, name, seen))
 }
 
 /// `hasColumn(td, name)` (:642): a declared column, or a milestoning-declared temporal column, by bare name.
@@ -1115,12 +1167,19 @@ mod tests {
 
     #[test]
     fn an_enum_value_twice_is_refused() {
-        let idx = index("Enum m::E { A, A }\nEnum m::F { A, B }\n");
+        // legend-pure's EnumerationValidator's words, every duplicated value sorted (main's BE audit 2's S1, at the merge
+        // of main at 8d6bc27c5; until then legend-engine's warning for the first, "Found duplicated value 'A' in
+        // enumeration 'm::E'")
+        let idx = index("Enum m::E { A, A }\nEnum m::F { A, B }\nEnum m::G { Z, b, Z, A, b, A, Z }\n");
         assert_eq!(
             refused(check_enum(idx.find_enum(&j("m::E")).unwrap())),
-            "Found duplicated value 'A' in enumeration 'm::E'"
+            "Enumeration m::E has duplicate values: A"
         );
         assert_eq!(check_enum(idx.find_enum(&j("m::F")).unwrap()), Ok(()));
+        assert_eq!(
+            refused(check_enum(idx.find_enum(&j("m::G")).unwrap())),
+            "Enumeration m::G has duplicate values: A, Z, b"
+        );
     }
 
     // ---- requireAnnotations (:157, :174), profile (:186)
@@ -1356,21 +1415,40 @@ mod tests {
                 "###Relational\nDatabase s::DB ( Table T (ID INTEGER)\n  Join bad(T.ID = T.GHOST) )\n",
                 "s::DB"
             )),
-            "The column 'GHOST' can't be found in the table 'T' (join 'bad' of database 's::DB')"
+            "The column 'GHOST' can't be found in the table 'T'"
         );
+        // legend-pure's DatabaseProcessor's words (main's BE audits 2 and 3, at the merge of main at 8d6bc27c5; until then
+        // lite's, naming the site and the database's path): the table with its schema and the database's simple name
         assert_eq!(
             refused(database(
                 "###Relational\nDatabase s::DB ( Table T (ID INTEGER)\n  Join bad(T.ID = NOPE.ID) )\n",
                 "s::DB"
             )),
-            "The table 'NOPE' can't be found in the database 's::DB' (join 'bad')"
+            "The table 'NOPE' can't be found in the schema 'default' in the database 'DB'"
         );
         assert_eq!(
             refused(database(
                 "###Relational\nDatabase s::DB ( Table T (ID INTEGER)\n  Filter f(T.ID = T.GHOST) )\n",
                 "s::DB"
             )),
-            "The column 'GHOST' can't be found in the table 'T' (filter 'f' of database 's::DB')"
+            "The column 'GHOST' can't be found in the table 'T'"
+        );
+        // the schema first: a schema neither the database nor an include declares, before its table; a declared
+        // schema (an include's included) names the table
+        assert_eq!(
+            refused(database(
+                "###Relational\nDatabase s::DB ( Table T (ID INTEGER)\n  Join bad(T.ID = sch.NOPE.ID) )\n",
+                "s::DB"
+            )),
+            "The schema 'sch' can't be found in the database 'DB'"
+        );
+        assert_eq!(
+            refused(database(
+                "###Relational\nDatabase s::Base ( Schema sch ( Table U (ID INTEGER) ) )\nDatabase s::DB ( include \
+                 s::Base\n  Table T (ID INTEGER)\n  Join bad(T.ID = sch.NOPE.ID) )\n",
+                "s::DB"
+            )),
+            "The table 'NOPE' can't be found in the schema 'sch' in the database 'DB'"
         );
         // a column reached through the include closure is found; a good join passes
         assert_eq!(
@@ -1392,7 +1470,8 @@ mod tests {
         for column in ["ID", "NAME"] {
             assert_eq!(
                 refused(database(&text.replace("V.id)", &format!("V.{column})")), "s::DB")),
-                format!("The column '{column}' can't be found in the view 'V' (join 'j' of database 's::DB')")
+                // "in the table" for a view too, as legend-pure's (main's BE audit 2's M1, at the merge of main at 8d6bc27c5)
+                format!("The column '{column}' can't be found in the table 'V'")
             );
         }
     }
@@ -1661,7 +1740,8 @@ mod tests {
         assert_eq!(
             refusal(strict(&index("Class m::A { x: String[1]; x: Integer[1]; }\n"))),
             (
-                "Found duplicated property 'x' in class 'm::A'".to_owned(),
+                // legend-pure's ClassValidator's words (main's BE audit 2's S1, at the merge of main at 8d6bc27c5)
+                "Property conflict on class A: property 'x' defined more than once".to_owned(),
                 Some("m::A".to_owned())
             )
         );
@@ -1939,13 +2019,17 @@ mod tests {
         assert_eq!(
             refusal(strict(&idx)),
             (
-                "Found duplicated property 'x' in class 'a::C'".to_owned(),
+                "Property conflict on class C: property 'x' defined more than once".to_owned(),
                 Some("a::C".to_owned())
             )
         );
+        // legend-pure's words for both (main's BE audit 2's S1, at the merge of main at 8d6bc27c5)
         let expected = [
-            ("a::C", "Found duplicated property 'x' in class 'a::C'"),
-            ("a::E", "Found duplicated value 'A' in enumeration 'a::E'"),
+            (
+                "a::C",
+                "Property conflict on class C: property 'x' defined more than once",
+            ),
+            ("a::E", "Enumeration a::E has duplicate values: A"),
             ("a::Db", "Can't find database 'a::NoDb'"),
             ("a::R", "Can't find mapping 'a::NoMapping'"),
         ];
