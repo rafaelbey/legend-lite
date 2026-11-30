@@ -1600,62 +1600,103 @@ impl Postgres {
             ));
         }
         let (a0, a1) = (arg(a, 0)?, arg(a, 1)?);
+        // two operands that read no row each written ONCE (main's 5b leftover: the Float literal a double since S20)
+        if reads_no_row(a0) && reads_no_row(a1) {
+            return self.bound_remainder(w, a0, a1);
+        }
         let x = self.as_double(a0);
         let y = self.as_double(a1);
-        let kx = exponent(x.clone());
-        let ky = exponent(y.clone());
-        // (the common power never below zero: a larger one scales the integers up, exact in NUMERIC)
-        let (kx2, ky2) = (kx.clone(), ky.clone());
-        let k = pc(move |w| {
-            w.append("greatest(");
-            kx2(w)?;
-            w.append(", ");
-            ky2(w)?;
-            w.append(", 0)");
-            Ok(())
-        });
-        let scaled_x = scaled(mantissa(x.clone(), kx.clone()), k.clone(), kx);
-        let scaled_y = scaled(mantissa(y.clone(), ky.clone()), k.clone(), ky);
-        let r = pc(move |w| {
-            w.append("CAST(round(mod(");
-            scaled_x(w)?;
-            w.append(", ");
-            scaled_y(w)?;
-            w.append("), 1000) / power(CAST(2 AS NUMERIC), ");
-            k(w)?;
-            w.append(") AS DOUBLE PRECISION)");
-            Ok(())
-        });
-        w.append("(CASE WHEN ");
-        x(w)?;
-        w.append(" IS NULL OR ");
-        y(w)?;
-        w.append(" IS NULL THEN CAST(NULL AS DOUBLE PRECISION) WHEN ");
-        x(w)?;
-        w.append(" = 'NaN' OR ");
-        y(w)?;
-        w.append(" = 'NaN' OR ");
-        y(w)?;
-        w.append(" = 0 OR abs(");
-        x(w)?;
-        w.append(") = 'Infinity' THEN CAST('NaN' AS DOUBLE PRECISION) WHEN abs(");
-        y(w)?;
-        w.append(") = 'Infinity' OR ");
-        x(w)?;
-        w.append(" = 0 OR abs(");
-        x(w)?;
-        w.append(") < abs(");
-        y(w)?;
-        w.append(") THEN ");
-        x(w)?;
-        w.append(" ELSE CASE WHEN ");
-        x(w)?;
-        w.append(" < 0 THEN CAST(-1 AS DOUBLE PRECISION) ELSE CAST(1 AS DOUBLE PRECISION) END * ");
-        r(w)?;
-        w.append(" END)");
-        Ok(())
+        remainder_of(w, x.clone(), y.clone(), exponent(x), exponent(y))
     }
 
+    /// Java's `boundRemainder`: the exact remainder of two operands that read no row, bound in a scalar subquery that
+    /// reads no outer row -- the operands, then their powers, each a column of the one row it reads.
+    fn bound_remainder(&self, w: &mut SqlWriter, a0: &SqlExpr, a1: &SqlExpr) -> Result<(), Refusal> {
+        let col = |n: &'static str| text(n);
+        w.append("(SELECT ");
+        remainder_of(w, col("rx"), col("ry"), col("kx"), col("ky"))?;
+        w.append(" FROM (SELECT rx, ry, ");
+        exponent(col("rx"))(w)?;
+        w.append(" AS kx, ");
+        exponent(col("ry"))(w)?;
+        w.append(" AS ky FROM (SELECT CAST(")
+            .expr(self, a0, 0)?
+            .append(" AS DOUBLE PRECISION) AS rx, CAST(")
+            .expr(self, a1, 0)?
+            .append(" AS DOUBLE PRECISION) AS ry) AS remo) AS remk)");
+        Ok(())
+    }
+}
+
+/// Java's `readsNoRow`: a literal or a plan parameter, or a cast or call of such.
+fn reads_no_row(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Cast { value, .. } => reads_no_row(value),
+        SqlExpr::Call { args, .. } => args.iter().all(reads_no_row),
+        SqlExpr::IntLit { .. }
+        | SqlExpr::FloatLit { .. }
+        | SqlExpr::DecimalLit { .. }
+        | SqlExpr::NullLit { .. }
+        | SqlExpr::PlanParam { .. } => true,
+        _ => false,
+    }
+}
+
+/// Java's `remainderOf`: the remainder's text over the operands `x`, `y` and their powers `kx`, `ky`.
+fn remainder_of<'a>(w: &mut SqlWriter, x: P<'a>, y: P<'a>, kx: P<'a>, ky: P<'a>) -> Result<(), Refusal> {
+    // (the common power never below zero: a larger one scales the integers up, exact in NUMERIC)
+    let (kx2, ky2) = (kx.clone(), ky.clone());
+    let k = pc(move |w| {
+        w.append("greatest(");
+        kx2(w)?;
+        w.append(", ");
+        ky2(w)?;
+        w.append(", 0)");
+        Ok(())
+    });
+    let scaled_x = scaled(mantissa(x.clone(), kx.clone()), k.clone(), kx);
+    let scaled_y = scaled(mantissa(y.clone(), ky.clone()), k.clone(), ky);
+    let r = pc(move |w| {
+        w.append("CAST(round(mod(");
+        scaled_x(w)?;
+        w.append(", ");
+        scaled_y(w)?;
+        w.append("), 1000) / power(CAST(2 AS NUMERIC), ");
+        k(w)?;
+        w.append(") AS DOUBLE PRECISION)");
+        Ok(())
+    });
+    w.append("(CASE WHEN ");
+    x(w)?;
+    w.append(" IS NULL OR ");
+    y(w)?;
+    w.append(" IS NULL THEN CAST(NULL AS DOUBLE PRECISION) WHEN ");
+    x(w)?;
+    w.append(" = 'NaN' OR ");
+    y(w)?;
+    w.append(" = 'NaN' OR ");
+    y(w)?;
+    w.append(" = 0 OR abs(");
+    x(w)?;
+    w.append(") = 'Infinity' THEN CAST('NaN' AS DOUBLE PRECISION) WHEN abs(");
+    y(w)?;
+    w.append(") = 'Infinity' OR ");
+    x(w)?;
+    w.append(" = 0 OR abs(");
+    x(w)?;
+    w.append(") < abs(");
+    y(w)?;
+    w.append(") THEN ");
+    x(w)?;
+    w.append(" ELSE CASE WHEN ");
+    x(w)?;
+    w.append(" < 0 THEN CAST(-1 AS DOUBLE PRECISION) ELSE CAST(1 AS DOUBLE PRECISION) END * ");
+    r(w)?;
+    w.append(" END)");
+    Ok(())
+}
+
+impl Postgres {
     /// The ACOS, ASIN arm, and their `_IN_DOMAIN` forms' (main's): the engine's out-of-domain answer is NaN, Postgres
     /// raises; the function alone where the statement's own guard holds the value within the domain.
     fn acos(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr]) -> Result<(), Refusal> {

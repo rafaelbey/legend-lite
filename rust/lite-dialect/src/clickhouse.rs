@@ -968,6 +968,17 @@ impl ClickHouse {
 // ==================================================================
 
 impl AnsiSqlRenderer for ClickHouse {
+    /// An unused slot of a type that is never NULL here (a Map, a Tuple: "Cannot convert NULL to a non-nullable type",
+    /// main's round 53) holds the type's default: the slot is never read (after the NULL list's empty one).
+    fn slot_cast(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        if matches!(value, SqlExpr::NullLit { .. }) && matches!(target, SqlType::Map { .. } | SqlType::Struct { .. }) {
+            let t = ansi::cast_type_name(self, target)?;
+            let lit = self.string_lit(&t)?;
+            w.append(&format!("defaultValueOfTypeName({lit})"));
+            return Ok(());
+        }
+        self.variant_aware_cast(w, value, target, false)
+    }
     /// A parseFloat (main's Phase 8): ClickHouse's cast read any bad text as NULL; legend-pure's grammar, the text
     /// trimmed and the f stripped before toFloat64, which reads '0' where the grammar refuses (multiIf evaluates every
     /// branch).

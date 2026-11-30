@@ -1203,8 +1203,16 @@ impl AnsiSqlRenderer for H2 {
                 Ok(())
             }
             F::DateTruncDay => ansi::cast_as(self, w, arg(a, 0)?, "DATE"),
+            // a week starts on Monday, Pure's: H2's 'week' starts on the session locale's first day, Sunday under en_US;
+            // its 'iso_week' starts on Monday (main's track A5, 2026-11-19)
             F::DateTrunc => {
-                let spelled = self.string_lit(&date_part(part(arg(a, 0)?)?)?.to_lowercase())?;
+                let p = part(arg(a, 0)?)?;
+                let name = if p == DatePart::Week {
+                    "iso_week".to_owned()
+                } else {
+                    date_part(p)?.to_lowercase()
+                };
+                let spelled = self.string_lit(&name)?;
                 ansi::date_trunc_date_grained(self, w, a, &spelled)
             }
             F::CurrentUserFn => {
@@ -1650,6 +1658,13 @@ impl AnsiSqlRenderer for H2 {
         target: &SqlType,
         conform: bool,
     ) -> Result<(), Refusal> {
+        // the EMPTY list given its element type: H2 carries a list as JSON, which has no element type to cast to -- the
+        // list as it is written (main's step 6B, slice 6: CAST(JSON_ARRAY() AS BIGINT[]) was a syntax error)
+        if matches!(target, SqlType::Array { .. })
+            && matches!(value, SqlExpr::ArrayLit { elements, .. } if elements.is_empty())
+        {
+            return self.expr(w, value, 0);
+        }
         // a double's Float literal is H2's double already (float_literal: CAST(x AS DOUBLE PRECISION)): its cast to a
         // double is the identity, never written again (main's S20 waste look)
         if *target == SqlType::Scalar(Scalar::Double)
@@ -1675,7 +1690,16 @@ impl AnsiSqlRenderer for H2 {
                 ..
             }
         ) || matches!(value, SqlExpr::StructGet { .. });
-        if navigation && matches!(target, SqlType::Scalar(_) | SqlType::Decimal { .. }) {
+        // a value typed JSON -- a variant, an Any's carrier -- read as a number, a decimal or a Boolean the same way: H2
+        // refuses the direct cast (main's audit of 2026-11-22); its VARCHAR cast stays the JSON text, the variant's
+        let json_value = matches!(
+            value.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Json),
+                ..
+            }
+        ) && *target != SqlType::Scalar(Scalar::Varchar);
+        if (navigation || json_value) && matches!(target, SqlType::Scalar(_) | SqlType::Decimal { .. }) {
             w.append("CAST(CASE WHEN CAST(")
                 .expr(self, value, 0)?
                 .append(" AS VARCHAR) LIKE '\"%' THEN STRINGDECODE(SUBSTRING(CAST(")
@@ -1763,6 +1787,12 @@ impl AnsiSqlRenderer for H2 {
     /// access is an identifier) and meets the base renderer's wall.
     fn variant_get(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
         match arg(args, 1)? {
+            // the root is the value itself (a Variant read as its text; main's item 3 S4: until 2026-11-22 the field
+            // "$", which H2 reads as no member)
+            SqlExpr::StringLit { value: key, .. } if key == "$" => {
+                w.append("(").expr(self, &args[0], 0)?.append(")");
+                return Ok(());
+            }
             SqlExpr::StringLit { value: key, .. } => {
                 w.append("(")
                     .expr(self, &args[0], 7)?

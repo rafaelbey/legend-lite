@@ -1189,7 +1189,9 @@ impl MariaDb {
             )));
         }
         let x = arg(a, 0)?;
-        let repeat = self.string_literal(&format!("^(?:[\\s\\S]*?(?:{p})){{"));
+        // each earlier match is an ATOMIC group ((?>...)): once the scan has taken a match it is not split again to make
+        // room for another (main's independent audit of 2026-11-26)
+        let repeat = self.string_literal(&format!("^(?>[\\s\\S]*?(?:{p})){{"));
         let kth_tail = self.string_literal(&format!("}}[\\s\\S]*?({p})[\\s\\S]*\\z"));
         let group = self.string_literal(&self.group_ref(r#ref));
         let k = text("__k.\"__n\"");

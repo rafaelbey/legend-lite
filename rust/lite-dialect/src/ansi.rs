@@ -7,7 +7,7 @@
 //! its refusals Java's, in Java's order of evaluation.
 
 use crate::float_text;
-use crate::java::{big_decimal_plain, column_type_text, expr_text, output_cols_text, plain, simple_name};
+use crate::java::{big_decimal_plain, column_type_text, output_cols_text, plain, simple_name};
 use crate::passes::{FloatShortestTextExpansion, StoredReads};
 use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
@@ -1146,6 +1146,13 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Cast {
             value, target, reason, ..
         } if is_parse_float(value, target, *reason) => return d.parse_float(w, value, target),
+        // a slot's cast (Reason.SLOT): an unused slot of a type the database never holds NULL in (ClickHouse's)
+        SqlExpr::Cast {
+            value,
+            target,
+            reason: Reason::Slot,
+            ..
+        } => return d.slot_cast(w, value, target),
         // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
         SqlExpr::Cast {
             value, target, reason, ..
@@ -1667,9 +1674,10 @@ pub fn date_trunc_date_grained<D: AnsiSqlRenderer>(
 pub fn part(e: &SqlExpr) -> Result<DatePart, Refusal> {
     match e {
         SqlExpr::DatePartLit { part, .. } => Ok(*part),
+        // the argument's whole record text, as Java's string concatenation writes it (its toString)
         other => Err(Refusal::illegal_state(format!(
             "a date call's first argument is its part, not {}: the lowering's bug",
-            expr_text(other)
+            crate::mongodb::java_text::expr(other)
         ))),
     }
 }

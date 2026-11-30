@@ -850,6 +850,10 @@ impl AnsiSqlRenderer for MongoDb {
             } => {
                 w.expr(self, value, parent_prec)?;
             }
+            // a parseFloat: Java's variantAwareCast's first arm here (main's Phase 8)
+            SqlExpr::Cast {
+                value, target, reason, ..
+            } if crate::ansi::is_parse_float(value, target, *reason) => return self.parse_float(w, value, target),
             // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
             SqlExpr::Cast {
                 value, target, reason, ..

@@ -667,11 +667,6 @@ impl Sqlite {
         })
     }
 
-    /// A raise of a message the piece owns.
-    fn raise_owned<'a>(&'a self, a: Vec<SqlExpr>) -> P<'a> {
-        pc(move |w| self.raise(&a)(w))
-    }
-
     /// Pure's mod (the divisor's sign) and rem (the dividend's): `%` over integers, `mod()` over Floats (Java's
     /// `remainder`).
     fn remainder<'a>(&'a self, f: SqlFn, a: &'a [SqlExpr]) -> Result<P<'a>, Refusal> {

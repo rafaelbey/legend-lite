@@ -1052,11 +1052,13 @@ impl AnsiSqlRenderer for Trino {
     }
 
     fn struct_insert(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
-        let st = type_of(arg(args, 0)?);
-        let (Some(SqlType::Struct { fields }), SqlExpr::StringLit { value: name, .. }) = (st, arg(args, 1)?) else {
-            return Err(Refusal::capability(
-                "struct_insert over an untyped struct reached Trino",
-            ));
+        // Java's `!(st instanceof Struct) || !(args.get(1) instanceof StringLit)`: the name read only for a struct
+        let untyped = || Refusal::capability("struct_insert over an untyped struct reached Trino");
+        let Some(SqlType::Struct { fields }) = type_of(arg(args, 0)?) else {
+            return Err(untyped());
+        };
+        let SqlExpr::StringLit { value: name, .. } = arg(args, 1)? else {
+            return Err(untyped());
         };
         let Some(added) = type_of(arg(args, 2)?) else {
             return Err(Refusal::capability(

@@ -128,12 +128,14 @@ pub fn arg(a: &[SqlExpr], i: usize) -> Result<&SqlExpr, Refusal> {
     })
 }
 
-/// `a.subList(from, a.size())`, refused as `subList` words a start past the end.
+/// `a.subList(from, a.size())`, refused as `subList` words a start past the end: `subListRangeCheck`'s
+/// IllegalArgumentException "fromIndex(1) > toIndex(0)" (an immutable list's and an ArrayList's alike; main's answers
+/// at `8d6bc27c5`, a CONCAT_WS of no argument).
 pub fn tail(a: &[SqlExpr], from: usize) -> Result<&[SqlExpr], Refusal> {
     if from > a.len() {
         return Err(Refusal {
-            class: Refusal::INDEX_OUT_OF_BOUNDS,
-            message: format!("fromIndex = {from}, toIndex = {}, size = {}", a.len(), a.len()),
+            class: Refusal::ILLEGAL_ARGUMENT,
+            message: format!("fromIndex({from}) > toIndex({})", a.len()),
         });
     }
     Ok(&a[from..])

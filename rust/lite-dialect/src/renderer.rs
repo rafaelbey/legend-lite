@@ -191,6 +191,12 @@ pub trait AnsiSqlRenderer: Sized {
         self.variant_aware_cast(w, value, target, false)
     }
 
+    /// A slot's cast (`Reason.SLOT`, main's at `8d6bc27c5`): Java's variantAwareCast, whose slot arm only ClickHouse
+    /// writes (an unused slot of a type it never holds NULL in). Default: the cast as any other.
+    fn slot_cast(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        self.variant_aware_cast(w, value, target, false)
+    }
+
     fn exact_float_text(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
         self.variant_aware_cast(w, value, target, false)
     }
