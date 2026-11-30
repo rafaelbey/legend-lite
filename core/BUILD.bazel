@@ -2832,11 +2832,13 @@ junit_test(
         "edge_tests.bzl",
         "//gates:BUILD.bazel",
         "src/main/java/com/legend/compiler/spec/LiteralUnroll.java",
-        # the Rust port (2026-11-03, docs/rust-port/PHASE1.md, the DuckDB switch): the engine scan order's switch is read
-        # by the Rust dialect's shim, and DuckDB's pass list is Rust's; the scan-order guard reads both (main's
-        # edge/PureText.java, where main's W6 installs it, is the Rust library's upstream style on the port: ruling 48)
-        "src/main/java/com/legend/ffi/RustDialect.java",
+        # the scan-order guard: the edge's PureText.java reads the engine scan order's switch (main's W6; on the port it
+        # hands it to the Rust library's upstream style, ruling 48: stage B's style replay, 2026-11-30 -- the Rust
+        # dialect's shim, ffi/RustDialect.java, read it 2026-11-03 to 2026-11-30), DuckDB's pass list is Rust's, and the
+        # style alone reads the switch there
+        "src/main/java/com/legend/edge/PureText.java",
         "//rust/lite-dialect:src/passes.rs",
+        "//rust/lite-dialect:src/upstream.rs",
         # (//rust/lite-dialect:src/engine_style.rs, the engine text the parked-work ledger read: gone 2026-11-30, stage
         # B's replay deleting the Rust EngineStyle, ruling 48)
         ":guardrails_sources",
@@ -2848,8 +2850,9 @@ junit_test(
         "-Dcore.edge_tests_bzl=$(rlocationpath edge_tests.bzl)",
         "-Dcore.gates_build_file=$(rlocationpath //gates:BUILD.bazel)",
         "-Dcore.literal_unroll=$(rlocationpath src/main/java/com/legend/compiler/spec/LiteralUnroll.java)",
-        "-Dcore.duckdb_dialect=$(rlocationpath src/main/java/com/legend/ffi/RustDialect.java)",
+        "-Dcore.duckdb_dialect=$(rlocationpath src/main/java/com/legend/edge/PureText.java)",
         "-Dcore.duckdb_passes=$(rlocationpath //rust/lite-dialect:src/passes.rs)",
+        "-Dcore.upstream_rs=$(rlocationpath //rust/lite-dialect:src/upstream.rs)",
         "-Dlegend.sources=$(rlocationpath :guardrails_sources)",
         "-Dlegend.product.jars=$(rlocationpath :product_jars)",
     ],
@@ -2890,12 +2893,15 @@ junit_test(
         ":shipped_edge_roots_planted",
         ":guardrails_sources",
         ":product_jars",
+        # the Rust library's dialect sources: HookRulingTest's spelling hooks are its upstream style's (2026-11-30)
+        ":lite_dialect_sources",
     ],
     # the two single files a guard reads, by runfiles path (Bazel workplan P1-05), and every file the source guards
     # read, as one declared list (SourceFiles, P3-27): no guard walks a directory
     jvm_flags = [
         "-Dcore.literal_unroll=$(rlocationpath src/main/java/com/legend/compiler/spec/LiteralUnroll.java)",
         "-Dcore.duckdb_dialect=$(rlocationpath src/main/java/com/legend/edge/PureText.java)",
+        "-Dcore.lite_dialect_sources=$(rlocationpath :lite_dialect_sources)",
         "-Dlegend.sources=$(rlocationpath :guardrails_sources)",
         "-Dlegend.product.jars=$(rlocationpath :product_jars)",
         "-Dlegend.test.jars=$(rlocationpath :core_test_jar)",
@@ -3260,6 +3266,14 @@ file_list(
     # item H5 (EdgeAuditOpenTest, a guardrail) stands at python/legend_lite/engine.py, and an item's file must be a
     # declared source; the guards that scan python/ are census-tagged and read :census_sources, which already holds it
     srcs = _CORE_READS + ["//python:census_src"],
+)
+
+# the Rust library's dialect sources, which HookRulingTest's spelling-hook guard reads (stage B's style replay,
+# 2026-11-30: main's spelling hooks are the Rust upstream style's, rust/lite-dialect/src/upstream.rs)
+file_list(
+    name = "lite_dialect_sources",
+    testonly = True,
+    srcs = ["//rust/lite-dialect:sources"],
 )
 
 file_list(

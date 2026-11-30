@@ -209,9 +209,9 @@ class ParkedWorkLedgerTest {
     @Test
     @DisplayName("every parked row's anchor still holds (docs/PARKED_WORK_LEDGER.md)")
     void parkedRowsStillHold() throws IOException {
-        List<Path> sources = new java.util.ArrayList<>(mainSources());
-        // the engine text's Rust source, where PARK-18's code lives since 2026-11-03
-        sources.add(com.legend.testing.Runfile.property("core.engine_style_rs"));
+        // main's list again (2026-11-30): the engine text's Rust source, read here since 2026-11-03 for PARK-18 (closed
+        // 2026-11-19), went with the Rust EngineStyle (the owner's ruling 48, stage B's replay)
+        List<Path> sources = mainSources();
         for (var row : REGISTER.entrySet()) {
             Anchor anchor = row.getValue();
             Pattern p = Pattern.compile(anchor.pattern());

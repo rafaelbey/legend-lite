@@ -156,7 +156,10 @@ class DialectBoundaryTest {
             // 13 -> 2 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port): the registry's twelve arms are one,
             // the twelve product databases refused by name until the Rust library's upstream style (ruling 48), beside
             // the arm that hands the rest to Databases
-            "PureText.java", 2);
+            // 2 -> 13 (2026-11-30, stage B's style replay): main's count again -- the registry's twelve arms, each the
+            // Rust library's dialect of the product dialect's name in the upstream style, beside the arm that hands the
+            // rest to Databases
+            "PureText.java", 13);
 
     /** Lines deciding by a database's NAME as a string ({@code "DB2".equals(t)}, {@code case "H2" ->}) outside the
      *  dialect package, by file. Added 2026-10-03 (C3a), pinned at what is left; shrink-only. */
