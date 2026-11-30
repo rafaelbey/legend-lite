@@ -32,8 +32,8 @@ pub use lite_json::Error;
 pub use mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NULL_CELL_WIRE,
     NameQuoting, Offset, OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg,
-    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TDS_NULL_CELL,
-    TaggedSlot, TypeFact, When, pivot_presented,
+    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot,
+    TypeFact, When, pivot_presented,
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart,
