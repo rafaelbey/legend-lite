@@ -66,7 +66,6 @@ pub fn call(
         // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MongoDb.java:call
         SqlFn::CastInt
         | SqlFn::CastFloat
-        | SqlFn::ConcatWs
         | SqlFn::AcosInDomain
         | SqlFn::AsinInDomain
         | SqlFn::IsNumeric
@@ -74,12 +73,19 @@ pub fn call(
         | SqlFn::SameInOrder
         | SqlFn::SameInAnyOrder
         | SqlFn::RoundRaw
-        | SqlFn::DecimalRaw
-        | SqlFn::FloatToText
-        | SqlFn::FloatFullText
-        | SqlFn::DatetimeToText
-        | SqlFn::DatetimeCanonText
-        | SqlFn::CellText => Err(crate::refusal::not_yet_replayed(f)),
+        | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+        // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+        // a row's cells joined where the database has no separator join: each present part after the separator
+        SqlFn::ConcatWs => {
+            let joined = crate::texts::each_after_separator(arg(a, 0)?, crate::refusal::tail(a, 1)?)?;
+            d.expr(w, &joined, parent_prec)
+        }
+        // a Float's text (main's S311): this dialect's one format call
+        SqlFn::FloatToText => d.float_to_text(w, arg(a, 0)?),
+        // a Float's full-precision text (toCSV's Float cell): the database's own
+        SqlFn::FloatFullText => op1(d, w, "$toString", arg(a, 0)?),
+        // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+        SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
         // main's (d8276418e): the binary collation not measured on MongoDB, refused by name
         SqlFn::BinaryCollate => Err(Refusal::capability(
             "a binary collation (texts ordered by their code points) reached MongoDB, whose binary collation is not \
@@ -593,7 +599,7 @@ pub fn call(
             "a pretty-printed JSON text reached MongoDb, which has no JSON text operator",
         )),
         SqlFn::BoolToText => op1(d, w, "$toString", arg(a, 0)?),
-        SqlFn::FloatShortestText => ansi::float_print_by_text(d, w, a, parent_prec),
+        SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(d, w, a, parent_prec),
         // ---- raising
         SqlFn::Error => raise(d, w, a),
     }

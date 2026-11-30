@@ -159,7 +159,6 @@ impl Sqlite {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/SQLite.java:call
             F::CastInt
             | F::CastFloat
-            | F::ConcatWs
             | F::AcosInDomain
             | F::AsinInDomain
             | F::IsNumeric
@@ -167,12 +166,18 @@ impl Sqlite {
             | F::SameInOrder
             | F::SameInAnyOrder
             | F::RoundRaw
-            | F::DecimalRaw
-            | F::FloatToText
-            | F::FloatFullText
-            | F::DatetimeToText
-            | F::DatetimeCanonText
-            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            F::ConcatWs => {
+                w.append("concat_ws(").list(self, a)?.append(")");
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            F::FloatFullText => crate::sqlite::exact_text(self.ex(arg(a, 0)?, 0))(w),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): the text in this database's binary collation
             F::BinaryCollate => {
                 w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE BINARY)");
@@ -201,7 +206,7 @@ impl Sqlite {
                 w.append("pi()");
                 Ok(())
             }
-            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own
             F::Hash => self.hash_signed(w, a),
             F::Round => self.round_half_even(w, a),

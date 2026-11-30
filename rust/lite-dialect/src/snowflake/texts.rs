@@ -95,10 +95,34 @@ impl Snowflake {
 
     // (`floatCanon`, Pure's literal spelling of a Float: gone with FLOAT_CANON on main, `8a718b128`, merged 2026-11-30)
 
-    /// Pure's print form of a Float (Java's `floatPrint`): the text where it is plain; past it, a whole value's exact
-    /// digits under 10^38 with `.0`; a value from 10^-17 below 10^-4 at eighteen places trimmed; else the text with
-    /// its exponent. NaN and the infinities are Java's names.
-    pub(super) fn float_print(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
+    /// A Float's full-precision text (Java's `floatFullText`, `FLOAT_FULL_TEXT`, toCSV's Float cell, main's at
+    /// `8d6bc27c5`): the database's own casts and no text composed -- its DECFLOAT cast, seventeen digits that read
+    /// back, NaN and the infinities the plain cast (the DECFLOAT cast reads a non-finite value as NULL, `IFF`, since a
+    /// CASE's branches may all be evaluated here). NULL stays NULL.
+    pub(super) fn float_full_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let non_finite = |w: &mut SqlWriter| -> Result<(), Refusal> {
+            w.append("(")
+                .expr(self, x, 0)?
+                .append(") IN ('NaN'::FLOAT, 'inf'::FLOAT, '-inf'::FLOAT)");
+            Ok(())
+        };
+        w.append("(CASE WHEN ");
+        non_finite(w)?;
+        w.append(" THEN CAST(")
+            .expr(self, x, 0)?
+            .append(" AS VARCHAR) ELSE CAST(CAST(IFF(");
+        non_finite(w)?;
+        w.append(", NULL, ")
+            .expr(self, x, 0)?
+            .append(") AS DECFLOAT) AS VARCHAR) END)");
+        Ok(())
+    }
+
+    /// Lite's canonical text of a Float (Java's `floatShortestText`, `FLOAT_SHORTEST_TEXT`, renamed from `floatPrint`
+    /// on main): the text where it is plain; past it, a whole value's exact digits under 10^38 with `.0`; a value from
+    /// 10^-17 below 10^-4 at eighteen places trimmed; else the text with its exponent. NaN and the infinities are
+    /// Java's names.
+    pub(super) fn float_shortest_text(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
         let p = self.shortest_digits(v, |d| {
             let x = &d.value;
             let fraction_free = format!("{x} = FLOOR({x}) AND ABS({x}) < 1e38");

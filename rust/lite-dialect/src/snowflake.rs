@@ -1116,6 +1116,34 @@ const OVER_NUMBERS: &[AggFn] = &[
 ];
 
 impl AnsiSqlRenderer for Snowflake {
+    /// A Float's text (Java's `floatToText`, main's S311): the value's NUMBER(38, 6) text, trimmed; from 1e32 its leading 21
+    /// digits and the rest written as zeros, then `.0`; NaN and the infinities by Pure's names, which are Java's.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        w.append("CASE WHEN ")
+            .expr(self, x, 0)?
+            .append(" IN ('NaN'::FLOAT, 'inf'::FLOAT, '-inf'::FLOAT) THEN CASE WHEN ")
+            .expr(self, x, 0)?
+            .append(" = 'NaN'::FLOAT THEN 'NaN' WHEN ")
+            .expr(self, x, 0)?
+            .append(" > 0 THEN 'Infinity' ELSE '-Infinity' END ");
+        w.append("WHEN ABS(")
+            .expr(self, x, 0)?
+            .append(") >= 1E32 THEN CAST(CAST(")
+            .expr(self, x, 0)?
+            .append(" / POWER(10, FLOOR(LOG(10, ABS(")
+            .expr(self, x, 0)?
+            .append("))) - 20) AS NUMBER(38, 0)) AS VARCHAR) || REPEAT('0', FLOOR(LOG(10, ABS(")
+            .expr(self, x, 0)?
+            .append("))) - 20) || '.0' ELSE ");
+        ansi::trimmed_six(w, "RTRIM", |w| {
+            w.append("CAST(CAST(")
+                .expr(self, x, 0)?
+                .append(" AS NUMBER(38, 6)) AS VARCHAR)");
+            Ok(())
+        })?;
+        w.append(" END");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here (main's round 2, 2026-11-11): each element a VARIANT, a
     /// frame's record its place as FLATTEN's index from 0; an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
@@ -1177,13 +1205,8 @@ impl AnsiSqlRenderer for Snowflake {
         ))
     }
 
-    /// Spelled here ([`Snowflake::float_canon`]).
-    fn spells_float_canon(&self) -> bool {
-        true
-    }
-
-    /// Spelled here ([`Snowflake::float_print`]).
-    fn spells_float_print(&self) -> bool {
+    /// Spelled here (`float_shortest_text`): the portable spelling reads this dialect's long double text nine times.
+    fn spells_float_shortest_text(&self) -> bool {
         true
     }
 

@@ -2295,6 +2295,16 @@ fn jaro_winkler<'a>(d: &'a Postgres, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Postgres {
+    /// A Float's text (Java's `floatToText`, main's S311): the value's NUMERIC rounded to six places, trimmed: a NUMERIC
+    /// holds every double, NaN and the infinities by Pure's names.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        ansi::trimmed_six(w, "rtrim", |w| {
+            w.append("CAST(ROUND(CAST(")
+                .expr(self, x, 0)?
+                .append(" AS NUMERIC), 6) AS VARCHAR)");
+            Ok(())
+        })
+    }
     /// A Float literal: the double's digits cast (`::float8`: an exponent literal is a NUMERIC here, main's S20); a
     /// negative zero cast from its text.
     fn float_literal(&self, v: f64) -> Result<String, Refusal> {
@@ -2924,7 +2934,6 @@ impl AnsiSqlRenderer for Postgres {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Postgres.java:call
             F::CastInt
             | F::CastFloat
-            | F::ConcatWs
             | F::AcosInDomain
             | F::AsinInDomain
             | F::IsNumeric
@@ -2932,12 +2941,18 @@ impl AnsiSqlRenderer for Postgres {
             | F::SameInOrder
             | F::SameInAnyOrder
             | F::RoundRaw
-            | F::DecimalRaw
-            | F::FloatToText
-            | F::FloatFullText
-            | F::DatetimeToText
-            | F::DatetimeCanonText
-            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            F::ConcatWs => {
+                w.function(self, "concat_ws", a)?;
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): the text in this database's binary collation
             F::BinaryCollate => {
                 w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE \"C\")");
@@ -2991,7 +3006,7 @@ impl AnsiSqlRenderer for Postgres {
             }
             F::DateTruncDay => ansi::cast_as(self, w, arg(a, 0)?, "DATE"),
             F::BoolToText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
-            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             F::CurrentUserFn => {
                 w.append("current_user");
                 Ok(())

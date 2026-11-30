@@ -1,176 +1,35 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The portable spellings of a Float's literal text (`FloatCanonText.of`) and its print form (`FloatPrintText.of`),
-//! as SQL over the database's text of the double: the trees the renderer's `FLOAT_CANON` and `FLOAT_PRINT` arms
-//! write (`AnsiSqlRenderer.floatCanonByText`, `floatPrintByText`). The first passes of a dialect that does not spell
-//! the calls itself (`FloatCanonText.Expansion`, `FloatPrintText.Expansion`, [`crate::passes`]) build the same trees
-//! before every other pass sees the statement, so on DuckDB the renderer's arms are never reached.
+//! Lite's canonical text of a Float (`FLOAT_SHORTEST_TEXT`, Java's `FloatShortestText.of`, main's at `8d6bc27c5`,
+//! renamed from FloatPrintText), as SQL over the database's text of the double: the tree the renderer's arm writes
+//! (`AnsiSqlRenderer.floatShortestTextByCast`). The first Float pass of a dialect that does not spell the call itself
+//! (`FloatShortestText.Expansion`, [`crate::passes`]) builds the same tree before every other pass sees the
+//! statement. (FloatCanonText, a Float's literal spelling, went with FLOAT_CANON on main, `8a718b128`.) Every node it
+//! builds is a print's (`Reason.PRINT`).
 
-use crate::build::{call, case, cast, float_lit, int_lit, null_lit, string_lit, when};
-use lite_sql::{Scalar, SqlExpr, SqlFn, SqlType};
+use crate::build::{call, case_reason, cast_reason, float_lit, int_lit, string_lit, when};
+use lite_sql::{Reason, Scalar, SqlExpr, SqlFn, SqlType};
 
 fn varchar() -> SqlType {
     SqlType::Scalar(Scalar::Varchar)
 }
 
-/// Pure's literal spelling of the double `v`, as SQL over its text (`FloatCanonText.of`).
-pub fn canon_of(v: SqlExpr) -> SqlExpr {
-    of_text(cast(v, varchar()))
+fn cast(v: SqlExpr, t: SqlType) -> SqlExpr {
+    cast_reason(v, t, Reason::Print)
 }
 
-/// The exponent unfolded to fixed point where the text `base` carries one, else the text as it is
-/// (`FloatCanonText.fixedPoint`).
-pub fn fixed_point(base: SqlExpr) -> SqlExpr {
-    case(
-        vec![when(
-            call(SqlFn::Or, vec![has(&base, "e"), has(&base, "E")]),
-            exponent_unfold(&base),
-        )],
-        Some(base),
-    )
+fn case(whens: Vec<lite_sql::When>, otherwise: Option<SqlExpr>) -> SqlExpr {
+    case_reason(whens, otherwise, Reason::Print)
 }
 
-/// Pure's literal spelling of a double over `base`, the database's text of it (`FloatCanonText.ofText`).
-pub fn of_text(base: SqlExpr) -> SqlExpr {
-    let unfolded = exponent_unfold(&base);
-    case(
-        vec![
-            // every zero is '0.0', detected textually
-            when(
-                call(SqlFn::RegexpFullMatch, vec![base.clone(), string_lit("-?0+(\\.0+)?")]),
-                string_lit("0.0"),
-            ),
-            // both wire spellings of the exponent
-            when(call(SqlFn::Or, vec![has(&base, "e"), has(&base, "E")]), unfolded),
-            when(
-                call(SqlFn::Not, vec![has(&base, ".")]),
-                call(SqlFn::Concat, vec![base.clone(), string_lit(".0")]),
-            ),
-        ],
-        Some(base),
-    )
-}
-
-/// The complete textual exponent unfold: the mantissa's digits shifted by the exponent, as text.
-fn exponent_unfold(base: &SqlExpr) -> SqlExpr {
-    let sign = case(
-        vec![when(
-            call(SqlFn::StartsWith, vec![base.clone(), string_lit("-")]),
-            string_lit("-"),
-        )],
-        Some(string_lit("")),
-    );
-    let mant = call(
-        SqlFn::RegexpExtract,
-        vec![base.clone(), string_lit("-?([0-9]+(?:\\.[0-9]+)?)[eE]"), int_lit(1)],
-    );
-    let digits = call(SqlFn::Replace, vec![mant.clone(), string_lit("."), string_lit("")]);
-    let dot_pos = call(SqlFn::Strpos, vec![mant.clone(), string_lit(".")]);
-    let int_len = case(
-        vec![when(
-            call(SqlFn::Equal, vec![dot_pos.clone(), int_lit(0)]),
-            call(SqlFn::Length, vec![mant]),
-        )],
-        Some(call(SqlFn::Minus, vec![dot_pos, int_lit(1)])),
-    );
-    let exp_text = call(
-        SqlFn::RegexpExtract,
-        vec![base.clone(), string_lit("[eE]([+-]?[0-9]+)$"), int_lit(1)],
-    );
-    let exp = cast(
-        case(
-            vec![when(
-                call(SqlFn::Equal, vec![exp_text.clone(), string_lit("")]),
-                null_lit(),
-            )],
-            Some(exp_text),
-        ),
-        SqlType::Scalar(Scalar::Integer),
-    );
-    let point_pos = call(SqlFn::Plus, vec![int_len, exp]);
-    let d_len = call(SqlFn::Length, vec![digits.clone()]);
-    let tiny = call(
-        SqlFn::Concat,
-        vec![
-            call(
-                SqlFn::Concat,
-                vec![
-                    string_lit("0."),
-                    zeros(call(SqlFn::Minus, vec![int_lit(0), point_pos.clone()])),
-                ],
-            ),
-            digits.clone(),
-        ],
-    );
-    let huge = call(
-        SqlFn::Concat,
-        vec![
-            call(
-                SqlFn::Concat,
-                vec![
-                    digits.clone(),
-                    zeros(call(SqlFn::Minus, vec![point_pos.clone(), d_len.clone()])),
-                ],
-            ),
-            string_lit(".0"),
-        ],
-    );
-    let mid = call(
-        SqlFn::Concat,
-        vec![
-            call(
-                SqlFn::Concat,
-                vec![
-                    call(SqlFn::Substring, vec![digits.clone(), int_lit(1), point_pos.clone()]),
-                    string_lit("."),
-                ],
-            ),
-            call(
-                SqlFn::Substring,
-                vec![digits, call(SqlFn::Plus, vec![point_pos.clone(), int_lit(1)])],
-            ),
-        ],
-    );
-    let body = case(
-        vec![
-            when(call(SqlFn::LessEqual, vec![point_pos.clone(), int_lit(0)]), tiny),
-            when(call(SqlFn::GreaterEqual, vec![point_pos, d_len]), huge),
-        ],
-        Some(mid),
-    );
-    call(SqlFn::Concat, vec![sign, body])
-}
-
-/// `n` zeros (RPAD over empty; a negative n yields '').
-fn zeros(n: SqlExpr) -> SqlExpr {
-    call(
-        SqlFn::Rpad,
-        vec![
-            string_lit(""),
-            cast(
-                call(SqlFn::Greatest, vec![n, int_lit(0)]),
-                SqlType::Scalar(Scalar::Integer),
-            ),
-            string_lit("0"),
-        ],
-    )
-}
-
-fn has(text: &SqlExpr, needle: &str) -> SqlExpr {
-    call(
-        SqlFn::Greater,
-        vec![call(SqlFn::Strpos, vec![text.clone(), string_lit(needle)]), int_lit(0)],
-    )
-}
-
-/// Pure's print form of the double `x`, as SQL over its text (`FloatPrintText.of`).
+/// Lite's canonical text of the double `x`, as SQL over its text (`FloatShortestText.of`).
 pub fn print_of(x: SqlExpr) -> SqlExpr {
     let s = cast(x.clone(), varchar());
     print(x, s)
 }
 
-/// Pure's print form of the double `x` whose text is `s` (`FloatPrintText.print`).
+/// Lite's canonical text of the double `x` whose text is `s` (`FloatShortestText.print`).
 pub fn print(x: SqlExpr, s: SqlExpr) -> SqlExpr {
     let has_exp = call(
         SqlFn::Greater,
@@ -260,7 +119,7 @@ fn only_where(guard: SqlExpr, x: SqlExpr) -> SqlExpr {
     case(vec![when(guard, x)], None)
 }
 
-/// The text of a double that is no number, in Pure's spelling.
+/// The text of a double that is no number, by Java's names (`NaN`, `Infinity`, `-Infinity`).
 fn non_finite(s: &SqlExpr) -> Vec<lite_sql::When> {
     let lower = call(SqlFn::Lower, vec![s.clone()]);
     vec![

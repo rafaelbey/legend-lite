@@ -672,6 +672,23 @@ impl H2 {
 }
 
 impl AnsiSqlRenderer for H2 {
+    /// A Float's text (Java's `floatToText`, main's S311): the value's six-decimal DECIMAL text, trimmed; H2's NaN and
+    /// infinities, which no DECIMAL holds, as its own text of them, Java's.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        w.append("CASE WHEN ABS(")
+            .expr(self, x, 0)?
+            .append(") > 1.7976931348623157E308 THEN CAST(")
+            .expr(self, x, 0)?
+            .append(" AS VARCHAR) ELSE ");
+        ansi::trimmed_six(w, "rtrim", |w| {
+            w.append("CAST(CAST(")
+                .expr(self, x, 0)?
+                .append(" AS DECIMAL(1000, 6)) AS VARCHAR)");
+            Ok(())
+        })?;
+        w.append(" END");
+        Ok(())
+    }
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }
@@ -961,7 +978,6 @@ impl AnsiSqlRenderer for H2 {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/H2.java:call
             F::CastInt
             | F::CastFloat
-            | F::ConcatWs
             | F::AcosInDomain
             | F::AsinInDomain
             | F::IsNumeric
@@ -969,12 +985,18 @@ impl AnsiSqlRenderer for H2 {
             | F::SameInOrder
             | F::SameInAnyOrder
             | F::RoundRaw
-            | F::DecimalRaw
-            | F::FloatToText
-            | F::FloatFullText
-            | F::DatetimeToText
-            | F::DatetimeCanonText
-            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            F::ConcatWs => {
+                w.function(self, "concat_ws", a)?;
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -1137,7 +1159,7 @@ impl AnsiSqlRenderer for H2 {
             F::ParseDate => ansi::cast_as(self, w, arg(a, 0)?, "TIMESTAMP"),
             // Pure's divide-with-scale is HALF_UP: plain ROUND
             F::RoundHalfUp => self.plain(w, "ROUND", a),
-            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // ---- the hooks: this dialect's own (or the base's refusal)
             F::ListFilter
             | F::ListTransform

@@ -580,7 +580,11 @@ fn the_facts_and_the_pass_list_are_javas() {
     assert_eq!(
         rendered,
         [
-            "FloatPrintText.Expansion",
+            "DateTimeText.Expansion",
+            "DateTimeCanonText.Expansion",
+            "CellTexts.Expansion",
+            "CellTexts.Rest",
+            "FloatShortestText.Expansion",
             "SharedRelationsInPlace",
             "CarrierStrategies",
             "StoredReads"

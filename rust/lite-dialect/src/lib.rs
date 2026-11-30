@@ -78,6 +78,7 @@ pub mod shared_relations;
 pub mod snowflake;
 pub mod sqlite;
 pub mod statement;
+pub mod texts;
 pub mod trino;
 pub mod typing;
 pub mod wire_names;

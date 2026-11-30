@@ -387,7 +387,7 @@ fn the_passes_are_javas_in_javas_order() {
         ]
     );
     let d = BigQuery::new();
-    assert!(d.binds_float_text() && d.binds_float_print());
+    assert!(d.reads_long_text_once() && !d.spells_float_shortest_text());
 }
 
 #[test]

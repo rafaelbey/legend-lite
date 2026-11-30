@@ -581,6 +581,29 @@ impl MongoDb {
 // ==================================================================
 
 impl AnsiSqlRenderer for MongoDb {
+    /// A Float's text (Java's `floatToText`, main's S311): the value as a Decimal128 rounded to six places, its text trimmed
+    /// of its trailing zeros (a whole value keeping one); from 1e34 its digits spelled out, then `.0`.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        w.append("{\"$let\": {\"vars\": {\"s\": {\"$toString\": {\"$round\": [");
+        crate::mongodb::json::op1(self, w, "$toDecimal", x)?;
+        w.append(concat!(
+            ", 6]}}}, \"in\": {\"$let\": {\"vars\": {\"e\": {\"$indexOfCP\": [\"$$s\", \"E\"]}},",
+            " \"in\": {\"$cond\": [{\"$lt\": [\"$$e\", 0]},",
+            " {\"$let\": {\"vars\": {\"t\": {\"$cond\": [{\"$lt\": [{\"$indexOfCP\": [\"$$s\", \".\"]}, 0]}, \"$$s\",",
+            " {\"$rtrim\": {\"input\": {\"$rtrim\": {\"input\": {\"$replaceAll\": {\"input\": \"$$s\",",
+            " \"find\": \"-0.000000\", \"replacement\": \"0.000000\"}}, \"chars\": \"0\"}}, \"chars\": \".\"}}]}},",
+            " \"in\": {\"$concat\": [\"$$t\", {\"$cond\": [{\"$regexMatch\": {\"input\": \"$$t\",",
+            " \"regex\": \"^-?[0-9]+$\"}}, \".0\", \"\"]}]}}},",
+            " {\"$let\": {\"vars\": {\"m\": {\"$substrCP\": [\"$$s\", 0, \"$$e\"]},",
+            " \"n\": {\"$toInt\": {\"$substrCP\": [\"$$s\", {\"$add\": [\"$$e\", 2]}, 8]}}},",
+            " \"in\": {\"$let\": {\"vars\": {\"p\": {\"$indexOfCP\": [\"$$m\", \".\"]}},",
+            " \"in\": {\"$concat\": [{\"$replaceAll\": {\"input\": \"$$m\", \"find\": \".\", \"replacement\": \"\"}},",
+            " {\"$reduce\": {\"input\": {\"$range\": [0, {\"$subtract\": [\"$$n\", {\"$cond\": [{\"$lt\": [\"$$p\", 0]},",
+            " 0, {\"$subtract\": [{\"$subtract\": [{\"$strLenCP\": \"$$m\"}, \"$$p\"]}, 1]}]}]}]},",
+            " \"initialValue\": \"\", \"in\": {\"$concat\": [\"$$value\", \"0\"]}}}, \".0\"]}}}}}]}}}}}"
+        ));
+        Ok(())
+    }
     fn lexicon(&self) -> &Lexicon {
         &LEXICON
     }

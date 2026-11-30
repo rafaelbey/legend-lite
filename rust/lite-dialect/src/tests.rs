@@ -929,7 +929,11 @@ fn the_pass_pipeline_runs_in_javas_order() {
     assert_eq!(
         names,
         [
-            "FloatPrintText.Expansion",
+            "DateTimeText.Expansion",
+            "DateTimeCanonText.Expansion",
+            "CellTexts.Expansion",
+            "CellTexts.Rest",
+            "FloatShortestText.Expansion",
             "CarrierStrategies",
             "QuantileOrder",
             "UnqualifyPivotArgs",
@@ -947,9 +951,10 @@ fn the_pass_pipeline_runs_in_javas_order() {
     let mut scan = DuckDb::new();
     scan.engine_scan_order = true;
     let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
-    // [8..12]: one pass fewer before them since FLOAT_CANON's expansion went on main (`8a718b128`, merged 2026-11-30)
+    // [12..16]: one pass fewer before them since FLOAT_CANON's expansion went on main (`8a718b128`), four more since
+    // the texts' passes ran first (main's DateTimeText, DateTimeCanonText, CellTexts; merged 2026-11-30)
     assert_eq!(
-        names[8..12],
+        names[12..16],
         [
             "OuterJoinSubqueryFilters",
             "SelectMerge",

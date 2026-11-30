@@ -150,23 +150,33 @@ pub trait AnsiSqlRenderer: Sized {
     /// This dialect's MIR passes, run at render entry (the carrier strategy pass first).
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>>;
 
-    // FLOAT_CANON's flags: their arms gone with the function on main (`8a718b128`, merged 2026-11-30), the flags and
-    // their overrides the dialect replay's to delete
-    // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:spellsFloatCanon, bindsFloatText
-    fn spells_float_canon(&self) -> bool {
+    /// Whether this dialect writes `FLOAT_SHORTEST_TEXT` itself (Java's `spellsFloatShortestText`); else it is expanded
+    /// before every other pass ([`crate::passes::FloatShortestTextExpansion`]) to the portable spelling.
+    fn spells_float_shortest_text(&self) -> bool {
         false
     }
 
-    fn spells_float_print(&self) -> bool {
+    /// Whether a composition that reads a value's text more than once reads the value and its text from a one-row
+    /// derived table, each written once (Java's `readsLongTextOnce`, renamed from `bindsFloatPrint` on main).
+    fn reads_long_text_once(&self) -> bool {
         false
     }
 
-    fn binds_float_print(&self) -> bool {
-        false
+    /// A Float's text (Java's abstract `floatToText`, `FLOAT_TO_TEXT`, main's S311): six decimals, the trailing zeros
+    /// trimmed, a whole value keeping one; NaN and the infinities by name -- each dialect's one format call, which every
+    /// product dialect writes (no default spelling: an engine-text dialect refuses the call before it reaches here).
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let _ = (w, x);
+        Err(Refusal::capability(format!(
+            "FLOAT_TO_TEXT reached {}, which writes no Float's text",
+            self.simple_name()
+        )))
     }
 
-    fn binds_float_text(&self) -> bool {
-        false
+    /// The Float carrier (Java's `exactFloatText`, main's Phase 8): a Float carried as text that must read back as the
+    /// same double -- the database's own cast where it reads back (the default), an exact form where it does not.
+    fn exact_float_text(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        self.variant_aware_cast(w, value, target, false)
     }
 
     /// Whether this dialect reads a column stored as `t` other than as the database holds it. A function of the type

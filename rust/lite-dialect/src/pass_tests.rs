@@ -8,8 +8,8 @@
 
 use crate::build::{self, call, cast, int_lit, string_lit};
 use crate::passes::{
-    CheckedDefectsToLists, ConstantKeysAsExpressions, FloatPrintExpansion, FoldToListReduce, OuterJoinSubqueryFilters,
-    QuantileOrder, StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
+    CheckedDefectsToLists, ConstantKeysAsExpressions, FloatShortestTextExpansion, FoldToListReduce,
+    OuterJoinSubqueryFilters, QuantileOrder, StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
 };
 use crate::rewriter::{Identity, Rw, SqlRewriter, rewrite, rewrite_expr};
 use crate::typing::{self, scalar};
@@ -434,12 +434,12 @@ fn a_java_hash_map_iterates_by_bucket() {
 fn a_float_print_binds_a_double_and_reads_any_other_value_in_place() {
     let dbl = SqlExpr::Column(column(Some("t0"), "F", Scalar::Double, true));
     let e = walk(
-        &mut FloatPrintExpansion::new(false),
+        &mut FloatShortestTextExpansion::new(false),
         call(SqlFn::FloatShortestText, vec![dbl.clone()]),
     )
     .into_inner();
     assert_eq!(e, crate::float_text::print_of(dbl.clone()));
-    let mut bound = FloatPrintExpansion::new(true);
+    let mut bound = FloatShortestTextExpansion::new(true);
     let e = walk(&mut bound, call(SqlFn::FloatShortestText, vec![dbl])).into_inner();
     let SqlExpr::ScalarSubquery { subquery, .. } = &e else {
         panic!("{e:?}")

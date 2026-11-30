@@ -1392,6 +1392,7 @@ fn the_passes_are_postgres_list() {
         ]
     );
     let all: Vec<&str> = ansi::render_passes(&Postgres::new()).iter().map(|p| p.name()).collect();
-    assert_eq!(all.first(), Some(&"FloatPrintText.Expansion"));
+    assert_eq!(all.first(), Some(&"DateTimeText.Expansion"));
+    assert_eq!(all.get(4), Some(&"FloatShortestText.Expansion"));
     assert_eq!(all.last(), Some(&"StoredReads"));
 }
