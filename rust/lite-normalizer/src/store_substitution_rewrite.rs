@@ -25,7 +25,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_model::linked::{LinkedMap, list};
 use lite_model::text::{contains, last_index_of};
 use lite_model::{
@@ -389,15 +389,10 @@ pub fn resolve_all_stores(
             let fqn = include_fqn(&md.qualified_name, &inc.mapping_path, &by_fqn);
             let included = fqn.clone().unwrap_or_else(|| inc.mapping_path.clone());
             if !listed.insert(included.clone()) {
-                return Err(Thrown::model(
+                return Err(Thrown::model_kind(
                     Phase::Model,
-                    cat!(
-                        "Duplicated mapping include '",
-                        &included,
-                        "' in mapping '",
-                        &md.qualified_name,
-                        "'"
-                    ),
+                    CompileKind::DuplicateMappingInclude,
+                    vec![included.clone(), md.qualified_name.clone()],
                     Some(&md.qualified_name),
                 ));
             }

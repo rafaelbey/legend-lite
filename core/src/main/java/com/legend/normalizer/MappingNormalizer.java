@@ -488,8 +488,10 @@ public final class MappingNormalizer {
                 assocBindings.add(new MappingDefinition.AssociationBinding(
                         AssociationSynthesis.resolveAssociation(model, md, am)
                                 .map(a -> a.qualifiedName())
+                                // (the catalog's MISSING since 2026-11-30, the same words: condition 3, ruling 48)
                                 .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MAPPING,
-                                        "Can't find association '" + am.associationName() + "'")),
+                                        com.legend.error.CompileKind.MISSING,
+                                        java.util.List.of("association", am.associationName()))),
                         fn.qualifiedName()));
             }
         }
@@ -1399,8 +1401,9 @@ public final class MappingNormalizer {
                         && (valueClass.equals(innerFqn) || model.knowledge().isSubtype(valueClass, innerFqn))) {
                     return pb.expression();
                 }
+                // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3, ruling 48)
                 throw new ModelException(LegendCompileException.Phase.MAPPING,
-                        "Can't find class mapping '" + target + "'");
+                        com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(target));
             }
             throw new ModelException(LegendCompileException.Phase.NORMALIZE,
                     "M2M class-typed property '" + pb.propertyName() + "' on '"
@@ -1508,8 +1511,7 @@ public final class MappingNormalizer {
                 // 3, register row S1390). A set extending another keeps it: the engine resolves its main table from
                 // the set it extends
                 if (rcm.extendsSetId() == null) {
-                    throw new ModelException(LegendCompileException.Phase.MAPPING,
-                            mainTableRefusal(rcm));
+                    throw mainTableRefusal(rcm);
                 }
                 throw new NotImplementedException(
                         "Relational mapping without ~mainTable, sourceUrl, or an"
@@ -1667,10 +1669,12 @@ public final class MappingNormalizer {
                 canonicalTable(first.table()));
     }
 
-    /** legend-engine's refusal of a set whose main table it cannot infer, the set's id as written. */
-    static String mainTableRefusal(ClassMapping.Relational rcm) {
-        return "Can't find the main table for class '" + rcm.setId()
-                + "'. Please specify a main table using the ~mainTable directive.";
+    /** legend-engine's refusal of a set whose main table it cannot infer, the set's id as written ({@code null} for an
+     *  unlabelled one): the port's kind MAIN_TABLE_UNINFERRED since 2026-11-30, the same words (the coordinator's
+     *  condition 3 under ruling 48: until then a literal here; register S1097). */
+    static ModelException mainTableRefusal(ClassMapping.Relational rcm) {
+        return new ModelException(LegendCompileException.Phase.MAPPING,
+                com.legend.error.CompileKind.MAIN_TABLE_UNINFERRED, java.util.List.of(String.valueOf(rcm.setId())));
     }
 
     /** 'default.T' and 'T' are the same table — the default-schema prefix
@@ -2697,10 +2701,11 @@ public final class MappingNormalizer {
             // value 'C' which enumeration 'w::E' does not declare", which printed 'null' for an anonymous mapping's
             // id (the normalizer batch, item 2, census ASK 13, ruling 30)
             if (knownValues != null && !knownValues.contains(ev.enumValue())) {
+                // the port's kind MISSING_ENUM_VALUE since 2026-11-30, the same words (condition 3, ruling 48)
                 throw new ModelException(
                         LegendCompileException.Phase.NORMALIZE,
-                        "Can't find enum value '" + ev.enumValue() + "' in enumeration '"
-                                + em.enumName() + "'");
+                        com.legend.error.CompileKind.MISSING_ENUM_VALUE,
+                        java.util.List.of(ev.enumValue(), em.enumName()));
             }
             ValueSpecification disj = null;
             for (EnumerationMapping.SourceValue sv : ev.sourceValues()) {

@@ -9,12 +9,12 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::{LinkedMap, list};
 use lite_model::{
     AssociationMapping, ClassMapping, ClassMappingInheritance, ClassMappingRelational, JStr, LegacyMappingDefinition,
-    LegacyMappingDefinitionTableReference as TableRef, PropertyMapping, PropertyMappingJoin, cat,
+    LegacyMappingDefinitionTableReference as TableRef, PropertyMapping, PropertyMappingJoin,
 };
 use lite_names::ModelIndex;
 
@@ -107,9 +107,10 @@ pub fn implicit_ops_for_routed_targets(
         };
         // a mapping of an association the model has not is that model's error, in legend-engine's words
         let Some(ad) = resolve_association(model, r, am) else {
-            return Err(Thrown::model(
+            return Err(Thrown::model_kind(
                 Phase::Mapping,
-                cat!("Can't find association '", am.association_name(), "'"),
+                CompileKind::Missing,
+                vec![JStr::from("association"), am.association_name().clone()],
                 None,
             ));
         };

@@ -131,8 +131,9 @@ pub fn walls_json(walls: &LinkedMap<JStr, JStr>) -> Vec<u16> {
     units(&w.finish())
 }
 
-/// `ElementAnswers.error(e)` (ElementAnswers.java:1052): `E TAB class TAB phase TAB element TAB message` (`-` for no phase or element, `null` for no
-/// message, as Java's concatenation of `getMessage()`).
+/// `ElementAnswers.error(e)` (ElementAnswers.java:1052): `E TAB class TAB phase TAB element TAB message TAB @record` (`-` for no
+/// phase or element, `null` for no message, as Java's concatenation of `getMessage()`; the record's suffix,
+/// `ErrorLines.suffix`).
 pub fn error(e: &Thrown) -> Vec<u16> {
     let mut out = Out::default();
     out.s("E\t").s(e.java_class()).s("\t");
@@ -153,7 +154,35 @@ pub fn error(e: &Thrown) -> Vec<u16> {
         Some(m) => out.j(&m),
         None => out.s("null"),
     };
+    out.u(&record_suffix(e.record()));
     out.0
+}
+
+/// `ErrorLines.suffix(e)`: the suffix an error line gains (the owner's ruling 48, 2026-11-30: the frozen error lines gain
+/// the code and its values) -- `TAB @-` where the error carries no record, else `TAB @` and the record as JSON,
+/// `{"code":..,"values":[..],"position":..,"frames":0}` (a Rust record holds no frame), strings as the record codec
+/// writes them.
+fn record_suffix(record: Option<&lite_error::ErrorRecord>) -> Vec<u16> {
+    let Some(r) = record else {
+        return "\t@-".encode_utf16().collect();
+    };
+    let mut w = Writer::new();
+    w.raw("\t@{\"code\":");
+    w.string(&JStr::from(r.code.qualified().as_str()));
+    w.raw(",\"values\":[");
+    for (i, v) in r.values.iter().enumerate() {
+        if i > 0 {
+            w.raw(",");
+        }
+        w.string(&JStr(v.clone()));
+    }
+    w.raw("],\"position\":");
+    match &r.position {
+        None => w.raw("null"),
+        Some(p) => w.string(&JStr(p.clone())),
+    }
+    w.raw(",\"frames\":0}");
+    w.finish().encode_utf16().collect()
 }
 
 /// `ElementAnswers.cell(c)` (ElementAnswers.java:954): a lazy cell forced -- its answer, or its refusal's class and first line in its place.
@@ -162,7 +191,11 @@ fn cell(f: impl FnOnce() -> Result<Vec<u16>, Thrown>) -> Vec<u16> {
         Ok(v) => v,
         Err(e) => {
             let mut out = Out::default();
-            out.s("R\t").s(e.java_class()).s("\t").j(&e.first_line());
+            out.s("R\t")
+                .s(e.java_class())
+                .s("\t")
+                .j(&e.first_line())
+                .u(&record_suffix(e.record()));
             out.0
         }
     }

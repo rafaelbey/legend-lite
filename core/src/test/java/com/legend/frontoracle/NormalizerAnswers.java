@@ -68,7 +68,9 @@ import java.util.TreeSet;
  * a run is {@code A TAB} the record codec's JSON of the {@code NormalizedModel} (every element in order -- the
  * structural ones as D handed them, the compiled mappings with their binding tables, facts and resolved stores, every
  * lifted function -- the imports, the legacy surfaces), a tolerant run with walls prefixed by them
- * ({@code [[key,line],...] TAB}), an error {@code E TAB class TAB phase TAB element TAB message}.
+ * ({@code [[key,line],...] TAB}), an error {@code E TAB class TAB phase TAB element TAB message TAB @record} (the
+ * record's suffix since the owner's ruling 48, 2026-11-30: {@link ErrorLines#suffix}; {@code --legacy FILE}
+ * writes each form's hash without it, {@link ErrorLines#noteLegacy}).
  *
  * <p>Lines: {@code sha TAB dialect TAB hash} per ask, the hash the SHA-256 of the form's UTF-16 units, little-endian.
  * {@code --texts DIR} also writes every form ({@code forms.jsonl}) for the archive. The run's measurements (the error
@@ -77,7 +79,7 @@ import java.util.TreeSet;
  * family's reach is counted in texts too), never hashed.
  *
  * <pre>
- *   java ... NormalizerAnswers.java OUT.tsv QUESTIONS.jsonl [MORE.jsonl ...] [--texts DIR] [--limit N]
+ *   java ... NormalizerAnswers.java OUT.tsv QUESTIONS.jsonl [MORE.jsonl ...] [--texts DIR] [--limit N] [--legacy FILE]
  * </pre>
  */
 public final class NormalizerAnswers {
@@ -104,6 +106,7 @@ public final class NormalizerAnswers {
                 case "--texts" -> texts = Path.of(args[++i]);
                 case "--limit" -> limit = Long.parseLong(args[++i]);
                 case "--probe" -> probe = true;
+                case "--legacy" -> ErrorLines.openLegacy(Path.of(args[++i]));
                 default -> questions.add(Path.of(args[i]));
             }
         }
@@ -201,6 +204,7 @@ public final class NormalizerAnswers {
                 }
             }
         }
+        ErrorLines.close("normalizer-answers");
         System.out.printf("[normalizer-answers] %d asks answered%n", asks);
         for (Map.Entry<String, Long> e : STATS.entrySet()) {
             System.out.printf("[normalizer-answers] %s\t%d%n", e.getKey(), e.getValue());
@@ -210,7 +214,9 @@ public final class NormalizerAnswers {
     }
 
     private static String hash(MessageDigest md, String form) {
-        return HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        String hash = HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
+        ErrorLines.noteLegacy(md, form, hash);
+        return hash;
     }
 
     /** One ask: {@code S} strict, {@code T} tolerant (or {@code =S}). */
@@ -277,11 +283,12 @@ public final class NormalizerAnswers {
         return sb.append(']').toString();
     }
 
-    /** {@code E TAB class TAB phase TAB element TAB message}. */
+    /** {@code E TAB class TAB phase TAB element TAB message TAB @record}. */
     static String error(Throwable e) {
         String phase = e instanceof LegendCompileException lce ? lce.phase().name() : "-";
         String element = e instanceof LegendCompileException lce && lce.element() != null ? lce.element() : "-";
-        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage();
+        return "E\t" + e.getClass().getName() + "\t" + phase + "\t" + element + "\t" + e.getMessage()
+                + ErrorLines.suffix(e);
     }
 
     // =================================================================

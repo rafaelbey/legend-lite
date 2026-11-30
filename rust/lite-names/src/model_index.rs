@@ -132,7 +132,7 @@ pub struct ModelIndex {
     views_by_db: HashMap<i32, HashMap<JStr, IndexedView>>,
     tables_by_db: HashMap<i32, TableIndex>,
     views_in_order: HashMap<i32, Vec<IndexedView>>,
-    duplicate_elements: LinkedMap<JStr, JStr>,
+    duplicate_elements: LinkedMap<JStr, ()>,
     imports: Arc<ImportScope>,
     element_imports: HashMap<JStr, Arc<ImportScope>>,
     primitive_extensions: LinkedMap<JStr, JStr>,
@@ -367,25 +367,32 @@ impl ModelIndex {
     fn intern_element(&mut self, fqn: &JStr) -> i32 {
         let id = self.symbols.intern(fqn);
         if !self.registered_elements.insert(id) {
-            self.duplicate_elements
-                .put_if_absent(fqn.clone(), cat!("Duplicated element '", fqn, "'"));
+            self.duplicate_elements.put_if_absent(fqn.clone(), ());
         }
         id
     }
 
-    /// `duplicateElements()`: the element FQNs registered more than once, each with its message, in first-seen order.
-    pub fn duplicate_elements(&self) -> impl Iterator<Item = &(JStr, JStr)> {
-        self.duplicate_elements.iter()
+    /// `duplicateElements()`: the element FQNs registered more than once, in first-seen order (a set since main's J10,
+    /// merged 2026-11-30: the refusal's words are the catalog kind's, `CompileKind.DUPLICATE_ELEMENT`, raised by
+    /// [`ModelIndex::refuse_duplicates`]).
+    pub fn duplicate_elements(&self) -> impl Iterator<Item = &JStr> {
+        self.duplicate_elements.iter().map(|(fqn, ())| fqn)
     }
 
     /// `PureModelContext.refuseDuplicates(index, walls)` (Java's `ModelIntegrity.refuseDuplicates`; it reads only
     /// [`ModelIndex::duplicate_elements`], so it is the index's -- ruling 28, the owner's answer of 2026-11-12, moved in
     /// the names fixes of 2026-11-13): every FQN registered more than once is refused with the engine's "Duplicated
-    /// element" -- strict (`walls` `None`), the first one's `ModelException` (MODEL, the FQN its element); tolerant, each
+    /// element" -- strict (`walls` `None`), the first one's `ModelException` (MODEL, the FQN its element; the catalog
+    /// kind `DUPLICATE_ELEMENT` over the FQN, its record kept, as `withElement`'s `attributed` keeps it); tolerant, each
     /// walled under its FQN with its message's first line, a key already walled keeping its first reason.
     pub fn refuse_duplicates(&self, mut walls: Option<&mut LinkedMap<JStr, JStr>>) -> Result<(), Thrown> {
-        for (fqn, message) in self.duplicate_elements.iter() {
-            let refusal = Thrown::model(Phase::Model, message.clone(), Some(fqn));
+        for (fqn, ()) in self.duplicate_elements.iter() {
+            let refusal = Thrown::model_kind(
+                Phase::Model,
+                lite_error::CompileKind::DuplicateElement,
+                vec![fqn.clone()],
+                Some(fqn),
+            );
             match walls.as_deref_mut() {
                 None => return Err(refusal),
                 Some(w) => {

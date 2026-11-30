@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::{empty, list};
 use lite_model::names::{default_set_id, is_default_set_id};
@@ -228,9 +228,11 @@ pub fn m2m_property_value(
             {
                 return Ok(pb.expression.clone());
             }
-            return Err(Thrown::model(
+            // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3 under ruling 48)
+            return Err(Thrown::model_kind(
                 Phase::Mapping,
-                cat!("Can't find class mapping '", &target, "'"),
+                CompileKind::MissingClassMappingId,
+                vec![target.clone()],
                 None,
             ));
         }

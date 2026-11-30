@@ -48,12 +48,15 @@ final class M2mRouteGuards {
         // -- the class and its generalizations by simple name, nearest first (HelperModelBuilder.getAppliedProperty
         // :487-515; the engine's resolution order, single inheritance's order). Until 2026-11-15 lite's own, "M2M
         // PropertyBinding 'p' is not declared on class 'T'" (S1389)
+        // (the port's kind MISSING_PROPERTY_IN_HIERARCHY since 2026-11-30, the same words: the coordinator's condition 3
+        // under ruling 48)
         StringBuilder order = new StringBuilder();
         for (ClassDefinition cd : model.knowledge().lineage(tgt.qualifiedName())) {
             order.append(simpleName(cd.qualifiedName())).append(", ");
         }
         throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                "Can't find property '" + pb.propertyName() + "' in [" + order + "Any]");
+                com.legend.error.CompileKind.MISSING_PROPERTY_IN_HIERARCHY,
+                java.util.List.of(pb.propertyName(), order + "Any"));
     }
 
     /** Whether {@code type} names a class carrying a temporal (milestoning) stereotype of its own. */
@@ -128,8 +131,9 @@ final class M2mRouteGuards {
                 // an id no set of the closure answers to; one that names another class's set (a subclass's: the
                 // engine looks a route's id up by id alone) keeps lite's refusal below
                 if (md.set(tgtSet) == null) {
+                    // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
                     throw new ModelException(LegendCompileException.Phase.MAPPING,
-                            "Can't find class mapping '" + tgtSet + "'");
+                            com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(tgtSet));
                 }
             }
             ClassMapping routed = sets.stream()

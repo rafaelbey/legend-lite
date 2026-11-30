@@ -20,7 +20,7 @@
 //! `LegendCompileException` is [`Thrown::is_compile`]. A JDK exception is caught by none of them: E has no `catch
 //! (RuntimeException)` (EF_CENSUS §1).
 
-use lite_error::{CompileError, ErrorKind, Phase};
+use lite_error::{CompileError, CompileKind, ErrorKind, Phase};
 use lite_model::JStr;
 use lite_model::cat;
 
@@ -43,6 +43,20 @@ impl Thrown {
     /// `new ModelException(phase, message[, elementFqn])`.
     pub fn model(phase: Phase, message: JStr, element: Option<&JStr>) -> Thrown {
         Thrown::Compile(CompileError::model(phase, message.0, element.map(|e| e.0.clone())))
+    }
+
+    /// `new ModelException(phase, kind, operands[, elementFqn])`: an error of a catalog kind, its message the kind's
+    /// sentence, its record kept (main's one error model, ruling 48).
+    pub fn model_kind(phase: Phase, kind: CompileKind, operands: Vec<JStr>, element: Option<&JStr>) -> Thrown {
+        Thrown::from(lite_names::Thrown::model_kind(phase, kind, operands, element))
+    }
+
+    /// The error's record (`LegendError.record()`), where it is a compile error raised as a kind.
+    pub fn record(&self) -> Option<&lite_error::ErrorRecord> {
+        match self {
+            Thrown::Compile(e) => e.record.as_deref(),
+            Thrown::Java { .. } => None,
+        }
     }
 
     /// `new NotImplementedException(message)`.
@@ -157,8 +171,10 @@ impl Thrown {
     /// `MappingNormalizer.withElement`'s conversion (MN:238-256; census §9.4): what escapes a mapping's normalization
     /// carries the element's FQN.
     /// - a `ModelException` that names an element passes unchanged; one that names none is rebuilt with `element_fqn`
-    ///   (its phase and message kept);
-    /// - a `NotImplementedException` (a deliberate wall) becomes `ModelException(NORMALIZE, message, element_fqn)`;
+    ///   (its phase and message kept), `ModelException.attributed`: its record kept where it has one (main's one error
+    ///   model, ruling 48);
+    /// - a `NotImplementedException` (a deliberate wall) becomes `ModelException(NORMALIZE, message, element_fqn)`, a
+    ///   text of its own (no record: Java's message constructor);
     /// - anything else (a JDK exception, a resolver's error, an unported body) stays raw: a genuine bug fails the
     ///   build, never walls an element away.
     ///
@@ -170,10 +186,7 @@ impl Thrown {
                 if e.element.is_some() {
                     Thrown::Compile(e)
                 } else {
-                    Thrown::Compile(CompileError {
-                        element: Some(element_fqn.0.clone()),
-                        ..e
-                    })
+                    Thrown::Compile(CompileError::attributed(e, element_fqn.0.clone()))
                 }
             }
             Thrown::Compile(e)
@@ -188,6 +201,7 @@ impl Thrown {
                     message: e.message,
                     element: Some(element_fqn.0.clone()),
                     unjudged_reason: None,
+                    record: None,
                 })
             }
             other => other,

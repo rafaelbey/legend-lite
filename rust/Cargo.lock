@@ -48,6 +48,7 @@ name = "lite-ffi"
 version = "0.1.0"
 dependencies = [
  "lite-dialect",
+ "lite-error",
  "lite-front",
 ]
 

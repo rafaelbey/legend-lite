@@ -232,4 +232,7 @@ rust_dialect	base error execution_plan ffi json sql sql_dialect
 # 2026-11-05 (docs/rust-port/PHASE2.md §3, step 3): `rust_parser`, the parser's text doors the Rust library answers:
 # parser's RustParsers provider and the codec's generated reader (the records read back) over :ffi; `door` carries it
 # at run time only (runtime_deps), found through META-INF/services, so no compile edge reaches it.
-rust_parser	base ffi json parser protocol values
+# 2026-11-30 (the Rust port's merge of main at 8d6bc27c5; the owner's ruling 48, "the FFI's error contract carries the
+# record"): rust_parser reaches `error`, its decoder rebuilding an error the library raised as a catalog kind with its
+# ErrorRecord (RustParserProvider.recorded).
+rust_parser	base error ffi json parser protocol values

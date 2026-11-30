@@ -20,6 +20,9 @@ exports_files(
         # and lite-platform's table tests read them
         "builtin/builtin-tables.tsv",
         "builtin/platform-tables.tsv",
+        # the one error catalog's compile kinds as Java holds them (error/MANIFEST.tsv; 2026-11-30, the merge of main at
+        # 8d6bc27c5, ruling 48): lite-error's catalog differential reads them
+        "error/catalog.tsv",
     ],
     visibility = ["//rust:__subpackages__"],
 )

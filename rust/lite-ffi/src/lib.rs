@@ -668,6 +668,116 @@ pub unsafe extern "C" fn lite_probe_panic(message: *const c_char) -> *mut c_char
     })
 }
 
+/// A compile error as JSON for the shim to rethrow (the owner's ruling 48, 2026-11-30: "the FFI's error contract carries
+/// the record, its code and operands"): `class` (the Java class), `message`, `phase` and `element` (`null` where none),
+/// and, where the error was raised as a catalog kind, its record -- `code` (`ErrorCode.qualified`: the family, a dot,
+/// the name), `values` and `position` (`null` where none). `com.legend.ffi.RustParserProvider.recorded` rebuilds the
+/// exception main's Java builds from it, and refuses by name a message that is not the record's sentence in Java's
+/// catalog. Strings are written as the record codec writes them (`lite_front::codec`).
+pub fn compile_error_json(e: &lite_error::CompileError) -> String {
+    use lite_front::jtypes::JStr;
+    fn opt(w: &mut lite_front::codec::Writer, units: Option<&Vec<u16>>) {
+        match units {
+            None => w.raw("null"),
+            Some(u) => w.string(&JStr(u.clone())),
+        }
+    }
+    let mut w = lite_front::codec::Writer::new();
+    w.raw("{\"class\":");
+    w.string(&JStr::from(e.kind.java_class()));
+    w.raw(",\"message\":");
+    opt(&mut w, e.message.as_ref());
+    w.raw(",\"phase\":");
+    match e.phase {
+        None => w.raw("null"),
+        Some(p) => w.string(&JStr::from(p.name())),
+    }
+    w.raw(",\"element\":");
+    opt(&mut w, e.element.as_ref());
+    if let Some(r) = &e.record {
+        w.raw(",\"code\":");
+        w.string(&JStr::from(r.code.qualified().as_str()));
+        w.raw(",\"values\":[");
+        for (i, v) in r.values.iter().enumerate() {
+            if i > 0 {
+                w.raw(",");
+            }
+            w.string(&JStr(v.clone()));
+        }
+        w.raw("],\"position\":");
+        opt(&mut w, r.position.as_ref());
+    }
+    w.raw("}");
+    w.finish()
+}
+
+/// The error a probe's spec describes, as lite-error builds it: a `ModelException` (`model_record`: its phase and
+/// element given) or a `TypeInferenceException` (`type_inference_kind`) of the catalog's `code` over `values`.
+fn probe_error(spec: &lite_front::wire::Json) -> Result<lite_error::CompileError, Refusal> {
+    let field = |name: &str| {
+        spec.get(name)
+            .ok_or_else(|| Refusal::invalid_argument(format!("no {name}")))
+    };
+    let class = field("class")?
+        .as_string()
+        .ok_or_else(|| Refusal::invalid_argument("the class is no string"))?;
+    let code = field("code")?
+        .as_string()
+        .and_then(|q| lite_error::ErrorCode::named(&q))
+        .ok_or_else(|| Refusal::invalid_argument("no error code of lite-error's catalog"))?;
+    let values: Vec<Vec<u16>> = field("values")?
+        .as_array()
+        .ok_or_else(|| Refusal::invalid_argument("the values are no array"))?
+        .iter()
+        .map(|v| v.as_units().map(<[u16]>::to_vec))
+        .collect::<Option<_>>()
+        .ok_or_else(|| Refusal::invalid_argument("a value is no string"))?;
+    let element = spec.get("element").and_then(|e| e.as_units()).map(<[u16]>::to_vec);
+    let lite_error::ErrorCode::Compile(kind) = code;
+    match class.as_str() {
+        "com.legend.error.ModelException" => {
+            let phase = spec
+                .get("phase")
+                .and_then(|p| p.as_string())
+                .and_then(|p| lite_error::Phase::VALUES.into_iter().find(|v| v.name() == p))
+                .ok_or_else(|| Refusal::invalid_argument("a ModelException's phase"))?;
+            Ok(lite_error::CompileError::model_record(
+                phase,
+                lite_error::ErrorRecord::of(kind, values),
+                element,
+            ))
+        }
+        "com.legend.error.TypeInferenceException" => Ok(lite_error::CompileError::type_inference_kind(kind, values)),
+        other => Err(Refusal::invalid_argument(format!(
+            "lite-error builds no record into {other}"
+        ))),
+    }
+}
+
+/// The probe of the error contract's record (the owner's ruling 48): `spec` a JSON object (`class`, `phase`, `element`,
+/// `code`, `values`), the error lite-error builds for it answered `OK\nE\n<its JSON>` ([`compile_error_json`]), as a
+/// door answers an error; a spec it cannot build an `INVALID_ARGUMENT` refusal.
+///
+/// # Safety
+/// `spec` is null or a NUL-terminated string the caller keeps alive for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lite_probe_record(spec: *const c_char) -> *mut c_char {
+    respond(|| {
+        let spec = match unsafe { text(spec, "spec") } {
+            Ok(t) => t,
+            Err(r) => return Answer::Err(r),
+        };
+        let parsed = match lite_front::wire::parse(spec, 4) {
+            Ok(j) => j,
+            Err(e) => return Answer::Err(Refusal::invalid_argument(format!("the spec is no JSON: {e}"))),
+        };
+        match probe_error(&parsed) {
+            Ok(e) => Answer::Ok(format!("E\n{}", compile_error_json(&e))),
+            Err(r) => Answer::Err(r),
+        }
+    })
+}
+
 /// Gives an answer back. Null is ignored.
 ///
 /// # Safety
@@ -756,6 +866,43 @@ mod tests {
         assert_eq!(
             take(unsafe { lite_probe_panic(message.as_ptr()) }),
             "ERR\nINTERNAL\n-\n-\non purpose"
+        );
+    }
+
+    #[test]
+    fn a_record_crosses_with_its_code_and_values() {
+        let _serial = serial();
+        let spec = c(
+            "{\"class\":\"com.legend.error.ModelException\",\"phase\":\"MAPPING\",\"element\":\"m::Top\",\
+                      \"code\":\"compile.MISSING_CLASS_MAPPING\",\"values\":[\"gone\",\"m::Top\"]}",
+        );
+        assert_eq!(
+            take(unsafe { lite_probe_record(spec.as_ptr()) }),
+            "OK\nE\n{\"class\":\"com.legend.error.ModelException\",\"message\":\"Can't find class mapping 'gone' in mapping \
+             'm::Top'\",\"phase\":\"MAPPING\",\"element\":\"m::Top\",\"code\":\"compile.MISSING_CLASS_MAPPING\",\
+             \"values\":[\"gone\",\"m::Top\"],\"position\":null}"
+        );
+        // a value's quote, line break and lone surrogate written as the record codec writes them
+        let spec = c(
+            "{\"class\":\"com.legend.error.TypeInferenceException\",\"code\":\"compile.MISSING\",\
+                      \"values\":[\"type\",\"a\\\"b\\nc\\ud800\"]}",
+        );
+        assert_eq!(
+            take(unsafe { lite_probe_record(spec.as_ptr()) }),
+            "OK\nE\n{\"class\":\"com.legend.error.TypeInferenceException\",\"message\":\"Can't find type \
+             'a\\\"b\\nc\\ud800'\",\"phase\":\"TYPE\",\"element\":null,\"code\":\"compile.MISSING\",\
+             \"values\":[\"type\",\"a\\\"b\\nc\\ud800\"],\"position\":null}"
+        );
+        // an error with no record has no code
+        let plain = lite_error::CompileError::model(lite_error::Phase::Normalize, "m".encode_utf16().collect(), None);
+        assert_eq!(
+            compile_error_json(&plain),
+            "{\"class\":\"com.legend.error.ModelException\",\"message\":\"m\",\"phase\":\"NORMALIZE\",\"element\":null}"
+        );
+        let unknown = c("{\"class\":\"com.legend.error.ModelException\",\"code\":\"run.NOPE\",\"values\":[]}");
+        assert_eq!(
+            take(unsafe { lite_probe_record(unknown.as_ptr()) }),
+            "ERR\nINVALID_ARGUMENT\n-\n-\nno error code of lite-error's catalog"
         );
     }
 

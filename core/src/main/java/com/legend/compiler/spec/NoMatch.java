@@ -31,26 +31,29 @@ final class NoMatch {
     private NoMatch() {
     }
 
-    /** {@code written}: the call's name as written ({@link #written(AppliedFunction)}), printed as it is. */
+    /** {@code written}: the call's name as written ({@link #written(AppliedFunction)}), printed as it is. The sentence
+     *  is the catalog's, {@code CompileKind.NO_MATCHING_FUNCTION} (2026-11-30, the coordinator's condition 3 under ruling
+     *  48: until then built here, the same bytes) over the call with its arguments' types and the candidates' sections
+     *  (empty where there is none); the callers raise it as their text, its record not yet carried (the typer's errors
+     *  are restored by text where they have no record: Overloads.restored). */
     static String text(String written, List<ExprType> args, List<TypedFunction> candidates) {
-        StringBuilder sb = new StringBuilder("Can't find a match for function '")
-                .append(written).append('(')
-                .append(args.stream().map(a -> shown(a.type(), a.multiplicity())).collect(Collectors.joining(",")))
-                .append(")'.\n");
+        String call = written + "("
+                + args.stream().map(a -> shown(a.type(), a.multiplicity())).collect(Collectors.joining(",")) + ")";
+        StringBuilder sections = new StringBuilder();
         List<String> same = new ArrayList<>();
         List<String> other = new ArrayList<>();
         for (TypedFunction c : candidates) {
             (c.parameters().size() == args.size() ? same : other).add(signature(c));
         }
         if (!same.isEmpty()) {
-            sb.append("Functions that can match if parameter types or multiplicities are changed:\n\t\t")
+            sections.append("Functions that can match if parameter types or multiplicities are changed:\n\t\t")
                     .append(String.join("\n\t\t", same)).append('\n');
         }
         if (!other.isEmpty()) {
-            sb.append("Functions that can match if number of parameters are changed:\n\t\t")
+            sections.append("Functions that can match if number of parameters are changed:\n\t\t")
                     .append(String.join("\n\t\t", other)).append('\n');
         }
-        return sb.toString();
+        return com.legend.error.CompileKind.NO_MATCHING_FUNCTION.sentence(List.of(call, sections.toString()));
     }
 
     /**

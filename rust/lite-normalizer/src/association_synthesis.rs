@@ -23,7 +23,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use lite_builtin::pure::lite;
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::linked::{LinkedMap, empty, list};
 use lite_model::names::default_set_id;
@@ -87,10 +87,12 @@ pub fn inject_multi_hop_association_pms(
         // legend-engine's words, as MappingClosures' same lookup says it (AS:82-89). The name resolves as the synthesis
         // resolves it, exact else through the import wildcards of the mapping it is written in (until 2026-11-15
         // exact only: the normalizer's second batch, item 1, AS:87)
+        // (the catalog's MISSING over [association, name] since 2026-11-30, the same words: condition 3, ruling 48)
         let resolved = resolve_association_name(model, rel_owner, &rel.association_name).ok_or_else(|| {
-            Thrown::model(
+            Thrown::model_kind(
                 Phase::Mapping,
-                cat!("Can't find association '", &rel.association_name, "'"),
+                CompileKind::Missing,
+                vec![JStr::from("association"), rel.association_name.clone()],
                 None,
             )
         })?;
@@ -527,9 +529,10 @@ pub fn synthesize_association_mapping(
         // of legend-engine 4.145.0: "Can't find association 'w::Nope'"); until 2026-11-15 a NotImplementedException naming
         // the kind, "Association mapping kind Cross not supported" (census ASK 13, ruling 30; the normalizer batch,
         // item 2)
-        return Err(Thrown::model(
+        return Err(Thrown::model_kind(
             Phase::Normalize,
-            cat!("Can't find association '", am.association_name(), "'"),
+            CompileKind::Missing,
+            vec![JStr::from("association"), am.association_name().clone()],
             None,
         ));
     };

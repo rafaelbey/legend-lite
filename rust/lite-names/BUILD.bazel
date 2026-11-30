@@ -75,6 +75,7 @@ rust_test(
         ":lite_names",
         "//rust/lite-base:lite_base",
         "//rust/lite-builtin:lite_builtin",
+        "//rust/lite-error:lite_error",
         "//rust/lite-front:lite_front",
         "//rust/lite-model:lite_model",
         "//rust/lite-platform:lite_platform",

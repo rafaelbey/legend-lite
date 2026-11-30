@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_front::records::ValueSpecification as VS;
 use lite_model::linked::empty;
@@ -139,15 +139,11 @@ pub fn translate_enumerated_source(
         {
             // in the engine's words (asked of legend-engine 4.145.0, CompileContext.resolveEnumValue); until 2026-11-15
             // lite's own, which printed 'null' for an anonymous mapping's id (the normalizer batch, item 2, ASK 13)
-            return Err(Thrown::model(
+            // the port's kind MISSING_ENUM_VALUE since 2026-11-30, the same words (condition 3 under ruling 48)
+            return Err(Thrown::model_kind(
                 Phase::Normalize,
-                cat!(
-                    "Can't find enum value '",
-                    &ev.enum_value,
-                    "' in enumeration '",
-                    &em.enum_name,
-                    "'"
-                ),
+                CompileKind::MissingEnumValue,
+                vec![ev.enum_value.clone(), em.enum_name.clone()],
                 None,
             ));
         }

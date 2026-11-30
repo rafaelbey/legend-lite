@@ -181,11 +181,15 @@ public final class RustParserProvider implements RustParsers {
     /**
      * The error Java's parser raises, as the Rust library names it: its class, with its message -- a
      * {@link ParseException} with the errors the model door read after it ({@code rest}, the user's ruling 23 of
-     * 2026-11-11), each one a ParseException of its own.
+     * 2026-11-11), each one a ParseException of its own. An error the library raised as a catalog kind carries its
+     * record ({@link #recorded}).
      */
-    private static RuntimeException raised(Json.Obj e) {
+    static RuntimeException raised(Json.Obj e) {
         String cls = ((Json.Str) e.get("class")).value();
         String message = e.get("message") instanceof Json.Str s ? s.value() : null;
+        if (e.has("code")) {
+            return recorded(cls, e, message);
+        }
         return switch (cls) {
             // the parser writes every ParseException's message: one without is not the parser's answer
             case "com.legend.parser.ParseException" -> new ParseException(
@@ -204,6 +208,47 @@ public final class RustParserProvider implements RustParsers {
             default -> new IllegalStateException("the Rust parser raised a " + cls + ", which the shim has no class"
                     + " for: " + message);
         };
+    }
+
+    /**
+     * AN ERROR WITH ITS RECORD (the owner's ruling 48, 2026-11-30: "the FFI's error contract carries the record, its
+     * code and operands"): the library's error JSON with {@code code} (the code's family and name,
+     * {@code ErrorCode.qualified}), {@code values}, and {@code phase}, {@code element} and {@code position} where it has
+     * them, rebuilt as main's Java builds it -- the class's record constructor over {@code new ErrorRecord(code, values,
+     * position, [])} (a Rust record passes through no frame), its message the record's sentence. The library's own
+     * message must be that sentence: Rust's catalog (rust/lite-error) and Java's word the record alike, or the error is
+     * refused by name. A class with no record constructor (a {@link ParseException}: main's carries none) is refused by
+     * name.
+     */
+    static RuntimeException recorded(String cls, Json.Obj e, @com.legend.base.Nullable String message) {
+        com.legend.error.ErrorCode code = com.legend.error.ErrorCode.named(((Json.Str) e.get("code")).value());
+        List<String> values = ((Json.Arr) e.get("values")).items().stream().map(v -> ((Json.Str) v).value()).toList();
+        com.legend.error.ErrorRecord record = new com.legend.error.ErrorRecord(code, values,
+                e.getStringOr("position", null), List.of());
+        String element = e.getStringOr("element", null);
+        com.legend.error.LegendCompileException.Phase phase = e.getOr("phase", null) instanceof Json.Str p
+                ? com.legend.error.LegendCompileException.Phase.valueOf(p.value()) : null;
+        RuntimeException out = switch (cls) {
+            case "com.legend.error.ModelException" -> new com.legend.error.ModelException(
+                    java.util.Objects.requireNonNull(phase, "a ModelException's phase"), record, element);
+            case "com.legend.error.MappingResolutionException" ->
+                    new com.legend.error.MappingResolutionException(record, element);
+            case "com.legend.error.ResolutionException" -> new com.legend.error.ResolutionException(record);
+            case "com.legend.error.TypeInferenceException" -> new com.legend.error.TypeInferenceException(record);
+            case "com.legend.error.SchemaInvariantException" -> new com.legend.error.SchemaInvariantException(record);
+            case "com.legend.error.IslandSyntaxException" -> new com.legend.error.IslandSyntaxException(record);
+            default -> throw new IllegalStateException("the Rust library raised a " + cls + " with a record ("
+                    + code.qualified() + "), which main's Java builds no " + cls + " from: " + message);
+        };
+        if (phase != null && out instanceof com.legend.error.LegendCompileException c && c.phase() != phase) {
+            throw new IllegalStateException("the Rust library raised a " + cls + " at " + phase + ", which Java raises at "
+                    + c.phase());
+        }
+        if (!java.util.Objects.equals(out.getMessage(), message)) {
+            throw new IllegalStateException("the Rust library's sentence of " + code.qualified() + " " + values
+                    + " is not the catalog's: '" + message + "' where Java says '" + out.getMessage() + "'");
+        }
+        return out;
     }
 
     /** The errors after the first that the model door lists ({@code rest}, absent when there is none). */

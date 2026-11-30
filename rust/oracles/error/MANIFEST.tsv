@@ -1,0 +1,10 @@
+# file	what	sha256
+# Made 2026-11-30 on stageB-error (the Rust port's merge of main at 8d6bc27c5, part B2; the owner's ruling 48: "lite-error
+# gains ErrorRecord, ErrorCode and CompileKind ... each kind's code, operands and sentence byte for byte") by
+# rust/oracles/error/ErrorCatalog.java (its header: the command, what a line is) run as a source program on the tree's
+# compiled com.legend.error (core/src/main/java/com/legend/error at the condition-3 commit 18ee56744b), the build's JDK
+# (25.0.4): every CompileKind in declaration order -- main's 27 kinds (the same lines as ErrorCatalog run on mainB's
+# own //core:error jar at 8d6bc27c5) and the port's own block of 10 (the coordinator's condition 3, register row S1105).
+# Plain text, read by //rust/lite-error:catalog_differential_test. Regenerate only to re-freeze: Java's answers are the
+# oracle, never Rust's.
+catalog.tsv	37 compile kinds: name, ErrorCode.qualified, COMPILING|RUNNING, arity, template, sample sentence	d4aad2f571d0428fc7a357106033ec44b4aa0cc56f1db01ddfe87c416af6b1f1

@@ -132,8 +132,9 @@ final class MappingValidation {
      * row S1376).
      */
     static ModelException joinNotFound(String joinName, String db) {
-        return new ModelException(LegendCompileException.Phase.NORMALIZE,
-                "Can't find join '" + joinName + "' in database '" + com.legend.protocol.Protocol.splitFqn(db)[1] + "'");
+        // the port's kind MISSING_JOIN since 2026-11-30, the same words (the coordinator's condition 3, ruling 48)
+        return new ModelException(LegendCompileException.Phase.NORMALIZE, com.legend.error.CompileKind.MISSING_JOIN,
+                List.of(joinName, com.legend.protocol.Protocol.splitFqn(db)[1]));
     }
 
     /**
@@ -198,8 +199,9 @@ final class MappingValidation {
                 tables.add(MappingNormalizer.canonicalTable(t));
             }
             if (!tables.contains(at)) {
-                throw new ModelException(LegendCompileException.Phase.MAPPING, "Mapping error: the join "
-                        + hop.joinName() + " does not contain the source table " + bareTable(at));
+                // the port's kind JOIN_MISSES_SOURCE_TABLE since 2026-11-30, the same words (condition 3, ruling 48)
+                throw new ModelException(LegendCompileException.Phase.MAPPING,
+                        com.legend.error.CompileKind.JOIN_MISSES_SOURCE_TABLE, List.of(hop.joinName(), bareTable(at)));
             }
             tables.remove(at);
             if (tables.size() > 1) {
@@ -225,8 +227,10 @@ final class MappingValidation {
 
     // ==== legend-engine's compile of an association mapping's lambdas (the normalizer's second batch, item 4 (e)) ====
 
-    /** A check that cannot be made exact here: lite's own refusal (or deferral) stands. */
-    private static final String HOLD = "\u0000hold";
+    /** A check that cannot be made exact here: lite's own refusal (or deferral) stands. (A missing property is its
+     *  kind's operands since 2026-11-30, [the property, the class]: the port's kind MISSING_PROPERTY_IN_CLASS, the same
+     *  words -- the coordinator's condition 3 under ruling 48; until then the sentence was built here.) */
+    private static final List<String> HOLD = List.of("\u0000hold");
 
     /**
      * legend-engine's checks of a ModelJoin association mapping's lambda when the mapping compiles, in its words and
@@ -266,12 +270,13 @@ final class MappingValidation {
             return;
         }
         com.legend.protocol.spec.ValueSpecification body = mj.lambda().body().get(0);
-        String miss = firstMissing(body, binding(pm1[1], c1, pm1[0], c2), model);
+        List<String> miss = firstMissing(body, binding(pm1[1], c1, pm1[0], c2), model);
         if (miss == null) {
             miss = firstMissing(body, binding(pm2[1], c2, pm2[0], c1), model);
         }
         if (miss != null && !miss.equals(HOLD)) {
-            throw new ModelException(LegendCompileException.Phase.MAPPING, miss);
+            throw new ModelException(LegendCompileException.Phase.MAPPING,
+                    com.legend.error.CompileKind.MISSING_PROPERTY_IN_CLASS, miss);
         }
     }
 
@@ -314,10 +319,11 @@ final class MappingValidation {
                 bind.put(v[0], v[1]);
                 locals.put(v[0], localNames(only));
             }
-            String miss = firstMissing(line.expression(), bind, locals, model);
+            List<String> miss = firstMissing(line.expression(), bind, locals, model);
             if (miss != null) {
                 if (!miss.equals(HOLD)) {
-                    throw new ModelException(LegendCompileException.Phase.MAPPING, miss);
+                    throw new ModelException(LegendCompileException.Phase.MAPPING,
+                            com.legend.error.CompileKind.MISSING_PROPERTY_IN_CLASS, miss);
                 }
                 return;
             }
@@ -399,20 +405,20 @@ final class MappingValidation {
         return b;
     }
 
-    private static @com.legend.base.Nullable String firstMissing(com.legend.protocol.spec.ValueSpecification v,
+    private static @com.legend.base.Nullable List<String> firstMissing(com.legend.protocol.spec.ValueSpecification v,
             Map<String, String> bind, ModelBuilder model) {
         return firstMissing(v, bind, Map.of(), model);
     }
 
     /**
      * The first property the expression reads of a class that has it not, in the engine's typing order (a call's
-     * arguments in order, a property's receiver before the property), "Can't find property 'p' in class 'C'"; null
+     * arguments in order, a property's receiver before the property), [p, C] (MISSING_PROPERTY_IN_CLASS's operands); null
      * when it reads none; {@link #HOLD} outside the shapes where that is exact: a root and every Boolean operand a call
      * of equal, and, or or not; equal's operands a literal or a property chain from a bound variable through classes
      * (none temporal, no derived property of the name read, a local property of the variable's set its mapping
      * class's, a miss there held).
      */
-    private static @com.legend.base.Nullable String firstMissing(com.legend.protocol.spec.ValueSpecification v,
+    private static @com.legend.base.Nullable List<String> firstMissing(com.legend.protocol.spec.ValueSpecification v,
             Map<String, String> bind, Map<String, java.util.Set<String>> locals, ModelBuilder model) {
         if (!(v instanceof com.legend.protocol.spec.AppliedFunction root) || !booleanCall(root)) {
             return HOLD;
@@ -432,12 +438,12 @@ final class MappingValidation {
                         com.legend.builtin.Pure.NOT__BOOLEAN_1.qualifiedName());
     }
 
-    private static @com.legend.base.Nullable String missingIn(com.legend.protocol.spec.AppliedFunction af, Map<String, String> bind,
+    private static @com.legend.base.Nullable List<String> missingIn(com.legend.protocol.spec.AppliedFunction af, Map<String, String> bind,
             Map<String, java.util.Set<String>> locals, ModelBuilder model) {
         boolean equal = com.legend.compiler.ResolvedNames.names(af,
                 com.legend.builtin.Pure.EQUAL__ANY_MANY__ANY_MANY.qualifiedName());
         for (com.legend.protocol.spec.ValueSpecification arg : af.parameters()) {
-            String r;
+            List<String> r;
             if (arg instanceof com.legend.protocol.spec.AppliedFunction call && booleanCall(call)) {
                 r = missingIn(call, bind, locals, model);
             } else if (!equal) {
@@ -455,13 +461,13 @@ final class MappingValidation {
         return null;
     }
 
-    /** A property chain's walk: its refusal (a missing property's words, or HOLD), else the class it lands on (null
+    /** A property chain's walk: its refusal (a missing property's operands, or HOLD), else the class it lands on (null
      *  for a primitive or a local mapping property). */
-    private record Chain(@com.legend.base.Nullable String refusal, @com.legend.base.Nullable String cls) {
+    private record Chain(@com.legend.base.Nullable List<String> refusal, @com.legend.base.Nullable String cls) {
     }
 
     /** A property chain's first property its receiver's class has not, else null, else HOLD. */
-    private static @com.legend.base.Nullable String chainMissing(com.legend.protocol.spec.ValueSpecification v,
+    private static @com.legend.base.Nullable List<String> chainMissing(com.legend.protocol.spec.ValueSpecification v,
             Map<String, String> bind, Map<String, java.util.Set<String>> locals, ModelBuilder model) {
         return chain(v, bind, locals, model).refusal();
     }
@@ -500,7 +506,7 @@ final class MappingValidation {
             if (derived || !own.isEmpty()) {
                 return new Chain(HOLD, null);
             }
-            return new Chain("Can't find property '" + ap.property() + "' in class '" + cls + "'", null);
+            return new Chain(List.of(ap.property(), cls), null);
         }
         return new Chain(null, t instanceof com.legend.protocol.TypeExpression.NameRef nr
                 && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null);

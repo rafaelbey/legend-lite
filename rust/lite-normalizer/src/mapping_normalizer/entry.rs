@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_model::linked::{LinkedMap, list};
 use lite_model::{
     AssociationMapping, ClassMapping, ClassMappingRelational, FunctionDefinition, JStr, LegacyMappingDefinition,
@@ -22,7 +22,7 @@ use lite_model::{
     MappingDefinitionClassBindingAggregateViewFacts, MappingDefinitionClassBindingDeclaredKeys as DeclaredKeys,
     MappingDefinitionClassBindingOperation, MappingDefinitionClassBindingPure, MappingDefinitionClassBindingRelational,
     NormalizedModel, PackageableElement, ParsedModel, PoisonKey, PoisonKeyForAssociation, PoisonKeyForClass,
-    PoisonKeyForSet, cat,
+    PoisonKeyForSet,
 };
 use lite_names::ModelIndex;
 
@@ -343,10 +343,12 @@ pub fn normalize_mapping(
 fn association_name(md: &ResolvedMapping<'_>, am: &AssociationMapping, model: &ModelIndex) -> Result<JStr, Thrown> {
     association_synthesis::resolve_association(model, md, am)
         .map(|a| a.qualified_name.clone())
+        // the catalog's MISSING since 2026-11-30, the same words (condition 3 under ruling 48)
         .ok_or_else(|| {
-            Thrown::model(
+            Thrown::model_kind(
                 Phase::Mapping,
-                cat!("Can't find association '", am.association_name(), "'"),
+                CompileKind::Missing,
+                vec![JStr::from("association"), am.association_name().clone()],
                 None,
             )
         })

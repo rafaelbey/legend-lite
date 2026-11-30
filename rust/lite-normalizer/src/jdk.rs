@@ -86,6 +86,21 @@ impl<T: Eq + Hash + Clone> LinkedSet<T> {
     }
 }
 
+impl LinkedSet<lite_model::JStr> {
+    /// `AbstractCollection.toString()` of a set of strings: its elements in order, joined by ", ", in brackets.
+    pub fn to_java_string(&self) -> lite_model::JStr {
+        let mut out: Vec<u16> = vec![u16::from(b'[')];
+        for (i, x) in self.order.iter().enumerate() {
+            if i > 0 {
+                out.extend(", ".encode_utf16());
+            }
+            out.extend_from_slice(&x.0);
+        }
+        out.push(u16::from(b']'));
+        lite_model::JStr(out)
+    }
+}
+
 impl<T: Eq + Hash + Clone> FromIterator<T> for LinkedSet<T> {
     fn from_iter<I: IntoIterator<Item = T>>(items: I) -> Self {
         let mut s = LinkedSet::new();

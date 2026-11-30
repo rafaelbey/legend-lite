@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use lite_error::Phase;
+use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::names::is_default_set_id;
 use lite_model::{ClassDefinition, ClassMapping, ClassMappingPure, ClassMappingPurePropertyBinding, JStr, cat, text};
@@ -46,15 +46,11 @@ pub fn m2m_binding_key(
         order.push_str(&simple_name(&cd.qualified_name).to_string());
         order.push_str(", ");
     }
-    Err(Thrown::model(
+    // the port's kind MISSING_PROPERTY_IN_HIERARCHY since 2026-11-30, the same words (condition 3 under ruling 48)
+    Err(Thrown::model_kind(
         Phase::Normalize,
-        cat!(
-            "Can't find property '",
-            &pb.property_name,
-            "' in [",
-            &JStr::from(order.as_str()),
-            "Any]"
-        ),
+        CompileKind::MissingPropertyInHierarchy,
+        vec![pb.property_name.clone(), cat!(&JStr::from(order.as_str()), "Any")],
         None,
     ))
 }
@@ -141,9 +137,11 @@ pub fn require_benign_route(
                 Some(id) if is_default_set_id(id, routed_class) => return Ok(()),
                 // an id no set of the closure answers to; one naming another class's set keeps lite's refusal below
                 Some(id) if md.set(Some(id))?.is_none() => {
-                    return Err(Thrown::model(
+                    // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
+                    return Err(Thrown::model_kind(
                         Phase::Mapping,
-                        cat!("Can't find class mapping '", id, "'"),
+                        CompileKind::MissingClassMappingId,
+                        vec![id.clone()],
                         None,
                     ));
                 }
