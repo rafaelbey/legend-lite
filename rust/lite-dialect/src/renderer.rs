@@ -67,6 +67,10 @@ pub struct AnsiState {
     /// (`ansi::site`), numbered as written, or none outside a statement's render. One render at a time per dialect
     /// object, as the inline mode is; the outermost render collects (`ansi::collecting_sites`).
     pub(crate) raise_sites: RefCell<Option<Vec<RaiseSite>>>,
+    /// The style the dialect spells in (the seam's spec, `"style"`; the owner's ruling 48): the product's, or the
+    /// edge's upstream style, main's `edge.PureText` dialect of this database ([`crate::upstream`]). Set once, when the
+    /// seam makes the dialect.
+    pub(crate) style: Cell<crate::upstream::Style>,
 }
 
 /// A plan parameter (`SqlExpr::PlanParam`), its fields borrowed: what the placeholder hooks take.
@@ -141,11 +145,6 @@ pub trait AnsiSqlRenderer: Sized {
     fn render_dml_statement(&self, dml: &SqlDml) -> Result<RenderedStatement, Refusal> {
         ansi::render_dml_statement(self, dml)
     }
-
-    /// The engine's H2 text translated for this dialect's database (Java's `SqlDialect.fromEngineText`, its name
-    /// kept).
-    #[allow(clippy::wrong_self_convention)]
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal>;
 
     /// Whether this printer labels its result's columns (Java's `labelsResults`, main's result labels of
     /// 2026-11-12): every SQL dialect does. An engine-text printer writes legend-engine's own text, whose labels are

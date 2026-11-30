@@ -1035,13 +1035,20 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "StoredReads",
         ]
     );
-    let mut scan = DuckDb::new();
-    scan.engine_scan_order = true;
+    // the compatibility edge's DuckDB with the corpus's flag (the upstream style; the product's runs no scan order)
+    let scan = crate::upstream::styled(
+        DuckDb::new(),
+        crate::upstream::Style::Upstream {
+            engine_scan_order: true,
+        },
+    );
     let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
-    // [12..16]: one pass fewer before them since FLOAT_CANON's expansion went on main (`8a718b128`), four more since
-    // the texts' passes ran first (main's DateTimeText, DateTimeCanonText, CellTexts; merged 2026-11-30)
+    // its spelling passes first (main's `spellingPasses()`, PurePrintForms with its TdsNullCells: 2026-11-30, the
+    // upstream style), then the product's list with the scan order after SelectLayers: [14..18] (one pass fewer before
+    // them since FLOAT_CANON's expansion went on main, `8a718b128`, four more since the texts' passes ran first)
+    assert_eq!(names[..2], ["PurePrintForms", "PurePrintForms.TdsNullCells"]);
     assert_eq!(
-        names[12..16],
+        names[14..18],
         [
             "OuterJoinSubqueryFilters",
             "SelectMerge",
@@ -1049,6 +1056,7 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "StableScanOrder"
         ]
     );
+    assert_eq!(names.len(), 20, "{names:?}");
 }
 
 #[test]

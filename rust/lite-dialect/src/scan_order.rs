@@ -3,8 +3,9 @@
 
 //! Java's `StableScanOrder` (`core/src/main/java/com/legend/sql/dialect/StableScanOrder.java`) and the scan-order key
 //! it applies (`com.legend.sql.ScanOrder`, [`ScanOrder`]): the engine corpus's scan order made explicit, engine-corpus
-//! compatibility only, run when the JVM's `legend.exec.engineScanOrder` property is set
-//! ([`crate::duckdb::DuckDb::engine_scan_order`]). The engine's tests assert positionally while relying on H2's
+//! compatibility only, run by the compatibility edge's DuckDB (the upstream style) when the JVM's
+//! `legend.exec.engineScanOrder` property is set ([`crate::upstream::engine_scan_order`]; main's `edge.StableScanOrder`
+//! since W6, 2026-11-16: the product's DuckDB runs none). The engine's tests assert positionally while relying on H2's
 //! implicit scan order; replaying them on DuckDB needs that order spelled.
 //!
 //! Every node is built through [`crate::build`] (Java's constructors: a rebuilt select's outputs recomputed, a join's
@@ -709,6 +710,7 @@ mod tests {
     use super::{ScanOrder, StableScanOrder};
     use crate::build;
     use crate::rewriter::{Rw, SqlRewriter};
+    use crate::upstream::{Style, styled};
     use crate::{DuckDb, SqlDialect};
     use lite_sql::{
         AggFn, Column, Cte, JoinKind, NameQuoting, Origin, OutputCol, Projection, Scalar, SortKey, SqlExpr, SqlFn,
@@ -1080,10 +1082,12 @@ mod tests {
             ..select(vec![named(name_of("t0"), "name")], joined())
         };
         let plain = DuckDb::new().render(build::query(s.clone())).unwrap();
-        let mut d = DuckDb::new();
-        d.engine_scan_order = true;
-        let ordered = d.render(build::query(s)).unwrap();
+        // the product's DuckDB never runs it (main's: only the edge's DuckDB reads the flag), nor the edge's without it
+        let upstream = |engine_scan_order| styled(DuckDb::new(), Style::Upstream { engine_scan_order });
+        let unordered = upstream(false).render(build::query(s.clone())).unwrap();
+        let ordered = upstream(true).render(build::query(s)).unwrap();
         assert!(!plain.contains("rowid"), "{plain}");
+        assert!(!unordered.contains("rowid"), "{unordered}");
         assert_eq!(
             ordered,
             "SELECT t0.name AS name\nFROM T AS t0\nJOIN U AS t1 ON t0.id = t1.id\nORDER BY t0.rowid NULLS LAST, t1.rowid \

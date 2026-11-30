@@ -98,9 +98,6 @@ impl SqlDialect for Plain {
     fn raw(&self, s: &str, _: Option<&str>) -> Result<String, Refusal> {
         Ok(s.into())
     }
-    fn from_engine_text(&self, s: &str) -> Result<String, Refusal> {
-        Ok(s.into())
-    }
     fn stored_name(&self, n: &str, _: bool) -> String {
         n.into()
     }
@@ -218,7 +215,8 @@ fn the_spec_carries_the_engines_scan_order() {
     let join = r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"join","left":{"_type":"table","name":"A","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"right":{"_type":"table","name":"B","alias":"t1","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"kind":"INNER","on":{"_type":"call","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BOOLEAN"},"nullable":true},"fn":"EQUAL","args":[{"_type":"column","type":{"_type":"unknown"},"table":"t0","name":"K","origin":"PHYSICAL"},{"_type":"column","type":{"_type":"unknown"},"table":"t1","name":"K","origin":"PHYSICAL"}]},"outputs":[]},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":3,"offset":null,"outputs":[]}"#;
     let plain = ok("query.render", &wrap("query", join));
     assert!(!plain.contains("rowid"), "{plain}");
-    let spec = r#"{"dialect":"DuckDb","server":null,"engineScanOrder":true}"#;
+    // the edge's DuckDB's (the upstream style: main's PureText.DuckDb alone reads legend.exec.engineScanOrder)
+    let spec = r#"{"dialect":"DuckDb","server":null,"style":"upstream","engineScanOrder":true}"#;
     let fired = || ok("scanOrderFirings", "{}").parse::<u64>().unwrap();
     let before = fired();
     let ordered = dispatch(spec, "query.render", &wrap("query", join)).unwrap();
@@ -231,6 +229,26 @@ fn the_spec_carries_the_engines_scan_order() {
     // missing: off; a server: named by no spec since main's SqlDialect lost forServer (2026-11-05), refused
     let bare = dispatch(r#"{"dialect":"DuckDb"}"#, "query.render", &wrap("query", join)).unwrap();
     assert_eq!(bare, plain);
+    let unordered = dispatch(
+        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":false}"#,
+        "query.render",
+        &wrap("query", join),
+    )
+    .unwrap();
+    assert_eq!(unordered, plain);
+    // the product's DuckDB never reads it (main's at 8d6bc27c5): set there, refused by name, as on another dialect
+    for spec in [
+        r#"{"dialect":"DuckDb","engineScanOrder":true}"#,
+        r#"{"dialect":"H2","style":"upstream","engineScanOrder":true}"#,
+    ] {
+        let r = dispatch(spec, "query.render", &wrap("query", join)).unwrap_err();
+        assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
+        assert!(
+            r.message.starts_with("engineScanOrder (legend.exec.engineScanOrder"),
+            "{}",
+            r.message
+        );
+    }
     let served = dispatch(
         r#"{"dialect":"DuckDb","server":"1.4.1"}"#,
         "query.render",
@@ -312,13 +330,6 @@ fn raw_text_is_run_as_written_and_only_the_engines_text_op_translates() {
         r#""create schema S""#
     );
     assert_eq!(ok("raw", r#"{"statement":"create schema S"}"#), r#""create schema S""#);
-    assert_eq!(
-        ok(
-            "fromEngineText",
-            r#"{"statement":"insert into T (id, name) values (1, CURRENT_TIMESTAMP())"}"#
-        ),
-        r#""insert into T (\"id\", \"name\") values (1, CURRENT_TIMESTAMP)""#
-    );
 }
 
 #[test]
@@ -614,9 +625,8 @@ fn the_seam_refuses_what_it_cannot_read() {
         (r.class, r.message.as_str()),
         (
             Refusal::ILLEGAL_ARGUMENT,
-            "unknown dialect 'Oracle': Rust answers DuckDb, H2, EngineStyleH2, EngineStyleDB2, \
-             EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, \
-             MongoDb"
+            "unknown dialect 'Oracle': Rust answers DuckDb, H2, Postgres, SQLite, Trino, Databricks, ClickHouse, \
+             BigQuery, Snowflake, MariaDb, MySql, MongoDb"
         )
     );
     assert_eq!(
@@ -1103,20 +1113,6 @@ fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
         h2.starts_with(r#"{"_type":"values","rows":[[{"_type":"cast","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"JSON"},"nullable":false},"value":{"_type":"stringLit""#),
         "{h2}"
     );
-    // the engine text delivers none, by name
-    let engine = dispatch(
-        r#"{"dialect":"EngineStyleH2","quoteIdentifiers":false,"timeZone":null}"#,
-        "deliver",
-        PAYLOAD,
-    )
-    .unwrap_err();
-    assert_eq!(
-        (engine.class, engine.message.as_str()),
-        (
-            Refusal::DIALECT_CAPABILITY,
-            "a data: source reached the engine's H2 text, which no database executes"
-        )
-    );
     // the record's own check, and a source that is no sourceUrl
     let negative = PAYLOAD.replace(r#""boundBefore":0"#, r#""boundBefore":-1"#);
     assert_eq!(
@@ -1127,5 +1123,76 @@ fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
     assert_eq!(
         refused("deliver", dual).message,
         "deliver's payload source is a sourceUrl, not dual"
+    );
+}
+
+#[test]
+fn the_spec_chooses_the_edges_upstream_style() {
+    // the ruling 48 style: main's edge.PureText dialect of the name; any other style, or field, refused by name
+    let up = |d: &str| format!(r#"{{"dialect":"{d}","style":"upstream"}}"#);
+    let raw = r#"{"statement":"Create Table f(x FLOAT, order INT)","writtenFor":"H2"}"#;
+    assert_eq!(ok("raw", raw), r#""Create Table f(x FLOAT, order INT)""#);
+    assert_eq!(
+        dispatch(&up("DuckDb"), "raw", raw).unwrap(),
+        r#""Create Table f(\"x\" DOUBLE, \"order\" INT)""#
+    );
+    assert_eq!(
+        dispatch(&up("Postgres"), "raw", raw).unwrap(),
+        r#""Create Table f(\"x\" DOUBLE PRECISION, \"order\" INT)""#
+    );
+    // text written for another database runs as written on the edge too, and every other edge dialect runs it so
+    let other = r#"{"statement":"Create Table f(x FLOAT)","writtenFor":"DuckDB"}"#;
+    assert_eq!(
+        dispatch(&up("DuckDb"), "raw", other).unwrap(),
+        r#""Create Table f(x FLOAT)""#
+    );
+    assert_eq!(
+        dispatch(&up("H2"), "raw", raw).unwrap(),
+        r#""Create Table f(x FLOAT, order INT)""#
+    );
+    // legend-engine's H2 settings on the edge's H2, the product's own on the product's
+    let facts = |spec: &str| lite_json::parse(&dispatch(spec, "facts", "{}").unwrap()).unwrap();
+    let settings = |spec: &str| lite_json::to_compact(facts(spec).as_obj().unwrap().get("databaseSettings").unwrap());
+    assert!(settings(r#"{"dialect":"H2"}"#).contains(r#"('MODE', 'REGULAR'), ('DEFAULT_NULL_ORDERING', 'LOW')"#));
+    assert!(settings(&up("H2")).contains(r#"('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')"#));
+    assert_eq!(
+        dispatch(r#"{"dialect":"DuckDb","style":"pure"}"#, "facts", "{}")
+            .unwrap_err()
+            .message,
+        "unknown style 'pure': a dialect spells in the product's (no style) or the edge's ('upstream')"
+    );
+    // the engine-text dialects and their ops went 2026-11-30 (main's A2 deleted the Java printers): unknown by name
+    for op in [
+        "fromEngineText",
+        "engine.renderAsAliased",
+        "engine.selectList",
+        "engine.collectionSplice",
+        "engine.renderedAlias",
+        "engine.inTempTableSelect",
+    ] {
+        assert_eq!(refused(op, "{}").message, format!("unknown dialect op '{op}'"));
+    }
+    for name in ["EngineStyleH2", "EngineStyleDB2", "EngineStyleComposite"] {
+        let r = dispatch(&format!(r#"{{"dialect":"{name}"}}"#), "facts", "{}").unwrap_err();
+        assert!(
+            r.message.starts_with(&format!("unknown dialect '{name}'")),
+            "{}",
+            r.message
+        );
+    }
+    let r = dispatch(r#"{"dialect":"DuckDb","quoteIdentifiers":false}"#, "facts", "{}").unwrap_err();
+    assert!(
+        r.message
+            .starts_with("a dialect's spec holds no field 'quoteIdentifiers'"),
+        "{}",
+        r.message
+    );
+    let r = dispatch(r#"{"dialect":"DuckDb","colour":"red"}"#, "facts", "{}").unwrap_err();
+    assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT);
+    assert!(
+        r.message
+            .starts_with("a dialect's spec holds no field 'colour': its fields are dialect, server"),
+        "{}",
+        r.message
     );
 }

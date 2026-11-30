@@ -637,14 +637,6 @@ impl AnsiSqlRenderer for MongoDb {
         "MongoDB"
     }
 
-    /// The engine's H2 text has no translation into a pipeline.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached MongoDb, which runs no SQL text",
-        ))
-    }
-
     /// A pipeline's fields are its projections' names: the result labels of `ansi::labeled` are a SQL dialect's
     /// (Java's `MongoDb.labelsResults`, main's 2026-11-12).
     fn labels_results(&self) -> bool {
@@ -1463,10 +1455,6 @@ impl crate::dialect::SqlDialect for MongoDb {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

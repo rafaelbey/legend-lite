@@ -64,7 +64,7 @@ pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
 ];
 use crate::statement::RenderedStatement;
 use crate::writer::SqlWriter;
-use crate::{build, carrier, raw_sql};
+use crate::{build, carrier};
 use lite_sql::{
     AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
     JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg,
@@ -2481,16 +2481,6 @@ impl AnsiSqlRenderer for Postgres {
         "Postgres"
     }
 
-    /// The engine's H2 text in the flavour DuckDB shares, its column types Postgres's (the 8-byte double is DOUBLE
-    /// PRECISION, SMALLINT the smallest integer) and a bare column name in lower case, as Postgres folds a bare name.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        Ok(raw_sql::translated(
-            statement,
-            &|types| raw_sql::replace_word(&raw_sql::double_precision(&types), "TINYINT", "SMALLINT"),
-            &|bare| bare.to_lowercase(),
-        ))
-    }
-
     /// The portable carrier strategies (FULL OUTER native), the star exclusion spelled out, whole-partition ordered
     /// sets correlated, the substring clamp, string counts as INTEGER, the Float aggregates delivered as DOUBLE,
     /// QUALIFY wrapped by outputs, constant keys typed, and the root's numeric types stated.
@@ -3078,7 +3068,7 @@ impl AnsiSqlRenderer for Postgres {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            F::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
@@ -4142,10 +4132,6 @@ impl crate::dialect::SqlDialect for Postgres {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

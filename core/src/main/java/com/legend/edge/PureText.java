@@ -395,18 +395,39 @@ public final class PureText {
      *  <p>On the Rust port (the merge of main at {@code 8d6bc27c5}, 2026-11-30; the owner's ruling 48): main's edge
      *  dialects SUBCLASS its Java dialects and override their spelling arms (PurePrintForms with PureDateTimePrint,
      *  {@code floatToText}, SQLite's decimal arithmetic, MongoDB's date format, H2's settings, the engine text's raw
-     *  translation and scan order). The port's dialects are the Rust library's, behind final shims whose walk is
-     *  Rust's, so no Java override can reach it; the edge's spellings are the Rust library's "upstream" style, chosen
-     *  through the seam's spec as {@code engineScanOrder} is (stage B's replay, B2). Until that style exists, the twelve
-     *  databases the product has a dialect for are refused here by name -- never answered in the product's spelling. */
+     *  translation and scan order). The port's dialects are the Rust library's, so the edge's spellings are the
+     *  library's "upstream" style (rust/lite-dialect/src/upstream.rs), chosen through the seam's spec as
+     *  {@code engineScanOrder} is: the dialect is the Rust library's of the product dialect's name in that style, its
+     *  spec's fields asked at each call ({@link #UPSTREAM_STYLE}). No Java dialect comes back. */
     public static SqlDialect dialect(DatabaseType type) {
         return switch (type) {
-            case DuckDB, H2, Postgres, Databricks, Snowflake, BigQuery, SQLite, MariaDB, MySQL, Trino, ClickHouse,
-                 MongoDB -> throw new com.legend.error.NotImplementedException("the edge's " + type + " dialect"
-                    + " (upstream's spellings): the Rust library's upstream style, stage B's replay of the merge of main"
-                    + " at 8d6bc27c5 (ruling 48), not yet built");
+            case DuckDB -> upstream("DuckDb", true);
+            case H2 -> upstream("H2", false);
+            case Postgres -> upstream("Postgres", false);
+            case Databricks -> upstream("Databricks", false);
+            case Snowflake -> upstream("Snowflake", false);
+            case BigQuery -> upstream("BigQuery", false);
+            case SQLite -> upstream("SQLite", false);
+            case MariaDB -> upstream("MariaDb", false);
+            case MySQL -> upstream("MySql", false);
+            case Trino -> upstream("Trino", false);
+            case ClickHouse -> upstream("ClickHouse", false);
+            case MongoDB -> upstream("MongoDb", false);
             case DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto, Redshift, Spanner, Athena, Oracle,
                  Aurora -> com.legend.database.Databases.dialect(type);
         };
+    }
+
+    /** The seam's name of the edge's style (rust/lite-dialect/SEAM.md §2, {@code "style"}). */
+    static final String UPSTREAM_STYLE = "upstream";
+
+    /** The Rust library's dialect {@code name} in the upstream style; {@code readsScanOrder} for DuckDB's, which alone
+     *  reads legend-engine's scan order (main's {@code PureText.DuckDb.scanOrderPasses}: {@link StableScanOrder}
+     *  behind the corpus lanes' {@code legend.exec.engineScanOrder}, read at each render -- here at each call). */
+    private static SqlDialect upstream(String name, boolean readsScanOrder) {
+        return com.legend.sql.dialect.RustDialects.provider().dialect(name, () -> readsScanOrder
+                ? java.util.Map.of("style", UPSTREAM_STYLE, "engineScanOrder",
+                        Boolean.getBoolean("legend.exec.engineScanOrder"))
+                : java.util.Map.of("style", UPSTREAM_STYLE));
     }
 }

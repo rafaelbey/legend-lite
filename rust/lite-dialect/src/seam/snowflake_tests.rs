@@ -37,7 +37,7 @@ fn facts_are_snowflakes() {
     );
     assert_eq!(
         refused(r#"{"dialect":"Snowflake","timeZone":"UTC"}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not Snowflake"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -104,14 +104,6 @@ fn names_are_snowflakes() {
     assert_eq!(
         name("insertColumnName", r#"{"name":"x","declaredQuoted":false}"#),
         r#""\"x\"""#
-    );
-    let r = refused(SF, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached Snowflake, which has no translation of it"
-        )
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"Snowflake"}"#),
@@ -214,10 +206,5 @@ fn the_interface_answers_as_snowflake() {
     assert_eq!(
         refused(SF, "duckdb.tables", "{}").message,
         "'duckdb.tables' is DuckDb's op, not Snowflake's"
-    );
-    assert_eq!(
-        refused(SF, "engine.selectList", &wrap("query", SELECT)).message,
-        "'engine.selectList' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), \
-         not Snowflake's"
     );
 }

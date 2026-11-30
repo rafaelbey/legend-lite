@@ -235,12 +235,15 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
 /// before them, are no product dialect's) -- then lite's canonical text of a Float expanded unless the dialect spells
 /// it itself, then the dialect's `passes`, then the stored reads last.
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
-    let mut ps: Vec<Box<dyn SqlRewriter>> = vec![
+    // the compatibility edge's spellings, expanded before every other pass (Java's `spellingPasses()`: legend-pure's
+    // print forms, main's phase D D1.2); the product adds none
+    let mut ps: Vec<Box<dyn SqlRewriter>> = crate::upstream::spelling_passes(d);
+    ps.extend::<[Box<dyn SqlRewriter>; 4]>([
         Box::new(crate::texts::DateTimeTextExpansion),
         Box::new(crate::texts::DateTimeCanonTextExpansion),
         Box::new(crate::texts::CellTextsExpansion::default()),
         Box::new(crate::texts::CellTextsRest),
-    ];
+    ]);
     if !d.spells_float_shortest_text() {
         ps.push(Box::new(FloatShortestTextExpansion::new(d.reads_long_text_once())));
     }
@@ -252,8 +255,8 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
 /// Java's `raw`: a raw statement AS WRITTEN (main's Phase 6 B4 (ii), `21102e98f5`, merged 2026-11-30: the product runs
 /// executeInDb's text as written; legend-engine's H2 text is translated by the compatibility edge's dialects alone).
 pub fn raw<D: AnsiSqlRenderer>(d: &D, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
-    let _ = (d, written_for);
-    Ok(statement.to_owned())
+    // the compatibility edge's DuckDB and Postgres translate legend-engine's H2 text here (the upstream style)
+    Ok(crate::upstream::raw(d, statement, written_for))
 }
 
 /// A HUGEINT-fact integer literal: bare.

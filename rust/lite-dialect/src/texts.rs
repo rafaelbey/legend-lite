@@ -103,6 +103,14 @@ impl SqlRewriter for DateTimeCanonTextExpansion {
 /// Java's `DateTimeCanonText.of`: the judges' canon of the timestamp `x` -- `T`-separated, the fraction's digits with
 /// their trailing zeros trimmed, `Z`.
 pub fn canon_of(x: SqlExpr) -> SqlExpr {
+    composed(x, "Z")
+}
+
+/// The composition Java's `DateTimeCanonText.of` and the edge's `PureDateTimePrint.of` share (the latter's moved from
+/// the product's `DateTimePrintText` unchanged, census B12): `x`'s ISO local text, `T`-separated, the fraction's digits
+/// with their trailing zeros trimmed (a point only where one is left), then `zone` (`Z`; legend-pure's `+0000`,
+/// [`crate::upstream::date_time_print`]).
+pub(crate) fn composed(x: SqlExpr, zone: &str) -> SqlExpr {
     let digits = call(
         SqlFn::Rtrim,
         vec![
@@ -128,7 +136,7 @@ pub fn canon_of(x: SqlExpr) -> SqlExpr {
                 SqlFn::Concat,
                 vec![call(SqlFn::Strftime, vec![x, format_lit(iso_local())]), fraction],
             ),
-            string_lit("Z"),
+            string_lit(zone),
         ],
     )
 }

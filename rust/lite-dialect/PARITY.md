@@ -5,7 +5,8 @@ Every dialect Rust answers, held to the JVM's own answers on the golden oracles 
 (step 3, its renderer and passes), the H2 family's execution dialects, H2 and H2Modern (step 4b), the engine-text
 dialects, EngineStyleH2, EngineStyleDB2 and EngineStyleComposite (step 4c), Postgres (step 5b), SQLite (step 5d), Trino
 and Databricks (step 6b), ClickHouse and BigQuery (step 6c), Snowflake (step 6e), MariaDB and MySQL (step 6f), MongoDB
-(step 6g: its aggregation pipeline and JSON writer).
+(step 6g: its aggregation pipeline and JSON writer). (The engine-text dialects were deleted 2026-11-30; the edge's
+spellings are the twelve dialects' upstream style: the last section.)
 Each is ported from
 its Java class, over a walk that keeps Java's identity semantics and a port of the typing rules Java's constructors
 apply. This file measures each on the oracles and says what of Java it does not reproduce exactly.
@@ -333,6 +334,10 @@ None of these reaches the oracles.
 - Java's frame interval `n * 7` and H2Modern's index `ix + 1` are `long` arithmetic, wrapping: so are Rust's.
 
 # The engine-text dialects: EngineStyleH2, EngineStyleDB2, EngineStyleComposite
+
+(DELETED 2026-11-30, stage B's replay of main at `8d6bc27c5`, the owner's ruling 48: main's A2 deleted the Java
+printers; `src/engine_style.rs`, `src/java_time.rs`, their tests, floors and seam ops went with them. This section is
+their record as it stood; the compatibility edge's spellings are the upstream style, the last section.)
 
 Step 4c (docs/rust-port/PHASE1.md §4): legend-engine's own SQL text, `EngineStyleH2.java`, `EngineStyleDB2.java` and
 `EngineStyleComposite.java` (`src/engine_style.rs`), with Java's `EngineTextDialect` (`dialect::EngineTextDialect`).
@@ -2005,3 +2010,33 @@ spellings):
   BigQuery's pre-quoted names through the one check (`ansi::quoted_identifier`).
 - An engine-text dialect's refusal that embeds its call's argument records stays this file's documented difference
   (each record's simple name, above): the stage's arms hold no such line (`StageArms.java` skips it).
+
+# The edge's upstream style (stage B, B2 wave 3, 2026-11-30; the owner's ruling 48)
+
+main's `edge.PureText` dialects at `8d6bc27c5` -- twelve Java classes, each subclassing its product dialect and
+overriding the arms that spell legend-pure's and legend-engine's text -- are one style of the Rust product dialects
+(`src/upstream.rs`), chosen through the seam's spec (`"style": "upstream"`, SEAM.md §2) as `engineScanOrder` is. Every
+upstream spelling lives in that module; a product dialect holds only the call of the hook, which answers the product's
+own form outside the style:
+
+- `spelling_passes` (Java's `spellingPasses()`, the base renderer's first passes, `ansi::render_passes`):
+  `PurePrintForms` -- a `FLOAT_TO_TEXT` as legend-engine's cast of the Float to text, a literal operand legend-pure's
+  print (`CellText.carriedFloat`, a `DecimalLit` whose text is `BigDecimal.toString`'s), H2's `PRINT_AS_FLOAT` its
+  `CAST(.. AS DOUBLE)`; a `DATETIME_TO_TEXT` as `PureDateTimePrint`'s composition (`texts::composed` with `+0000`); a
+  joined element's text `COALESCE(x, 'TDSNull')`, a row's cells and separator concatenated -- then `TdsNullCells`;
+- `float_to_text` (Java's `floatToText`, a node no pass reached): every dialect's `FLOAT_TO_TEXT` arm calls it;
+- `raw`: DuckDB's and Postgres's translation of legend-engine's H2 text (`raw_sql::translated`), `ansi::raw`;
+- `engine_scan_order`: DuckDB's `StableScanOrder` (main's `PureText.DuckDb.scanOrderPasses`; the product's DuckDB runs
+  none, main's W6: the spec's `engineScanOrder` true is refused outside the upstream DuckDB);
+- `refuses_decimal_arithmetic` (SQLite), `date_time_format` (MongoDB's `%Y-%m-%dT%H:%M:%S.%L+0000`), `h2_settings`
+  (H2's `MODE=LEGACY`, `DEFAULT_NULL_ORDERING=HIGH`: main's `EngineDatabaseSettings`).
+
+The numbers (the differential over main's answers at `8d6bc27c5`, port-scratch/mergeB): the style oracles
+(`diffbase/oracles/style/*.jsonl`, 41,430 lines of main's suite answered by `PureText`'s dialects, the scan order's
+`{"style":"upstream","engineScanOrder":true}` among them) 0 mismatches on every dialect (before the style: DuckDb 751,
+H2 382, Postgres 4, SQLite 47); the style's arms (`helpers/style/arms`: `raw` over the 2,273 statements of the engine
+text the old `fromEngineText` lines held and the boundary's own arms, on every edge dialect and the product's DuckDB and
+Postgres; `facts`; the print forms, the literal processors, the TDSNull joins, SQLite's decimal arithmetic and
+MongoDB's date-time texts through `query.render`, `query.renderStatement` and `passed`; the scan order on the edge's
+and the product's DuckDB with the property set) 0 mismatches; the product oracles unchanged (0 but S1113's six SQLite
+CSE ties).

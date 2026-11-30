@@ -1924,14 +1924,6 @@ impl AnsiSqlRenderer for Sqlite {
         }
     }
 
-    /// The engine's H2 text is refused here: SQLite has no translation of it.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached SQLite, which has no translation of it",
-        ))
-    }
-
     /// The portable carrier strategies, star exclusions spelled out, the substring start clamp, whole-partition
     /// ordered sets as correlated subqueries, explosions placed as markers in FROM, QUALIFY as a wrapping subselect,
     /// a constant key as an expression, and a large repeated subexpression written once.
@@ -2687,7 +2679,11 @@ impl AnsiSqlRenderer for Sqlite {
     fn call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], t: &TypeFact, parent_prec: i32) -> Result<(), Refusal> {
         // a Decimal's arithmetic refused (main's D2a): SQLite holds no exact decimal, so the sum, difference, product,
         // quotient or remainder would be the double's, silently approximate
-        if DECIMAL_ARITHMETIC.contains(&f) && a.iter().any(holds_a_decimal) {
+        // (the compatibility edge's SQLite writes it as REAL arithmetic: Java's `refusesDecimalArithmetic()`)
+        if crate::upstream::refuses_decimal_arithmetic(self)
+            && DECIMAL_ARITHMETIC.contains(&f)
+            && a.iter().any(holds_a_decimal)
+        {
             return Err(Refusal::capability(format!(
                 "a Decimal's arithmetic ({f}) reached SQLite, which holds no exact decimal (a decimal is a REAL \
                  there): refused, never approximated"
@@ -3037,10 +3033,6 @@ impl crate::dialect::SqlDialect for Sqlite {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

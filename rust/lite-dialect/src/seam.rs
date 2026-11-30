@@ -7,9 +7,7 @@
 //!
 //! A dialect is made fresh for each call from its spec (DuckDB, the H2 family, Postgres, Trino and Databricks carry no
 //! state from one render to the next; SQLite's, ClickHouse's, BigQuery's, Snowflake's, MariaDB's, MySQL's and
-//! MongoDB's is a statement's own; an engine-text dialect's alias plan is rebuilt by the op that reads it). A MIR is
-//! read with
-//! `lite_sql`, nested at most [`MAX_DEPTH`] deep; every other record has the JSON form `SEAM.md` gives it: an object of
+//! MongoDB's is a statement's own). A MIR is read with `lite_sql`, nested at most [`MAX_DEPTH`] deep; every other record has the JSON form `SEAM.md` gives it: an object of
 //! the Java record's components by name, in declaration order, a nested record the same way, a Java enum by its
 //! `name()`. Every refusal is a [`Refusal`]: Java's class and message.
 
@@ -17,20 +15,19 @@ use crate::bigquery::BigQuery;
 use crate::catalog_model::{CatalogColumn, CatalogType, Conversion};
 use crate::clickhouse::ClickHouse;
 use crate::databricks::Databricks;
-use crate::dialect::{EngineTextDialect, SqlDialect};
+use crate::dialect::SqlDialect;
 use crate::duckdb::DuckDb;
-use crate::engine_style::{EngineStyle, Profile};
 use crate::h2::H2;
 use crate::host_ops;
 use crate::mariadb::MariaDb;
 use crate::mongodb::MongoDb;
 use crate::postgres::Postgres;
 use crate::refusal::Refusal;
-use crate::renderer::PlanParam;
 use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
 use crate::statement::{AsText, Bind, Binding, RaiseSite, Region, RenderedStatement};
 use crate::trino::Trino;
+use crate::upstream::{Style, styled};
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
     MAX_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
@@ -41,9 +38,6 @@ use lite_sql::{
 pub const DIALECTS: &[&str] = &[
     "DuckDb",
     "H2",
-    "EngineStyleH2",
-    "EngineStyleDB2",
-    "EngineStyleComposite",
     "Postgres",
     "SQLite",
     "Trino",
@@ -55,6 +49,10 @@ pub const DIALECTS: &[&str] = &[
     "MySql",
     "MongoDb",
 ];
+
+/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none), legend-engine's scan order
+/// (the edge's DuckDB's) and the style it spells in.
+pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "engineScanOrder", "style"];
 
 /// Every op the seam answers (`SEAM.md`, "Ops").
 pub const OPS: &[&str] = &[
@@ -71,7 +69,6 @@ pub const OPS: &[&str] = &[
     "storedName",
     "insertColumnName",
     "raw",
-    "fromEngineText",
     "wireTypeName",
     "typingWireName",
     "deliversOwn",
@@ -92,11 +89,6 @@ pub const OPS: &[&str] = &[
     "scanOrderFirings",
     "sharedRelationsInPlace",
     "passed",
-    "engine.renderAsAliased",
-    "engine.selectList",
-    "engine.collectionSplice",
-    "engine.renderedAlias",
-    "engine.inTempTableSelect",
 ];
 
 /// One op of the dialect `spec` names, over `args`: the answer as compact JSON text, or Java's refusal. Refused in
@@ -116,10 +108,12 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
 }
 
-/// The dialect a spec names (`{"dialect": name, "server": null, "engineScanOrder": bool, "quoteIdentifiers": bool,
-/// "timeZone": zone or null}`), made fresh; a spec names no server version (`server` null or missing, since main's
-/// SqlDialect lost `forServer` on 2026-11-05; merged 2026-11-10). `quoteIdentifiers` and `timeZone` configure an engine-text dialect (Java's constructor
-/// arguments) and are refused on any other; `EngineStyleComposite` has only its default configuration.
+/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing, "engineScanOrder":
+/// bool}`), made fresh; a spec names no server version (`server` null or missing, since main's SqlDialect lost
+/// `forServer` on 2026-11-05; merged 2026-11-10). `style` chooses the edge's upstream style (main's `edge.PureText`
+/// dialect of the name; the owner's ruling 48), whose DuckDB alone reads `engineScanOrder` (true refused anywhere
+/// else). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone` among them:
+/// the dialects went 2026-11-30, as main's A2 deleted the Java printers).
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
     let spec = parse(spec).map_err(json)?;
     let Node::Obj(spec) = spec else {
@@ -132,54 +126,53 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             "a dialect's spec names no server version: no dialect is chosen by one (main's SqlDialect, 2026-11-05)",
         ));
     }
+    // every field a spec may hold, any other refused by name (a field the seam does not read is no field)
+    if let Some((field, _)) = spec.iter().find(|(k, _)| !SPEC_FIELDS.contains(k)) {
+        return Err(Refusal::illegal_argument(format!(
+            "a dialect's spec holds no field '{field}': its fields are {}",
+            SPEC_FIELDS.join(", ")
+        )));
+    }
     let engine_scan_order = match spec.get("engineScanOrder") {
         None => false,
         Some(_) => spec.bool("engineScanOrder").map_err(json)?,
     };
-    // an engine-text dialect's configuration: Java's `new EngineStyleH2(quoteIdentifiers, timeZone)`
-    let quote_identifiers = match spec.get("quoteIdentifiers") {
-        None => None,
-        Some(_) => Some(spec.bool("quoteIdentifiers").map_err(json)?),
-    };
-    let time_zone = spec.str_or_null("timeZone").map_err(json)?;
-    let configured = spec.get("quoteIdentifiers").is_some() || spec.get("timeZone").is_some();
-    let dialect: Box<dyn SqlDialect> = match name {
-        "DuckDb" | "H2" | "Postgres" | "SQLite" | "Trino" | "Databricks" | "ClickHouse" | "BigQuery" | "Snowflake"
-        | "MariaDb" | "MySql" | "MongoDb"
-            if configured =>
-        {
+    // the style the dialect spells in (the owner's ruling 48): the product's, or the edge's upstream style (main's
+    // `edge.PureText` dialects), which alone reads legend-engine's scan order -- its DuckDB's (`scanOrderPasses`)
+    let style = match spec.str_or_null("style").map_err(json)? {
+        None => Style::Product,
+        Some(Style::UPSTREAM) => Style::Upstream { engine_scan_order },
+        Some(other) => {
             return Err(Refusal::illegal_argument(format!(
-                "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not \
-                 {name}"
+                "unknown style '{other}': a dialect spells in the product's (no style) or the edge's ('{}')",
+                Style::UPSTREAM
             )));
         }
-        "DuckDb" => {
-            let mut d = DuckDb::new();
-            d.engine_scan_order = engine_scan_order;
-            Box::new(d)
-        }
-        "H2" => Box::new(H2::new()),
-        "Postgres" => Box::new(Postgres::new()),
-        "SQLite" => Box::new(Sqlite::new()),
-        "Trino" => Box::new(Trino::new()),
-        "Databricks" => Box::new(Databricks::new()),
-        "ClickHouse" => Box::new(ClickHouse::new()),
-        "BigQuery" => Box::new(BigQuery::new()),
-        "Snowflake" => Box::new(Snowflake::new()),
-        "MariaDb" => Box::new(MariaDb::new()),
-        "MySql" => Box::new(MariaDb::mysql()),
-        "MongoDb" => Box::new(MongoDb::new()),
-        "EngineStyleComposite" if quote_identifiers == Some(true) || time_zone.is_some() => {
-            return Err(Refusal::illegal_argument(
-                "EngineStyleComposite has only its default configuration (Java's one constructor: quoteIdentifiers \
-                 false, timeZone null)",
-            ));
-        }
-        "EngineStyleH2" | "EngineStyleDB2" | "EngineStyleComposite" => Box::new(EngineStyle::new(
-            Profile::of(name).expect("an engine-style name"),
-            quote_identifiers.unwrap_or(false),
-            time_zone.map(str::to_owned),
-        )),
+    };
+    if engine_scan_order && (style == Style::Product || name != "DuckDb") {
+        return Err(Refusal::illegal_argument(format!(
+            "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
+             upstream style (main's PureText.DuckDb alone reads it), not {name}'s{}",
+            if style == Style::Product {
+                ""
+            } else {
+                " in the upstream style"
+            }
+        )));
+    }
+    let dialect: Box<dyn SqlDialect> = match name {
+        "DuckDb" => Box::new(styled(DuckDb::new(), style)),
+        "H2" => Box::new(styled(H2::new(), style)),
+        "Postgres" => Box::new(styled(Postgres::new(), style)),
+        "SQLite" => Box::new(styled(Sqlite::new(), style)),
+        "Trino" => Box::new(styled(Trino::new(), style)),
+        "Databricks" => Box::new(styled(Databricks::new(), style)),
+        "ClickHouse" => Box::new(styled(ClickHouse::new(), style)),
+        "BigQuery" => Box::new(styled(BigQuery::new(), style)),
+        "Snowflake" => Box::new(styled(Snowflake::new(), style)),
+        "MariaDb" => Box::new(styled(MariaDb::new(), style)),
+        "MySql" => Box::new(styled(MariaDb::mysql(), style)),
+        "MongoDb" => Box::new(styled(MongoDb::new(), style)),
         other => {
             return Err(Refusal::illegal_argument(format!(
                 "unknown dialect '{other}': Rust answers {}",
@@ -197,17 +190,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
             "'{op}' is DuckDb's op, not {}'s",
             d.dialect_name()
         )));
-    }
-    // Java's EngineTextDialect methods, which only the engine-text dialects have
-    if op.starts_with("engine.") {
-        let Some(e) = d.engine_text() else {
-            return Err(Refusal::illegal_argument(format!(
-                "'{op}' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), not \
-                 {}'s",
-                d.dialect_name()
-            )));
-        };
-        return engine_answer(e, op, a);
     }
     Ok(match op {
         "facts" => facts(d),
@@ -286,7 +268,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         "storedName" => text(d.stored_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
         "insertColumnName" => text(d.insert_column_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
         "raw" => text(d.raw(string(a, "statement")?, string_or_null(a, "writtenFor")?)?),
-        "fromEngineText" => text(d.from_engine_text(string(a, "statement")?)?),
         "wireTypeName" => text(d.wire_type_name(string_or_null(a, "driverTypeName")?)),
         "typingWireName" => d
             .typing_wire_name(string_or_null(a, "driverTypeName")?)
@@ -325,37 +306,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
                 ("rollback", texts(t.rollback)),
             ])
         }),
-        other => return Err(Refusal::illegal_argument(format!("unknown dialect op '{other}'"))),
-    })
-}
-
-/// An engine-text dialect's own op (Java's `EngineTextDialect`).
-fn engine_answer(e: &dyn EngineTextDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
-    Ok(match op {
-        "engine.renderAsAliased" => text(e.render_as_aliased(query(a)?)?),
-        // null when the query is no select
-        "engine.selectList" => e.select_list(query(a)?)?.map_or(Node::Null, Node::Str),
-        "engine.collectionSplice" => {
-            let param_json = a.obj("param").map_err(json)?;
-            let param = read_expr(param_json).map_err(json)?;
-            let Some(p) = PlanParam::of(&param) else {
-                return Err(Refusal::illegal_argument(format!(
-                    "engine.collectionSplice's param is a planParam, not {}",
-                    param_json.str("_type").unwrap_or("?")
-                )));
-            };
-            text(e.collection_splice(&p)?)
-        }
-        // the alias as the plan text writes it after `render(rendered)`, the query Java's dialect object last planned
-        // (none: a dialect that planned none, which answers the alias itself)
-        "engine.renderedAlias" => {
-            let alias = string(a, "alias")?;
-            if let Some(rendered) = a.obj_or_null("rendered").map_err(json)? {
-                e.plan_aliases(read_query(rendered).map_err(json)?)?;
-            }
-            text(e.rendered_alias(alias))
-        }
-        "engine.inTempTableSelect" => text(e.in_temp_table_select(string(a, "table")?)),
         other => return Err(Refusal::illegal_argument(format!("unknown dialect op '{other}'"))),
     })
 }
@@ -814,8 +764,6 @@ mod bigquery_tests;
 mod clickhouse_tests;
 #[cfg(test)]
 mod databricks_tests;
-#[cfg(test)]
-mod engine_tests;
 #[cfg(test)]
 mod h2_tests;
 #[cfg(test)]

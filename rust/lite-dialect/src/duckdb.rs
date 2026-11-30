@@ -13,7 +13,6 @@ use crate::dialect::KeysSnapshot;
 use crate::duckdb_spellings as spellings;
 use crate::host_ops::{DuckDbHostOperations, HostOperations};
 use crate::passes::duckdb_passes;
-use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
@@ -31,9 +30,6 @@ use std::sync::LazyLock;
 #[derive(Debug, Default)]
 pub struct DuckDb {
     ansi: AnsiState,
-    /// Java's `Boolean.getBoolean("legend.exec.engineScanOrder")`, read at each render: the engine corpus runner's
-    /// opt-in to `StableScanOrder`.
-    pub engine_scan_order: bool,
 }
 
 /// Java's `DuckDb.CAPS`: every collection capability.
@@ -492,14 +488,9 @@ impl AnsiSqlRenderer for DuckDb {
         "DuckDB"
     }
 
-    /// The engine's H2 text translated for DuckDB: keyword column names quoted, H2's type kinds mapped,
-    /// `CURRENT_TIMESTAMP()` without parens.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        Ok(raw_sql::translated(statement, &|types| types, &|bare| bare.to_owned()))
-    }
-
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
-        duckdb_passes(self.engine_scan_order)
+        // legend-engine's scan order, the compatibility edge's alone (main's `scanOrderPasses`: none in the product)
+        duckdb_passes(crate::upstream::engine_scan_order(self))
     }
 
     /// An outer join's ON without the IS NOT NULL tests a comparison beside them already makes: DuckDB plans the bare
@@ -716,7 +707,7 @@ impl AnsiSqlRenderer for DuckDb {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            F::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
@@ -1830,10 +1821,6 @@ impl crate::dialect::SqlDialect for DuckDb {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

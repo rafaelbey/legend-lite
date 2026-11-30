@@ -149,9 +149,9 @@ fn names_are_spelled_by_h2s_rules() {
 #[test]
 fn the_engines_h2_text_is_h2s_own() {
     {
+        // a raw statement as written on the product's H2, the engine's text too (the engine-text dialects' own entry,
+        // fromEngineText, went 2026-11-30)
         let spec = H2;
-        let text = r#""insert into T (id, name) values (1, CURRENT_TIMESTAMP())""#;
-        assert_eq!(ok(spec, "fromEngineText", &format!(r#"{{"statement":{text}}}"#)), text);
         assert_eq!(
             ok(spec, "raw", r#"{"statement":"create schema S","writtenFor":"H2"}"#),
             r#""create schema S""#
@@ -269,14 +269,21 @@ fn the_seam_opens_the_h2_family_and_names_every_dialect_it_answers() {
     let r = dispatch(r#"{"dialect":"Oracle"}"#, "facts", "{}").unwrap_err();
     assert_eq!(
         r.message,
-        "unknown dialect 'Oracle': Rust answers DuckDb, H2, EngineStyleH2, EngineStyleDB2, \
-         EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, \
-         MongoDb"
+        "unknown dialect 'Oracle': Rust answers DuckDb, H2, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, \
+         Snowflake, MariaDb, MySql, MongoDb"
     );
-    // the engine's scan order is DuckDB's switch: read as a boolean, ignored by H2
+    // the engine's scan order is the edge's DuckDB's switch: off on H2 as anywhere (read as a boolean), on refused by
+    // name (main's PureText.DuckDb alone reads it; 2026-11-30, the upstream style)
     assert_eq!(
-        dispatch(r#"{"dialect":"H2","engineScanOrder":true}"#, "facts", "{}").unwrap(),
+        dispatch(r#"{"dialect":"H2","engineScanOrder":false}"#, "facts", "{}").unwrap(),
         ok(H2, "facts", "{}")
+    );
+    assert_eq!(
+        dispatch(r#"{"dialect":"H2","engineScanOrder":true}"#, "facts", "{}")
+            .unwrap_err()
+            .message,
+        "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
+         upstream style (main's PureText.DuckDb alone reads it), not H2's"
     );
     for op in OPS {
         assert_eq!(dispatch(H2, op, "[]").unwrap_err().kind(), "ILLEGAL_ARGUMENT", "{op}");

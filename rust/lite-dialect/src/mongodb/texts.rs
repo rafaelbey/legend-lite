@@ -19,8 +19,11 @@ pub const JSON_DEPTH: usize = 6;
 
 /// The `$dateToString` format of a date-time's text (Java's `dateTimeFormat`, main's S312 at `8d6bc27c5`): the
 /// product's, ISO 8601 in UTC with six fraction digits and `Z` (MongoDB keeps milliseconds, so the last three of the
-/// six are its zeros); the compatibility edge's is legend-pure's (`+0000`), the style replay's.
-const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S.%L000Z";
+/// six are its zeros); the compatibility edge's legend-pure's (`+0000`): the style's hook,
+/// [`crate::upstream::date_time_format`].
+fn date_time_format(d: &MongoDb) -> &'static str {
+    crate::upstream::date_time_format(d)
+}
 
 /// `String.format(Locale.ROOT, template, args...)` for a template whose only directives are `%s`.
 fn fill(template: &str, args: &[&str]) -> String {
@@ -149,7 +152,7 @@ pub fn variant_aware_cast(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr, targe
         w.append(&json::string(if t == Scalar::Date {
             "%Y-%m-%d"
         } else {
-            DATE_TIME_FORMAT
+            date_time_format(d)
         }))
         .append("}}");
         return Ok(());
@@ -284,11 +287,11 @@ pub fn number_text_of(d: &MongoDb, w: &mut SqlWriter, bound: &Pc<'_>, huge_int: 
 // ==================================================================
 
 /// The format a date's text takes in a wire: a date alone, or Pure's date-time to the millisecond.
-fn date_format(e: &SqlExpr) -> &'static str {
+fn date_format(d: &MongoDb, e: &SqlExpr) -> &'static str {
     if temporal(e) == Some(Scalar::Date) {
         "%Y-%m-%d"
     } else {
-        DATE_TIME_FORMAT
+        date_time_format(d)
     }
 }
 
@@ -347,7 +350,7 @@ fn cell_text_of(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr, bound: &Pc<'_>)
     w.append("{\"$let\": {\"vars\": {\"v\": ");
     bound(d, w)?;
     w.append("}, \"in\": ");
-    json_level(d, w, date_format(value), JSON_DEPTH)?;
+    json_level(d, w, date_format(d, value), JSON_DEPTH)?;
     w.append("}}");
     Ok(())
 }
@@ -398,7 +401,7 @@ fn json_level(d: &MongoDb, w: &mut SqlWriter, date_format: &str, depth: usize) -
             ]
             .concat(),
         );
-        json_level(d, w, DATE_TIME_FORMAT, depth - 1)?;
+        json_level(d, w, date_time_format(d), depth - 1)?;
         w.append(&["}}]}}}, {\"$cond\": [", is_object, ", \"}\", \"]\"]}]}"].concat());
     }
     w.append("}, {\"case\": {\"$in\": [{\"$type\": \"$$v\"}, [\"double\", \"decimal\"]]}, \"then\": ");
@@ -755,7 +758,11 @@ fn format_argument(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr) -> Result<()
         " {\"branches\": [{\"case\": {\"$eq\": [\"$$g0\", null]}, \"then\": \"\"},",
         " {\"case\": {\"$eq\": [{\"$type\": \"$$g0\"}, \"string\"]}, \"then\": \"$$g0\"},",
         " {\"case\": {\"$eq\": [{\"$type\": \"$$g0\"}, \"date\"]}, \"then\": {\"$dateToString\":",
-        " {\"date\": \"$$g0\", \"format\": \"%Y-%m-%dT%H:%M:%S.%L000Z\"}}},",
+        " {\"date\": \"$$g0\", \"format\": \""
+    ));
+    w.append(date_time_format(d));
+    w.append(concat!(
+        "\"}}},",
         " {\"case\": {\"$in\": [{\"$type\": \"$$g0\"}, [\"double\", \"decimal\"]]}, \"then\": "
     ));
     number_text_of(d, w, &json::var("g0"), false)?;

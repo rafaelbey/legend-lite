@@ -1249,14 +1249,6 @@ impl AnsiSqlRenderer for BigQuery {
         ansi::render_dml(self, dml)
     }
 
-    /// The engine's H2 text is refused here: BigQuery has no translation of it.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached BigQuery, which has no translation of it",
-        ))
-    }
-
     /// A Float's canonical text over the value and its text bound once (Java's `readsLongTextOnce`).
     fn reads_long_text_once(&self) -> bool {
         true
@@ -2243,10 +2235,6 @@ impl crate::dialect::SqlDialect for BigQuery {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

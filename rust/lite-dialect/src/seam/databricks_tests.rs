@@ -35,7 +35,7 @@ fn facts_are_databricks() {
     );
     assert_eq!(
         refused(r#"{"dialect":"Databricks","quoteIdentifiers":true}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not Databricks"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -100,14 +100,6 @@ fn names_are_databricks() {
         name("insertColumnName", r#"{"name":"a`b","declaredQuoted":false}"#),
         r#""`a``b`""#
     );
-    let r = refused(DB, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached Databricks, which has no translation of it"
-        )
-    );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"Databricks"}"#),
         r#""select 1""#
@@ -162,10 +154,5 @@ fn the_interface_answers_as_databricks() {
     assert_eq!(
         refused(DB, "duckdb.tables", "{}").message,
         "'duckdb.tables' is DuckDb's op, not Databricks's"
-    );
-    assert_eq!(
-        refused(DB, "engine.inTempTableSelect", r#"{"table":"t"}"#).message,
-        "'engine.inTempTableSelect' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, \
-         EngineStyleComposite), not Databricks's"
     );
 }

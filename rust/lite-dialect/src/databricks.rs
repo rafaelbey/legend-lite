@@ -595,14 +595,6 @@ impl AnsiSqlRenderer for Databricks {
         "Databricks"
     }
 
-    /// The engine's H2 text is refused here: Databricks has no translation of it.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached Databricks, which has no translation of it",
-        ))
-    }
-
     /// Native lists (the carrier strategies stand aside, as on DuckDB), the pivot's unqualified arguments, the
     /// checked defects as lists, the substring start clamp, averages delivered as DOUBLE, a constant GROUP BY or ORDER
     /// BY key as a typed expression, and the root's DECIMAL(p,s) and HUGEINT columns cast to their declared types.
@@ -1563,10 +1555,6 @@ impl crate::dialect::SqlDialect for Databricks {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

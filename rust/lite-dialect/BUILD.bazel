@@ -1,26 +1,27 @@
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 load("//tools/guards:defs.bzl", "guards_package")
 
-# 2026-11-03: core's scan-order guard (TestLaneOrderGuardrailTest) reads where DuckDB's pass list installs StableScanOrder,
-# and the parked-work ledger (ParkedWorkLedgerTest, PARK-18) where the engine text writes no null placement
+# 2026-11-03: core's scan-order guard (TestLaneOrderGuardrailTest) reads where DuckDB's pass list installs StableScanOrder
+# (and, since 2026-11-30, where the upstream style switches it on); the parked-work ledger read the engine text's null
+# placement in src/engine_style.rs until the engine-text dialects went (2026-11-30, as main's A2 deleted the Java
+# printers)
 exports_files([
-    "src/engine_style.rs",
     "src/passes.rs",
+    "src/upstream.rs",
 ])
 
 # legend-lite's SQL dialects, ported from core/'s com.legend.sql.dialect (src/lib.rs; docs/rust-port/PHASE1.md steps 3
 # to 6): the shared renderer (Java's AnsiSqlRenderer as a trait), the writer, the pass pipeline with every pass DuckDB,
 # the H2 family, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDB, MySQL and MongoDB run,
 # the typing rules its constructors apply (Java's SqlTyping), DuckDB, H2 (H2Modern folded into it, main's 2026-11-05),
-# the engine-text dialects
-# (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery,
-# Snowflake, MariaDb, MySql and MongoDb (its aggregation pipeline and JSON writer),
-# rendering a lite_sql statement as the JVM does. It embeds the JDK's time-zone rules (src/java_time.rs includes
-# //rust/oracles/tzdb:tzdb.bin, 146 KB).
+# Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql and MongoDb (its aggregation
+# pipeline and JSON writer), each in the product's style or the compatibility edge's upstream one (src/upstream.rs:
+# main's edge.PureText dialects, the owner's ruling 48), rendering a lite_sql statement as the JVM does. (The engine-text
+# dialects -- EngineStyleH2, EngineStyleDB2, EngineStyleComposite -- and the JDK time-zone rules only they read,
+# src/java_time.rs over //rust/oracles/tzdb:tzdb.bin, went 2026-11-30, as main's A2 deleted the Java printers.)
 rust_library(
     name = "lite_dialect",
     srcs = glob(["src/**/*.rs"]),
-    compile_data = ["//rust/oracles/tzdb:tzdb.bin"],
     crate_root = "src/lib.rs",
     edition = "2024",
     version = "0.1.0",
@@ -40,21 +41,18 @@ rust_test(
 )
 
 # every statement of the golden oracles (//rust/oracles:mir_dump, :h2_dump, :dialects_dump, :sqlite_arms, :dialect_arms,
-# :merge_arms and the tagged engine-text query; re-frozen from main's Java at 4dfbb5b76, 2026-11-23; and stage A's arms
-# and the suite's dump: :stage_arms, :suite_dump, :suite_scan, :suite_enginetext) of each dialect Rust
-# answers -- DuckDb 69,929, H2 33,610, EngineStyleH2 3,564, EngineStyleDB2 1,464, EngineStyleComposite 1,431, Postgres
+# :merge_arms; re-frozen from main's Java at 4dfbb5b76, 2026-11-23; and stage A's arms and the suite's dump: :stage_arms,
+# :suite_dump, :suite_scan) of each dialect Rust answers -- DuckDb 69,929, H2 33,610, Postgres
 # 20,602, SQLite 5,220, Trino 4,566, Databricks 4,562, ClickHouse 4,572, BigQuery 4,563, Snowflake 4,572, MariaDb 4,553,
-# MySql 4,547, MongoDb 3,985 -- rendered by a fresh
+# MySql 4,547, MongoDb 3,985 (the counts of 2026-11-23; the engine-text dialects' and their oracles, the tagged
+# engine-text query and :suite_enginetext, are no longer read since 2026-11-30) -- rendered by a fresh
 # Rust dialect and
 # held to Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
 # recomputed and held to Java's;
 # and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it
-# (the ops `deliver` and `csvLoad` too, which the stage A arms and the suite's dump of 2026-11-23 hold);
-# and the engine text's zone shift held to java.time over the JDK's tzdb (//rust/oracles/tzdb: every region's offsets,
-# gaps and overlaps, and Java's own EngineStyleH2 renders), the embedded tzdb.bin held to the generator's output on the
-# build's JDK (a JDK bump that changes the rules fails until they are regenerated) (tests/dialect_differential.rs,
-# PARITY.md; cargo runs it with --ignored, LITE_ORACLES, LITE_ZONE_ORACLES and LITE_TZDB_GENERATED)
+# (the ops `deliver` and `csvLoad` too, which the stage A arms and the suite's dump of 2026-11-23 hold)
+# (tests/dialect_differential.rs, PARITY.md; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "dialect_differential_test",
     srcs = ["tests/dialect_differential.rs"],
@@ -64,9 +62,6 @@ rust_test(
         "tests/clickhouse-floor.txt",
         "tests/databricks-floor.txt",
         "tests/duckdb-floor.txt",
-        "tests/enginestylecomposite-floor.txt",
-        "tests/enginestyledb2-floor.txt",
-        "tests/enginestyleh2-floor.txt",
         "tests/h2-floor.txt",
         "tests/mariadb-floor.txt",
         "tests/mongodb-floor.txt",
@@ -79,25 +74,17 @@ rust_test(
         "//rust/oracles:merge_arms",
         "//rust/oracles:dialects_dump",
         "//rust/oracles:h2_dump",
-        "//rust/oracles:mir/tagged-engine.jsonl",
         "//rust/oracles:mir_dump",
         "//rust/oracles:sqlite_arms",
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
-        "//rust/oracles:suite_enginetext",
         "//rust/oracles:suite_scan",
-        "//rust/oracles/tzdb:engine-text-zones.tsv",
-        "//rust/oracles/tzdb:out/tzdb.bin",
-        "//rust/oracles/tzdb:zone_golden",
     ],
     edition = "2024",
     env = {
         "LITE_DIALECT_FLOORS": " ".join([
             "$(rootpath tests/duckdb-floor.txt)",
             "$(rootpath tests/h2-floor.txt)",
-            "$(rootpath tests/enginestyleh2-floor.txt)",
-            "$(rootpath tests/enginestyledb2-floor.txt)",
-            "$(rootpath tests/enginestylecomposite-floor.txt)",
             "$(rootpath tests/postgres-floor.txt)",
             "$(rootpath tests/sqlite-floor.txt)",
             "$(rootpath tests/trino-floor.txt)",
@@ -112,7 +99,6 @@ rust_test(
         "LITE_ORACLES": " ".join([
             "$(rootpath //rust/oracles:mir_dump)",
             "$(rootpath //rust/oracles:h2_dump)",
-            "$(rootpath //rust/oracles:mir/tagged-engine.jsonl)",
             "$(rootpath //rust/oracles:dialects_dump)",
             "$(rootpath //rust/oracles:sqlite_arms)",
             "$(rootpath //rust/oracles:dialect_arms)",
@@ -120,12 +106,6 @@ rust_test(
             "$(rootpaths //rust/oracles:stage_arms)",
             "$(rootpath //rust/oracles:suite_dump)",
             "$(rootpath //rust/oracles:suite_scan)",
-            "$(rootpath //rust/oracles:suite_enginetext)",
-        ]),
-        "LITE_TZDB_GENERATED": "$(rootpath //rust/oracles/tzdb:out/tzdb.bin)",
-        "LITE_ZONE_ORACLES": " ".join([
-            "$(rootpath //rust/oracles/tzdb:zone_golden)",
-            "$(rootpath //rust/oracles/tzdb:engine-text-zones.tsv)",
         ]),
     },
     visibility = ["//gates:__pkg__"],

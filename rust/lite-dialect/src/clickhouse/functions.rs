@@ -928,7 +928,7 @@ impl ClickHouse {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            SqlFn::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            SqlFn::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             SqlFn::FloatFullText => {
                 w.append("toString(").expr(self, arg(a, 0)?, 0)?.append(")");
