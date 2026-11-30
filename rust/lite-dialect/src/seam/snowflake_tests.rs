@@ -60,7 +60,7 @@ fn queries_render_as_snowflake_writes_them() {
     );
     assert_eq!(
         ok(SF, "query.renderStatement", &wrap("query", SELECT)),
-        r#"{"sql":"SELECT 1 AS \"b\", 'it''s' AS \"s\"\nLIMIT 5\nOFFSET 3","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT 1 AS \"b\", 'it''s' AS \"s\"\nLIMIT 5\nOFFSET 3","binds":[],"regions":[],"sites":[]}"#
     );
     // OFFSET needs a LIMIT: LIMIT NULL
     assert_eq!(
@@ -85,7 +85,7 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
     assert_eq!(ok(SF, "dml.render", delete), r#""DELETE FROM \"T\";""#);
     assert_eq!(
         ok(SF, "dml.renderStatement", delete),
-        r#"{"sql":"DELETE FROM \"T\";","binds":[],"regions":[]}"#
+        r#"{"sql":"DELETE FROM \"T\";","binds":[],"regions":[],"sites":[]}"#
     );
     let drop = r#"{"ddl":{"_type":"dropSchema","schema":"S","quoted":true}}"#;
     assert_eq!(ok(SF, "ddl.render", drop), r#""Drop schema if exists \"S\" cascade;""#);

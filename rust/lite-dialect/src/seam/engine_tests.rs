@@ -157,7 +157,7 @@ fn ddl_and_seed_rows_are_the_engines_text() {
         assert_eq!(ok(spec, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
         assert_eq!(
             ok(spec, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
-            format!(r#"{{"sql":{insert},"binds":[],"regions":[]}}"#)
+            format!(r#"{{"sql":{insert},"binds":[],"regions":[],"sites":[]}}"#)
         );
     }
     // a store write: the base's refusal, naming the dialect

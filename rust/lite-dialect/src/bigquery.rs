@@ -1161,6 +1161,10 @@ impl AnsiSqlRenderer for BigQuery {
         "BigQuery"
     }
 
+    fn product(&self) -> &'static str {
+        "BigQuery"
+    }
+
     /// The statement's labels (its root's outputs before the passes) in scope while it is written.
     fn render(&self, query: SqlQuery) -> Result<String, Refusal> {
         self.roots.borrow_mut().push(ansi::query_outputs(&query).to_vec());

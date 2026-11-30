@@ -593,6 +593,10 @@ impl AnsiSqlRenderer for MongoDb {
         "MongoDb"
     }
 
+    fn product(&self) -> &'static str {
+        "MongoDB"
+    }
+
     /// The engine's H2 text has no translation into a pipeline.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
         let _ = statement;
@@ -731,7 +735,11 @@ impl AnsiSqlRenderer for MongoDb {
             SqlExpr::ArrayLit { elements, .. } => return self.array_lit(w, elements),
             SqlExpr::StructLit { fields, .. } => return self.struct_lit(w, fields),
             SqlExpr::StructGet { source, field, r#type } => return self.struct_get(w, source, field, r#type),
-            SqlExpr::Call { r#fn, args, r#type } => return self.call(w, *r#fn, args, r#type, parent_prec),
+            // a raise's message made this dialect's text first (Java's `call(writer, raised(c), parentPrec)`)
+            SqlExpr::Call { r#fn, args, r#type } => {
+                let args = ansi::raised(self, *r#fn, args)?;
+                return self.call(w, *r#fn, &args, r#type, parent_prec);
+            }
             SqlExpr::Case {
                 whens,
                 otherwise,
@@ -778,12 +786,11 @@ impl AnsiSqlRenderer for MongoDb {
                 return self.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
             }
             SqlExpr::CompactList { list, .. } => return self.compact_list(w, list, parent_prec),
-            // a raise's message (main's RaiseText, merged 2026-11-30): MongoDb writes its kind as main's raise sites do
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MongoDb.java:expr (RaiseText, the raise sites)
-            SqlExpr::RaiseText { kind, .. } => {
-                return Err(Refusal::capability(format!(
-                    "a raise's text ({kind}) is not yet replayed into the Rust dialects (stage B)"
-                )));
+            // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as
+            // sites, merged 2026-11-30)
+            SqlExpr::RaiseText { kind, operands } => {
+                let message = self.raise_message(*kind, operands)?;
+                return self.expr(w, &message, parent_prec);
             }
             SqlExpr::WindowCall {
                 r#fn,

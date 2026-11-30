@@ -401,6 +401,10 @@ impl AnsiSqlRenderer for DuckDb {
         "DuckDb"
     }
 
+    fn product(&self) -> &'static str {
+        "DuckDB"
+    }
+
     /// The engine's H2 text translated for DuckDB: keyword column names quoted, H2's type kinds mapped,
     /// `CURRENT_TIMESTAMP()` without parens.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
@@ -1366,6 +1370,14 @@ impl AnsiSqlRenderer for DuckDb {
     /// doubled within a quoted cell; a record as long as the load admits a file (`max_line_size`, the load's size
     /// limit) and its read buffer the same size (main's PR #95 fix, 2026-11-12).
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
+        // its raises sites of the load's one table (main's phase D Phase 2)
+        ansi::collecting_sites(self, || self.csv_statements(load), |l, sites| Ok(l.with_sites(sites)))
+    }
+}
+
+impl DuckDb {
+    /// Java's `csvStatements`: the load's statements, its sites not yet attached.
+    fn csv_statements(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
         let l = ansi::load_csv(load)?;
         let mut columns = Vec::with_capacity(l.columns.len());
         for i in 0..l.columns.len() {

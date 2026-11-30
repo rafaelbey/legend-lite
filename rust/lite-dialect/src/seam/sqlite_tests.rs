@@ -54,7 +54,7 @@ fn queries_render_as_sqlite_writes_them() {
     // one of a declared kind (main's P4): a Date bound as its text, cast to TEXT
     assert_eq!(
         ok(SQ, "query.renderStatement", &wrap("query", DECLARED_SELECT)),
-        r#"{"sql":"SELECT CAST(? AS TEXT) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","asText":{"fraction":null}}}],"regions":[]}"#
+        r#"{"sql":"SELECT CAST(? AS TEXT) AS x","binds":[{"parameter":"t","binding":{"_type":"one","nullType":"DATE","asText":{"fraction":null}}}],"regions":[],"sites":[]}"#
     );
     // a boolean is 1 or 0; an OFFSET takes a LIMIT of -1
     assert_eq!(
@@ -105,7 +105,7 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
     assert_eq!(ok(SQ, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
     assert_eq!(
         ok(SQ, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
-        r#"{"sql":"INSERT INTO Trades (ID, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[]}"#
+        r#"{"sql":"INSERT INTO Trades (ID, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[],"sites":[]}"#
     );
     // the store writes are refused by the base, naming SQLite
     let delete = r#"{"dml":{"_type":"deleteWhere","schema":null,"table":"T","quoting":{"schema":false,"table":false},"alias":"t","storedTypes":{},"where":null}}"#;

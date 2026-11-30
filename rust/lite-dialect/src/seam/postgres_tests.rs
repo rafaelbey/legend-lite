@@ -55,7 +55,7 @@ fn queries_render_as_postgres_writes_them() {
     // a placeholder bound bare
     assert_eq!(
         ok(PG, "query.renderStatement", &wrap("query", PARAM_SELECT)),
-        r##"{"sql":"SELECT ? AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","asText":null}}],"regions":[]}"##
+        r##"{"sql":"SELECT ? AS \"value\"","binds":[{"parameter":"#at","binding":{"_type":"one","nullType":"TIMESTAMP","asText":null}}],"regions":[],"sites":[]}"##
     );
     // one of a declared kind (main's P4): a DateTime cast to a TIMESTAMP of six digits, bound as its text, a value of a
     // digit past the sixth refused by the statement's own raise (S181)
@@ -100,7 +100,7 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
     assert_eq!(ok(PG, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
     assert_eq!(
         ok(PG, "dml.renderStatement", &wrap("dml", INSERT_VALUES)),
-        r#"{"sql":"INSERT INTO trades (id, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[]}"#
+        r#"{"sql":"INSERT INTO trades (id, \"Amt\") VALUES (1, NULL);","binds":[],"regions":[],"sites":[]}"#
     );
     let unspelled = CREATE_TABLE.replace(r#""kind":"TINYINT""#, r#""kind":"TIMESTAMP_NS""#);
     let r = refused(PG, "ddl.render", &wrap("ddl", &unspelled));

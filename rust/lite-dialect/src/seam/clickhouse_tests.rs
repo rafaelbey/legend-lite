@@ -59,7 +59,7 @@ fn queries_render_as_clickhouse_writes_them() {
     );
     assert_eq!(
         ok(CH, "query.renderStatement", &wrap("query", SELECT)),
-        format!("{{\"sql\":\"{sql}\",\"binds\":[],\"regions\":[]}}")
+        format!("{{\"sql\":\"{sql}\",\"binds\":[],\"regions\":[],\"sites\":[]}}")
     );
 }
 

@@ -179,11 +179,11 @@ fn queries_render_as_text_inline_and_statements() {
     );
     assert_eq!(
         ok("query.renderStatement", &wrap("query", RAW_SELECT)),
-        r#"{"sql":"SELECT *\nFROM (select 3 as V) AS _p\nLIMIT 0","binds":[],"regions":[]}"#
+        r#"{"sql":"SELECT *\nFROM (select 3 as V) AS _p\nLIMIT 0","binds":[],"regions":[],"sites":[]}"#
     );
     assert_eq!(
         ok("query.renderStatement", &wrap("query", PARAM_SELECT)),
-        r##"{"sql":"SELECT ? AS value","binds":[{"parameter":"#count","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[]}"##
+        r##"{"sql":"SELECT ? AS value","binds":[{"parameter":"#count","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[],"sites":[]}"##
     );
     // a parameter reaching text is refused, as Java's render refuses it
     let r = refused("query.render", &wrap("query", PARAM_SELECT));
@@ -237,7 +237,7 @@ fn ddl_and_dml_render() {
     );
     assert_eq!(
         ok("dml.renderStatement", &wrap("dml", INSERT_FROM_TABLE)),
-        r#"{"sql":"INSERT INTO s.t SELECT * FROM legend_row_load;","binds":[],"regions":[]}"#
+        r#"{"sql":"INSERT INTO s.t SELECT * FROM legend_row_load;","binds":[],"regions":[],"sites":[]}"#
     );
     // a DDL statement read as DML is refused by MirJson's reader
     let r = refused("dml.render", &wrap("dml", CREATE_TABLE));
@@ -718,7 +718,7 @@ fn a_statement_writes_every_records_components_and_reads_back() {
     let text = to_compact(&statement_json(&s));
     assert_eq!(
         text,
-        r#"{"sql":"SELECT ?, ?, ?, ? FROM t WHERE k IN (?)","binds":[{"parameter":"a","binding":{"_type":"one","nullType":"TIMESTAMP","asText":{"fraction":6}}},{"parameter":"b","binding":{"_type":"array","elementSqlType":"TIMESTAMP","fraction":6}},{"parameter":"","binding":{"_type":"source","location":"file:/data/x.json"}},{"parameter":"","binding":{"_type":"payload","json":"[1,2]"}},{"parameter":"k","binding":{"_type":"key","cell":1}}],"regions":[{"start":34,"end":35,"lead":" OR ","separator":", ","empty":null,"firstBind":4,"bindCount":1,"counters":[34]}]}"#
+        r#"{"sql":"SELECT ?, ?, ?, ? FROM t WHERE k IN (?)","binds":[{"parameter":"a","binding":{"_type":"one","nullType":"TIMESTAMP","asText":{"fraction":6}}},{"parameter":"b","binding":{"_type":"array","elementSqlType":"TIMESTAMP","fraction":6}},{"parameter":"","binding":{"_type":"source","location":"file:/data/x.json"}},{"parameter":"","binding":{"_type":"payload","json":"[1,2]"}},{"parameter":"k","binding":{"_type":"key","cell":1}}],"regions":[{"start":34,"end":35,"lead":" OR ","separator":", ","empty":null,"firstBind":4,"bindCount":1,"counters":[34]}],"sites":[]}"#
     );
     let back = read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap();
     assert_eq!(back, s);
@@ -744,6 +744,47 @@ fn a_statement_writes_every_records_components_and_reads_back() {
             .unwrap_err()
             .message,
         "a 'one' binding has no field 'hole'"
+    );
+}
+
+#[test]
+fn a_statements_raise_sites_cross_the_seam_and_read_back() {
+    // main's raises as sites (merged 2026-11-30): each site its number, its kind's name and its operands as MIR
+    let site = RaiseSite::new(
+        1,
+        RaiseKind::SizeNotMultiplicity,
+        vec![crate::build::string_lit("[1]"), crate::build::int_lit(2)],
+    )
+    .unwrap();
+    let s = RenderedStatement::plain("SELECT 1".into()).raising(vec![site]).unwrap();
+    let text = to_compact(&statement_json(&s));
+    assert!(
+        text.ends_with(r#""regions":[],"sites":[{"n":1,"kind":"SIZE_NOT_MULTIPLICITY","operands":[{"_type":"stringLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"VARCHAR"},"nullable":false},"value":"[1]"},{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":2}]}]}"#),
+        "{text}"
+    );
+    let back = read_statement(parse(&text).unwrap().as_obj().unwrap()).unwrap();
+    assert_eq!(back, s);
+    // strict, and through the records' checks: a site's number is its place, from 1; a kind is RaiseKind's
+    let bad = text.replace(r#""n":1"#, r#""n":2"#);
+    assert_eq!(
+        read_statement(parse(&bad).unwrap().as_obj().unwrap())
+            .unwrap_err()
+            .message,
+        "a statement's raise sites are numbered 1..k in order: site 2 at 1"
+    );
+    let bad = text.replace(r#""kind":"SIZE_NOT_MULTIPLICITY""#, r#""kind":"USER_FAIL""#);
+    assert_eq!(
+        read_statement(parse(&bad).unwrap().as_obj().unwrap())
+            .unwrap_err()
+            .message,
+        "a user's fail raises its own message, never a site's token"
+    );
+    let bad = text.replace(r#""n":1,"#, r#""n":1,"where":null,"#);
+    assert_eq!(
+        read_statement(parse(&bad).unwrap().as_obj().unwrap())
+            .unwrap_err()
+            .message,
+        "a raise site has no component 'where'"
     );
 }
 
@@ -995,11 +1036,11 @@ fn a_csv_load_is_read_by_duckdbs_read_csv_and_h2s_csvread() {
     // statements and those that undo it; another database's refusal by name
     assert_eq!(
         ok("csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)),
-        r#"{"statements":["INSERT INTO T (a, b) SELECT * FROM read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', auto_detect = false, strict_mode = true, nullstr = '', max_line_size = 104857600, buffer_size = 104857600, columns = {'c0': 'VARCHAR', 'c1': 'VARCHAR'})"],"after":[]}"#
+        r#"{"statements":["INSERT INTO T (a, b) SELECT * FROM read_csv(?, header = true, delim = ',', quote = '\"', escape = '\"', auto_detect = false, strict_mode = true, nullstr = '', max_line_size = 104857600, buffer_size = 104857600, columns = {'c0': 'VARCHAR', 'c1': 'VARCHAR'})"],"after":[],"sites":[]}"#
     );
     assert_eq!(
         dispatch(r#"{"dialect":"H2"}"#, "csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)).unwrap(),
-        r#"{"statements":["SET @legend_csv = ?","INSERT INTO T (a, b) SELECT NULLIF(C0, ''), NULLIF(C1, '') FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0,C1,C2', 'charset=UTF-8 fieldSeparator=, fieldDelimiter=\" escape=\" preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE CASE WHEN \"C2\" IS NOT NULL THEN SIGNAL('45000', CHAR(31) || ('a record of the CSV file has more cells than its table''s 2 column(s)') || CHAR(31)) ELSE TRUE END"],"after":["SET @legend_csv = NULL"]}"#
+        r#"{"statements":["SET @legend_csv = ?","INSERT INTO T (a, b) SELECT NULLIF(C0, ''), NULLIF(C1, '') FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0,C1,C2', 'charset=UTF-8 fieldSeparator=, fieldDelimiter=\" escape=\" preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE CASE WHEN \"C2\" IS NOT NULL THEN SIGNAL('45000', CHAR(31) || ('a record of the CSV file has more cells than its table''s 2 column(s)') || CHAR(31)) ELSE TRUE END"],"after":["SET @legend_csv = NULL"],"sites":[]}"#
     );
     let sqlite = dispatch(
         r#"{"dialect":"SQLite"}"#,

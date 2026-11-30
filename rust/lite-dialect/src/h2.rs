@@ -684,6 +684,10 @@ impl AnsiSqlRenderer for H2 {
         "H2"
     }
 
+    fn product(&self) -> &'static str {
+        "H2"
+    }
+
     /// The engine's H2 text is H2's own.
     fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
         Ok(statement.to_owned())
@@ -1705,6 +1709,14 @@ impl AnsiSqlRenderer for H2 {
     /// NULL; each cell cast into its column by the INSERT. One column more than the table's: a record with a cell there
     /// is refused in the database. A delimiter or a quote that is white space is refused by name.
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
+        // its record check's raise a site of the load's one table (main's phase D Phase 2)
+        ansi::collecting_sites(self, || self.csv_statements(load), |l, sites| Ok(l.with_sites(sites)))
+    }
+}
+
+impl H2 {
+    /// Java's `csvStatements`: the load's statements, its sites not yet attached.
+    fn csv_statements(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
         let l = ansi::load_csv(load)?;
         for c in [l.delimiter, l.quote] {
             let mut units = [0u16; 2];

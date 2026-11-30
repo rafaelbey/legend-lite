@@ -15,15 +15,16 @@
 use crate::ansi;
 use crate::refusal::Refusal;
 use crate::rewriter::SqlRewriter;
-use crate::statement::RenderedStatement;
+use crate::statement::{RaiseSite, RenderedStatement};
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
     AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
-    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl,
-    SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg,
+    SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
+    When,
 };
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
 /// Java's `Lexicon`: what a backend quotes and how -- its identifier quote character, and the lower-cased words that
@@ -62,6 +63,10 @@ impl Lexicon {
 pub struct AnsiState {
     /// Java's `inlineMode`: when set, clause separators render as single spaces.
     pub(crate) inline: Cell<bool>,
+    /// Java's `raiseSites` (main's phase D Phase 2, merged 2026-11-30): the raise sites the render under way wrote
+    /// (`ansi::site`), numbered as written, or none outside a statement's render. One render at a time per dialect
+    /// object, as the inline mode is; the outermost render collects (`ansi::collecting_sites`).
+    pub(crate) raise_sites: RefCell<Option<Vec<RaiseSite>>>,
 }
 
 /// A plan parameter (`SqlExpr::PlanParam`), its fields borrowed: what the placeholder hooks take.
@@ -110,6 +115,10 @@ pub trait AnsiSqlRenderer: Sized {
 
     /// Java's `getClass().getSimpleName()`, which some refusals name.
     fn simple_name(&self) -> &'static str;
+
+    /// The database's name, as an error names it ("DuckDB", "Postgres"; Java's `product()`, main's BE audit 5's L5,
+    /// merged 2026-11-30): a fact of a raise, never the dialect's class.
+    fn product(&self) -> &'static str;
 
     // ---- the entry points (Java's `SqlDialect` methods, each overridable)
 
@@ -376,6 +385,20 @@ pub trait AnsiSqlRenderer: Sized {
         r#type: &TypeFact,
         parent_prec: i32,
     ) -> Result<(), Refusal>;
+
+    /// THE PRODUCT'S RAISE TEXT (Java's `raiseMessage`, a spelling arm; main's phase D Phase 2, raises as sites, merged
+    /// 2026-11-30): the bare token of the raise's site (`ansi::site`), its kind and operands the statement's site
+    /// table's, never its text -- except a user's fail, its own message.
+    fn raise_message(&self, kind: RaiseKind, operands: &[SqlExpr]) -> Result<SqlExpr, Refusal> {
+        ansi::site(self, kind, operands)
+    }
+
+    /// A raise written as a CASE's branch whose other branches are `slot` (Java's `raiseAs`): the raise itself here; a
+    /// database whose raise has a type of its own (Postgres: text) types it as the slot, so the branches unify.
+    fn raise_as(&self, w: &mut SqlWriter, raise: &SqlExpr, slot: &SqlType) -> Result<(), Refusal> {
+        let _ = slot;
+        self.expr(w, raise, 0)
+    }
 
     fn max_function_arguments(&self) -> usize {
         // Java's Integer.MAX_VALUE: no limit

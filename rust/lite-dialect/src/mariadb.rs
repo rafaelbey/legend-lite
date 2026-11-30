@@ -569,11 +569,6 @@ impl MariaDb {
         if self.mysql { format!("${n}") } else { format!("\\{n}") }
     }
 
-    /// Java's `product()`: the database's name, as an error names it.
-    fn product(&self) -> &'static str {
-        if self.mysql { "MySQL" } else { "MariaDB" }
-    }
-
     /// Java's `jsonTable`: `JSON_TABLE(json, spec) AS alias` (MySQL: the argument bound first as the one column of a
     /// LATERAL derived table, which the table function reads).
     fn json_table<'a>(&self, json: P<'a>, spec: String, alias: String) -> P<'a> {
@@ -1532,6 +1527,11 @@ impl AnsiSqlRenderer for MariaDb {
 
     fn simple_name(&self) -> &'static str {
         if self.mysql { "MySql" } else { "MariaDb" }
+    }
+
+    /// Java's `product()`: the database's name, as an error names it.
+    fn product(&self) -> &'static str {
+        if self.mysql { "MySQL" } else { "MariaDB" }
     }
 
     /// The statement's labels and its root's selects in scope while it is written.

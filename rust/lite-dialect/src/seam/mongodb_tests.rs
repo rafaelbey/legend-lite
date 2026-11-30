@@ -52,7 +52,7 @@ fn queries_are_aggregate_commands() {
     // a plan parameter is the marker document the connector replaces, bound by its place among the markers
     assert_eq!(
         ok("query.renderStatement", &wrap("query", PARAM)),
-        r#"{"sql":"{\"aggregate\": 1, \"pipeline\": [{\"$documents\": [{}]}, {\"$replaceWith\": {\"p\": \"$$lp1\"}}], \"cursor\": {}}","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[]}"#
+        r#"{"sql":"{\"aggregate\": 1, \"pipeline\": [{\"$documents\": [{}]}, {\"$replaceWith\": {\"p\": \"$$lp1\"}}], \"cursor\": {}}","binds":[{"parameter":"n","binding":{"_type":"one","nullType":"BIGINT","asText":null}}],"regions":[],"sites":[]}"#
     );
     let r = refused("query.render", &wrap("query", PARAM));
     assert_eq!(
@@ -80,7 +80,7 @@ fn ddl_and_dml_are_collection_commands() {
     assert_eq!(ok("dml.render", &wrap("dml", INSERT)), insert);
     assert_eq!(
         ok("dml.renderStatement", &wrap("dml", INSERT)),
-        format!(r#"{{"sql":{insert},"binds":[],"regions":[]}}"#)
+        format!(r#"{{"sql":{insert},"binds":[],"regions":[],"sites":[]}}"#)
     );
     let delete =
         r#"{"dml":{"_type":"deleteAll","schema":null,"table":"Trades","quoting":{"schema":false,"table":false}}}"#;
