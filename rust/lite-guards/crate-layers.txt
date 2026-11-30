@@ -14,7 +14,9 @@
 # with the plan item that moves it (AGENTS.md: guard files are load-bearing).
 # crate	layers	phase	deps
 lite-javacompat	jdk	0
-lite-ffi	top	0	lite-dialect lite-front
+# lite-ffi reaches lite-error since 2026-11-30 (the merge of main at 8d6bc27c5; the owner's ruling 48, "the FFI's error
+# contract carries the record"): an error's JSON writes its record (compile_error_json, the lite_probe_record export)
+lite-ffi	top	0	lite-dialect lite-error lite-front
 lite-json	json	1	lite-javacompat
 # lite-sql: the SQL tree (sql) and its JSON codec, MirJson (execution_plan's in Java)
 lite-sql	sql execution_plan	1	lite-json
