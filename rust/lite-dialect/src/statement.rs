@@ -6,23 +6,34 @@
 //! Java's record `toString` (`Bind[parameter=age, binding=One[nullType=BIGINT, asText=null]]`), which refusal messages
 //! embed and the golden dump records. The type hole the runner wrote a placeholder's type into went with main's P4
 //! (`4793298ba`, merged 2026-11-23): a placeholder is typed by its parameter's declared type when it is written.
+//! Main's statement also carries its raise SITES (phase D's Phase 2, raises as sites, merged 2026-11-30 at
+//! `8d6bc27c5`): each token `LG#<n>` its text can raise is site `n`, numbered 1..k as the render wrote them.
 
 use crate::refusal::Refusal;
+use lite_sql::{RaiseKind, SqlExpr};
 use std::fmt;
 
 /// A statement as a dialect renders it for execution with bound values (Java's `RenderedStatement`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RenderedStatement {
     pub sql: String,
     pub binds: Vec<Bind>,
     pub regions: Vec<Region>,
+    /// the raise sites the render wrote into it, numbered 1..k as written (Java's `sites`)
+    pub sites: Vec<RaiseSite>,
 }
 
 impl RenderedStatement {
-    /// Java's canonical constructor, with its check: the regions as `Region.check` holds them.
+    /// Java's constructor of a statement as a writer wrote it (no sites: the render that returns it adds them,
+    /// `raising`), with its check: the regions as `Region.check` holds them.
     pub fn new(sql: String, binds: Vec<Bind>, regions: Vec<Region>) -> Result<RenderedStatement, Refusal> {
         Region::check(utf16_len(&sql), &binds, &regions)?;
-        Ok(RenderedStatement { sql, binds, regions })
+        Ok(RenderedStatement {
+            sql,
+            binds,
+            regions,
+            sites: Vec::new(),
+        })
     }
 
     /// A statement with no bound parameter and no region.
@@ -31,7 +42,70 @@ impl RenderedStatement {
             sql,
             binds: Vec::new(),
             regions: Vec::new(),
+            sites: Vec::new(),
         }
+    }
+
+    /// Java's `raising`: this statement with the raise sites its render wrote, each numbered as written (1..k, Java's
+    /// canonical constructor's check); a statement given sites twice is refused by name (its numbering is its
+    /// render's, once).
+    pub fn raising(self, written: Vec<RaiseSite>) -> Result<RenderedStatement, Refusal> {
+        if !self.sites.is_empty() && !written.is_empty() {
+            return Err(Refusal::illegal_state(format!(
+                "a statement's raise sites are numbered by its one render, and this one already holds {}",
+                self.sites.len()
+            )));
+        }
+        let sites = if self.sites.is_empty() { written } else { self.sites };
+        for (i, s) in sites.iter().enumerate() {
+            if usize::try_from(s.n).ok() != Some(i + 1) {
+                return Err(Refusal::illegal_argument(format!(
+                    "a statement's raise sites are numbered 1..k in order: site {} at {}",
+                    s.n,
+                    i + 1
+                )));
+            }
+        }
+        Ok(RenderedStatement { sites, ..self })
+    }
+}
+
+/// ONE RAISE SITE OF A STATEMENT (Java's `RaiseSite`, main's phase D Phase 2, merged 2026-11-30): the `n`th raise the
+/// dialect wrote into a statement, numbered as written; its text raises the bare token `LG#<n>` and the site carries
+/// what it means -- its kind and the operands its raise was built from. A site carries no words.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RaiseSite {
+    pub n: i32,
+    pub kind: RaiseKind,
+    pub operands: Vec<SqlExpr>,
+}
+
+impl RaiseSite {
+    /// Java's constructor, with its checks: numbered from 1, and never a user's fail (which raises its own message).
+    pub fn new(n: i32, kind: RaiseKind, operands: Vec<SqlExpr>) -> Result<RaiseSite, Refusal> {
+        if n < 1 {
+            return Err(Refusal::illegal_argument(format!(
+                "a raise site is numbered from 1: {n}"
+            )));
+        }
+        if kind == RaiseKind::UserFail {
+            return Err(Refusal::illegal_argument(
+                "a user's fail raises its own message, never a site's token".to_owned(),
+            ));
+        }
+        Ok(RaiseSite { n, kind, operands })
+    }
+}
+
+impl fmt::Display for RaiseSite {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "RaiseSite[n={}, kind={}, operands={}]",
+            self.n,
+            self.kind,
+            crate::mongodb::java_text::exprs(&self.operands)
+        )
     }
 }
 
