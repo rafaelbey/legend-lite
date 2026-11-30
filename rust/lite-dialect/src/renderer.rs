@@ -19,9 +19,9 @@ use crate::statement::{RaiseSite, RenderedStatement};
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
     AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
-    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg,
-    SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact,
-    When,
+    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, RaiseKind, Reason, Reducer, Scalar, SortKey,
+    SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField,
+    TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -519,6 +519,20 @@ pub trait AnsiSqlRenderer: Sized {
         conform: bool,
     ) -> Result<(), Refusal> {
         ansi::variant_aware_cast(self, w, value, target, conform)
+    }
+
+    /// Java's `judgesAsHeld` (register S399, main's 2026-11-22, merged 2026-11-30): whether a cast is the judge's
+    /// instant of a value the database already types as a date-time, compared as the database holds it, never cast.
+    fn judges_as_held(&self, value: &SqlExpr, target: &SqlType, reason: Reason) -> bool {
+        ansi::judges_as_held(value, target, reason)
+    }
+
+    /// A cast of the judge's reason (`JUDGE` or `JUDGE_NANOS`) that is not compared as held: Java's `variantAwareCast`,
+    /// whose judged arms a dialect writes first (DuckDB's, H2's, SQLite's; register S399); any other dialect's, and any
+    /// other target, as `variant_aware_cast` writes it.
+    fn judged_cast(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType, reason: Reason) -> Result<(), Refusal> {
+        let _ = reason;
+        self.variant_aware_cast(w, value, target, false)
     }
 
     /// A statement's condition -- its WHERE, its HAVING, a join's ON, a CASE's WHEN -- where the database requires a

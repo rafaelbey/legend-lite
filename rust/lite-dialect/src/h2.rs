@@ -1524,6 +1524,50 @@ impl AnsiSqlRenderer for H2 {
 
     /// A cast to JSON parses; a boolean cast to text spells the reference's `true`/`false`; then (H2Modern's until 2026-11-05) a scalar
     /// cast over a navigation extracts the text and strips its JSON quoting.
+    /// Not a navigation's: H2 holds it as JSON (Java's `judgesAsHeld`, main's register S399).
+    fn judges_as_held(&self, value: &SqlExpr, target: &SqlType, reason: lite_sql::Reason) -> bool {
+        ansi::judges_as_held(value, target, reason) && !navigation(value)
+    }
+
+    /// A judge's instant written as its text (register S399; S181, the user's rule of 2026-11-22; Java's
+    /// `variantAwareCast`'s judged arm): read as a TIMESTAMP(9), every digit a literal here keeps -- H2's cast to
+    /// TIMESTAMP rounds a seventh -- and a text with a nonzero digit past the ninth refused, never rounded; a field of a
+    /// struct H2 carries as JSON read as its text first.
+    fn judged_cast(
+        &self,
+        w: &mut SqlWriter,
+        value: &SqlExpr,
+        target: &SqlType,
+        reason: lite_sql::Reason,
+    ) -> Result<(), Refusal> {
+        if *target != SqlType::Scalar(Scalar::Timestamp) {
+            return self.variant_aware_cast(w, value, target, false);
+        }
+        let v = if navigation(value) {
+            crate::build::cast_reason(value.clone(), SqlType::Scalar(Scalar::Varchar), lite_sql::Reason::Judge)
+        } else {
+            value.clone()
+        };
+        let _ = reason;
+        let pattern = ansi::digit_past(9);
+        ansi::judged_text(
+            self,
+            w,
+            &v,
+            9,
+            &|w: &mut SqlWriter| {
+                w.append("REGEXP_LIKE(")
+                    .expr(self, &v, 0)?
+                    .append(&format!(", '{pattern}')"));
+                Ok(())
+            },
+            &|w: &mut SqlWriter| {
+                w.append("CAST(").expr(self, &v, 0)?.append(" AS TIMESTAMP(9))");
+                Ok(())
+            },
+        )
+    }
+
     fn variant_aware_cast(
         &self,
         w: &mut SqlWriter,
@@ -1783,6 +1827,17 @@ impl H2 {
 
 #[cfg(test)]
 mod tests;
+
+/// Java's `navigation`: a variant's or a struct's field read, which H2 holds as JSON.
+fn navigation(v: &SqlExpr) -> bool {
+    matches!(
+        v,
+        SqlExpr::Call {
+            r#fn: SqlFn::VariantGet | SqlFn::VariantElements,
+            ..
+        } | SqlExpr::StructGet { .. }
+    )
+}
 
 /// A percentile H2 writes WITHIN GROUP: a value and a level, at most one order key.
 fn within_group_shaped(r: &Reducer) -> bool {

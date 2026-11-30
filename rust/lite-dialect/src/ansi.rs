@@ -115,6 +115,91 @@ pub fn raised<'a, D: AnsiSqlRenderer>(d: &D, r#fn: SqlFn, args: &'a [SqlExpr]) -
     Ok(Cow::Owned(out))
 }
 
+/// Java's `judged`: whether a cast is the judge's (`JUDGE`, or `JUDGE_NANOS` where a compared value carries a digit past
+/// the microsecond).
+pub fn judged(reason: Reason) -> bool {
+    matches!(reason, Reason::Judge | Reason::JudgeNanos)
+}
+
+/// Java's base `judgesAsHeld` (register S399): the judge's instant (`TIMESTAMP`) of a value the database already types
+/// as a date-time, compared as the database holds it, every digit it holds, never cast.
+pub fn judges_as_held(value: &SqlExpr, target: &SqlType, reason: Reason) -> bool {
+    *target == SqlType::Scalar(Scalar::Timestamp)
+        && judged(reason)
+        && matches!(
+            value.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Timestamp),
+                ..
+            }
+        )
+}
+
+/// Java's `judgedText` (register S399): the judge's instant of a date-time written as its text `v` -- `read`, the
+/// database's date-time of it, which holds `kept` digits of a second; a text with a nonzero digit past them refused by
+/// the database by name, JUDGED_INSTANT_NOT_HELD (`past`: this dialect's match of `digit_past`), never cut, never
+/// rounded. NULL stays NULL.
+pub fn judged_text<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    v: &SqlExpr,
+    kept: i64,
+    past: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+    read: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    w.append("(CASE WHEN ")
+        .expr(d, v, 4)?
+        .append(" IS NULL THEN NULL WHEN ");
+    past(w)?;
+    w.append(" THEN ");
+    judged_raise(d, w, kept)?;
+    w.append(" ELSE ");
+    read(w)?;
+    w.append(" END)");
+    Ok(())
+}
+
+/// Java's `judgedRaise`: the raise of a date-time's text with a nonzero digit past the `kept` ones the database reads,
+/// JUDGED_INSTANT_NOT_HELD, its facts the database and the digits, typed as the instant.
+pub fn judged_raise<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, kept: i64) -> Result<(), Refusal> {
+    let raise = crate::build::call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind: RaiseKind::JudgedInstantNotHeld,
+            operands: vec![crate::build::string_lit(d.product()), crate::build::int_lit(kept)],
+        }],
+    );
+    d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
+}
+
+/// Java's `judgedRangeRaise`: the raise of a date-time compared to the nanosecond outside the days `first` to `last` the
+/// database holds to the nanosecond, JUDGED_INSTANT_NOT_HELD, its facts the database and the two days.
+pub fn judged_range_raise<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    first: &str,
+    last: &str,
+) -> Result<(), Refusal> {
+    let raise = crate::build::call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind: RaiseKind::JudgedInstantNotHeld,
+            operands: vec![
+                crate::build::string_lit(d.product()),
+                crate::build::string_lit(first),
+                crate::build::string_lit(last),
+            ],
+        }],
+    );
+    d.raise_as(w, &raise, &SqlType::Scalar(Scalar::Timestamp))
+}
+
+/// Java's `digitPast`: the pattern of a date-time's text with a nonzero digit of a second past its `kept`th -- a point,
+/// the kept digits, then any digits ending in a nonzero one.
+pub fn digit_past(kept: i64) -> String {
+    format!("[.][0-9]{{{kept}}}[0-9]*[1-9]")
+}
+
 /// Java's `raiseArgs`: a raise's arguments as a dialect's own raise helper takes them -- `kind`'s text as this dialect
 /// writes it (`raise_message`). For a raise a dialect writes itself, outside a planned `ERROR` call.
 pub fn raise_args<D: AnsiSqlRenderer>(d: &D, kind: RaiseKind, operands: &[SqlExpr]) -> Result<Vec<SqlExpr>, Refusal> {
@@ -1034,6 +1119,17 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             target: SqlType::Tagged { .. },
             ..
         } => return d.expr(w, value, parent_prec),
+        // the judge's instant of a value the database already types as a date-time: compared as it holds it (register
+        // S399; main's judgesAsHeld, merged 2026-11-30)
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } if d.judges_as_held(value, target, *reason) => {
+            w.append("(").expr(d, value, 0)?.append(")");
+        }
+        // any other cast of the judge's reason: the dialect's judged arms first (Java's variantAwareCast)
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } if judged(*reason) => return d.judged_cast(w, value, target, *reason),
         // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
         SqlExpr::Cast {
             value, target, reason, ..
