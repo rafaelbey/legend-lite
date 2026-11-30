@@ -492,19 +492,22 @@ pub fn translate(
                         None
                     }
                 }
-                // the 'indexOf' DYNAFUNCTION is 1-based locate, as the pure-relational indexOf rule: VERBATIM
+                // the 'indexOf' DYNAFUNCTION is 1-based locate: SQL's meaning by name, lite's sqlPosition (the database's
+                // STRPOS verbatim), so Pure's indexOf can take Pure's 0-based meaning (main's A3 of the compatibility
+                // program, PR1, 2a05b904bc; until the merge of main at 8d6bc27c5 the platform's indexOf)
                 Some(Arm::IndexOf) => {
                     if n == 2 {
-                        Some(platform("indexOf", vec![tr(&args[0])?, tr(&args[1])?]))
+                        Some(exact(lite::SQL_POSITION, vec![tr(&args[0])?, tr(&args[1])?]))
                     } else {
                         None
                     }
                 }
-                // dyna 'substring' is SQL SUBSTRING, forwarded unchanged; every operand SQL-lane (a column operand is
+                // dyna 'substring' is SQL SUBSTRING by name, lite's sqlSubstring (verbatim), so Pure's substring can take
+                // Pure's meaning (main's A3, PR1, 2a05b904bc); every operand SQL-lane (a column operand is
                 // trustOne(trustOne(col)), as Java's: translateArgs wraps it, toOneAll again)
                 Some(Arm::Substring) => {
                     if n == 2 || n == 3 {
-                        Some(platform("substring", to_one_all(&args_of(call)?)))
+                        Some(exact(lite::SQL_SUBSTRING, to_one_all(&args_of(call)?)))
                     } else {
                         None
                     }
@@ -524,12 +527,12 @@ pub fn translate(
                         None
                     }
                 }
-                // SQL POSITION(needle, haystack) -- 1-based, arguments REVERSED vs pure's indexOf(haystack, needle);
-                // the haystack (translated first) trustOne'd
+                // SQL POSITION(needle, haystack) -- 1-based, arguments REVERSED vs sqlPosition(haystack, needle); the
+                // haystack (translated first) trustOne'd; SQL's position by name, lite's sqlPosition (main's A3, PR1)
                 Some(Arm::Position) => {
                     if n == 2 {
                         let haystack = exact(lite::TRUST_ONE, vec![tr(&args[1])?]);
-                        Some(platform("indexOf", vec![haystack, tr(&args[0])?]))
+                        Some(exact(lite::SQL_POSITION, vec![haystack, tr(&args[0])?]))
                     } else {
                         None
                     }
@@ -1487,14 +1490,19 @@ mod tests {
             shown(&call("adjust", vec![s("d"), int(1), s("days")])),
             format!("adjust({T1}('d'), {T1}(1), meta::pure::functions::date::DurationUnit.DAYS)")
         );
-        assert_eq!(shown(&call("indexOf", vec![s("h"), s("n")])), "indexOf('h', 'n')");
+        // SQL's SUBSTRING and POSITION by name, lite's sqlSubstring and sqlPosition (main's A3, PR1, 2a05b904bc; until the
+        // merge of main at 8d6bc27c5 the platform's substring and indexOf)
+        assert_eq!(
+            shown(&call("indexOf", vec![s("h"), s("n")])),
+            "meta::legend::lite::sqlPosition('h', 'n')"
+        );
         assert_eq!(
             shown(&call("position", vec![s("n"), s("h")])),
-            format!("indexOf({T1}('h'), 'n')")
+            format!("meta::legend::lite::sqlPosition({T1}('h'), 'n')")
         );
         assert_eq!(
             shown(&call("substring", vec![s("a"), int(1), int(2)])),
-            format!("substring({T1}('a'), {T1}(1), {T1}(2))")
+            format!("meta::legend::lite::sqlSubstring({T1}('a'), {T1}(1), {T1}(2))")
         );
         assert_eq!(
             shown(&call("add", vec![int(1), int(2)])),
@@ -1624,18 +1632,21 @@ mod tests {
         let t = |op: &Op| show(&translate(op, &scope, None, None, None).unwrap());
         assert_eq!(
             t(&call("substring", vec![col("T", "A"), int(1)])),
-            format!("substring({T1}({T1}($row.A)), {T1}(1))")
+            format!("meta::legend::lite::sqlSubstring({T1}({T1}($row.A)), {T1}(1))")
         );
         assert_eq!(t(&call("foo", vec![col("T", "A")])), format!("foo({T1}({T1}($row.A)))"));
         // translateArgs alone wraps once; position and concat once by other routes
-        assert_eq!(t(&call("indexOf", vec![col("T", "A"), s("n")])), "indexOf($row.A, 'n')");
+        assert_eq!(
+            t(&call("indexOf", vec![col("T", "A"), s("n")])),
+            "meta::legend::lite::sqlPosition($row.A, 'n')"
+        );
         assert_eq!(
             t(&call("dayOfWeek", vec![col("T", "A")])),
             format!("toString(dayOfWeek({T1}($row.A)))")
         );
         assert_eq!(
             t(&call("position", vec![s("n"), col("T", "A")])),
-            format!("indexOf({T1}($row.A), 'n')")
+            format!("meta::legend::lite::sqlPosition({T1}($row.A), 'n')")
         );
         // a comparison's column side is trusted; a join condition's (a target var bound) is not
         assert_eq!(

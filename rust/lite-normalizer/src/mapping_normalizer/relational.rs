@@ -43,7 +43,8 @@ pub fn synth_relational(
     }
     let mut rcm = rcm.clone();
     if rcm.main_table.is_none() {
-        let Some(inferred) = resolved_main_table(&rcm)? else {
+        // the model told, so one table's name under two databases is told one table from two (exact, as upstream)
+        let Some(inferred) = infer_main_table_told(&rcm, Some(model))? else {
             // a set reading no table and extending none: the model's error, in the engine's words (since 2026-11-15,
             // S1390); a set extending another keeps the deferred refusal
             if rcm.extends_set_id.is_none() {
@@ -123,11 +124,25 @@ pub fn relational_source_of(rcm: &ClassMappingRelational) -> Result<MappingDefin
     )
 }
 
-/// `MappingNormalizer.inferMainTable` (:1419): the one table the PMs read; none when they read none; loud for two table
-/// names, in legend-engine's words (since 2026-11-15, the normalizer's second batch, item 3, S1390), and for one table
-/// named through two databases, in lite's (the owner's ruling 39, 2026-11-15: a ruled divergence, the engine reads the
-/// first's).
+/// `MappingNormalizer.inferMainTable(rcm)` (:1594): [`infer_main_table_told`] with no model (a probe: one table's
+/// name under two databases is inconsistent databases).
 pub fn infer_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<TableRef>>, Thrown> {
+    infer_main_table_told(rcm, None)
+}
+
+/// `MappingNormalizer.inferMainTable(rcm, model)` (:1604): the one table the PMs read; none when they read none. The
+/// TABLES first, then the databases, as legend-pure's RelationalInstanceSetImplementationProcessor and legend-engine's
+/// RelationalCompilerExtension decide: two table names name no main table; one table's name under two databases is
+/// upstream's inconsistent definitions where it is ONE table (one database including it from another: the model's
+/// lookup answers the same table object) and two tables where each database declares its own (told by `model`; a
+/// probe without one says inconsistent databases). Each refusal in legend-pure's words with the class's simple name, at
+/// NORMALIZE: main's aa9b01bf9 and 8a4d11fae, taken by the owner's ruling 48 (2026-11-30; ruling 39 re-ruled, register
+/// row S1390 rewritten to main's), where until the merge of main at 8d6bc27c5 two table names were legend-engine's
+/// refusal naming the set id at MAPPING and one table through two databases lite's older words.
+pub fn infer_main_table_told(
+    rcm: &ClassMappingRelational,
+    model: Option<&ModelIndex>,
+) -> Result<Option<Arc<TableRef>>, Thrown> {
     let mut refs: Vec<Arc<TableRef>> = Vec::new();
     for pm in rcm.property_mappings.iter() {
         collect_main_tables(pm, &mut refs);
@@ -137,22 +152,49 @@ pub fn infer_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<Table
         names.add(canonical_table(&r.table));
     }
     if names.len() > 1 {
-        return Err(Thrown::model(Phase::Mapping, main_table_refusal(rcm), None));
+        // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_UNNAMED, operands [the class's simple name,
+        // names.toString()]; the sentence prints the first alone
+        return Err(Thrown::model(
+            Phase::Normalize,
+            main_table_unnamed(&class_simple_name(rcm)?),
+            None,
+        ));
     }
-    // one table named through two databases: lite's refusal, a ruled divergence (ruling 39, 2026-11-15; S1390). Java
-    // skips a null database here; a TableReference's database is never null, so every ref enters the check
+    // Java skips a null database here; a TableReference's database is never null, so every ref enters the check
     let mut dbs: LinkedSet<JStr> = LinkedSet::new();
     for r in &refs {
         dbs.add(r.database.clone());
     }
+    if dbs.len() > 1
+        && let Some(model) = model
+    {
+        // the tables the references reach, by identity (Java's newSetFromMap(new IdentityHashMap<>())): an included
+        // table is its database's one object
+        let mut tables: lite_base::IdSet<Arc<lite_model::DatabaseDefinitionTableDefinition>> = lite_base::IdSet::new();
+        for r in &refs {
+            if let Some(t) = model.find_table_definition(&r.database, &r.table) {
+                tables.insert(t.clone());
+            }
+        }
+        if tables.len() > 1 {
+            // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_UNNAMED, operands [the class's simple name, the
+            // tables as found, "[<db>]<table>" each, in a LinkedHashSet's toString()]
+            return Err(Thrown::model(
+                Phase::Normalize,
+                main_table_unnamed(&class_simple_name(rcm)?),
+                None,
+            ));
+        }
+    }
     if dbs.len() > 1 {
+        // STAGE-B-REPLAY (error helper): CompileKind.MAIN_TABLE_DATABASES_INCONSISTENT, operands [the class's simple
+        // name, dbs.toString()]; the sentence prints the first alone
         return Err(Thrown::model(
             Phase::Normalize,
             cat!(
-                "Inconsistent database definitions for the mapping of class '",
-                &rcm.class_name,
-                "': ",
-                lite_names::model_index::java_list(&dbs.to_vec())
+                "Can't find the main table for class '",
+                &class_simple_name(rcm)?,
+                "'. Inconsistent database definitions for the mapping"
             ),
             None,
         ));
@@ -168,8 +210,27 @@ pub fn infer_main_table(rcm: &ClassMappingRelational) -> Result<Option<Arc<Table
     })))
 }
 
-/// `MappingNormalizer.mainTableRefusal`: legend-engine's refusal of a set whose main table it cannot infer, the set's id
-/// as written (`null` for an unlabelled one).
+/// legend-pure's sentence for a class mapping whose properties read several tables and name none as its main one
+/// (main's `CompileKind.MAIN_TABLE_UNNAMED`, over the class's simple name).
+fn main_table_unnamed(simple_name: &JStr) -> JStr {
+    cat!(
+        "Can't find the main table for class '",
+        simple_name,
+        "'. Please specify a main table using the ~mainTable directive."
+    )
+}
+
+/// `Protocol.splitFqn(rcm.className())[1]`: the class's simple name (its only refusal, a quoted segment's short unicode
+/// escape, Java's raw `IllegalArgumentException`).
+fn class_simple_name(rcm: &ClassMappingRelational) -> Result<JStr, Thrown> {
+    lite_front::protocol::split_fqn(&rcm.class_name.0)
+        .map(|(_, name)| JStr(name))
+        .map_err(|_| Thrown::illegal_argument(JStr::from(lite_front::escapes::SHORT_UNICODE_ESCAPE)))
+}
+
+/// `MappingNormalizer.mainTableRefusal`: legend-engine's refusal of a set reading no table and extending none, the set's
+/// id as written (`null` for an unlabelled one): the port's refusal by name, kept by the owner's ruling 48 where main
+/// throws a raw NotImplementedException (register row S1097, proposed).
 pub fn main_table_refusal(rcm: &ClassMappingRelational) -> JStr {
     cat!(
         "Can't find the main table for class '",
@@ -450,22 +511,23 @@ mod tests {
             None,
             vec![column_pm("name", "PERSON", "NAME"), column_pm("firm", "FIRM", "NAME")],
         );
-        // in legend-engine's words, the set's id as written (since 2026-11-15, S1390: "Can't find the main table for class
-        // 'a::P': property mappings span tables [PERSON, FIRM]. Please specify ...", phase NORMALIZE)
+        // legend-pure's words, the class's simple name, at NORMALIZE (the owner's ruling 48, 2026-11-30: main's aa9b01bf9
+        // and 8a4d11fae, S1390 rewritten; until the merge of main at 8d6bc27c5 legend-engine's, naming the set id 'null',
+        // at MAPPING)
         let e = infer_main_table(&r).unwrap_err();
         assert!(e.is_model());
-        assert_eq!(e.phase(), Some(Phase::Mapping));
+        assert_eq!(e.phase(), Some(Phase::Normalize));
         assert_eq!(
             e.message(),
             Some(j(
-                "Can't find the main table for class 'null'. Please specify a main table using the ~mainTable directive."
+                "Can't find the main table for class 'P'. Please specify a main table using the ~mainTable directive."
             ))
         );
         assert_eq!(infer_main_table_quiet(&r), Ok(None));
     }
 
     #[test]
-    fn two_table_names_are_the_engines_refusal_and_two_databases_lites() {
+    fn two_table_names_and_one_table_through_two_databases_are_legend_pures_refusals() {
         let expr = PropertyMapping::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
             property_name: j("x"),
             expression: RelationalOperation::RelationalOperationColumnRef(Arc::new(RelationalOperationColumnRef {
@@ -474,17 +536,18 @@ mod tests {
                 column: j("ID"),
             })),
         }));
-        // two table names, the engine's refusal (since 2026-11-15, S1390: two databases were refused first, "Inconsistent
-        // database definitions for the mapping of class 'a::P': [db, db2]")
+        // two table names name no main table, the tables checked first (legend-pure's words, the class's simple name:
+        // ruling 48, main's aa9b01bf9 and 8a4d11fae; until the merge of main at 8d6bc27c5 legend-engine's, the set's id)
         let r = relational("a::P", None, vec![column_pm("name", "PERSON", "NAME"), expr]);
         assert_eq!(
             infer_main_table(&r).unwrap_err().message(),
             Some(j(
-                "Can't find the main table for class 'null'. Please specify a main table using the ~mainTable directive."
+                "Can't find the main table for class 'P'. Please specify a main table using the ~mainTable directive."
             ))
         );
-        // one table name in two databases: lite's refusal, as main has it (the owner's ruling 39, 2026-11-15; between
-        // de0d0be35 and then it answered the first's table, the engine's alias by schema and table)
+        // one table name in two databases, no model told: inconsistent databases, legend-pure's words (ruling 48; until
+        // the merge of main at 8d6bc27c5 lite's "Inconsistent database definitions for the mapping of class 'a::P': [db,
+        // db2]")
         let same = PropertyMapping::PropertyMappingExpression(Arc::new(PropertyMappingExpression {
             property_name: j("x"),
             expression: RelationalOperation::RelationalOperationColumnRef(Arc::new(RelationalOperationColumnRef {
@@ -499,7 +562,7 @@ mod tests {
         assert_eq!(
             e.message(),
             Some(j(
-                "Inconsistent database definitions for the mapping of class 'a::P': [db, db2]"
+                "Can't find the main table for class 'P'. Inconsistent database definitions for the mapping"
             ))
         );
         // a column ref with no database names no table
@@ -513,6 +576,51 @@ mod tests {
         }));
         let r2 = relational("a::P", None, vec![column_pm("name", "PERSON", "NAME"), bare]);
         assert_eq!(infer_main_table(&r2), Ok(Some(table("db", "PERSON"))));
+    }
+
+    /// One table's name under two databases, told by the model (main's aa9b01bf9, the BE audit 5's M4(a); ruling 48):
+    /// two tables where each database declares its own T, legend-pure's "no main table"; one table where a database
+    /// includes it from the other, upstream's inconsistent databases.
+    #[test]
+    fn one_tables_name_under_two_databases_is_told_one_table_from_two_by_the_model() {
+        lite_front::doors::on_parse_stack(|| {
+            let parsed = crate::test_support::model(
+                "###Relational\nDatabase w::Db ( Table T (ID INTEGER, NAME VARCHAR(20)) )\n\
+                 Database w::Db2 ( Table T (ID INTEGER) )\nDatabase w::Db3 ( include w::Db )\n",
+            );
+            let ix = crate::test_support::index(&parsed);
+            let pm = |db: &str, column: &str| {
+                PropertyMapping::PropertyMappingColumn(Arc::new(lite_model::PropertyMappingColumn {
+                    property_name: j(column),
+                    database: j(db),
+                    table: j("T"),
+                    column: j(column),
+                }))
+            };
+            let two = relational("w::P", Some("pid"), vec![pm("w::Db", "NAME"), pm("w::Db2", "ID")]);
+            let e = infer_main_table_told(&two, Some(&ix)).unwrap_err();
+            assert_eq!(e.phase(), Some(Phase::Normalize));
+            assert_eq!(
+                e.message(),
+                Some(j(
+                    "Can't find the main table for class 'P'. Please specify a main table using the ~mainTable directive."
+                ))
+            );
+            let included = relational("w::P", Some("pid"), vec![pm("w::Db", "NAME"), pm("w::Db3", "ID")]);
+            assert_eq!(
+                infer_main_table_told(&included, Some(&ix)).unwrap_err().message(),
+                Some(j(
+                    "Can't find the main table for class 'P'. Inconsistent database definitions for the mapping"
+                ))
+            );
+            // a probe told no model says inconsistent databases for both
+            assert_eq!(
+                infer_main_table(&two).unwrap_err().message(),
+                Some(j(
+                    "Can't find the main table for class 'P'. Inconsistent database definitions for the mapping"
+                ))
+            );
+        });
     }
 
     #[test]

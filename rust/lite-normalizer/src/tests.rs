@@ -261,9 +261,9 @@ fn the_shared_model_normalizes_with_every_body_ported() {
     assert!(e.is_model(), "{e:?}");
     assert_eq!(
         e.message(),
-        Some(j(
-            "Duplicated class mappings found with ID [f (a::Base, a::Over)] in mapping 'a::Over'"
-        ))
+        // legend-engine's MappingValidator's words, the first id alone (main's BE audit 2's M1, at the merge of main at
+        // 8d6bc27c5; until then every id listed with its mappings)
+        Some(j("Duplicated class mappings found with ID 'f' in mapping 'a::Over'"))
     );
 }
 

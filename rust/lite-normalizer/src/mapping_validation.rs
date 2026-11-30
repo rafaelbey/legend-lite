@@ -22,7 +22,6 @@ use lite_model::{
     AssociationMappingModelJoin, ClassDefinition, ClassMapping, ClassMappingPure, ClassMappingRelational,
     ClassMappingUnion, JStr, JoinChainElement, LegacyMappingDefinition, PropertyMapping, RelationalOperation, cat,
 };
-use lite_names::model_index::java_list;
 use lite_names::{MilestoningStrategy, ModelIndex};
 
 use crate::error::Thrown;
@@ -39,12 +38,25 @@ pub fn run(r: &ResolvedMapping<'_>, model: &ModelIndex) -> Result<LinkedMap<JStr
     let closure = r.closures().closure(&md.qualified_name);
     let dup_ids = closure.duplicate_ids()?;
     if !dup_ids.is_empty() {
+        // the first id alone, as legend-engine's MappingValidator names it (main's BE audit 2's M1, 8a4d11fae's catalog
+        // words; until the merge of main at 8d6bc27c5 every id listed with its mappings, lite's own).
+        // STAGE-B-REPLAY (error helper): CompileKind.DUPLICATE_CLASS_MAPPING_IDS, operands [the first id, the mapping]
+        let first = &dup_ids[0];
+        let Some(cut) = lite_model::text::index_of(&first.0, &[u16::from(b' '), u16::from(b'(')]) else {
+            // Java's `substring(0, indexOf(" ("))` over an id with no owners: unreachable (walkIds writes each)
+            return Err(Thrown::java(
+                "java.lang.StringIndexOutOfBoundsException",
+                Some(JStr::from(
+                    format!("begin 0, end -1, length {}", first.0.len()).as_str(),
+                )),
+            ));
+        };
         return Err(Thrown::model(
             Phase::Model,
             cat!(
-                "Duplicated class mappings found with ID ",
-                java_list(&dup_ids),
-                " in mapping '",
+                "Duplicated class mappings found with ID '",
+                &first.0[..cut],
+                "' in mapping '",
                 &md.qualified_name,
                 "'"
             ),
@@ -829,9 +841,7 @@ Mapping m::Top
         assert_eq!(e.element(), Some(j("m::Over")));
         assert_eq!(
             e.message(),
-            Some(j(
-                "Duplicated class mappings found with ID [f (m::Base, m::Over)] in mapping 'm::Over'"
-            ))
+            Some(j("Duplicated class mappings found with ID 'f' in mapping 'm::Over'"))
         );
     }
 
