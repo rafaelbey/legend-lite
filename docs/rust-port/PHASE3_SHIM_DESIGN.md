@@ -595,7 +595,8 @@ Each with my recommendation first.
     4.145.0 compiles it and reads db1's T (one alias by schema and table, HelperRelationalBuilder.java:1172): a ruled
     divergence. `77591e8f2` restores the refusal, superseding that clause of `de0d0be35`; the rest of `de0d0be35` stands
     (the engine's words for a set with no inferable table and for two table names, a tolerant association end on such
-    a set withheld). Reach 0 asks of the normalizer oracle.
+    a set withheld). Reach 0 asks of the normalizer oracle. **Re-ruled 2026-11-30 (ruling 48): main's `aa9b01bf9` and
+    `8a4d11fae`.**
 
 40. **Four more divergences kept: the own-package tier, a quoted enumeration mapping id, a temporal self-association's
     pairing, a quoted default schema** (2026-11-15; the questions the lead asked on the normalizer's second batch's
@@ -633,6 +634,7 @@ Each with my recommendation first.
     - **ASK 9, the islands.** `#SQL`, `#IQ` and `#Cypher` are all ported before the switch, so no island or lane is lost:
       - the Postgres-SQL translator (`protocol/sql`, 13,978 lines) with G;
       - IQ (`sql/iq`, 27,026) and Cypher (`cypher`, 24,701) as their own slice after it.
+      - `#TS` (`protocol/ts`, 5,933, and TsIslands) with G too, on the `protocol/sql` it is built on (ruling 48).
 
       This settles ruling 21's open placement and the roadmap's "a Java copy stays for them": the census found that the
       `#SQL`/`#IQ` translation calls back into the typer partway through (`SqlIslands:94` → `Typer:218`), which ruling 7's
@@ -756,7 +758,8 @@ Each with my recommendation first.
       measured reach; S1026 (R16) as ASK 15 (d) above; R11, R19, R25, R28 and R55 ruled on main's rows S5, S2, S129,
       S127 and the port's S1010.
 
-45. **HELD until stage B (ruling 46). Pure's string `indexOf` and `substring`: Pure's meaning by default, the engine's
+45. **WITHDRAWN (2026-11-30, ruling 48: main's editions); held until stage B (ruling 46) before that. Pure's string
+    `indexOf` and `substring`: Pure's meaning by default, the engine's
     SQL on request** (2026-11-17; the owner's question, measured in `port-scratch/strfns/REPORT.md`: legend-pure's
     natives are Java's String methods, 0-based, `end` exclusive, -1 on a miss, and pass legend-pure's own tests;
     legend-engine 4.145.0's SQL answers `indexOf` 1-based in every dialect, refuses the three-argument `indexOf`, and
@@ -815,6 +818,34 @@ Each with my recommendation first.
     - The two rules of the engine's grammar the stage's check found not yet written -- a lone `\r` inside a quoted
       name, a raw line break in `~mainTable`'s quoted path -- join S1352's list, carried, not closed in stage A
       (PHASE3.md, "Carried to the slices not yet begun").
+
+48. **Stage B: merging main at `8d6bc27c5`** (2026-11-30; the read-only survey `port-scratch/mainsyncB/REPORT.md`,
+    measured at `c04c30ec5` and re-measured at `8d6bc27c5`; each question asked alone; all as recommended):
+    - **The pin:** `8d6bc27c5` (#141, the edition program, merged 2026-11-30). #118 to #141 in one merge: 107
+      conflicted paths, plan v61 and test plan v42; one Rust replay and one attributed re-freeze, as at stage A.
+    - **The edge's spellings:** an "upstream" style in `lite-dialect`, chosen through the seam's spec as
+      `engineScanOrder` is. It carries what main's `PureText` changes in a dialect: PurePrintForms with
+      PureDateTimePrint first, `floatToText`, SQLite's refusal of decimal arithmetic, MongoDB's date format and H2's
+      settings. A differential against main's PureText over PCT channel A, the corpus and pure/v1 holds it. No Java
+      dialect comes back. The port's Rust EngineStyle (`engine_style.rs`, the `engine.*` seam ops, `fromEngineText`
+      and the three shims) is deleted, as main's A2 deleted the Java printers.
+    - **The error catalog:** Rust follows main's. `lite-error` gains ErrorRecord, ErrorCode and CompileKind; D, E and F
+      raise records; `lite-sql` carries RaiseText and `lite-dialect` the raise sites (`LG#n`) with their table; the
+      FFI's error contract carries the record, its code and operands. The frozen error lines gain the code and its
+      values, so every differential checks the record against main's Java. ErrorKind and AssertKind stay Java.
+    - **Ruling 39, re-ruled:** main's `aa9b01bf9` (two declared tables give MAIN_TABLE_UNNAMED, one table a database
+      includes gives MAIN_TABLE_DATABASES_INCONSISTENT) and `8a4d11fae` (legend-pure's words, the class's simple name,
+      at NORMALIZE). S1390 is rewritten to main's. A set with no table keeps the port's refusal by name, under a row,
+      where main throws a raw NotImplementedException.
+    - **Ruling 45, withdrawn:** main's editions (`b9c65b0cd`). Lite's doors answer Pure's meaning and read no flag;
+      legend-engine's door answers the engine's SQL through the edition table (H2 and DuckDB; other databases refused
+      by name). No port row.
+    - **`#TS`:** its translator (`protocol/ts`, TsIslands) stays Java and moves to Rust with G's translators, with the
+      `protocol/sql` it is built on (ruling 42's list).
+    - **S127, amended on main (2026-11-27):** taken. Two exact numbers are equal by value, an exact number and a Float
+      never, and comparing them where both types are known is a compile error; a literal reads as the other side's
+      type where nothing is lost. R28 follows main's row as before; ASK 3's (c) is re-planned on the amended rule
+      after stage B.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
