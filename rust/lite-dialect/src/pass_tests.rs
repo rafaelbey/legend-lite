@@ -261,6 +261,30 @@ fn a_decimal_literal_is_typed_as_its_emission() {
 }
 
 #[test]
+fn a_truncation_to_a_day_grained_part_is_a_date() {
+    // main's SqlTyping at 8d6bc27c5 (merged 2026-11-30): the year, the quarter, the month and the week are a DAY; every
+    // other part keeps the TIMESTAMP; an empty call has no fact, a bottom operand is bottom
+    let ts = SqlExpr::Column(column(Some("t0"), "TS", Scalar::Timestamp, false));
+    let part = |p: lite_sql::DatePart| SqlExpr::DatePartLit {
+        part: p,
+        r#type: TypeFact::Unknown,
+    };
+    let trunc = |p| typing::call_type(SqlFn::DateTrunc, &[part(p), ts.clone()]);
+    use lite_sql::DatePart as P;
+    for p in [P::Year, P::Quarter, P::Month, P::Week] {
+        assert_eq!(trunc(p), fact(Scalar::Date, false), "{p}");
+    }
+    for p in [P::Day, P::Hour, P::Minute, P::Second] {
+        assert_eq!(trunc(p), fact(Scalar::Timestamp, false), "{p}");
+    }
+    assert_eq!(typing::call_type(SqlFn::DateTrunc, &[]), TypeFact::Unknown);
+    assert_eq!(
+        typing::call_type(SqlFn::DateTrunc, &[part(P::Year), build::null_lit()]),
+        TypeFact::Bottom
+    );
+}
+
+#[test]
 fn arithmetic_promotes_as_probed() {
     let lit = |p: i32, s: i32| SqlExpr::DecimalLit {
         value: BigDecimal::parse("1").unwrap(),

@@ -14,8 +14,8 @@
 
 use crate::refusal::Refusal;
 use lite_sql::{
-    AggFn, BigDecimal, JoinKind, Lambda, OutputCol, Reducer, Scalar, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    AggFn, BigDecimal, DatePart, JoinKind, Lambda, OutputCol, Reducer, Scalar, SqlAgg, SqlExpr, SqlFn, SqlQuery,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -392,7 +392,19 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             }) => typed(SqlType::Array { element: key.clone() }),
             _ => TypeFact::Unknown,
         },
-        F::DateTrunc => bottom_or(a, Scalar::Timestamp),
+        // a truncation to the year, the quarter, the month or the week is a DAY: every dialect delivers a DATE there, and
+        // it is Pure's answer (main's SqlTyping at 8d6bc27c5, read 2026-11-27; merged 2026-11-30: a TIMESTAMP at every
+        // part until then)
+        F::DateTrunc => bottom_or(
+            a,
+            match a.first() {
+                Some(SqlExpr::DatePartLit {
+                    part: DatePart::Year | DatePart::Quarter | DatePart::Month | DatePart::Week,
+                    ..
+                }) => Scalar::Date,
+                _ => Scalar::Timestamp,
+            },
+        ),
         F::DateTruncDay => bottom_or(a, Scalar::Date),
         F::ToVariant | F::JsonMergePatch | F::VariantGet => scalar(Scalar::Json),
         F::VariantElements => typed(SqlType::Array {
