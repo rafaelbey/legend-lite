@@ -1639,72 +1639,122 @@ impl Postgres {
             ));
         }
         let (a0, a1) = (arg(a, 0)?, arg(a, 1)?);
+        // two operands that read no row each written ONCE (main's 5b leftover: the Float literal a double since S20)
+        if reads_no_row(a0) && reads_no_row(a1) {
+            return self.bound_remainder(w, a0, a1);
+        }
         let x = self.as_double(a0);
         let y = self.as_double(a1);
-        let kx = exponent(x.clone());
-        let ky = exponent(y.clone());
-        // (the common power never below zero: a larger one scales the integers up, exact in NUMERIC)
-        let (kx2, ky2) = (kx.clone(), ky.clone());
-        let k = pc(move |w| {
-            w.append("greatest(");
-            kx2(w)?;
-            w.append(", ");
-            ky2(w)?;
-            w.append(", 0)");
-            Ok(())
-        });
-        let scaled_x = scaled(mantissa(x.clone(), kx.clone()), k.clone(), kx);
-        let scaled_y = scaled(mantissa(y.clone(), ky.clone()), k.clone(), ky);
-        let r = pc(move |w| {
-            w.append("CAST(round(mod(");
-            scaled_x(w)?;
-            w.append(", ");
-            scaled_y(w)?;
-            w.append("), 1000) / power(CAST(2 AS NUMERIC), ");
-            k(w)?;
-            w.append(") AS DOUBLE PRECISION)");
-            Ok(())
-        });
-        w.append("(CASE WHEN ");
-        x(w)?;
-        w.append(" IS NULL OR ");
-        y(w)?;
-        w.append(" IS NULL THEN CAST(NULL AS DOUBLE PRECISION) WHEN ");
-        x(w)?;
-        w.append(" = 'NaN' OR ");
-        y(w)?;
-        w.append(" = 'NaN' OR ");
-        y(w)?;
-        w.append(" = 0 OR abs(");
-        x(w)?;
-        w.append(") = 'Infinity' THEN CAST('NaN' AS DOUBLE PRECISION) WHEN abs(");
-        y(w)?;
-        w.append(") = 'Infinity' OR ");
-        x(w)?;
-        w.append(" = 0 OR abs(");
-        x(w)?;
-        w.append(") < abs(");
-        y(w)?;
-        w.append(") THEN ");
-        x(w)?;
-        w.append(" ELSE CASE WHEN ");
-        x(w)?;
-        w.append(" < 0 THEN CAST(-1 AS DOUBLE PRECISION) ELSE CAST(1 AS DOUBLE PRECISION) END * ");
-        r(w)?;
-        w.append(" END)");
-        Ok(())
+        remainder_of(w, x.clone(), y.clone(), exponent(x), exponent(y))
     }
 
-    /// The ACOS, ASIN arm: the engine's out-of-domain answer is NaN; Postgres raises.
+    /// Java's `boundRemainder`: the exact remainder of two operands that read no row, bound in a scalar subquery that
+    /// reads no outer row -- the operands, then their powers, each a column of the one row it reads.
+    fn bound_remainder(&self, w: &mut SqlWriter, a0: &SqlExpr, a1: &SqlExpr) -> Result<(), Refusal> {
+        let col = |n: &'static str| text(n);
+        w.append("(SELECT ");
+        remainder_of(w, col("rx"), col("ry"), col("kx"), col("ky"))?;
+        w.append(" FROM (SELECT rx, ry, ");
+        exponent(col("rx"))(w)?;
+        w.append(" AS kx, ");
+        exponent(col("ry"))(w)?;
+        w.append(" AS ky FROM (SELECT CAST(")
+            .expr(self, a0, 0)?
+            .append(" AS DOUBLE PRECISION) AS rx, CAST(")
+            .expr(self, a1, 0)?
+            .append(" AS DOUBLE PRECISION) AS ry) AS remo) AS remk)");
+        Ok(())
+    }
+}
+
+/// Java's `readsNoRow`: a literal or a plan parameter, or a cast or call of such.
+fn reads_no_row(e: &SqlExpr) -> bool {
+    match e {
+        SqlExpr::Cast { value, .. } => reads_no_row(value),
+        SqlExpr::Call { args, .. } => args.iter().all(reads_no_row),
+        SqlExpr::IntLit { .. }
+        | SqlExpr::FloatLit { .. }
+        | SqlExpr::DecimalLit { .. }
+        | SqlExpr::NullLit { .. }
+        | SqlExpr::PlanParam { .. } => true,
+        _ => false,
+    }
+}
+
+/// Java's `remainderOf`: the remainder's text over the operands `x`, `y` and their powers `kx`, `ky`.
+fn remainder_of<'a>(w: &mut SqlWriter, x: P<'a>, y: P<'a>, kx: P<'a>, ky: P<'a>) -> Result<(), Refusal> {
+    // (the common power never below zero: a larger one scales the integers up, exact in NUMERIC)
+    let (kx2, ky2) = (kx.clone(), ky.clone());
+    let k = pc(move |w| {
+        w.append("greatest(");
+        kx2(w)?;
+        w.append(", ");
+        ky2(w)?;
+        w.append(", 0)");
+        Ok(())
+    });
+    let scaled_x = scaled(mantissa(x.clone(), kx.clone()), k.clone(), kx);
+    let scaled_y = scaled(mantissa(y.clone(), ky.clone()), k.clone(), ky);
+    let r = pc(move |w| {
+        w.append("CAST(round(mod(");
+        scaled_x(w)?;
+        w.append(", ");
+        scaled_y(w)?;
+        w.append("), 1000) / power(CAST(2 AS NUMERIC), ");
+        k(w)?;
+        w.append(") AS DOUBLE PRECISION)");
+        Ok(())
+    });
+    w.append("(CASE WHEN ");
+    x(w)?;
+    w.append(" IS NULL OR ");
+    y(w)?;
+    w.append(" IS NULL THEN CAST(NULL AS DOUBLE PRECISION) WHEN ");
+    x(w)?;
+    w.append(" = 'NaN' OR ");
+    y(w)?;
+    w.append(" = 'NaN' OR ");
+    y(w)?;
+    w.append(" = 0 OR abs(");
+    x(w)?;
+    w.append(") = 'Infinity' THEN CAST('NaN' AS DOUBLE PRECISION) WHEN abs(");
+    y(w)?;
+    w.append(") = 'Infinity' OR ");
+    x(w)?;
+    w.append(" = 0 OR abs(");
+    x(w)?;
+    w.append(") < abs(");
+    y(w)?;
+    w.append(") THEN ");
+    x(w)?;
+    w.append(" ELSE CASE WHEN ");
+    x(w)?;
+    w.append(" < 0 THEN CAST(-1 AS DOUBLE PRECISION) ELSE CAST(1 AS DOUBLE PRECISION) END * ");
+    r(w)?;
+    w.append(" END)");
+    Ok(())
+}
+
+impl Postgres {
+    /// The ACOS, ASIN arm, and their `_IN_DOMAIN` forms' (main's): the engine's out-of-domain answer is NaN, Postgres
+    /// raises; the function alone where the statement's own guard holds the value within the domain.
     fn acos(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr]) -> Result<(), Refusal> {
-        let name = if f == SqlFn::Acos { "acos" } else { "asin" };
+        let name = if matches!(f, SqlFn::Acos | SqlFn::AcosInDomain) {
+            "acos"
+        } else {
+            "asin"
+        };
+        if matches!(f, SqlFn::AcosInDomain | SqlFn::AsinInDomain) {
+            w.function(self, name, a)?;
+            return Ok(());
+        }
         w.append("(CASE WHEN (")
             .expr(self, arg(a, 0)?, 0)?
             .append(") BETWEEN -1 AND 1 THEN ")
             .append(name);
-        w.append("(")
-            .expr(self, arg(a, 0)?, 0)?
-            .append(") ELSE CAST('NaN' AS DOUBLE PRECISION) END)");
+        w.append("(").expr(self, arg(a, 0)?, 0)?.append(") WHEN (");
+        w.expr(self, arg(a, 0)?, 0)?
+            .append(") IS NOT NULL THEN CAST('NaN' AS DOUBLE PRECISION) END)");
         Ok(())
     }
 
@@ -2353,6 +2403,26 @@ fn jaro_winkler<'a>(d: &'a Postgres, p: &'a SqlExpr, t: &'a SqlExpr) -> P<'a> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Postgres {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar, the f stripped before Postgres's cast, which reads NaN,
+    /// Infinity and whitespace itself.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.expr(self, value, 6)?.append(&format!(" ~ '{}'", ansi::FLOAT_GRAMMAR));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(regexp_replace(")
+                    .expr(self, value, 0)?
+                    .append(", '[fF][[:space:]]*$', '') AS DOUBLE PRECISION)");
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): the value's NUMERIC rounded to six places, trimmed: a NUMERIC
     /// holds every double, NaN and the infinities by Pure's names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -2992,19 +3062,16 @@ impl AnsiSqlRenderer for Postgres {
             Ok(())
         };
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Postgres.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain | F::AsinInDomain => self.acos(w, f, a),
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            F::SameInOrder | F::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "round", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.function(self, "concat_ws", a)?;
@@ -3049,7 +3116,20 @@ impl AnsiSqlRenderer for Postgres {
             // joinStrings' interleaved concat, never flattened
             F::ConcatJoin => plain(w, "concat"),
             // 64-bit parse
-            F::ParseInt => ansi::cast_as(self, w, &typed_text(arg(a, 0)?), "BIGINT"),
+            // PARSE_INT (64-bit): the text's grammar guarded, then a BIGINT cast (main's Phase 8)
+            F::ParseInt => {
+                let x = typed_text(arg(a, 0)?);
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    arg(a, 0)?,
+                    &|w| {
+                        w.expr(self, &x, 6)?.append(" ~ '^[+-]?[0-9]+$'");
+                        Ok(())
+                    },
+                    &|w| ansi::cast_as(self, w, &x, "BIGINT"),
+                )
+            }
             // parseDate(text): the ISO text as a timestamp
             F::ParseDate => ansi::cast_as(self, w, &typed_text(arg(a, 0)?), "TIMESTAMP"),
             F::Pi => {

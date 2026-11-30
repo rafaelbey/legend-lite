@@ -174,9 +174,13 @@ not run.
   (`... are in unnamed module of loader 'app'`); a reducer cast where it is no `SqlExpr` record is named
   `SqlExpr$Reducer` (Java's class is `com.legend.sql.SqlAgg$Reducer`), and a `DeferredTdsString` over a union names
   `SqlExpr$SqlUnion`. (The walk's pivot-USING cast names `com.legend.sql.SqlAgg$Reducer` as Java does, since step 6b.)
-- A message that embeds a whole MIR node (`part()`'s "a date call's first argument is its part, not <node>", the
-  walk's "a pass rewrote a stored read's column into <node>") writes the node's simple name, not Java's full record
-  `toString`.
+- A message that embeds a whole MIR node (the walk's "a pass rewrote a stored read's column into <node>") writes the
+  node's simple name, not Java's full record `toString`. (`part()`'s "a date call's first argument is its part, not
+  <node>" writes the whole record since stage B, 2026-11-30: main's suite feeds it malformed trees.)
+- `CellTexts.Expansion` (`src/texts.rs`, main's at `8d6bc27c5`) drops the lowering's `COALESCE(.., '')` only around a
+  row's join the pass wrote, which Java tells by identity (an `IdentityHashMap`); Rust tells it by equality, matching
+  each join it wrote once, so an equal join written by the lowering itself inside the same wrapper (none is) would be
+  unwrapped too.
 - An index past the end is refused in `ArrayList`'s words (`Index 1 out of bounds for length 1`); Java's two-element
   `List.of` words it `Index: 1 Size: 1`.
 - The Float expansions' equal-call lookup compares a double by its text and value, so a NaN-valued call never matches

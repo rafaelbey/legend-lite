@@ -661,6 +661,16 @@ impl H2 {
     /// the domain (H2 folds a constant inside a CASE's untaken branch too, and raises on `acos(2.0)` there), and an
     /// absent argument stays absent (NULL fails the BETWEEN and falls through to NULL) -- main's H2.domainGuarded,
     /// 2026-11-06.
+    /// `ASIN_IN_DOMAIN` and `ACOS_IN_DOMAIN` (main's `inverseTrig`): within the domain by the statement's own guard, the
+    /// function over its argument clamped all the same, because H2 folds a constant inside a CASE's untaken branch too.
+    fn inverse_trig_in_domain(&self, w: &mut SqlWriter, f: &str, a: &[SqlExpr]) -> Result<(), Refusal> {
+        w.append(f)
+            .append("(LEAST(GREATEST(")
+            .expr(self, arg(a, 0)?, 0)?
+            .append(", -1), 1))");
+        Ok(())
+    }
+
     fn domain_guarded(&self, w: &mut SqlWriter, f: &str, a: &[SqlExpr]) -> Result<(), Refusal> {
         let x = arg(a, 0)?;
         w.append("(CASE WHEN (")
@@ -676,7 +686,39 @@ impl H2 {
     }
 }
 
+/// Java's `admitted`: the text a parse's grammar admitted, else NULL -- H2 folds a cast of a constant when it PREPARES the
+/// statement, in a CASE arm never taken too, so the conversion is written over this.
+fn admitted(
+    d: &H2,
+    w: &mut SqlWriter,
+    x: &SqlExpr,
+    matches: &dyn Fn(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    w.append("CASE WHEN ");
+    matches(w)?;
+    w.append(" THEN ").expr(d, x, 0)?.append(" END");
+    Ok(())
+}
+
 impl AnsiSqlRenderer for H2 {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar in Java regex (`\p{Space}` for the POSIX class REGEXP_LIKE
+    /// does not read), the trailing f stripped from the admitted text before H2's cast, which holds NaN and Infinity.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = ansi::FLOAT_GRAMMAR.replace("[[:space:]]", "\\p{Space}");
+        let matches = |w: &mut SqlWriter| -> Result<(), Refusal> {
+            w.append("REGEXP_LIKE(")
+                .expr(self, value, 0)?
+                .append(&format!(", '{grammar}')"));
+            Ok(())
+        };
+        ansi::guarded_parse_float(self, w, value, &matches, &|w| {
+            w.append("CAST(TRIM(REGEXP_REPLACE(");
+            admitted(self, w, value, &matches)?;
+            w.append(", '[fF]\\p{Space}*$', '')) AS DOUBLE PRECISION)");
+            Ok(())
+        })
+    }
     /// A Float's text (Java's `floatToText`, main's S311): the value's six-decimal DECIMAL text, trimmed; H2's NaN and
     /// infinities, which no DECIMAL holds, as its own text of them, Java's.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -982,19 +1024,17 @@ impl AnsiSqlRenderer for H2 {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/H2.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain => self.inverse_trig_in_domain(w, "acos", a),
+            F::AsinInDomain => self.inverse_trig_in_domain(w, "asin", a),
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            F::SameInOrder | F::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "ROUND", Some("DECIMAL")),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.function(self, "concat_ws", a)?;
@@ -1123,7 +1163,20 @@ impl AnsiSqlRenderer for H2 {
             F::IsNull => ansi::is_null_test(self, w, a),
             F::IsNotNull => ansi::is_not_null_test(self, w, a),
             F::In => ansi::in_list(self, w, a, parent_prec),
-            F::ParseInt => ansi::cast_as(self, w, arg(a, 0)?, "BIGINT"),
+            // parseInteger, guarded; the cast reads the text the grammar admitted alone (main's Phase 8)
+            F::ParseInt => {
+                let x = arg(a, 0)?;
+                let matches = |w: &mut SqlWriter| -> Result<(), Refusal> {
+                    w.append("REGEXP_LIKE(").expr(self, x, 0)?.append(", '^[+-]?[0-9]+$')");
+                    Ok(())
+                };
+                ansi::guarded_parse_int(self, w, x, &matches, &|w| {
+                    w.append("CAST(");
+                    admitted(self, w, x, &matches)?;
+                    w.append(" AS BIGINT)");
+                    Ok(())
+                })
+            }
             F::Concat => ansi::concat_flat(self, w, a),
             F::ConcatJoin => self.plain(w, "concat", a),
             F::Pi => {
@@ -1155,8 +1208,16 @@ impl AnsiSqlRenderer for H2 {
                 Ok(())
             }
             F::DateTruncDay => ansi::cast_as(self, w, arg(a, 0)?, "DATE"),
+            // a week starts on Monday, Pure's: H2's 'week' starts on the session locale's first day, Sunday under en_US;
+            // its 'iso_week' starts on Monday (main's track A5, 2026-11-19)
             F::DateTrunc => {
-                let spelled = self.string_lit(&date_part(part(arg(a, 0)?)?)?.to_lowercase())?;
+                let p = part(arg(a, 0)?)?;
+                let name = if p == DatePart::Week {
+                    "iso_week".to_owned()
+                } else {
+                    date_part(p)?.to_lowercase()
+                };
+                let spelled = self.string_lit(&name)?;
                 ansi::date_trunc_date_grained(self, w, a, &spelled)
             }
             F::CurrentUserFn => {
@@ -1605,8 +1666,7 @@ impl AnsiSqlRenderer for H2 {
         // the EMPTY list given its element type: H2 carries a list as JSON, which has no element type to cast to -- the
         // list as it is written (main's step 6B, slice 6: CAST(JSON_ARRAY() AS BIGINT[]) was a syntax error)
         if matches!(target, SqlType::Array { .. })
-            && let SqlExpr::ArrayLit { elements, .. } = value
-            && elements.is_empty()
+            && matches!(value, SqlExpr::ArrayLit { elements, .. } if elements.is_empty())
         {
             return self.expr(w, value, 0);
         }
@@ -1636,7 +1696,7 @@ impl AnsiSqlRenderer for H2 {
             }
         ) || matches!(value, SqlExpr::StructGet { .. });
         // a value typed JSON -- a variant, an Any's carrier -- read as a number, a decimal or a Boolean the same way: H2
-        // refuses the direct cast (main's audit of 2026-11-22, merged 2026-11-30); its VARCHAR cast stays the JSON text
+        // refuses the direct cast (main's audit of 2026-11-22); its VARCHAR cast stays the JSON text, the variant's
         let json_value = matches!(
             value.r#type(),
             TypeFact::Typed {
@@ -1732,6 +1792,12 @@ impl AnsiSqlRenderer for H2 {
     /// access is an identifier) and meets the base renderer's wall.
     fn variant_get(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
         match arg(args, 1)? {
+            // the root is the value itself (a Variant read as its text; main's item 3 S4: until 2026-11-22 the field
+            // "$", which H2 reads as no member)
+            SqlExpr::StringLit { value: key, .. } if key == "$" => {
+                w.append("(").expr(self, &args[0], 0)?.append(")");
+                return Ok(());
+            }
             SqlExpr::StringLit { value: key, .. } => {
                 w.append("(")
                     .expr(self, &args[0], 7)?

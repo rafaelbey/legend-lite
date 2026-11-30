@@ -123,11 +123,8 @@ pub fn pivot_presented(physical: &str) -> String {
 /// NULL, a different thing.
 pub const NULL_CELL_WIRE: &str = "\u{2400}";
 
-/// The TDS null-cell sentinel, `"TDSNull"`: Java's `SqlExpr.TDS_NULL_CELL` until main replaced it with
-/// [`NULL_CELL_WIRE`] (census C5, 2026-11-17). Kept for lite-types' `PlatformTypes.TDS_NULL_CELL`, another helper's
-/// crate, until its replay moves it.
-// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:NULL_CELL_WIRE (lite-types' platform.rs reads this)
-pub const TDS_NULL_CELL: &str = "TDSNull";
+// (TDS_NULL_CELL, legend-pure's "TDSNull" sentinel, gone with main's census C5: NULL_CELL_WIRE above is main's;
+// lite-types' PlatformTypes.TDS_NULL_CELL went with the lower replay, stage B, 2026-11-30)
 
 /// Java's `SqlSource`.
 #[derive(Debug, Clone, PartialEq)]

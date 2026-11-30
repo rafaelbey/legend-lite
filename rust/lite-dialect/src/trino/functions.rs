@@ -820,19 +820,23 @@ impl Trino {
         let a0 = || arg(a, 0);
         let a1 = || arg(a, 1);
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Trino.java:call
-            SqlFn::CastInt
-            | SqlFn::CastFloat
-            | SqlFn::AcosInDomain
-            | SqlFn::AsinInDomain
-            | SqlFn::IsNumeric
-            | SqlFn::SubstringAsGiven
-            | SqlFn::SameInOrder
-            | SqlFn::SameInAnyOrder
-            | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            SqlFn::CastInt | SqlFn::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            SqlFn::AcosInDomain => {
+                w.function(self, "acos", a)?;
+                Ok(())
+            }
+            SqlFn::AsinInDomain => {
+                w.function(self, "asin", a)?;
+                Ok(())
+            }
+            SqlFn::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            SqlFn::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            SqlFn::SameInOrder | SqlFn::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            SqlFn::RoundRaw | SqlFn::DecimalRaw => ansi::as_given(self, w, f, a, "round", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             SqlFn::ConcatWs => {
                 w.append("concat_ws(")
@@ -886,7 +890,20 @@ impl Trino {
             SqlFn::NullSafeEqual => ansi::not_distinct_from(self, w, a),
             SqlFn::Xor => ansi::xor_as_and_or(self, w, a, parent_prec),
             // 64-bit parse
-            SqlFn::ParseInt => ansi::cast_as(self, w, a0()?, "BIGINT"),
+            // 64-bit parse (PCT Long.MIN/MAX round-trips), legend-pure's grammar (main's Phase 8)
+            SqlFn::ParseInt => {
+                let x = a0()?;
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    x,
+                    &|w| {
+                        w.append("regexp_like(").expr(self, x, 0)?.append(", '^[+-]?[0-9]+$')");
+                        Ok(())
+                    },
+                    &|w| ansi::cast_as(self, w, x, "BIGINT"),
+                )
+            }
             SqlFn::Pi => {
                 w.append("pi()");
                 Ok(())

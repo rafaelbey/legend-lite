@@ -72,6 +72,7 @@ pub mod raw_sql;
 pub mod refusal;
 pub mod renderer;
 pub mod rewriter;
+pub mod same_values;
 pub mod scan_order;
 pub mod seam;
 pub mod select_levels;

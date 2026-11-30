@@ -823,19 +823,24 @@ impl BigQuery {
             Ok(())
         };
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/BigQuery.java:call
-            SqlFn::CastInt
-            | SqlFn::CastFloat
-            | SqlFn::AcosInDomain
-            | SqlFn::AsinInDomain
-            | SqlFn::IsNumeric
-            | SqlFn::SubstringAsGiven
-            | SqlFn::SameInOrder
-            | SqlFn::SameInAnyOrder
-            | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            SqlFn::CastInt | SqlFn::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            SqlFn::AcosInDomain => {
+                w.function(self, "ACOS", a)?;
+                Ok(())
+            }
+            SqlFn::AsinInDomain => {
+                w.function(self, "ASIN", a)?;
+                Ok(())
+            }
+            SqlFn::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            SqlFn::SubstringAsGiven => {
+                w.function(self, "SUBSTR", a)?;
+                Ok(())
+            }
+            // (its two-value form this database's own = of the two values, written by the equality's arm)
+            SqlFn::SameInOrder | SqlFn::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            SqlFn::RoundRaw | SqlFn::DecimalRaw => ansi::as_given(self, w, f, a, "ROUND", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             // a row's cells joined: no CONCAT_WS here; ARRAY_TO_STRING omits a NULL element
             SqlFn::ConcatWs => {
@@ -1036,7 +1041,26 @@ impl BigQuery {
             SqlFn::Degrees => wrap(w, "(CAST(", a0()?, " AS FLOAT64) * (180 / ACOS(-1)))"),
             SqlFn::Radians => wrap(w, "(CAST(", a0()?, " AS FLOAT64) * (ACOS(-1) / 180))"),
             SqlFn::BitNot => wrap(w, "(~ CAST(", a0()?, " AS INT64))"),
-            SqlFn::ParseInt => wrap(w, "CAST(", a0()?, " AS INT64)"),
+            // legend-pure's parseInteger, lite's TEXT_NOT_INTEGER by name, never the cast's own error (main's Phase 8)
+            SqlFn::ParseInt => {
+                let x = a0()?;
+                let pattern = self.string_lit("^[+-]?[0-9]+$")?;
+                ansi::guarded_parse_int(
+                    self,
+                    w,
+                    x,
+                    &|w| {
+                        w.append("REGEXP_CONTAINS(")
+                            .expr(self, x, 0)?
+                            .append(&format!(", {pattern})"));
+                        Ok(())
+                    },
+                    &|w| {
+                        w.append("CAST(").expr(self, x, 0)?.append(" AS INT64)");
+                        Ok(())
+                    },
+                )
+            }
             SqlFn::BoolToText => wrap(w, "CAST(", a0()?, " AS STRING)"),
             // NULL-skipping, as DuckDB's: only all-NULL is NULL
             SqlFn::Greatest => self.null_skipping(w, "GREATEST", a),

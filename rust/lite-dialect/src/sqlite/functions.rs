@@ -154,19 +154,23 @@ impl Sqlite {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/SQLite.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain => {
+                w.function(self, "acos", a)?;
+                Ok(())
+            }
+            F::AsinInDomain => {
+                w.function(self, "asin", a)?;
+                Ok(())
+            }
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.function(self, "substr", a)?;
+                Ok(())
+            }
+            F::SameInOrder | F::SameInAnyOrder => ansi::null_safe(self, w, f, a),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "round", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.append("concat_ws(").list(self, a)?.append(")");
@@ -622,6 +626,8 @@ impl Sqlite {
             )
         };
         if a.len() == 2 && (composite(&a[0]) || composite(&a[1])) {
+            // two lists of exact numbers at two scales, as their JSON texts, refused (main's register S139 rule)
+            crate::same_values::refuse_exact_numbers_of_two_scales(a)?;
             w.append("(json(").expr(self, &a[0], 0)?;
             w.append(if f == SqlFn::Equal { ") = json(" } else { ") <> json(" })
                 .expr(self, &a[1], 0)?
@@ -659,11 +665,6 @@ impl Sqlite {
                 .append(", '''', char(29)) || char(31))");
             Ok(())
         })
-    }
-
-    /// A raise of a message the piece owns.
-    fn raise_owned<'a>(&'a self, a: Vec<SqlExpr>) -> P<'a> {
-        pc(move |w| self.raise(&a)(w))
     }
 
     /// Pure's mod (the divisor's sign) and rem (the dividend's): `%` over integers, `mod()` over Floats (Java's
@@ -759,21 +760,13 @@ impl Sqlite {
         Ok(())
     }
 
-    /// DuckDB's 64-bit parse: an optional sign and digits, else an error (Java's `parseInt`).
+    /// Java's `parseInt` (main's Phase 8): legend-pure's parseInteger, an optional sign and digits, no trim (it raises on
+    /// surrounding whitespace in both modes), else TEXT_NOT_INTEGER by name.
     fn parse_int<'a>(&'a self, s: &'a SqlExpr) -> P<'a> {
         let digits = pc(move |w: &mut SqlWriter| {
-            w.append("ltrim(trim(").expr(self, s, 0)?.append("), '+-')");
+            w.append("ltrim(").expr(self, s, 0)?.append(", '+-')");
             Ok(())
         });
-        let message = vec![build::call(
-            SqlFn::Concat,
-            vec![
-                build::string_lit("Could not convert string '"),
-                s.clone(),
-                build::string_lit("' to INT64"),
-            ],
-        )];
-        let raised = self.raise_owned(message);
         pc(move |w| {
             w.append("(CASE WHEN ")
                 .expr(self, s, 4)?
@@ -781,17 +774,51 @@ impl Sqlite {
             digits(w)?;
             w.append(" <> '' AND ");
             digits(w)?;
-            w.append(" NOT GLOB '*[^0-9]*' AND length(trim(")
+            w.append(" NOT GLOB '*[^0-9]*' AND length(")
                 .expr(self, s, 0)?
-                .append(")) - length(");
+                .append(") - length(");
             digits(w)?;
-            w.append(") <= 1 THEN CAST(trim(")
+            w.append(") <= 1 THEN CAST(")
                 .expr(self, s, 0)?
-                .append(") AS INTEGER) ELSE ");
-            raised(w)?;
+                .append(" AS INTEGER) ELSE ");
+            let message = ansi::raise_args(self, lite_sql::RaiseKind::TextNotInteger, std::slice::from_ref(s))?;
+            self.raise(&message)(w)?;
             w.append(" END)");
             Ok(())
         })
+    }
+
+    /// Java's parseFloat arm of `variantAwareCast` (main's Phase 8): legend-pure's grammar, surrounding whitespace and
+    /// one trailing f accepted. The text is read once (t); the sign stripped (u), its leading zeros (z), a bare point or
+    /// exponent given a digit (p), and the result (n) is JSON's number grammar, the one test SQLite has. NaN raises
+    /// PARSED_NAN_NOT_HELD and an infinity is SQLite's own.
+    pub(crate) fn parse_float_arm(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
+        let t = build::derived(None, "__pf_t");
+        w.append("(SELECT CASE WHEN __pf_t IS NULL THEN NULL WHEN __pf_t IN ('NaN', '+NaN', '-NaN') THEN ");
+        let nan = ansi::raise_args(self, lite_sql::RaiseKind::ParsedNanNotHeld, &[])?;
+        self.raise(&nan)(w)?;
+        w.append(concat!(
+            " WHEN __pf_t IN ('Infinity', '+Infinity') THEN 9e999 WHEN __pf_t = '-Infinity' THEN -9e999",
+            " WHEN __pf_t NOT GLOB '*[^0-9.eE+-]*' AND (__pf_u GLOB '[0-9]*' OR __pf_u GLOB '.[0-9]*')",
+            " AND replace(replace(lower(__pf_u), 'e+', 'e'), 'e-', 'e') NOT GLOB '*[+-]*'",
+            " AND CASE WHEN json_valid(__pf_n) THEN json_type(__pf_n) IN ('integer', 'real') ELSE 0 END",
+            " THEN CAST(__pf_n AS REAL) ELSE "
+        ));
+        let not_float = ansi::raise_args(self, lite_sql::RaiseKind::TextNotFloat, std::slice::from_ref(&t))?;
+        self.raise(&not_float)(w)?;
+        w.append(concat!(
+            " END FROM (SELECT __pf_t, __pf_u, CASE WHEN substr(__pf_t, 1, 1) = '-' THEN '-' ELSE '' END",
+            " || replace(replace(CASE WHEN __pf_p GLOB '*.' THEN __pf_p || '0' ELSE __pf_p END, '.e',",
+            " '.0e'), '.E', '.0E') AS __pf_n FROM (SELECT __pf_t, __pf_u, CASE WHEN __pf_z = '' OR",
+            " substr(__pf_z, 1, 1) IN ('.', 'e', 'E') THEN '0' || __pf_z ELSE __pf_z END AS __pf_p FROM",
+            " (SELECT __pf_t, __pf_u, ltrim(__pf_u, '0') AS __pf_z FROM (SELECT __pf_t, CASE WHEN",
+            " substr(__pf_t, 1, 1) IN ('+', '-') THEN substr(__pf_t, 2) ELSE __pf_t END AS __pf_u FROM",
+            " (SELECT CASE WHEN __pf_s GLOB '*[fF]' THEN substr(__pf_s, 1, length(__pf_s) - 1)",
+            " ELSE __pf_s END AS __pf_t FROM (SELECT trim("
+        ));
+        w.expr(self, v, 0)?
+            .append(", char(9, 10, 11, 12, 13, 32)) AS __pf_s)))))))");
+        Ok(())
     }
 
     /// GREATEST/LEAST over the arguments, each replaced by the next non-NULL one when it is NULL (Java's

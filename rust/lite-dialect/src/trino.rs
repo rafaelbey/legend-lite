@@ -506,6 +506,29 @@ fn element_only(l: &Lambda, f: SqlFn) -> Result<(), Refusal> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Trino {
+    /// A parseFloat (main's Phase 8): a refusal raised Trino's own "Cannot cast" -- legend-pure's grammar in Java regex
+    /// (`\s` for the POSIX class), the trailing f stripped and the text trimmed before the cast, else lite's kind.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = ansi::FLOAT_GRAMMAR.replace("[[:space:]]", "\\s");
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.append("regexp_like(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", '{grammar}')"));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(trim(regexp_replace(")
+                    .expr(self, value, 0)?
+                    .append(", '[fF]\\s*$', '')) AS DOUBLE)");
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `format`'s six decimals (Java's, NaN and the infinities by name),
     /// trimmed by the standard's trailing trim.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -1029,11 +1052,13 @@ impl AnsiSqlRenderer for Trino {
     }
 
     fn struct_insert(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
-        let st = type_of(arg(args, 0)?);
-        let (Some(SqlType::Struct { fields }), SqlExpr::StringLit { value: name, .. }) = (st, arg(args, 1)?) else {
-            return Err(Refusal::capability(
-                "struct_insert over an untyped struct reached Trino",
-            ));
+        // Java's `!(st instanceof Struct) || !(args.get(1) instanceof StringLit)`: the name read only for a struct
+        let untyped = || Refusal::capability("struct_insert over an untyped struct reached Trino");
+        let Some(SqlType::Struct { fields }) = type_of(arg(args, 0)?) else {
+            return Err(untyped());
+        };
+        let SqlExpr::StringLit { value: name, .. } = arg(args, 1)? else {
+            return Err(untyped());
         };
         let Some(added) = type_of(arg(args, 2)?) else {
             return Err(Refusal::capability(

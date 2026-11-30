@@ -1126,7 +1126,48 @@ fn spell(src: &SqlSource, table: Option<&str>, into: &mut Vec<Projection>) -> Re
 // The renderer (Java's overrides of AnsiSqlRenderer)
 // ==================================================================
 
+/// Java's `heldYear` (main's S340, ruled 2026-11-15): BigQuery holds a DATE and a DATETIME from 0001-01-01 to
+/// 9999-12-31, a literal outside that range refused at planning, by name (a date COMPUTED in SQL stays the database's
+/// own raise). The year is the text before the first '-' past the first character, read as Java's `Long.parseLong`.
+fn held_year(iso: &str, what: &str) -> Result<(), Refusal> {
+    let end = iso.char_indices().skip(1).find(|(_, c)| *c == '-').map(|(i, _)| i);
+    let text = &iso[..end.unwrap_or(iso.len())];
+    let year: i64 = text.parse().map_err(|_| Refusal {
+        class: Refusal::NUMBER_FORMAT,
+        message: format!("For input string: \"{text}\""),
+    })?;
+    if !(1..=9999).contains(&year) {
+        return Err(Refusal::capability(format!(
+            "the {what} {iso} is outside BigQuery's range: it holds dates from 0001-01-01 to 9999-12-31 (S340)"
+        )));
+    }
+    Ok(())
+}
+
 impl AnsiSqlRenderer for BigQuery {
+    /// A parseFloat (main's Phase 8): legend-pure's grammar, lite's TEXT_NOT_FLOAT by name, never the cast's own error.
+    fn parse_float(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        let grammar = self.string_lit(ansi::FLOAT_GRAMMAR)?;
+        let trailing = self.string_lit("[fF][[:space:]]*$")?;
+        ansi::guarded_parse_float(
+            self,
+            w,
+            value,
+            &|w| {
+                w.append("REGEXP_CONTAINS(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", {grammar})"));
+                Ok(())
+            },
+            &|w| {
+                w.append("CAST(TRIM(REGEXP_REPLACE(")
+                    .expr(self, value, 0)?
+                    .append(&format!(", {trailing}, '')) AS FLOAT64)"));
+                Ok(())
+            },
+        )
+    }
     /// A Float's text (Java's `floatToText`, main's S311): `FORMAT`'s six decimals, trimmed; its `nan` and `inf` by Pure's
     /// names.
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
@@ -1491,7 +1532,14 @@ impl AnsiSqlRenderer for BigQuery {
     /// A naive date-time is a DATETIME; it holds microseconds (a literal with nine digits is refused, measured), and a
     /// literal of a finer digit is refused at planning ([`AnsiSqlRenderer::literal_fraction_digits`]; main's S181, A7).
     fn timestamp_lit(&self, iso: &str) -> Result<String, Refusal> {
+        held_year(iso, "date-time")?;
         Ok(format!("DATETIME '{}'", iso.replace('T', " ")))
+    }
+
+    /// A date literal, its year held by BigQuery or refused at planning ([`held_year`], main's S340).
+    fn date_lit(&self, iso: &str) -> Result<String, Refusal> {
+        held_year(iso, "date")?;
+        Ok(format!("DATE '{iso}'"))
     }
 
     /// 6: its `DATETIME` keeps microseconds (main's S181, A7, 2026-11-10).
@@ -1621,8 +1669,22 @@ impl AnsiSqlRenderer for BigQuery {
             // DuckDB's list(v ORDER BY k): ascending, NULLs last
             SqlExpr::OrderedListAgg { value, order_by, .. } => {
                 w.append("ARRAY_AGG(").expr(self, value, 0)?.append(" ORDER BY ");
-                w.piece(&*aggregates::order_key(self.ex(order_by, 0), true, false))?
-                    .append(")");
+                // BigQuery orders no STRUCT: a struct key written as its fields in order, each with its NULLs last
+                // (main's step 6, slice 6.2)
+                if let Some(SqlType::Struct { fields }) = type_of(order_by) {
+                    for (i, f) in fields.iter().enumerate() {
+                        let name = self.ident(&f.name);
+                        let field = pc(move |w: &mut SqlWriter| {
+                            w.append("(").expr(self, order_by, 0)?.append(").").append(&name);
+                            Ok(())
+                        });
+                        w.append(if i > 0 { ", " } else { "" })
+                            .piece(&*aggregates::order_key(field, true, false))?;
+                    }
+                } else {
+                    w.piece(&*aggregates::order_key(self.ex(order_by, 0), true, false))?;
+                }
+                w.append(")");
                 Ok(())
             }
             SqlExpr::Membership { collection, .. } if matches!(collection.as_ref(), SqlExpr::PlanParam { .. }) => {

@@ -36,19 +36,23 @@ impl MariaDb {
         use SqlFn as F;
         let call_type = fact_type(t);
         match f {
-            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
-            // replay's
-            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MariaDb.java:call
-            F::CastInt
-            | F::CastFloat
-            | F::AcosInDomain
-            | F::AsinInDomain
-            | F::IsNumeric
-            | F::SubstringAsGiven
-            | F::SameInOrder
-            | F::SameInAnyOrder
-            | F::RoundRaw
-            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // main's new functions at 8d6bc27c5: the database's own, as given
+            F::CastInt | F::CastFloat => ansi::raw_cast(self, w, f, a, parent_prec),
+            F::AcosInDomain => {
+                w.function(self, "ACOS", a)?;
+                Ok(())
+            }
+            F::AsinInDomain => {
+                w.function(self, "ASIN", a)?;
+                Ok(())
+            }
+            F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
+            F::SubstringAsGiven => {
+                w.append("SUBSTRING(").list(self, a)?.append(")");
+                Ok(())
+            }
+            F::SameInOrder | F::SameInAnyOrder => ansi::same_values(self, w, f, a),
+            F::RoundRaw | F::DecimalRaw => ansi::as_given(self, w, f, a, "ROUND", None),
             // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
             F::ConcatWs => {
                 w.append("CONCAT_WS(").list(self, a)?.append(")");
@@ -666,6 +670,8 @@ impl MariaDb {
     /// Java's `equalArm`: a composite pair compared as its compact JSON.
     fn equal_arm(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], parent_prec: i32) -> Result<(), Refusal> {
         if a.len() == 2 && (composite(&a[0]) || composite(&a[1])) {
+            // two lists of exact numbers at two scales, as their JSON texts, refused (main's register S139 rule)
+            crate::same_values::refuse_exact_numbers_of_two_scales(a)?;
             let left = self.compact(self.ex(&a[0], 0));
             let right = self.compact(self.ex(&a[1], 0));
             w.append("(")
@@ -776,28 +782,45 @@ impl MariaDb {
         text("1")
     }
 
-    /// Java's `parseInt`: DuckDB's 64-bit parse, else an error.
+    /// Java's `parseInt` (main's Phase 8): legend-pure's parseInteger, no TRIM (it raises on surrounding whitespace in
+    /// both modes), else TEXT_NOT_INTEGER by name.
     fn parse_int<'a>(&'a self, s: &'a SqlExpr) -> P<'a> {
         pc(move |w| {
             w.append("(CASE WHEN ")
                 .expr(self, s, 4)?
-                .append(" IS NULL THEN NULL WHEN TRIM(")
-                .expr(self, s, 0)?;
-            w.append(") REGEXP '^[+-]?[0-9]+$' THEN CAST(TRIM(")
+                .append(" IS NULL THEN NULL WHEN ")
+                .expr(self, s, 4)?;
+            w.append(" REGEXP '^[+-]?[0-9]+$' THEN CAST(")
                 .expr(self, s, 0)?
-                .append(") AS SIGNED) ELSE ");
-            let message = [build::call(
-                SqlFn::Concat,
-                vec![
-                    build::string_lit("Could not convert string '"),
-                    s.clone(),
-                    build::string_lit("' to INT64"),
-                ],
-            )];
+                .append(" AS SIGNED) ELSE ");
+            let message = ansi::raise_args(self, lite_sql::RaiseKind::TextNotInteger, std::slice::from_ref(s))?;
             let raise = self.raise(&message, Some(&SqlType::Scalar(Scalar::Bigint)));
             w.piece(&*raise)?.append(" END)");
             Ok(())
         })
+    }
+
+    /// Java's parseFloat arm of `variantAwareCast` (main's Phase 8): legend-pure's grammar, one rule on every database
+    /// -- surrounding whitespace and one trailing f accepted -- NaN and the infinities, which a DOUBLE here cannot hold,
+    /// raising NOT_FINITE_NOT_HELD by name (S138), any other text TEXT_NOT_FLOAT.
+    pub(super) fn parse_float_arm(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
+        let double = SqlType::Scalar(Scalar::Double);
+        w.append("(CASE WHEN ").expr(self, v, 4)?.append(
+            " REGEXP '^[[:space:]]*[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?[fF]?[[:space:]]*$' THEN CAST(",
+        );
+        w.expr(self, v, 0)?.append(" AS DOUBLE) WHEN ").expr(self, v, 4)?;
+        w.append(" REGEXP '^[[:space:]]*[+-]?(NaN|Infinity)[[:space:]]*$' THEN ");
+        let not_finite = ansi::raise_args(
+            self,
+            lite_sql::RaiseKind::NotFiniteNotHeld,
+            &[build::string_lit(self.product())],
+        )?;
+        w.piece(&*self.raise(&not_finite, Some(&double)))?;
+        w.append(" WHEN ").expr(self, v, 4)?.append(" IS NOT NULL THEN ");
+        let not_float = ansi::raise_args(self, lite_sql::RaiseKind::TextNotFloat, std::slice::from_ref(v))?;
+        w.piece(&*self.raise(&not_float, Some(&double)))?;
+        w.append(" END)");
+        Ok(())
     }
 
     /// Java's `nullSkipping`: GREATEST/LEAST over the arguments, each NULL replaced by the next non-NULL one.
@@ -1166,7 +1189,9 @@ impl MariaDb {
             )));
         }
         let x = arg(a, 0)?;
-        let repeat = self.string_literal(&format!("^(?:[\\s\\S]*?(?:{p})){{"));
+        // each earlier match is an ATOMIC group ((?>...)): once the scan has taken a match it is not split again to make
+        // room for another (main's independent audit of 2026-11-26)
+        let repeat = self.string_literal(&format!("^(?>[\\s\\S]*?(?:{p})){{"));
         let kth_tail = self.string_literal(&format!("}}[\\s\\S]*?({p})[\\s\\S]*\\z"));
         let group = self.string_literal(&self.group_ref(r#ref));
         let k = text("__k.\"__n\"");
