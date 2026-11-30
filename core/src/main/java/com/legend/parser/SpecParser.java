@@ -36,7 +36,7 @@ public final class SpecParser {
      *  grammar, so its level: text that is not a lambda becomes a parameterless one spanning
      *  all its tokens, as legend-engine wraps it. */
     public static LambdaFunction parseLambda(String source) {
-        return RustParsers.provider().lambda(Objects.requireNonNull(source, "source"));
+        return RustParsers.provider().lambda(Objects.requireNonNull(source, "source"), GrammarLevel.LEGEND_ENGINE);
     }
 
     /** A lambda's text at {@code dialect} (main's J21 of the edge audit, 2026-11-17, merged 2026-11-30 at

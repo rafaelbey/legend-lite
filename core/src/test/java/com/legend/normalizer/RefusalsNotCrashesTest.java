@@ -202,8 +202,11 @@ class RefusalsNotCrashesTest {
     @DisplayName("a join hop to a table its database does not declare is the model's error, not an IllegalStateException")
     void aJoinHopToAnUndeclaredTableIsRefused() {
         // the database's own check (F, the engine's words) walls the database in a module; E, which runs first, names
-        // the hop
-        String database = "The table 'FIRM' can't be found in the database 't::DB' (join 'Person_Firm')";
+        // the hop. The database's words are upstream's since main's 8a4d11fae (the BE audits 2 and 3, merged
+        // 2026-11-30: CompileKind.MISSING_STORE_TABLE, legend-pure's DatabaseProcessor's sentence with its schema and the
+        // database's simple name), where until the merge they were lite's ("... in the database 't::DB' (join
+        // 'Person_Firm')"); the refusal (ruling 29's policy 2) stands
+        String database = "The table 'FIRM' can't be found in the schema 'default' in the database 'DB'";
         String hop = "Join 'Person_Firm' target table 'FIRM' not found in db 't::DB'; PM='firm', mapping=t::M";
         assertEquals(List.of("[9:1] " + hop), strict(JOIN_TO_AN_UNDECLARED_TABLE));
         Compiler.BuiltModule module = module(JOIN_TO_AN_UNDECLARED_TABLE);

@@ -45,9 +45,17 @@ class ServiceLoaderSitesTest {
             // exec's driver cells (DuckDB's, Postgres')
             Map.entry("com.legend.exec.DriverCells#<clinit>()", Set.of("com.legend.exec.DriverCells",
                     "(loader reaches 2)")),
-            // the parser's section grammars
-            Map.entry("com.legend.parser.SectionGrammarRegistry#build()", Set.of("com.legend.spi.SectionGrammar",
+            // the parser's section grammars (#<clinit>() on the Rust port, whose registry loads its overlays once when
+            // the class is made: the merge of main at 8d6bc27c5, 2026-11-30, main's #build())
+            Map.entry("com.legend.parser.SectionGrammarRegistry#<clinit>()", Set.of("com.legend.spi.SectionGrammar",
                     "(loader reaches 2)")),
+            // the Rust port's two seams (2026-11-03 and 2026-11-05; pinned at the merge of main at 8d6bc27c5,
+            // 2026-11-30): the SQL layer's dialects and the parser's doors find the Rust library's provider through
+            // their META-INF/services (neither depends on ffi code), each once, when its holder class is made
+            Map.entry("com.legend.parser.RustParsers$Found#<clinit>()", Set.of("com.legend.parser.RustParsers",
+                    "(loader reaches 2)")),
+            Map.entry("com.legend.sql.dialect.RustDialects$Found#<clinit>()",
+                    Set.of("com.legend.sql.dialect.RustDialects", "(loader reaches 2)")),
             // the test plan's extension codecs: the edge's seam (EdgeCodec, in the edge's jar alone)
             Map.entry("com.legend.testexecutionplan.TestPlanJson$Codecs#load()",
                     Set.of("com.legend.testexecutionplan.ExtensionCodec", "(loader reaches 2)")),
@@ -74,6 +82,12 @@ class ServiceLoaderSitesTest {
                     Set.of("com.legend.exec.MongoDbConnector")),
             Map.entry("libpostgres_cells.jar!/META-INF/services/com.legend.exec.DriverCells",
                     Set.of("com.legend.exec.PostgresCells")),
+            // the Rust port's two providers (pinned at the merge of main at 8d6bc27c5, 2026-11-30): the dialects and the
+            // parser's doors the Rust library answers, each in its seam library's jar
+            Map.entry("librust_dialect.jar!/META-INF/services/com.legend.sql.dialect.RustDialects",
+                    Set.of("com.legend.ffi.RustDialectProvider")),
+            Map.entry("librust_parser.jar!/META-INF/services/com.legend.parser.RustParsers",
+                    Set.of("com.legend.ffi.RustParserProvider")),
             // the tab's TeaVM resource supplier (the prelude for the browser)
             Map.entry("libtab.jar!/META-INF/services/org.teavm.classlib.ResourceSupplier",
                     Set.of("planner.PreludeResources")));

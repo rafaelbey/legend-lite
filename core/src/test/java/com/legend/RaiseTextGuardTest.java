@@ -48,10 +48,10 @@ class RaiseTextGuardTest {
             // the typed helpers' bodies: their message parameter IS a SqlExpr.RaiseText (PureSql.raise,
             // Scalars.guarded)
             "lowering/PureSql.java", 2,
-            "lowering/Scalars.java", 1,
-            // MongoDB's pipeline raises of a constant text (lite's own sentences, the S138 refusals' family): D1.1 moves
-            // them; until then counted here
-            "sql/dialect/MongoDb.java", 4);
+            "lowering/Scalars.java", 1);
+    // (sql/dialect/MongoDb.java, 4 -- MongoDB's pipeline raises of a constant text, main's Java -- out 2026-11-30, at the
+    // merge of main at 8d6bc27c5 into the Rust port: the port's MongoDb is a shim of the Rust library, which writes the
+    // pipeline; its raises are lite-dialect's, held to main's Java by the dialect differential)
     // (sql/dialect/FrameGuard.java, 1: exempt for one commit, the merge of main 3a217086a (#81), 2026-11-14; its two
     // raises are kinds since the next, WINDOW_FRAME_INVERTED and WINDOW_FRAME_OFFSET_INVALID)
 

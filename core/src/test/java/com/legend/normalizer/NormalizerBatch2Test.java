@@ -725,14 +725,18 @@ class NormalizerBatch2Test {
         // table for class '<set id>'. Please specify a main table using the ~mainTable directive." ('null' for an
         // unlabelled set); [Db]T and [Db2]T compile (one alias, the first's), which lite refuses (ruling 39, below).
         // Until 2026-11-15 lite named the class and the tables, and deferred a set reading no table
-        assertEquals(List.of("[19:1] Can't find the main table for class 'pid'. Please specify a main table using the"
+        // (the owner's ruling 48, 2026-11-30: ruling 39 re-ruled to main's aa9b01bf9 and 8a4d11fae, register row S1390
+        // rewritten -- two tables are legend-pure's words, the class's simple name, at NORMALIZE; until the merge of main
+        // at 8d6bc27c5 the engine's, naming the set id 'pid', at MAPPING)
+        assertEquals(List.of("[19:1] Can't find the main table for class 'P'. Please specify a main table using the"
                 + " ~mainTable directive."), strict(MAIN_TABLE_TWO_TABLES));
         assertEquals(List.of("[19:1] Can't find the main table for class 'null'. Please specify a main table using the"
                 + " ~mainTable directive."), strict(MAIN_TABLE_NONE));
-        // one table named through two databases: lite's refusal, as main has it -- a ruled divergence (the owner's
-        // ruling 39, 2026-11-15; the engine compiles it and reads w::Db's T). Between de0d0be35 and then it compiled
-        assertEquals(List.of("[19:1] Inconsistent database definitions for the mapping of class 'w::P': [w::Db, w::Db2]"),
-                strict(MAIN_TABLE_TWO_DATABASES));
+        // one table's name through two databases, each declaring its own T: two tables, legend-pure's words as main has
+        // them (the owner's ruling 48 re-ruling ruling 39, 2026-11-30: main's aa9b01bf9; until the merge of main at
+        // 8d6bc27c5 lite's "Inconsistent database definitions for the mapping of class 'w::P': [w::Db, w::Db2]")
+        assertEquals(List.of("[19:1] Can't find the main table for class 'P'. Please specify a main table using the"
+                + " ~mainTable directive."), strict(MAIN_TABLE_TWO_DATABASES));
         // a tolerant build withholds the class and its association: never anchored on the other set's table, nor on
         // the table the join derives for the end (until 2026-11-15's follow-up the join's T2 anchored it)
         Compiler.BuiltModule m = module(MAIN_TABLE_ASSOCIATION);

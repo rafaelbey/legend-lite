@@ -161,6 +161,10 @@ final class ConstantPools {
         return out;
     }
 
+    /** The Rust compiler library's path inside :ffi's jar, on each platform's name for it. */
+    private static final java.util.regex.Pattern RUST_LIBRARY_RESOURCE =
+            java.util.regex.Pattern.compile("rust/lite-ffi/jar/(lib)?lite_ffi\\.(dylib|so|dll)");
+
     /** Every resource of {@code jars} -- each entry that is no class file, directory or manifest (a .pure prelude, a
      *  .tsv table, a service file) -- by "jar name!/path", with its text read as UTF-8. */
     static Map<String, String> resourcesOfJars(List<Path> jars) {
@@ -175,6 +179,13 @@ final class ConstantPools {
                         continue;
                     }
                     String key = jar.getFileName() + "!/" + n;
+                    // the Rust compiler library, carried in :ffi's jar for a process outside Bazel (the Rust port,
+                    // 2026-11-03; //rust/lite-ffi:lite_ffi_jar_resource): machine code, no text a spelling could hide in,
+                    // and no class's -- skipped by its one path, never by its kind (the merge of main at 8d6bc27c5,
+                    // 2026-11-30: main's scan meets it there)
+                    if (RUST_LIBRARY_RESOURCE.matcher(n).matches()) {
+                        continue;
+                    }
                     // refused by name, never read as junk (the review of 139f03aba2, 2026-11-17): an archive inside the
                     // jar, a resource that is no UTF-8 text, a key two jars share
                     if (n.matches(".*\\.(jar|zip|war|gz|tgz|xz)$")) {

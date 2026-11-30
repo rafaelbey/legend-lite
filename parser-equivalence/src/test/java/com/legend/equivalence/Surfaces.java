@@ -58,12 +58,12 @@ public final class Surfaces {
 
     /** The lexer's {@code ###Section} headers, in order: name and content offset. */
     public static List<RustParsers.SectionHeader> sectionHeaders(String source) {
-        return RustParsers.provider().sectionHeaders(source);
+        return RustParsers.provider().sectionHeaders(source, com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
 
     /** The sections the parser reads with a grammar of its own (the overlays
      *  a ServiceLoader registers are {@code SectionGrammarRegistry.overlays()}). */
     public static List<String> knownSections() {
-        return RustParsers.provider().knownSections();
+        return RustParsers.provider().knownSections(com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
 }

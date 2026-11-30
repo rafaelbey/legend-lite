@@ -27,8 +27,8 @@ public final class RustParserProvider implements RustParsers {
     }
 
     @Override
-    public LambdaFunction lambda(String text) {
-        return FrontReader.lambda(answered("lambda", GrammarLevel.LEGEND_ENGINE, text), ANSWER_START);
+    public LambdaFunction lambda(String text, GrammarLevel dialect) {
+        return FrontReader.lambda(answered("lambda", dialect, text), ANSWER_START);
     }
 
     @Override
@@ -111,10 +111,10 @@ public final class RustParserProvider implements RustParsers {
     // (rust/lite-front/src/probes.rs), their answer JSON read here
 
     @Override
-    public List<SectionHeader> sectionHeaders(String text) {
+    public List<SectionHeader> sectionHeaders(String text, GrammarLevel dialect) {
         // the lexer's headers do not depend on the dialect: the door is passed one, and does not read it
         List<SectionHeader> out = new java.util.ArrayList<>();
-        for (Json.Node h : ((Json.Arr) Json.parse(call("sectionHeaders", GrammarLevel.LEGEND_ENGINE, text))).items()) {
+        for (Json.Node h : ((Json.Arr) Json.parse(call("sectionHeaders", dialect, text))).items()) {
             List<Json.Node> f = ((Json.Arr) h).items();
             out.add(new SectionHeader(((Json.Str) f.get(0)).value(), integer(f.get(1))));
         }
@@ -137,10 +137,10 @@ public final class RustParserProvider implements RustParsers {
     }
 
     @Override
-    public List<String> knownSections() {
+    public List<String> knownSections(GrammarLevel dialect) {
         // the sections are the parser's, whatever the dialect and the text: the door is passed both, and reads neither
         List<String> out = new java.util.ArrayList<>();
-        for (Json.Node s : ((Json.Arr) Json.parse(call("knownSections", GrammarLevel.LEGEND_ENGINE, ""))).items()) {
+        for (Json.Node s : ((Json.Arr) Json.parse(call("knownSections", dialect, ""))).items()) {
             out.add(((Json.Str) s).value());
         }
         return List.copyOf(out);

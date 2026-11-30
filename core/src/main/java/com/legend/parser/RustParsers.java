@@ -20,8 +20,10 @@ public interface RustParsers {
     /** {@link SpecParser#parse(String, GrammarLevel)}'s answer. */
     ValueSpecification spec(String text, GrammarLevel dialect);
 
-    /** {@link SpecParser#parseLambda(String)}'s answer. */
-    LambdaFunction lambda(String text);
+    /** {@link SpecParser#parseLambda(String)}'s answer at {@code dialect}, the level its caller names (legend-engine's
+     *  for the level-less door; the merge of main at {@code 8d6bc27c5}: J21 has the product name no engine level outside
+     *  the parser and the edge, so the parser hands it here). */
+    LambdaFunction lambda(String text, GrammarLevel dialect);
 
     /** {@link SpecParser#parseCodeBlock(String, GrammarLevel)}'s answer. */
     List<ValueSpecification> block(String text, GrammarLevel dialect);
@@ -50,7 +52,7 @@ public interface RustParsers {
     // tests judge the Rust parser through them once the Java one is deleted. No product code calls them.
 
     /** The lexer's {@code ###Section} headers in {@code text}, in order: each one's name and content offset. */
-    List<SectionHeader> sectionHeaders(String text);
+    List<SectionHeader> sectionHeaders(String text, GrammarLevel dialect);
 
     /**
      * The strict element sites: every top-level {@code Class}, {@code Enum}, {@code Profile}, {@code Association} and
@@ -68,7 +70,7 @@ public interface RustParsers {
     List<DatabaseSite> databaseSites(String text, GrammarLevel dialect);
 
     /** The sections the model parser reads with a grammar of its own (the registry's built-in half, not overlays). */
-    List<String> knownSections();
+    List<String> knownSections(GrammarLevel dialect);
 
     /**
      * THE PRELUDE GENERATOR'S PROBE (step 6b: spec/src/gen's {@code PreludeGenerator}, a build action, which cut each

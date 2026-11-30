@@ -153,7 +153,10 @@ class DialectBoundaryTest {
             // 20 -> 13 (2026-11-19, A2 of the compatibility program, stage A ratified by the user 2026-11-19): those
             // two switches left with the printers (legend-engine's SQL text deleted, CP-4); the registry's arms stay (a
             // guard moving down only: approved by the user 2026-11-19 ~20:45 ("Approved to move guards down"))
-            "PureText.java", 13);
+            // 13 -> 2 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port): the registry's twelve arms are one,
+            // the twelve product databases refused by name until the Rust library's upstream style (ruling 48), beside
+            // the arm that hands the rest to Databases
+            "PureText.java", 2);
 
     /** Lines deciding by a database's NAME as a string ({@code "DB2".equals(t)}, {@code case "H2" ->}) outside the
      *  dialect package, by file. Added 2026-10-03 (C3a), pinned at what is left; shrink-only. */
@@ -191,7 +194,7 @@ class DialectBoundaryTest {
             // counted 7; it names all eleven now
             // 11 -> 12 (2026-10-17, docs/MONGODB_PLAN_2026_10_16.md D2 and D4): the MongoDb target, a dialect class
             // like the others, constructed by the owner for the MongoDB type
-            "Databases.java", 12,
+            "Databases.java", 12
             // EngineText.java 5 -> 0, row deleted (2026-11-13, phase D's O3): legend-engine's text printers are the
             // edge's, constructed by PureText (below), never by the planner
             // 0 -> 12 (2026-11-12, phase D's D1.0, the spelling hook approved by the orchestrator): the edge's dialect
@@ -202,7 +205,10 @@ class DialectBoundaryTest {
             // printer constructions left with the printers (legend-engine's SQL text deleted, CP-4); the edge's dialect
             // registry stays
             // (a guard moving down only: approved by the user 2026-11-19 ~20:45 ("Approved to move guards down"))
-            "PureText.java", 12);
+            // PureText.java 12 -> 0, row deleted (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port): the twelve
+            // edge Java subclasses of the product dialects are not on the port, whose dialects are the Rust library's
+            // behind final shims; the edge's spellings are the Rust library's upstream style (ruling 48, stage B's B2)
+            );
 
     /** Lines spelling a JDBC URL, by file: only a database's connector opens it (C3b; connectors since 2026-10-16). */
     // Sessions.java 9 -> 10 (2026-10-11, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §13): a MariaDB connection's

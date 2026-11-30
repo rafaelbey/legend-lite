@@ -191,7 +191,11 @@ class ModelTextInjectionFuzzTest {
             String code = ((Json.Obj) c).getString("pureCode");
             String text = code.startsWith("###") ? code : "###Pure\n" + code;
             try {
-                Json.Obj parsed = Json.parseObject(com.legend.parser.PmcdParser.parseDocument(text, false));
+                // through the product's parse door, at lite's grammar (the merge of main at 8d6bc27c5, 2026-11-30: main's
+                // model routes are lite/v1's, at LEGEND_LITE, J21; PmcdParser's level-less door is legend-engine's, where
+                // the port's front refuses a line break in a quoted Relational name by the owner's ruling 47, which
+                // LEGEND_LITE accepts as main does)
+                Json.Obj parsed = Json.parseObject(com.legend.door.Parse.documentJson(text, false));
                 for (Json.Node e : parsed.getArr("elements").items()) {
                     if (!"sectionIndex".equals(((Json.Obj) e).getStringOr("_type", ""))) {
                         out.add(e);
@@ -388,7 +392,10 @@ class ModelTextInjectionFuzzTest {
             // S1088): ruling 18 holds against main's F2 (d00692eee) -- the port's front refuses a raw line break inside
             // a quoted Relational name at LEGEND_ENGINE, as legend-engine's grammar does, so the four line-break payloads
             // (a\nZQXMARK, a\r\nZQXMARK, a)\nZQXMARK, a';\n}...) are refused by name at this place, never written
-            Map.entry("createClass, the source's column", 24),
+            // 24 -> 28 (2026-11-30, the merge of main at 8d6bc27c5): main's model routes moved to lite/v1, which
+            // compiles at LEGEND_LITE (J21), where ruling 47 accepts the line break as main does, so the four are
+            // written; LEGEND_ENGINE still refuses them (ruling 47 unchanged)
+            Map.entry("createClass, the source's column", 28),
             Map.entry("createClass, the source's table", 1),
             Map.entry("createDataSpace, the data space's description", 29),
             Map.entry("createDataSpace, the data space's name", 1),

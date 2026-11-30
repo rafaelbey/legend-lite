@@ -616,7 +616,9 @@ final class ArchitectureTest {
             .or().haveFullyQualifiedName("com.legend.TypedQuery")
             .or().haveFullyQualifiedName("com.legend.HeldModels")
             .or().resideInAnyPackage("com.legend.planner..", "com.legend.lowering..", "com.legend.compiler..",
-                    "com.legend.resolver..", "com.legend.normalizer..", "com.legend.parser..", "com.legend.lexer..",
+                    // (com.legend.lexer.. left 2026-11-30, at the merge of main at 8d6bc27c5: the Java lexer was deleted
+                    // on the Rust port 2026-11-06, and main's GuardNamesExistTest refuses a package no class is in)
+                    "com.legend.resolver..", "com.legend.normalizer..", "com.legend.parser..",
                     "com.legend.sql..", "com.legend.testplan..", "com.legend.diagnostics..")
             .should().dependOnClassesThat().haveFullyQualifiedName("java.io.FileOutputStream")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.io.FileWriter")
@@ -817,8 +819,8 @@ final class ArchitectureTest {
      * ArchUnit reads a lambda's calls as its enclosing method's, so a question asked when a callback is MADE would pass
      * for one asked when it RUNS. A parse entry ({@link #isParseEntry}) is a constructor or a method of a lexer or
      * parser class that is not data the parse made or names (an exception, an enum, a record, the token stream), and
-     * {@code ModelFromProtocol}'s {@code of} and {@code element}; the IDE's indexer reads a lexed document's tokens with
-     * two of the parser's token helpers ({@link #TOKEN_READERS}), named. The embedded languages' readers are entries
+     * {@code ModelFromProtocol}'s {@code of} and {@code element} (main's IDE indexer and its two token helpers left with
+     * the ide package and the Java parser on the Rust port). The embedded languages' readers are entries
      * too (C5-J's last round, A1, 2026-11-15): every method of an island's reader but a word's test it names
      * ({@link #ISLAND_READERS}, {@link #ISLAND_READER_HELPERS}), and a dialect's parse ({@code InputDialect#parse}); they
      * sit in the protocol layer, which cannot ask (7b), so their callers are the readers and dialects themselves
@@ -940,11 +942,9 @@ final class ArchitectureTest {
             "text", "lineOf", "columnOf", "startLine", "startColumn", "endLine", "endColumn", "at", "asList", "slice",
             "sectionHeaders", "skippedSections", "sectionContentLine");
 
-    /** The parser's token helpers the IDE's indexer ({@code ide.ModelIndexer}) reads a lexed document with, by owner and
-     *  name (C5-J item 1, 2026-11-15): a lookahead and an error at a token, over tokens the door lexed (its caller,
-     *  {@code ide.ModelOrchestrator}, lexes through {@code ide.DocumentParse.tokens}) -- reads, never a parse. */
-    static final java.util.Set<String> TOKEN_READERS = java.util.Set.of(
-            "com.legend.parser.ElementParser#looksLikeTaggedValueBlock", "com.legend.parser.TokenStreamCursor#throwAt");
+    // (main's TOKEN_READERS, the parser's token helpers the IDE's indexer read -- ElementParser#looksLikeTaggedValueBlock
+    // and TokenStreamCursor#throwAt -- left 2026-11-30, at the merge of main at 8d6bc27c5: the ide package and the Java
+    // parser were deleted on the Rust port 2026-11-06, and main's GuardNamesExistTest refuses a name that is not there)
 
     /** Whether {@code a} enters the lexer, the parser or the model's records door ({@link #everyParseIsReachedThroughADoorThatAsks}). */
     static boolean isParseEntry(com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> a) {
@@ -966,8 +966,7 @@ final class ArchitectureTest {
                 && com.legend.protocol.sql.InputDialect.class.isAssignableFrom(owner.reflect())) {
             return true;
         }
-        if (!(p.equals("com.legend.lexer") || p.startsWith("com.legend.lexer.") || p.equals("com.legend.parser")
-                || p.startsWith("com.legend.parser."))) {
+        if (!(p.equals("com.legend.parser") || p.startsWith("com.legend.parser."))) {
             return false;
         }
         // data the parse made or names: its error, an enum, a record -- read off the class itself, since an import of
@@ -978,9 +977,9 @@ final class ArchitectureTest {
             return false;
         }
         // (main's TokenStream readers' arm, by TOKEN_STREAM_READERS, is not here: the Java lexer was deleted on the Rust
-        // port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23)
-        return !(TOKEN_READERS.contains(owner.getName() + "#" + a.getName())
-                && topLevel(a.getOriginOwner()).equals("com.legend.ide.ModelIndexer"));
+        // port, phase 2 step 6b, 2026-11-06; the merge of main at 4dfbb5b76, 2026-11-23; nor its IDE indexer's token
+        // readers' arm, TOKEN_READERS, since the merge of main at 8d6bc27c5, 2026-11-30)
+        return true;
     }
 
     /** The embedded languages' readers (C5-J's last round, A1, 2026-11-15), by class: each reads an island's text --
@@ -1016,14 +1015,15 @@ final class ArchitectureTest {
      *  the island readers and dialects ({@link #ISLAND_READERS}, {@link #ISLAND_DIALECTS}) and the parse doors reaches a
      *  parse entry. */
     static final com.tngtech.archunit.lang.ArchRule PARSE_BY_THE_DOORS = noClasses()
-            .that().resideOutsideOfPackages("com.legend.lexer..", "com.legend.parser..")
+            // (com.legend.lexer.. and com.legend.ide.DocumentParse left 2026-11-30, at the merge of main at 8d6bc27c5:
+            // deleted on the Rust port 2026-11-06; main's GuardNamesExistTest refuses a name that is not there)
+            .that().resideOutsideOfPackages("com.legend.parser..")
             // the model package's records door alone (the last round's re-check, 2026-11-15): the whole package was
             // exempt, harmless until the island readers it may reach (:protocol) became parse entries
             .and(com.tngtech.archunit.base.DescribedPredicate.describe("are not the model's records door",
                     c -> !topLevel(c).equals("com.legend.model.ModelFromProtocol")))
             .and().doNotHaveFullyQualifiedName("com.legend.door.Parse")
             .and().doNotHaveFullyQualifiedName("com.legend.door.ModelFromText")
-            .and().doNotHaveFullyQualifiedName("com.legend.ide.DocumentParse")
             .and(com.tngtech.archunit.base.DescribedPredicate.describe("are no island's reader or dialect",
                     c -> !ISLAND_READERS.contains(topLevel(c)) && !ISLAND_DIALECTS.contains(topLevel(c))))
             .should().accessTargetWhere(reachesCodeUnitWhere("a parse entry (the lexer's, the parser's, the model's"
@@ -2620,6 +2620,10 @@ final class ArchitectureTest {
      */
     static final com.tngtech.archunit.lang.ArchRule DIALECTS_ARE_THE_PRODUCTS_OR_THE_EDGES = classes()
             .that().areAssignableTo(com.legend.sql.dialect.SqlDialect.class)
+            // the Rust port (merged 2026-11-30 at main's 8d6bc27c5): com.legend.ffi.RustDialect, the one class that
+            // answers a dialect through the Rust library (the shims in sql.dialect delegate to it; it lives with the
+            // shim's other seam classes, :rust_dialect, since 2026-11-03) -- the dialects' seam, not a third dialect
+            .and().doNotHaveFullyQualifiedName("com.legend.ffi.RustDialect")
             .should().resideInAnyPackage("com.legend.sql.dialect..", "com.legend.edge..")
             .as("a dialect is the product's (sql.dialect) or the edge's (PureText)");
 
