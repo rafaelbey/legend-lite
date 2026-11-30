@@ -239,8 +239,8 @@ public final class RelationalTypeInference {
                 // possible, else no rule (relationalExtension.pure:1408-1436, :1209-1218), so plus(INTEGER, FLOAT) is
                 // the engine's INTEGER where the database returns 1.5; times is the safe type of its first two
                 // arguments, the rest unread (:1773-1782). Lite diverges, view columns and the metamodel's seeded rows
-                // alike (the owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, 4993f536a, its row
-                // S400 then S500; from 2026-11-13 to 2026-11-17 the engine's rules, S1378, ruling 34; before, the safe
+                // alike (the owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, 4993f536a, PR #102's
+                // S500; from 2026-11-13 to 2026-11-17 the engine's rules, S1378, ruling 34; before, the safe
                 // type over every argument). Over a string or date operand, the engine's rule ({@link #operator}).
                 // divide is DOUBLE, above.
                 case "plus" -> {
@@ -395,7 +395,7 @@ public final class RelationalTypeInference {
     }
 
     /** plus, minus and times over several arguments (minus and times over one, written -x and x), sub over two (the
-     *  owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, its rows S400 then S500). An argument with
+     *  owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, PR #102's S500). An argument with
      *  no type leaves no type, whichever arguments the engine's rule reads (until 2026-11-17 it dropped out and the
      *  rest were typed): times and sub read their first two alone (relationalExtension.pure:1774-1782, :1638-1645),
      *  so {@code times(I, F, nope(x))} is the engine's FLOAT and lite's none, the safer answer. Numeric operands alone

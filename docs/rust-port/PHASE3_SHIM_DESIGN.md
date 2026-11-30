@@ -436,7 +436,10 @@ Each with my recommendation first.
     merge, the port's S128 to S196 are renumbered into it, with every citation. **Amended 2026-11-16 (the owner's ruling):** S300 to S399 are the port's
     so far; S400 to S999 are left to upstream (its Deephaven line holds S400-S499, its bug-fix branches java_bugFixes*
     hold S500-S599); S1000 and up are the port's (the element slice's first, S1000 to S1004; S1005 the qualified call
-    under an import; `docs/SEMANTICS_REGISTER.md`'s numbering note).
+    under an import; `docs/SEMANTICS_REGISTER.md`'s numbering note). **Noted 2026-11-30 (stage B of ruling 46, at
+    main's `8d6bc27c5`; ruling 48):** main now numbers its own rows up to S436, and S400-S402, S405 and S420-S436 are
+    inside the S400-S499 block assigned above to its Deephaven line; main's numbers stay main's (ruling 46), none is a
+    port row, and the port's new rows stay S1091 and up.
 16. **The browser modules are re-frozen from `main`** (2026-11-11): `wasm/planner/` and `sdlc-server/page/` are built by
     TeaVM from pristine `main` at `c4a39e06d` and frozen, so they write `main`'s plan format (v31) and the tab's Output
     into a table works again; the list of inputs where the frozen module and the Rust parser differ is regenerated.
@@ -786,7 +789,7 @@ Each with my recommendation first.
     - Its own batch, in Java and the Rust renderers (`lite-dialect`) together, after the typer slice's stage 1c and
       before the Rust typer: every moved plan, lowering and test plan measured first and re-frozen with attribution;
       the PCT's known failures for `indexOf` and `substring` expected to pass by default. The engine's SQL differs: a
-      port row, as PR #102's S400 records the engine's arithmetic. The Java bug-fix branch carries main's S130 and
+      port row, as PR #102's S500 records the engine's arithmetic. The Java bug-fix branch carries main's S130 and
       S134, so the change goes to main's line through it.
 
 46. **Keeping up with main** (2026-11-23; the read-only survey `port-scratch/mainsync/REPORT.md`: origin/main

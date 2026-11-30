@@ -262,8 +262,8 @@ fn infer_in<'a>(
                 // rule); plus and minus over several are their FIRST argument's type when a safe type over all of them
                 // is possible, else no rule (:1408-1436, :1209-1218); times is the safe type of its first two
                 // arguments, the rest unread (:1773-1782). divide is DOUBLE, above.
-                // since 2026-11-17 (the owner's ruling on register row S1006: PR #102's rules, 4993f536a, its rows S400
-                // then S500): over numeric operands the database's promotion over every argument, view columns and
+                // since 2026-11-17 (the owner's ruling on register row S1006: PR #102's rules, 4993f536a, PR #102's
+                // S500): over numeric operands the database's promotion over every argument, view columns and
                 // the metamodel's seeded rows alike (`operator`); plus over one argument keeps the engine's widening, a
                 // REAL a DOUBLE as sum's
                 "plus" if f.args.len() == 1 => match infer_in(&f.args[0], db, ctx, expanding)? {
@@ -447,7 +447,7 @@ fn every_type<'a>(
 }
 
 /// `operator(op, args)`: plus, minus and times over several arguments (minus and times over one), sub over two (the
-/// owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, its rows S400 then S500; until then plus and
+/// owner's ruling of 2026-11-17 on register row S1006: PR #102's rules, PR #102's S500; until then plus and
 /// minus over several were their first argument's type where a safe type was possible, the engine's rule). An argument
 /// with no type leaves no type; numeric operands alone are the database's `promotion`; any other is the engine's rule
 /// as its safe type: plus and minus over several their safe type, times its first two's, sub over two of one raw kind
