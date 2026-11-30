@@ -2806,6 +2806,11 @@ impl crate::dialect::SqlDialect for Sqlite {
         500_000
     }
 
+    /// SQLITE_MAX_COMPOUND_SELECT, 500 terms of a compound SELECT by default (`main`'s SQLite.java, merged 2026-11-30).
+    fn fused_members(&self) -> i32 {
+        500
+    }
+
     /// A read transaction is one snapshot.
     fn keys_snapshot(&self) -> Result<KeysSnapshot, Refusal> {
         Ok(KeysSnapshot::Transaction)

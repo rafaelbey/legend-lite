@@ -52,6 +52,16 @@ public class MariaDb implements SqlDialect {
     }
 
     @Override
+    public List<String> testSessionSetup() {
+        return rust.testSessionSetup();
+    }
+
+    @Override
+    public com.legend.sql.SqlExpr.FloatLit.Kind floatLiteralKind() {
+        return rust.floatLiteralKind();
+    }
+
+    @Override
     public int timestampColumnDigits() {
         return rust.timestampColumnDigits();
     }
@@ -107,6 +117,11 @@ public class MariaDb implements SqlDialect {
     }
 
     @Override
+    public int fusedMembers() {
+        return rust.fusedMembers();
+    }
+
+    @Override
     public boolean relational() {
         return rust.relational();
     }
@@ -154,11 +169,6 @@ public class MariaDb implements SqlDialect {
     @Override
     public String raw(String statement, @Nullable String writtenFor) {
         return rust.raw(statement, writtenFor);
-    }
-
-    @Override
-    public String fromEngineText(String statement) {
-        return rust.fromEngineText(statement);
     }
 
     @Override

@@ -6,7 +6,7 @@ package com.legend.frontoracle;
 import com.legend.door.ModelFromText;
 import com.legend.json.Json;
 import com.legend.model.ParsedModel;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.ParseException;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -90,7 +90,7 @@ public final class ModelAnswers {
                     if (!((Json.Str) pair.get(0)).value().equals("pmcd")) {
                         continue;
                     }
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     String form = canonical(text, dialect, codec, errorClasses);
                     String hash = HexFormat.of().formatHex(md.digest(form.getBytes(StandardCharsets.UTF_16LE)));
                     boolean error = form.startsWith("E\t");
@@ -116,7 +116,7 @@ public final class ModelAnswers {
     }
 
     /** {@code text} at {@code dialect} through the Java door: the canonical text of its model, or of its error. */
-    static String canonical(String text, Dialect dialect, RecordCodec codec, TreeMap<String, Long> errorClasses) {
+    static String canonical(String text, GrammarLevel dialect, RecordCodec codec, TreeMap<String, Long> errorClasses) {
         ParsedModel model;
         try {
             model = ModelFromText.parse(text, dialect);

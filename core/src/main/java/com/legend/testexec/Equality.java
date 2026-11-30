@@ -3,31 +3,26 @@
 
 package com.legend.testexec;
 
-import com.legend.diagnostics.Census;
-
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * HOST MODE — the one judge (docs/JUDGING_TWO_MODES_2026_09_17.md §2, step 2).
  *
  * <p>One class decides every equality the host answers. It receives values
  * PAIRED WITH THEIR DECLARED KIND ({@link Typed}) and answers the engine's
- * own rules, literally: same kind, then equal by value — Integer exact,
- * Decimal by the engine's scale-sensitive equals, Float exact with ONE declared leniency (two
- * units in the last place of the larger magnitude, Double × Double, finite,
- * COUNTED every time it fires), String / Boolean / dates exact; collections
+ * rules: same kind, then equal by value — Integer exact, Decimal by value
+ * (S139), Float exact (the edge's 2-ULP tolerance, S15, asked of the run hook
+ * until B3 step 1b), String / Boolean exact, dates by kind and instant (S399);
+ * one rulebook on every route since B3 step 1a (2026-11-24); collections
  * ordered or as a multiset as the assertion says (the engine's
  * {@code assertSameElements} = sort, then ordered); class instances and maps
  * structurally through the same leaf; the two JSON comparators the engine
  * has, each named ({@link #pureJson} — the Pure JSON model, a number's kind is
- * part of its value; {@link #serviceJson} — the service-test
+ * part of its value; (the service-test EqualToJson comparator moved to the edge, edge.EqualToJson, 2026-11-17) — the service-test
  * {@code JsonNodeComparator}, numbers by decimal value). Every entry returns
  * {@code null} for equal or the FIRST-DIFFERENCE narrative — never a boolean
  * a caller re-interprets.
@@ -45,7 +40,7 @@ public final class Equality {
     /** The kinds a value is compared under: its carrier's at run, or the one its declaration names where that is
      *  numeric (the plan-as-data design's step 1, 2026-11-08: the judge's own kinds, read off the value and the
      *  plan's type name -- until then the compiler's primitive types). */
-    enum Kind { INTEGER, FLOAT, DECIMAL, STRING, BOOLEAN, STRICT_DATE, DATE, DATE_TIME }
+    public enum Kind { INTEGER, FLOAT, DECIMAL, STRING, BOOLEAN, STRICT_DATE, DATE, DATE_TIME }
 
     /** The numeric kind a declared type names, in the plan's spelling ({@code Integer}, {@code Float},
      *  {@code Decimal}, a precise decimal {@code Decimal(p,s)}; a precise primitive spells as its base), or null: every
@@ -83,27 +78,6 @@ public final class Equality {
         public Unjudged(String shape) {
             super("unjudged in host mode: " + shape);
         }
-    }
-
-    // ---- THE LENIENCY (one, counted) --------------------------------------
-
-    /** THE ONE FLOAT LENIENCY (§5a, one home): two finite doubles within
-     * {@code 2 * ulp(max(|x|, |y|))}. The host cell rule (TdsCompare) and
-     * the referee (RefereeVerify) call HERE; the database judge spells the same
-     * predicate in SQL (VerdictSql.lenient). */
-    public static boolean withinTwoUlp(double x, double y) {
-        if (!Double.isFinite(x) || !Double.isFinite(y)) {
-            return false;
-        }
-        double ulp = Math.ulp(Math.max(Math.abs(x), Math.abs(y)));
-        boolean ok = Math.abs(x - y) <= 2 * ulp;
-        if (ok && x != y) {
-            Census.inc(Census.Key.ULP_FIRINGS);
-            if (System.getenv("LL_TOL_COUNT") != null) {
-                System.err.println("[tol] ulp " + x + " vs " + y);
-            }
-        }
-        return ok;
     }
 
     // ---- SCALARS ----------------------------------------------------------
@@ -160,28 +134,23 @@ public final class Equality {
                 || k == Kind.INTEGER;
     }
 
-    /** Equal, or the first difference. */
-    public static @com.legend.base.Nullable String scalar(Typed e, Typed a, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
-        return same(e, a, rules) ? null
-                : "\nexpected: " + com.legend.testexecutionplan.Verdicts.repr(e.value())
-                        + "\nactual:   " + com.legend.testexecutionplan.Verdicts.repr(a.value());
-    }
-
     /** The decision itself (the narrative is the caller's when it has a
      * better one — a row, a path). */
-    public static boolean same(Typed et, Typed at, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
-        java.util.Objects.requireNonNull(rules, "an equality names the rules it judges by");
+    public static boolean same(Typed et, Typed at, HostRules rules) {
         Object e = et.value();
         Object a = at.value();
-        if ("TDSNull".equals(e) && a == null) {
-            return true;   // the engine's null sentinel in a TDS cell
-        }
-        if (e == null || a == null) {
-            return e == a;
+        // a Variant is never the same as a String, a number or a Boolean of the same text (Pure's classifier is part of
+        // the value; the audit of c2217801, 2026-11-23); two Variants are refused at planning (register S401, ruled by
+        // the user 2026-11-23: legend-pure's identity), so two Variant values never meet here, and one equals nothing
+        // (the narrow review of f9e74256: equal JSON had been called equal); an enumeration's value is carried as its
+        // enumeration and name (LiteWords.EnumName, register S169), equal to the same enumeration's same name alone
+        if (e == null || a == null || e instanceof LiteWords.Kinded || a instanceof LiteWords.Kinded) {
+            return e == null && a == null || e instanceof LiteWords.EnumName && e.equals(a);
         }
         if ((e instanceof Map<?, ?> || e instanceof List<?>)
                 && (a instanceof Map<?, ?> || a instanceof List<?>)) {
-            return structural(e, a, rules);
+            // an object is never an array (the audit of c2217801: [] against {} recursed through the leaf without end)
+            return (e instanceof Map<?, ?>) == (a instanceof Map<?, ?>) && structural(e, a, rules);
         }
         Kind ek = effectiveKind(et);
         Kind ak = effectiveKind(at);
@@ -194,13 +163,13 @@ public final class Equality {
                     + a.getClass().getSimpleName());
         }
         if (ek != ak) {
-            // Rule 3 (register S127, the user's ruling of 2026-11-04: "the principled fix for the product, then compiled
-            // for backwards compatible"): a different kind is never equal in lite's own runs -- the type is part of the
-            // value (1D == 1, 1 == 1.0 and 1.5 == 1.5D false, legend-pure's interpreted rule); in backwards-compatibility
-            // mode compiled legend-pure's (CompiledSupport.eq(Number, Number), what a test's assert runs upstream): an
-            // Integer and a Decimal equal by their texts (1D == 1), a Float equal to neither
-            return rules == com.legend.testexecutionplan.TestPlan.JudgingRules.COMPILED_PURE_COMPAT && integerAndDecimal(ek, ak)
-                    && String.valueOf(e).equals(String.valueOf(a));
+            // Rule 3 (register S127): a different kind is never equal -- the type is part of the value (1 == 1.0 and
+            // 1.5 == 1.5D false) -- but for two EXACT numbers, an Integer and a Decimal, which are equal by their value
+            // (the user's ruling of 2026-11-27, "Yes I like the rule": exact with exact by value, a Float only with a
+            // Float; until then, by the ruling of 2026-11-04, 1D == 1 was false too). On every route
+            return rules.forms().exactNumbersByValue() && ek != Kind.FLOAT && ak != Kind.FLOAT && isNumericKind(ek)
+                    && isNumericKind(ak) && e instanceof Number en && a instanceof Number an
+                    && decimal(en).compareTo(decimal(an)) == 0;
         }
         if (ek == Kind.INTEGER) {
             if (!(isIntegral(e) && isIntegral(a))) {
@@ -209,21 +178,12 @@ public final class Equality {
             return toBigInteger(e).equals(toBigInteger(a));
         }
         if (ek == Kind.DECIMAL) {
-            // the engine's assert seam: getValue().equals — SCALE-SENSITIVE
-            // (VERDICT_RULE_AUDIT X2; the equality-worlds fixture pins
-            // 3.0D ≠ 3.00D in World 1, while SQL '=' is scale-blind)
             if (!(e instanceof Number en && a instanceof Number an)) {
                 return false;
             }
-            // register S139 (the user's ruling, 2026-11-05): lite's own runs compare two Decimals by value, as `==`
-            // does in the database; the scale-sensitive compare is backwards-compatibility mode's
-            boolean eq = rules.decimalScale() ? decimal(en).equals(decimal(an)) : decimal(en).compareTo(decimal(an)) == 0;
-            if (!eq && decimal(en).compareTo(decimal(an)) == 0) {
-                // leg 3.0 census: the pair differs by SCALE only — the
-                // witness set for the canon spec's Decimal amendment
-                CanonicalDivergence.decimalScaleOnly();
-            }
-            return eq;
+            // by value (register S139, the user's ruling of 2026-11-05), as `==` does in the database, on every route:
+            // B3's one rulebook (2026-11-24) deleted the edge's scale-sensitive rule, which moved no test
+            return decimal(en).compareTo(decimal(an)) == 0;
         }
         if (ek == Kind.FLOAT) {
             if (!(e instanceof Number en && a instanceof Number an)) {
@@ -236,70 +196,55 @@ public final class Equality {
             if (decimal(en).compareTo(decimal(an)) == 0) {
                 return true;   // the carriers agree exactly (digits kept)
             }
-            // clean mode compares a Float exactly; the 2-ULP tolerance is compatibility mode's alone (S15/S132, the
-            // user's ruling of 2026-11-05: "I like our clean float"; built 2026-11-05 after the report found one core
-            // test relying on it, the policy's own pin)
-            boolean within = rules.floatTolerance() && e instanceof Double de && a instanceof Double da && withinTwoUlp(de, da);
-            if (within) {
-                // the exact-comparison report (S15/S132 narrowed, 2026-11-05): the tolerance, not equality, decided
-                com.legend.diagnostics.Diagnostics.judgeSend("ulp-tolerance", "host " + e + " ~ " + a);
-            }
-            return within;
+            // two Floats whose values differ are never equal, on every route (S15, the user's ruling of 2026-11-05: "I like
+            // our clean float"; the compatibility routes' 2-ULP tolerance deleted 2026-11-24, B3 step 1b: legend-engine
+            // compares exactly, and the two tests it carried were a lite bug, a DuckDB literal cast one ULP low, fixed)
+            return false;
         }
         if (ek == Kind.STRING) {
             // two Strings compare exactly, as legend-pure's equal does, under every rule set and both judges (2026-11-06,
             // the user's "okay" to the S132 scope fix): S132's 2-ULP floats apply to a RENDERED result's text alone --
-            // the host's rendered arm compares its cells (TdsCompare.renderedText), the database judge its rows in the
+            // the host's rendered arm compares its cells (the edge's UpstreamRenderedTexts), the database judge its rows in the
             // same verdict row (VerdictSql.either) -- never to two Strings a body computed
             return e.equals(a);
         }
         if (ek == Kind.BOOLEAN) {
             return e.equals(a);
         }
-        return e.equals(a);   // dates: the literal's own equality
+        return LiteHostForms.STRICT.equalDates(e, a);   // dates by kind and instant (register S399), on every route
     }
 
-    /** Whether {@code x} and {@code y} are an Integer and a Decimal, either way round: the pair compiled legend-pure
-     *  equates by text (S127). */
-    private static boolean integerAndDecimal(Kind x, Kind y) {
-        return x == Kind.INTEGER && y == Kind.DECIMAL
-                || x == Kind.DECIMAL && y == Kind.INTEGER;
-    }
-
-    private static boolean structural(Object e, Object a, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static boolean structural(Object e, Object a, HostRules rules) {
         return firstDiff(e, a, "$", (x, y) -> same(Typed.of(x), Typed.of(y), rules)) == null;
     }
 
     // ---- COLLECTIONS ------------------------------------------------------
 
-    /** Element by element, in order. */
-    public static @com.legend.base.Nullable String ordered(List<Typed> e, List<Typed> a, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    /** Element by element, in order: the decision alone (C5's step C, C-3, 2026-11-17: the first difference's text
+     *  went, no caller read it; a message is the run's words, {@code PureWords} or lite's own). */
+    public static boolean ordered(List<Typed> e, List<Typed> a, HostRules rules) {
         if (e.size() != a.size()) {
-            return "\nexpected " + e.size() + " element(s), actual " + a.size();
+            return false;
         }
         for (int i = 0; i < e.size(); i++) {
             if (!same(e.get(i), a.get(i), rules)) {
-                return "\nelement " + i + scalar(e.get(i), a.get(i), rules);
+                return false;
             }
         }
-        return null;
+        return true;
     }
 
-    /** The engine's {@code assertSameElements}: sort both sides by the
-     * value order, then ordered. */
-    public static @com.legend.base.Nullable String sameElements(List<Typed> e, List<Typed> a, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
-        return ordered(sorted(e), sorted(a), rules);
-    }
-
-    /** True when every element of {@code needle} has an equal in
-     * {@code hay} (membership, the contains / forAll family). */
-    public static boolean contains(List<Typed> hay, Typed needle, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
-        for (Typed h : hay) {
-            if (same(needle, h, rules)) {
-                return true;
-            }
-        }
-        return false;
+    /** The engine's {@code assertSameElements}: sort both sides by the value order, then ordered -- legend-pure's
+     *  {@code assertEquals($expected->sort(), $actual->sort())} (assertSameElements.pure:11). An instance or a map has
+     *  no value order: those are matched as a multiset, each expected one to an equal actual one, never lined up by
+     *  their text (the instances design's HIGH, 2026-11-22: two instances whose fields are one value written two ways,
+     *  {@code 1.5D} and {@code 1.50D}, sorted apart by their text and failed a pair the database judge holds). */
+    public static boolean sameElements(List<Typed> e, List<Typed> a, HostRules rules) {
+        List<Typed> es = sorted(e, rules), as = sorted(a, rules);
+        int k = (int) es.stream().takeWhile(t -> !(t.value() instanceof Map<?, ?>)).count();
+        return e.size() == a.size() && k == as.stream().takeWhile(t -> !(t.value() instanceof Map<?, ?>)).count()
+                && ordered(es.subList(0, k), as.subList(0, k), rules)
+                && rowMultiset(es.subList(k, es.size()), as.subList(k, as.size()), 1, rules);
     }
 
     /** A grid's flat cells paired with their COLUMN kinds (cycling per
@@ -315,7 +260,7 @@ public final class Equality {
 
     /** Rows of width {@code w} as a MULTISET (each expected row consumes one
      * equal actual row); cells through {@link #same}. */
-    public static boolean rowMultiset(List<Typed> e, List<Typed> a, int w, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    public static boolean rowMultiset(List<Typed> e, List<Typed> a, int w, HostRules rules) {
         if (e.size() != a.size()) {
             return false;
         }
@@ -323,7 +268,7 @@ public final class Equality {
         for (List<Typed> row : chunk(e, w)) {
             int hit = -1;
             for (int i = 0; i < pool.size() && hit < 0; i++) {
-                if (ordered(row, pool.get(i), rules) == null) {
+                if (ordered(row, pool.get(i), rules)) {
                     hit = i;
                 }
             }
@@ -343,10 +288,20 @@ public final class Equality {
         return rows;
     }
 
-    static List<Typed> sorted(List<Typed> values) {
+    static List<Typed> sorted(List<Typed> values, HostRules rules) {
         List<Typed> out = new ArrayList<>(values);
+        // equal values of two families (3 and 3.0) in one place on both sides, whatever order each was written in: the
+        // family breaks the tie, an exact number before a Float (two lists are matched element by element after this
+        // sort, and 3 is not 3.0; an Integer and a Decimal of one value are equal, so either order of the two matches)
+        // lite's rule alone (the user's ruling for slice 6.2: lite's in lite's mode, upstream's at the other two): at
+        // a compatibility door a tie stays as each side wrote it, the stable sort legend-pure's assertSameElements
+        // has, so [3, 3.0] against [3.0, 3] fails there as it does upstream (the outside audit of 2026-11-27, HIGH:
+        // the tie-break had been applied whatever the forms)
         out.sort(java.util.Comparator.comparingInt((Typed t) -> typeRank(t.value()))
-                .thenComparing(t -> withinRank(t.value())));
+                .thenComparing(t -> withinRank(t.value()))
+                .thenComparingInt(t -> !rules.forms().exactNumbersByValue() ? 0 : java.util.Optional.ofNullable(
+                        effectiveKind(t)).map(k -> k == Kind.DECIMAL ? Kind.INTEGER.ordinal() : k.ordinal())
+                        .orElse(-1)));
         return out;
     }
 
@@ -358,6 +313,7 @@ public final class Equality {
             case Boolean b -> 3;
             case com.legend.values.PureDateLiteral d -> 4;
             case Map<?, ?> m -> 5;
+            case LiteWords.Kinded k -> 6;   // a Variant's JSON, an enumeration's value (S401, S169)
             default -> throw new Unjudged("sort over " + v.getClass().getName());
         };
     }
@@ -370,7 +326,8 @@ public final class Equality {
             case String s -> s;
             case Boolean b -> b;
             case com.legend.values.PureDateLiteral d -> d.toInstantFloor();
-            default -> String.valueOf(v);   // maps: stable text order
+            case LiteWords.Kinded k -> k.sortKey();   // equal values sort together (LiteWords.Kinded)
+            default -> "";   // instances and maps: no order of their own (sameElements matches them)
         };
     }
 
@@ -422,10 +379,43 @@ public final class Equality {
         return java.util.Objects.equals(e, a);
     }
 
+    /** Whether {@code row} is an object's whose keys' value is carried and whole: the carried field, and no
+     *  mark of a key with no comparable text in it (a value that carries the mark is compared field by field, as any
+     *  row -- two equal marks are no two equal keys; the audit of 2026-11-29, M2). */
+    private static boolean keyed(Map<?, ?> row) {
+        return row.containsKey(OBJECT_KEYS) && !marked(row.get(OBJECT_KEYS));
+    }
+
+    /** Whether {@code keys}, an object's keys' value as its row carries it (a text, or the tree it was read as),
+     *  holds the mark anywhere. */
+    private static boolean marked(@com.legend.base.Nullable Object keys) {
+        return switch (keys) {
+            case String text -> text.contains(NO_COMPARABLE_TEXT);
+            case Map<?, ?> tree -> tree.values().stream().anyMatch(Equality::marked);
+            case List<?> list -> list.stream().anyMatch(Equality::marked);
+            case null, default -> false;
+        };
+    }
+
+    /** The mark the keys' value carries where a key has no comparable text ({@code CanonicalRenderSql.TREE_MARKER}). */
+    private static final String NO_COMPARABLE_TEXT = "\u0001tree";
+
+    /** The fields an object's row carries beside its properties: its keys' value and the class it is. */
+    private static final String OBJECT_KEYS = "__canon";
+    private static final String OBJECT_CLASS = "__type";
+
     static @com.legend.base.Nullable String firstDiff(@com.legend.base.Nullable Object e,
             @com.legend.base.Nullable Object a, String path,
             java.util.function.BiPredicate<Object, Object> leaf) {
         if (e instanceof Map<?, ?> em && a instanceof Map<?, ?> am) {
+            if (keyed(em) && keyed(am)) {
+                // two objects of keyed classes, wherever they are held (in a Pair, a list, a map): the same where the
+                // class each IS and its keys are -- never field by field (the equality rule: the run-time class is
+                // part of the value, then the keys of a keyed class)
+                return java.util.Objects.equals(em.get(OBJECT_CLASS), am.get(OBJECT_CLASS))
+                        && java.util.Objects.equals(em.get(OBJECT_KEYS), am.get(OBJECT_KEYS)) ? null
+                        : path + " expected another object (by its class and keys)";
+            }
             if (!em.keySet().equals(am.keySet())) {
                 return path + " expected keys " + em.keySet() + ", got " + am.keySet();
             }
@@ -474,109 +464,6 @@ public final class Equality {
 
     private static String abbreviate(String s) {
         return s.length() <= 120 ? s : s.substring(0, 120) + "…";
-    }
-
-    // ---- JSON: the service-test comparator (EqualToJson) -------------------
-
-    /** The engine's service-test {@code JsonNodeComparator}: objects by the
-     * union of their keys (null ≡ missing), arrays as multisets, numbers by
-     * decimal value (kind-blind) with the referee's 2-ULP policy for the
-     * database's C-library doubles, strings and booleans exact. */
-    public static @com.legend.base.Nullable String serviceJson(@com.legend.base.Nullable Object expected,
-            @com.legend.base.Nullable Object actual) {
-        return serviceDiff(expected, actual, "$");
-    }
-
-    private static @com.legend.base.Nullable String serviceDiff(@com.legend.base.Nullable Object e,
-            @com.legend.base.Nullable Object a, String path) {
-        if (e == null && a == null) {
-            return null;
-        }
-        if (e == null || a == null) {
-            return path + " expected " + show(e) + ", got " + show(a);
-        }
-        if (e instanceof Map<?, ?> em && a instanceof Map<?, ?> am) {
-            TreeSet<String> keys = new TreeSet<>();
-            em.keySet().forEach(k -> keys.add(String.valueOf(k)));
-            am.keySet().forEach(k -> keys.add(String.valueOf(k)));
-            for (String k : keys) {
-                String d = serviceDiff(em.get(k), am.get(k), path + "." + k);
-                if (d != null) {
-                    return d;
-                }
-            }
-            return null;
-        }
-        if (e instanceof List<?> el && a instanceof List<?> al) {
-            if (el.size() != al.size()) {
-                return path + " expected " + el.size() + " elements, got " + al.size();
-            }
-            List<Object> remaining = new ArrayList<>(al);
-            for (int i = 0; i < el.size(); i++) {
-                Object x = el.get(i);
-                int at = -1;
-                for (int j = 0; j < remaining.size() && at < 0; j++) {
-                    if (serviceDiff(x, remaining.get(j), path) == null) {
-                        at = j;
-                    }
-                }
-                if (at < 0) {
-                    Object nearest = nearest(x, remaining);
-                    String why = nearest == null ? "no actual element shares its first field"
-                            : "nearest actual " + show(nearest) + " differs: "
-                                    + serviceDiff(x, nearest, path + "[" + i + "]");
-                    return path + "[" + i + "] expected " + show(x)
-                            + " has no equal element in the actual array (" + why + ")";
-                }
-                remaining.remove(at);
-            }
-            return null;
-        }
-        if (e instanceof Number en && a instanceof Number an) {
-            if (decimal(en).compareTo(decimal(an)) == 0) {
-                return null;
-            }
-            if (withinTwoUlp(en.doubleValue(), an.doubleValue())) {
-                com.legend.diagnostics.Diagnostics.judgeSend("ulp-tolerance", "host-json " + en + " ~ " + an);
-                return null;
-            }
-            return path + " expected " + en + ", got " + an;
-        }
-        if (e instanceof String es && a instanceof String as) {
-            return es.equals(as) ? null : path + " expected " + show(es) + ", got " + show(as);
-        }
-        if (e instanceof Boolean eb && a instanceof Boolean ab) {
-            return eb.equals(ab) ? null : path + " expected " + eb + ", got " + ab;
-        }
-        return path + " expected " + jsonKind(e) + " " + show(e) + ", got " + jsonKind(a) + " " + show(a);
-    }
-
-    private static @com.legend.base.Nullable Object nearest(Object expected, List<Object> candidates) {
-        if (!(expected instanceof Map<?, ?> em) || em.isEmpty()) {
-            return null;
-        }
-        var first = em.entrySet().iterator().next();
-        for (Object c : candidates) {
-            if (c instanceof Map<?, ?> cm
-                    && serviceDiff(first.getValue(), cm.get(first.getKey()), "$") == null) {
-                return c;
-            }
-        }
-        return null;
-    }
-
-    private static String jsonKind(Object o) {
-        return o instanceof Map ? "object" : o instanceof List ? "array"
-                : o instanceof Number ? "number" : o instanceof String ? "string"
-                : o instanceof Boolean ? "boolean" : "null";
-    }
-
-    private static String show(@com.legend.base.Nullable Object o) {
-        if (o == null) {
-            return "null";
-        }
-        String s = o instanceof String str ? "'" + str + "'" : String.valueOf(o);
-        return s.length() > 160 ? s.substring(0, 157) + "..." : s;
     }
 
     // ---- carriers -----------------------------------------------------------

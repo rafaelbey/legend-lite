@@ -45,7 +45,18 @@ class AssertErrorNativeTest {
     }
 
     private static Lean.Result run(String query) throws SQLException {
-        return Program.last(StorelessRuntime.with("", Databases.PLATFORM), query, StorelessRuntime.RUNTIME, conn);
+        // legend-pure's own assertError.pure, ported: its messages are legend-pure's, the edge's run's -- its style and
+        // its hook together (census C1, the orchestrator's ruling of 2026-11-17: one choice per run)
+        return com.legend.testing.EdgeProgram.last(StorelessRuntime.with("", Databases.PLATFORM), query,
+                StorelessRuntime.RUNTIME, conn, com.legend.ExecuteOptions.NONE.withStyle(com.legend.testing.EdgeProgram.style()));
+    }
+
+    /** {@code query} under the COMPATIBILITY RULES, heard by the edge's run (K10b of the edge audit, 2026-11-17):
+     *  assertError matches a raise of a planned site by legend-pure's words of it, worded by the edge from the site's
+     *  record after the run (stage B's B1, 2026-11-20) -- never lite's message. */
+    private static Lean.Result compat(String query) {
+        return com.legend.testing.EdgeProgram.run(StorelessRuntime.with("", Databases.PLATFORM), query,
+                StorelessRuntime.RUNTIME, conn, com.legend.testing.EdgeProgram.compat()).side();
     }
 
     // assertError.pure:36 testSimpleAssertError, verbatim body
@@ -59,16 +70,24 @@ class AssertErrorNativeTest {
     }
 
     @Test
-    @DisplayName("message mismatch fails with assertError.pure:24's exact spelling")
+    @DisplayName("message mismatch fails with the catalog's sentence, both errors quoted")
     void messageMismatch() {
         com.legend.error.AssertFailed e = assertThrows(
                 com.legend.error.AssertFailed.class, () -> run(
                 "{|assertError(|[1,2]->at(3), 'wrong expectation')}"));
-        assertEquals("Execution error message mismatch.\n"
-                + "The actual message was \"The system is trying to get an"
-                + " element at offset 3 where the collection is of size 2\"\n"
-                + "where the expected message was:\"wrong expectation\"",
+        // (B3 step 3, 2026-11-24: legend-pure's sentence, on one line, lite's value forms in it)
+        assertEquals("Execution error message mismatch. The actual message was \"The system is trying to get an element"
+                + " at offset 3 where the collection is of size 2\" where the expected message was:\"wrong expectation\"",
                 e.getMessage());
+    }
+
+    @Test
+    @DisplayName("an assert over a zip with no message fails in the catalog's words on the edge too")
+    void aVectorAssertsDefaultIsTheCatalogsOnTheEdge() {
+        // (item 3, 2026-11-21: one catalog, lite's words on every route, Q15 = A; until then legend-pure's): the user's R1 (2026-11-18, PR #118) gave the edge "Assert failed"
+        com.legend.error.AssertFailed e = assertThrows(com.legend.error.AssertFailed.class,
+                () -> compat("{|[1, 2]->zip([2, 1])->forAll(p | assert($p.first < $p.second))}"));
+        assertEquals("Assert failed", e.getMessage());
     }
 
     @Test
@@ -77,7 +96,27 @@ class AssertErrorNativeTest {
         com.legend.error.AssertFailed e = assertThrows(
                 com.legend.error.AssertFailed.class, () -> run(
                 "{|assertError(|1 + 2, 'anything')}"));
-        assertEquals("No error was thrown", e.getMessage());
+        assertEquals("Execution error message mismatch. The actual message was \"No error was thrown\" where the expected message was:\"anything\"", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("expecting legend-pure's unraised text passes where nothing is raised (item 3's S8, Q-B)")
+    void expectingTheUnraisedTextPasses() throws Exception {
+        assertEquals(Boolean.TRUE, run("{|assertError(|1 + 2, 'No error was thrown')}").one());
+        assertEquals(Boolean.TRUE, compat("{|assertError(|1 + 2, 'No error was thrown')}").one());
+    }
+
+    @Test
+    @DisplayName("the unraised text at a position, and the matcher form, are refused by name (item 3's S8, Q-B)")
+    void theUnraisedTextAtAPositionAndTheMatcherAreRefused() {
+        com.legend.error.NotImplementedException at = assertThrows(com.legend.error.NotImplementedException.class,
+                () -> run("{|assertError(|1 + 2, 'No error was thrown', 1, 3)}"));
+        org.junit.jupiter.api.Assertions.assertTrue(at.getMessage().contains("at a line or column"), at.getMessage());
+        com.legend.error.NotImplementedException matcher = assertThrows(
+                com.legend.error.NotImplementedException.class,
+                () -> run("{|assertError(|1 + 2, {m: String[1], s: Any[0..1] | true})}"));
+        org.junit.jupiter.api.Assertions.assertTrue(matcher.getMessage().contains("with a matcher function"),
+                matcher.getMessage());
     }
 
     // leg 2 (assertError positions): the raise emission threads the
@@ -95,27 +134,25 @@ class AssertErrorNativeTest {
     }
 
     @Test
-    @DisplayName("line mismatch fails with assertError.pure:25's exact spelling")
+    @DisplayName("line mismatch fails with the catalog's sentence")
     void lineMismatchSpelling() {
         com.legend.error.AssertFailed e = assertThrows(
                 com.legend.error.AssertFailed.class, () -> run(
                 "{|assertError(|[1,2]->at(3),"
                 + "'The system is trying to get an element at offset 3"
                 + " where the collection is of size 2', 42, [])}"));
-        assertEquals("Execution error line mismatch. Actual: 1"
-                + " where expected: 42", e.getMessage());
+        assertEquals("Execution error line mismatch. Actual: 1 where expected: 42", e.getMessage());
     }
 
     @Test
-    @DisplayName("column mismatch fails with assertError.pure:26's exact spelling")
+    @DisplayName("column mismatch fails with the catalog's sentence")
     void columnMismatchSpelling() {
         com.legend.error.AssertFailed e = assertThrows(
                 com.legend.error.AssertFailed.class, () -> run(
                 "{|assertError(|[1,2]->at(3),"
                 + "'The system is trying to get an element at offset 3"
                 + " where the collection is of size 2', 1, 5)}"));
-        assertEquals("Execution error column mismatch. Actual: 23"
-                + " where expected: 5", e.getMessage());
+        assertEquals("Execution error column mismatch. Actual: 23 where expected: 5", e.getMessage());
     }
 
 
@@ -136,16 +173,17 @@ class AssertErrorNativeTest {
     @Test
     @DisplayName("date ctor guards: month-aware day validation, spec spellings")
     void newDateErrors() throws Exception {
-        run("{|assertError(|date(2016, 13), 'Invalid month: 13')}");
-        run("{|assertError(|date(2016, 12, 32), 'Invalid day: 2016-12-32')}");
-        run("{|assertError(|date(2016, 2, 30), 'Invalid day: 2016-2-30')}");
-        run("{|assertError(|date(2015, 2, 29), 'Invalid day: 2015-2-29')}");
-        run("{|assertError(|date(2016, 12, 31, 24), 'Invalid hour: 24')}");
+        // legend-pure's words of each raise site, through the compatibility run's hearing (K10b, 2026-11-17)
+        compat("{|assertError(|date(2016, 13), 'Invalid month: 13')}");
+        compat("{|assertError(|date(2016, 12, 32), 'Invalid day: 2016-12-32')}");
+        compat("{|assertError(|date(2016, 2, 30), 'Invalid day: 2016-2-30')}");
+        compat("{|assertError(|date(2015, 2, 29), 'Invalid day: 2015-2-29')}");
+        compat("{|assertError(|date(2016, 12, 31, 24), 'Invalid hour: 24')}");
         // leap-year Feb 29 is LEGAL — no error is the assert failure
         com.legend.error.AssertFailed e = assertThrows(
                 com.legend.error.AssertFailed.class, () -> run(
                 "{|assertError(|date(2016, 2, 29), 'anything')}"));
-        assertEquals("No error was thrown", e.getMessage());
+        assertEquals("Execution error message mismatch. The actual message was \"No error was thrown\" where the expected message was:\"anything\"", e.getMessage());
     }
 
     // ---- B7 (RaisedErrors): the ONE envelope owner's spec — sentinel

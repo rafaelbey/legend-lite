@@ -24,17 +24,47 @@ import java.util.Map;
  * the receiver calls, never Java in the plan). A group of constants alone sends nothing: each is read from its own
  * text, as the runner hands a constant side's.
  */
-final class HostSides {
+public final class HostSides {
 
     private HostSides() {
     }
 
+    /**
+     * What the compiler may answer for a side without a statement (item 3's S7, the user's Q-D of 2026-11-21 and
+     * Q-S7a/Q-S7b of 2026-11-22: Java never computes a value the program compares). {@link #NONE}: nothing, the side is
+     * planned. {@link #TOKENS}: the program's constant tokens verbatim ({@code Literals.tokens}); a join of them is the
+     * database's to compute. {@link #MESSAGE}: a caller's failure message, a final print, its literals joined
+     * ({@code Literals.joined}, a ruled carve-out). {@link #EDGE_TEXT}: the compatibility edge's SQL-text and plan-text
+     * verdicts' texts, their literals joined -- a TEMPORARY carve-out (Q-S7a), deleted by B3.
+     */
+    public enum Fold {
+        NONE, TOKENS, MESSAGE, EDGE_TEXT;
+
+        /** Whether a constant is answered at all. */
+        public boolean any() {
+            return this != NONE;
+        }
+
+        /** Whether the answer may be the compiler's join of the program's literals. */
+        public boolean joins() {
+            return this == MESSAGE || this == EDGE_TEXT;
+        }
+    }
+
     /** One side an arm asks for: the argument and the flags {@link JudgePlans#evalSide} took for it. */
-    record Ask(TypedSpec arg, boolean identity, boolean fold,
+    public record Ask(TypedSpec arg, boolean identity, Fold fold,
             AssertVerdicts.@com.legend.base.Nullable SpliceHook hook, BodyDriver.@com.legend.base.Nullable ExecEnv at) {
         /** An ask planned under the step's environment. */
-        Ask(TypedSpec arg, boolean identity, boolean fold, AssertVerdicts.@com.legend.base.Nullable SpliceHook hook) {
+        Ask(TypedSpec arg, boolean identity, Fold fold, AssertVerdicts.@com.legend.base.Nullable SpliceHook hook) {
             this(arg, identity, fold, hook, null);
+        }
+
+        /** A side the canon fetch reads: never folded, on the identity lane; a Variant its author cast to
+         *  {@code Any} read as the Variant it is, each value its JSON text ({@code VariantEquality.asItsVariant}:
+         *  read as Any it arrived decoded, and the record wrote {@code "abc"} as abc where the database judge wrote
+         *  the JSON -- the two judges' records differed, 2026-11-27). */
+        static Ask canon(TypedSpec arg, AssertVerdicts.@com.legend.base.Nullable SpliceHook hook) {
+            return new Ask(com.legend.compiler.spec.typed.VariantEquality.asItsVariant(arg), true, Fold.NONE, hook);
         }
     }
 
@@ -49,8 +79,8 @@ final class HostSides {
      * the record names over the rows. The answer is null where the arm declines the sides it read (the walk's generic
      * path continues; the program road refuses it by name, a shape {@code AssertVerdicts.planHost} leaves on the walk).
      */
-    record Check(List<Ask> asks, HostJudgment judgment) {
-        Check {
+    public record Check(List<Ask> asks, HostJudgment judgment) {
+        public Check {
             asks = List.copyOf(asks);
         }
     }
@@ -66,7 +96,10 @@ final class HostSides {
         try {
             return new PlannedCheck(check, plan(name, check.asks(), letPrefix, specs, env));
         } catch (RuntimeException e) {
-            Check c = withoutTheMessage(check, e);
+            // an error upstream would not raise where the message runs -- a refusal, a compile error, a defect --
+            // refuses the body at planning, as itself (the BE audit's finding 4, 2026-11-21: it became the assert's
+            // failure text, both judges and every class alike)
+            Check c = com.legend.testexecutionplan.Failures.atItsTurn(e) ? withoutTheMessage(check, e) : null;
             if (c == null) {
                 throw e;
             }
@@ -83,11 +116,12 @@ final class HostSides {
                 || m.innerSides() != check.asks().size() - 1) {
             return null;
         }
-        // the message's planning failure is read for its text alone, never raised: its text, not a failure record
-        // (the slice 1 audit, 2026-11-08: a class off the closed list must not fail here) -- the assert's whole failure
-        // text, planned (AssertMessages.unevaluated; slice 5, 2026-11-09: the run spells no message of its own)
+        // the message's error, planned as data and raised in place of the assert's failure where the assert fails, and
+        // only there (item 3, 2026-11-21, the user's ruling: the message lazy, its error the outcome; until then lite's
+        // sentence around the error's text, AssertMessages.unevaluated). An error upstream raises at run alone: any
+        // other refuses the body (D, Failures.planned)
         return new Check(check.asks().subList(0, m.innerSides()), new HostJudgment.Messaged(m.inner(), m.innerSides(),
-                com.legend.compiler.spec.AssertMessages.unevaluated(String.valueOf(failure.getMessage()))));
+                com.legend.testexecutionplan.Failures.planned(failure, "an assert's message")));
     }
 
     /** An arm's sides PLANNED, in its order: one verdict's base and what shaping each needs once it ran; {@code on}

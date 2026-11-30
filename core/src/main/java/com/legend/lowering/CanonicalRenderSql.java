@@ -26,6 +26,17 @@ import java.util.Objects;
  */
 public final class CanonicalRenderSql {
 
+    /** A PRESENT NULL CELL in the judges' canon: the bare, unquoted token {@code null} (census C5's step C, C-2,
+     *  2026-11-17, the orchestrator's ruling (B)) -- every String canon is quoted, so the token is disjoint from any
+     *  string, the way JSON tells null from "null". An ABSENT element is SQL NULL, a different thing by construction. */
+    public static final String NULL_CELL = "null";
+
+    /** A present null cell's VALUE on the wire, where an expected side holds one ({@code TypedNullCell}'s lowering):
+     *  a marker no expected String is written as (U+2400, the symbol for null), read back by the canon as
+     *  {@link #NULL_CELL} and by the host judge as the null cell it stands for. */
+    public static final String NULL_CELL_WIRE = com.legend.sql.SqlExpr.NULL_CELL_WIRE;
+
+
     private CanonicalRenderSql() {
     }
 
@@ -175,7 +186,7 @@ public final class CanonicalRenderSql {
                 lit = lc;
             }
             candidates = List.of(t);
-            canons.add(new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR));
+            canons.add(new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
             literalIndex = 0;
         } else if (instFqn != null
                 && com.legend.compiler.element.type.PlatformTypes
@@ -190,7 +201,7 @@ public final class CanonicalRenderSql {
                         "map-key-shape: " + valueCol.type());
             }
             candidates = List.of(t);
-            canons.add(new SqlExpr.Cast(c, SqlType.Scalar.VARCHAR));
+            canons.add(new SqlExpr.Cast(c, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
         } else if (t instanceof Type.EnumType aet
                 && "meta::pure::metamodel::type::Enum".equals(aet.fqn())) {
             candidates = List.of(t);
@@ -200,7 +211,7 @@ public final class CanonicalRenderSql {
             // a TYPE / ELEMENT value: the wire holds its bare simple name —
             // the canon IS the name (unquoted: never equal to a string)
             candidates = List.of(t);
-            canons.add(new SqlExpr.Cast(valueRef, SqlType.Scalar.VARCHAR));
+            canons.add(new SqlExpr.Cast(valueRef, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
             literalIndex = 0;
         } else if (instFqn != null
                 && com.legend.compiler.element.type.PlatformTypes.isNil(t)) {
@@ -220,7 +231,7 @@ public final class CanonicalRenderSql {
             candidates = List.of(t);
             canons.add(new SqlExpr.Cast(SqlExpr.StructGet.of(valueRef,
                     com.legend.compiler.element.ClassLayouts.SYNTHETIC_CANON),
-                    SqlType.Scalar.VARCHAR));
+                    SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
         } else if (instFqn != null) {
             // X5 — a KEYED instance side: the canon is the key-property
             // render (EqualityUtilities compares keyed classes by key
@@ -243,7 +254,7 @@ public final class CanonicalRenderSql {
                             "keyless-instance: " + instFqn);
                 }
                 candidates = List.of(t);
-                canons.add(new SqlExpr.Cast(idc, SqlType.Scalar.VARCHAR));
+                canons.add(new SqlExpr.Cast(idc, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
             } else {
                 SqlExpr c = instanceCanon(valueRef, instanceKeys,
                         valueCol.type());
@@ -254,7 +265,7 @@ public final class CanonicalRenderSql {
                 candidates = List.of(t);
                 // the ROOT canon is byte text (nested levels stay
                 // JSON-typed so they embed structurally)
-                canons.add(new SqlExpr.Cast(c, SqlType.Scalar.VARCHAR));
+                canons.add(new SqlExpr.Cast(c, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
             }
         } else {
             // an unrefined NUMBER side whose wire is a concrete numeric SQL
@@ -299,7 +310,7 @@ public final class CanonicalRenderSql {
                     && Type.kindOfSqlType(valueCol.type()) != null) {
                 SqlExpr lit = literalCanon(valueRef, t);
                 if (lit != null) {
-                    canons.add(new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR));
+                    canons.add(new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT));
                     candidates.add(t);
                     literalIndex = canons.size() - 1;
                 }
@@ -343,7 +354,7 @@ public final class CanonicalRenderSql {
     private static SqlExpr framedEnumCanon(SqlExpr nameText, String enumeration) {
         return new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.CONCAT,
                 new SqlExpr.StringLit(enumeration + "."),
-                new SqlExpr.Cast(nameText, SqlType.Scalar.VARCHAR)), SqlType.Scalar.VARCHAR);
+                new SqlExpr.Cast(nameText, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT)), SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
     }
 
     /** V7 §8 leg 1 — the GRID canon wrap outcome: the plan with a
@@ -470,9 +481,9 @@ public final class CanonicalRenderSql {
             boolean variant = com.legend.compiler.element.type.PlatformTypes.isVariant(kind)
                     && col.type() == SqlType.Scalar.JSON;
             SqlExpr lit = typeValued
-                    ? new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR)
+                    ? new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT)
                     : variant
-                    ? LiteralSpelling.literal(new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR), Type.Primitive.STRING)
+                    ? LiteralSpelling.literal(new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT), Type.Primitive.STRING)
                     : LiteralSpelling.literal(
                             kind == Type.Primitive.FLOAT
                                     ? LiteralSpelling.declaredDouble(ref) : ref,
@@ -483,8 +494,8 @@ public final class CanonicalRenderSql {
                                 + kind.typeName());
             }
             SqlExpr cell = SqlExpr.Call.of(SqlFn.COALESCE,
-                    new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR),
-                    new SqlExpr.StringLit("TDSNull"));
+                    new SqlExpr.Cast(lit, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT),
+                    new SqlExpr.StringLit(NULL_CELL));
             // the reserved separator POISONS the row canon to NULL (a
             // counted decline at the verdict frame — never a silent
             // mis-split); the guard sits OUTSIDE the COALESCE so a
@@ -496,14 +507,14 @@ public final class CanonicalRenderSql {
                 cell = new SqlExpr.Case(List.of(
                         new SqlExpr.Case.When(
                                 SqlExpr.Call.of(SqlFn.IS_NULL, ref),
-                                new SqlExpr.StringLit("TDSNull")),
+                                new SqlExpr.StringLit(NULL_CELL)),
                         new SqlExpr.Case.When(
                                 SqlExpr.Call.of(SqlFn.GREATER,
                                         SqlExpr.Call.of(SqlFn.STRPOS, ref,
                                                 new SqlExpr.StringLit(
                                                         TDS_CELL_SEP)),
                                         new SqlExpr.IntLit(0)),
-                                new SqlExpr.NullLit())), cell);
+                                new SqlExpr.NullLit())), cell, SqlExpr.Reason.PRINT);
             } else if (declaredKind == Type.Primitive.STRING && kind == Type.Primitive.INTEGER) {
                 cell = textOrStamp(ref, cell);
             }
@@ -582,22 +593,22 @@ public final class CanonicalRenderSql {
      * integer's spelling, unchanged. A date's JSON form is a string too, so only the integral stamp takes the test.
      */
     private static SqlExpr textOrStamp(SqlExpr ref, SqlExpr stampCell) {
-        SqlExpr text = new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR);
+        SqlExpr text = new SqlExpr.Cast(ref, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
         SqlExpr isText = SqlExpr.Call.of(SqlFn.STARTS_WITH,
-                new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.TO_VARIANT, ref), SqlType.Scalar.VARCHAR),
+                new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.TO_VARIANT, ref), SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT),
                 new SqlExpr.StringLit("\""));
         SqlExpr quoted = new SqlExpr.Cast(
                 Objects.requireNonNull(LiteralSpelling.literal(text, Type.Primitive.STRING)),
-                SqlType.Scalar.VARCHAR);
+                SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
         return new SqlExpr.Case(List.of(
                 new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, ref),
-                        new SqlExpr.StringLit("TDSNull")),
+                        new SqlExpr.StringLit(NULL_CELL)),
                 new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.AND, isText,
                         SqlExpr.Call.of(SqlFn.GREATER,
                                 SqlExpr.Call.of(SqlFn.STRPOS, text, new SqlExpr.StringLit(TDS_CELL_SEP)),
                                 new SqlExpr.IntLit(0))),
                         new SqlExpr.NullLit()),
-                new SqlExpr.Case.When(isText, quoted)), stampCell);
+                new SqlExpr.Case.When(isText, quoted)), stampCell, SqlExpr.Reason.PRINT);
     }
 
     /** The plan a {@link #wrapTdsCanon} wrap was built over: its rows, with
@@ -632,7 +643,7 @@ public final class CanonicalRenderSql {
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.IS_NULL, v),
                 new SqlExpr.NullLit())),
-                identityText(trackedId(v), new SqlExpr.StringLit(fqn)));
+                identityText(trackedId(v), new SqlExpr.StringLit(fqn)), SqlExpr.Reason.PRINT);
     }
 
     /** An identity as Pure's {@code %r} prints an object, {@code <id instanceOf T>}: the canon of a keyless
@@ -641,7 +652,7 @@ public final class CanonicalRenderSql {
      *  on par with the host: the canon was the JSON {@code {"_type", "_id"}}, which the message printed). */
     static SqlExpr identityText(SqlExpr id, SqlExpr type) {
         return SqlExpr.Call.of(SqlFn.CONCAT, new SqlExpr.StringLit("<"),
-                new SqlExpr.Cast(id, SqlType.Scalar.VARCHAR), new SqlExpr.StringLit(" instanceOf "), type,
+                new SqlExpr.Cast(id, SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT), new SqlExpr.StringLit(" instanceOf "), type,
                 new SqlExpr.StringLit(">"));
     }
 
@@ -654,7 +665,7 @@ public final class CanonicalRenderSql {
 
     private static SqlExpr tracked(SqlExpr id) {
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, id),
-                SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.StringLit(UNTRACKED)))), id);
+                SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.StringLit(UNTRACKED)))), id, SqlExpr.Reason.PRINT);
     }
 
     static final String UNTRACKED = "an object's identity is read where the product does not track it: an object read"
@@ -693,6 +704,16 @@ public final class CanonicalRenderSql {
         return SqlExpr.Column.of(null, "__e", type, true, com.legend.sql.OutputCol.Origin.DERIVED);
     }
 
+    /** The class an object IS, where its record carries it (the object layouts' own field: an object declared its
+     *  parent's class is the class it was built as); the class it is declared where its record carries none (an
+     *  object read from a store). The run-time class is part of the value (the equality rule). */
+    private static SqlExpr classItIs(SqlExpr v, com.legend.compiler.element.EqualityKeys keys, SqlType layout) {
+        return layout instanceof SqlType.Struct st && st.fields().stream().anyMatch(f ->
+                com.legend.compiler.element.ClassLayouts.SYNTHETIC_TYPE.equals(f.name()))
+                ? SqlExpr.StructGet.of(v, com.legend.compiler.element.ClassLayouts.SYNTHETIC_TYPE)
+                : new SqlExpr.StringLit(keys.classFqn());
+    }
+
     static @com.legend.base.Nullable SqlExpr instanceCanon(SqlExpr v,
             com.legend.compiler.element.EqualityKeys keys, SqlType layout) {
         // the BARE-ARRAY carrier (List<T>): the SQL value IS the one
@@ -716,7 +737,7 @@ public final class CanonicalRenderSql {
                     new SqlExpr.JsonObject(List.of(
                             new SqlExpr.StringLit("_type"),
                             new SqlExpr.StringLit(keys.classFqn()),
-                            new SqlExpr.StringLit(k.name()), arr)));
+                            new SqlExpr.StringLit(k.name()), arr)), SqlExpr.Reason.PRINT);
         }
         if (!(layout instanceof SqlType.Struct st)) {
             return null;
@@ -736,7 +757,7 @@ public final class CanonicalRenderSql {
         // equality over the element texts.
         List<SqlExpr> kv = new java.util.ArrayList<>();
         kv.add(new SqlExpr.StringLit("_type"));
-        kv.add(new SqlExpr.StringLit(keys.classFqn()));
+        kv.add(classItIs(v, keys, layout));
         for (var k : keys.keys()) {
             SqlType ft = st.fields().stream()
                     .filter(f -> f.name().equals(k.name()))
@@ -776,7 +797,7 @@ public final class CanonicalRenderSql {
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.IS_NULL, v),
                 new SqlExpr.NullLit())),
-                new SqlExpr.JsonObject(kv));
+                new SqlExpr.JsonObject(kv), SqlExpr.Reason.PRINT);
     }
 
     /** F12 — the MAP canon: entry texts {@code [kLeaf, vLeaf]} built
@@ -794,9 +815,7 @@ public final class CanonicalRenderSql {
         }
         SqlExpr k = SqlExpr.Column.derived(null, "__k");
         SqlExpr kLeaf = taggedLeaf(k, mt.key(), null);
-        SqlExpr vLeaf = taggedLeaf(SqlExpr.Call.of(SqlFn.LIST_GET,
-                SqlExpr.Call.of(SqlFn.MAP_EXTRACT, v, k),
-                new SqlExpr.IntLit(1)), mt.value(), null);
+        SqlExpr vLeaf = taggedLeaf(valueAtKey(v), mt.value(), null);
         if (kLeaf == null || vLeaf == null) {
             return null;
         }
@@ -807,17 +826,27 @@ public final class CanonicalRenderSql {
                         new SqlExpr.StringLit(", ")),
                 SqlExpr.Call.of(SqlFn.CONCAT, vLeaf,
                         new SqlExpr.StringLit("]")));
-        SqlExpr entries = SqlExpr.Call.of(SqlFn.LIST_SORT,
-                SqlExpr.Call.of(SqlFn.LIST_TRANSFORM,
-                        SqlExpr.Call.of(SqlFn.MAP_KEYS, v),
-                        new SqlExpr.Lambda(List.of("__k"), entry)));
+        SqlExpr entries = sortedEntries(v, entry);
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.IS_NULL, v),
                 new SqlExpr.NullLit())),
                 new SqlExpr.JsonObject(List.of(
                         new SqlExpr.StringLit("_type"),
                         new SqlExpr.StringLit(fqn),
-                        new SqlExpr.StringLit("entries"), entries)));
+                        new SqlExpr.StringLit("entries"), entries)), SqlExpr.Reason.PRINT);
+    }
+
+    /** A map's entries sorted, each {@code entry}, an expression over the key, {@code __k} (and the map): the one
+     *  reading of a map's entries in key order, its canon's and its typed member's (VerdictSql.typedCollections). */
+    static SqlExpr sortedEntries(SqlExpr map, SqlExpr entry) {
+        return SqlExpr.Call.of(SqlFn.LIST_SORT, SqlExpr.Call.of(SqlFn.LIST_TRANSFORM,
+                SqlExpr.Call.of(SqlFn.MAP_KEYS, map), new SqlExpr.Lambda(List.of("__k"), entry)));
+    }
+
+    /** A map's value at the key {@code __k}, its entry's ({@link #sortedEntries}). */
+    static SqlExpr valueAtKey(SqlExpr map) {
+        return SqlExpr.Call.of(SqlFn.LIST_GET, SqlExpr.Call.of(SqlFn.MAP_EXTRACT, map,
+                SqlExpr.Column.derived(null, "__k")), new SqlExpr.IntLit(1));
     }
 
     /** One key LEAF: a nested keyed instance recurses (JSON-typed,
@@ -844,14 +873,17 @@ public final class CanonicalRenderSql {
         if (kind == null) {
             return null;
         }
-        SqlExpr lit = literalCanon(field, kind);
+        // (a Decimal key by its NUMBER, at one scale, so two writings of one value are one key: 1.0D and 1.00D --
+        // the equality rule; until 2026-11-28 the key was its text at its own scale, and two lists of such objects
+        // were never equal)
+        SqlExpr lit = literalCanon(byItsNumber(field, ft, kind), kind);
         // a NULL field canons NULL like a JSON-carried one (the caller's
         // coalesce spells both '[]'): DuckDB's concat swallows a NULL
         // operand, so an unguarded String spelling read '' — the NULL
         // parentName of pair($r.values->at(0), $r.values->at(1)) beside
         // the expected ^TDSNull() (bucket 9)
         return lit == null ? null : new SqlExpr.Case(List.of(new SqlExpr.Case.When(
-                SqlExpr.Call.of(SqlFn.IS_NULL, field), new SqlExpr.NullLit())), lit);
+                SqlExpr.Call.of(SqlFn.IS_NULL, field), new SqlExpr.NullLit())), lit, SqlExpr.Reason.PRINT);
     }
 
     /** The EMPTY key collection (NULL and empty both normalize to it; InstanceEquality's collections of canons too). */
@@ -862,7 +894,7 @@ public final class CanonicalRenderSql {
     /** The empty list of {@code list}'s type (a dialect that types every list literal reads it), else untyped. */
     private static SqlExpr emptyLike(SqlExpr list) {
         return list.type() instanceof com.legend.sql.TypeFact.Typed t && t.type() instanceof SqlType.Array
-                ? new SqlExpr.Cast(emptyArray(), t.type()) : emptyArray();
+                ? new SqlExpr.Cast(emptyArray(), t.type(), SqlExpr.Reason.PRINT) : emptyArray();
     }
 
     static boolean hasCanonField(SqlType.Struct st) {
@@ -947,7 +979,8 @@ public final class CanonicalRenderSql {
             return jsonSlotCanon(v, k.objectOnly());
         }
         Type kind = t == null ? null : Type.kindOfSqlType(t);
-        SqlExpr lit = kind == null ? null : literalCanon(v, kind);
+        // (a Decimal key by its NUMBER, at one scale, as taggedLeaf's: 1.0D and 1.00D are one key)
+        SqlExpr lit = kind == null ? null : literalCanon(byItsNumber(v, t, kind), kind);
         if (lit == null) {
             return new SqlExpr.StringLit(TREE_MARKER);
         }
@@ -956,7 +989,7 @@ public final class CanonicalRenderSql {
         // NULL operand, so an unguarded String spelling read '' — a
         // NULL parentName beside the expected ^TDSNull() (bucket 9)
         return new SqlExpr.Case(List.of(new SqlExpr.Case.When(
-                SqlExpr.Call.of(SqlFn.IS_NULL, v), new SqlExpr.NullLit())), lit);
+                SqlExpr.Call.of(SqlFn.IS_NULL, v), new SqlExpr.NullLit())), lit, SqlExpr.Reason.PRINT);
     }
 
     /** A JSON-carried slot's canon: NULL stays NULL; an OBJECT is the
@@ -971,10 +1004,10 @@ public final class CanonicalRenderSql {
                 new SqlExpr.StringLit(com.legend.compiler.element.ClassLayouts.SYNTHETIC_CANON));
         SqlExpr type = new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.VARIANT_GET, v,
                 new SqlExpr.StringLit(com.legend.compiler.element.ClassLayouts.SYNTHETIC_TYPE)),
-                SqlType.Scalar.VARCHAR);
+                SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
         SqlExpr id = new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.VARIANT_GET, v,
                 new SqlExpr.StringLit(com.legend.compiler.element.ClassLayouts.SYNTHETIC_ID)),
-                SqlType.Scalar.VARCHAR);
+                SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
         SqlExpr identity = identityText(tracked(id), type);
         return new SqlExpr.Case(List.of(
                 new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, v),
@@ -985,12 +1018,22 @@ public final class CanonicalRenderSql {
                 // selfJoin::testSelfJoinPropertyMapping, bucket 9)
                 new SqlExpr.Case.When(isKind(SqlExpr.Call.of(SqlFn.JSON_TYPE, v), com.legend.sql.JsonKind.OBJECT),
                         new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.COALESCE, canon, identity),
-                                SqlType.Scalar.VARCHAR))),
+                                SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT))),
                 objectOnly ? new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                         isKind(SqlExpr.Call.of(SqlFn.JSON_TYPE, v), com.legend.sql.JsonKind.NULL),
-                        new SqlExpr.StringLit("'TDSNull'"))),
-                        new SqlExpr.StringLit(TREE_MARKER))
-                        : anyJsonCanon(v));
+                        new SqlExpr.StringLit("'" + NULL_CELL_WIRE + "'"))),
+                        new SqlExpr.StringLit(TREE_MARKER), SqlExpr.Reason.PRINT)
+                        : anyJsonCanon(v), SqlExpr.Reason.PRINT);
+    }
+
+    /** A Decimal key by its NUMBER, at one scale, so two writings of one value are one key ({@code 1.0D},
+     *  {@code 1.00D}): where the column's own DECIMAL(p,s) fits the one scale with nothing lost (at most 18 decimal
+     *  places and 20 whole digits). A wider column keeps its own text -- never a cast that could overflow or round
+     *  (the audit of 2026-11-29, M4). Any other kind as it is. */
+    private static SqlExpr byItsNumber(SqlExpr v, @com.legend.base.Nullable SqlType held, Type kind) {
+        return kind == Type.Primitive.DECIMAL && held instanceof SqlType.Decimal d && d.scale() <= 18
+                && d.precision() - d.scale() <= 20 ? new SqlExpr.Cast(v, new SqlType.Decimal(38, 18),
+                        SqlExpr.Reason.OPERATOR) : v;
     }
 
     /** PURE'S OWN LITERAL SPELLING of a scalar (user ruling 2026-08-22
@@ -1029,7 +1072,7 @@ public final class CanonicalRenderSql {
                     : Objects.requireNonNull(literalCanon(ref, MixedEncoding.kindType(slot.kind())));
             whens.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.EQUAL, tag, new SqlExpr.IntLit(i)), canonOf));
         }
-        SqlExpr canon = new SqlExpr.Case(whens, null);
+        SqlExpr canon = new SqlExpr.Case(whens, null, SqlExpr.Reason.PRINT);
         List<com.legend.sql.SqlSelect.Projection> projections = new java.util.ArrayList<>();
         List<com.legend.sql.OutputCol> outputs = new java.util.ArrayList<>();
         for (com.legend.sql.OutputCol c : plan.outputs()) {
@@ -1069,7 +1112,7 @@ public final class CanonicalRenderSql {
         SqlExpr txt = new SqlExpr.Cast(
                 SqlExpr.Call.of(SqlFn.VARIANT_GET, v,
                         new SqlExpr.StringLit("$")),
-                SqlType.Scalar.VARCHAR);
+                SqlType.Scalar.VARCHAR, SqlExpr.Reason.PRINT);
         SqlExpr strLit = Objects.requireNonNull(
                 literalCanon(txt, Type.Primitive.STRING));
         SqlExpr floatLit = Objects.requireNonNull(
@@ -1083,14 +1126,14 @@ public final class CanonicalRenderSql {
                 // ^TDSNull() rewrites to the STRING sentinel, spelled quoted —
                 // the same equivalence the host judge applies
                 new SqlExpr.Case.When(isKind(jt, com.legend.sql.JsonKind.NULL),
-                        new SqlExpr.StringLit("'TDSNull'")),
+                        new SqlExpr.StringLit("'" + NULL_CELL_WIRE + "'")),
                 new SqlExpr.Case.When(isKind(jt, com.legend.sql.JsonKind.STRING), strLit),
                 new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.OR,
                         isKind(jt, com.legend.sql.JsonKind.INTEGER),
                         isKind(jt, com.legend.sql.JsonKind.UNSIGNED_INTEGER)), txt),
                 new SqlExpr.Case.When(isKind(jt, com.legend.sql.JsonKind.FLOAT), floatLit),
                 new SqlExpr.Case.When(isKind(jt, com.legend.sql.JsonKind.BOOLEAN), txt)),
-                new SqlExpr.StringLit(TREE_MARKER));
+                new SqlExpr.StringLit(TREE_MARKER), SqlExpr.Reason.PRINT);
     }
 
     /** {@code jsonType} (a JSON_TYPE call) answers {@code kind}: the kind is typed, its name the dialect's. */

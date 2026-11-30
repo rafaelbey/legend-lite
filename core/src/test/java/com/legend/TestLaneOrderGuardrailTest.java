@@ -68,7 +68,8 @@ class TestLaneOrderGuardrailTest {
                 // UnqualifyPivotArgs.java left 2026-11-04 (rust/RETIRED_TESTS.md): DuckDB and Databricks, its users, are
                 // the Rust library's (rust/lite-dialect/src/passes.rs re-spells the key as Java did)
                 // StableScanOrder.java left 2026-11-04 (the last switch; rust/RETIRED_TESTS.md): the pass is the Rust
-                // library's (rust/lite-dialect/src/scan_order.rs); the Java class keeps only its count
+                // library's (rust/lite-dialect/src/scan_order.rs); the Java class keeps only its count (in the
+                // compatibility edge since main's W6, com/legend/edge/StableScanOrder.java, merged 2026-11-30)
                 "com/legend/sql/ScanOrder.java")),
                 filesMatching(ROW_ORDER_MINT),
                 "SqlExpr.RowOrder is minted outside its owners: a product path is adding a"
@@ -78,6 +79,9 @@ class TestLaneOrderGuardrailTest {
 
     @Test
     void emulationIsInstalledOnlyBehindTheSwitch() throws IOException {
+        // main's W6 (2026-11-16, merged 2026-11-30): the edge's DuckDB installs it, legend-engine's scan order being
+        // compatibility; on the port the edge's dialects are the Rust library's (the owner's ruling 48's upstream style),
+        // so still no Java source installs the pass, and the switch is still read by the Rust dialect's shim alone
         // 2026-11-03 (docs/rust-port/PHASE1.md, the DuckDB switch; rust/RETIRED_TESTS.md): DuckDB's pass list is the
         // Rust library's (rust/lite-dialect/src/passes.rs, duckdb_passes), so no Java source installs the pass; the
         // switch is read once on the JVM, by the shim that hands it to the library in the dialect's spec

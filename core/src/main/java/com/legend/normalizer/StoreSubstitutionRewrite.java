@@ -279,8 +279,11 @@ final class StoreSubstitutionRewrite {
                 String included = fqn != null ? fqn : inc.mappingPath();
                 if (!listed.add(included)) {
                     throw new ModelException(LegendCompileException.Phase.MODEL,
-                            "Duplicated mapping include '" + included + "' in mapping '"
-                            + md.qualifiedName() + "'", md.qualifiedName());
+                            // main's kind (D1.6/W7), naming the mapping the include resolves to (the port's PARK-26
+                            // fix, ruling 30, engine-sourced: legend-engine 4.145.0 names 'w::A' for `include A`),
+                            // where main names the include as written (merged 2026-11-30)
+                            com.legend.error.CompileKind.DUPLICATE_MAPPING_INCLUDE,
+                            List.of(included, md.qualifiedName()), md.qualifiedName());
                 }
                 // one store substituted twice in one include is legend-pure's refusal, in its words (5.99.0
                 // MappingValidator.java:351-355, the include's substitutions keyed by the store each original resolves

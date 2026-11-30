@@ -8,7 +8,7 @@ import com.legend.model.FunctionDefinition;
 import com.legend.model.FunctionId;
 import com.legend.model.PackageableElement;
 import com.legend.model.ParsedModel;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -103,7 +103,7 @@ final class MetamodelTables {
         }
         // ---- requireNoSystemElementRedefined, over small models
         for (String[] m : MODELS) {
-            ParsedModel parsed = ModelFromText.parse(m[1], Dialect.LEGEND_LITE);
+            ParsedModel parsed = ModelFromText.parse(m[1], GrammarLevel.LEGEND_LITE);
             try {
                 ParsedModel back = SystemMetamodel.requireNoSystemElementRedefined(parsed);
                 out.line("metamodel.requireNoSystemElementRedefined", m[0], "returned", back == parsed);

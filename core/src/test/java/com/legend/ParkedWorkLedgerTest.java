@@ -128,24 +128,26 @@ class ParkedWorkLedgerTest {
             // picks an enumeration mapping without the place it is used — the first
             // over the enum for a parameter, the first declared for a result column
             // whose mapping names none; legend-engine chooses per place, from the
-            // property mapping. The three choices with no place are the anchors.
+            // property mapping. The three choices with no place are the anchors. (Re-anchored 2026-11-17, Phase 6's
+            // C: the lookup moved, unchanged, to plan/EnumMappings.of; the choice it parks did not move.)
             Map.entry("PARK-15 the legacy plan's enum parameter map (PlanText)",
-                    new Anchor("var em = enumMappingOf\\(ctx, mappingFqn, enumFqn\\);", List.of("PlanText.java"))),
-            Map.entry("PARK-15 the legacy plan's enum parameter map (PlanAllocations)",
-                    new Anchor("PlanText\\.enumMappingOf\\(\\s*env\\.ctx\\(\\), pmr\\.fullPath\\(\\), et\\.fqn\\(\\)\\)",
-                            List.of("PlanAllocations.java"))),
+                    new Anchor("var em = EnumMappings\\.of\\(ctx, mappingFqn, enumFqn\\);", List.of("PlanText.java"))),
+            // (Re-pointed 2026-11-17, J4 of the edge audit: the parameter's enum-map function moved, unchanged, from
+            // the planner's PlanAllocations to the edge's EnginePlanRows.templateFunctions; the planner hands it the
+            // parameter's enumeration and the query's mapping as data.)
+            Map.entry("PARK-15 the legacy plan's enum parameter map (EnginePlanRows)",
+                    new Anchor("var enumMapping = com\\.legend\\.plan\\.EnumMappings\\.of\\(ctx, mappingFqn, enumFqn\\)",
+                            List.of("EnginePlanRows.java"))),
             Map.entry("PARK-15 the legacy plan's enum result-column fallback",
                     new Anchor("candidates\\.isEmpty\\(\\) \\? null\\s*\\n\\s*: candidates\\.get\\(0\\)\\.mappingId\\(\\)",
                             List.of("PlanText.java"))),
             // PARK-16 closed 2026-10-16 (the dialect program's Phase 3): the test-data generator's statements are IR
             // its session's dialect writes; ReservedNamesGenerationTest is its acceptance
-            // PARK-18 (2026-10-09, E-4b): the legacy printer writes no null placement, the
-            // IR not telling a query's explicit emptyFirst()/emptyLast() from pure's own null order
-            // re-pointed 2026-11-03 (docs/rust-port/PHASE1.md §4 step 4; rust/RETIRED_TESTS.md): the legacy printer is
-            // the Rust library's, and still writes none (rust/lite-dialect/src/engine_style.rs, read beside the Java)
-            Map.entry("PARK-18 the legacy printer cannot write an explicit null placement",
-                    new Anchor("fn agg_order_null_placement\\(&self, k: &SortKey\\) -> String \\{\\s*let _ = k;"
-                            + "\\s*String::new\\(\\)", List.of("engine_style.rs"))),
+            // PARK-18 closed 2026-11-19 (A2 of the compatibility program, stage A ratified by the user 2026-11-19): the
+            // legacy printer it parked was deleted with legend-engine's SQL text (CP-4: that text is never promised)
+            // (a guard moving down only: approved by the user 2026-11-19 ~20:45 ("Approved to move guards down"));
+            // on the Rust port its anchor was the Rust legacy printer (engine_style.rs's agg_order_null_placement),
+            // which the owner's ruling 48 deletes with stage B's replay (merged 2026-11-30 at 8d6bc27c5)
             // PARK-20 (2026-10-09, step 2's landing 2 slice (e)): DuckDB's driver makes a decimal array of
             // scale 3, and a Date's or Number's list has no one element type
             Map.entry("PARK-20 a list of decimals, Dates or Numbers is not bound as a parameter",

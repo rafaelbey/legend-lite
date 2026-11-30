@@ -375,25 +375,13 @@ public final class ExecuteChainAssembly {
      * TDS and class roots (the tdsBuilder / classBuilder envelopes) and
      * String scalars (JSON-quoted) are the next leg — each a NAMED wall. */
     public static TypedSpec legendQueryEnvelope(TypedSpec chain,
-            com.legend.compiler.element.ModelContext model,
-            @com.legend.base.Nullable String activitySql) {
-        TypedSpec root = chain;
-        while (root instanceof TypedFrom f) {
-            root = f.source();
-        }
+            com.legend.compiler.element.ModelContext model) {
         ExprType str = ExprType.one(Type.Primitive.STRING);
-        if (root instanceof com.legend.compiler.spec.typed.TypedSerialize) {
-            TypedSpec parts = new TypedCollection(List.of(
-                    new com.legend.compiler.spec.typed.TypedCString(
-                            "{\"builder\":{\"_type\":\"json\"},\"values\":", str),
-                    chain,
-                    new com.legend.compiler.spec.typed.TypedCString("}", str)),
-                    new ExprType(Type.Primitive.STRING,
-                            Multiplicity.Bounded.ZERO_MANY), false);
-            return call(model, "meta::pure::functions::string::joinStrings",
-                    List.of(parts,
-                            new com.legend.compiler.spec.typed.TypedCString("", str)),
-                    str);
+        if (serializedRoot(chain) || Type.isRelation(chain.info().type()) || classesRoot(chain)) {
+            // legend-engine's envelopes (json, tdsBuilder, classBuilder): the plan style's, asked by the planner (train
+            // 17 item 2, 2026-11-18: the planner's ExecutedValues kind), never minted here
+            throw new IllegalStateException("a serialized, relation or class root's envelope is the plan style's"
+                    + " (planner.ExecutedValues)");
         }
         Type t = chain.info().type();
         if (t instanceof Type.Primitive p
@@ -404,19 +392,32 @@ public final class ExecuteChainAssembly {
             return call(model, "meta::pure::functions::string::toString",
                     List.of(chain), str);
         }
-        if (Type.isRelation(t)) {
-            return new com.legend.compiler.spec.typed.TypedJsonResult(chain,
-                    com.legend.compiler.spec.typed.TypedJsonResult.Kind.TDS,
-                    activitySql, str);
-        }
-        if (t instanceof Type.ClassType && chain.info().multiplicity().isMany()) {
-            return new com.legend.compiler.spec.typed.TypedJsonResult(chain,
-                    com.legend.compiler.spec.typed.TypedJsonResult.Kind.CLASS,
-                    activitySql, str);
-        }
         throw new com.legend.error.NotImplementedException(
                 "executeLegendQuery over a " + t.typeName()
                         + " result: the result JSON envelope is not emitted yet");
+    }
+
+    /** Whether the string entry's chain is a class root's objects (a class collection): legend-engine's classBuilder. */
+    public static boolean classesRoot(TypedSpec chain) {
+        return chain.info().type() instanceof Type.ClassType && chain.info().multiplicity().isMany();
+    }
+
+    /** Whether the string entry's chain is a serialize under its from() envelopes: its value is one JSON text. */
+    public static boolean serializedRoot(TypedSpec chain) {
+        TypedSpec root = chain;
+        while (root instanceof TypedFrom f) {
+            root = f.source();
+        }
+        return root instanceof com.legend.compiler.spec.typed.TypedSerialize;
+    }
+
+    /** The platform's {@code string::plus} over {@code texts}, each a String to one, typed: one String (train 17 item 2,
+     *  2026-11-18: the string entry's envelope a plan style writes around a value). */
+    public static TypedSpec concatenated(com.legend.compiler.element.ModelContext model, List<TypedSpec> texts) {
+        ExprType str = ExprType.one(Type.Primitive.STRING);
+        TypedSpec all = new TypedCollection(texts, new ExprType(Type.Primitive.STRING,
+                new Multiplicity.Bounded(texts.size(), texts.size())));
+        return call(model, com.legend.builtin.NativeFn.OperatorRun.STRING_PLUS.fqn(), List.of(all), str);
     }
 
     private static TypedSpec call(com.legend.compiler.element.ModelContext model,
@@ -529,16 +530,20 @@ public final class ExecuteChainAssembly {
      * mappings / JSON sources — the XStore rule, same as FromChecker's
      * instance-runtime arm). Inliner-consumed query lets accumulate into
      * {@code queryLetsSink} (the resolver's let env resolves surviving
-     * reads — engine inScopeVars).
+     * reads — engine inScopeVars). {@code stampTestLets}: the let prefix is
+     * a test body's own code, stamped as outside any store query where the
+     * door's edition stamps test bodies (the edition program's step 3,
+     * {@code UserCallInliner.inlineFrameQuery}): the query reads the VALUE
+     * the test computed, with the test's meaning.
      */
     public static Chain chain(Prepared p, TypedNativeCall ec,
             List<TypedSpec> letPrefix, SpecCompiler specs,
             @com.legend.base.Nullable String runtimeFqn,
-            Map<String, TypedSpec> queryLetsSink) {
+            Map<String, TypedSpec> queryLetsSink, boolean stampTestLets) {
         List<TypedSpec> qb = new ArrayList<>(letPrefix);
         qb.addAll(p.lam().body());
         var inliner = new UserCallInliner(specs);
-        TypedSpec chain = inliner.inlineBody(qb).get(0);
+        TypedSpec chain = inliner.inlineFrameQuery(qb, stampTestLets ? letPrefix.size() : 0, stampTestLets).get(0);
         queryLetsSink.putAll(inliner.queryLets());
         if (!containsTypedFrom(chain)) {
             if (p.mref() == null) {

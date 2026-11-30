@@ -310,6 +310,19 @@ pub trait SqlDialect {
         Vec::new()
     }
 
+    /// The statements a TEST plan's session runs after `session_setup`, so a test body's outcome is one on every run
+    /// (Java's `testSessionSetup`, main's G10 of 2026-11-19, merged 2026-11-30 at `8d6bc27c5`). Default: none.
+    fn test_session_setup(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// How this dialect's database computes with a Float literal, by the name of Java's `SqlExpr.FloatLit.Kind`
+    /// (`floatLiteralKind`, main's S20 of 2026-11-17, merged 2026-11-30 at `8d6bc27c5`): the product's double, `DOUBLE`,
+    /// but where a lane has not measured its DOUBLE literal yet (ClickHouse, BigQuery, Snowflake: `DECIMAL`).
+    fn float_literal_kind(&self) -> &'static str {
+        "DOUBLE"
+    }
+
     /// The digits of a second a `TIMESTAMP` column keeps, as this dialect's DDL declares one (Java's
     /// `timestampColumnDigits`, main's S181, merged 2026-11-23 at `4dfbb5b76`): each dialect states its own.
     fn timestamp_column_digits(&self) -> i32;
@@ -424,6 +437,13 @@ pub trait SqlDialect {
     /// The most characters a fused verdict statement may have on this database (Java's `fusedStatementBudget`,
     /// `main`'s 2026-11-05, merged 2026-11-10). Default: unbounded, Java's `Integer.MAX_VALUE`.
     fn fused_statement_budget(&self) -> i32 {
+        i32::MAX
+    }
+
+    /// The most members a fused verdict statement may hold on this database, each a branch of its `UNION ALL`
+    /// (Java's `fusedMembers`, main's item 3's S4 of 2026-11-22, merged 2026-11-30 at `8d6bc27c5`). Default: unbounded,
+    /// Java's `Integer.MAX_VALUE`.
+    fn fused_members(&self) -> i32 {
         i32::MAX
     }
 

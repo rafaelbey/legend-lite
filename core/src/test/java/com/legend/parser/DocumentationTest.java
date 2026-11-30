@@ -32,14 +32,14 @@ class DocumentationTest {
     private static final String DOC = "meta::pure::profiles::doc";
 
     private static ParsedModel model(String src) {
-        return com.legend.door.ModelFromText.parse(src, Dialect.LEGEND_ENGINE);
+        return com.legend.door.ModelFromText.parse(src, GrammarLevel.LEGEND_ENGINE);
     }
 
     /** The text's one declaration, its record as the model door reads it at the engine's dialect, as legend-engine's
      *  element JSON (step 6b, 2026-11-06: through the door, where the Java parser's cursor read the declaration at the
      *  text's first token by its kind's reader, deleted). */
     private static String wire(String src) {
-        Protocol.Element el = PmcdParser.parse(src, Dialect.LEGEND_ENGINE).model().elements().get(0);
+        Protocol.Element el = PmcdParser.parse(src, GrammarLevel.LEGEND_ENGINE).model().elements().get(0);
         return ProtocolEmitter.emitElement(el);
     }
 

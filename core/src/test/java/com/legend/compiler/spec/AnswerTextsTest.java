@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -228,10 +229,10 @@ class AnswerTextsTest {
                 function t::q():Integer[1] { ^t::Box(v=1)->sort('x').v }
                 """;
         ModelContext lite = com.legend.Compiler.compileModel(text);
-        assertEquals(com.legend.compiler.element.GrammarLevel.LEGEND_LITE, lite.grammarLevel());
+        assertTrue(lite.followsTheModelCompiler());
         assertTrue(com.legend.Compiler.compileAllBodies(lite).keySet().stream().anyMatch(k -> k.startsWith("t::q_")));
         ModelContext platform = com.legend.testing.Platform.compile(text);
-        assertEquals(com.legend.compiler.element.GrammarLevel.LEGEND_PLATFORM, platform.grammarLevel());
+        assertFalse(platform.followsTheModelCompiler());
         // no wall: the call typed, and t::sort(Box, String) is the one function that takes it (the platform's sorts
         // take no String key, the refusal's own list)
         java.util.Map<String, String> walls = com.legend.Compiler.compileAllBodies(platform);

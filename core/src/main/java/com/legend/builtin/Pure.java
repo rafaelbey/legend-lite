@@ -148,7 +148,7 @@ public final class Pure {
     static ClassDefinition nativeClass(String pureSource) {
         // the bootstrap payload is WRITTEN IN platform dialect
         var parsed = ModelFromText.parse(pureSource,
-                com.legend.parser.Dialect.LEGEND_PLATFORM);
+                com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
         if (parsed.elements().size() != 1) {
             throw new IllegalStateException(
                     "expected exactly one element parsed from: " + pureSource
@@ -319,7 +319,7 @@ public final class Pure {
     static EnumDefinition nativeEnum(String pureSource) {
         // the bootstrap payload is WRITTEN IN platform dialect
         var parsed = ModelFromText.parse(pureSource,
-                com.legend.parser.Dialect.LEGEND_PLATFORM);
+                com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
         if (parsed.elements().size() != 1) {
             throw new IllegalStateException(
                     "expected exactly one element parsed from: " + pureSource
@@ -387,7 +387,8 @@ public final class Pure {
 
         // -- INTERNAL DESUGAR IR (invention audit 2026-08-14, per-name
         // verified against both upstream repos): emitted by lite's
-        // normalizer/lowering, no upstream counterpart — legacy-mapping
+        // normalizer/lowering -- no upstream
+        // counterpart — legacy-mapping
         // semantics, declared-type shims, and arity-disambiguating
         // renames of engine dynaFns (parseDate etc. with a format
         // arg -> *Format). NOT user-reachable: bare-name resolution
@@ -414,7 +415,8 @@ public final class Pure {
          *  (extensionDefaults.pure mapToDBUnitType) while the new
          *  sqlDialectTranslation defaults print lowercase — TemporalFrame
          *  stamps this on milestoning window-condition dates so
-         *  EngineStyleH2 can render the channel it is quoting. */
+         *  the engine-text printer could render the channel it was quoting
+         *  (that printer went with A2, 2026-11-19). */
         public static final String ADJUST_TEMPORAL = PKG + "adjustTemporal";
         /** A time of day in SQL (2026-10-16, the Cypher island's time-of-day leg): {@code timeOf(dateTime)} is the
          *  date-time's time of day, {@code atTime(date, time)} the date-time at that time of that day. Emitted by
@@ -447,6 +449,21 @@ public final class Pure {
          *  multiplied that into statements of megabytes. Emitted by the SQL islands only, where both operands are
          *  integers and the divisor's zero is tested before. */
         public static final String QUOTIENT = PKG + "quotient";
+        /** SQL's SUBSTRING, by name (A3 of the compatibility program, 2026-11-19): {@code sqlSubstring(s, start[,
+         *  length])} is the database's SUBSTRING verbatim -- a 1-based start and a length, the meaning lite's SQL,
+         *  Cypher and IQ islands and the {@code ###Relational} {@code substring} dynaFunction write. Pure's own
+         *  {@code substring} is 0-based and end-exclusive; the frontends say SQL's meaning by this name, so Pure's
+         *  function can take Pure's meaning (docs/records/compat-homework/A3-shape-note.md, PR1, option (a)). It is
+         *  lite's one SQL meaning on every database ({@code SqlFn.SUBSTRING}: a start below 1 is raised to 1 where a
+         *  database reads it otherwise, {@code SubstringClamp}), NOT the database's own reading of any start, which
+         *  is the lowering's {@code NamedRule.SUBSTRING_AS_GIVEN}, a rule an edition's table names and no function of
+         *  the language (2026-11-26; a native here until then). */
+        public static final String SQL_SUBSTRING = PKG + "sqlSubstring";
+        /** SQL's POSITION, by name (A3, as {@link #SQL_SUBSTRING}): {@code sqlPosition(s, t)} is where {@code t}
+         *  first occurs in {@code s}, 1-based, 0 when it does not -- the database's STRPOS verbatim, which the islands
+         *  and the {@code indexOf} and {@code position} dynaFunctions write. Pure's {@code indexOf} is 0-based, -1
+         *  on a miss. */
+        public static final String SQL_POSITION = PKG + "sqlPosition";
         /** A temporal value in text carriage (2026-10-18, the Cypher island's nanosecond values as a date and a time
          *  of day, docs/CYPHER_TCK_TO_ZERO_PLAN_2026_10_17.md W13): {@code dateTimeOfText(text)} is the date-time,
          *  {@code timeOfText(text)} the time of day, the database's ISO text spells, carried to the caller as that
@@ -466,6 +483,25 @@ public final class Pure {
          * toOne is CHECKED (raises on size != 1, pure's semantics);
          * this spelling is how the lowering tells them apart. */
         public static final String TRUST_ONE = PKG + "trustOne";
+        /** A TDS cell's text ({@code $r.get('c')->toString()}, TdsDesugars): the product's is the text, EMPTY where
+         *  the cell is (the user's ruling of 2026-11-10, relayed 2026-11-15: the same rule as makeString's "skips empty
+         *  elements"); legend-engine prints an empty cell as {@code TDSNull}, the compatibility edge's. Lowers to
+         *  {@code SqlFn.CELL_TEXT} (phase D's D1.3, 2026-11-15). */
+        public static final String CELL_TEXT = PKG + "cellText";
+        /** A run-time type check's failure as the product's raise (W5 of docs/records/d-plan-2026-11-16.md,
+         *  2026-11-16): {@code typeRaise(kind, from, to)}, {@code kind} a {@code sql.RaiseKind}'s name
+         *  ({@code CAST_IMPOSSIBLE}, {@code INSTANCE_NOT_OF}) and the two types' paths its operands -- what the
+         *  resolver's chain dispatch and subtype reads raised as legend-pure's sentence through {@code fail} until
+         *  then; the sentence is the edge's ({@code edge.PureMessages}). Lowers to {@code SqlFn.ERROR}. */
+        public static final String TYPE_RAISE = PKG + "typeRaise";
+        /** An in-body assert's failure where its caller gave no message (item 3's S6, 2026-11-23; the user's Q-C = C1
+         *  and Q-S6): {@code assertRaise(kind)}, {@code kind} the name of {@code sql.RaiseKind.ASSERT_TRUE},
+         *  {@code ASSERT_FALSE} or {@code ASSERT_NOT_EMPTY}, which {@code compiler.spec.LambdaBodies} writes as the
+         *  guard's raise. A site with no operand: the one catalog words it ({@code ErrorKind}'s sentence of the kind,
+         *  lite's words on every route, Q15 = A), and the plan carries no sentence. It replaced
+         *  {@code assertFailedText()}, the message the plan's style wrote into the statement (the user's R1 of
+         *  2026-11-18), one for one. Lowers to {@code SqlFn.ERROR}. */
+        public static final String ASSERT_RAISE = PKG + "assertRaise";
         /** A SQL island's INLINE VIEW (2026-10-16, docs/LITE_INVENTION_CENSUS.md): a derived table or a common table
          *  expression whose own query computes window functions. SQL computes those windows over all of the view's
          *  rows, before the enclosing query's WHERE; Pure's relation composition folds a later filter under them
@@ -608,8 +644,82 @@ public final class Pure {
          *  evaluated on a row ({@code $rel->columns()}, typed {@code Any}); a {@code ColSpec} there is a name alone. */
         public static final String READ = PKG + "read";
 
+        /** Two sides' elements the same in ANY order (the user, 2026-11-27, the edition program's step 6: {@code ==}
+         *  on two tables is strict, and "a separate function" compares them when the order does not matter: "Yeah or
+         *  ~= if want to be cute, or setCompare()"): {@code hasSameElements($a, $b)} is true where two lists hold the same
+         *  elements, or two tables the same rows under the same column names, whatever their order -- each element as
+         *  often on one side as on the other (so it is no comparison of sets: {@code [1, 1, 2]} and {@code [1, 2, 2]}
+         *  are not the same), each pair by the one equality ({@code lowering.SideEqualities}, the comparison
+         *  {@code assertSameElements} is judged by, after which it is named). A function and no operator: the grammar is
+         *  checked against upstream's. Upstream has the assert alone. Answered as a query's last statement
+         *  ({@code planner.RootComparison}); inside an expression it is refused by name. */
+        public static final String HAS_SAME_ELEMENTS = PKG + "hasSameElements";
+
+        /** THE COMPATIBILITY DOORS' COMPARISONS (step 6B, slice 7, 2026-11-28; the user: "Yes to carrier", "You pick
+         *  the names", "As many functions as needed to make it correct and exact is fine"). Code admitted by
+         *  legend-pure's or legend-engine's door compares as upstream does: a number by its WRITTEN type (an Integer,
+         *  a Float and a Decimal three types) and a date by its written precision. That meaning is a function of its
+         *  own beside each of lite's comparisons, named {@code ...AsWritten}; legend-engine's equality is {@code
+         *  equalAsWrittenInPlace}, the same comparison whose empty side is answered by where the call runs (outside
+         *  a store as Pure answers it, inside one as the database does). The type-checker calls them where it types
+         *  a comparison in a door's code ({@code compiler.spec.Typer.compared}); the lowering has one rule a function
+         *  and asks nobody which door it serves. No query or model may name one: they are the compiler's own
+         *  ({@link #COMPILER_OWN}). The family each belongs to is {@link Comparisons}'. */
+        public static final String EQUAL_AS_WRITTEN = PKG + "equalAsWritten";
+        public static final String EQUAL_AS_WRITTEN_IN_PLACE = PKG + "equalAsWrittenInPlace";
+        public static final String EQ_AS_WRITTEN = PKG + "eqAsWritten";
+        public static final String CONTAINS_AS_WRITTEN = PKG + "containsAsWritten";
+        public static final String IN_AS_WRITTEN = PKG + "inAsWritten";
+        /** Legend-engine's memberships: defined by legend-engine's equality ({@link #EQUAL_AS_WRITTEN_IN_PLACE}),
+         *  which is what the store resolver reads where it writes one out as an EXISTS
+         *  ({@code Comparisons.equalityOf}). Where the list is written in the query they are
+         *  {@link #CONTAINS_AS_WRITTEN} and {@link #IN_AS_WRITTEN} to the letter. */
+        public static final String CONTAINS_AS_WRITTEN_IN_PLACE = PKG + "containsAsWrittenInPlace";
+        public static final String IN_AS_WRITTEN_IN_PLACE = PKG + "inAsWrittenInPlace";
+        /** {@code tdsContains} at the compatibility doors: a membership over a table's rows, which the store
+         *  resolver writes out as an EXISTS whose equality is the function's own ({@code Comparisons.equalityOf});
+         *  legend-pure's, and legend-engine's. */
+        public static final String TDS_CONTAINS_AS_WRITTEN = PKG + "tdsContainsAsWritten";
+        public static final String TDS_CONTAINS_AS_WRITTEN_IN_PLACE = PKG + "tdsContainsAsWrittenInPlace";
+        /** {@code in} over a relation's rows at the compatibility doors ({@code meta::pure::functions::relation::in}):
+         *  the fourth membership the store resolver writes out as an EXISTS with a derived equality. */
+        public static final String IN_RELATION_AS_WRITTEN = PKG + "inRelationAsWritten";
+        public static final String IN_RELATION_AS_WRITTEN_IN_PLACE = PKG + "inRelationAsWrittenInPlace";
+        public static final String INDEX_OF_AS_WRITTEN = PKG + "indexOfAsWritten";
+        public static final String REMOVE_DUPLICATES_AS_WRITTEN = PKG + "removeDuplicatesAsWritten";
+        public static final String LESS_THAN_AS_WRITTEN = PKG + "lessThanAsWritten";
+        public static final String LESS_THAN_EQUAL_AS_WRITTEN = PKG + "lessThanEqualAsWritten";
+        public static final String GREATER_THAN_AS_WRITTEN = PKG + "greaterThanAsWritten";
+        public static final String GREATER_THAN_EQUAL_AS_WRITTEN = PKG + "greaterThanEqualAsWritten";
+
         private Lite() {
         }
+    }
+
+    /** The compatibility doors' comparisons by name (step 6B, slice 7, 2026-11-28; see {@link Lite#EQUAL_AS_WRITTEN}):
+     *  the catalogue's named set for them (NativeCatalogGovernanceTest), each the compiler's own. */
+    public static final java.util.Set<String> DOORS_COMPARISONS = java.util.Set.of(
+            Lite.EQUAL_AS_WRITTEN, Lite.EQUAL_AS_WRITTEN_IN_PLACE, Lite.EQ_AS_WRITTEN, Lite.CONTAINS_AS_WRITTEN,
+            Lite.CONTAINS_AS_WRITTEN_IN_PLACE, Lite.IN_AS_WRITTEN, Lite.IN_AS_WRITTEN_IN_PLACE,
+            Lite.TDS_CONTAINS_AS_WRITTEN, Lite.TDS_CONTAINS_AS_WRITTEN_IN_PLACE,
+            Lite.IN_RELATION_AS_WRITTEN, Lite.IN_RELATION_AS_WRITTEN_IN_PLACE,
+            Lite.INDEX_OF_AS_WRITTEN, Lite.REMOVE_DUPLICATES_AS_WRITTEN,
+            Lite.LESS_THAN_AS_WRITTEN, Lite.LESS_THAN_EQUAL_AS_WRITTEN, Lite.GREATER_THAN_AS_WRITTEN,
+            Lite.GREATER_THAN_EQUAL_AS_WRITTEN);
+
+    /** The compiler's own natives, which only the compiler writes (PR #118 fix round, 2026-11-18, N1; the edge
+     *  follow-ups' F32): a call born with its record after the name resolver ({@code compiler.spec.Calls}) -- the type
+     *  check's raise, a TDS cell's text and an in-body assert's default message. A user's call to any of the three, by
+     *  any name, is refused where the user's names are resolved ({@code compiler.NameResolver}). (The legend-engine
+     *  door's two substitutes for {@code substring} were among them until 2026-11-26: they are rules the door's table
+     *  names now, {@code lowering.NamedRule}, and no functions.) */
+    public static final java.util.Set<String> COMPILER_OWN = compilerOwn();
+
+    private static java.util.Set<String> compilerOwn() {
+        java.util.Set<String> own = new java.util.LinkedHashSet<>(
+                List.of(Lite.TYPE_RAISE, Lite.CELL_TEXT, Lite.ASSERT_RAISE));
+        own.addAll(DOORS_COMPARISONS);
+        return java.util.Collections.unmodifiableSet(own);
     }
 
     private static String liteLocalName(String fqn) {
@@ -624,7 +734,7 @@ public final class Pure {
                     Lite.TYPE_AS_DECLARED, Lite.LEGACY_NAVIGATE, Lite.ROUTE,
                     Lite.LEGACY_ASSOC_PREDICATE, Lite.LEGACY_LOCAL_PROPERTY,
                     Lite.OTHERWISE, Lite.JOIN_SLOT, Lite.TDS,
-                    Lite.ADJUST_TEMPORAL, Lite.TRUST_ONE,
+                    Lite.ADJUST_TEMPORAL, Lite.TRUST_ONE, Lite.CELL_TEXT, Lite.TYPE_RAISE, Lite.ASSERT_RAISE,
                     Lite.ASOR_PK_VALUE, Lite.ASOR_DECODE_PK_MAP,
                     Lite.GROUP_BY_OVER_INSTANCES, Lite.GROUP_BY_COMPUTED_KEYS,
                     Lite.TUPLE, Lite.INLINE_VIEW, Lite.RECURSE, Lite.STAGE, Lite.WRITE_INSTANCES,
@@ -632,7 +742,7 @@ public final class Pure {
                     Lite.INSTANT_IN,
                     Lite.LOCAL_IN,
                     Lite.ELEMENT_ID, Lite.IS_KIND, Lite.MIN_BY, Lite.MAX_BY, Lite.DATE_TIME_OF_TEXT, Lite.TIME_OF_TEXT,
-                    Lite.QUOTIENT)
+                    Lite.QUOTIENT, Lite.SQL_SUBSTRING, Lite.SQL_POSITION)
                     .map(Pure::liteLocalName)
                     .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new), java.util.Collections::unmodifiableSet));
 
@@ -669,7 +779,8 @@ public final class Pure {
                     liteLocalName(Lite.UPDATE),
                     liteLocalName(Lite.MERGE),
                     liteLocalName(Lite.WITHOUT),
-                    liteLocalName(Lite.READ));
+                    liteLocalName(Lite.READ),
+                    liteLocalName(Lite.HAS_SAME_ELEMENTS));
 
     /** The same surface by FUNCTION ID: each bare name ({@link #LITE_SURFACE}) and the lite overloads it stands for,
      *  the catalog's generated AT_ groups. EngineHandlers adds them to the engine surface, joined by id like the
@@ -684,7 +795,8 @@ public final class Pure {
                 liteLocalName(Lite.UPDATE), AT_LEGEND_LITE_UPDATE,
                 liteLocalName(Lite.MERGE), AT_LEGEND_LITE_MERGE,
                 liteLocalName(Lite.WITHOUT), AT_LEGEND_LITE_WITHOUT,
-                liteLocalName(Lite.READ), AT_LEGEND_LITE_READ);
+                liteLocalName(Lite.READ), AT_LEGEND_LITE_READ,
+                liteLocalName(Lite.HAS_SAME_ELEMENTS), AT_LEGEND_LITE_HAS_SAME_ELEMENTS);
     }
 
     /** Every registered native in the lite-internal package — the
@@ -875,7 +987,7 @@ public final class Pure {
      */
     private static NativeFunctionDefinition signature(String pureSignature) {
         var parsed = ModelFromText.parse(pureSignature,
-                com.legend.parser.Dialect.LEGEND_PLATFORM);
+                com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
         if (parsed.elements().size() != 1) {
             throw new IllegalStateException(
                     "expected exactly one element parsed from: " + pureSignature
@@ -954,6 +1066,72 @@ public final class Pure {
      * types like toOne, lowers as IDENTITY — no runtime guard; the
      * checked semantics belong to USER toOne alone. */
     public static final NativeFunctionDefinition TRUST_ONE__T_MANY = signature("native function meta::legend::lite::trustOne<T>(values:T[*]):T[1];");
+    /** A TDS cell's text (see {@link Lite#CELL_TEXT}): the text, empty where the cell is; the edge's TDSNull. */
+    public static final NativeFunctionDefinition CELL_TEXT__STRING_0_1 = signature("native function meta::legend::lite::cellText(text:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::String[1];");
+    /** An in-body assert's failure with no message of its caller's (see {@link Lite#ASSERT_RAISE}): its kind's name. */
+    public static final NativeFunctionDefinition ASSERT_RAISE__STRING_1 = signature("native function meta::legend::lite::assertRaise(kind:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    /** A run-time type check's failure (see {@link Lite#TYPE_RAISE}): its kind's name and the two types' paths. */
+    public static final NativeFunctionDefinition TYPE_RAISE__STRING_1__STRING_1__STRING_1 = signature("native function meta::legend::lite::typeRaise(kind:meta::pure::metamodel::type::String[1], from:meta::pure::metamodel::type::String[1], to:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    // the compatibility doors' comparisons (Lite.EQUAL_AS_WRITTEN and its ten siblings; step 6B, slice 7, 2026-11-28): one
+    // beside each overload of lite's equality, identity, memberships, position and de-duplication, the same signature;
+    // and ONE function for each ordering, typed Any as the mapping language's own orderings are (LESS_THAN_ANY): its rule
+    // reads the operands as they are typed, never the callee's declared parameters
+    public static final NativeFunctionDefinition EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY = signature("native function meta::legend::lite::equalAsWritten(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY = signature("native function meta::legend::lite::equalAsWrittenInPlace(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition EQ_AS_WRITTEN__ANY_1__ANY_1 = signature("native function meta::legend::lite::eqAsWritten(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition CONTAINS_AS_WRITTEN__ANY_MANY__ANY_1 = signature("native function meta::legend::lite::containsAsWritten(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition CONTAINS_AS_WRITTEN__Z_MANY__Z_1__FUNCTION_1 = signature("native function meta::legend::lite::containsAsWritten<Z>(collection:Z[*], value:Z[1], comparator:meta::pure::metamodel::function::Function<{Z[1],Z[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_AS_WRITTEN__ANY_1__ANY_MANY = signature("native function meta::legend::lite::inAsWritten(value:meta::pure::metamodel::type::Any[1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_AS_WRITTEN__ANY_0_1__ANY_MANY = signature("native function meta::legend::lite::inAsWritten(value:meta::pure::metamodel::type::Any[0..1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition CONTAINS_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_1 = signature("native function meta::legend::lite::containsAsWrittenInPlace(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition CONTAINS_AS_WRITTEN_IN_PLACE__Z_MANY__Z_1__FUNCTION_1 = signature("native function meta::legend::lite::containsAsWrittenInPlace<Z>(collection:Z[*], value:Z[1], comparator:meta::pure::metamodel::function::Function<{Z[1],Z[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY = signature("native function meta::legend::lite::inAsWrittenInPlace(value:meta::pure::metamodel::type::Any[1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY = signature("native function meta::legend::lite::inAsWrittenInPlace(value:meta::pure::metamodel::type::Any[0..1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1 = signature("native function meta::legend::lite::tdsContainsAsWritten<T>(object:T[1], functions:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Any[0..1]}>[*], tds:meta::pure::tds::TabularDataSet[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1 = signature("native function meta::legend::lite::tdsContainsAsWritten<T>(object:T[1], functions:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Any[0..1]}>[*], ids:meta::pure::metamodel::type::String[*], tds:meta::pure::tds::TabularDataSet[1], crossOperation:meta::pure::metamodel::function::Function<{meta::pure::tds::TDSRow[1],meta::pure::tds::TDSRow[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1 = signature("native function meta::legend::lite::tdsContainsAsWrittenInPlace<T>(object:T[1], functions:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Any[0..1]}>[*], tds:meta::pure::tds::TabularDataSet[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1 = signature("native function meta::legend::lite::tdsContainsAsWrittenInPlace<T>(object:T[1], functions:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Any[0..1]}>[*], ids:meta::pure::metamodel::type::String[*], tds:meta::pure::tds::TabularDataSet[1], crossOperation:meta::pure::metamodel::function::Function<{meta::pure::tds::TDSRow[1],meta::pure::tds::TDSRow[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1 = signature("native function meta::legend::lite::inRelationAsWritten<U,Z>(value:U[0..1], rel:meta::pure::metamodel::relation::Relation<Z=(?:U)>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1 = signature("native function meta::legend::lite::inRelationAsWrittenInPlace<U,Z>(value:U[0..1], rel:meta::pure::metamodel::relation::Relation<Z=(?:U)>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition INDEX_OF_AS_WRITTEN__T_MANY__T_1 = signature("native function meta::legend::lite::indexOfAsWritten<T>(set:T[*], value:T[1]):meta::pure::metamodel::type::Integer[1];");
+    public static final NativeFunctionDefinition REMOVE_DUPLICATES_AS_WRITTEN__T_MANY = signature("native function meta::legend::lite::removeDuplicatesAsWritten<T>(col:T[*]):T[*];");
+    public static final NativeFunctionDefinition REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_0_1__FUNCTION_0_1 = signature("native function meta::legend::lite::removeDuplicatesAsWritten<T,V>(col:T[*], key:meta::pure::metamodel::function::Function<{T[1]->V[1]}>[0..1], eql:meta::pure::metamodel::function::Function<{V[1],V[1]->meta::pure::metamodel::type::Boolean[1]}>[0..1]):T[*];");
+    public static final NativeFunctionDefinition REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_1 = signature("native function meta::legend::lite::removeDuplicatesAsWritten<T>(col:T[*], eql:meta::pure::metamodel::function::Function<{T[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):T[*];");
+    public static final NativeFunctionDefinition LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1 = signature("native function meta::legend::lite::lessThanAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1 = signature("native function meta::legend::lite::lessThanEqualAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1 = signature("native function meta::legend::lite::greaterThanAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1 = signature("native function meta::legend::lite::greaterThanEqualAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];");
+    /** The engine id of every overload of the compiler's own natives ({@link #COMPILER_OWN}), each to its function's
+     *  name -- a lookup table only, beside the declarations it is read off ({@code SignatureMangle.mangle}): the name
+     *  resolver refuses a call or a reference by a signature id by it, never by cutting the user's name
+     *  (IdentityGuardrailTest; an id no overload spells is no function at all, refused as unknown). */
+    public static final java.util.Map<String, String> COMPILER_OWN_IDS = compilerOwnIds();
+
+    private static java.util.Map<String, String> compilerOwnIds() {
+        java.util.Map<String, String> ids = new java.util.LinkedHashMap<>();
+        for (NativeFunctionDefinition own : List.of(TYPE_RAISE__STRING_1__STRING_1__STRING_1, CELL_TEXT__STRING_0_1,
+                ASSERT_RAISE__STRING_1,
+                // the doors' comparisons, every overload (step 6B, slice 7)
+                EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY, EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY,
+                EQ_AS_WRITTEN__ANY_1__ANY_1, CONTAINS_AS_WRITTEN__ANY_MANY__ANY_1,
+                CONTAINS_AS_WRITTEN__Z_MANY__Z_1__FUNCTION_1, IN_AS_WRITTEN__ANY_1__ANY_MANY,
+                IN_AS_WRITTEN__ANY_0_1__ANY_MANY, CONTAINS_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_1,
+                CONTAINS_AS_WRITTEN_IN_PLACE__Z_MANY__Z_1__FUNCTION_1, IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY,
+                IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY, TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1,
+                TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+                TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1,
+                TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+                IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1, IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1,
+                INDEX_OF_AS_WRITTEN__T_MANY__T_1,
+                REMOVE_DUPLICATES_AS_WRITTEN__T_MANY,
+                REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_0_1__FUNCTION_0_1,
+                REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_1, LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1,
+                LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1, GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1,
+                GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1)) {
+            ids.put(com.legend.model.SignatureMangle.mangle(own), own.qualifiedName());
+        }
+        return java.util.Collections.unmodifiableMap(ids);
+    }
     /** A SQL island's inline view (see {@link Lite#INLINE_VIEW}): types as its relation, its windows a boundary. */
     public static final NativeFunctionDefinition INLINE_VIEW__RELATION_1 = signature("native function meta::legend::lite::inlineView<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
     /** A recursion over a relation ({@link Lite#RECURSE}): the base's rows and, repeatedly, the step's over the previous
@@ -1123,6 +1301,10 @@ public final class Pure {
      *  missing one is shifted forward by the gap (A6, 2026-11-10). Measured: Trino and Databricks follow it whole; H2 and
      *  ClickHouse read a missing wall time in its later offset; DuckDB reads a repeated one in its later offset. */
     public static final NativeFunctionDefinition QUOTIENT__INTEGER_1__INTEGER_1 = signature("native function meta::legend::lite::quotient(dividend:meta::pure::metamodel::type::Integer[1], divisor:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[1];");
+    /** SQL's SUBSTRING and POSITION by name ({@link Lite#SQL_SUBSTRING}, {@link Lite#SQL_POSITION}): A3, PR1. */
+    public static final NativeFunctionDefinition SQL_SUBSTRING__STRING_1__INTEGER_1 = signature("native function meta::legend::lite::sqlSubstring(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];");
+    public static final NativeFunctionDefinition SQL_SUBSTRING__STRING_1__INTEGER_1__INTEGER_1 = signature("native function meta::legend::lite::sqlSubstring(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1], length:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];");
+    public static final NativeFunctionDefinition SQL_POSITION__STRING_1__STRING_1 = signature("native function meta::legend::lite::sqlPosition(str:meta::pure::metamodel::type::String[1], toFind:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition INSTANT_IN__DATE_1__STRING_1 = signature("native function meta::legend::lite::instantIn(local:meta::pure::metamodel::type::Date[1], zone:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::DateTime[1];");
     public static final NativeFunctionDefinition LOCAL_IN__DATE_1__STRING_1 = signature("native function meta::legend::lite::localIn(instant:meta::pure::metamodel::type::Date[1], zone:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::DateTime[1];");
     public static final NativeFunctionDefinition CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1 = signature("native function meta::legend::lite::convertTimeZoneFormat(d:meta::pure::metamodel::type::DateTime[0..1], tz:meta::pure::metamodel::type::String[1], fmt:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[0..1];");
@@ -2328,6 +2510,8 @@ public final class Pure {
     public static final NativeFunctionDefinition RPAD__STRING_1__INTEGER_1 = signature("native function meta::pure::functions::string::rpad(str:meta::pure::metamodel::type::String[1], length:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition RPAD__STRING_1__INTEGER_1__STRING_1 = signature("native function meta::pure::functions::string::rpad(str:meta::pure::metamodel::type::String[1], length:meta::pure::metamodel::type::Integer[1], char:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition RTRIM__STRING_1 = signature("native function meta::pure::functions::string::rtrim(str:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];");
+    // hasSameElements (Lite.HAS_SAME_ELEMENTS, lite surface, 2026-11-27): two lists' elements or two tables' rows, the same in any order
+    public static final NativeFunctionDefinition HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY = signature("native function meta::legend::lite::hasSameElements(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition SECOND__DATE_1 = signature("native function meta::pure::functions::date::second(d:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition SELECT__RELATION_1 = signature("native function meta::pure::functions::relation::select<T>(r:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
     public static final NativeFunctionDefinition SELECT__RELATION_1__COL_SPEC_1 = signature("native function meta::pure::functions::relation::select<T,Z>(r:meta::pure::metamodel::relation::Relation<T>[1], cols:meta::pure::metamodel::relation::ColSpec<Z⊆T>[1]):meta::pure::metamodel::relation::Relation<Z>[1];");
@@ -2512,6 +2696,22 @@ public final class Pure {
     public static final NativeFunctionDefinition LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1 = signature("native function meta::pure::functions::boolean::lessThanEqual(left:meta::pure::metamodel::type::Boolean[1], right:meta::pure::metamodel::type::Boolean[0..1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1 = signature("native function meta::pure::functions::boolean::lessThanEqual(left:meta::pure::metamodel::type::Boolean[1], right:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1];");
     public static final NativeFunctionDefinition EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1 = signature("native function meta::relational::metamodel::execute::executeInDb(sql:meta::pure::metamodel::type::String[1], connectionStore:meta::core::runtime::ConnectionStore[1]):meta::relational::metamodel::execute::ResultSet[1];");
+    public static final NativeFunctionDefinition ASSERT_IS_NOT__ANY_1__ANY_1 = signature("native function meta::pure::functions::asserts::assertIsNot(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_IS_NOT__ANY_1__ANY_1__FN_1 = signature("native function meta::pure::functions::asserts::assertIsNot(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::function::Function<{->meta::pure::metamodel::type::String[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1 = signature("native function meta::pure::functions::asserts::assertIsNot(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY = signature("native function meta::pure::functions::asserts::assertIsNot(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1 = signature("native function meta::pure::functions::asserts::assertNotContains(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1 = signature("native function meta::pure::functions::asserts::assertNotContains(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::function::Function<{->meta::pure::metamodel::type::String[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1 = signature("native function meta::pure::functions::asserts::assertNotContains(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY = signature("native function meta::pure::functions::asserts::assertNotContains(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_EQ__ANY_1__ANY_1 = signature("native function meta::pure::functions::asserts::assertNotEq(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1 = signature("native function meta::pure::functions::asserts::assertNotEq(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::function::Function<{->meta::pure::metamodel::type::String[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1 = signature("native function meta::pure::functions::asserts::assertNotEq(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY = signature("native function meta::pure::functions::asserts::assertNotEq(notExpected:meta::pure::metamodel::type::Any[1], actual:meta::pure::metamodel::type::Any[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1 = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1 = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::function::Function<{->meta::pure::metamodel::type::String[1]}>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1 = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY = signature("native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];");
     // ---- OVERLOAD GROUPS, generated: the IDENTITIES of every constant declared at one FQN, in constant order, computed once here. A lowering rule registers against these, never a bare name ----
     public static final List<com.legend.model.FunctionId> AT_ALLOY_OBJECT_REFERENCE_DECODE_OBJECT_REFERENCES_AND_GET_PK_MAP = com.legend.model.FunctionId.ofAll(DECODE_OBJECT_REFERENCES__3);
     public static final List<com.legend.model.FunctionId> AT_ALLOY_OBJECT_REFERENCE_GENERATE_OBJECT_REFERENCES = com.legend.model.FunctionId.ofAll(GENERATE_OBJECT_REFERENCES__6);
@@ -2532,8 +2732,12 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX = com.legend.model.FunctionId.ofAll(AS_OF_JOIN_WITH_PREFIX__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ASOR_DECODE_PK_MAP = com.legend.model.FunctionId.ofAll(ASOR_DECODE_PK_MAP__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ASOR_PK_VALUE = com.legend.model.FunctionId.ofAll(ASOR_PK_VALUE__STRING_1__INTEGER_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ASSERT_RAISE = com.legend.model.FunctionId.ofAll(ASSERT_RAISE__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_AT_TIME = com.legend.model.FunctionId.ofAll(AT_TIME__DATE_1__STRICT_TIME_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CAST_AS_DECLARED = com.legend.model.FunctionId.ofAll(CAST_AS_DECLARED__ANY_01__T_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CELL_TEXT = com.legend.model.FunctionId.ofAll(CELL_TEXT__STRING_0_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CONTAINS_AS_WRITTEN = com.legend.model.FunctionId.ofAll(CONTAINS_AS_WRITTEN__ANY_MANY__ANY_1, CONTAINS_AS_WRITTEN__Z_MANY__Z_1__FUNCTION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CONTAINS_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(CONTAINS_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_1, CONTAINS_AS_WRITTEN_IN_PLACE__Z_MANY__Z_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CONVERT_DATE_FORMAT = com.legend.model.FunctionId.ofAll(CONVERT_DATE_FORMAT__STRING_0_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CONVERT_DATE_TIME_FORMAT = com.legend.model.FunctionId.ofAll(CONVERT_DATE_TIME_FORMAT__STRING_0_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT = com.legend.model.FunctionId.ofAll(CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1);
@@ -2542,10 +2746,21 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_DELETE_INSTANCES = com.legend.model.FunctionId.ofAll(DELETE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_DIVIDE_ROUND = com.legend.model.FunctionId.ofAll(DIVIDE_ROUND__NUMBER_1__NUMBER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ELEMENT_ID = com.legend.model.FunctionId.ofAll(ELEMENT_ID__ANY_0_1, ELEMENT_ID__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQ_AS_WRITTEN = com.legend.model.FunctionId.ofAll(EQ_AS_WRITTEN__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQUAL_AS_WRITTEN = com.legend.model.FunctionId.ofAll(EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_EQUAL_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GREATER_THAN = com.legend.model.FunctionId.ofAll(GREATER_THAN_ANY__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GREATER_THAN_AS_WRITTEN = com.legend.model.FunctionId.ofAll(GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GREATER_THAN_EQUAL = com.legend.model.FunctionId.ofAll(GREATER_THAN_EQUAL_ANY__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GREATER_THAN_EQUAL_AS_WRITTEN = com.legend.model.FunctionId.ofAll(GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GROUP_BY_COMPUTED_KEYS = com.legend.model.FunctionId.ofAll(GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES = com.legend.model.FunctionId.ofAll(GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_HAS_SAME_ELEMENTS = com.legend.model.FunctionId.ofAll(HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_AS_WRITTEN = com.legend.model.FunctionId.ofAll(IN_AS_WRITTEN__ANY_1__ANY_MANY, IN_AS_WRITTEN__ANY_0_1__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY, IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN = com.legend.model.FunctionId.ofAll(IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_INDEX_OF_AS_WRITTEN = com.legend.model.FunctionId.ofAll(INDEX_OF_AS_WRITTEN__T_MANY__T_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_INLINE_VIEW = com.legend.model.FunctionId.ofAll(INLINE_VIEW__RELATION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_INSTANT_IN = com.legend.model.FunctionId.ofAll(INSTANT_IN__DATE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IS_DISTINCT_FROM = com.legend.model.FunctionId.ofAll(IS_DISTINCT_FROM__ANY_1__ANY_1);
@@ -2557,7 +2772,9 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_LOCAL_PROPERTY = com.legend.model.FunctionId.ofAll(LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_NAVIGATE = com.legend.model.FunctionId.ofAll(LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN = com.legend.model.FunctionId.ofAll(LESS_THAN_ANY__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN_AS_WRITTEN = com.legend.model.FunctionId.ofAll(LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN_EQUAL = com.legend.model.FunctionId.ofAll(LESS_THAN_EQUAL_ANY__ANY_1__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LESS_THAN_EQUAL_AS_WRITTEN = com.legend.model.FunctionId.ofAll(LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LINK = com.legend.model.FunctionId.ofAll(LINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LOCAL_IN = com.legend.model.FunctionId.ofAll(LOCAL_IN__DATE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_MAX_BY = com.legend.model.FunctionId.ofAll(LITE_MAX_BY__ROW_MAPPER_MANY);
@@ -2571,15 +2788,21 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_QUOTIENT = com.legend.model.FunctionId.ofAll(QUOTIENT__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_READ = com.legend.model.FunctionId.ofAll(READ__T_1__COL_SPEC_1, READ__T_1__COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_RECURSE = com.legend.model.FunctionId.ofAll(RECURSE__RELATION_1__FUNCTION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_REMOVE_DUPLICATES_AS_WRITTEN = com.legend.model.FunctionId.ofAll(REMOVE_DUPLICATES_AS_WRITTEN__T_MANY, REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_0_1__FUNCTION_0_1, REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_ROUTE = com.legend.model.FunctionId.ofAll(ROUTE__C_MANY__RELATION_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SOURCE_URL = com.legend.model.FunctionId.ofAll(SOURCE_URL__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SQL_POSITION = com.legend.model.FunctionId.ofAll(SQL_POSITION__STRING_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SQL_SUBSTRING = com.legend.model.FunctionId.ofAll(SQL_SUBSTRING__STRING_1__INTEGER_1, SQL_SUBSTRING__STRING_1__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_STAGE = com.legend.model.FunctionId.ofAll(STAGE__RELATION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS = com.legend.model.FunctionId.ofAll(TDS__STRING_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN = com.legend.model.FunctionId.ofAll(TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TIME_OF = com.legend.model.FunctionId.ofAll(TIME_OF__DATE_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TIME_OF_TEXT = com.legend.model.FunctionId.ofAll(TIME_OF_TEXT__STRING_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TRUST_ONE = com.legend.model.FunctionId.ofAll(TRUST_ONE__T_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TUPLE = com.legend.model.FunctionId.ofAll(TUPLE__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TYPE_AS_DECLARED = com.legend.model.FunctionId.ofAll(TYPE_AS_DECLARED__ANY_01__T_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TYPE_RAISE = com.legend.model.FunctionId.ofAll(TYPE_RAISE__STRING_1__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_UNLINK = com.legend.model.FunctionId.ofAll(UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_UPDATE = com.legend.model.FunctionId.ofAll(UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_WITHOUT = com.legend.model.FunctionId.ofAll(WITHOUT__RELATION_1__COL_SPEC_1, WITHOUT__RELATION_1__COL_SPEC_ARRAY_1);
@@ -2601,9 +2824,13 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_FALSE = com.legend.model.FunctionId.ofAll(ASSERT_FALSE__BOOLEAN_1, ASSERT_FALSE__BOOLEAN_1__STRING_1, ASSERT_FALSE__BOOLEAN_1__STRING_1__ANY_MANY, ASSERT_FALSE__BOOLEAN_1__FN_1);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_INSTANCE_OF = com.legend.model.FunctionId.ofAll(ASSERT_INSTANCE_OF__ANY_1__TYPE_1, ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1, ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1__ANY_MANY, ASSERT_INSTANCE_OF__ANY_1__TYPE_1__FN_1);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_IS = com.legend.model.FunctionId.ofAll(ASSERT_IS__ANY_1__ANY_1, ASSERT_IS__ANY_1__ANY_1__STRING_1, ASSERT_IS__ANY_1__ANY_1__STRING_1__ANY_MANY, ASSERT_IS__ANY_1__ANY_1__FN_1);
+    public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_IS_NOT = com.legend.model.FunctionId.ofAll(ASSERT_IS_NOT__ANY_1__ANY_1, ASSERT_IS_NOT__ANY_1__ANY_1__FN_1, ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1, ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_JSON_STRINGS_EQUAL = com.legend.model.FunctionId.ofAll(ASSERT_JSON_STRINGS_EQUAL__STRING_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_NOT_CONTAINS = com.legend.model.FunctionId.ofAll(ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1, ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1, ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1, ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_NOT_EMPTY = com.legend.model.FunctionId.ofAll(ASSERT_NOT_EMPTY__ANY_MANY, ASSERT_NOT_EMPTY__ANY_MANY__STRING_1, ASSERT_NOT_EMPTY__ANY_MANY__STRING_1__ANY_MANY, ASSERT_NOT_EMPTY__ANY_MANY__FN_1);
+    public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_NOT_EQ = com.legend.model.FunctionId.ofAll(ASSERT_NOT_EQ__ANY_1__ANY_1, ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1, ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1, ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_NOT_EQUALS = com.legend.model.FunctionId.ofAll(ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY, ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1, ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY, ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__FN_1);
+    public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_NOT_SIZE = com.legend.model.FunctionId.ofAll(ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1, ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1, ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1, ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_SAME_ELEMENTS = com.legend.model.FunctionId.ofAll(ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY, ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1, ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY, ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__FN_1);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_ASSERT_SIZE = com.legend.model.FunctionId.ofAll(ASSERT_SIZE__ANY_MANY__INTEGER_1, ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1, ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY, ASSERT_SIZE__ANY_MANY__INTEGER_1__FN_1);
     public static final List<com.legend.model.FunctionId> AT_ASSERTS_FAIL = com.legend.model.FunctionId.ofAll(FAIL, FAIL__STRING_1);

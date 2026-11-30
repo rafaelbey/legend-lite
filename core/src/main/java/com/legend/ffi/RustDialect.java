@@ -292,6 +292,18 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         return strings(facts().getArr("sessionSetup"));
     }
 
+    /** main's 2026-11-19 fact (G10; merged 2026-11-30 at {@code 8d6bc27c5}). */
+    @Override
+    public List<String> testSessionSetup() {
+        return strings(facts().getArr("testSessionSetup"));
+    }
+
+    /** main's S20 fact (2026-11-17; merged 2026-11-30 at {@code 8d6bc27c5}): a Float literal's kind, by name. */
+    @Override
+    public SqlExpr.FloatLit.Kind floatLiteralKind() {
+        return SqlExpr.FloatLit.Kind.valueOf(facts().getString("floatLiteralKind"));
+    }
+
     @Override
     public int timestampColumnDigits() {
         return (int) ((Json.Num) facts().get("timestampColumnDigits")).longValue();
@@ -342,6 +354,12 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     @Override
     public int fusedStatementBudget() {
         return (int) ((Json.Num) facts().get("fusedStatementBudget")).longValue();
+    }
+
+    /** main's 2026-11-22 fact (item 3's S4; merged 2026-11-30 at {@code 8d6bc27c5}). */
+    @Override
+    public int fusedMembers() {
+        return (int) ((Json.Num) facts().get("fusedMembers")).longValue();
     }
 
     @Override
@@ -407,7 +425,9 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         return string(call("raw", args("statement", statement, "writtenFor", writtenFor)));
     }
 
-    @Override
+    /** The engine text's own entry (SEAM.md §3b; {@code fromEngineText} left main's SqlDialect at the merge of main at
+     *  {@code 8d6bc27c5}, a raw statement running as written in the product; the Rust EngineStyle and this entry go in
+     *  stage B's B2, ruling 48). */
     public String fromEngineText(String statement) {
         return string(call("fromEngineText", args("statement", statement)));
     }

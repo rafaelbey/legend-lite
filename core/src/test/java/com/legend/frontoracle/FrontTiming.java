@@ -4,7 +4,7 @@
 package com.legend.frontoracle;
 
 import com.legend.json.Json;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.PmcdParser;
 import com.legend.parser.SpecParser;
 import java.io.BufferedReader;
@@ -37,7 +37,7 @@ public final class FrontTiming {
     private FrontTiming() {
     }
 
-    private record Ask(String door, Dialect dialect, String sha, String text) {
+    private record Ask(String door, GrammarLevel dialect, String sha, String text) {
     }
 
     public static void main(String[] argv) throws Exception {
@@ -59,10 +59,10 @@ public final class FrontTiming {
                 for (Json.Node a : ((Json.Arr) o.get("asks")).items()) {
                     List<Json.Node> pair = ((Json.Arr) a).items();
                     String door = ((Json.Str) pair.get(0)).value();
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     if (!engine) {
                         asks.add(new Ask(door, dialect, sha, text));
-                    } else if (door.equals("pmcd") && dialect == Dialect.LEGEND_ENGINE || door.equals("lambda")) {
+                    } else if (door.equals("pmcd") && dialect == GrammarLevel.LEGEND_ENGINE || door.equals("lambda")) {
                         String engineDoor = door.equals("pmcd") ? "document" : "lambdaJson";
                         asks.add(new Ask(engineDoor + " spans", dialect, sha, text));
                         asks.add(new Ask(engineDoor + " bare", dialect, sha, text));

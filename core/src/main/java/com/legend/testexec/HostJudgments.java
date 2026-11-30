@@ -18,9 +18,30 @@ final class HostJudgments {
     private HostJudgments() {
     }
 
+    /** The platform's primitive types, named by their short names. */
+    private static final java.util.Set<String> PRIMITIVES = java.util.Set.of("Boolean", "Integer", "Float", "Decimal",
+            "Number", "String", "Date", "StrictDate", "DateTime", "StrictTime", "LatestDate");
+
+    /** A type as lite's sentence names it, as the database judge does (upstream's elementToPath): a primitive by its
+     *  short name, any other type by its full path. */
+    static String typeName(String type) {
+        String prefix = "meta::pure::metamodel::type::";
+        return type.startsWith(prefix) && PRIMITIVES.contains(type.substring(prefix.length()))
+                ? type.substring(prefix.length()) : type;
+    }
+
+    /** {@code row}'s record over its slots' texts, each slot's name then its text. */
+    static com.legend.error.ErrorRecord record(com.legend.error.AssertKind row, String... slotsAndTexts) {
+        java.util.Map<String, String> slots = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < slotsAndTexts.length; i += 2) {
+            slots.put(slotsAndTexts[i], slotsAndTexts[i + 1]);
+        }
+        return row.record(slots);
+    }
+
 
     static TypedSide finish(String family, boolean wantEqual, boolean hostHeld,
-            java.util.function.Supplier<@com.legend.base.Nullable String> hostMessage) {
+            java.util.function.Supplier<com.legend.error.@com.legend.base.Nullable ErrorRecord> hostMessage) {
         return finish(family, wantEqual, hostHeld, hostMessage, () -> {
             throw new IllegalStateException(family + ": an assertNotEquals with no sides to name");
         });
@@ -29,8 +50,8 @@ final class HostJudgments {
     /** {@link #finish} where the assert may be {@code assertNotEquals}: {@code notEqualMessage} its upstream
      *  message over the two sides. */
     static TypedSide finish(String family, boolean wantEqual, boolean hostHeld,
-            java.util.function.Supplier<@com.legend.base.Nullable String> hostMessage,
-            java.util.function.Supplier<String> notEqualMessage) {
+            java.util.function.Supplier<com.legend.error.@com.legend.base.Nullable ErrorRecord> hostMessage,
+            java.util.function.Supplier<com.legend.error.ErrorRecord> notEqualMessage) {
         // the host judge's verdict (P1, 2026-11-07: the byte channel beside it -- a canon rider built and declined at
         // run since the plan path's step 6, 2026-10-18 -- is deleted; the database judge is the referee)
         if (hostHeld == wantEqual) {
@@ -39,7 +60,7 @@ final class HostJudgments {
         if (!wantEqual) {
             return com.legend.testexecutionplan.Verdicts.fail(notEqualMessage.get());
         }
-        String d = hostMessage.get();
+        com.legend.error.ErrorRecord d = hostMessage.get();
         if (d == null) {
             throw new IllegalStateException(family
                     + ": verdict/message divergence — the host lattice"
@@ -66,8 +87,7 @@ final class HostJudgments {
      * AssertVerdicts.side (both-wrapped pairs took the grid-pair arm earlier). */
     static TypedSide tdsRowValuesVerdict(String name,
             boolean wantEqual, HostJudgment.FlatFacts flat,
-            SideFetch ef, SideFetch af,
-            boolean incidental, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+            SideFetch ef, SideFetch af, HostRules rules, BodyRun run) {
         List<Object> e = ef.values();
         List<Object> a = af.values();
         // audit 22b F2: raw cells (a bare .rows view) never equal a
@@ -88,40 +108,22 @@ final class HostJudgments {
         } else {
             List<com.legend.testexec.Equality.Typed> te = com.legend.testexec.Equality.grid(e, eKinds);
             List<com.legend.testexec.Equality.Typed> ta = com.legend.testexec.Equality.grid(a, aKinds);
-            hostHeld = com.legend.testexec.Equality.ordered(te, ta, rules) == null;
-            if (!hostHeld && incidental && e.size() == a.size()) {
-                // ROW COHESION (audit 9): the incidental-order fallback
-                // matches ROW TUPLES of the grid's width — cross-row
-                // cell shuffles must FAIL; width 1 = the pool multiset
-                TypedSide.Tabular g = af.grid() != null ? af.grid() : ef.grid();
-                int w = g != null ? g.columns().size() : 1;
-                hostHeld = com.legend.testexec.Equality.rowMultiset(
-                        te, ta, w > 1 && e.size() % w == 0 ? w : 1, rules);
-            }
+            // in order: a side with no defined order is refused before it reaches here (B3 step 4, 2026-11-24: the
+            // incidental-order row multiset deleted; the door makes upstream's an explicit assertSameElements)
+            hostHeld = com.legend.testexec.Equality.ordered(te, ta, rules);
         }
         return finish(name, wantEqual, hostHeld,
-                () -> mixedFlatVsTds
-                        ? name + " (TDSRow.values) raw cells do not"
-                                + " equal a whole TDS value"
-                        : tdsHostMessage(name, PureAsserts.assertEqualsTyped(
-                                com.legend.testexec.Equality.grid(e, eKinds),
-                                com.legend.testexec.Equality.grid(a, aKinds), rules)),
-                () -> PureAsserts.notEqualsMessage(e, a));
-    }
-
-    /** The TDSRow.values failure narrative — the host lattice's text, upstream's own ('\nexpected: %r\nactual:   %r'),
-     * with no prefix of lite's (2026-11-03, the core parity program: the database judge writes upstream's words, and the
-     * "assertEquals (TDSRow.values)" prefix was lite's); null iff the lattice held. */
-    static @com.legend.base.Nullable String tdsHostMessage(String name,
-            @com.legend.base.Nullable String d) {
-        return d;
+                // raw cells against a whole TDS value never equal: the two sides as written (item 3, 2026-11-21: until
+                // then a sentence of its own outside the catalog)
+                () -> AssertRecords.rowValuesDiffer(e, a, false),
+                () -> AssertRecords.notEqual(e, a, null, null));
     }
 
     /** The MULTISET flat-cells verdict: loose CELL pool host lattice
      * (direction-aware sentinel — pool matching, never a sorted zip:
      * sorting separates an expected 'TDSNull' from its NULL cell). */
     static TypedSide tdsRowValuesSameElements(String family,
-            SideFetch ef, SideFetch af, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+            SideFetch ef, SideFetch af, HostRules rules, BodyRun run) {
         List<Object> e = ef.values();
         List<Object> a = af.values();
         boolean hostHeld = e.size() == a.size()
@@ -129,13 +131,7 @@ final class HostJudgments {
                         com.legend.testexec.Equality.Typed.all(e, null),
                         com.legend.testexec.Equality.Typed.all(a, null), 1, rules);
         return finish(family, true, hostHeld,
-                () -> {
-                    String d = PureAsserts.assertSameElements(e, a, rules);
-                    return d != null
-                            ? tdsHostMessage(family, d)
-                            : family + " (TDSRow.values): cell"
-                                    + " multiset differs";
-                });
+                () -> AssertRecords.sameElements(e, a, null, null));
     }
 
     /** Every wire value is an instance stamped {@code __type} = {@code cls}. */
@@ -233,10 +229,13 @@ final class HostJudgments {
         return com.legend.testexec.Equality.Typed.all(values, arg.declared());
     }
 
-    /** A class-kind side's values with JSON object text decoded to structures ({@link AssertVerdicts#structured}). */
+    /** A class-kind side's values with JSON object text decoded to structures ({@link AssertVerdicts#structured}); a
+     *  Variant side's, each carried as its JSON text, as {@code LiteWords.VariantText}: a value of its own type, never
+     *  equal to a value of another (register S401: two Variants are refused at planning, ruled by the user
+     *  2026-11-23). */
     static List<Object> structuredSide(HostJudgment.SideFacts side, List<Object> vals) {
-        if (side.classFqn() == null) {
-            return vals;
+        if (side.classFqn() == null || AssertRecords.variant(side)) {
+            return side.classFqn() == null ? vals : LiteWords.variantTexts(vals);
         }
         List<Object> out = new ArrayList<>(vals.size());
         for (Object v : vals) {
@@ -266,13 +265,6 @@ final class HostJudgments {
         return new SideFetch(com.legend.testexec.AssertRuns.decodeSide(r), null);
     }
 
-    /** Failure-message sketch of a frame (columns + row count — the
-     * spec's toString(true) grid rendering is message-position only;
-     * no witness pins its spelling). */
-    static String summarize(TypedSide.Tabular t) {
-        return t.columns().stream().map(com.legend.testexecutionplan.Column::name)
-                .toList() + " (" + t.rows().size() + " rows)";
-    }
 
     // ---- the judgment as data (the test-is-the-product plan's M8a, 2026-11-01) ----------------------------------
 
@@ -280,45 +272,45 @@ final class HostJudgments {
      * THE ONE DISPATCH: {@code j}, the comparison a planned arm named with the facts it read at planning, judged over
      * {@code sides} (the arm's rows, shaped, in its order). Every arm's function takes the record and the rows and
      * nothing else -- no typed tree, no let prefix, no model, no environment (but for the engine-text asserts' appeal,
-     * {@link HostJudgment.EngineText}, the one named exception: M10b): the sink holds data. Null where the
+     * {@link HostJudgment.EdgeJudged}, the one named exception: M10b): the sink holds data. Null where the
      * judgment declines the sides it read (the walk's generic path continues).
      */
     static @com.legend.base.Nullable TypedSide judge(HostJudgment j, List<TypedSide> sides,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules, BodyRun run) {
-        return judge(j, sides, rules, null, run);
+            BodyRun run) {
+        return judge(j, sides, null, run);
     }
 
     /** {@code message}: the reader of the assert's caller's message where the verdict carries it apart from its sides
      *  (TestPlan.Verdict.message), asked only where the assert fails; null where the message, if any, is one of
      *  {@code sides} (a judgment nested in another's, whose sides the step read together). */
     static @com.legend.base.Nullable TypedSide judge(HostJudgment j, List<TypedSide> sides,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules,
             java.util.function.@com.legend.base.Nullable Supplier<TypedSide> message, BodyRun run) {
-        java.util.Objects.requireNonNull(rules, "a judgment names the rules it judges by");
+        HostRules rules = new HostRules(run.hearing().hostForms());   // the run hook's forms (train 17: the plan carries no rules)
         return switch (j) {
-            case HostJudgment.TdsEquivalent t -> tdsEquivalentOf(t, sides);
-            case HostJudgment.GridPair g -> gridPairOf(g, sides, rules);
-            case HostJudgment.Size s -> sizeOf(s, sides);
-            case HostJudgment.Contains c -> containsOf(c, sides, rules);
-            case HostJudgment.Tolerance t -> toleranceOf(sides);
-            case HostJudgment.Condition c -> conditionOf(c, sides);
+            case HostJudgment.TdsEquivalent t -> tdsEquivalentOf(t, sides, rules);
+            case HostJudgment.GridPair g -> gridPairOf(g, sides, rules, run);
+            case HostJudgment.Size s -> sizeOf(s, sides, rules, run);
+            case HostJudgment.Contains c -> containsOf(c, sides, rules, run);
+            case HostJudgment.Tolerance t -> toleranceOf(sides, rules, run);
+            case HostJudgment.Condition c -> conditionOf(c, sides, rules);
             case HostJudgment.AllRows a -> allRowsOf(a, sides);
-            case HostJudgment.Rows r -> rowsOf(r, sides, rules);
+            case HostJudgment.Rows r -> rowsOf(r, sides, rules, run);
             case HostJudgment.Unrolled u -> unrolledOf(u, sides, rules, run);
             case HostJudgment.Subset s -> subsetOf(s, sides, rules);
-            case HostJudgment.Empty e -> emptyOf(e, sides.get(0));
-            case HostJudgment.Eq e -> eqOf(e, sides, rules);
-            case HostJudgment.InstanceOf i -> instanceOfOf(i, sides.get(0));
-            case HostJudgment.Is i -> isOf(i, sides);
+            case HostJudgment.Empty e -> emptyOf(e, sides.get(0), rules, run);
+            case HostJudgment.Eq e -> eqOf(e, sides, rules, run);
+            case HostJudgment.InstanceOf i -> instanceOfOf(i, sides.get(0), rules, run);
+            case HostJudgment.Is i -> isOf(i, sides, rules);
             case HostJudgment.Decided d -> decided(d);
-            case HostJudgment.SameElements s -> sameElementsOf(s, sides, rules);
-            case HostJudgment.Equals e -> equalsOf(e, sides, rules);
-            case HostJudgment.Json js -> jsonOf(js, sides, rules);
-            case HostJudgment.Rendered r -> renderedOf(r, sides, rules);
+            case HostJudgment.SameElements s -> sameElementsOf(s, sides, rules, run);
+            case HostJudgment.Equals e -> equalsOf(e, sides, rules, run);
+            case HostJudgment.Json js -> jsonOf(js, sides, rules, com.legend.testexecutionplan.JudgeJson.STRICT);
+            case HostJudgment.Rendered r -> renderedOf(r, sides);
             case HostJudgment.Raise r -> throw com.legend.testexecutionplan.Failures.raised(r.failure());
-            case HostJudgment.EngineText e -> com.legend.testexec.SqlTextRuns.judge(e, sides, rules, run);
-            case HostJudgment.AssertError a -> com.legend.testexec.AssertErrorRuns.judge(a, () -> sides, rules, run);
+            case HostJudgment.EdgeJudged e -> run.judged(e, sides);
+            case HostJudgment.AssertError a -> com.legend.testexec.AssertErrorRuns.judge(a, () -> sides, run);
             case HostJudgment.Messaged m -> messagedOf(m, sides, rules, message, run);
+            case HostJudgment.Negated n -> negatedOf(n, sides, rules, run);
         };
     }
 
@@ -329,10 +321,22 @@ final class HostJudgments {
      * the error its function raises), every other's failure, raised as it was.
      */
     static @com.legend.base.Nullable TypedSide judge(HostJudgment j,
-            java.util.function.Supplier<List<TypedSide>> sides, com.legend.testexecutionplan.TestPlan.JudgingRules rules,
+            java.util.function.Supplier<List<TypedSide>> sides,
             java.util.function.@com.legend.base.Nullable Supplier<TypedSide> message, BodyRun run) {
-        return j instanceof HostJudgment.AssertError a ? com.legend.testexec.AssertErrorRuns.judge(a, sides, rules, run)
-                : judge(j, sides.get(), rules, message, run);
+        return j instanceof HostJudgment.AssertError a ? com.legend.testexec.AssertErrorRuns.judge(a, sides, run)
+                : judge(j, sides.get(), message, run);
+    }
+
+    /** Two sides as upstream's {@code equal} sees them (X5; {@code EqualityUtilities}): a class-kind side's JSON text
+     *  decoded to its structure, then a keyed class's instances restricted to their classifier and keys, any other's
+     *  whole (its identity read with it) -- the one rule assertEquals, assertSameElements and assertContains judge by. */
+    static List<List<Object>> asEqualSees(HostJudgment.Keys keys, HostJudgment.SideFacts ef, HostJudgment.SideFacts af,
+            List<Object> eRaw, List<Object> aRaw) {
+        // (a Variant cast to Any is a Variant in its facts, read at planning: JudgmentFacts.sideType)
+        List<Object> e = LiteWords.enumNames(ef, af, structuredSide(ef, eRaw));
+        List<Object> a = LiteWords.enumNames(af, ef, structuredSide(af, aRaw));
+        var ik = restrictKeys(keys, ef, af, e, a);
+        return ik == null ? List.of(e, a) : List.of(restrictToKeys(e, ik, keys), restrictToKeys(a, ik, keys));
     }
 
     /** The keys the pair restricts to, or null: both sides declare the SAME keyed class (a side declared a supertype
@@ -356,7 +360,7 @@ final class HostJudgments {
     }
 
     private static @com.legend.base.Nullable TypedSide tdsEquivalentOf(HostJudgment.TdsEquivalent j,
-            List<TypedSide> sides) {
+            List<TypedSide> sides, HostRules rules) {
         TypedSide.Tabular one = sides.get(0) instanceof TypedSide.Tabular t0 ? t0 : null;
         TypedSide.Tabular two = sides.get(1) instanceof TypedSide.Tabular t1 ? t1 : null;
         if (one == null || two == null) {
@@ -373,15 +377,15 @@ final class HostJudgments {
         List<String> c2 = two.columns().stream()
                 .map(com.legend.testexecutionplan.Column::name).toList();
         if (!c1.equals(c2) || one.rows().size() != two.rows().size()) {
-            return com.legend.testexecutionplan.Verdicts.fail("\n" + summarize(one) + "\n is not"
-                    + " equivalent to:\n" + summarize(two));
+            return com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notEquivalent(one, two, delta));
         }
         String d = com.legend.testexec.TdsCompare.tdsEquivalent(
                 com.legend.testexec.AssertRuns.cells(one), com.legend.testexec.AssertRuns.cells(two), delta, timeDelta);
-        return d == null ? com.legend.testexecutionplan.Verdicts.ok() : com.legend.testexecutionplan.Verdicts.fail(d);
+        return d == null ? com.legend.testexecutionplan.Verdicts.ok()
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notEquivalent(one, two, delta));
     }
 
-    private static TypedSide gridPairOf(HostJudgment.GridPair j, List<TypedSide> grids, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static TypedSide gridPairOf(HostJudgment.GridPair j, List<TypedSide> grids, HostRules rules, BodyRun run) {
         TypedSide.Tabular te = grids.get(0) instanceof TypedSide.Tabular t0 ? t0 : null;
         TypedSide.Tabular ta = grids.get(1) instanceof TypedSide.Tabular t1 ? t1 : null;
         if (te == null || ta == null) {
@@ -396,26 +400,13 @@ final class HostJudgments {
             // grid's rows as the database judge frames them (VerdictSql: no row '[]', one row its cells, several in
             // brackets) -- the two judges one text (2026-11-03, the core parity program: the summary
             // '[age] (2 rows) does not match' was lite's)
-            String e = gridText(te);
-            String a = gridText(ta);
-            return com.legend.testexecutionplan.Verdicts.fail(j.wantEqual() ? "\nexpected: " + e + "\nactual:   " + a
-                    : e + " should not equal " + a);
+            return com.legend.testexecutionplan.Verdicts.fail(AssertRecords.grids(te, ta, j.wantEqual()));
         }
         return com.legend.testexecutionplan.Verdicts.ok();
     }
 
-    /** A grid's rows framed as the database judge frames a side's canons: none {@code []}, one its cells, several in
-     *  brackets; a row's cells by {@code %r}, comma-separated. */
-    private static String gridText(TypedSide.Tabular t) {
-        List<String> rows = new ArrayList<>(t.rows().size());
-        for (com.legend.testexecutionplan.Row r : t.rows()) {
-            rows.add(r.values().stream().map(com.legend.testexecutionplan.Verdicts::repr)
-                    .collect(java.util.stream.Collectors.joining(", ")));
-        }
-        return rows.isEmpty() ? "[]" : rows.size() == 1 ? rows.get(0) : "[" + String.join(", ", rows) + "]";
-    }
-
-    private static TypedSide sizeOf(HostJudgment.Size j, List<TypedSide> both) {
+    private static TypedSide sizeOf(HostJudgment.Size j, List<TypedSide> both,
+            HostRules rules, BodyRun run) {
         Object n = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(both.get(0)), "assertSize size");
         // D3: the size rule is per-result-kind — grid ROWS,
         // graph array length, values otherwise; the ONE-CARRIER
@@ -439,61 +430,99 @@ final class HostJudgments {
         boolean heldSize = n instanceof Number num
                 && num.longValue() == actual;
         return heldSize ? com.legend.testexecutionplan.Verdicts.ok()
-                : com.legend.testexecutionplan.Verdicts.fail("expected size: " + n + ", actual size: " + actual);
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.size(n, actual));
     }
 
     private static @com.legend.base.Nullable TypedSide containsOf(HostJudgment.Contains j, List<TypedSide> both,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+            HostRules rules, BodyRun run) {
         List<Object> coll = com.legend.testexec.AssertRuns.decodeSide(both.get(0));
         List<Object> val = com.legend.testexec.AssertRuns.decodeSide(both.get(1));
         if (val.size() != 1) {
             return null;   // non-[1] value arg — generic path
         }
-        boolean member = coll.stream().anyMatch(x ->
+        // upstream's contains is its equal (the audit of 946d16f2)
+        List<List<Object>> seen = asEqualSees(j.keys(), j.collection(), j.value(), coll, val);
+        List<Object> c = seen.get(0);
+        Object v = seen.get(1).get(0);
+        boolean member = c.stream().anyMatch(x ->
                 com.legend.testexec.Equality.same(com.legend.testexec.Equality.Typed.of(x),
-                        com.legend.testexec.Equality.Typed.of(val.get(0)), rules));
+                        com.legend.testexec.Equality.Typed.of(v), rules));
         return member ? com.legend.testexecutionplan.Verdicts.ok()
-                : com.legend.testexecutionplan.Verdicts.fail(com.legend.testexec.PureAsserts.containsMessage(coll, val.get(0),
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notContained(coll, val.get(0),
                         j.collection().classFqn(), j.value().classFqn()));
     }
 
-    private static TypedSide toleranceOf(List<TypedSide> three) {
-        String d = com.legend.testexec.PureAsserts.assertEqWithinTolerance(
-                (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(0)), "tolerance expected"),
-                (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(1)), "tolerance actual"),
-                (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(2)), "tolerance delta"));
+    private static TypedSide toleranceOf(List<TypedSide> three,
+            HostRules rules, BodyRun run) {
+        Number e = (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(0)), "tolerance expected");
+        Number a = (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(1)), "tolerance actual");
+        Number delta = (Number) com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(three.get(2)), "tolerance delta");
+        com.legend.error.ErrorRecord d = toleranceMessage(e, a, delta);
         return d == null ? com.legend.testexecutionplan.Verdicts.ok() : com.legend.testexecutionplan.Verdicts.fail(d);
     }
 
+    /** {@code assertEqWithinTolerance}'s failure, or null where it holds. */
+    private static com.legend.error.@com.legend.base.Nullable ErrorRecord toleranceMessage(Number e, Number a,
+            Number delta) {
+        if (com.legend.testexec.PureAsserts.withinTolerance(e, a, delta)) {
+            return null;
+        }
+        return AssertRecords.notWithin(e, a, delta);
+    }
+
     private static @com.legend.base.Nullable TypedSide messagedOf(HostJudgment.Messaged m, List<TypedSide> sides,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules,
+            HostRules rules,
             java.util.function.@com.legend.base.Nullable Supplier<TypedSide> message, BodyRun run) {
         try (var messaged = run.messaged()) {
-            return judge(m.inner(), sides.subList(0, m.innerSides()), rules, run);
+            return judge(m.inner(), sides.subList(0, m.innerSides()), run);
         } catch (com.legend.error.AssertFailed e) {
             if (e.unjudgedReason() != null) {
                 throw e;
             }
-            String unplanned = m.unplanned();
+            com.legend.testexecutionplan.@com.legend.base.Nullable Failure unplanned = m.unplanned();
             if (unplanned != null) {
-                // the failure's whole text, planned (HostSides.withoutTheMessage)
-                throw new com.legend.error.AssertFailed(unplanned);
+                // computing the message raises: that error is the outcome, as upstream's (HostSides.withoutTheMessage)
+                throw com.legend.testexecutionplan.Failures.raised(unplanned);
             }
             // read now, the assert having failed: through the verdict's reader, or the side after the inner ones
             TypedSide read = message != null ? message.get() : sides.get(m.innerSides());
             Object text = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(read), "the message");
-            throw new com.legend.error.AssertFailed(String.valueOf(text));
+            // the caller's own message, a value the program computed: the catalog's MESSAGE record (item 3, 2026-11-21)
+            throw new com.legend.error.AssertFailed(com.legend.error.AssertKind.MESSAGE.record(
+                    java.util.Map.of("message", String.valueOf(text))));
         }
     }
 
-    private static TypedSide conditionOf(HostJudgment.Condition j, List<TypedSide> one) {
-        Object c = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(one.get(0)), j.name() + " condition");
-        boolean held = Boolean.TRUE.equals(c) == j.wantTrue();
-        return held ? com.legend.testexecutionplan.Verdicts.ok() : com.legend.testexecutionplan.Verdicts.fail("Assert failed");
+    /** A default-message assert: its positive judgment over the same sides, negated, worded by the rules (#28). */
+    private static TypedSide negatedOf(HostJudgment.Negated n, List<TypedSide> sides,
+            HostRules rules, BodyRun run) {
+        try {
+            judge(n.inner(), sides, run);
+        } catch (com.legend.error.AssertFailed failed) {
+            if (failed.unjudgedReason() != null) {
+                throw failed;
+            }
+            return com.legend.testexecutionplan.Verdicts.ok();
+        }
+        return com.legend.testexecutionplan.Verdicts.fail(negatedWords(n.kind(), sides));
     }
 
-    private static TypedSide subsetOf(HostJudgment.Subset j, List<TypedSide> pair, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
-        String name = j.name();
+    /** A default-message negated assert's failure (assertNotEq, assertIsNot, assertNotContains, assertNotSize). */
+    private static com.legend.error.ErrorRecord negatedWords(String kind, List<TypedSide> sides) {
+        List<Object> first = com.legend.testexec.AssertRuns.decodeSide(sides.get(0));
+        List<Object> second = sides.size() > 1 ? com.legend.testexec.AssertRuns.decodeSide(sides.get(1)) : List.of();
+        return AssertRecords.negated(kind, first, second);
+    }
+
+    private static TypedSide conditionOf(HostJudgment.Condition j, List<TypedSide> one,
+            HostRules rules) {
+        Object c = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(one.get(0)), j.name() + " condition");
+        boolean held = Boolean.TRUE.equals(c) == j.wantTrue();
+        return held ? com.legend.testexecutionplan.Verdicts.ok()
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.condition(j.wantTrue()));
+    }
+
+    private static TypedSide subsetOf(HostJudgment.Subset j, List<TypedSide> pair, HostRules rules) {
         boolean wantTrue = j.wantTrue();
         List<Object> need = com.legend.testexec.AssertRuns.decodeSide(pair.get(0));
         List<Object> have = com.legend.testexec.AssertRuns.decodeSide(pair.get(1));
@@ -506,36 +535,46 @@ final class HostJudgments {
         if (subsetHolds == wantTrue) {
             return com.legend.testexecutionplan.Verdicts.ok();
         }
-        return com.legend.testexecutionplan.Verdicts.fail(name + " (forAll-contains subset):"
-                + " missing " + missing);
+        // the subset is the fold of an assert's (or assertFalse's) condition, so its failure is the condition's record,
+        // as the database judge's subset row writes it (the S2+S3 audit's MEDIUM, 2026-11-21: until then a sentence of
+        // its own, "name (forAll-contains subset): missing [..]"; the fixes' audit: not a contains record)
+        return com.legend.testexecutionplan.Verdicts.fail(AssertRecords.condition(wantTrue));
     }
 
-    private static TypedSide emptyOf(HostJudgment.Empty j, TypedSide er) {
+    private static TypedSide emptyOf(HostJudgment.Empty j, TypedSide er,
+            HostRules rules, BodyRun run) {
         boolean wantEmpty = j.wantEmpty();
         boolean empty = er instanceof TypedSide.Tabular te3
                 ? te3.rows().isEmpty()
                 : com.legend.testexec.AssertRuns.decodeSide(er).isEmpty();
         boolean held = empty == wantEmpty;
-        return held ? com.legend.testexecutionplan.Verdicts.ok()
-                : com.legend.testexecutionplan.Verdicts.fail(wantEmpty
-                        ? com.legend.testexec.PureAsserts.notEmptyMessage(com.legend.testexec.AssertRuns.decodeSide(er))
-                        : "Expected non-empty collection");
+        if (held) {
+            return com.legend.testexecutionplan.Verdicts.ok();
+        }
+        return com.legend.testexecutionplan.Verdicts.fail(AssertRecords.emptiness(wantEmpty, er,
+                com.legend.testexec.AssertRuns.decodeSide(er)));
     }
 
-    private static TypedSide eqOf(HostJudgment.Eq j, List<TypedSide> pair, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static TypedSide eqOf(HostJudgment.Eq j, List<TypedSide> pair, HostRules rules, BodyRun run) {
         SideFetch ef = sideCanonOf(pair.get(0));
         SideFetch af = sideCanonOf(pair.get(1));
-        Object ee = com.legend.testexec.AssertRuns.one(ef.values(), "assertEq expected");
-        Object aa = com.legend.testexec.AssertRuns.one(af.values(), "assertEq actual");
-        // eq's non-primitive identity rule throws LOUD here (P2-5)
-        String d = com.legend.testexec.PureAsserts.assertEq(ee, aa, rules);
+        // (a Variant side's value as the Variant it is, never the number or the text its JSON holds: as assertEquals'
+        // sides are read, structuredSide -- until 2026-11-27 assertEq held a Variant read through Any against the
+        // Integer of its text, where the database judge failed it, S401)
+        Object ee = AssertRuns.one(LiteWords.enumNames(j.e(), j.a(), LiteWords.asVariants(j.e(), ef.values())), "assertEq expected");
+        Object aa = AssertRuns.one(LiteWords.enumNames(j.a(), j.e(), LiteWords.asVariants(j.a(), af.values())), "assertEq actual");
+        // eq's non-primitive identity rule throws LOUD here (P2-5); a primitive under its side's declared kind where that
+        // is numeric, as assertEquals' typedSide reads it (PR #118 fix round, 2026-11-18, G2)
+        com.legend.error.ErrorRecord d = com.legend.testexec.PureAsserts.eqHolds(ee, j.e().declared(), aa, j.a().declared(), rules) ? null
+                : AssertRecords.notEq(ee, aa, j.e().classFqn(), j.a().classFqn(), j.e().declared(), j.a().declared());
         com.legend.testexec.CanonicalDivergence.probeEqual("assertEq",
                 java.util.Collections.singletonList(ee),
                 java.util.Collections.singletonList(aa), d == null);
         return finish("assertEq", true, d == null, () -> d);
     }
 
-    private static @com.legend.base.Nullable TypedSide instanceOfOf(HostJudgment.InstanceOf j, TypedSide side) {
+    private static @com.legend.base.Nullable TypedSide instanceOfOf(HostJudgment.InstanceOf j, TypedSide side,
+            HostRules rules, BodyRun run) {
         Object v = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(side), "assertInstanceOf instance");
         String type = j.typeName();
         if (type == null) {
@@ -545,24 +584,28 @@ final class HostJudgments {
         // batch 53): instanceOf is the model's subtype relation
         // (a property-less class such as NullLiteral has nothing
         // else on the wire)
-        if (com.legend.testexec.AssertRuns.structured(v) instanceof java.util.Map<?, ?> m
-                && m.get(com.legend.sql.SqlExpr.SYNTHETIC_TYPE)
-                        instanceof String wireType) {
-            boolean ok = j.acceptedTypes().contains(wireType);
-            return ok ? com.legend.testexecutionplan.Verdicts.ok() : com.legend.testexecutionplan.Verdicts.fail("expected " + com.legend.testexecutionplan.Verdicts.repr(v,
-                    wireType) + " to be an instance of " + type + ", actual: " + wireType);
+        // an instance whose data names no class is of its static class (a layout of one class: the audit of 946d16f2)
+        Object s = com.legend.testexec.AssertRuns.structured(v);
+        String wireType = s instanceof java.util.Map<?, ?> m && m.get(com.legend.sql.SqlExpr.SYNTHETIC_TYPE)
+                instanceof String w ? w : s instanceof java.util.Map<?, ?> ? j.valueClass() : null;
+        if (wireType != null) {
+            return j.acceptedTypes().contains(wireType) ? com.legend.testexecutionplan.Verdicts.ok()
+                    : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notInstanceOfClass(v, wireType, type));
         }
-        String d = com.legend.testexec.PureAsserts.assertInstanceOf(v, type);
-        return d == null ? com.legend.testexecutionplan.Verdicts.ok() : com.legend.testexecutionplan.Verdicts.fail(d);
+        String carrier = com.legend.testexec.PureAsserts.notAnInstanceOf(v, type);
+        return carrier == null ? com.legend.testexecutionplan.Verdicts.ok()
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notInstanceOf(v, type));
     }
 
-    private static TypedSide isOf(HostJudgment.Is j, List<TypedSide> one) {
+    private static TypedSide isOf(HostJudgment.Is j, List<TypedSide> one,
+            HostRules rules) {
         Object c2 = com.legend.testexec.AssertRuns.one(com.legend.testexec.AssertRuns.decodeSide(one.get(0)), j.name() + " condition");
         return Boolean.TRUE.equals(c2) ? com.legend.testexecutionplan.Verdicts.ok()
-                : com.legend.testexecutionplan.Verdicts.fail(j.name() + ": the element references differ");
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.notSameInstance());
     }
 
-    private static TypedSide sameElementsOf(HostJudgment.SameElements j, List<TypedSide> pair, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static TypedSide sameElementsOf(HostJudgment.SameElements j, List<TypedSide> pair,
+            HostRules rules, BodyRun run) {
         SideFetch ef = sideCanonOf(pair.get(0));
         SideFetch af = sideCanonOf(pair.get(1));
         // §8 leg 1 — TABULAR sides under the MULTISET form:
@@ -570,22 +613,20 @@ final class HostJudgments {
         // column-grouped — loose multiset IS this assert's
         // reference semantics, audit 9)
         if (ef.grid() != null || af.grid() != null) {
-            return tdsRowValuesSameElements("assertSameElements", ef, af, rules);
+            return tdsRowValuesSameElements("assertSameElements", ef, af, rules, run);
         }
         // a CLASS-kind side that rode a JSON carrier (a polymorphic
         // Node[1] program value) arrives as object text: decode it
         // to the structure the key restriction reads (the executor's
         // own rule for JSON slots — WORLD_MAP §4, __type rides along)
-        List<Object> eVals = structuredSide(j.e(), ef.values());
-        List<Object> aVals = structuredSide(j.a(), af.values());
-        var ik = restrictKeys(j.keys(), j.e(), j.a(), eVals, aVals);
-        List<Object> e = ik != null
-                ? restrictToKeys(eVals, ik, j.keys()) : eVals;
-        List<Object> a = ik != null
-                ? restrictToKeys(aVals, ik, j.keys()) : aVals;
-        String d = com.legend.testexec.Equality.sameElements(
-                typedSide(e, j.e()), typedSide(a, j.a()), rules) == null
-                ? null : com.legend.testexec.PureAsserts.assertSameElements(e, a, j.e().classFqn(), j.a().classFqn(), rules);
+        List<List<Object>> both = asEqualSees(j.keys(), j.e(), j.a(), ef.values(), af.values());
+        List<Object> e = both.get(0);
+        List<Object> a = both.get(1);
+        com.legend.error.@com.legend.base.Nullable ErrorRecord d = com.legend.testexec.Equality.sameElements(
+                typedSide(e, j.e()), typedSide(a, j.a()), rules)
+                // the failed TYPED comparison's message, never a second, untyped one (the ledger audit's D4, 2026-11-16:
+                // an untyped re-compare that held here returned null, and the failed assert passed)
+                ? null : AssertRecords.equality(true, true, e, a, ef.values(), af.values(), j.e(), j.a());
         com.legend.testexec.CanonicalDivergence.probeSameElements(
                 e, a, d == null);
         // V4/V11 — the multiset BYTE VERDICT OF RECORD: rows
@@ -600,7 +641,7 @@ final class HostJudgments {
      *  element it adjudicates (entered, its family; an engine-text route once answered): the last verdict, the first
      *  failure raising; an element whose judgment declines its sides is the walk's wall. */
     private static TypedSide unrolledOf(HostJudgment.Unrolled u, List<TypedSide> sides,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules, BodyRun run) {
+            HostRules rules, BodyRun run) {
         int at = 0;
         TypedSide last = null;
         for (int i = 0; i < u.parts().size(); i++) {
@@ -613,7 +654,17 @@ final class HostJudgments {
                 throw com.legend.testexecutionplan.Failures.raised(before);
             }
             com.legend.testexec.AssertRuns.enter(part.assertion());
-            TypedSide v = com.legend.testexec.AssertRuns.judge(part.assertion(), part.judgment(), () -> slice, rules, null, run);
+            TypedSide v;
+            try {
+                // its caller's message, where it reads, read only if the element fails (decision 4)
+                v = com.legend.testexec.AssertRuns.judge(part.assertion(), part.judgment(), () -> slice,
+                        run.message(part.message(), part.messageShape()), run);
+            } catch (com.legend.error.AssertFailed failed) {
+                // the element named by Pure's zero-based index (the user's direction, 2026-11-17): its own record
+                // inside the AT_INDEX frame, on every route (item 3, 2026-11-21). A decline (refused at planning since
+                // D) or the edge's appeal words (B3's, not yet a record) is raised as it is.
+                throw AssertRecords.atIndex(failed, i);
+            }
             if (v == null) {
                 throw new com.legend.error.NotImplementedException(
                         "unrolled quantified assert: element verdict not adjudicable for "
@@ -627,7 +678,7 @@ final class HostJudgments {
     private static TypedSide allRowsOf(HostJudgment.AllRows j, List<TypedSide> sides) {
         for (Object v : com.legend.testexec.AssertRuns.decodeSide(sides.get(0))) {
             if (Boolean.TRUE.equals(v) != j.wantTrue()) {
-                return com.legend.testexecutionplan.Verdicts.fail(j.message());
+                return com.legend.testexecutionplan.Verdicts.fail(j.failure());
             }
         }
         return com.legend.testexecutionplan.Verdicts.ok();
@@ -635,7 +686,7 @@ final class HostJudgments {
 
     /** {@link HostJudgment.Rows} judged over its sides: each row as the element arm judges it, the first failure. */
     private static @com.legend.base.Nullable TypedSide rowsOf(HostJudgment.Rows j, List<TypedSide> sides,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+            HostRules rules, BodyRun run) {
         List<Object> rows;
         if (j.pairing() == null && !(sides.get(0) instanceof TypedSide.Tabular)) {
             // the per-element operand pairs (planPerElement): one value per element, each a {first, second} the
@@ -658,17 +709,19 @@ final class HostJudgments {
             }
             rows = pairedOf(j.pairing(), values);
         }
-        for (Object row : rows) {
+        for (int index = 0; index < rows.size(); index++) {
+            Object row = rows.get(index);
             Object e = rowArgValue(j.args().get(0), row, j.name());
             Object a = rowArgValue(j.args().get(1), row, j.name());
-            String d = j.tolerance()
-                    ? com.legend.testexec.PureAsserts.assertEqWithinTolerance(number(e, j.name()), number(a, j.name()),
+            List<Object> es = java.util.Collections.singletonList(e);
+            List<Object> as = java.util.Collections.singletonList(a);
+            com.legend.error.ErrorRecord d = j.tolerance()
+                    ? toleranceMessage(number(e, j.name()), number(a, j.name()),
                             number(rowArgValue(j.args().get(2), row, j.name()), j.name()))
-                    : com.legend.testexec.PureAsserts.assertEquals(
-                            java.util.Collections.singletonList(e), java.util.Collections.singletonList(a),
-                            j.expectedClass(), j.actualClass(), rules);
+                    : com.legend.testexec.PureAsserts.holds(es, as, rules) ? null
+                    : AssertRecords.rowNotEqual(e, a, j.expectedClass(), j.actualClass());
             if (d != null) {
-                return com.legend.testexecutionplan.Verdicts.fail(d);
+                return com.legend.testexecutionplan.Verdicts.fail(AssertRecords.atIndex(d, index));
             }
         }
         return com.legend.testexecutionplan.Verdicts.ok();
@@ -729,15 +782,15 @@ final class HostJudgments {
                 + " not a number: " + v);
     }
 
-    private static TypedSide equalsOf(HostJudgment.Equals j, List<TypedSide> pair, com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static TypedSide equalsOf(HostJudgment.Equals j, List<TypedSide> pair,
+            HostRules rules, BodyRun run) {
         String name = j.name();
         boolean wantEqual = j.wantEqual();
-        boolean incidental = j.incidental();
         SideFetch ef = sideCanonOf(pair.get(0));
         SideFetch af = sideCanonOf(pair.get(1));
         // the FLAT-CELLS verdict (the host cell lattice)
         if (ef.grid() != null || af.grid() != null) {
-            return tdsRowValuesVerdict(name, wantEqual, j.flat(), ef, af, incidental, rules);
+            return tdsRowValuesVerdict(name, wantEqual, j.flat(), ef, af, rules, run);
         }
         // X5: a same-class KEYED pair restricts both sides to
         // the key tree — the engine's own equality relation for
@@ -746,47 +799,44 @@ final class HostJudgments {
         // Node[1] program value) arrives as object text: decode it
         // to the structure the key restriction reads (the executor's
         // own rule for JSON slots — WORLD_MAP §4, __type rides along)
-        List<Object> eVals = structuredSide(j.e(), ef.values());
-        List<Object> aVals = structuredSide(j.a(), af.values());
-        var ik = restrictKeys(j.keys(), j.e(), j.a(), eVals, aVals);
-        List<Object> e = ik != null
-                ? restrictToKeys(eVals, ik, j.keys()) : eVals;
-        List<Object> a = ik != null
-                ? restrictToKeys(aVals, ik, j.keys()) : aVals;
+        List<List<Object>> both = asEqualSees(j.keys(), j.e(), j.a(), ef.values(), af.values());
+        List<Object> e = both.get(0);
+        List<Object> a = both.get(1);
         List<com.legend.testexec.Equality.Typed> te = typedSide(e, j.e());
         List<com.legend.testexec.Equality.Typed> ta = typedSide(a, j.a());
-        boolean equal = incidental
-                ? com.legend.testexec.Equality.sameElements(te, ta, rules) == null
-                : com.legend.testexec.Equality.ordered(te, ta, rules) == null;
+        boolean equal = com.legend.testexec.Equality.ordered(te, ta, rules);
         // R1a divergence instrument (CANONICAL_FORM_SPEC §0): the host lattice vs a canonical render of the same
         // values, measurement only (the byte verdict it once shadowed is deleted, P1, 2026-11-07)
         com.legend.testexec.CanonicalDivergence.probeEqual(
-                name, e, a, equal, incidental);
+                name, e, a, equal, false);
+        // the message is the failed verdict's own sides, spelled -- no second, untyped comparison that could hold
+        // where the typed one failed (the ledger audit's D4, 2026-11-16)
+        // the record the one choice makes (AssertRecords.equality), as the database judge's run makes it
         return finish(name, wantEqual, equal,
-                () -> incidental
-                        ? com.legend.testexec.PureAsserts.assertSameElements(e, a, j.e().classFqn(), j.a().classFqn(), rules)
-                        : com.legend.testexec.PureAsserts.assertEquals(e, a, j.e().classFqn(), j.a().classFqn(), rules),
-                () -> com.legend.testexec.PureAsserts.notEqualsMessage(e, a));
+                () -> AssertRecords.equality(false, true, e, a, ef.values(), af.values(), j.e(),
+                        j.a()),
+                () -> AssertRecords.equality(false, false, e, a, ef.values(), af.values(), j.e(),
+                        j.a()));
     }
 
     private static @com.legend.base.Nullable TypedSide jsonOf(HostJudgment.Json j, List<TypedSide> pair,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+            HostRules rules, com.legend.testexecutionplan.JsonGrammar grammar) {
         String ejson = com.legend.testexec.AssertRuns.jsonSideTextOf(pair.get(0));
         String ajson = com.legend.testexec.AssertRuns.jsonSideTextOf(pair.get(1));
         if (ejson == null || ajson == null) {
             return null;   // non-[1]-string shape: generic path
         }
-        // the GOLDEN side parses first and names itself when it does not: both texts read as the rules read JSON
-        // (JudgeJson, register S144: strict in lite's own runs, upstream's json-simple grammar under the compatibility
-        // rules -- the milestoned graph-fetch goldens end in a stray `"` json-simple reads past)
+        // the GOLDEN side parses first and names itself when it does not: both texts read as strict JSON on every route
+        // (register S144; B3 step 2, 2026-11-24: upstream's json-simple grammar went from the run, and the two milestoned
+        // graph-fetch goldens that end in a stray `"` json-simple read past are cleaned at the edge's test-body door)
         Object expected;
         try {
-            expected = JudgeJson.read(ejson, rules);
+            expected = grammar.read(ejson);
         } catch (IllegalStateException e) {
             throw new IllegalStateException(
                     "golden JSON does not parse: " + e.getMessage(), e);
         }
-        Object actual = JudgeJson.read(ajson, rules);
+        Object actual = grammar.read(ajson);
         // no [x] for x (the user's ruling, 2026-11-03): a result serialized otherwise than the engine serializes it
         // is the serializer's to fix.
         // D3 for graph results: an INCIDENTAL-order chain (a root
@@ -800,32 +850,30 @@ final class HostJudgments {
                 ? com.legend.testexec.Equality.pureJsonUnorderedRoot(expected, actual)
                 : com.legend.testexec.Equality.pureJson(expected, actual);
         return diff == null ? com.legend.testexecutionplan.Verdicts.ok()
-                                : com.legend.testexecutionplan.Verdicts.fail("assertJsonStringsEqual: FIRST DIFF at "
-                        + diff);
+                : com.legend.testexecutionplan.Verdicts.fail(AssertRecords.jsonDiffers(ejson, ajson, incidentalRoot));
     
     }
 
-    private static TypedSide renderedOf(HostJudgment.Rendered j, List<TypedSide> pair,
-            com.legend.testexecutionplan.TestPlan.JudgingRules rules) {
+    private static TypedSide renderedOf(HostJudgment.Rendered j, List<TypedSide> pair) {
         String name = j.name();
         String form = j.form();
         List<Object> ev = com.legend.testexec.AssertRuns.decodeSide(pair.get(0));
         List<Object> av = com.legend.testexec.AssertRuns.decodeSide(pair.get(1));
         if (ev.size() == 1 && ev.get(0) instanceof String et
                 && av.size() == 1 && av.get(0) instanceof String at) {
-            // GENERIC FIRST (2026-11-04, the core program): the two strings compared as strings; the ruled policy (an
-            // unsorted query's lines as a multiset, S131; float tokens within 2 ULP, S132) only where they differ
-            // (measured on the corpus's DuckDB host pass: 240 of 269 texts byte-equal, 25 held by the policy)
-            // clean mode (the user, 2026-11-05: after a verdict the harness may only explain): the two strings ARE the
-            // verdict; the ruled row comparison after a failed text is compatibility mode's alone
-            boolean held = et.equals(at)
-                    || rules == com.legend.testexecutionplan.TestPlan.JudgingRules.COMPILED_PURE_COMPAT
-                            && com.legend.testexec.TdsCompare.renderedText(
-                                    j.aForm() != null ? et : at, j.aForm() != null ? at : et,
-                                    form, j.sortedOrder());
+            // the two strings ARE the verdict on every route (B3 step 2b, 2026-11-24: the compatibility rules' tolerant
+            // comparison -- an unsorted query's lines as a multiset, S131; float tokens within 2 ULP, S132 -- deleted;
+            // a printed side is read before the body and printed as legend-pure prints it, an unordered printed table
+            // compared as an explicit assertSameElements of its lines, edge.UpstreamPrints)
+            boolean held = et.equals(at);
             if (held != j.wantEqual()) {
-                return com.legend.testexecutionplan.Verdicts.fail(name + " (rendered " + form + "): "
-                        + com.legend.testexecutionplan.Verdicts.firstTextDiff(et, at));
+                // the two texts, each a String as lite writes it (item 3, 2026-11-21: until then a sentence of its own
+                // outside the catalog, the first differing line)
+                return com.legend.testexecutionplan.Verdicts.fail(j.wantEqual()
+                        ? record(com.legend.error.AssertKind.EQUALS, "expected", LiteWords.quoted(et), "actual",
+                                LiteWords.quoted(at))
+                        : record(com.legend.error.AssertKind.NOT_EQUALS, "expected", LiteWords.quoted(et), "actual",
+                                LiteWords.quoted(at)));
             }
             if (j.counted()) {
                 com.legend.diagnostics.VerdictCensus.sqlRoute(name, "rendered-text");

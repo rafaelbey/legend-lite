@@ -419,6 +419,10 @@ fn facts(d: &dyn SqlDialect) -> Node {
             Node::Bool(d.writes_each_read_of_a_with_again()),
         ),
         ("stagesSharedRelations", Node::Bool(d.stages_shared_relations())),
+        // main's SqlDialect facts of 2026-11-17 to 2026-11-22 (merged 2026-11-30 at 8d6bc27c5)
+        ("testSessionSetup", texts(d.test_session_setup())),
+        ("floatLiteralKind", Node::Str(d.float_literal_kind().to_owned())),
+        ("fusedMembers", number(i64::from(d.fused_members()))),
     ])
 }
 

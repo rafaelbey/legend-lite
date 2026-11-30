@@ -157,7 +157,7 @@ public class ManifestWorldCensusTest {
         long tParse = Long.MAX_VALUE;
         for (int i = 0; i < 3; i++) {
             long p0 = System.nanoTime();
-            Compiler.parseSources(sources, (n, err) -> { }, com.legend.parser.Dialect.LEGEND_PLATFORM);
+            Compiler.parseSources(sources, (n, err) -> { }, com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             tParse = Math.min(tParse, System.nanoTime() - p0);
         }
         long tLoop0 = System.nanoTime();
@@ -171,7 +171,7 @@ public class ManifestWorldCensusTest {
             List<String> parseWalls = new ArrayList<>();
             Compiler.ParsedModule module = Compiler.parseSources(sources,
                     (name, err) -> parseWalls.add(name + ": PARSE " + SpecBodyCensusTest.first(err)),
-                    com.legend.parser.Dialect.LEGEND_PLATFORM);
+                    com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             List<PackageableElement> kept = module.model().elements().stream()
                     .filter(e -> !(e instanceof com.legend.model.NativeFunctionDefinition))
                     .toList();
@@ -180,7 +180,7 @@ public class ManifestWorldCensusTest {
                     module.model().elementImports(), module.model().elementSources(),
                     module.model().unclaimedSections());
             try {
-                ctx = Compiler.buildModel(pruned, com.legend.parser.Dialect.LEGEND_PLATFORM);
+                ctx = Compiler.buildModel(pruned, com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
                 loadWalls.addAll(parseWalls);
                 elementSources = module.model().elementSources();
                 duplicates = module.duplicateElements();
@@ -215,13 +215,13 @@ public class ManifestWorldCensusTest {
         for (int i = 0; i < 3; i++) {
             long m0 = System.nanoTime();
             Compiler.ParsedModule again = Compiler.parseSources(sources, (n, err) -> { },
-                    com.legend.parser.Dialect.LEGEND_PLATFORM);
+                    com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             List<PackageableElement> keptAgain = again.model().elements().stream()
                     .filter(e -> !(e instanceof com.legend.model.NativeFunctionDefinition)).toList();
             Compiler.buildModel(new ParsedModel(keptAgain, again.model().imports(),
                     again.model().source(), again.model().elementOffsets(),
                     again.model().elementImports(), again.model().elementSources(),
-                    again.model().unclaimedSections()), com.legend.parser.Dialect.LEGEND_PLATFORM);
+                    again.model().unclaimedSections()), com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
             tModel = Math.min(tModel, System.nanoTime() - m0);
         }
         String timing = String.format(java.util.Locale.ROOT, "read %d files %.2fs | parse (best of 3) %.2fs | parse+model on the"

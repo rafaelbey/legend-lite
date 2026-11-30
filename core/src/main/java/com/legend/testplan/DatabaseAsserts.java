@@ -100,11 +100,11 @@ final class DatabaseAsserts implements TestDoor.Asserts {
     private static @Nullable DatabaseAsserts plan(TypedQuery typed, String runtime, BodyDriver.ExecEnv env,
             boolean systemRouted, BodyDriver.@Nullable ExecEnv bodyEnv, List<TypedSpec> lets, String place) {
         SpecCompiler specs = typed.specs();
-        if (!plannable(typed, systemRouted)) {
+        if (!plannable(typed, systemRouted, env)) {
             com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "the body reaches a lineage scan");
             return null;
         }
-        if (!everyAssertPlansStatically(typed, runtime, env, systemRouted && bodyEnv == null, lets)) {
+        if (!everyAssertPlansStatically(typed, runtime, env, lets)) {
             com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "the static pass");
             return null;
         }
@@ -126,40 +126,52 @@ final class DatabaseAsserts implements TestDoor.Asserts {
         // surfaces: nothing after runs or counts. The segment closes at the wall's assert; every later assert is
         // absorbed unplanned (the test door needs a non-null answer), every later let untouched (the M7 audit's F5)
         boolean walled = false;
+        // a let's model error, held for the next assert's root (B1)
+        @Nullable RuntimeException pendingLet = null;
         for (int i = 0; i < body.size(); i++) {
             TypedSpec statement = body.get(i);
             boolean last = i == body.size() - 1;
             EnumSet<QueryDoor.TestOnly> kinds = scan.kinds(statement);
             if (statement instanceof TypedLet let && !last) {
-                if (walled) {
+                if (walled || pendingLet != null) {
                     continue;
                 }
-                java.util.function.Predicate<String> relationFrame =
-                        n -> frames.containsKey(n) && frames.get(n).relationRooted();
-                LetPlanner.Kind kind = LetPlanner.kind(let, body, i, specs, effectMemo, relationFrame);
-                if (kind == LetPlanner.Kind.FRAME) {
-                    // the frame as the walk builds it under the batch: not run, its CTE defined when a reader splices
-                    // it; its activity comment its own execution's stamp, bound when the plan runs (the execution id as
-                    // upstream, 2026-11-12: until then the segment's fused statement's, shared by its frames)
-                    String stamp = stampOfFrameLet(place, i);
-                    frameStamps.put(i, stamp);
-                    frames.put(let.name(), BodyDriver.plannedFrame((TypedNativeCall) LetPlanner.rhs(let), letPrefix,
-                            specs, benv, stamp));
-                    fragments.put("frame_" + let.name(), "let " + let.name() + " (statement " + (i + 1) + ")");
-                } else if (kind == LetPlanner.Kind.ALIAS) {
-                    frames.put(let.name(), java.util.Objects.requireNonNull(frames.get(
-                            java.util.Objects.requireNonNull(LetPlanner.aliasOf(let.value(), relationFrame)))));
-                } else if (kind == LetPlanner.Kind.STAGED_GRID) {
-                    // a raw grid staged across a later effect: read from the table the test door stages it
-                    // into at its turn (PlanMaker.stagedGridLet; the walk deletion, 2026-11-06)
-                    letPrefix.add(com.legend.resolver.StagedRows.gridBoundTo(let.name(),
-                            com.legend.planner.PlanMaker.gridRead(
-                                    com.legend.resolver.StagedRows.gridTable(let.name(), i), benv.dialect()),
-                            (com.legend.compiler.spec.typed.TypedRawSqlRelation) LetPlanner.rhs(let),
-                            let.info()));
-                } else {
-                    PlanAllocations.registerHandlesIn(let.name(), LetPlanner.rhs(let), letPrefix, specs, benv.plan());
-                    letPrefix.add(let);
+                try {
+                    java.util.function.Predicate<String> relationFrame =
+                            n -> frames.containsKey(n) && frames.get(n).relationRooted();
+                    LetPlanner.Kind kind = LetPlanner.kind(let, body, i, specs, effectMemo, relationFrame);
+                    if (kind == LetPlanner.Kind.FRAME) {
+                        // the frame as the walk builds it under the batch: not run, its CTE defined when a reader splices
+                        // it; its activity comment its own execution's stamp, bound when the plan runs (the execution id as
+                        // upstream, 2026-11-12: until then the segment's fused statement's, shared by its frames)
+                        String stamp = stampOfFrameLet(place, i);
+                        frameStamps.put(i, stamp);
+                        frames.put(let.name(), BodyDriver.plannedFrame((TypedNativeCall) LetPlanner.rhs(let), letPrefix,
+                                specs, benv, stamp));
+                        fragments.put("frame_" + let.name(), "let " + let.name() + " (statement " + (i + 1) + ")");
+                    } else if (kind == LetPlanner.Kind.ALIAS) {
+                        frames.put(let.name(), java.util.Objects.requireNonNull(frames.get(
+                                java.util.Objects.requireNonNull(LetPlanner.aliasOf(let.value(), relationFrame)))));
+                    } else if (kind == LetPlanner.Kind.STAGED_GRID) {
+                        // a raw grid staged across a later effect: read from the table the test door stages it
+                        // into at its turn (PlanMaker.stagedGridLet; the walk deletion, 2026-11-06)
+                        letPrefix.add(com.legend.resolver.StagedRows.gridBoundTo(let.name(),
+                                com.legend.planner.PlanMaker.gridRead(
+                                        com.legend.resolver.StagedRows.gridTable(let.name(), i), benv.dialect()),
+                                (com.legend.compiler.spec.typed.TypedRawSqlRelation) LetPlanner.rhs(let),
+                                let.info()));
+                    } else {
+                        PlanAllocations.registerHandlesIn(let.name(), LetPlanner.rhs(let), letPrefix, specs, benv.plan());
+                        letPrefix.add(let);
+                    }
+                } catch (RuntimeException e) {
+                    // the let's error upstream raises at run, held for the next assert's root as the host holds it
+                    // (the PR1 re-review's B1; the static pass let the body through only where an assert follows);
+                    // any other refuses the body here, as itself (the BE audit's finding 5, 2026-11-21)
+                    if (!com.legend.testexecutionplan.Failures.atItsTurn(e)) {
+                        throw e;
+                    }
+                    pendingLet = e;
                 }
                 continue;
             }
@@ -195,6 +207,12 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                     com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "a branch after a frame let");
                     return null;
                 }
+                if (pendingLet != null) {
+                    // a let's held model error before a branch: the host's planner refuses the shape (a pending let's
+                    // raise is the next assert's, which no side may be), and so does this one (B1)
+                    com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "a branch after a let's error");
+                    return null;
+                }
                 batch.fragments(fragments);
                 if (!close(batch, place, segment, lastAssert, env, byStatement)) {
                     return null;
@@ -203,7 +221,7 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 batch = BodyDriver.newVerdictBatch(env);
                 benv = env.withVerdictBatch(batch);
                 TestPlan.Side condition = JudgePlans.plannedSide(parts.condition(), letPrefix, specs, env, false,
-                        false, null).side();
+                        HostSides.Fold.NONE, null).side();
                 DatabaseAsserts then = plan(AssertBranch.body(typed, parts.then()), runtime, env, systemRouted,
                         bodyEnv, letPrefix, place + i + "t.");
                 DatabaseAsserts otherwise = then == null ? null : plan(AssertBranch.body(typed, parts.otherwise()),
@@ -223,6 +241,13 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                     byStatement.put(i, List.of());
                     continue;
                 }
+                if (pendingLet != null) {
+                    // a let's held model error raised at an assertError's turn: not planned here yet, refused by name
+                    // (B1 covers an assert's root; the host raises it before the assertError's arm)
+                    com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "an assertError after a let's"
+                            + " error");
+                    return null;
+                }
                 batch.fragments(fragments);
                 if (!close(batch, place, segment, lastAssert, env, byStatement)) {
                     return null;
@@ -235,7 +260,7 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 if (step == null) {
                     return null;
                 }
-                TestPlan.Verdicts judged = errorVerdict(step, env,
+                TestPlan.Verdicts judged = errorVerdict(step, env, specs,
                         () -> innerSole(statement, letPrefix, frames, specs, env));
                 if (judged != null) {
                     // the user's ruling S135 (2026-11-05): the host catches, the database judges
@@ -263,6 +288,21 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 continue;
             }
             TypedSpec bare = Lets.bare(statement);
+            if (pendingLet != null) {
+                // the held let's error raised at this root's turn, after the roots before it reported (B1)
+                batch.open(AssertVerdicts.listenerName(bare));
+                batch.wall(com.legend.testexecutionplan.Failures.planned(pendingLet, "DatabaseAsserts.plan: a let's model"
+                        + " error"));
+                batch.close();
+                byStatement.put(i, List.of());
+                lastAssert = i;
+                batch.fragments(fragments);
+                if (!close(batch, place, segment, lastAssert, env, byStatement)) {
+                    return null;
+                }
+                walled = true;
+                continue;
+            }
             BodyDriver.ExecEnv at = BodyDriver.frameReplaceEnv(statement, frames, benv, letPrefix, specs);
             AssertVerdicts.SpliceHook hook = BodyDriver.spliceHook(frames, letPrefix, specs, benv)::apply;
             AssertVerdicts.DatabasePlan outcome;
@@ -273,10 +313,13 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 }
                 outcome = AssertVerdicts.planDatabase(batch, bare, letPrefix, specs, at, hook);
             } catch (RuntimeException e) {
-                // the gate's own classification raised (a side's planning): the arm would raise the same at the
-                // assert's turn, after the roots before it reported -- a wall at the root's place
+                // the gate's own classification raised (a side's planning): an error upstream raises at run is a wall
+                // at the root's place, raised at the assert's turn after the roots before it reported; any other
+                // refuses the body here, as itself (classified before a root is opened: the BE audit's finding 1)
+                com.legend.testexecutionplan.Failure wall = com.legend.testexecutionplan.Failures.planned(e,
+                        "DatabaseAsserts.plan: the gate's classification");
                 batch.open(AssertVerdicts.listenerName(bare));
-                batch.wall(com.legend.testexecutionplan.Failures.of(e, "DatabaseAsserts.plan: the gate's classification"));
+                batch.wall(wall);
                 batch.close();
                 outcome = AssertVerdicts.DatabasePlan.WALLED;
             }
@@ -315,7 +358,7 @@ final class DatabaseAsserts implements TestDoor.Asserts {
      * host planner until it is a raising statement), or a planning raise no arm takes (a wall raised at its turn).
      */
     private static TestPlan.@Nullable Verdicts errorVerdict(HostAsserts.Planned step, BodyDriver.ExecEnv env,
-            java.util.function.Supplier<com.legend.testplan.VerdictBatch.@Nullable Sole> innerSole) {
+            SpecCompiler specs, java.util.function.Supplier<com.legend.testplan.VerdictBatch.@Nullable Sole> innerSole) {
         AssertVerdicts.HostAssert a = step.assertion();
         if (a.beforeTheArm() != null
                 || !(HostJudgment.core(a.check().judgment()) instanceof HostJudgment.AssertError ae)) {
@@ -325,10 +368,11 @@ final class DatabaseAsserts implements TestDoor.Asserts {
         com.legend.lowering.VerdictSql.Raised raised;
         List<TestPlan.Side> base;
         boolean raises;
+        com.legend.testexecutionplan.RootLoop.@Nullable Report inner = null;
         if (ae.inner() != null) {
-            // f IS one assert: its own verdict row, planned by the database judge, as a statement that RAISES its failure
-            // (VerdictSql.raisingRow) -- the base the runner reads and catches as any f's; a failure decided at planning
-            // is the outcome as a constant
+            // f IS one assert: its own typed verdict row, planned by the database judge -- the base the runner reads,
+            // its failure (recorded from its values) what f raised; a failure decided at planning is the outcome as a
+            // constant
             com.legend.testplan.VerdictBatch.Sole sole = innerSole.get();
             if (sole instanceof com.legend.testplan.VerdictBatch.Sole.Decided d) {
                 raised = com.legend.lowering.VerdictSql.Raised.raised(String.valueOf(d.failure().message()), null,
@@ -336,15 +380,14 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 base = List.of();
                 raises = false;
             } else if (sole instanceof com.legend.testplan.VerdictBatch.Sole.Row r && r.on().equals(env.target())) {
-                var one = new com.legend.compiler.element.type.Multiplicity.Bounded(1, 1);
-                var schema = new com.legend.compiler.element.type.Type.RelationType(List.of(
-                        new com.legend.compiler.element.type.Type.RelationType.Column("value",
-                                com.legend.compiler.element.type.Type.Primitive.BOOLEAN, one)));
-                base = List.of(JudgePlans.sideOf(JudgePlans.rowsPlan(
-                        com.legend.lowering.VerdictSql.raisingRow(r.query()), schema, env)));
+                // a TYPED row (item 3's S4): the base is the row itself, read as any typed result; where its verdict
+                // fails, the run records its failure from its values (the verdict's inner report) and that is what f
+                // raised -- the database decides, the record is the host's builders', no sentence in the statement
+                base = List.of(JudgePlans.sideOf(JudgePlans.rowsPlan(r.query(), r.schema(), env)));
                 raised = com.legend.lowering.VerdictSql.Raised.bound(TestPlan.Verdict.RAISED_MESSAGE,
                         TestPlan.Verdict.RAISED_LINE, TestPlan.Verdict.RAISED_COLUMN);
                 raises = true;
+                inner = r.report();
             } else {
                 return null;
             }
@@ -360,31 +403,22 @@ final class DatabaseAsserts implements TestDoor.Asserts {
             base = step.verdict().base();
             raises = true;
         }
-        ExecutionPlan.Node wrapper = JudgePlans.rowsPlan(com.legend.lowering.VerdictSql.assertError(ae.expected(),
-                ae.line(), ae.column(), raised), com.legend.lowering.VerdictSql.schema(), env);
+        // THE CONDITION THE ASSERT MEANS over what was raised (legend-pure's own definition; the user, 2026-11-29:
+        // "move all the asserts"): the product's == of the two messages, the two lines, the two columns
+        TypedSpec as = com.legend.compiler.spec.VerdictQueries.raisedAs(ae.expected(), ae.line(), ae.column(), specs);
+        ExecutionPlan.Node wrapper = JudgePlans.rowsPlan(com.legend.lowering.VerdictSql.assertError(
+                ae.line() != null || ae.column() != null, raised,
+                HostJudgment.AssertError.expectsUnraised(ae.expected()),
+                bound -> com.legend.planner.SidePlanner.over(as, bound, env.plan())),
+                com.legend.lowering.VerdictSql.errorSchema(), env);
         // the host's verdict rebuilt as the raising one: the same verdict, so the same id
         TestPlan.Verdict v = new TestPlan.Verdict(step.verdict().id(), step.verdict().name(),
                 step.verdict().arm(), base, wrapper,
                 null, raises).withHost(step.verdict().host());
-        return new TestPlan.Verdicts(List.of(v), null, host.savepoint(), host.rules());
-    }
-
-    /** {@link #errorVerdict} for the agreement judge (S135): the assertError {@code statement} (after {@code lets})
-     *  the host planner planned as {@code step}, as the database judges it; null where it holds no comparison. */
-    static TestPlan.@Nullable Verdicts errorVerdictFor(HostAsserts.Planned step, TypedSpec statement,
-            List<TypedSpec> lets, SpecCompiler specs, BodyDriver.ExecEnv env) {
-        TestPlan.Verdicts raising = errorVerdict(step, env, () -> innerSole(statement, lets, Map.of(), specs, env));
-        if (raising == null) {
-            return null;
+        if (inner != null) {
+            v = v.withInner(inner);
         }
-        // both halves are steps of one plan under the agreement judge (the host's own step where the function is an
-        // assert, then this one): the raising verdict is a verdict of its own, its own id -- the database judge's
-        // alone keeps the host's, the step it replaces (the slice 1 audit's id fix, 2026-11-08: identity had told
-        // the two apart)
-        TestPlan.Verdict r = raising.verdicts().get(0);
-        return new TestPlan.Verdicts(List.of(new TestPlan.Verdict(env.verdictIds().next(), r.name(), r.arm(), r.base(),
-                r.wrapper(), r.message(), r.raises()).withHost(step.verdict().host())), raising.fused(),
-                raising.savepoint(), raising.rules());
+        return new TestPlan.Verdicts(List.of(v), null, host.savepoint());
     }
 
     /** The assert {@code statement}'s assertError holds as its function ({@code assertError(|assertEquals(...), m)}),
@@ -433,10 +467,10 @@ final class DatabaseAsserts implements TestDoor.Asserts {
      * statement's). A gate that raises is left to the arm, which raises the same at its turn (a planned wall).
      */
     private static boolean everyAssertPlansStatically(TypedQuery typed, String runtime, BodyDriver.ExecEnv env,
-            boolean systemRouted, List<TypedSpec> lets) {
+            List<TypedSpec> lets) {
         SpecCompiler specs = typed.specs();
         BodyDriver.ExecEnv pre = env.withPlan(com.legend.planner.PlanEnv.of(env.ctx(), env.runtimeFqn(),
-                env.dialect(), env.plan().features(), env.plan().generatorPlanText()).withOptions(env.plan().options()));
+                env.dialect(), env.plan().style(), env.plan().features(), env.plan().generatorPlanText()).withOptions(env.plan().options()));
         QueryDoor.Scan scan = new QueryDoor.Scan(typed, runtime);
         List<TypedSpec> body = typed.body();
         List<TypedSpec> letPrefix = new ArrayList<>(lets);
@@ -472,11 +506,22 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                         letPrefix.add(let);
                     }
                 } catch (RuntimeException e) {
-                    // the let raises: the walk raises it at the let's turn, after the earlier segments ran and
-                    // reported (the M7 audit's F4) -- the walk's body
-                    com.legend.diagnostics.Diagnostics.judgeDecline("static", "let " + let.name(),
-                            "the let raises: " + e);
-                    return false;
+                    // an error upstream would not raise at run -- a refusal, a compile error, a defect -- refuses the
+                    // body here, as itself (the BE audit's finding 5, 2026-11-21: any class but a model error left the
+                    // body to the deleted walk, refused in the generic words, a DataError D keeps among them).
+                    // One upstream raises at run (a code stating it), as the host judge's planner holds it (HostAsserts'
+                    // pendingLet): raised at the next assert's turn, after the asserts before it ran and reported --
+                    // the main pass plans it as that root's wall; with no assert after it, raised here, for the body
+                    // (DE5's second group, 2026-11-16; the PR1 re-review's B1: an assert before the let reports first
+                    // under every judge, G2). A class its mapping does not map is refused here since the user's
+                    // option 1 (2026-11-21, register S393)
+                    if (!com.legend.testexecutionplan.Failures.atItsTurn(e)) {
+                        throw e;
+                    }
+                    if (anAssertFollows(body, i, scan)) {
+                        return true;
+                    }
+                    throw e;
                 }
                 continue;
             }
@@ -509,20 +554,15 @@ final class DatabaseAsserts implements TestDoor.Asserts {
                 return false;
             }
             try {
-                AssertVerdicts.DatabaseGate gate = AssertVerdicts.databaseGate(bare, letPrefix, specs, at, hook);
-                if (gate == AssertVerdicts.DatabaseGate.UNPLANNED) {
+                DatabaseGate gate = AssertVerdicts.databaseGate(bare, letPrefix, specs, at, hook);
+                if (gate == DatabaseGate.UNPLANNED) {
                     com.legend.diagnostics.Diagnostics.judgeDecline("static", "statement " + (i + 1),
                             "the gate: " + AssertVerdicts.shapeOf(bare));
                     return false;
                 }
-                if (AssertVerdicts.engineText(gate) && systemRouted
-                        && !AssertVerdicts.engineTextDecidedEqual(bare, letPrefix, specs, at, hook)) {
-                    // an engine-text assert in a system-routed body: its appeal reads the user store on the body's
-                    // session where the walk runs it, not this program's (M10b)
-                    com.legend.diagnostics.Diagnostics.judgeDecline("static", "statement " + (i + 1),
-                            "an engine-text assert in a system-routed body");
-                    return false;
-                }
+                // (an assert appealed at its step in a system-routed body was refused here until A4 of the
+                // compatibility program, stage A ratified by the user 2026-11-19: the database judge hears no appeal
+                // now)
                 // an arm that raises at planning with no row before it in its segment: the segment's batch holds the
                 // wall alone, decided at planning, and close carries it as a step with no statement whose root loop
                 // raises it at its turn (2026-11-03; until then close gave such a segment back to the walk, so this
@@ -538,135 +578,6 @@ final class DatabaseAsserts implements TestDoor.Asserts {
         }
         return true;
     }
-
-    /** One assert's database half under BOTH judges (the walker-deletion program, 2026-11-02): its root planned under
-     *  the body's collecting batch and planned alone ({@link VerdictBatch#plan}, one root), and its one verdict group
-     *  where the batch made one (null: the root's steps are resolved at planning, or every member's canon the dialect
-     *  cannot spell -- the root loop reaches it at its place, as the walk's statement-by-statement arm does). */
-    record Each(VerdictBatch.Planned planned, @Nullable TestPlan.Verdicts group) {
-    }
-
-    /**
-     * {@code typed}'s asserts planned for the DATABASE half of the AGREEMENT judge ({@code JudgeMode.BOTH}; the
-     * walker-deletion program, 2026-11-02): as the walk's agreement arm asks the database arm at each assert's turn --
-     * no batch held across asserts, every frame run at its let by the host's check step -- each statement-root assert's
-     * root planned alone, its verdict statement over the frames' CTEs (the frames built on {@code env}'s batch under the
-     * stamp {@code frameStamp} names for the let: the host half's, which its check step binds). An assert absent from
-     * the answer is one the database judge DECLINES (the agreement rule: the host decides, the listener is told): a
-     * shape its arms answer null for or hand to the host at its turn ({@link AssertVerdicts#databaseGate}), an
-     * engine-text assert of a system-routed body, a group on another session or a keyed member (a raw grid's report),
-     * or every assert after a let the database half could not build. {@code env} judges with the DATABASE judge.
-     */
-    static Map<Integer, Each> planEach(TypedQuery typed, String runtime, BodyDriver.ExecEnv env, boolean systemRouted,
-            java.util.function.IntFunction<@Nullable String> frameStamp) {
-        return planEach(typed, runtime, env, systemRouted, frameStamp, List.of());
-    }
-
-    /** {@link #planEach(TypedQuery, String, BodyDriver.ExecEnv, boolean, java.util.function.IntFunction)} over a body
-     *  whose statements follow {@code lets} (a branch's side: the agreement judge assembles the branch from the host
-     *  half's, {@code AgreementAsserts}, and asks this half of each side's asserts). A branch statement is none of this
-     *  half's: its sides are asked as bodies of their own. */
-    static Map<Integer, Each> planEach(TypedQuery typed, String runtime, BodyDriver.ExecEnv env, boolean systemRouted,
-            java.util.function.IntFunction<@Nullable String> frameStamp, List<TypedSpec> lets) {
-        Map<Integer, Each> out = new LinkedHashMap<>();
-        if (!plannable(typed, systemRouted)) {
-            com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", "", "agreement: the body reaches a lineage"
-                    + " scan");
-            return out;
-        }
-        SpecCompiler specs = typed.specs();
-        QueryDoor.Scan scan = new QueryDoor.Scan(typed, runtime);
-        List<TypedSpec> body = typed.body();
-        List<TypedSpec> letPrefix = new ArrayList<>(lets);
-        Map<String, BodyDriver.ExecFrame> frames = new LinkedHashMap<>();
-        Map<com.legend.model.FunctionId, Boolean> effectMemo = new java.util.HashMap<>();
-        VerdictBatch batch = BodyDriver.newVerdictBatch(env);
-        BodyDriver.ExecEnv benv = env.withVerdictBatch(batch);
-        for (int i = 0; i < body.size(); i++) {
-            TypedSpec statement = body.get(i);
-            boolean last = i == body.size() - 1;
-            EnumSet<QueryDoor.TestOnly> kinds = scan.kinds(statement);
-            if (statement instanceof TypedLet let && !last) {
-                boolean built = false;
-                try {
-                    java.util.function.Predicate<String> relationFrame =
-                            n -> frames.containsKey(n) && frames.get(n).relationRooted();
-                    LetPlanner.Kind kind = LetPlanner.kind(let, body, i, specs, effectMemo, relationFrame);
-                    if (kind == LetPlanner.Kind.FRAME) {
-                        frames.put(let.name(), BodyDriver.plannedFrame((TypedNativeCall) LetPlanner.rhs(let),
-                                letPrefix, specs, benv, java.util.Objects.requireNonNull(frameStamp.apply(i),
-                                        "the host half minted no stamp for the frame let")));
-                    } else if (kind == LetPlanner.Kind.ALIAS) {
-                        frames.put(let.name(), java.util.Objects.requireNonNull(frames.get(
-                                java.util.Objects.requireNonNull(LetPlanner.aliasOf(let.value(), relationFrame)))));
-                    } else if (kind == LetPlanner.Kind.STAGED_GRID) {
-                        // a raw grid staged across a later effect: read from the table the test door stages it
-                        // into at its turn (PlanMaker.stagedGridLet; the walk deletion, 2026-11-06)
-                        letPrefix.add(com.legend.resolver.StagedRows.gridBoundTo(let.name(),
-                                com.legend.planner.PlanMaker.gridRead(
-                                        com.legend.resolver.StagedRows.gridTable(let.name(), i), benv.dialect()),
-                                (com.legend.compiler.spec.typed.TypedRawSqlRelation) LetPlanner.rhs(let),
-                                let.info()));
-                    } else {
-                        PlanAllocations.registerHandlesIn(let.name(), LetPlanner.rhs(let), letPrefix, specs,
-                                benv.plan());
-                        letPrefix.add(let);
-                    }
-                    built = true;
-                } catch (RuntimeException e) {
-                    // the host half raises it at its place (a planned raise); the database half declines the rest
-                }
-                if (!built) {
-                    com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", let.name(), "agreement: a let the"
-                            + " database half could not build; every assert after it declined");
-                    break;
-                }
-                continue;
-            }
-            if (!kinds.equals(EnumSet.of(QueryDoor.TestOnly.ASSERT)) || statement instanceof TypedLet
-                    || AssertBranch.of(statement, last, scan, specs) != null) {
-                continue;
-            }
-            TypedSpec bare = Lets.bare(statement);
-            AssertVerdicts.DatabasePlan outcome;
-            try {
-                BodyDriver.ExecEnv at = BodyDriver.frameReplaceEnv(statement, frames, benv, letPrefix, specs);
-                AssertVerdicts.SpliceHook hook = BodyDriver.spliceHook(frames, letPrefix, specs, benv)::apply;
-                AssertVerdicts.DatabaseGate gate = AssertVerdicts.databaseGate(bare, letPrefix, specs, at, hook);
-                // a raise at planning (RAISES) is planned as the walk's arm raises it: the root resolved or walled,
-                // judged at the step with no row
-                outcome = gate == AssertVerdicts.DatabaseGate.UNPLANNED
-                        || AssertVerdicts.engineText(gate) && systemRouted
-                                && !AssertVerdicts.engineTextDecidedEqual(bare, letPrefix, specs, at, hook)
-                        ? AssertVerdicts.DatabasePlan.UNPLANNED
-                        : AssertVerdicts.planDatabase(batch, bare, letPrefix, specs, at, hook);
-            } catch (RuntimeException e) {
-                // the frame environment, the gate's classification or the arm raised: the arm raises the same at its
-                // turn, a wall at the root's place (a frame environment's raise is the host half's before its arm: the
-                // agreement judge never asks this half there)
-                batch.open(AssertVerdicts.listenerName(bare));
-                batch.wall(com.legend.testexecutionplan.Failures.of(e, "DatabaseAsserts.planEach: the frame environment, the gate or the arm"));
-                batch.close();
-                outcome = AssertVerdicts.DatabasePlan.WALLED;
-            }
-            if (outcome == AssertVerdicts.DatabasePlan.UNPLANNED) {
-                continue;
-            }
-            VerdictBatch.Planned planned = batch.plan();
-            if (planned == null) {
-                continue;
-            }
-            List<VerdictBatch.Group> groups = planned.groups();
-            if (groups.size() > 1 || groups.stream().anyMatch(g -> !placed(g, env))) {
-                com.legend.diagnostics.Diagnostics.judgeDecline("unplanned", AssertVerdicts.listenerName(bare),
-                        groups.size() > 1 ? "several groups" : "a group on another session");
-                continue;
-            }
-            out.put(i, new Each(planned, groups.isEmpty() ? null : groups.get(0).step()));
-        }
-        return out;
-    }
-
     /** Whether the program places {@code g} as a step: a group of fused verdicts (a keyed member's wrapper is the
      *  walk's) on the body's own session, or on the graph's system database beside it -- a verdict over the system
      *  store alone on a server engine, its statement naming that target, which the runner routes to the system
@@ -685,11 +596,11 @@ final class DatabaseAsserts implements TestDoor.Asserts {
      *  any other side (M10c item 3). The checks after planning (a group's session, a keyed member, an unspelled
      *  segment, an unbound frame stamp) stay as the guard behind this one. The scan reads what the program road would
      *  RUN of each statement ({@link #scanned}). */
-    private static boolean plannable(TypedQuery typed, boolean systemRouted) {
+    private static boolean plannable(TypedQuery typed, boolean systemRouted, BodyDriver.ExecEnv env) {
         Map<com.legend.model.FunctionId, Boolean> memo = new java.util.HashMap<>();
         java.util.function.Predicate<TypedSpec> refused = n -> !systemRouted && lineageScan(n);
         for (TypedSpec statement : typed.body()) {
-            for (TypedSpec part : scanned(statement)) {
+            for (TypedSpec part : scanned(statement, env)) {
                 if (com.legend.compiler.spec.StatementEffects.reaches(part, refused, typed.specs(), memo)) {
                     return false;
                 }
@@ -708,9 +619,9 @@ final class DatabaseAsserts implements TestDoor.Asserts {
      *  test-is-the-product plan's M10c (2026-11-02; 321 DuckDB bodies). The statement itself is matched, never a let's
      *  value: a let-wrapped root is no assert to the class rule, and this planner would plan such a let as a value --
      *  the call spliced whole -- so a let is scanned whole. */
-    private static List<TypedSpec> scanned(TypedSpec statement) {
+    private static List<TypedSpec> scanned(TypedSpec statement, BodyDriver.ExecEnv env) {
         if (statement instanceof com.legend.compiler.spec.typed.TypedUserCall u
-                && SqlTextVerdicts.isRoot(u.callee().qualifiedName())) {
+                && EngineTextGates.isRoot(env, u.callee().qualifiedName())) {
             return u.args();
         }
         return List.of(statement);
@@ -728,7 +639,13 @@ final class DatabaseAsserts implements TestDoor.Asserts {
      *  in); false where the walk keeps the body: a group on another session than the body's, or a keyed member. */
     private static boolean close(VerdictBatch batch, String place, int segment, int lastAssert,
             BodyDriver.ExecEnv env, Map<Integer, List<TestPlan.Verdicts>> byStatement) {
-        VerdictBatch.Planned planned = batch.plan();
+        return closePlanned(batch.plan(), place, segment, lastAssert, env, byStatement);
+    }
+
+    /** {@link #close} over the batch's plan ({@code planned}; null where the segment planned no verdict): package-
+     *  private so a test plants a plan close must refuse (the PR1 re-review's B8: DE4 (d)'s refusal by name). */
+    static boolean closePlanned(VerdictBatch.@Nullable Planned planned, String place, int segment, int lastAssert,
+            BodyDriver.ExecEnv env, Map<Integer, List<TestPlan.Verdicts>> byStatement) {
         if (planned == null) {
             return true;
         }
@@ -746,8 +663,8 @@ final class DatabaseAsserts implements TestDoor.Asserts {
             TestPlan.Verdict decided = new TestPlan.Verdict(env.verdictIds().next(), "decided@" + place + segment,
                     "decided",
                     List.of(), null);
-            TestPlan.Verdicts step = new TestPlan.Verdicts(List.of(decided), null, null,
-                    env.options().judgingRules()).withRoots(planned.loop());
+            TestPlan.Verdicts step = new TestPlan.Verdicts(List.of(decided), null, null)
+                    .withRoots(planned.loop());
             byStatement.put(lastAssert, List.of(step));
             return true;
         }
@@ -792,4 +709,14 @@ final class DatabaseAsserts implements TestDoor.Asserts {
         return TestPlan.Judge.DATABASE;
     }
 
+
+    /** Whether an assert statement follows statement {@code i} of {@code body}. */
+    private static boolean anAssertFollows(List<TypedSpec> body, int i, QueryDoor.Scan scan) {
+        for (int j = i + 1; j < body.size(); j++) {
+            if (scan.kinds(body.get(j)).contains(QueryDoor.TestOnly.ASSERT)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

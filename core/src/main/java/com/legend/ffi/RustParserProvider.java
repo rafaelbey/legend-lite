@@ -4,7 +4,7 @@
 package com.legend.ffi;
 
 import com.legend.json.Json;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.ParseException;
 import com.legend.parser.RustParsers;
 import com.legend.protocol.spec.LambdaFunction;
@@ -22,17 +22,17 @@ import java.util.List;
 public final class RustParserProvider implements RustParsers {
 
     @Override
-    public ValueSpecification spec(String text, Dialect dialect) {
+    public ValueSpecification spec(String text, GrammarLevel dialect) {
         return FrontReader.spec(answered("spec", dialect, text), ANSWER_START);
     }
 
     @Override
     public LambdaFunction lambda(String text) {
-        return FrontReader.lambda(answered("lambda", Dialect.LEGEND_ENGINE, text), ANSWER_START);
+        return FrontReader.lambda(answered("lambda", GrammarLevel.LEGEND_ENGINE, text), ANSWER_START);
     }
 
     @Override
-    public List<ValueSpecification> block(String text, Dialect dialect) {
+    public List<ValueSpecification> block(String text, GrammarLevel dialect) {
         return FrontReader.block(answered("block", dialect, text), ANSWER_START);
     }
 
@@ -83,7 +83,7 @@ public final class RustParserProvider implements RustParsers {
     }
 
     @Override
-    public ModelAnswer model(String text, Dialect dialect, List<Overlay> overlays) {
+    public ModelAnswer model(String text, GrammarLevel dialect, List<Overlay> overlays) {
         String answer = Lite.shared().frontModel(dialect.name(), grammars(overlays), jsonString(text));
         // A\n<sections>\n<records> or E\n<sections>\n<error>: the sections' JSON is one line
         int lineEnd = answer.indexOf('\n', 2);
@@ -114,7 +114,7 @@ public final class RustParserProvider implements RustParsers {
     public List<SectionHeader> sectionHeaders(String text) {
         // the lexer's headers do not depend on the dialect: the door is passed one, and does not read it
         List<SectionHeader> out = new java.util.ArrayList<>();
-        for (Json.Node h : ((Json.Arr) Json.parse(call("sectionHeaders", Dialect.LEGEND_ENGINE, text))).items()) {
+        for (Json.Node h : ((Json.Arr) Json.parse(call("sectionHeaders", GrammarLevel.LEGEND_ENGINE, text))).items()) {
             List<Json.Node> f = ((Json.Arr) h).items();
             out.add(new SectionHeader(((Json.Str) f.get(0)).value(), integer(f.get(1))));
         }
@@ -122,12 +122,12 @@ public final class RustParserProvider implements RustParsers {
     }
 
     @Override
-    public int elementSites(String text, Dialect dialect) {
+    public int elementSites(String text, GrammarLevel dialect) {
         return Integer.parseInt(call("elementSites", dialect, text));
     }
 
     @Override
-    public List<DatabaseSite> databaseSites(String text, Dialect dialect) {
+    public List<DatabaseSite> databaseSites(String text, GrammarLevel dialect) {
         List<DatabaseSite> out = new java.util.ArrayList<>();
         for (Json.Node d : ((Json.Arr) Json.parse(call("databaseSites", dialect, text))).items()) {
             List<Json.Node> f = ((Json.Arr) d).items();
@@ -140,14 +140,14 @@ public final class RustParserProvider implements RustParsers {
     public List<String> knownSections() {
         // the sections are the parser's, whatever the dialect and the text: the door is passed both, and reads neither
         List<String> out = new java.util.ArrayList<>();
-        for (Json.Node s : ((Json.Arr) Json.parse(call("knownSections", Dialect.LEGEND_ENGINE, ""))).items()) {
+        for (Json.Node s : ((Json.Arr) Json.parse(call("knownSections", GrammarLevel.LEGEND_ENGINE, ""))).items()) {
             out.add(((Json.Str) s).value());
         }
         return List.copyOf(out);
     }
 
     @Override
-    public List<DeclarationExtent> declarationExtents(String text, Dialect dialect) {
+    public List<DeclarationExtent> declarationExtents(String text, GrammarLevel dialect) {
         List<DeclarationExtent> out = new java.util.ArrayList<>();
         for (Json.Node d : ((Json.Arr) Json.parse(call("declarationExtents", dialect, text))).items()) {
             List<Json.Node> f = ((Json.Arr) d).items();
@@ -157,7 +157,7 @@ public final class RustParserProvider implements RustParsers {
     }
 
     /** A probe's answer: its JSON text, or the error thrown. */
-    private static String call(String door, Dialect dialect, String text) {
+    private static String call(String door, GrammarLevel dialect, String text) {
         return answered(door, dialect, text).substring(ANSWER_START);
     }
 
@@ -166,7 +166,7 @@ public final class RustParserProvider implements RustParsers {
 
     /** One door's answer, whole (a records door reads it from {@link #ANSWER_START} where it lies), or the error
      *  thrown. */
-    private static String answered(String door, Dialect dialect, String text) {
+    private static String answered(String door, GrammarLevel dialect, String text) {
         String answer = Lite.shared().front(door, dialect.name(), jsonString(text));
         if (answer.startsWith("A\n")) {
             return answer;

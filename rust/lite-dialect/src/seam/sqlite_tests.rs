@@ -31,7 +31,7 @@ fn facts_are_sqlites() {
         r#"{"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["PRAGMA case_sensitive_like = ON"],"#
-            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":2000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
+            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":2000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":500}"#
     );
     // an engine-text dialect's configuration is no SQLite's
     assert_eq!(

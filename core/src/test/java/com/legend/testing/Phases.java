@@ -30,6 +30,6 @@ public final class Phases {
     public static PureModelContext context(NormalizedModel normalized) {
         return PureModelContext.from(normalized, ModelBuilder.from(
                 new ParsedModel(normalized.elements(), normalized.imports())), com.legend.lowering.PlatformRegistrations.current(),
-                com.legend.compiler.element.GrammarLevel.LEGEND_LITE);
+                true);
     }
 }

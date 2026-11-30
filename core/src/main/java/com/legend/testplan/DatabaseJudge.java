@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.testplan;
 
+
+import com.legend.testexecutionplan.RootLoop.Family;
+import com.legend.testexecutionplan.Verdicts;
+import com.legend.testexecutionplan.JsonGrammar;
 import com.legend.testexecutionplan.JudgeJson;
 import com.legend.testexecutionplan.KindClass;
 import com.legend.builtin.NativeFn;
@@ -20,21 +24,8 @@ import java.util.List;
  * over; the host judge ({@link HostJudge}) is the other arm of the same router.
  */
 
-final class DatabaseJudge {
+public final class DatabaseJudge {
     private DatabaseJudge() {
-    }
-
-    static com.legend.lowering.VerdictSql.GridSide gridSide(com.legend.sql.SqlQuery plan,
-            com.legend.compiler.element.type.Type.RelationType schema, boolean csvStrings) {
-        List<Boolean> floatCols = new ArrayList<>();
-        List<Boolean> emptyIsNull = new ArrayList<>();
-        for (var colT : schema.columns()) {
-            floatCols.add(colT.type() == com.legend.compiler.element.type.Type.Primitive.FLOAT);
-            emptyIsNull.add(csvStrings
-                    && colT.type() == com.legend.compiler.element.type.Type.Primitive.STRING);
-        }
-        return new com.legend.lowering.VerdictSql.GridSide(plan, schema.columns().size(), floatCols,
-                emptyIsNull);
     }
 
     static TypedSide databaseVerdict(String name, boolean wantEqual,
@@ -46,28 +37,6 @@ final class DatabaseJudge {
                 canonicalOrder, cellPool, false);
     }
 
-    /** {@code csvStrings}: the pair is judged under toCSV's own equivalence
-     * (a String column's empty string and NULL print alike — bucket 8). */
-    static TypedSide databaseVerdict(String name, boolean wantEqual,
-            TypedSpec eSpec, TypedSpec aSpec, List<TypedSpec> letPrefix,
-            SpecCompiler specs, BodyDriver.ExecEnv env,
-            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, boolean canonicalOrder,
-            boolean cellPool, boolean csvStrings) {
-        return databaseVerdict(name, wantEqual, eSpec, aSpec, letPrefix, specs, env, hook, canonicalOrder, cellPool,
-                csvStrings, false);
-    }
-
-    /** {@code renderedStrings}: the pair is the rendered-text family's (a golden String against a relation's text),
-     *  judged by their rows, its message the two Strings upstream prints ({@code VerdictSql.messageAsStrings}). */
-    static TypedSide databaseVerdict(String name, boolean wantEqual,
-            TypedSpec eSpec, TypedSpec aSpec, List<TypedSpec> letPrefix,
-            SpecCompiler specs, BodyDriver.ExecEnv env,
-            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, boolean canonicalOrder,
-            boolean cellPool, boolean csvStrings, boolean renderedStrings) {
-        return databaseVerdict(name, wantEqual, eSpec, aSpec, letPrefix, specs, env, hook, canonicalOrder, cellPool,
-                csvStrings, renderedStrings, false);
-    }
-
     /** {@code gridPairArm}: the pair is the GRID PAIR family's (two relation values compared as grids, the grid
      *  owner's rule): its schemas decide where they differ -- names or widths false at planning, kinds spelled in the
      *  expected's. Another family that reaches two grids (a flat cells compare) compares their cells alone
@@ -76,9 +45,7 @@ final class DatabaseJudge {
             TypedSpec eSpec, TypedSpec aSpec, List<TypedSpec> letPrefix,
             SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, boolean canonicalOrder,
-            boolean cellPool, boolean csvStrings, boolean renderedStrings, boolean gridPairArm) {
-        java.util.function.UnaryOperator<com.legend.sql.SqlQuery> message = q -> renderedStrings
-                ? com.legend.lowering.VerdictSql.messageAsStrings(q) : q;
+            boolean cellPool, boolean gridPairArm) {
         KindClass ke = AssertVerdicts.kindKey(eSpec, letPrefix, env);
         KindClass ka = AssertVerdicts.kindKey(aSpec, letPrefix, env);
         boolean anyNil = com.legend.compiler.element.type.PlatformTypes.isNil(eSpec.info().type())
@@ -86,15 +53,12 @@ final class DatabaseJudge {
         boolean anyAny = AssertVerdicts.isAnyStamped(eSpec) || AssertVerdicts.isAnyStamped(aSpec);
         boolean bothGrids = com.legend.compiler.element.type.Type.isRelation(eSpec.info().type())
                 && com.legend.compiler.element.type.Type.isRelation(aSpec.info().type());
-        if (ke != null && ka != null && !anyNil && !anyAny && !bothGrids && !ke.equals(ka)) {
-            if (ke.primitive() && ka.primitive()) {
-                // X4: the engine has no cross-kind PRIMITIVE equality — a
-                // VERDICT (false), decided statically, the one comparison SQL
-                // never sees
-                com.legend.diagnostics.VerdictCensus.sqlJudgedInDatabase(name);
-                return wantEqual ? com.legend.testexecutionplan.Verdicts.fail(name + ": kinds differ (" + AssertVerdicts.typeName(eSpec)
-                        + " vs " + AssertVerdicts.typeName(aSpec) + ")") : com.legend.testexecutionplan.Verdicts.ok();
-            }
+        // register S401: refused by name where only identity decides; a Variant against values of other types alone
+        // is the typed pair's (the same only where both are empty, the product's comparison), never the kind gate's
+        // two primitives of different kinds (X4: never equal, S127) are the typed pair's too, its record the host's (the
+        // final audit of c758fe95: a sentence planned here had been the one failure no record carried)
+        if (ke != null && ka != null && !anyNil && !anyAny && !bothGrids && !ke.equals(ka)
+                && !JudgmentFacts.variantDisjoint(eSpec, aSpec) && !(ke.primitive() && ka.primitive())) {
             // a class / generic side's static class is a declaration, not
             // the value's kind (a supertype stamp over equal instances):
             // leg 3.2's instance canon decides; unjudged until then
@@ -145,64 +109,36 @@ final class DatabaseJudge {
                 : !we.target().equals(wa.target()) && !we.storeFree() && !wa.storeFree()
                         ? "sides on different databases"
                 : null;
-        // leg 3.1b — a GRID AssertVerdicts.side (the tabular wrap): the statement compares
-        // its row canons against the peer's cells chunked by the grid's
-        // width (assertEquals) or the loose cell pool (assertSameElements)
-        boolean gridE = why == null && re.tdsWrapped();
-        boolean gridA = why == null && ra.tdsWrapped();
-        if (gridE || gridA) {
-            if (gridE && gridA) {
-                // two grids: their row canons against each other, the cells
-                // walked for the declared-Float leniency when the schemas agree
-                var se = AssertVerdicts.effectiveSchema(java.util.Objects.requireNonNull(we));
-                var sa = AssertVerdicts.effectiveSchema(java.util.Objects.requireNonNull(wa));
-                com.legend.sql.SqlQuery pq;
-                if (se != null && sa != null && se.columns().size() == sa.columns().size()) {
-                    // both spelled in the expected's kinds where the columns' kinds differ (the grid owner's rule)
-                    pq = com.legend.lowering.VerdictSql.gridPair(gridSide(we.plan(), se, csvStrings),
-                            gridSide(wa.plan(), gridPairArm && sameNames(se, sa) ? se : sa, csvStrings),
-                            canonicalOrder, env.options().judgingRules().floatTolerance());
-                } else {
-                    pq = com.legend.lowering.VerdictSql.gridPair(we.plan(), wa.plan(), canonicalOrder);
-                }
-                if (gridPairArm && AssertVerdicts.gridSchemasDiffer(eSpec, aSpec)) {
-                    // names or widths differ: false by the schemas (decided at planning), the rows read for the message
-                    pq = com.legend.lowering.VerdictSql.decidedFalse(pq);
-                }
-                return runVerdict(name, wantEqual, message.apply(pq),
-                        env.withTarget(we.storeFree() ? wa.target() : we.target()));
-            } else {
-                BodyDriver.WrappedSide gw = gridE ? we : wa;
-                com.legend.lowering.CanonRider pr = gridE ? ra : re;
-                BodyDriver.WrappedSide pw = gridE ? wa : we;
-                var schema = AssertVerdicts.effectiveSchema(java.util.Objects.requireNonNull(gw));
-                int width = schema == null ? 0 : schema.columns().size();
-                if (width <= 0) {
-                    why = "grid side without a schema view";
-                } else if (!pr.wrapped() || pr.literalIndex() < 0) {
-                    // the peer's own state rides the reason: WHY it has no
-                    // literal channel is the bucket's diagnosis
-                    why = "tds-peer: no literal channel (peer "
-                            + (!pr.wrapped() ? "unwrapped: " + pr.declined()
-                                    : "kinds " + pr.kinds() + ", no literal candidate")
-                            + ")";
-                } else {
-                    var grid = gridSide(gw.plan(), java.util.Objects.requireNonNull(schema), csvStrings);
-                    boolean peerFloat = pr.kinds().size() == 1
-                            ? pr.kinds().get(0) == com.legend.compiler.element.type.Type.Primitive.FLOAT
-                            : pr.literalIndex() >= 0 && pr.kinds().get(pr.literalIndex())
-                                    == com.legend.compiler.element.type.Type.Primitive.FLOAT;
-                    var peer = new com.legend.lowering.VerdictSql.PeerSide(
-                            java.util.Objects.requireNonNull(pw).plan(),
-                            "__canon" + pr.literalIndex(), !gridE, peerFloat);
-                    com.legend.sql.SqlQuery gq = cellPool
-                            ? com.legend.lowering.VerdictSql.gridCells(grid, peer, gridE)
-                            : com.legend.lowering.VerdictSql.gridRows(grid, peer, gridE,
-                                    canonicalOrder);
-                    return runVerdict(name, wantEqual, message.apply(gq),
-                            env.withTarget(gw.storeFree() ? pw.target() : gw.target()));
-                }
+        // a GRID side (the tabular wrap): two grids compared as typed rows; a grid against a list as the list the
+        // product reads it as; any other pair refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+        if (why == null && re.tdsWrapped() != ra.tdsWrapped()) {
+            // a grid against a list (item 3's S4, the last families, and the audit of 946d16f2): a one-column grid's
+            // values, a wider grid's cells row-major, as any side's
+            TypedSide one = gridColumnPair(name, wantEqual, eSpec, aSpec, re, ra, java.util.Objects.requireNonNull(we),
+                    java.util.Objects.requireNonNull(wa), canonicalOrder, specs, env);
+            if (one != null) {
+                return one;
             }
+        }
+        if (why == null && (re.tdsWrapped() || ra.tdsWrapped())) {
+            var se = re.tdsWrapped() && ra.tdsWrapped() ? AssertVerdicts.effectiveSchema(java.util.Objects.requireNonNull(we))
+                    : null;
+            var sa = se == null ? null : AssertVerdicts.effectiveSchema(java.util.Objects.requireNonNull(wa));
+            // TYPED (item 3's S4, tables): each grid's rows as typed cells, each by its own declared columns (the
+            // user's ruling of 2026-11-03, the host's TdsCompare.grids), compared in order where the actual is
+            // sorted, else as a multiset of rows; names or widths that differ false by the schemas
+            var typed = !gridPairArm || cellPool || se == null || sa == null ? null : com.legend.lowering.VerdictSql
+                    .typedTables(java.util.Objects.requireNonNull(we).plan(), se,
+                            java.util.Objects.requireNonNull(wa).plan(), sa, canonicalOrder, wantEqual);
+            if (typed == null) {
+                return unjudged(name, se == null || sa == null ? "a grid against a side of another shape: no typed form"
+                        : "two grids with no typed form (" + (cellPool ? "a cell pool" : "columns with no typed kind")
+                        + ")");
+            }
+            return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                    com.legend.testexecutionplan.RootLoop.Family.GRIDS, wantEqual, null, null, null, -1),
+                    env.withTarget(java.util.Objects.requireNonNull(we).storeFree() ? java.util.Objects
+                            .requireNonNull(wa).target() : we.target()));
         }
         // a store-free side rides the store-reading side's database
         BodyDriver.ExecEnv runOn = we != null && wa != null
@@ -210,7 +146,7 @@ final class DatabaseJudge {
         int ie = -1;
         int ia = -1;
         if (why == null) {
-            boolean literal = !anyNil && (anyAny || re.literalOnly() || ra.literalOnly());
+            boolean literal = literal(re, ra, anyNil, anyAny);
             ie = literal ? re.literalIndex() : 0;
             ia = literal ? ra.literalIndex() : 0;
             int bareE = re.kinds().size() - (re.literalIndex() >= 0 ? 1 : 0);
@@ -221,155 +157,242 @@ final class DatabaseJudge {
                 why = "unrefined-number: multi-candidate side";
             }
         }
+        // BUCKET 5, objects (one, or a list of them): the product's own comparison too -- an object by the class it
+        // is and its keys (until 2026-11-29 the checker read each side's instances as texts of its own making,
+        // a typed pair of its own). An identity assert (assertEq, assertIs) keeps its own record's family.
+        boolean objects = com.legend.lowering.EqForm.anObject(eSpec) && com.legend.lowering.EqForm.anObject(aSpec);
+        // (objects each carried as its document's text are the documents' family, below: their record reads the
+        // documents)
+        boolean asDocuments = we != null && wa != null
+                && we.plan().outputs().get(0).type() == com.legend.sql.SqlType.Scalar.VARCHAR
+                && wa.plan().outputs().get(0).type() == com.legend.sql.SqlType.Scalar.VARCHAR;
+        if (we != null && wa != null && (why == null || re.declined() != null || ra.declined() != null)
+                && (objects && !asDocuments || com.legend.lowering.EqForm.aContainer(eSpec)
+                        && com.legend.lowering.EqForm.aContainer(aSpec))) {
+            // BUCKETS 3 AND 4 AND THE CONTAINERS AFTER THEM (Pairs, Lists, maps, holding anything): the assert is the
+            // product's own comparison of the two, each bound once, its record the two values the row returns (no
+            // typed pair of the checker's own reads a container: until 2026-11-29 these declined by name)
+            TypedSide meant = theProductsComparison(name, wantEqual, eSpec, eSpec.info().type(), aSpec,
+                    aSpec.info().type(), we.plan(), wa.plan(), canonicalOrder, canonicalOrder
+                            ? com.legend.testexecutionplan.RootLoop.Family.SAME_ELEMENTS
+                            : objects && (name.equals("assertEq") || name.equals("assertIs"))
+                                    ? com.legend.testexecutionplan.RootLoop.Family.EQ
+                            : com.legend.testexecutionplan.RootLoop.Family.EQUALS, specs, env, runOn, false);
+            if (meant != null) {
+                return meant;
+            }
+        }
         if (why != null) {
             return unjudged(name, why);
         }
-        // each side WRITTEN in the failure message as upstream writes it (VerdictSql.Message: toRepresentation, Pure's
-        // sort for assertSameElements' cell pool), where its elements are of one known primitive kind (2026-11-04, the
-        // assert bar: the message read the canons, Strings unquoted and assertSameElements in canon-text order)
-        com.legend.lowering.VerdictSql.Message me = written(re, ie, cellPool,
-                java.util.Objects.requireNonNull(we).plan(), eSpec);
-        com.legend.lowering.VerdictSql.Message ma = written(ra, ia, cellPool,
-                java.util.Objects.requireNonNull(wa).plan(), aSpec);
-        com.legend.sql.SqlQuery vq = com.legend.lowering.VerdictSql.equality(
-                new com.legend.lowering.VerdictSql.Side(
-                        java.util.Objects.requireNonNull(we).plan(), "__canon" + ie,
-                        re.many(), canonicalOrder,
-                        re.kinds().get(ie) == com.legend.compiler.element.type.Type.Primitive.FLOAT, me,
-                        com.legend.lowering.VerdictSql.decimalByValue(env.options().judgingRules().decimalScale(), re.kinds().get(ie))),
-                new com.legend.lowering.VerdictSql.Side(
-                        java.util.Objects.requireNonNull(wa).plan(), "__canon" + ia,
-                        ra.many(), canonicalOrder,
-                        ra.kinds().get(ia) == com.legend.compiler.element.type.Type.Primitive.FLOAT, ma,
-                        com.legend.lowering.VerdictSql.decimalByValue(env.options().judgingRules().decimalScale(), ra.kinds().get(ia))),
-                env.options().judgingRules().floatTolerance());
-        // two single Strings compared by their raw text (no literal channel, whose canon is quoted already): the
-        // message prints them as upstream's %r prints a String, quoted and escaped (2026-11-03, round 18: a TDS's
-        // toString against its golden read unquoted under the database judge alone on Postgres, MariaDB, MySQL and
-        // ClickHouse -- the host quotes it)
-        boolean rawStrings = ie != re.literalIndex() && ia != ra.literalIndex() && !re.many() && !ra.many()
-                && re.kinds().get(ie) == com.legend.compiler.element.type.Type.Primitive.STRING
-                && ra.kinds().get(ia) == com.legend.compiler.element.type.Type.Primitive.STRING;
-        String expectedClass = rawStrings || !wantEqual ? null : instancesMessage(eSpec, aSpec);
-        if (expectedClass != null) {
-            // two class sides the database serializes as their objects: the failure message spells them as the host
-            // judge prints instances, <values instanceOf Type> (2026-11-04, the core program)
-            com.legend.sql.SqlQuery reprE = instancesRepr(we.plan(), eSpec, re.many(), expectedClass);
-            com.legend.sql.SqlQuery reprA = instancesRepr(wa.plan(), aSpec, ra.many(),
-                    java.util.Objects.requireNonNull(classOf(aSpec)));
-            if (reprE != null && reprA != null) {
-                vq = com.legend.lowering.VerdictSql.messageAsInstances(vq,
-                        com.legend.lowering.VerdictSql.firstValueRow(reprE),
-                        com.legend.lowering.VerdictSql.firstValueRow(reprA));
+        // TYPED (item 3's S4, 2026-11-21, the user's Q-A): two sides of one scalar kind the database answers as the
+        // host reads it are compared as typed values, their failure recorded by the host's builders from the values
+        // the pair's typed kinds (two number kinds unequal unless empty, S127; a date by its
+        // kind and its instant, S399)
+        // THE COMPARISON THE ASSERT MEANS: every pair of two sides is the product's own comparison of the two -- ==
+        // in order, hasSameElements in any order -- lowered as one written in a query is, each side BOUND ONCE (its
+        // typed node standing for the column that already holds its value), so the verdict is no reading of the
+        // checker's own and the values the failure records are the values compared. Until 2026-11-29 a pair the
+        // product's rule was not asked for was read by a typed pair of the checker's own (a typed pair in JudgmentFacts
+        // over lowering.SideEqualities.pair: seven forms, a second reading of every kind), deleted that day.
+        com.legend.compiler.element.type.Type eT = eSpec.info().type();
+        com.legend.compiler.element.type.Type aT = aSpec.info().type();
+        java.util.Objects.requireNonNull(we);
+        java.util.Objects.requireNonNull(wa);
+        // Two plain values of two types (an Integer and a Float, an enumeration's value and a String, a day and a
+        // date-time, a date of any precision and a value that is no date) are the same only where both hold nothing:
+        // the verdict is that, with neither value compared, and the record the two values.
+        // (under eq an Integer beside a Decimal are two types too: the user's ruling of 2026-11-29)
+        boolean twoTypes = twoTypes(eT, aT, env.ctx())
+                || name.endsWith("Eq") && com.legend.lowering.EqSame.ofTwoExactTypes(eSpec, aSpec);
+        if (plainValue(eT) && plainValue(aT)) {
+            // (plain values of one type, an enumeration's, exact numbers at any scale, dates of which one is typed
+            // the abstract Date: bound as the types they are declared)
+            // (a side whose values are typed when the query runs is bound with its kinds, and so is the record: its
+            // family is the one that reads a record of kinds -- named EQUALS, a failure's record printed the raw
+            // kinds, found 2026-11-29 by AssertBarTest.aDateTimeIsComparedAtEveryDigitItCarries)
+            TypedSide meant = theProductsComparison(name, wantEqual, eSpec, eT, aSpec, aT, we.plan(), wa.plan(),
+                    canonicalOrder, com.legend.testexecutionplan.RootLoop.Family.equality(canonicalOrder,
+                            !twoTypes && (we.plan().outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged
+                                    || wa.plan().outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged)),
+                    specs, env, runOn, twoTypes);
+            if (meant != null) {
+                return meant;
             }
         }
-        // two single numbers of different kinds (register S127, the user's ruling of 2026-11-04): never equal in lite's
-        // own runs -- decided false at planning, the rows read for the message; in backwards-compatibility mode compiled
-        // legend-pure's rule, an Integer and a Decimal compared by their texts (the canon's) and a Float equal to neither
-        if (!re.many() && !ra.many() && crossNumberKinds(re.kinds().get(ie), ra.kinds().get(ia),
-                env.options().judgingRules() == com.legend.testexecutionplan.TestPlan.JudgingRules.COMPILED_PURE_COMPAT)) {
-            vq = com.legend.lowering.VerdictSql.decidedFalse(vq);
+        // Every other pair, bound as the kinds its plans name: numbers of which a side is typed Number (two kinds
+        // the text names that can never be equal -- an exact one and a Float -- the same only where both hold
+        // nothing); a side the types say holds nothing; values typed when the query runs (a mixed list: each side
+        // the list over its rows, its record each value with its kind); a Variant against another type (register
+        // S401: never the same value); an instance carried as its document's text.
+        Boolean oneFamily = com.legend.lowering.EqTagged.numbersOfOneFamily(eSpec, aSpec);
+        // (two plain kinds the plans name that are two types -- a side typed Any that is a String when it runs,
+        // against an Integer: never the same, by the test of two written types above over the kinds. Left to the
+        // comparison, the database was handed an Integer against a text and failed the statement: found 2026-11-29,
+        // assertEquals(1, [1, 'a']->at(1)); the landed code's typed pair failed the assert with its record)
+        com.legend.compiler.element.type.Type ek = re.kinds().get(ie);
+        com.legend.compiler.element.type.Type ak = ra.kinds().get(ia);
+        boolean twoKinds = twoTypes(ek, ak, env.ctx());
+        boolean apart = Boolean.FALSE.equals(oneFamily) || twoKinds || twoTypes
+                || JudgmentFacts.variantDisjoint(eSpec, aSpec);
+        boolean kinded = !apart && (we.plan().outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged
+                || wa.plan().outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged);
+        String ef = com.legend.compiler.element.EqualityKeys.fqnOf(eT);
+        boolean documents = !canonicalOrder && ef != null && ef.equals(com.legend.compiler.element.EqualityKeys.fqnOf(aT))
+                && we.plan().outputs().get(0).type() == com.legend.sql.SqlType.Scalar.VARCHAR
+                && wa.plan().outputs().get(0).type() == com.legend.sql.SqlType.Scalar.VARCHAR
+                && !com.legend.compiler.element.type.PlatformTypes.isAny(eT)
+                && !env.ctx().isSubtype(ef, "meta::pure::metamodel::PackageableElement");
+        TypedSide meant = theProductsComparison(name, wantEqual, eSpec, re.kinds().get(ie), aSpec, ra.kinds().get(ia),
+                we.plan(), wa.plan(), canonicalOrder, kinded
+                        ? com.legend.testexecutionplan.RootLoop.Family.equality(canonicalOrder, true)
+                        : documents ? com.legend.testexecutionplan.RootLoop.Family.EQUALS_DOCUMENTS
+                        : canonicalOrder ? com.legend.testexecutionplan.RootLoop.Family.SAME_ELEMENTS
+                        : com.legend.testexecutionplan.RootLoop.Family.EQUALS, specs, env, runOn, apart);
+        if (meant != null) {
+            return meant;
         }
-        // a single Decimal's text as upstream's %r writes it, its D (the canon the comparison reads drops it)
-        vq = com.legend.lowering.VerdictSql.messageWithDecimals(vq, !re.many() && decimal(re.kinds().get(ie)),
-                !ra.many() && decimal(ra.kinds().get(ia)));
-        return runVerdict(name, wantEqual, rawStrings ? com.legend.lowering.VerdictSql.messageAsStrings(vq)
-                : message.apply(vq), runOn);
+        // a side whose value has no type a row can carry: refused by name
+        return unjudged(name, "a pair with no typed form (" + re.kinds().get(ie).typeName() + " against "
+                + ra.kinds().get(ia).typeName() + ")");
     }
 
-    /** How a side's canon {@code i} is written in the failure message: its typed kind's (a literal channel's kind is
-     *  no element's, but an empty side's, Nil, which writes no element); null where it is no one primitive. */
-    private static com.legend.lowering.VerdictSql.@com.legend.base.Nullable Message written(
-            com.legend.lowering.CanonRider r, int i, boolean sorted, com.legend.sql.SqlQuery plan, TypedSpec side) {
-        com.legend.compiler.element.type.Type kind = r.kinds().get(i);
-        if (side instanceof com.legend.compiler.spec.typed.TypedCDate d) {
-            // a date LITERAL: its text spelled once at planning, as upstream's toRepresentation writes it ('%' + its
-            // toString: the written precision, the zone where a minute is written) -- the host's own printer; the
-            // database carries the literal's precision in no value it could print (2026-11-05, the user: "clean
-            // datetime for the clean plan")
-            return com.legend.lowering.VerdictSql.Message.literal(kind, "%" + d.value());
+    /** Whether {@code t} is a plain value's type: a primitive value's, an enumeration's, a Decimal's at a scale, or
+     *  the abstract Date (a year, a year-month, a date built to the hour: its precision is its value's). */
+    private static boolean plainValue(com.legend.compiler.element.type.Type t) {
+        return t == com.legend.compiler.element.type.Type.Primitive.INTEGER
+                || t == com.legend.compiler.element.type.Type.Primitive.DECIMAL
+                || t == com.legend.compiler.element.type.Type.Primitive.FLOAT
+                || t == com.legend.compiler.element.type.Type.Primitive.STRING
+                || t == com.legend.compiler.element.type.Type.Primitive.BOOLEAN
+                || t == com.legend.compiler.element.type.Type.Primitive.STRICT_DATE
+                || t == com.legend.compiler.element.type.Type.Primitive.DATE_TIME
+                || t == com.legend.compiler.element.type.Type.Primitive.DATE
+                || t instanceof com.legend.compiler.element.type.Type.EnumType
+                || t instanceof com.legend.compiler.element.type.Type.PrecisionDecimal;
+    }
+
+    /** Whether two plain values of these types can never be the same value: the type-checker's own answer
+     *  ({@code EqualityClasses.neverEqual}; an Integer and a Decimal are one family, a date typed the abstract Date
+     *  is read by its written precision), never a reading of the checker's own. */
+    private static boolean twoTypes(com.legend.compiler.element.type.Type e, com.legend.compiler.element.type.Type a,
+            com.legend.compiler.element.ModelContext ctx) {
+        return plainValue(e) && plainValue(a)
+                && com.legend.compiler.spec.EqualityClasses.neverEqual(e, a, ctx).isPresent();
+    }
+
+    /** {@code side}, where it is declared to hold exactly one value, as the same value declared to hold at most
+     *  one: a view of its own type over it (never lowered: the side is bound, {@code Lowerer.overSides}); any other
+     *  side as it is. */
+    private static TypedSpec atMostOneView(TypedSpec side) {
+        return com.legend.compiler.spec.VerdictQueries.atMostOne(side);
+    }
+
+    /** AN ASSERT OF TWO SIDES AS THE PRODUCT'S OWN COMPARISON OF THEM (step 6B's slice 6; each bucket as it moves,
+     *  the clean equality, 2026-11-29): each side bound once, the product's {@code ==} (or {@code hasSameElements})
+     *  over the two bound sides the verdict, the two sides' values the row's and so the failure's record. Null where
+     *  a side's value has no type the row can carry. */
+    private static @com.legend.base.Nullable TypedSide theProductsComparison(String name, boolean wantEqual,
+            TypedSpec eSpec, com.legend.compiler.element.type.Type eKind, TypedSpec aSpec,
+            com.legend.compiler.element.type.Type aKind, com.legend.sql.SqlQuery ePlan, com.legend.sql.SqlQuery aPlan,
+            boolean canonicalOrder, com.legend.testexecutionplan.RootLoop.Family family, SpecCompiler specs,
+            BodyDriver.ExecEnv env, BodyDriver.ExecEnv runOn, boolean twoTypes) {
+        TypedSpec expected = atMostOneView(eSpec);
+        TypedSpec actual = atMostOneView(aSpec);
+        TypedSpec same = twoTypes ? com.legend.compiler.spec.VerdictQueries.sameOnlyWhereBothEmpty(expected, actual,
+                specs) : canonicalOrder
+                ? com.legend.compiler.spec.VerdictQueries.sameElements(expected, actual, specs)
+                : com.legend.compiler.spec.VerdictQueries.sameSides(expected, actual, specs);
+        com.legend.lowering.SideEqualities.Compared compared = com.legend.lowering.SideEqualities.boundOnce(
+                ePlan, eKind, atMostOne(expected), aPlan, aKind, atMostOne(actual),
+                (e, a) -> overBound(same, expected, e, actual, a, env), keysOfObjects(eSpec, env),
+                keysOfObjects(aSpec, env));
+        com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typed(compared, wantEqual,
+                true);
+        // (a container holding an object: its record lists each keyed instance by its class and keys, as the host
+        // judge's does -- the facts that restriction reads ride the report)
+        return typed == null ? null : runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(family,
+                wantEqual, JudgmentFacts.sideFacts(eSpec), JudgmentFacts.sideFacts(aSpec), null, -1,
+                com.legend.lowering.EqForm.eitherHoldsAnObject(eSpec, aSpec)
+                        || com.legend.lowering.EqForm.anObject(eSpec) && com.legend.lowering.EqForm.anObject(aSpec)
+                        ? JudgmentFacts.keys(eSpec, aSpec, env.ctx()) : null), runOn);
+    }
+
+    /** {@code same}, the product's comparison of {@code expected} and {@code actual}, lowered by the product over the
+     *  two sides as they are bound: each typed node standing for its bound value and rows. */
+    private static com.legend.sql.SqlExpr overBound(TypedSpec same, TypedSpec expected,
+            com.legend.lowering.SideEqualities.Bound e, TypedSpec actual, com.legend.lowering.SideEqualities.Bound a,
+            BodyDriver.ExecEnv env) {
+        // (by identity: two sides written alike are two typed nodes that are equal as values)
+        var values = new java.util.IdentityHashMap<TypedSpec, com.legend.sql.SqlExpr>(java.util.Map.of(expected, e.value()));
+        var rows = new java.util.IdentityHashMap<TypedSpec, com.legend.sql.SqlQuery>(java.util.Map.of(expected, e.rows()));
+        values.put(actual, a.value());
+        rows.put(actual, a.rows());
+        return com.legend.planner.SidePlanner.overSides(same, values, rows, env.plan());
+    }
+
+    /** The keys a side of objects is recorded by (its class's, where it is a keyed class's), else null. */
+    private static com.legend.compiler.element.@com.legend.base.Nullable EqualityKeys keysOfObjects(TypedSpec side,
+            BodyDriver.ExecEnv env) {
+        return com.legend.lowering.EqForm.anObject(side)
+                ? com.legend.compiler.element.EqualityKeys.resolve(env.ctx(), side.info().type()) : null;
+    }
+
+    /** Whether {@code side} is declared to hold at most one value. */
+    private static boolean atMostOne(TypedSpec side) {
+        return side.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                && b.upper() != null && b.upper() <= 1;
+    }
+
+    /** A one-column grid against a list (item 3's S4, the last families): the grid's column as a side of its declared
+     *  kind, the peer its one kind (its literal channel's where it rides one), compared as any typed pair; null where
+     *  the grid has another width or a side no typed form. */
+    private static @com.legend.base.Nullable TypedSide gridColumnPair(String name, boolean wantEqual, TypedSpec eSpec,
+            TypedSpec aSpec, com.legend.lowering.CanonRider re, com.legend.lowering.CanonRider ra,
+            BodyDriver.WrappedSide we, BodyDriver.WrappedSide wa, boolean canonicalOrder, SpecCompiler specs,
+            BodyDriver.ExecEnv env) {
+        boolean gridE = re.tdsWrapped();
+        var schema = AssertVerdicts.effectiveSchema(gridE ? we : wa);
+        com.legend.lowering.CanonRider peer = gridE ? ra : re;
+        com.legend.compiler.element.type.Type pk = peer.literalOnly() && peer.literalIndex() >= 0
+                ? peer.kinds().get(peer.literalIndex()) : oneKind(peer);
+        if (schema == null || schema.columns().isEmpty()) {
+            return null;
         }
-        if (kind instanceof com.legend.compiler.element.type.Type.GenericType g && !com.legend.compiler.element.type
-                .Type.isRelation(g) && plan instanceof com.legend.sql.SqlSelect ps
-                && com.legend.lowering.VerdictSql.primitiveStruct(ps) != null) {
-            // instances of a generic class carried as structs (a Pair): each written as the host writes one
-            return com.legend.lowering.VerdictSql.Message.instances(g, sorted);
+        com.legend.compiler.element.type.Type ck;
+        com.legend.sql.SqlQuery column;
+        if (schema.columns().size() > 1) {
+            // a wider grid: its cells row-major, each of its column's kind (the product's flatten), a tagged list
+            column = com.legend.lowering.VerdictSql.gridCells((gridE ? we : wa).plan(), schema);
+            ck = new com.legend.compiler.element.type.Type.ClassType(com.legend.compiler.element.type.PlatformTypes.ANY);
+            pk = pk != null ? pk : (gridE ? aSpec : eSpec).info().type();
+        } else {
+            column = com.legend.lowering.VerdictSql.gridColumn((gridE ? we : wa).plan(), schema.columns().get(0).name());
+            ck = schema.columns().get(0).type();
         }
-        return i != r.literalIndex() || com.legend.compiler.element.type.PlatformTypes.isNil(kind)
-                ? com.legend.lowering.VerdictSql.Message.of(kind, sorted) : null;
-    }
-
-    /** Whether {@code e} and {@code a} are two numbers of different known kinds that are never equal (S127): any such
-     *  pair in lite's own runs; in backwards-compatibility mode all but an Integer and a Decimal, which compiled
-     *  legend-pure compares by text. An unrefined Number is no known kind. */
-    private static boolean crossNumberKinds(com.legend.compiler.element.type.Type e,
-            com.legend.compiler.element.type.Type a, boolean compat) {
-        com.legend.compiler.element.type.Type fe = fineNumber(e);
-        com.legend.compiler.element.type.Type fa = fineNumber(a);
-        if (fe == null || fa == null || fe == fa) {
-            return false;
+        if (column == null || pk == null) {
+            return null;
         }
-        boolean integerAndDecimal = fe == com.legend.compiler.element.type.Type.Primitive.INTEGER
-                && fa == com.legend.compiler.element.type.Type.Primitive.DECIMAL
-                || fe == com.legend.compiler.element.type.Type.Primitive.DECIMAL
-                && fa == com.legend.compiler.element.type.Type.Primitive.INTEGER;
-        return !(compat && integerAndDecimal);
+        com.legend.sql.SqlQuery ep = gridE ? column : we.plan();
+        com.legend.sql.SqlQuery ap = gridE ? wa.plan() : column;
+        // (the grid read as the list of its cells: a view of that type over it, the side bound to those cells)
+        TypedSpec eView = gridE ? com.legend.compiler.spec.VerdictQueries.valuesOf(eSpec, ck) : eSpec;
+        TypedSpec aView = gridE ? aSpec : com.legend.compiler.spec.VerdictQueries.valuesOf(aSpec, ck);
+        boolean kinded = ep.outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged
+                || ap.outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged;
+        return theProductsComparison(name, wantEqual, eView, gridE ? ck : pk, aView, gridE ? pk : ck, ep, ap,
+                canonicalOrder, kinded ? com.legend.testexecutionplan.RootLoop.Family.equality(canonicalOrder, true)
+                        : canonicalOrder ? com.legend.testexecutionplan.RootLoop.Family.SAME_ELEMENTS
+                        : com.legend.testexecutionplan.RootLoop.Family.EQUALS, specs, env,
+                env.withTarget(we.storeFree() ? wa.target() : we.target()), false);
     }
 
-    /** {@code kind}'s fine number kind -- Integer, Float, Decimal (a declared precision one's too) -- or null. */
-    private static com.legend.compiler.element.type.@com.legend.base.Nullable Type fineNumber(
-            com.legend.compiler.element.type.Type kind) {
-        if (decimal(kind)) {
-            return com.legend.compiler.element.type.Type.Primitive.DECIMAL;
-        }
-        return kind == com.legend.compiler.element.type.Type.Primitive.INTEGER
-                || kind == com.legend.compiler.element.type.Type.Primitive.FLOAT ? kind : null;
+    /** Whether the pair compares in the literal channel (a mixed-kind or Any-stamped side). */
+    private static boolean literal(com.legend.lowering.CanonRider re, com.legend.lowering.CanonRider ra, boolean anyNil,
+            boolean anyAny) {
+        return !anyNil && (anyAny || re.literalOnly() || ra.literalOnly());
     }
 
-    /** Whether {@code kind} is a Decimal's (a declared precision one's too): its {@code %r} ends in {@code D}. */
-    private static boolean decimal(com.legend.compiler.element.type.Type kind) {
-        return kind == com.legend.compiler.element.type.Type.Primitive.DECIMAL
-                || kind instanceof com.legend.compiler.element.type.Type.PrecisionDecimal;
-    }
-
-    /** The declared class of {@code e} when both {@code e} and {@code a} are class-typed (the expected side's, as the host
-     *  judge names each side by its own declared type): the instance message's case; null otherwise. */
-    private static @com.legend.base.Nullable String instancesMessage(TypedSpec e, TypedSpec a) {
-        String ce = classOf(e);
-        return ce != null && classOf(a) != null ? ce : null;
-    }
-
-    /** {@code side}'s instances written for the failure message: one instance of a GENERIC class (a Pair) from its
-     *  struct's fields (VerdictSql.genericInstanceRepr), every other the planned objects' own representation. */
-    private static com.legend.sql.@com.legend.base.Nullable SqlQuery instancesRepr(com.legend.sql.SqlQuery plan,
-            TypedSpec side, boolean many, String classFqn) {
-        return !many && side.info().type() instanceof com.legend.compiler.element.type.Type.GenericType
-                ? com.legend.lowering.VerdictSql.genericInstanceRepr(plan, classFqn)
-                : com.legend.lowering.VerdictSql.instancesRepr(plan, classFqn);
-    }
-
-    private static @com.legend.base.Nullable String classOf(TypedSpec s) {
-        com.legend.compiler.element.type.Type t = s.info().type();
-        // a generic class's instance (a Pair<Integer, String>) is of its raw class (the host's PureAsserts.classFqnOf)
-        return t instanceof com.legend.compiler.element.type.Type.ClassType ct
-                && !com.legend.compiler.element.type.PlatformTypes.isAny(ct) ? ct.fqn()
-                : t instanceof com.legend.compiler.element.type.Type.GenericType g ? g.rawFqn() : null;
-    }
-
-    private static boolean sameNames(com.legend.compiler.element.type.Type.RelationType e,
-            com.legend.compiler.element.type.Type.RelationType a) {
-        for (int i = 0; i < e.columns().size(); i++) {
-            if (!e.columns().get(i).name().equals(a.columns().get(i).name())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** {@code spec}, a rendered TEXT, as a one-row relation of its {@code value} for a verdict row (2026-11-04, the
-     *  core program: a rendered text's generic comparison) -- planned as the host judge plans the same side, a plain
-     *  value with no canon wrap (a canon would encode the render's own reduction, which a dialect without a list
-     *  encoding refuses: H2's {@code joinStrings}); null where the side is answered with no plan. */
     /** {@code message}, a caller's failure text, planned as the verdict carries it -- a constant the compiler folds (a
      *  literal, a join of literals), else the one-row relation the database computes -- with the session its row reads
      *  (the body's where it reads no store). */
@@ -378,11 +401,12 @@ final class DatabaseJudge {
 
     static PlannedMessage plannedMessage(TypedSpec message, List<TypedSpec> letPrefix,
             SpecCompiler specs, BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-        Object folded = com.legend.compiler.spec.typed.Literals.fold(message, letPrefix);
+        // a caller's message: a final print, its literals' join the compiler's (a ruled carve-out: Q-S7b, 2026-11-22)
+        Object folded = com.legend.compiler.spec.typed.Literals.joined(message, letPrefix);
         if (folded instanceof String s) {
             return new PlannedMessage(new com.legend.lowering.VerdictSql.FailureMessage(s, null), env.target());
         }
-        BodyDriver.PlannedValue pv = BodyDriver.planHostSide(message, letPrefix, specs, env, false, false,
+        BodyDriver.PlannedValue pv = BodyDriver.planHostSide(message, letPrefix, specs, env, false, HostSides.Fold.NONE,
                 hook == null ? null : hook::apply);
         BodyDriver.WrappedSide side = pv.side();
         if (side == null) {
@@ -394,31 +418,48 @@ final class DatabaseJudge {
                 side.storeFree() ? env.target() : side.target());
     }
 
-    static com.legend.sql.@com.legend.base.Nullable SqlQuery textRow(TypedSpec spec, List<TypedSpec> letPrefix,
-            SpecCompiler specs, BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-        BodyDriver.PlannedValue pv = BodyDriver.planHostSide(spec, letPrefix, specs, env, false, false,
-                hook == null ? null : hook::apply);
-        BodyDriver.WrappedSide side = pv.side();
-        return side == null ? null : com.legend.lowering.VerdictSql.firstValueRow(side.plan());
-    }
-
-    /** Execute a verdict statement on {@code on} and read its one row:
-     * unjudged (counted, the assert fails with the reason), or the verdict
-     * (never NULL) with the two framed canons as the message. */
-    static TypedSide runVerdict(String name, boolean wantEqual,
-            com.legend.sql.SqlQuery vq, BodyDriver.ExecEnv runOn) {
-        if (runOn.failureMessage() != null) {
-            // a caller's failure message (the asserts-as-plan-nodes program, step 2): the row's message the caller's
-            vq = com.legend.lowering.VerdictSql.withFailureMessage(vq, runOn.failureMessage());
+    /** A TYPED member deferred on the body's verdict batch (item 3's S4, 2026-11-21): its row and schema, its failure
+     *  recorded at run by {@code report} -- a caller's literal message its failure fixed at planning. */
+    static TypedSide runTyped(String name, com.legend.lowering.VerdictSql.TypedRow member,
+            com.legend.testexecutionplan.RootLoop.Report report, BodyDriver.ExecEnv runOn) {
+        com.legend.lowering.VerdictSql.FailureMessage m = runOn.failureMessage();
+        if (m != null) {
+            if (m.literal() == null) {
+                throw new IllegalStateException(name + ": a caller's message that reads is the batch's (VerdictBatch"
+                        + ".message), never the row's");
+            }
+            report = report.withFixed(com.legend.error.AssertKind.MESSAGE.record(
+                    java.util.Map.of("message", m.literal())));
         }
         com.legend.testplan.VerdictBatch batch = runOn.verdictBatch();
         if (batch != null && batch.active()) {
-            batch.defer(name, wantEqual, vq, runOn.target());   // leg 3.4: judged at the flush
+            batch.deferTyped(name, member.row(), member.schema(), report, runOn.target());
             return com.legend.testexecutionplan.Verdicts.ok();
         }
-        // a verdict statement is a step of its body's plan, deferred on the body's batch and judged at its verdict step
-        // (I2, 2026-11-07: the walk's verdict sent on its own, outside a batch, deleted -- measured unreached)
         throw new IllegalStateException(name + ": a verdict statement outside its body's verdict batch");
+    }
+
+    /** A side's one kind, its literal channel aside (a rider lists its kinds, then its literal channel's where it has
+     *  one), or null where it has another count or rides the literal channel alone (S4's measurement, 2026-11-22:
+     *  until then the typed gates asked for one kind in all, and every side carrying a literal channel -- most of the
+     *  conditions, tolerances and subsets -- declined). */
+    private static com.legend.compiler.element.type.@com.legend.base.Nullable Type oneKind(com.legend.lowering.CanonRider r) {
+        return !r.literalOnly() && r.kinds().size() - (r.literalIndex() >= 0 ? 1 : 0) == 1 ? r.kinds().get(0) : null;
+    }
+
+    /** A side's one number kind where it states one (an Integer, a Float, a Decimal), else null. */
+    private static com.legend.compiler.element.type.@com.legend.base.Nullable Type numberKind(SideRows s) {
+        com.legend.lowering.CanonRider r = s.rider();
+        com.legend.compiler.element.type.@com.legend.base.Nullable Type k = r == null ? null : oneKind(r);
+        if (k == null || s.side() == null) {
+            return null;
+        }
+        // (a Decimal of a declared precision, every {@code ...D} literal's type, is a Decimal: the audit of 946d16f2)
+        return k instanceof com.legend.compiler.element.type.Type.PrecisionDecimal
+                ? com.legend.compiler.element.type.Type.Primitive.DECIMAL
+                : k == com.legend.compiler.element.type.Type.Primitive.INTEGER
+                || k == com.legend.compiler.element.type.Type.Primitive.FLOAT
+                || k == com.legend.compiler.element.type.Type.Primitive.DECIMAL ? k : null;
     }
 
     static SideRows planSide(TypedSpec spec, boolean expected, List<TypedSpec> letPrefix,
@@ -468,6 +509,13 @@ final class DatabaseJudge {
         return new SideRows(w, rider, null);
     }
 
+    /** Whether a side is a Map or a List: a value with no identity on any carrier ({@code eq}'s refusal). */
+    private static boolean collectionKind(TypedSpec s) {
+        String f = com.legend.compiler.element.EqualityKeys.fqnOf(s.info().type());
+        return com.legend.compiler.element.type.PlatformTypes.LIST.equals(f)
+                || "meta::pure::functions::collection::Map".equals(f);
+    }
+
     /** THE ONE UNJUDGED OUTCOME (leg 3.3, audit §4y): the database judge
      * declined the shape — counted, then raised as a verdict failure that
      * CARRIES its reason (the runner's ledger reads the type, never the
@@ -483,9 +531,10 @@ final class DatabaseJudge {
                 name + ": UNJUDGED in database mode — " + why + detail);
     }
 
+    /** {@code negated}: {@code assertNotSize} (#28): the size row with the polarity flipped, its negated sentence. */
     static TypedSide databaseSize(String name, List<TypedSpec> args,
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
-            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
+            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, boolean negated) {
         SideRows coll = planSide(args.get(0), false, false, letPrefix, specs, env, hook);
         if (coll.why() != null) {
             return unjudged(name, coll.why());
@@ -496,11 +545,34 @@ final class DatabaseJudge {
         }
         boolean envelope = java.util.Objects.requireNonNull(coll.rider()).tdsWrapped()
                 && AssertVerdicts.envelopeValuesRead(args.get(0), letPrefix);
-        var cw = java.util.Objects.requireNonNull(coll.side());
-        com.legend.sql.SqlQuery vq = cw.shape() == com.legend.plan.ResultShape.GRAPH
-                ? com.legend.lowering.VerdictSql.sizeOfGraph(cw.plan(), n.scalarRow(false))
-                : com.legend.lowering.VerdictSql.size(coll.countRows(), n.scalarRow(false), envelope);
-        return runVerdict(name, true, vq, coll.on(env));
+        com.legend.lowering.CanonRider nr = n.rider();
+        if (!envelope && nr != null && !nr.literalOnly()
+                && oneKind(nr) == com.legend.compiler.element.type.Type.Primitive.INTEGER
+                && n.side() != null) {
+            // THE CONDITION THE ASSERT MEANS, size(c) == n (the equality program's first slice, 2026-11-26): the
+            // product's own count and the product's own ==, each side's value read once and riding the failure -- a
+            // graph's root objects too, which the product counts (until then a member of the judge's own). The
+            // collection was planned above only to be refused by name where it is no side (a relation, an envelope)
+            TypedSpec size = com.legend.compiler.spec.VerdictQueries.sizeOf(args.get(0), specs);
+            SideRows count = planSide(size, false, letPrefix, specs, env, hook);
+            BodyDriver.WrappedSide counted = count.side();
+            if (count.why() != null || counted == null) {
+                return unjudged(name, "the collection's size: " + (count.why() != null ? count.why() : "no value"));
+            }
+            TypedSpec same = com.legend.compiler.spec.VerdictQueries.sameValue(args.get(1).info(), size.info(),
+                    !negated, specs);
+            com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedOverValues(
+                    com.legend.lowering.VerdictSql.ValueSide.pair(n.side().plan(), counted.plan(), size.info().type()),
+                    bound -> com.legend.planner.SidePlanner.over(same, bound, env.plan()));
+            if (typed != null) {
+                return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                        com.legend.testexecutionplan.RootLoop.Family.SIZE, !negated, null, null, null, -1),
+                        count.on(env));
+            }
+        }
+        // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+        return unjudged(name, envelope ? "a grid's envelope size: no typed form"
+                : "a size compared with no one Integer held as a typed value: no typed form");
     }
 
     static TypedSide databaseEmpty(String name, TypedSpec arg, boolean wantEmpty,
@@ -511,55 +583,143 @@ final class DatabaseJudge {
             return unjudged(name, side.why());
         }
         var sw = java.util.Objects.requireNonNull(side.side());
-        // the elements written as the message writes them where the side's canon names one primitive kind (2026-11-04,
-        // the assert bar: upstream's '%s is not empty', the host's)
+        // THE CONDITION THE ASSERT MEANS, isEmpty(c), the product's own (the user, 2026-11-29): an assertEmpty of
+        // values lowers it over the list that rides its failure, the side read once; an assertNotEmpty, a side of
+        // no type and a graph ask the product's plan of isEmpty(c)
         com.legend.lowering.CanonRider r = side.rider();
-        com.legend.lowering.VerdictSql.Message listed = r == null || r.declined() != null || r.tdsWrapped()
-                || r.kinds().isEmpty() ? null : com.legend.lowering.VerdictSql.Message.listed(r.kinds().get(0));
-        com.legend.sql.SqlQuery vq = sw.shape() == com.legend.plan.ResultShape.GRAPH
-                ? com.legend.lowering.VerdictSql.emptyOfGraph(sw.plan(), wantEmpty)
-                : listed != null ? com.legend.lowering.VerdictSql.empty(com.legend.lowering.VerdictSql.writtenRows(
-                        sw.plan(), "__canon0", java.util.Objects.requireNonNull(r).many(), listed), wantEmpty, true)
-                : com.legend.lowering.VerdictSql.empty(side.countRows(), wantEmpty);
-        return runVerdict(name, true, vq, side.on(env));
+        boolean graphSide = sw.shape() == com.legend.plan.ResultShape.GRAPH;
+        // (a side the types say is empty -- Nil, an empty literal's kind on its literal channel alone -- its own kind)
+        com.legend.compiler.element.type.Type rk = graphSide || r == null || r.tdsWrapped() ? null
+                : com.legend.lowering.SideEqualities.emptyKind(r.kinds().isEmpty() ? arg.info().type()
+                        : r.kinds().stream().allMatch(com.legend.compiler.element.type.PlatformTypes::isNil)
+                        ? r.kinds().get(0) : oneKind(r), sw.plan());
+        com.legend.compiler.element.type.Type kind = rk != null ? rk : arg.info().type();
+        SideRows empty = wantEmpty && !graphSide && !com.legend.compiler.element.type.PlatformTypes.isNil(kind) ? null
+                : planSide(com.legend.compiler.spec.VerdictQueries.holdsNothing(arg, specs), false, letPrefix, specs,
+                        env, hook);
+        if (empty != null && (empty.why() != null || empty.side() == null)) {
+            return unjudged(name, "the side's emptiness: " + (empty.why() != null ? empty.why() : "no value"));
+        }
+        TypedSpec noneOf = com.legend.compiler.spec.VerdictQueries.holdsNothing(com.legend.compiler.spec.VerdictQueries
+                .boundSide(com.legend.compiler.spec.VerdictQueries.ACTUAL, kind, true), specs);
+        com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedEmpty(
+                empty == null ? null : java.util.Objects.requireNonNull(empty.side()).plan(), sw.plan(), kind,
+                wantEmpty, graphSide, rk != null, list -> com.legend.planner.SidePlanner.over(noneOf,
+                        java.util.Map.of(com.legend.compiler.spec.VerdictQueries.ACTUAL, list), env.plan()));
+        if (typed != null) {
+            // (an assertNotEmpty's failure names no value: the plain family's record reads none)
+            return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(!wantEmpty || rk != null
+                    ? Family.EMPTY : graphSide ? Family.EMPTY_GRAPH : Family.EMPTY_TAGGED, wantEmpty, null, null,
+                    null, -1), side.on(env));
+        }
+        // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+        return unjudged(name, sw.shape() == com.legend.plan.ResultShape.GRAPH
+                ? "a graph with no value column: no typed form"
+                : "an emptiness with no typed form (" + (r == null ? "no rider" : r.kinds()) + ")");
     }
 
     static TypedSide databaseContains(String name, TypedSpec coll, TypedSpec val,
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
+        return databaseContains(name, coll, val, letPrefix, specs, env, hook, false);
+    }
+
+    /** {@code negated}: {@code assertNotContains} (#28): the written membership row with the polarity flipped, its
+     *  negated sentence; a side not written is no negated form planned, refused by name. */
+    static TypedSide databaseContains(String name, TypedSpec coll, TypedSpec val,
+            List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
+            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, boolean negated) {
+        // among Variants (a mixed collection's member too), register S401's refusal, as the host judge's
+        if (JudgmentFacts.variantMembership(coll, val)) {
+            // a Variant's membership among values of other types: no typed form, refused by name (the audit of
+            // c2217801, 2026-11-23: a scalar Variant's membership compared the JSON texts)
+            return unjudged(name, "a Variant membership: no typed form");
+        }
+        if (HostJudge.containsGap(coll, val)) {
+            // a membership the host answers by the product's own (HostJudge.containsGap): the database's is the
+            // same, so the two judges agree on the verdict and on its record
+            return databaseCondition(name, com.legend.compiler.spec.VerdictQueries.containsOf(coll, val, specs), !negated,
+                    letPrefix, specs, env, hook, com.legend.error.AssertKind.condition(!negated, null));
+        }
         SideRows c = planSide(coll, false, letPrefix, specs, env, hook);
-        if (c.why() != null) {
-            return unjudged(name, c.why());
+        // THE MEMBERSHIP THE ASSERT MEANS, bucket by bucket (the clean equality, 2026-11-29): a collection and a
+        // value of one plain type (an enumeration's, a Decimal's at any scale), two exact numbers, two dates of
+        // which one is typed the abstract Date, two objects, two containers -- the product's own contains of the
+        // two, each side bound once, whatever channel or canon its rider named or declined. Until now the checker
+        // read these by members of its own or declined them by name.
+        com.legend.compiler.element.type.Type ct = coll.info().type();
+        com.legend.compiler.element.type.Type vt = val.info().type();
+        if (c.side() == null || c.why() != null && java.util.Objects.requireNonNull(c.rider()).declined() == null) {
+            return unjudged(name, c.why() != null ? c.why() : "the collection has no plan");
         }
         SideRows v = planSide(val, false, letPrefix, specs, env, hook);
-        if (v.why() != null) {
-            return unjudged(name, "value: " + v.why());
+        if (v.side() == null || v.why() != null && java.util.Objects.requireNonNull(v.rider()).declined() == null) {
+            return unjudged(name, "value: " + (v.why() != null ? v.why() : "no plan"));
         }
-        var cr = java.util.Objects.requireNonNull(c.rider());
-        var vr = java.util.Objects.requireNonNull(v.rider());
-        boolean literal = cr.literalOnly() || vr.literalOnly();
-        if (literal && (cr.literalIndex() < 0 || vr.literalIndex() < 0)) {
-            return unjudged(name, "no literal channel");
+        if (java.util.Objects.requireNonNull(c.rider()).tdsWrapped()) {
+            return unjudged(name, "a membership among a table's rows: no typed form");
         }
-        // both written as upstream's message writes them where each names one primitive kind (2026-11-04, the assert
-        // bar: the canons left a String unquoted)
-        com.legend.lowering.VerdictSql.Message cm = literal ? null
-                : written(cr, 0, false, java.util.Objects.requireNonNull(c.side()).plan(), coll);
-        com.legend.lowering.VerdictSql.Message vm = literal ? null
-                : written(vr, 0, false, java.util.Objects.requireNonNull(v.side()).plan(), val);
-        if (cm != null && vm != null && !cr.tdsWrapped()) {
-            return runVerdict(name, true, com.legend.lowering.VerdictSql.contains(
-                    com.legend.lowering.VerdictSql.writtenRows(java.util.Objects.requireNonNull(c.side()).plan(),
-                            "__canon0", cr.many(), cm), v.scalarRow(false), vm.kind()), c.on(env));
-        }
-        return runVerdict(name, true, com.legend.lowering.VerdictSql.contains(c.rows(literal), v.scalarRow(literal)),
-                c.on(env));
+        // (a side typed when the query runs -- a mixed list, a value of one: bound as the list over its rows the
+        // product's contains reads, the record each value with its kind)
+        boolean kinds = typedAtRun(c) || typedAtRun(v);
+        // (numbers of which a side is typed Number, each side's kind named by the query's text: bound as the kinds
+        // they are held as; two plain types, or two such kinds that can never be equal: no member, both sides still
+        // evaluated)
+        Boolean oneFamily = com.legend.lowering.EqTagged.numbersOfOneFamily(coll, val);
+        boolean twoTypes = Boolean.FALSE.equals(oneFamily) || oneFamily == null && twoTypes(ct, vt, env.ctx());
+        com.legend.compiler.element.type.Type ck = oneFamily == null ? null : oneKind(c.rider());
+        com.legend.compiler.element.type.Type vk = oneFamily == null ? null
+                : oneKind(java.util.Objects.requireNonNull(v.rider()));
+        TypedSide meant = theProductsMembership(name, coll, ck != null ? ck : ct, c, val, vk != null ? vk : vt, v,
+                negated, specs, env, kinds ? com.legend.testexecutionplan.RootLoop.Family.CONTAINS_TAGGED
+                        : com.legend.testexecutionplan.RootLoop.Family.CONTAINS, twoTypes);
+        // a side whose value has no type a row can carry: refused by name
+        return meant != null ? meant : unjudged(name, "a membership with no typed form ("
+                + java.util.Objects.requireNonNull(c.rider()).kinds() + " against "
+                + java.util.Objects.requireNonNull(v.rider()).kinds() + ")");
+    }
+
+    /** AN ASSERT THAT A COLLECTION HOLDS A VALUE AS THE PRODUCT'S OWN {@code contains} OF THE TWO (step 6B's slice 6;
+     *  each bucket as it moves, the clean equality, 2026-11-29): each side bound once, the product's membership over
+     *  the two bound sides the verdict, the two sides' values the row's and so the failure's record. Null where a
+     *  side's value has no type the row can carry. */
+    private static @com.legend.base.Nullable TypedSide theProductsMembership(String name, TypedSpec coll,
+            com.legend.compiler.element.type.Type cKind, SideRows c, TypedSpec val,
+            com.legend.compiler.element.type.Type vKind, SideRows v, boolean negated, SpecCompiler specs,
+            BodyDriver.ExecEnv env, com.legend.testexecutionplan.RootLoop.Family family, boolean twoTypes) {
+        // (two types: no element is the value -- "both hold nothing" is false for a value that is there, and reads
+        // both sides)
+        TypedSpec among = twoTypes ? com.legend.compiler.spec.VerdictQueries.sameOnlyWhereBothEmpty(coll, val, specs)
+                : com.legend.compiler.spec.VerdictQueries.containsOf(coll, val, specs);
+        com.legend.lowering.SideEqualities.Compared compared = com.legend.lowering.SideEqualities.boundOnce(
+                java.util.Objects.requireNonNull(c.side()).plan(), cKind, atMostOne(coll),
+                java.util.Objects.requireNonNull(v.side()).plan(), vKind, atMostOne(val), (list, one) -> {
+                    java.util.IdentityHashMap<TypedSpec, com.legend.sql.SqlExpr> values =
+                            new java.util.IdentityHashMap<>();
+                    values.put(coll, list.value());
+                    values.put(val, one.value());
+                    java.util.IdentityHashMap<TypedSpec, com.legend.sql.SqlQuery> rows =
+                            new java.util.IdentityHashMap<>();
+                    rows.put(coll, list.rows());
+                    rows.put(val, one.rows());
+                    return com.legend.planner.SidePlanner.overSides(among, values, rows, env.plan());
+                });
+        com.legend.lowering.VerdictSql.TypedRow bound = com.legend.lowering.VerdictSql.typed(compared, !negated, true);
+        // (a membership's record lists each object whole, as the host judge's does)
+        return bound == null ? null : runTyped(name, bound, new com.legend.testexecutionplan.RootLoop.Report(
+                family, !negated, JudgmentFacts.sideFacts(coll), JudgmentFacts.sideFacts(val), null, -1), c.on(env));
+    }
+
+    /** Whether a planned side's values are typed when the query runs (its plan's column a tag and its kinds' slots). */
+    private static boolean typedAtRun(SideRows side) {
+        return side.side() != null && !side.side().plan().outputs().isEmpty()
+                && side.side().plan().outputs().get(0).type() instanceof com.legend.sql.SqlType.Tagged;
     }
 
     /** {@code assertTdsEquivalent} in database mode (bucket 5): both grids
      * planned, the column names checked statically (the schemas), the cells
      * aligned by position in one statement with the numeric / temporal
-     * tolerances (VerdictSql.gridTolerance). */
+     * tolerances (VerdictSql.typedTdsEquivalent). */
     static TypedSide databaseTdsEquivalent(String name, List<TypedSpec> targs,
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -572,70 +732,59 @@ final class DatabaseJudge {
         var r2 = java.util.Objects.requireNonNull(two.rider());
         var w1 = java.util.Objects.requireNonNull(one.side());
         var w2 = java.util.Objects.requireNonNull(two.side());
-        var s1 = com.legend.compiler.element.type.Type.schemaView(w1.shapeInfo().type());
-        var s2 = com.legend.compiler.element.type.Type.schemaView(w2.shapeInfo().type());
+        // (each column by the kind its plan's output decides where its declaration leaves it open)
+        var s1 = AssertVerdicts.effectiveSchema(w1);
+        var s2 = AssertVerdicts.effectiveSchema(w2);
         if (!r1.tdsWrapped() || !r2.tdsWrapped() || s1 == null || s2 == null) {
             return unjudged(name, "tdsEquivalent: a side is not a grid");
         }
-        List<String> n1 = s1.columns().stream().map(c -> c.name()).toList();
-        List<String> n2 = s2.columns().stream().map(c -> c.name()).toList();
-        if (!n1.equals(n2)) {
-            com.legend.diagnostics.VerdictCensus.sqlJudgedInDatabase(name);
-            return com.legend.testexecutionplan.Verdicts.fail(name + ": columns differ " + n1 + " vs " + n2);   // a static verdict
-        }
-        List<com.legend.compiler.element.type.Type> kinds = new ArrayList<>();
-        List<Boolean> floats = new ArrayList<>();
-        for (var c : s1.columns()) {
-            kinds.add(c.type());
-            floats.add(c.type() == com.legend.compiler.element.type.Type.Primitive.FLOAT);
-        }
-        var g1 = new com.legend.lowering.VerdictSql.GridSide(w1.plan(), n1.size(), floats);
-        var g2 = new com.legend.lowering.VerdictSql.GridSide(w2.plan(), n2.size(), floats);
         SideRows delta = planSide(targs.get(2), false, letPrefix, specs, env, hook);
         SideRows timeDelta = planSide(targs.size() == 4 ? targs.get(3)
                 : com.legend.compiler.spec.VerdictQueries.zeroLiteral(), false, letPrefix, specs, env, hook);
-        if (delta.why() != null || timeDelta.why() != null) {
-            return unjudged(name, "tdsEquivalent delta: "
-                    + (delta.why() != null ? delta.why() : timeDelta.why()));
+        com.legend.compiler.element.type.Type dk = numberKind(delta);
+        com.legend.compiler.element.type.Type tk = numberKind(timeDelta);
+        if (delta.why() != null || timeDelta.why() != null || dk == null || tk == null) {
+            return unjudged(name, "tdsEquivalent delta: " + (delta.why() != null ? delta.why()
+                    : timeDelta.why() != null ? timeDelta.why() : "a tolerance that is no one number"));
         }
-        return runVerdict(name, true, com.legend.lowering.VerdictSql.gridTolerance(g1, g2, kinds,
-                        delta.rows(false), timeDelta.rows(false), n1),
+        // THE CONDITION EACH COLUMN MEANS (legend-pure's own definition; the user, 2026-11-29): two numbers within
+        // the tolerance, two dates within the seconds, any other two the same -- the product's, lowered over the
+        // two cells; the verdict joins the rows by position, and each table's rows ride a failure for the record
+        var typed = com.legend.lowering.VerdictSql.typedTdsEquivalent(w1.plan(), s1, w2.plan(), s2,
+                java.util.Objects.requireNonNull(delta.side()).plan(),
+                java.util.Objects.requireNonNull(timeDelta.side()).plan(),
+                (ek, ak, bound) -> com.legend.planner.SidePlanner.over(com.legend.compiler.spec.VerdictQueries
+                        .cellsAlike(ek, ak, dk, tk, twoTypes(ek, ak, env.ctx()), specs), bound, env.plan()));
+        return typed == null ? unjudged(name, "tdsEquivalent: a grid whose plan names no cells") : runTyped(name,
+                typed, new com.legend.testexecutionplan.RootLoop.Report(
+                com.legend.testexecutionplan.RootLoop.Family.TDS_EQUIVALENT, true, null, null, null, -1),
                 env.withTarget(w1.storeFree() ? w2.target() : w1.target()));
     }
 
+    /** {@code failure}: the failure's record the assert fixes (an {@code assert}'s, an element pair's
+     *  {@code assertIs}), the host's. */
     static TypedSide databaseCondition(String name, TypedSpec cond, boolean wantTrue,
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
-            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-        return databaseCondition(name, cond, wantTrue, letPrefix, specs, env, hook, null);
-    }
-
-    /** {@code message}: the failure's text where the assert has its own (an {@code assert}'s), the host's words;
-     *  null, the condition's canons framed (an assert judged by a condition of its own making). */
-    static TypedSide databaseCondition(String name, TypedSpec cond, boolean wantTrue,
-            List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
-            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, @com.legend.base.Nullable String message) {
-        TypedSpec[] fc = AssertVerdicts.forAllContains(cond);
-        if (fc != null) {
-            SideRows need = planSide(fc[0], false, letPrefix, specs, env, hook);
-            SideRows have = planSide(fc[1], false, letPrefix, specs, env, hook);
-            if (need.why() != null || have.why() != null) {
-                return unjudged(name, "forAll-contains: " + (need.why() != null ? need.why() : have.why()));
-            }
-            var nr = java.util.Objects.requireNonNull(need.rider());
-            var hr = java.util.Objects.requireNonNull(have.rider());
-            boolean literal = nr.literalOnly() || hr.literalOnly();
-            if (literal && (nr.literalIndex() < 0 || hr.literalIndex() < 0)) {
-                return unjudged(name, "forAll-contains: no literal channel");
-            }
-            return runVerdict(name, true, com.legend.lowering.VerdictSql.subset(need.rows(literal), have.rows(literal), wantTrue),
-                    need.on(env));
-        }
+            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook, com.legend.error.ErrorRecord failure) {
+        // (the forAll-contains idiom is a condition like any other: the product's own forAll and contains answer it.
+        // Until 2026-11-29 it had a fold of the checker's own here, with its own comparison of two values)
         SideRows side = planSide(cond, false, letPrefix, specs, env, hook);
         if (side.why() != null) {
             return unjudged(name, side.why());
         }
-        return runVerdict(name, true, com.legend.lowering.VerdictSql.condition(side.scalarRow(false), wantTrue,
-                message), side.on(env));
+        com.legend.lowering.CanonRider cr = side.rider();
+        if (cr != null && oneKind(cr) == com.legend.compiler.element.type.Type.Primitive.BOOLEAN && side.side() != null) {
+            // TYPED (item 3's S4): the condition's one Boolean, its failure the record fixed here
+            com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedCondition(
+                    side.side().plan(), wantTrue);
+            if (typed != null) {
+                return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                        com.legend.testexecutionplan.RootLoop.Family.CONDITION, wantTrue, null, null, failure, -1),
+                        side.on(env));
+            }
+        }
+        // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+        return unjudged(name, "a condition with no typed form (" + (cr == null ? "no rider" : cr.kinds()) + ")");
     }
 
     static TypedSide databaseTolerance(String name, List<TypedSpec> args,
@@ -648,23 +797,31 @@ final class DatabaseJudge {
         if (why != null) {
             return unjudged(name, why);
         }
-        return runVerdict(name, true, com.legend.lowering.VerdictSql.tolerance(e.scalarRow(false), a.scalarRow(false),
-                t.scalarRow(false), toleranceArithmetic(args)), a.on(env));
-    }
-
-    /** The kind {@code assertEqWithinTolerance}'s three sides compute in: BIGINT where all three are Integers, DOUBLE
-     *  where one is a Float (the database's Float), else DECIMAL (a Decimal, or a Number the database holds exactly)
-     *  -- never DOUBLE for exact kinds (the user's ruling, 2026-11-03). */
-    private static com.legend.sql.SqlType toleranceArithmetic(List<TypedSpec> args) {
-        boolean allInteger = true;
-        for (TypedSpec s : args.subList(0, 3)) {
-            com.legend.compiler.element.type.Type t = s.info().type();
-            if (t == com.legend.compiler.element.type.Type.Primitive.FLOAT) {
-                return com.legend.sql.SqlType.Scalar.DOUBLE;
+        com.legend.compiler.element.type.Type ek = numberKind(e);
+        com.legend.compiler.element.type.Type ak = numberKind(a);
+        com.legend.compiler.element.type.Type tk = numberKind(t);
+        if (ek != null && ak != null && tk != null) {
+            // THE CONDITION THE ASSERT MEANS, abs($e - $a) - abs($t) <= 0 (the user, 2026-11-29): of declared functions
+            // and lowered by the product over the three sides, each read once; a side that holds no value fails
+            TypedSpec within = com.legend.compiler.spec.VerdictQueries.withinTolerance(ek, ak, tk, specs);
+            com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedOverValues(List.of(
+                    new com.legend.lowering.VerdictSql.ValueSide(com.legend.compiler.spec.VerdictQueries.EXPECTED,
+                            com.legend.lowering.VerdictSql.TYPED_EXPECTED,
+                            java.util.Objects.requireNonNull(e.side()).plan(), ek),
+                    new com.legend.lowering.VerdictSql.ValueSide(com.legend.compiler.spec.VerdictQueries.ACTUAL,
+                            com.legend.lowering.VerdictSql.TYPED_ACTUAL,
+                            java.util.Objects.requireNonNull(a.side()).plan(), ak),
+                    new com.legend.lowering.VerdictSql.ValueSide(com.legend.compiler.spec.VerdictQueries.TOLERANCE,
+                            "__t", java.util.Objects.requireNonNull(t.side()).plan(), tk)),
+                    bound -> com.legend.lowering.VerdictSql.falseWhereNoValue(
+                            com.legend.planner.SidePlanner.over(within, bound, env.plan())));
+            if (typed != null) {
+                return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                        com.legend.testexecutionplan.RootLoop.Family.TOLERANCE, true, null, null, null, -1), a.on(env));
             }
-            allInteger &= t == com.legend.compiler.element.type.Type.Primitive.INTEGER;
         }
-        return allInteger ? com.legend.sql.SqlType.Scalar.BIGINT : new com.legend.sql.SqlType.Decimal(38, 18);
+        // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+        return unjudged(name, "a tolerance over sides that are no one number each");
     }
 
     /** A side the pipeline ANSWERED as a host constant (a TDG seed string, a
@@ -710,49 +867,9 @@ final class DatabaseJudge {
     // returns the same verdict row; unjudged fails by name.
 
     /** A planned side for the predicate forms, or a reason it could not be. */
-    record SideRows(BodyDriver.@com.legend.base.Nullable WrappedSide side,
+    public record SideRows(BodyDriver.@com.legend.base.Nullable WrappedSide side,
             com.legend.lowering.@com.legend.base.Nullable CanonRider rider,
             @com.legend.base.Nullable String why) {
-        /** The side's canon rows; {@code literal} = the pair compares in the
-         * literal channel (decided for BOTH sides — one channel per pair). */
-        com.legend.sql.SqlQuery rows(boolean literal) {
-            var r = java.util.Objects.requireNonNull(rider);
-            var w = java.util.Objects.requireNonNull(side);
-            int idx = literal && r.literalIndex() >= 0 ? r.literalIndex() : 0;
-            return com.legend.lowering.VerdictSql.sideRows(w.plan(), r.tdsWrapped(),
-                    "__canon" + idx, r.many() || r.tdsWrapped());
-        }
-        /** The side's own TEXT column as its rows (a database-built JSON
-         * document, a golden bound as VALUES): the plan's first output,
-         * read raw — no canon needed, none may exist (a graph plan's
-         * canon declines by kind while its document is one VARCHAR). */
-        com.legend.sql.SqlQuery textRows() {
-            var w = java.util.Objects.requireNonNull(side);
-            return com.legend.lowering.VerdictSql.sideRows(w.plan(), false,
-                    w.plan().outputs().get(0).name(), false);
-        }
-        /** A literal collection's TEXTS as rows (one per element), raw. */
-        com.legend.sql.SqlQuery textRowsMany() {
-            var w = java.util.Objects.requireNonNull(side);
-            return com.legend.lowering.VerdictSql.sideRows(w.plan(), false,
-                    w.plan().outputs().get(0).name(), true);
-        }
-        /** The side's rows for counting: the canon may have declined. */
-        /** A side DECLARED exactly one as a one-row relation {@code (__c,
-         * value)} straight over its plan — no rows CTE, no limited read
-         * (lean ladder rung 4). */
-        com.legend.sql.SqlQuery scalarRow(boolean literal) {
-            var r = java.util.Objects.requireNonNull(rider);
-            var w = java.util.Objects.requireNonNull(side);
-            int idx = literal && r.literalIndex() >= 0 ? r.literalIndex() : 0;
-            return com.legend.lowering.VerdictSql.scalarRow(w.plan(), "__canon" + idx);
-        }
-        com.legend.sql.SqlQuery countRows() {
-            var r = java.util.Objects.requireNonNull(rider);
-            var w = java.util.Objects.requireNonNull(side);
-            return r.tdsWrapped() ? com.legend.lowering.VerdictSql.gridCountRows(w.plan())
-                    : com.legend.lowering.VerdictSql.countRows(w.plan());
-        }
         /** The environment a statement over this side runs in: the side's own
          * session when it reads a store, the body's otherwise. */
         BodyDriver.ExecEnv on(BodyDriver.ExecEnv env) {
@@ -760,36 +877,34 @@ final class DatabaseJudge {
         }
     }
 
-    /** A statically identified {@code is} pair: decided by the compiler (the same count as
-     * the static kind gate). */
-    static void staticallyDecided(String name) {
-        com.legend.diagnostics.VerdictCensus.sqlJudgedInDatabase(name);
+    /** A verdict decided at planning (a static decision: a statically identified {@code is} pair, the static kind
+     *  gate, a grid's columns, a rendered header), planned as a step of the open root that the census counts at its
+     *  turn (J39, 2026-11-18, the orchestrator's ruling (b): until then counted here, as it was planned). The database
+     *  judge plans under its body's verdict batch, always. */
+    static void staticallyDecided(BodyDriver.ExecEnv env) {
+        java.util.Objects.requireNonNull(env.verdictBatch(), "a static verdict planned with no verdict batch").judged();
     }
 
     /** The database arm, chosen once per adjudication by the router. */
     static final VerdictArm ARM = new VerdictArm() {
         @Override public TypedSide rendered(String name, boolean wantEqual, List<TypedSpec> args, String form, TypedSpec rendered, @com.legend.base.Nullable String eForm, @com.legend.base.Nullable String aForm, boolean orderedForm, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-            // bucket 8 (homework §4s): the rendered VALUE against the golden
-            // brought to rows by the render function's own grammar — the
-            // grid / collection statements judge; ordered only when the
-            // chain ends in a sort and the assert is ordered
-            return AssertVerdicts.renderedValueVerdict(name, wantEqual, args, letPrefix, specs, env, hook,
-                    orderedForm);
+            // a rendered text is a String, compared as one (item 3's S4, phase 2)
+            return AssertVerdicts.renderedValueVerdict(name, wantEqual, args, letPrefix, specs, env, hook);
         }
-        @Override public void staticallyDecided(String name) {
-            DatabaseJudge.staticallyDecided(name);
+        @Override public void staticallyDecided(BodyDriver.ExecEnv env) {
+            DatabaseJudge.staticallyDecided(env);
         }
         @Override public TypedSide jsonStringsEqual(String name, List<TypedSpec> args, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
             return DatabaseJudge.jsonStringsEqual(name, args, letPrefix, specs, env, hook);
         }
-        @Override public TypedSide equals(String name, boolean wantEqual, List<TypedSpec> args, boolean incidental, boolean gridPair, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
+        @Override public TypedSide equals(String name, boolean wantEqual, List<TypedSpec> args, boolean gridPair, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
             // 3.1b: grid sides route too (the statement frames the
             // peer by the grid's width; a grid PAIR is unjudged there)
             return databaseVerdict(name, wantEqual, args.get(0), args.get(1),
-                    letPrefix, specs, env, hook, incidental, false);
+                    letPrefix, specs, env, hook, false, false);
         }
         @Override public TypedSide gridPair(String name, boolean wantEqual, List<TypedSpec> args, boolean sorted, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -798,10 +913,11 @@ final class DatabaseJudge {
             // the grid owner's own rule (TdsCompare.grids), in the statement (the test-is-the-product plan's M10c
             // item 2)
             return databaseVerdict(name, wantEqual, args.get(0), args.get(1), letPrefix, specs, env, hook, !sorted,
-                    false, false, false, true);
+                    false, true);
         }
-        @Override public TypedSide quantified(String fqn, TypedSpec predMap, boolean wantTrue, String message, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
-                @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
+        @Override public TypedSide quantified(String fqn, TypedSpec predMap, boolean wantTrue,
+                com.legend.error.ErrorRecord failure, List<TypedSpec> letPrefix, SpecCompiler specs,
+                BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
             // task #14 leg 2 (2026-09-21): the predicate vector is planned and the
             // database returns the one verdict row — no element true/false is read
             // in Java
@@ -809,8 +925,20 @@ final class DatabaseJudge {
             if (vector.why() != null) {
                 return unjudged(fqn, vector.why());
             }
-            return runVerdict(fqn, true, com.legend.lowering.VerdictSql.allOf(vector.rows(false),
-                    wantTrue, message), vector.on(env));
+            com.legend.lowering.CanonRider vr = vector.rider();
+            if (vr != null && oneKind(vr) == com.legend.compiler.element.type.Type.Primitive.BOOLEAN
+                    && vector.side() != null) {
+                // TYPED (item 3's S4): the vector's Booleans, its record the one fixed at planning
+                com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedAllOf(
+                        vector.side().plan(), wantTrue);
+                if (typed != null) {
+                    return runTyped(fqn, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                            com.legend.testexecutionplan.RootLoop.Family.CONDITION, wantTrue, null, null, failure, -1),
+                            vector.on(env));
+                }
+            }
+            // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+            return unjudged(fqn, "a quantifier over values that are no Booleans: no typed form");
         }
         @Override public @com.legend.base.Nullable TypedSide quantifiedVector(String fqn, TypedSpec predMap, TypedSpec source,
                 com.legend.compiler.spec.typed.TypedLambda lam, TypedSpec root, List<TypedSpec> letPrefix,
@@ -835,12 +963,25 @@ final class DatabaseJudge {
                 return unjudged(fqn, vector.why());   // the contract held and the plan declined: loud, as the vector form is
             }
             // the vector contract's assert/assertFalse: the host's words (HostJudge.quantifiedRows), the call's literal
-            // message or "Assert failed"; another family's rows keep the count's frame
+            // message or the run's words of a condition's failure; another family's rows keep the count's frame
             boolean assertFamily = family == com.legend.builtin.NativeFn.Verdict.ASSERT
                     || family == com.legend.builtin.NativeFn.Verdict.ASSERT_FALSE;
-            return runVerdict(fqn, true, com.legend.lowering.VerdictSql.allOf(vector.rows(false), true,
-                    assertFamily ? com.legend.compiler.spec.VerdictQueries.assertMessage(root) : null),
-                    vector.on(env));
+            com.legend.lowering.CanonRider vr = vector.rider();
+            if (assertFamily && vr != null && oneKind(vr) == com.legend.compiler.element.type.Type.Primitive.BOOLEAN
+                    && vector.side() != null) {
+                // TYPED (item 3's S4): the vector already carries the polarity; its record the host's vector judgment's
+                com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedAllOf(
+                        vector.side().plan(), true);
+                if (typed != null) {
+                    return runTyped(fqn, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                            com.legend.testexecutionplan.RootLoop.Family.CONDITION, true, null, null,
+                            com.legend.error.AssertKind.condition(family == com.legend.builtin.NativeFn.Verdict.ASSERT,
+                                    com.legend.compiler.spec.VerdictQueries.callerMessage(root)), -1), vector.on(env));
+                }
+            }
+            // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+            return unjudged(fqn, "a quantified " + (assertFamily ? "condition" : "family") + " over a vector with no"
+                    + " typed form");
         }
         @Override public TypedSide sameElements(String name, List<TypedSpec> args, boolean gridPair, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -853,24 +994,28 @@ final class DatabaseJudge {
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
             // the operand pairs planned as any side the database computes (no canon over the pair itself: each
             // operand is spelled by its own kind inside the verdict); one statement, the first failing element's words
-            SideRows vector = planSide(pairs, false, false, letPrefix, specs, env, hook);
+            SideRows vector = planSide(com.legend.compiler.spec.VerdictQueries.judgedPairs(
+                    (com.legend.compiler.spec.typed.TypedMap) pairs, twoTypes(expected.type(), actual.type(),
+                            env.ctx()), specs), false, false, letPrefix, specs, env, hook);
             if (vector.side() == null) {
                 return unjudged(name, java.util.Objects.requireNonNull(vector.why()));
             }
             com.legend.compiler.element.type.Type ek = expected.type();
             com.legend.compiler.element.type.Type ak = actual.type();
-            boolean compat = env.options().judgingRules()
-                    == com.legend.testexecutionplan.TestPlan.JudgingRules.COMPILED_PURE_COMPAT;
-            com.legend.sql.SqlQuery row = com.legend.lowering.VerdictSql.perElement(vector.side().plan(), ek, ak,
-                    crossNumberKinds(ek, ak, compat),
-                    compat && ek == com.legend.compiler.element.type.Type.Primitive.FLOAT
-                            && ak == com.legend.compiler.element.type.Type.Primitive.FLOAT,
-                    com.legend.lowering.VerdictSql.decimalByValue(compat, ek));
-            if (row == null) {
-                return unjudged(name, "per-element: a kind with no spelling (" + ek.typeName() + " vs "
-                        + ak.typeName() + ")");
+            if (com.legend.lowering.SideEqualities.typedClass(ek) instanceof com.legend.compiler.element.type.Type.Primitive pe && com.legend.lowering.SideEqualities.typedClass(ak) instanceof com.legend.compiler.element.type.Type.Primitive pa) {
+                // TYPED (item 3's S4): each element's two operands as their kinds type them, the first failing one's
+                // index and operands riding the failure; its record the host's row arm's
+                com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedPerElement(
+                        vector.side().plan(), pe, pa);
+                if (typed != null) {
+                    return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(
+                            com.legend.testexecutionplan.RootLoop.Family.PER_ELEMENT, true, null, null, null, -1),
+                            vector.on(env));
+                }
             }
-            return runVerdict(name, true, row, vector.on(env));
+            // no typed form: refused by name (item 3's S4, the sentence rows' deletion, 2026-11-22)
+            return unjudged(name, "per-element: kinds with no typed form (" + ek.typeName() + " vs " + ak.typeName()
+                    + ")");
         }
         @Override public TypedSide is(String name, List<TypedSpec> args, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -885,7 +1030,8 @@ final class DatabaseJudge {
             if (AssertVerdicts.elementTyped(args.get(0), specs) && AssertVerdicts.elementTyped(args.get(1), specs)) {
                 TypedSpec cond = com.legend.resolver.ChainNormalizer.identityCondition(
                         specs.ctx(), args.get(0), args.get(1));
-                return databaseCondition(name, cond, true, letPrefix, specs, env, hook);
+                return databaseCondition(name, cond, true, letPrefix, specs, env, hook,
+                        com.legend.error.AssertKind.SAME_INSTANCE.record());
             }
             return unjudged(name, "is: neither an enum pair nor a tracked element pair");
         }
@@ -899,23 +1045,41 @@ final class DatabaseJudge {
                 return unjudged(name, "instanceOf: no two-argument native in the catalog");
             }
             String type = AssertVerdicts.typeRefName(args.get(1));
+            com.legend.compiler.element.type.Type vk = args.get(0).info().type();
             if (cond instanceof com.legend.compiler.spec.typed.TypedCBoolean decided && type != null
-                    && args.get(0).info().type() instanceof com.legend.compiler.element.type.Type.Primitive p) {
+                    && (vk instanceof com.legend.compiler.element.type.Type.Primitive
+                    || com.legend.compiler.element.EqualityKeys.fqnOf(vk) != null)) {
                 // the value's static type decided it: the value read for upstream's message, the host's words
                 SideRows side = planSide(args.get(0), false, letPrefix, specs, env, hook);
                 if (side.why() != null) {
                     return unjudged(name, side.why());
                 }
-                // a primitive type is named as upstream's elementToPath names it, by its name alone (the type's own
-                // declaration read, never its spelling)
-                String typePath = java.util.Arrays.stream(com.legend.compiler.element.type.Type.Primitive.values())
-                        .filter(q -> q.qualifiedName().equals(type)).findFirst()
-                        .map(com.legend.compiler.element.type.Type.Primitive::typeName).orElse(type);
-                return runVerdict(name, true, com.legend.lowering.VerdictSql.instanceOfDecided(side.scalarRow(false),
-                        decided.value(), typePath, p.typeName(),
-                        p == com.legend.compiler.element.type.Type.Primitive.STRING), side.on(env));
+                // TYPED (item 3's S4): the decided verdict, the value (a primitive, or an instance carried as a
+                // struct) and the type's name riding its failure, the record the host's (AssertRecords.notInstanceOf:
+                // the type named by its name alone)
+                var typed = com.legend.lowering.VerdictSql.typedInstanceOf(java.util.Objects.requireNonNull(side.side())
+                        .plan(), vk, decided.value(), type);
+                return typed == null ? unjudged(name, "instanceOf: a value with no typed column") : runTyped(name, typed,
+                        new com.legend.testexecutionplan.RootLoop.Report(com.legend.testexecutionplan.RootLoop.Family
+                                .INSTANCE_OF, true, null, null, null, -1), side.on(env));
             }
-            return databaseCondition(name, cond, true, letPrefix, specs, env, hook);
+            // TYPED (item 3's S4, the last families): the database's answer to the native (a value whose kind the
+            // database decides), the value and the type's name riding its failure, as the decided form's record
+            SideRows cs = planSide(cond, false, letPrefix, specs, env, hook);
+            SideRows vs = type == null || cs.why() != null ? cs : planSide(args.get(0), false, letPrefix, specs, env, hook);
+            BodyDriver.WrappedSide cw = cs.side();
+            BodyDriver.WrappedSide vw = vs.side();
+            if (type == null || cw == null || vw == null) {
+                return unjudged(name, "instanceOf: " + (type == null ? "a type that is no literal reference"
+                        : cs.why() != null ? cs.why() : String.valueOf(vs.why())));
+            }
+            var held = com.legend.lowering.VerdictSql.typedInstanceOfHeld(cw.plan(), vw.plan(), vk, type);
+            return held == null ? unjudged(name, "instanceOf: a value with no typed reading") : runTyped(name, held,
+                    new com.legend.testexecutionplan.RootLoop.Report(vw.plan().outputs().get(0).type()
+                            instanceof com.legend.sql.SqlType.Tagged
+                            ? com.legend.testexecutionplan.RootLoop.Family.INSTANCE_OF_TAGGED
+                            : com.legend.testexecutionplan.RootLoop.Family.INSTANCE_OF, true, null, null, null, -1),
+                    cs.on(env));
         }
         @Override public TypedSide eq(String name, List<TypedSpec> args, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -925,6 +1089,12 @@ final class DatabaseJudge {
             if (!(AssertVerdicts.classKind(args.get(0)) && AssertVerdicts.classKind(args.get(1)))) {
                 return databaseVerdict(name, true, args.get(0), args.get(1),
                         letPrefix, specs, env, hook, false, false);
+            }
+            if (collectionKind(args.get(0)) || collectionKind(args.get(1))) {
+                // a Map's or a List's eq is its identity, which no carrier holds: refused by name, the host's words
+                // (PureAsserts.eqHolds; the audit of 2026-11-22, M6: a Map's eq passed here by its values)
+                throw new com.legend.error.NotImplementedException("assertEq over non-primitive values: eq is INSTANCE"
+                        + " identity, which is not observable on a value wire (assertEquals is the structural compare)");
             }
             if (AssertVerdicts.keylessInstances(args.get(0), args.get(1), env.ctx())) {
                 // two keyless instances: identity, the database's identity canon (each construction's __id)
@@ -940,7 +1110,7 @@ final class DatabaseJudge {
         }
         @Override public TypedSide size(String name, List<TypedSpec> args, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-            return databaseSize(name, args, letPrefix, specs, env, hook);
+            return databaseSize(name, args, letPrefix, specs, env, hook, false);
         }
         @Override public TypedSide contains(String name, List<TypedSpec> args, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -952,8 +1122,9 @@ final class DatabaseJudge {
         }
         @Override public TypedSide condition(String name, TypedSpec cond, boolean wantTrue, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
-            // the host's words (com.legend.testexec.HostJudgments.conditionOf): "Assert failed"
-            return databaseCondition(name, cond, wantTrue, letPrefix, specs, env, hook, "Assert failed");
+            // the host's words (com.legend.testexec.HostJudgments.conditionOf): the catalog's, until S4 carries the record
+            return databaseCondition(name, cond, wantTrue, letPrefix, specs, env, hook,
+                    com.legend.error.AssertKind.condition(wantTrue, null));
         }
         @Override public TypedSide empty(String name, TypedSpec arg, boolean wantEmpty, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
                 @com.legend.base.Nullable AssertVerdicts.SpliceHook hook) {
@@ -979,61 +1150,75 @@ final class DatabaseJudge {
         // the golden, through its let and the pretty-print natives
         // (identity up to whitespace), to the literal chain
         String goldenText = com.legend.compiler.spec.VerdictQueries
-                .foldedStringLiteral(AssertVerdicts.chaseLets(
+                .stringToken(AssertVerdicts.chaseLets(
                         com.legend.compiler.spec.VerdictQueries.throughJsonPrettyPrint(
                                 AssertVerdicts.chaseLets(args.get(0), letPrefix)), letPrefix));
         if (goldenText == null) {
-            return unjudged(name, "json golden is not a literal");
+            return unjudged(name, "json golden is not one literal (a join of literals is the database's: not planned)");
         }
-        // the golden read as the rules read JSON (JudgeJson, register S144): strict in lite's own runs, upstream's
-        // json-simple grammar under the compatibility rules
+        // the golden read as strict JSON, the product's (json-simple, register S144, is the host judge's at the edge:
+        // the two-form kind's planning read left with A4 of the compatibility program, stage A ratified by the user
+        // 2026-11-19: the database judge plans for the product alone, rule 4 of the rules of record)
         Object goldenRead;
         try {
-            goldenRead = JudgeJson.read(goldenText, env.options().judgingRules());
+            goldenRead = JudgeJson.STRICT.read(goldenText);
         } catch (IllegalStateException malformed) {
             // the host judge's words for the same golden (com.legend.testexec.HostJudgments.jsonOf): a golden the rules refuse fails the test
             throw new IllegalStateException("golden JSON does not parse: " + malformed.getMessage(), malformed);
         }
         TypedSpec actualJson = com.legend.compiler.spec.VerdictQueries
                 .throughJsonPrettyPrint(AssertVerdicts.chaseLets(args.get(1), letPrefix));
+        // TYPED (item 3's S4, the last families): the document built with its keys sorted against the golden's canonical
+        // text (the user's ruling, 2026-11-03: no [x] for x -- a document serialized otherwise than the engine
+        // serializes it is the serializer's to fix); a root the query does not order is a MULTISET of root objects, the
+        // golden's root elements against the document's, under the host's own test (HostJudgments.jsonOf: the actual's
+        // OrderView INCIDENTAL), the document as its plan writes it riding the failure
+        // a literal actual is read and canonicalized at planning as the golden is (a constant folded; the audit of
+        // 946d16f2: its keys were compared in their written order); a computed one the database builds keys sorted
+        TypedSpec writtenActual = actualJson;
+        String actualText = com.legend.compiler.spec.VerdictQueries.stringToken(actualJson);
+        if (actualText != null) {
+            // (an actual that does not parse raises at planning, as a golden that does not parse does -- before the
+            // body's earlier asserts, where the host raises at the assert's own turn: the audit of 3f2fe452, recorded)
+            actualJson = com.legend.compiler.spec.VerdictQueries.canonicalJsonGolden(JudgeJson.STRICT.read(actualText));
+        }
         SideRows ja = planSide(actualJson, false, false, true, letPrefix, specs, env, hook);
-        // bucket 9: a root the query does not order is a MULTISET of root objects -- the golden's root elements against
-        // the document's -- under the host's own test (com.legend.testexec.HostJudgments.jsonOf: the actual's OrderView INCIDENTAL), so the two
-        // judges decide the same documents the same way (2026-11-03: the deleted rootMany sniff had gated it, and its
-        // deletion left these unjudged here while the host judged them). A dialect that cannot place the element rows
-        // falls to the byte compare below, which equal sequences pass and others fail
-        if (ja.why() == null && com.legend.compiler.spec.OrderView.of(args.get(1), letPrefix)
-                == com.legend.compiler.spec.OrderView.INCIDENTAL) {
-            TypedSpec elements = com.legend.compiler.spec.VerdictQueries.jsonRootElements(goldenRead);
-            if (elements != null) {
-                SideRows jr = planSide(elements, true, false, false, letPrefix, specs, env, hook);
-                if (jr.why() == null) {
-                    com.legend.sql.SqlQuery mq = com.legend.lowering.VerdictSql.jsonRootMultiset(
-                            jr.textRowsMany(), ja.textRows());
-                    boolean placeable;
-                    try {
-                        env.dialect().renderStatement(env.read(mq));
-                        placeable = true;
-                    } catch (com.legend.sql.DialectCapability wall) {
-                        placeable = false;
-                    }
-                    if (placeable) {
-                        com.legend.diagnostics.VerdictCensus.sqlRoute(name, "json-bytes");
-                        return runVerdict(name, true, mq, ja.on(env));
-                    }
-                }
-            }
+        SideRows jw = planSide(writtenActual, false, false, false, letPrefix, specs, env, hook);
+        SideRows je = planSide(com.legend.compiler.spec.VerdictQueries.canonicalJsonGolden(goldenRead), true, false,
+                false, letPrefix, specs, env, hook);
+        boolean unordered = com.legend.compiler.spec.OrderView.of(args.get(1), letPrefix)
+                == com.legend.compiler.spec.OrderView.INCIDENTAL;
+        TypedSpec elements = unordered ? com.legend.compiler.spec.VerdictQueries.jsonRootElements(goldenRead) : null;
+        SideRows jr = elements == null ? null : planSide(elements, true, false, false, letPrefix, specs, env, hook);
+        BodyDriver.WrappedSide a = ja.side();
+        BodyDriver.WrappedSide w = jw.side();
+        BodyDriver.WrappedSide e = je.side();
+        if (a == null || w == null || e == null) {
+            return unjudged(name, "json side: " + (je.why() != null ? je.why() : ja.why() != null ? ja.why() : jw.why()));
         }
-        // the golden as written otherwise (the user's ruling, 2026-11-03: no [x] for x -- a document serialized
-        // otherwise than the engine serializes it is the serializer's to fix)
-        var golden = com.legend.compiler.spec.VerdictQueries.canonicalJsonGolden(goldenRead);
-        SideRows je = planSide(golden, true, false, false, letPrefix, specs, env, hook);
-        if (je.why() != null || ja.why() != null) {
-            return unjudged(name, "json side: " + (je.why() != null ? je.why() : ja.why()));
+        BodyDriver.WrappedSide r = jr == null ? null : jr.side();
+        // THE COMPARISON IS THE PRODUCT'S (the user, 2026-11-29): the two canonical texts by its == of two Strings;
+        // an unordered root's elements by its hasSameElements of two lists of Strings. An ordered root, or a golden
+        // that is no array: the canonical documents compared whole
+        TypedSpec eNode = com.legend.compiler.spec.VerdictQueries.boundSide(
+                com.legend.compiler.spec.VerdictQueries.EXPECTED,
+                com.legend.compiler.element.type.Type.Primitive.STRING, r != null);
+        TypedSpec aNode = com.legend.compiler.spec.VerdictQueries.boundSide(
+                com.legend.compiler.spec.VerdictQueries.ACTUAL,
+                com.legend.compiler.element.type.Type.Primitive.STRING, r != null);
+        TypedSpec same = r != null ? com.legend.compiler.spec.VerdictQueries.sameElements(eNode, aNode, specs)
+                : com.legend.compiler.spec.VerdictQueries.sameSides(eNode, aNode, specs);
+        com.legend.lowering.VerdictSql.TypedRow typed = com.legend.lowering.VerdictSql.typedJson(e.plan(), a.plan(),
+                w.plan(), goldenText, r == null ? null : r.plan(),
+                (es, as) -> overBound(same, eNode, es, aNode, as, env));
+        // (a dialect that cannot place the root's element rows refuses the body by name where it renders the row: no
+        // whole-document comparison stands in for the multiset, the audit of 946d16f2)
+        if (typed == null) {
+            return unjudged(name, "json: a side with no typed value column");
         }
-        com.legend.diagnostics.VerdictCensus.sqlRoute(name, "json-bytes");
-        return runVerdict(name, true,
-                com.legend.lowering.VerdictSql.jsonText(je.textRows(), ja.textRows()),
-                ja.on(env));
+        com.legend.diagnostics.VerdictCensus.sqlRoute(name, "json-typed");
+        return runTyped(name, typed, new com.legend.testexecutionplan.RootLoop.Report(unordered
+                ? com.legend.testexecutionplan.RootLoop.Family.JSON_UNORDERED_ROOT
+                : com.legend.testexecutionplan.RootLoop.Family.JSON, true, null, null, null, -1), ja.on(env));
     }
 }

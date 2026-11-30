@@ -29,7 +29,7 @@ import com.legend.model.NormalizedModel;
 import com.legend.model.PackageableElement;
 import com.legend.model.ParsedModel;
 import com.legend.model.PoisonKey;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.platform.DeclarationTable;
 import com.legend.platform.Implementation;
 import com.legend.platform.ImplementationTable;
@@ -311,7 +311,7 @@ public final class ElementAnswers {
                             if (!((Json.Str) pair.get(0)).value().equals("pmcd") || asks >= limit) {
                                 continue;
                             }
-                            Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                            GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                             ParsedModel parsed;
                             try {
                                 parsed = ModelFromText.parse(text, dialect);
@@ -351,7 +351,7 @@ public final class ElementAnswers {
     }
 
     /** One ask: {@code S} strict, {@code T} tolerant (or {@code =S}). */
-    static String form(ParsedModel parsed, RecordCodec codec, Dialect dialect) {
+    static String form(ParsedModel parsed, RecordCodec codec, GrammarLevel dialect) {
         String s = run(parsed, null, codec, "S", dialect);
         Map<String, String> walls = new LinkedHashMap<>();
         String t = run(parsed, walls, codec, "T", dialect);
@@ -362,7 +362,7 @@ public final class ElementAnswers {
     private record Built(PureModelContext ctx, NormalizedModel model) {
     }
 
-    private static Built build(ParsedModel parsed, Map<String, String> walls, Dialect dialect) {
+    private static Built build(ParsedModel parsed, Map<String, String> walls, GrammarLevel dialect) {
         ParsedModel resolved = NameResolver.resolveAlongside(parsed, BOOT_FQNS, walls);
         Object layer = call(NORMALIZE_WITH_SYSTEM, null, resolved, walls);
         NormalizedModel nm = (NormalizedModel) component(layer, "model");
@@ -370,12 +370,12 @@ public final class ElementAnswers {
         @SuppressWarnings("unchecked")
         Set<FunctionId> adopted = (Set<FunctionId>) component(layer, "adopted");
         PureModelContext ctx = PureModelContext.from(nm, index, walls, BOOT_CHECKED.without(adopted), REGISTRATIONS,
-                com.legend.compiler.element.GrammarLevel.valueOf(dialect.name()));
+                dialect != com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
         return new Built(ctx, nm);
     }
 
     private static String run(ParsedModel parsed, Map<String, String> walls, RecordCodec codec, String mode,
-            Dialect dialect) {
+            GrammarLevel dialect) {
         measureBounds(parsed, mode);
         Built built;
         try {
@@ -470,7 +470,7 @@ public final class ElementAnswers {
 
     /** The boot layer's own answers and the baselines, from the empty text's model. */
     private static String boot(RecordCodec codec) {
-        Built built = build(ModelFromText.parse("", Dialect.LEGEND_LITE), null, Dialect.LEGEND_LITE);
+        Built built = build(ModelFromText.parse("", GrammarLevel.LEGEND_LITE), null, GrammarLevel.LEGEND_LITE);
         PureModelContext ctx = built.ctx();
         Set<String> universe = new java.util.HashSet<>(ctx.resolutionUniverse());
         Map<String, Set<String>> classifiers = new LinkedHashMap<>();

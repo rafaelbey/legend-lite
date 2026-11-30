@@ -1591,6 +1591,12 @@ impl crate::dialect::SqlDialect for DuckDb {
         vec!["SET TimeZone='UTC'".to_owned()]
     }
 
+    /// One thread for a test plan's session, so a test body's outcome is one on every run (`main`'s DuckDb.java,
+    /// G10, merged 2026-11-30).
+    fn test_session_setup(&self) -> Vec<String> {
+        vec!["SET threads TO 1".to_owned()]
+    }
+
     /// An effect segment runs as one transaction: DuckDB's DDL is transactional.
     fn script(&self, statements: &[String]) -> String {
         format!("BEGIN TRANSACTION;\n{};\nCOMMIT;", statements.join(";\n"))

@@ -34,27 +34,6 @@ public final class VerdictQueries {
     private VerdictQueries() {
     }
 
-    /** The SQL-TEXT arm's OUR-ROWS query (SQLTEXT charter §3.5c —
-     * Appendix A): the producer's own query lambda body wrapped in
-     * {@code from(<the producer's mapping>)}, runtime left to the
-     * executing env. SqlTextVerdicts fetches and judges; the mint is
-     * compiler emission (Invariant 7). */
-    /** The FIRST-statement form of an indexed SQL read ({@code
-     * sqlRemoveFormatting($res, n)} → {@code sqlRemoveFormatting($res)}):
-     * the verdict arm reads our one statement where the engine's plan
-     * names its n-th (batch 67). Compiler-layer minting (Invariant 7). */
-    public static com.legend.compiler.spec.typed.TypedUserCall firstStatementRead(
-            com.legend.compiler.spec.typed.TypedUserCall read) {
-        return new com.legend.compiler.spec.typed.TypedUserCall(
-                read.callee(), List.of(read.args().get(0)), read.info());
-    }
-
-    /** A String literal as a typed node: a text the planner wrote, as a verdict step's constant side (the engine-text
-     *  arms' two texts, the test-is-the-product plan's M10b). */
-    public static TypedSpec text(String text) {
-        return new TypedCString(text, scalar(Type.Primitive.STRING));
-    }
-
     /** {@code assertEquals(expected, actual)} as a typed call — the meaning
      * of a dual-golden assert once its golden is chosen (the verdict arm
      * adjudicates it as the plain verdict). Null when the catalog has no
@@ -72,45 +51,6 @@ public final class VerdictQueries {
                 .orElse(null);
     }
 
-    public static TypedSpec fromWrapped(TypedSpec query,
-            com.legend.compiler.spec.typed.TypedPackageableRef mapping) {
-        return fromWrapped(query, mapping,
-                com.legend.compiler.spec.typed.ExecutionContext.NONE);
-    }
-
-    /** The verdict's read wrapped in the FRAME's own bound context (the
-     * producer's post-processors, time zone, options) under the mapping. */
-    public static TypedSpec fromWrapped(TypedSpec query,
-            com.legend.compiler.spec.typed.TypedPackageableRef mapping,
-            com.legend.compiler.spec.typed.ExecutionContext base) {
-        com.legend.base.RunScope.planning("wrap a verdict's read");
-        return new com.legend.compiler.spec.typed.TypedFrom(query,
-                base.withMapping(java.util.Optional.of(mapping)), query.info());
-    }
-
-    /** assertSameSQL's OUR-TEXT read (charter §8.3b): the
-     * {@code sqlRemoveFormatting($result)} call over the assert's own
-     * Result argument — the envelope splice folds it to the frame's
-     * EXECUTED SQL text (ResultEnvelopeSplice.sqlProducerCall). Null
-     * when the model does not know the Result overload (the arm then
-     * leaves the shape on its current path). */
-    public static @com.legend.base.Nullable TypedSpec sqlStripRead(
-            TypedSpec resultArg,
-            com.legend.compiler.element.ModelContext ctx) {
-        for (var f : ctx.findFunction(
-                ResultEnvelopeSplice.SQL_REMOVE_FORMATTING_FQN)) {
-            if (f.parameters().size() == 1
-                    && f.parameters().get(0).type()
-                            != Type.Primitive.STRING) {
-                return new com.legend.compiler.spec.typed.TypedUserCall(f,
-                        List.of(resultArg),
-                        new ExprType(Type.Primitive.STRING,
-                                Multiplicity.Bounded.ONE));
-            }
-        }
-        return null;
-    }
-
     /** assertSameSQL's OUR-ROWS read (§8.3b): {@code $result.values} —
      * the envelope splice swaps it for the frame's typed chain
      * (ResultEnvelopeSplice.valuesRead), which carries the REAL
@@ -118,113 +58,6 @@ public final class VerdictQueries {
     public static TypedSpec valuesRead(TypedSpec resultArg) {
         return new com.legend.compiler.spec.typed.TypedPropertyAccess(
                 resultArg, "values", resultArg.info());
-    }
-
-    /** SQLTEXT charter §5 (the plan replayer, slice 4) — REFEREE
-     * PARAMETER BINDINGS for a plan lambda: each scalar parameter
-     * binds a fixed referee value as a minted {@code TypedLet} (the
-     * verdict layer appends them to the let prefix — parameters
-     * resolve exactly like test-body lets, no substitution walk).
-     * {@code spellings} pairs each name with the SQL literal TEXT the
-     * golden's <code>${'$'}{name}</code> hole fills with (the golden
-     * supplies its own quoting). Null when any parameter is not a
-     * bindable scalar (enum/class/collection — the arm declines
-     * COUNTED; the charter's measure-first residue). */
-    public record PlanBindings(List<TypedSpec> lets,
-            java.util.Map<String, String> spellings,
-            java.util.Map<String, List<String>> lists) {
-        public PlanBindings(List<TypedSpec> lets,
-                java.util.Map<String, String> spellings) {
-            this(lets, spellings, singletons(spellings));
-        }
-
-        private static java.util.Map<String, List<String>> singletons(
-                java.util.Map<String, String> spellings) {
-            java.util.Map<String, List<String>> out = new java.util.LinkedHashMap<>();
-            spellings.forEach((k, v) -> out.put(k, List.of(v)));
-            return out;
-        }
-    }
-
-    public static @com.legend.base.Nullable PlanBindings refereeBindings(
-            com.legend.compiler.spec.typed.TypedLambda lam) {
-        Type.FunctionType ft = com.legend.compiler.element.type
-                .PlatformTypes.functionTypeOf(lam.info().type());
-        if (ft == null || ft.params().size() != lam.parameters().size()) {
-            return null;
-        }
-        List<TypedSpec> lets = new java.util.ArrayList<>();
-        java.util.Map<String, String> spellings =
-                new java.util.LinkedHashMap<>();
-        java.util.Map<String, List<String>> lists =
-                new java.util.LinkedHashMap<>();
-        for (int i = 0; i < lam.parameters().size(); i++) {
-            String name = lam.parameters().get(i);
-            Type pt = ft.params().get(i).type();
-            TypedSpec value;
-            String spelling;
-            if (ft.params().get(i).multiplicity().isMany()
-                    && (pt == Type.Primitive.STRING
-                            || pt == Type.Primitive.INTEGER)) {
-                // a COLLECTION parameter (batch 66): two fixed referee
-                // elements — the plan's template operations
-                // (collectionSize, renderCollection) evaluate over them
-                // at the referee; our side runs the same two
-                boolean str = pt == Type.Primitive.STRING;
-                List<TypedSpec> elems = str
-                        ? List.of(new com.legend.compiler.spec.typed.TypedCString(
-                                        "A", scalar(pt)),
-                                new com.legend.compiler.spec.typed.TypedCString(
-                                        "B", scalar(pt)))
-                        : List.of(new com.legend.compiler.spec.typed.TypedCInteger(
-                                        22L, scalar(pt)),
-                                new com.legend.compiler.spec.typed.TypedCInteger(
-                                        23L, scalar(pt)));
-                ExprType many = new ExprType(pt, Multiplicity.Bounded.ZERO_MANY);
-                lets.add(new com.legend.compiler.spec.typed.TypedLet(name,
-                        new com.legend.compiler.spec.typed.TypedCollection(
-                                elems, many), many));
-                lists.put(name, str ? List.of("A", "B") : List.of("22", "23"));
-                continue;
-            }
-            if (pt == Type.Primitive.STRING) {
-                value = new com.legend.compiler.spec.typed.TypedCString(
-                        "A", scalar(Type.Primitive.STRING));
-                spelling = "A";
-            } else if (pt == Type.Primitive.INTEGER) {
-                value = new com.legend.compiler.spec.typed.TypedCInteger(
-                        22L, scalar(Type.Primitive.INTEGER));
-                spelling = "22";
-            } else if (pt == Type.Primitive.FLOAT
-                    || pt == Type.Primitive.NUMBER) {
-                value = new com.legend.compiler.spec.typed.TypedCFloat(
-                        1.0, new java.math.BigDecimal("1.0"),
-                        scalar(Type.Primitive.FLOAT));
-                spelling = "1.0";
-            } else if (pt == Type.Primitive.BOOLEAN) {
-                value = new com.legend.compiler.spec.typed.TypedCBoolean(
-                        true, scalar(Type.Primitive.BOOLEAN));
-                spelling = "true";
-            } else if (pt == Type.Primitive.DATE
-                    || pt == Type.Primitive.STRICT_DATE) {
-                value = new com.legend.compiler.spec.typed.TypedCDate(
-                        com.legend.values.PureDateLiteral.parse(
-                                "2015-10-16"), scalar(pt));
-                spelling = "2015-10-16";
-            } else if (pt == Type.Primitive.DATE_TIME) {
-                value = new com.legend.compiler.spec.typed.TypedCDate(
-                        com.legend.values.PureDateLiteral.parse(
-                                "2015-10-16T00:00:00"), scalar(pt));
-                spelling = "2015-10-16 00:00:00";
-            } else {
-                return null;
-            }
-            lets.add(new com.legend.compiler.spec.typed.TypedLet(
-                    name, value, value.info()));
-            spellings.put(name, spelling);
-            lists.put(name, List.of(spelling));
-        }
-        return new PlanBindings(lets, spellings, lists);
     }
 
     private static ExprType scalar(Type t) {
@@ -303,19 +136,33 @@ public final class VerdictQueries {
         return new TypedMap(source, pairLam, new ExprType(pairType.type(), Multiplicity.Bounded.ZERO_MANY));
     }
 
+    /** {@code pairs} ({@link #pairsVector}'s), each element's pair beside the PRODUCT's answer whether its two operands
+     *  are the same: {@code pairs->map(p | pair(<the comparison an assertEquals means, of $p.first and $p.second>,
+     *  $p))}, each operand read once. The test checker reads that answer and compares nothing itself (the user,
+     *  2026-11-29: a test reflects what the product does). {@code twoTypes}: {@link #sameOnlyWhereBothEmpty}. */
+    public static TypedMap judgedPairs(TypedMap pairs, boolean twoTypes, SpecCompiler specs) {
+        TypedNativeCall paired = (TypedNativeCall) pairs.mapper().body().get(0);
+        ExprType pair = paired.info();
+        var p = new com.legend.compiler.spec.typed.TypedVariable("__p", pair);
+        TypedSpec expected = new TypedPropertyAccess(p, "first", paired.args().get(0).info());
+        TypedSpec actual = new TypedPropertyAccess(p, "second", paired.args().get(1).info());
+        ExprType judged = new ExprType(new Type.GenericType(PlatformTypes.PAIR,
+                List.of(Type.Primitive.BOOLEAN, pair.type()), List.of()), Multiplicity.Bounded.ONE);
+        TypedSpec same = twoTypes ? sameOnlyWhereBothEmpty(expected, actual, specs) : sameSides(expected, actual, specs);
+        return new TypedMap(pairs, new TypedLambda(List.of("__p"), List.of(paired.withChildren(List.of(same, p))
+                .withInfo(judged)), pairs.mapper().info()), new ExprType(judged.type(), Multiplicity.Bounded.ZERO_MANY));
+    }
+
     private static boolean one(TypedSpec n) {
         return n.info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 1 && b.upper() != null
                 && b.upper() == 1;
     }
 
-    /** The message an {@code assert}/{@code assertFalse} under the vector contract fails with: its literal message
-     *  ({@code (3)} admits no other), else upstream's default for the base overload, "Assert failed"
-     *  (2026-11-04, the asserts-as-plan-nodes program: both judges printed the default over a caller's message --
-     *  AssertBarTest's forAll-zip-assert-message). */
-    public static String assertMessage(TypedSpec root) {
+    /** The literal message of an {@code assert}/{@code assertFalse} under the vector contract, or null where it has
+     *  none ({@code (3)} admits no other). */
+    public static @com.legend.base.Nullable String callerMessage(TypedSpec root) {
         List<TypedSpec> a = com.legend.compiler.spec.typed.Calls.argsOf(root);
-        return a.size() >= 2 && a.get(1) instanceof com.legend.compiler.spec.typed.TypedCString m ? m.value()
-                : "Assert failed";
+        return a.size() >= 2 && a.get(1) instanceof com.legend.compiler.spec.typed.TypedCString m ? m.value() : null;
     }
 
     /** (1): rows the relation lane plans. */
@@ -373,8 +220,8 @@ public final class VerdictQueries {
      * (the toSQLString dialect-table idiom's outer wrapper). */
     public static TypedSpec distinctTrueWrapper(TypedSpec bare) {
         if (bare instanceof TypedNativeCall eq
-                && (eq.callee().qualifiedName().equals("meta::pure::functions::boolean::equal")
-                        || eq.callee().qualifiedName().equals("meta::pure::functions::boolean::eq"))
+                && (com.legend.builtin.Comparisons.name(eq.callee().qualifiedName()).equals("meta::pure::functions::boolean::equal")
+                        || com.legend.builtin.Comparisons.name(eq.callee().qualifiedName()).equals("meta::pure::functions::boolean::eq"))
                 && eq.args().size() == 2
                 && eq.args().get(1) instanceof com.legend.compiler.spec.typed.TypedCollection tc
                 && tc.elements().size() == 1
@@ -398,43 +245,7 @@ public final class VerdictQueries {
     /** The frame variable's {@code .activities} read — the node the
      * splice hook resolves to the frame's own execute() call (the
      * verdict arms recover a frame's mapping through it). */
-    /** Whether a typed chain is a SUB-COLLECTION of a class extent:
-     * getAll through filter/sort/limit/slice/drop/from/first/last/toOne
-     * (the walk lane's extentSubset, on the typed tree). */
-    public static boolean extentSubset(TypedSpec n) {
-        return switch (n) {
-            case com.legend.compiler.spec.typed.TypedGetAll g -> true;
-            case com.legend.compiler.spec.typed.TypedFilter f ->
-                    extentSubset(f.source());
-            case com.legend.compiler.spec.typed.TypedSort s ->
-                    extentSubset(s.source());
-            case com.legend.compiler.spec.typed.TypedSortBy s ->
-                    extentSubset(s.source());
-            case com.legend.compiler.spec.typed.TypedLimit l ->
-                    extentSubset(l.source());
-            case com.legend.compiler.spec.typed.TypedSlice l ->
-                    extentSubset(l.source());
-            case com.legend.compiler.spec.typed.TypedDrop d ->
-                    extentSubset(d.source());
-            case com.legend.compiler.spec.typed.TypedFrom f ->
-                    extentSubset(f.source());
-            case com.legend.compiler.spec.typed.TypedNativeCall c when !c.args().isEmpty() -> {
-                String q = c.callee().qualifiedName();
-                String simple = q.substring(q.lastIndexOf(':') + 1);
-                yield switch (simple) {
-                    case "first", "last", "toOne", "take", "limit", "drop",
-                            "slice" -> extentSubset(c.args().get(0));
-                    default -> false;
-                };
-            }
-            default -> false;
-        };
-    }
-
-    public static TypedSpec activitiesRead(TypedSpec frameVar) {
-        return new com.legend.compiler.spec.typed.TypedPropertyAccess(
-                frameVar, "activities", frameVar.info());
-    }
+    // (extentSubset, the referee's replay gate: moved to the edge's ReplayGates, 2026-11-18, the edge audit's J40)
 
     /** {@code forAll(coll, x | <assert>)} — the engine's per-element
      * assert idiom (stringToFloat testProject: {@code [123.456, 100.001]
@@ -544,62 +355,27 @@ public final class VerdictQueries {
         List<TypedSpec> reduced = new java.util.ArrayList<>(inliner.inlineBody(seq));
         int last = reduced.size() - 1;
         TypedSpec stmt = reduced.get(last);
-        TypedSpec bare = com.legend.compiler.spec.typed.Lets.bare(stmt);
-        if (bare instanceof TypedNativeCall an
-                && an.callee().qualifiedName().startsWith(com.legend.compiler.element.type.PlatformTypes.ASSERTS_PACKAGE)) {
-            // the MESSAGE arguments drop; the value arity is the assert's
-            // own (assertEqWithinTolerance carries its delta as a third
-            // VALUE — assertEqWithinTolerance.pure:22)
-            int keep = "meta::pure::functions::asserts::assertEqWithinTolerance"
-                    .equals(an.callee().qualifiedName()) ? 3 : 2;
-            if (an.args().size() > keep) {
-                bare = new TypedNativeCall(an.callee(), an.args().subList(0, keep), an.info(), an.pos());
-            }
-        }
-        reduced.set(last, bare);
+        // the element's assert as written, its caller's MESSAGE kept: each judge plans it as any assert's and reads it
+        // only where that element fails (item 3's S4 step 3, the user's decision 4, 2026-11-22: until then the message
+        // arguments dropped, both judges failing an element with the family's default where upstream raises the
+        // element's own message)
+        reduced.set(last, com.legend.compiler.spec.typed.Lets.bare(stmt));
         return reduced;
     }
 
-    /** An expected literal collection's {@code ^TDSNull()} elements as the
-     * string {@code 'TDSNull'} (the golden convention's null-cell value;
-     * the peer rule spells it bare on the expected side). All-string
+    /** An expected literal collection's {@code ^TDSNull()} elements as
+     * present null cells ({@code TypedNullCell}, C5 step C, C-2: the String
+     * {@code 'TDSNull'} until then; the canon writes lite's bare null). All-string
      * afterwards → a String collection; otherwise the collection keeps
      * its mixed stamp (the literal channel). Minted HERE (Invariant 7: the
      * compiler layers own typed nodes), for the database-mode verdict. */
-    /** A String constant written as a chain of literals joined by {@code +}
-     * ({@code '[' + '{...},' + ']'} — the corpus's golden spelling), folded
-     * to ONE literal at compile time; null when any piece is not a literal
-     * (the value is not a constant). A constant fold over literals — no
-     * data touched. */
-    public static @com.legend.base.Nullable String foldedStringLiteral(TypedSpec s) {
+    /** A String the program spells as one literal token -- through the pretty-print natives, which are the identity up
+     *  to whitespace on a JSON text -- or null. A chain of literals joined by {@code +} is null: a COMPARED text is the
+     *  database's to compute, never the compiler's join (item 3's S7, the user's Q-D of 2026-11-21 and Q-S7b of
+     *  2026-11-22: a joined golden refused by name until a use appears; none on any database judge's lane). */
+    public static @com.legend.base.Nullable String stringToken(TypedSpec s) {
         s = throughJsonPrettyPrint(s);
-        if (s instanceof com.legend.compiler.spec.typed.TypedCString c) {
-            return c.value();
-        }
-        if (s instanceof TypedNativeCall n
-                && com.legend.compiler.element.type.PlatformTypes.STRING_PLUS
-                        .equals(n.callee().qualifiedName())) {
-            StringBuilder b = new StringBuilder();
-            for (TypedSpec a : n.args()) {
-                if (a instanceof TypedCollection col) {
-                    for (TypedSpec e : col.elements()) {
-                        String piece = foldedStringLiteral(e);
-                        if (piece == null) {
-                            return null;
-                        }
-                        b.append(piece);
-                    }
-                } else {
-                    String piece = foldedStringLiteral(a);
-                    if (piece == null) {
-                        return null;
-                    }
-                    b.append(piece);
-                }
-            }
-            return b.toString();
-        }
-        return null;
+        return s instanceof com.legend.compiler.spec.typed.TypedCString c ? c.value() : null;
     }
 
     /** {@code x->parseJSON()->toPrettyJSONString()} and {@code x->toPrettyJSONString()}
@@ -687,7 +463,7 @@ public final class VerdictQueries {
      * assert is not a verdict of its own, it is the per-element condition —
      * {@code assert(p)} is {@code p}, {@code assertFalse(p)} is {@code not p},
      * {@code assertEquals(a, b)} is {@code a == b}, {@code assertEqWithinTolerance(a,
-     * b, t)} is {@code abs(a - b) <= t}: the same conditions the verdict SQL spells for
+     * b, t)} is {@code abs(a - b) - abs(t) <= 0}: the same conditions the verdict SQL spells for
      * the statement-root forms, minted here as typed natives so the quantified vector
      * plans them like any predicate. Null = not a verdict call with a predicate
      * spelling (the unroll stays the road). */
@@ -705,16 +481,189 @@ public final class VerdictQueries {
             return native1(ctx, "meta::pure::functions::boolean::not", a.get(0), Type.Primitive.BOOLEAN);
         }
         if (fqn.equals(com.legend.compiler.element.type.PlatformTypes.ASSERT_EQUALS) && a.size() >= 2) {
-            return native2(ctx, "meta::pure::functions::boolean::equal", a.get(0), a.get(1), Type.Primitive.BOOLEAN);
+            return specs.asThisQueryCompares(native2(ctx, "meta::pure::functions::boolean::equal", a.get(0), a.get(1),
+                    Type.Primitive.BOOLEAN));
         }
         if (fqn.equals("meta::pure::functions::asserts::assertEqWithinTolerance") && a.size() >= 3) {
-            // abs(a - b) <= t — the operator run is the parser's one-collection carrier
+            // abs(a - b) - abs(t) <= 0, the statement's own condition (withinTolerance; the user's "Go", 2026-11-29)
             TypedSpec diff = minus(ctx, a.get(0), a.get(1));
-            TypedSpec abs = diff == null ? null : native1(ctx, "meta::pure::functions::math::abs", diff, Type.Primitive.NUMBER);
-            return abs == null ? null
-                    : native2(ctx, "meta::pure::functions::boolean::lessThanEqual", abs, a.get(2), Type.Primitive.BOOLEAN);
+            return diff == null ? null : within(diff, a.get(2), specs);
         }
         return null;
+    }
+
+    /** The name {@code assertEqWithinTolerance}'s tolerance stands under in the condition it means. */
+    public static final String TOLERANCE = "t";
+
+    /** {@code abs($e - $a) - abs($t) <= 0}: the condition an {@code assertEqWithinTolerance} means (legend-pure's
+     *  {@code abs($e - $a) <= abs($t)}, the tolerance taken to the left), over the three numbers as named values, built
+     *  of the product's own {@code minus}, {@code abs} and {@code lessThanEqual} (the user, 2026-11-29: "Go"). No
+     *  kind is cast and no ordering crosses the two number families: whole numbers stay whole, Decimals exact. */
+    public static TypedSpec withinTolerance(Type expected, Type actual, Type tolerance, SpecCompiler specs) {
+        return cellsAlike(expected, actual, tolerance, tolerance, false, specs);   // (a table's two numbers' own)
+    }
+
+    /** The name {@code assertTdsEquivalent}'s tolerance in seconds stands under in a date column's condition. */
+    public static final String SECONDS = "s";
+
+    /** One column's condition of an {@code assertTdsEquivalent}, over a cell of each table ({@link #EXPECTED},
+     *  {@link #ACTUAL}), as legend-pure defines it (read in its pinned tdsEquivalent.pure, 2026-11-29): two numbers
+     *  {@code abs($e - $a) - abs($t) <= 0}, two dates {@code abs(dateDiff($e, $a, DurationUnit.SECONDS)) - abs($s)
+     *  <= 0} (the tolerance taken to the left as {@link #withinTolerance}'s), two Variants their {@code toString()}
+     *  the same, any other two the same -- never, where the two are of two types ({@code twoTypes}). */
+    public static TypedSpec cellsAlike(Type expected, Type actual, Type delta, Type seconds, boolean twoTypes,
+            SpecCompiler specs) {
+        var e = new com.legend.compiler.spec.typed.TypedVariable(EXPECTED, scalar(expected));
+        var a = new com.legend.compiler.spec.typed.TypedVariable(ACTUAL, scalar(actual));
+        boolean dates = com.legend.compiler.element.type.EqualityFacts.aDate(expected)
+                && com.legend.compiler.element.type.EqualityFacts.aDate(actual);
+        if (!dates && !(number(expected) && number(actual))) {
+            // (two Variants by their toString(), as legend-pure: a whole Variant has no == of its own, S401)
+            var text = com.legend.builtin.Pure.TO_STRING__ANY_1;
+            return com.legend.compiler.element.type.PlatformTypes.isVariant(expected)
+                    && com.legend.compiler.element.type.PlatformTypes.isVariant(actual)
+                    ? sameSides(declared(specs, text, List.of(e), Type.Primitive.STRING),
+                            declared(specs, text, List.of(a), Type.Primitive.STRING), specs)
+                    : twoTypes ? sameOnlyWhereBothEmpty(e, a, specs) : sameSides(e, a, specs);
+        }
+        Type tolerance = dates ? seconds : delta;
+        TypedNativeCall diff = dates ? declared(specs, com.legend.builtin.Pure.DATE_DIFF__DATE_1__DATE_1__DURATION_UNIT_1,
+                List.of(e, a), Type.Primitive.INTEGER) : null;
+        // (the unit, an enumeration's value: its type the declaration's own third parameter's)
+        TypedSpec apart = diff == null ? java.util.Objects.requireNonNull(minus(specs.ctx(), e, a), "minus over Numbers")
+                : diff.withChildren(List.of(e, a, new com.legend.compiler.spec.typed.TypedEnumValue(
+                        diff.callee().parameters().get(2).type().typeName(), "SECONDS",
+                        scalar(diff.callee().parameters().get(2).type()))));
+        return within(apart, new com.legend.compiler.spec.typed.TypedVariable(dates ? SECONDS : TOLERANCE,
+                scalar(tolerance)), specs);
+    }
+
+    private static boolean number(Type t) {
+        return com.legend.compiler.element.type.EqualityFacts.numberPlace(t) >= 0 || t == Type.Primitive.NUMBER;
+    }
+
+    /** {@code abs(apart) - abs(tolerance) <= 0}, of the product's own declared functions. */
+    private static TypedSpec within(TypedSpec apart, TypedSpec tolerance, SpecCompiler specs) {
+        TypedSpec over = java.util.Objects.requireNonNull(minus(specs.ctx(), declared(specs,
+                com.legend.builtin.Pure.ABS__NUMBER_1, List.of(apart), Type.Primitive.NUMBER), declared(specs,
+                com.legend.builtin.Pure.ABS__NUMBER_1, List.of(tolerance), Type.Primitive.NUMBER)), "minus over Numbers");
+        return java.util.Objects.requireNonNull(specs.asThisQueryCompares(declared(specs,
+                com.legend.builtin.Pure.LESS_THAN_EQUAL__NUMBER_1__NUMBER_1, List.of(over, zeroLiteral()),
+                Type.Primitive.BOOLEAN)));
+    }
+
+    /** The name an assert's EXPECTED side stands under in the condition it means ({@link #sameValue}). */
+    public static final String EXPECTED = "e";
+    /** The name an assert's ACTUAL side stands under. */
+    public static final String ACTUAL = "a";
+
+    /** {@code collection->size()}: {@code assertSize}'s count as the PRODUCT counts it, the platform's own
+     *  {@code size} applied to the side as it is typed (the equality program's first slice, 2026-11-26: an assert is
+     *  the Pure condition it means, planned by the product's own road; until then the database judge counted the
+     *  side's rows itself). The call is built BY DECLARATION over the side the typer already typed as the assert's
+     *  argument, as the typer's own desugars build one ({@code TdsDesugars}): the exact declared function, never an
+     *  overload picked by its arity. The typer's two rewrites of a WRITTEN {@code size} are not made here, so a
+     *  table's cells count its rows and one row's cells are refused: recorded gaps (AssertBarTest), step 6.2's. */
+    public static TypedSpec sizeOf(TypedSpec collection, SpecCompiler specs) {
+        return declared(specs, com.legend.builtin.Pure.SIZE__ANY_MANY, List.of(collection), Type.Primitive.INTEGER);
+    }
+
+    /** {@code $a == $e} ({@code want}) or {@code !($a == $e)}: the condition an assert of two values means, over its
+     *  sides as the named values {@link #EXPECTED} and {@link #ACTUAL} of the types given, the comparison answered by
+     *  the door's comparison setting as one written in a query is ({@link SpecCompiler#comparedAsInAQuery}): two
+     *  sides of different types are lite's comparison across types, which its planner refuses by name. */
+    public static TypedSpec sameValue(ExprType expected, ExprType actual, boolean want, SpecCompiler specs) {
+        TypedSpec same = specs.comparedAsInAQuery(declared(specs, com.legend.builtin.Pure.EQUAL__ANY_MANY__ANY_MANY,
+                List.of(new com.legend.compiler.spec.typed.TypedVariable(ACTUAL, actual),
+                        new com.legend.compiler.spec.typed.TypedVariable(EXPECTED, expected)),
+                Type.Primitive.BOOLEAN));
+        return want ? same : declared(specs, com.legend.builtin.Pure.NOT__BOOLEAN_1, List.of(same),
+                Type.Primitive.BOOLEAN);
+    }
+
+    /** {@code actual == expected} over the two sides AS THEY ARE TYPED (step 6B, slice 6): the comparison an
+     *  {@code assertEquals} means, its sides the assert's own arguments -- their typed trees kept, so what the
+     *  equality reads off the text (a kind under an upcast, a written literal) is read as for a {@code ==} written
+     *  in a query -- answered by the door's comparison setting as such a one is
+     *  ({@link SpecCompiler#comparedAsInAQuery}). */
+    public static TypedSpec sameSides(TypedSpec expected, TypedSpec actual, SpecCompiler specs) {
+        return specs.comparedAsInAQuery(declared(specs, com.legend.builtin.Pure.EQUAL__ANY_MANY__ANY_MANY,
+                List.of(actual, expected), Type.Primitive.BOOLEAN));
+    }
+
+    /** The comparison of two sides of two types (two values, two lists), as an assert means it: the same only where
+     *  BOTH hold no value (two empty sides are equal; two values of two types never are -- the equality rule). Neither value is
+     *  compared; the assert's row still returns each for its record. */
+    public static TypedSpec sameOnlyWhereBothEmpty(TypedSpec expected, TypedSpec actual, SpecCompiler specs) {
+        return declared(specs, com.legend.builtin.Pure.AND__BOOLEAN_1__BOOLEAN_1, List.of(holdsNothing(expected, specs),
+                holdsNothing(actual, specs)), Type.Primitive.BOOLEAN);
+    }
+
+    /** {@code isEmpty(side)}, by the declaration its multiplicity takes: the condition an {@code assertEmpty}
+     *  means too, the product's own (the user, 2026-11-29: a test reflects what the product does). */
+    public static TypedSpec holdsNothing(TypedSpec side, SpecCompiler specs) {
+        boolean one = side.info().multiplicity() instanceof Multiplicity.Bounded b && b.upper() != null && b.upper() <= 1;
+        return declared(specs, one ? com.legend.builtin.Pure.IS_EMPTY__ANY_0_1 : com.legend.builtin.Pure.IS_EMPTY__T_MANY,
+                List.of(side), Type.Primitive.BOOLEAN);
+    }
+
+    /** {@code hasSameElements(actual, expected)} over the two sides as they are typed: the comparison an
+     *  {@code assertSameElements} means ({@link #sameSides}'s, in any order). */
+    public static TypedSpec sameElements(TypedSpec expected, TypedSpec actual, SpecCompiler specs) {
+        return specs.comparedAsInAQuery(declared(specs, com.legend.builtin.Pure.HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY,
+                List.of(actual, expected), Type.Primitive.BOOLEAN));
+    }
+
+    /** A side an assert binds once, as a named value of {@code type} (one at most, or {@code many}): it stands for
+     *  the bound value in the condition the assert means, and tells the comparison nothing but its type. */
+    public static TypedSpec boundSide(String name, Type type, boolean many) {
+        return new com.legend.compiler.spec.typed.TypedVariable(name, new ExprType(type,
+                many ? Multiplicity.Bounded.ZERO_MANY : Multiplicity.Bounded.ZERO_ONE));
+    }
+
+    /** {@code side}, declared to hold exactly ONE value, shown as holding AT MOST one (the same expression, the
+     *  same type): an assert's side is bound to a column that holds no value where the side yields none, and the
+     *  product's rule for a side that may be empty then answers two-valued (step 6B, slice 6; here because a typed
+     *  node is made by the compiler's layers alone, invariant 7). Any other side as it is. */
+    public static TypedSpec atMostOne(TypedSpec side) {
+        return side.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                && b.lower() >= 1 && b.upper() != null && b.upper() <= 1
+                ? new com.legend.compiler.spec.typed.TypedCast(side, side.info().type(),
+                        new com.legend.compiler.element.type.ExprType(side.info().type(),
+                                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE), false)
+                : side;
+    }
+
+    /** {@code side}, a table an assert reads as the list of its cells, shown as that list: a view of type
+     *  {@code cells} over it (never lowered: the side is bound to those cells). */
+    public static TypedSpec valuesOf(TypedSpec side, Type cells) {
+        return new com.legend.compiler.spec.typed.TypedCast(side, cells,
+                new com.legend.compiler.element.type.ExprType(cells,
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY), false);
+    }
+
+    /** {@code collection->contains(value)} over the two sides as they are typed: the membership an
+     *  {@code assertContains} means, answered by the door's comparison setting as one written in a query is. */
+    public static TypedSpec containsOf(TypedSpec collection, TypedSpec value, SpecCompiler specs) {
+        return specs.comparedAsInAQuery(declared(specs, com.legend.builtin.Pure.CONTAINS__ANY_MANY__ANY_1,
+                List.of(collection, value), Type.Primitive.BOOLEAN));
+    }
+
+    /** A call of exactly {@code declaration}, a function the platform declares, by its identity: never absent, never
+     *  another overload of its name (NO FALLBACKS, invariant 4; the audit of 2026-11-26, S1). */
+    private static TypedNativeCall declared(SpecCompiler specs, com.legend.model.Function declaration,
+            List<TypedSpec> args, Type out) {
+        com.legend.model.FunctionId id = com.legend.model.FunctionId.of(declaration);
+        var function = specs.ctx().findFunction(declaration.qualifiedName()).stream()
+                .filter(f -> f.id().equals(id)).findFirst().orElseThrow(() -> new IllegalStateException(
+                        "the platform declares no " + id + ": an assert's condition needs it"));
+        return built(function, args, out);
+    }
+
+    /** A NEW call of a declared function over typed arguments (new calls only: a rebuilt call passes its stamp). */
+    private static TypedNativeCall built(com.legend.compiler.element.TypedFunction function, List<TypedSpec> args,
+            Type out) {
+        return new TypedNativeCall(function, args, scalar(out));
     }
 
     private static @com.legend.base.Nullable TypedSpec minus(com.legend.compiler.element.ModelContext ctx,
@@ -733,13 +682,36 @@ public final class VerdictQueries {
     private static @com.legend.base.Nullable TypedSpec native1(com.legend.compiler.element.ModelContext ctx,
             String fqn, TypedSpec x, Type out) {
         return ctx.findFunction(fqn).stream().filter(f -> f.parameters().size() == 1).findFirst()
-                .map(f -> (TypedSpec) new TypedNativeCall(f, List.of(x), scalar(out))).orElse(null);
+                .map(f -> (TypedSpec) built(f, List.of(x), out)).orElse(null);
     }
 
     private static @com.legend.base.Nullable TypedSpec native2(com.legend.compiler.element.ModelContext ctx,
             String fqn, TypedSpec x, TypedSpec y, Type out) {
         return ctx.findFunction(fqn).stream().filter(f -> f.parameters().size() == 2).findFirst()
-                .map(f -> (TypedSpec) new TypedNativeCall(f, List.of(x, y), scalar(out))).orElse(null);
+                .map(f -> (TypedSpec) built(f, List.of(x, y), out)).orElse(null);
+    }
+
+    /** The names what an {@code assertError}'s function raised stands under in {@link #raisedAs}: its message,
+     *  its line and its column. */
+    public static final String RAISED_MESSAGE = "m", RAISED_LINE = "l", RAISED_COLUMN = "c";
+
+    /** The condition an {@code assertError} means over what its function raised, as legend-pure defines the assert
+     *  (read in its pinned assertError.pure, 2026-11-29: {@code assertEquals($message, $msg)}, then the line's and
+     *  the column's where each is expected): the product's {@code ==} of two Strings and of two Integers. */
+    public static TypedSpec raisedAs(String message, @com.legend.base.Nullable Long line,
+            @com.legend.base.Nullable Long column, SpecCompiler specs) {
+        TypedSpec all = sameSides(new TypedCString(message, scalar(Type.Primitive.STRING)),
+                new com.legend.compiler.spec.typed.TypedVariable(RAISED_MESSAGE, scalar(Type.Primitive.STRING)), specs);
+        all = line == null ? all : andAt(all, RAISED_LINE, line, specs);
+        return column == null ? all : andAt(all, RAISED_COLUMN, column, specs);
+    }
+
+    /** {@code all && $name == expected}, a raised position's line or column an Integer. */
+    private static TypedSpec andAt(TypedSpec all, String name, long expected, SpecCompiler specs) {
+        return declared(specs, com.legend.builtin.Pure.AND__BOOLEAN_1__BOOLEAN_1, List.of(all, sameSides(
+                new com.legend.compiler.spec.typed.TypedCInteger(expected, scalar(Type.Primitive.INTEGER)),
+                new com.legend.compiler.spec.typed.TypedVariable(name, scalar(Type.Primitive.INTEGER)), specs)),
+                Type.Primitive.BOOLEAN);
     }
 
     /** The literal {@code 0} — assertTdsEquivalent's absent time delta. */
@@ -758,9 +730,11 @@ public final class VerdictQueries {
         for (com.legend.compiler.spec.typed.TypedSpec e : c.elements()) {
             if (e instanceof com.legend.compiler.spec.typed.TypedNewInstance ni
                     && com.legend.compiler.element.type.PlatformTypes.TDS_NULL_FQN
-                            .equals(ni.classFqn())) {
+                            .equals(ni.classFqn())
+) {
                 any = true;
-                out.add(new com.legend.compiler.spec.typed.TypedCString("TDSNull",
+                // a present null cell, typed (C5 step C, C-2: never the String 'TDSNull' it was spelled as)
+                out.add(new com.legend.compiler.spec.typed.TypedNullCell(
                         new com.legend.compiler.element.type.ExprType(
                                 com.legend.compiler.element.type.Type.Primitive.STRING,
                                 new com.legend.compiler.element.type.Multiplicity.Bounded(1, 1))));
@@ -784,39 +758,13 @@ public final class VerdictQueries {
     }
 
 
-    // ── bucket 8 (homework §4s): the rendered-text LAW — a render function's
-    // text equals a golden iff the rendered VALUE equals the golden parsed by
-    // that function's own grammar. The golden is a compile-time constant and
-    // is brought to ROWS here, typed by the rendered relation's declared
-    // column kinds (the peer of the grid verdict) or a flat join's element
-    // kind. Nothing about the text is judged at run time.
+    // ── a rendered side (item 3's S4, phase 2, 2026-11-22): the database judge compares a rendered text as the String it
+    // is (Q-A); what is read of the render is the VALUE it renders and whether that is a relation (AssertVerdicts
+    // .renderedStatic). The render grammars that brought a golden to rows, and the golden's reader, went with the rows
+    // comparison.
 
-    /** The grammar a rendered side was produced by. */
-    public sealed interface RenderGrammar {
-        /** {@code toCSV}: a header line, data lines, a trailing newline
-         * ({@code rowSep} is the newline, or the replacement of a
-         * {@code ->replace('\n', sep)}); RFC4180 cells. */
-        record Csv(String rowSep) implements RenderGrammar {
-        }
-        /** {@code toString} over a relation: the {@code #TDS} frame, a
-         * three-space-prefixed header line and rows, {@code #}. */
-        record Tds() implements RenderGrammar {
-        }
-        /** {@code rows->map(r | $r.values->makeString(cellSep))->makeString(rowSep)}. */
-        record Rows(String rowSep, String cellSep) implements RenderGrammar {
-        }
-        /** {@code collection->makeString(sep)} over a primitive collection. */
-        record Flat(String sep) implements RenderGrammar {
-        }
-    }
-
-    /** A rendered side: the VALUE that was rendered and the grammar that
-     * rendered it. {@code grid} = the value is a relation. */
-    public record RenderedSide(TypedSpec value, RenderGrammar grammar, boolean grid,
-            @com.legend.base.Nullable String restrictTo) {
-        public RenderedSide(TypedSpec value, RenderGrammar grammar, boolean grid) {
-            this(value, grammar, grid, null);
-        }
+    /** A rendered side: the VALUE that was rendered; {@code grid}, whether it is a relation. */
+    public record RenderedSide(TypedSpec value, boolean grid) {
     }
 
     /** The rendered value of a side, or null when the side is not a render
@@ -832,21 +780,21 @@ public final class VerdictQueries {
                 && PlatformTypes.TO_CSV.equals(csv.callee().qualifiedName())
                 && csv.args().size() == 1
                 && rep.args().get(1) instanceof TypedCString from && "\n".equals(from.value())
-                && rep.args().get(2) instanceof TypedCString to) {
-            return new RenderedSide(csv.args().get(0), new RenderGrammar.Csv(to.value()), true);
+                && rep.args().get(2) instanceof TypedCString) {
+            return new RenderedSide(csv.args().get(0), true);
         }
         if (s instanceof TypedNativeCall csv2
                 && PlatformTypes.TO_CSV.equals(csv2.callee().qualifiedName())
                 && csv2.args().size() == 1) {
-            return new RenderedSide(csv2.args().get(0), new RenderGrammar.Csv("\n"), true);
+            return new RenderedSide(csv2.args().get(0), true);
         }
         if (s instanceof TypedNativeCall ts
                 && PlatformTypes.TO_STRING.equals(ts.callee().qualifiedName())
                 && ts.args().size() == 1 && Type.isRelation(ts.args().get(0).info().type())) {
-            return new RenderedSide(ts.args().get(0), new RenderGrammar.Tds(), true);
+            return new RenderedSide(ts.args().get(0), true);
         }
         if (s instanceof TypedNativeCall j && isJoin(j) && j.args().size() == 2
-                && j.args().get(1) instanceof TypedCString sep) {
+                && j.args().get(1) instanceof TypedCString) {
             TypedSpec coll = chase.apply(j.args().get(0));
             // rows->map(r | $r.values->makeString(cs)) — the grid itself; or
             // rows->map(r | $r.values) — the cells flattened row-major
@@ -859,8 +807,7 @@ public final class VerdictQueries {
                     body = one.args().get(0);   // the Typer's one-value read wrap
                 }
                 if (rowCellsRead(body)) {
-                    return new RenderedSide(relation,
-                            new RenderGrammar.Rows(sep.value(), sep.value()), true);
+                    return new RenderedSide(relation, true);
                 }
                 // rows->map(r | $r.<col>) (columnValues): the relation
                 // restricted to that one column — a null cell is a NULL cell
@@ -868,19 +815,17 @@ public final class VerdictQueries {
                 if (body instanceof TypedPropertyAccess pa
                         && pa.source() instanceof com.legend.compiler.spec.typed.TypedVariable pv
                         && lam.parameters().size() == 1 && lam.parameters().get(0).equals(pv.name())) {
-                    return new RenderedSide(relation,
-                            new RenderGrammar.Rows(sep.value(), sep.value()), true, pa.property());
+                    return new RenderedSide(relation, true);
                 }
                 if (body instanceof TypedNativeCall inner && isJoin(inner) && inner.args().size() == 2
-                        && inner.args().get(1) instanceof TypedCString cs
+                        && inner.args().get(1) instanceof TypedCString
                         && rowCellsRead(inner.args().get(0))) {
-                    return new RenderedSide(relation,
-                            new RenderGrammar.Rows(sep.value(), cs.value()), true);
+                    return new RenderedSide(relation, true);
                 }
             }
             if (coll.info().type() instanceof Type.Primitive
                     || coll.info().type() instanceof Type.EnumType) {
-                return new RenderedSide(coll, new RenderGrammar.Flat(sep.value()), false);
+                return new RenderedSide(coll, false);
             }
         }
         return null;
@@ -895,26 +840,6 @@ public final class VerdictQueries {
             return rows.source();
         }
         return Type.isRelation(source.info().type()) ? source : null;
-    }
-
-    /** The relation restricted to one declared column (the Typer's own
-     * {@code select} node) — {@code schema} the PLANNED side's schema; null
-     * when the column is not declared. */
-    public static @com.legend.base.Nullable TypedSpec restrictedTo(TypedSpec relation,
-            @com.legend.base.Nullable Type.RelationType schema, String column) {
-        if (schema == null) {
-            return null;
-        }
-        Type.Column col = schema.columns().stream().filter(c -> c.name().equals(column))
-                .findFirst().orElse(null);
-        if (col == null) {
-            return null;
-        }
-        Type one = new Type.RelationType(List.of(col));
-        Type t = relation.info().type() instanceof Type.GenericType g
-                ? new Type.GenericType(g.rawFqn(), List.of(one), g.multArguments()) : one;
-        return new com.legend.compiler.spec.typed.TypedSelect(relation, List.of(column),
-                new ExprType(t, relation.info().multiplicity()));
     }
 
     private static boolean isJoin(TypedNativeCall c) {
@@ -945,180 +870,6 @@ public final class VerdictQueries {
                 && rowCellsRead(m.source());
     }
 
-    /** The golden text of a side: a string constant, a one-element list of
-     * one, or a folded {@code +} chain of constants. */
-    public static @com.legend.base.Nullable String goldenText(TypedSpec s0,
-            java.util.function.UnaryOperator<TypedSpec> chase) {
-        TypedSpec s = chase.apply(s0);
-        if (s instanceof TypedCollection c && c.elements().size() == 1) {
-            s = chase.apply(c.elements().get(0));
-        }
-        return foldedStringLiteral(s);
-    }
-
-    /** The parsed golden: the language's own TDS literal (a typed VALUES
-     * relation of the rendered relation's schema) for a grid grammar, a
-     * typed literal collection for a flat join; or the reason it could not
-     * be brought to rows. {@code headerMismatch} is a STATIC verdict (both
-     * sides compile-time facts), never an unjudged. */
-    public record ParsedGolden(@com.legend.base.Nullable TypedSpec literal,
-            @com.legend.base.Nullable String reason, boolean headerMismatch) {
-        public static ParsedGolden of(TypedSpec literal) {
-            return new ParsedGolden(literal, null, false);
-        }
-        public static ParsedGolden declined(String reason) {
-            return new ParsedGolden(null, reason, false);
-        }
-    }
-
-    /** Brings a rendered golden to rows. {@code schema} is the rendered
-     * relation's schema for the grid grammars ({@code elementKind} unused);
-     * {@code elementKind} the collection's element kind for a flat join. */
-    public static ParsedGolden parseRendered(String text, RenderGrammar grammar,
-            @com.legend.base.Nullable Type.RelationType schema, @com.legend.base.Nullable Type elementKind) {
-        if (grammar instanceof RenderGrammar.Flat f) {
-            Type kind = elementKind;
-            if (!(kind instanceof Type.Primitive) && !(kind instanceof Type.EnumType)) {
-                return ParsedGolden.declined("rendered-text: flat join over a non-primitive element kind "
-                        + elementKind);
-            }
-            List<String> parts = text.isEmpty() ? List.of()
-                    : List.of(text.split(java.util.regex.Pattern.quote(f.sep()), -1));
-            List<TypedSpec> out = new ArrayList<>(parts.size());
-            for (String part : parts) {
-                if (part.equals("TDSNull")) {
-                    // a null element: the collection statement reads the
-                    // non-null elements, so the null's count is not judged
-                    return ParsedGolden.declined("rendered-text: a null element in a flat join");
-                }
-                TypedSpec e = cellLiteral(part, kind, false);
-                if (e == null) {
-                    return ParsedGolden.declined("rendered-text: element '" + part + "' is not a " + kind);
-                }
-                out.add(e);
-            }
-            return ParsedGolden.of(collectionOf(out));
-        }
-        if (schema == null || schema.columns().isEmpty() || !schema.dynamicColumns().isEmpty()) {
-            return ParsedGolden.declined("rendered-text: the rendered relation's columns are late-bound ("
-                    + (schema == null ? "no schema" : schema.columns().size() + " static, "
-                    + schema.dynamicColumns().size() + " dynamic") + ")");
-        }
-        List<String> names = schema.columns().stream().map(Type.Column::name).toList();
-        List<List<String>> rows = new ArrayList<>();
-        List<String> header;
-        if (grammar instanceof RenderGrammar.Csv csv && csv.rowSep().equals(",")) {
-            // toCSV->replace('\n', ','): the row boundaries are gone — the
-            // text is one cell sequence (RFC4180), header first, '' last
-            List<String> tokens = csvCells(text);
-            int width = names.size();
-            if (tokens.size() < width + 1 || !tokens.get(tokens.size() - 1).isEmpty()
-                    || (tokens.size() - 1) % width != 0) {
-                return ParsedGolden.declined("rendered-text: toCSV cells joined by ',' do not chunk"
-                        + " by the width " + width + " (" + tokens.size() + " cells)");
-            }
-            header = tokens.subList(0, width);
-            for (int i = width; i + width <= tokens.size() - 1; i += width) {
-                rows.add(tokens.subList(i, i + width));
-            }
-        } else if (grammar instanceof RenderGrammar.Csv csv) {
-            List<String> lines = List.of(text.split(java.util.regex.Pattern.quote(csv.rowSep()), -1));
-            if (lines.size() < 2 || !lines.get(lines.size() - 1).isEmpty()) {
-                return ParsedGolden.declined(
-                        "rendered-text: toCSV text without its header line and trailing newline");
-            }
-            header = csvCells(lines.get(0));
-            List<String> data = lines.subList(1, lines.size() - 1);
-            if (data.size() == 1 && data.get(0).isEmpty()) {
-                // the EMPTY relation prints one blank data line (the rows
-                // join's '\n' prefix); for one column the same text is one
-                // NULL cell — undecidable from the text
-                if (names.size() == 1) {
-                    return ParsedGolden.declined("rendered-text: one-column toCSV text with a blank line —"
-                            + " an empty relation or one NULL cell");
-                }
-            } else {
-                for (String line : data) {
-                    rows.add(csvCells(line));
-                }
-            }
-        } else if (grammar instanceof RenderGrammar.Tds) {
-            List<String> lines = List.of(text.split("\n", -1));
-            if (lines.size() < 3 || !lines.get(0).equals("#TDS")
-                    || !lines.get(lines.size() - 1).equals("#")) {
-                return ParsedGolden.declined("rendered-text: TDS text without its #TDS frame");
-            }
-            header = tdsHeader(lines.get(1));
-            for (String line : lines.subList(2, lines.size() - 1)) {
-                if (line.isEmpty()) {
-                    continue;   // an empty relation prints one blank rows segment
-                }
-                rows.add(List.of(stripIndent(line).split(",", -1)));
-            }
-        } else {
-            RenderGrammar.Rows r = (RenderGrammar.Rows) grammar;
-            header = names;
-            if (!text.isEmpty()) {
-                if (r.rowSep().equals(r.cellSep())) {
-                    // the cells flattened row-major: chunk by the width
-                    List<String> tokens = List.of(text.split(java.util.regex.Pattern.quote(r.cellSep()), -1));
-                    int width = names.size();
-                    if (tokens.size() % width != 0) {
-                        return ParsedGolden.declined("rendered-text: " + tokens.size()
-                                + " flattened cells do not chunk by the width " + width);
-                    }
-                    for (int i = 0; i < tokens.size(); i += width) {
-                        rows.add(tokens.subList(i, i + width));
-                    }
-                } else {
-                    for (String line : text.split(java.util.regex.Pattern.quote(r.rowSep()), -1)) {
-                        rows.add(List.of(line.split(java.util.regex.Pattern.quote(r.cellSep()), -1)));
-                    }
-                }
-            }
-        }
-        if (!header.equals(names)) {
-            return new ParsedGolden(null, "rendered-text: header " + header
-                    + " differs from the columns " + names, true);
-        }
-        List<Type> kinds = new ArrayList<>(names.size());
-        for (int c = 0; c < names.size(); c++) {
-            Type k = schema.columns().get(c).type();
-            kinds.add(k instanceof Type.ClassType ct && PlatformTypes.isAny(ct) && !rows.isEmpty()
-                    ? TdsChecker.inferredType(rows, c) : k);
-        }
-        List<List<String>> cells = new ArrayList<>();
-        List<Boolean> nullable = new ArrayList<>(java.util.Collections.nCopies(names.size(), false));
-        for (List<String> row : rows) {
-            if (row.size() != names.size()) {
-                return ParsedGolden.declined("rendered-text: a golden row has " + row.size()
-                        + " cells for " + names.size() + " columns (" + row + ")");
-            }
-            List<String> out = new ArrayList<>(row.size());
-            for (int c = 0; c < row.size(); c++) {
-                String cell = tdsCellText(row.get(c), kinds.get(c));
-                if (cell == null) {
-                    return ParsedGolden.declined("rendered-text: cell '" + row.get(c) + "' is not a "
-                            + kinds.get(c) + " (column " + names.get(c) + ")");
-                }
-                if (cell.isEmpty()) {
-                    nullable.set(c, true);
-                }
-                out.add(cell);
-            }
-            cells.add(out);
-        }
-        List<Type.Column> columns = new ArrayList<>(names.size());
-        for (int c = 0; c < names.size(); c++) {
-            Type.Column col = schema.columns().get(c);
-            columns.add(new Type.Column(col.name(), kinds.get(c),
-                    nullable.get(c) ? Multiplicity.Bounded.ZERO_ONE : col.multiplicity()));
-        }
-        return ParsedGolden.of(new com.legend.compiler.spec.typed.TypedTds(cells,
-                new ExprType(new Type.GenericType(PlatformTypes.TDS_RELATION_CLASS,
-                        List.of(new Type.RelationType(columns))), Multiplicity.Bounded.ONE)));
-    }
-
     /** The declared schema with its WIRE-DECIDED columns (String / unrefined
      * Number / Any — {@code dataTypeTransformer}'s identity arm) typed by the
      * plan's output SLOTS (the slot is the wire): a rendered golden's cell is
@@ -1146,142 +897,4 @@ public final class VerdictQueries {
         return changed ? new Type.RelationType(cols, declared.dynamicColumns()) : declared;
     }
 
-    /** A late-bound grid's schema read off its PLAN's outputs (a raw
-     * executeInDb relation has no static columns; the plan's output kinds
-     * are wire facts). Null when an output's kind has no pure kind. */
-    public static @com.legend.base.Nullable Type.RelationType wireSchema(
-            List<com.legend.sql.OutputCol> outputs) {
-        List<Type.Column> cols = new ArrayList<>(outputs.size());
-        for (com.legend.sql.OutputCol o : outputs) {
-            Type kind = Type.kindOfSqlType(o.type());
-            // an output the wire does not kind (a raw SQL grid's column) is
-            // typed by the golden's own cells, as an unannotated TDS literal
-            // column is (TdsChecker.inferredType) — marked Any here
-            cols.add(new Type.Column(o.name(),
-                    kind == null ? new Type.ClassType(PlatformTypes.ANY) : kind,
-                    o.nullable() ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ONE));
-        }
-        return cols.isEmpty() ? null : new Type.RelationType(cols);
-    }
-
-    /** A grid cell's text for the TDS literal: an empty / {@code TDSNull} /
-     * {@code null} cell is the null cell (empty text); a cell that is not of
-     * its column's kind is {@code null}. The literal's lowering types the
-     * text by the column ({@code Scalars.tdsCell}). */
-    private static @com.legend.base.Nullable String tdsCellText(String cell, Type kind) {
-        if (cell.isEmpty() || cell.equals("TDSNull") || cell.equals("null")) {
-            return "";
-        }
-        return cellLiteral(cell, kind, false) == null ? null : cell;
-    }
-
-    /** One cell as the typed literal of its declared kind; {@code null} when
-     * the text is not of that kind. A grid's empty / {@code TDSNull} /
-     * {@code null} cell is the TDSNull sentinel string (the peer rule spells
-     * it bare on the expected side). */
-    private static @com.legend.base.Nullable TypedSpec cellLiteral(String cell, Type kind, boolean gridCell) {
-        if (gridCell && (cell.isEmpty() || cell.equals("TDSNull") || cell.equals("null"))) {
-            return new com.legend.compiler.spec.typed.TypedCString("TDSNull", scalar(Type.Primitive.STRING));
-        }
-        if (kind instanceof Type.EnumType et) {
-            return new com.legend.compiler.spec.typed.TypedEnumValue(et.fqn(), cell, scalar(kind));
-        }
-        try {
-            if (kind == Type.Primitive.STRING) {
-                return new com.legend.compiler.spec.typed.TypedCString(cell, scalar(kind));
-            }
-            if (kind == Type.Primitive.INTEGER) {
-                return new com.legend.compiler.spec.typed.TypedCInteger(Long.parseLong(cell), scalar(kind));
-            }
-            if (kind == Type.Primitive.FLOAT || kind == Type.Primitive.NUMBER) {
-                return new com.legend.compiler.spec.typed.TypedCFloat(Double.parseDouble(cell),
-                        new java.math.BigDecimal(cell), scalar(Type.Primitive.FLOAT));
-            }
-            if (kind == Type.Primitive.DECIMAL || kind instanceof Type.PrecisionDecimal) {
-                String d = cell.endsWith("D") || cell.endsWith("d")
-                        ? cell.substring(0, cell.length() - 1) : cell;
-                return new com.legend.compiler.spec.typed.TypedCDecimal(new java.math.BigDecimal(d),
-                        scalar(Type.Primitive.DECIMAL));
-            }
-            if (kind == Type.Primitive.BOOLEAN) {
-                if (!cell.equals("true") && !cell.equals("false")) {
-                    return null;
-                }
-                return new com.legend.compiler.spec.typed.TypedCBoolean(Boolean.parseBoolean(cell), scalar(kind));
-            }
-            if (kind == Type.Primitive.DATE || kind == Type.Primitive.STRICT_DATE
-                    || kind == Type.Primitive.DATE_TIME) {
-                String d = cell.startsWith("%") ? cell.substring(1) : cell;
-                return new com.legend.compiler.spec.typed.TypedCDate(
-                        com.legend.values.PureDateLiteral.parse(d.replace(' ', 'T')), scalar(kind));
-            }
-        } catch (NumberFormatException | java.time.DateTimeException e) {
-            return null;
-        }
-        return null;
-    }
-
-    /** A flat join's elements as a literal collection, typed as the Typer
-     * types {@code [a, b, c]}: one element kind, or Any for a mix. */
-    private static TypedSpec collectionOf(List<TypedSpec> elements) {
-        Type kind = null;
-        boolean mixed = false;
-        for (TypedSpec e : elements) {
-            Type t = e.info().type();
-            if (kind == null) {
-                kind = t;
-            } else if (!kind.equals(t)) {
-                mixed = true;
-            }
-        }
-        Type element = kind == null || mixed ? new Type.ClassType(PlatformTypes.ANY) : kind;
-        return new com.legend.compiler.spec.typed.TypedCollection(elements,
-                new ExprType(element, new Multiplicity.Bounded(elements.size(), elements.size())));
-    }
-
-    /** RFC4180 cells: a quoted cell may hold the separator and doubled quotes. */
-    static List<String> csvCells(String line) {
-        List<String> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char ch = line.charAt(i);
-            if (quoted) {
-                if (ch == '"') {
-                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                        cur.append('"');
-                        i++;
-                    } else {
-                        quoted = false;
-                    }
-                } else {
-                    cur.append(ch);
-                }
-            } else if (ch == '"' && cur.length() == 0) {
-                quoted = true;
-            } else if (ch == ',') {
-                out.add(cur.toString());
-                cur.setLength(0);
-            } else {
-                cur.append(ch);
-            }
-        }
-        out.add(cur.toString());
-        return out;
-    }
-
-    /** The {@code #TDS} header: three-space indent, names quoted unless simple. */
-    private static List<String> tdsHeader(String line) {
-        List<String> out = new ArrayList<>();
-        for (String n : stripIndent(line).split(",", -1)) {
-            String t = n.strip();
-            out.add(t.length() >= 2 && t.startsWith("'") && t.endsWith("'")
-                    ? t.substring(1, t.length() - 1) : t);
-        }
-        return out;
-    }
-
-    private static String stripIndent(String line) {
-        return line.startsWith("   ") ? line.substring(3) : line;
-    }
 }

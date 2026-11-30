@@ -26,7 +26,7 @@ import com.legend.model.ParsedModel;
 import com.legend.model.PropertyMapping;
 import com.legend.model.ServiceDefinition;
 import com.legend.normalizer.ModelNormalizer;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
@@ -174,7 +174,7 @@ public final class NormalizerAnswers {
                             if (!((Json.Str) pair.get(0)).value().equals("pmcd") || asks >= limit) {
                                 continue;
                             }
-                            Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                            GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                             ParsedModel parsed;
                             try {
                                 parsed = ModelFromText.parse(text, dialect);

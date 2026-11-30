@@ -21,7 +21,7 @@ public final class PlanCases {
     }
 
     /** A query with parameters, and the same query with each parameter a {@code let} of its value -- how the server
-     *  binds a request's values today ({@code PureV1Api.boundParameters}) -- with the values as the runner takes them:
+     *  binds a request's values today ({@code edge.ExecuteInputs.boundParameters}) -- with the values as the runner takes them:
      *  each its Pure type's Java value ({@code exec.PlanParameters}), a list a List. */
     public record Parameterised(String parameters, String lets, String body, java.util.Map<String, Object> values) {
 
@@ -149,7 +149,8 @@ public final class PlanCases {
                 new OptionalCase("x: Integer[0..1]", t + "->filter(r|$r.ID != $x)->select(~[ID])"
                         + "->sort(~ID->ascending())", "let x = 1;", 1L),
                 // a value-typed one: its absence a null of its absent kind (on H2, a cast to that kind's type)
-                new OptionalCase("x: Float[0..1]", t + "->filter(r|$r.ID != $x)->select(~[ID])"
+                // (the Integer column read as a Float: a Float compared with a Float, B3 step 5's one equality)
+                new OptionalCase("x: Float[0..1]", t + "->filter(r|$r.ID->toFloat() != $x)->select(~[ID])"
                         + "->sort(~ID->ascending())", "let x = 2.0;", 2.0d));
     }
 

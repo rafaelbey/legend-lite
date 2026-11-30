@@ -40,7 +40,9 @@ public final class ParseException extends com.legend.error.LegendCompileExceptio
 
     /** A placed error and the errors its text holds after it, sorted by place (ruling 23). */
     public ParseException(String message, int line, int column, List<ParseException> further) {
-        super(Phase.PARSE, formatMessage(message, line, column));
+        // the position placed before the message and kept as data (lite's API v1 spec §3's where, 2026-11-17; main's,
+        // merged 2026-11-30): the same text as the port's formatMessage gave, the position also data
+        super(Phase.PARSE, message, null, line <= 0 ? null : "[" + line + ":" + column + "]");
         this.line = line;
         this.column = column;
         this.further = List.copyOf(further);
@@ -57,10 +59,5 @@ public final class ParseException extends com.legend.error.LegendCompileExceptio
     /** The errors the text holds after this one, sorted by place; empty when there is none or none could be read. */
     public List<ParseException> further() {
         return further;
-    }
-
-    private static String formatMessage(String message, int line, int column) {
-        if (line <= 0) return message;
-        return "[" + line + ":" + column + "] " + message;
     }
 }

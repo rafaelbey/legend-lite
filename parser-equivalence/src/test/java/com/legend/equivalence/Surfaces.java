@@ -26,17 +26,17 @@ public final class Surfaces {
 
     public static ParsedModel platform(String source) {
         return com.legend.door.ModelFromText.parse(source,
-                com.legend.parser.Dialect.LEGEND_PLATFORM);
+                com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
     }
 
     public static ParsedModel lite(String source) {
         return com.legend.door.ModelFromText.parse(source,
-                com.legend.parser.Dialect.LEGEND_LITE);
+                com.legend.parser.GrammarLevel.LEGEND_LITE);
     }
 
     public static ParsedModel engine(String source) {
         return com.legend.door.ModelFromText.parse(source,
-                com.legend.parser.Dialect.LEGEND_ENGINE);
+                com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
 
     /** The strict surface's second half, engine level: every top-level
@@ -45,7 +45,7 @@ public final class Surfaces {
      *  like test suites are read there; the first one's error thrown. */
     public static void engineElementSites(String source) {
         RustParsers.provider().elementSites(source,
-                com.legend.parser.Dialect.LEGEND_ENGINE);
+                com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
 
     /** Every {@code Database} element where a declaration can stand, engine
@@ -53,7 +53,7 @@ public final class Surfaces {
      *  qualified name and its legend-engine JSON. */
     public static List<RustParsers.DatabaseSite> engineDatabases(String source) {
         return RustParsers.provider().databaseSites(source,
-                com.legend.parser.Dialect.LEGEND_ENGINE);
+                com.legend.parser.GrammarLevel.LEGEND_ENGINE);
     }
 
     /** The lexer's {@code ###Section} headers, in order: name and content offset. */

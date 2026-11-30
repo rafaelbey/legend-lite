@@ -153,11 +153,30 @@ final class HostJson {
     static Map<String, Object> wFailure(Failure x) {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("kind", x.kind().name());
-        o.put("message", x.message() == null ? null : x.message());
+        // its own message only where it has no record: a record's sentence is lite's words, made after the plan is read
+        // (stage B's BE, 2026-11-21, the one error model: no prose in the plan for an error that has its record)
+        o.put("message", x.ownMessage());
         o.put("phase", x.phase() == null ? null : x.phase().name());
         o.put("element", x.element() == null ? null : x.element());
         o.put("unjudgedReason", x.unjudgedReason() == null ? null : x.unjudgedReason());
-        o.put("where", x.where());
+        o.put("record", x.record() == null ? null : wRecord(x.record()));
+        return o;
+    }
+
+    /** An error's record: its code (qualified), its values, its position, its frames (each a code and its values). */
+    static Map<String, Object> wRecord(com.legend.error.ErrorRecord r) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("code", r.code().qualified());
+        o.put("values", r.values());
+        o.put("position", r.position());
+        List<Object> frames = new ArrayList<>();
+        for (com.legend.error.ErrorRecord.Frame f : r.frames()) {
+            Map<String, Object> fo = new LinkedHashMap<>();
+            fo.put("code", f.kind().qualified());
+            fo.put("values", f.values());
+            frames.add(fo);
+        }
+        o.put("frames", frames);
         return o;
     }
 
@@ -167,8 +186,51 @@ final class HostJson {
         com.legend.error.LegendCompileException.@Nullable Phase v_phase = absent(o, "phase", "Failure") ? null : com.legend.error.LegendCompileException.Phase.valueOf(str(o.get("phase")));
         @Nullable String v_element = absent(o, "element", "Failure") ? null : str(o.get("element"));
         @Nullable String v_unjudgedReason = absent(o, "unjudgedReason", "Failure") ? null : str(o.get("unjudgedReason"));
-        String v_where = str(field(o, "where", "Failure"));
-        return new Failure(v_kind, v_message, v_phase, v_element, v_unjudgedReason, v_where);
+        return new Failure(v_kind, v_message, v_phase, v_element, v_unjudgedReason,
+                absent(o, "record", "Failure") ? null : rRecord(obj(o.get("record"))));
+    }
+
+    static com.legend.error.ErrorRecord rRecord(Json.Obj o) {
+        com.legend.error.ErrorCode code = com.legend.error.ErrorCode.named(str(field(o, "code", "ErrorRecord")));
+        List<com.legend.error.ErrorRecord.Frame> frames = new ArrayList<>();
+        for (Json.Node n : ((Json.Arr) field(o, "frames", "ErrorRecord")).items()) {
+            Json.Obj f = obj(n);
+            if (!(com.legend.error.ErrorCode.named(str(field(f, "code", "ErrorRecord.Frame")))
+                    instanceof com.legend.error.FrameKind kind)) {
+                throw new IllegalArgumentException("a frame's code is a frame's: " + f);
+            }
+            frames.add(new com.legend.error.ErrorRecord.Frame(kind, strings(field(f, "values", "ErrorRecord.Frame"))));
+        }
+        List<String> values = strings(field(o, "values", "ErrorRecord"));
+        // its values its code's sentence's, refused here by name, never first where the sentence is said (the BE audit
+        // 5's L6, 2026-11-21)
+        // an assert's record holds its sentence's slots exactly (item 3, 2026-11-21)
+        if (code instanceof com.legend.error.AssertKind k && values.size() != k.arity()) {
+            throw new IllegalArgumentException("a record of " + k.qualified() + " has " + k.arity() + " values: " + o);
+        }
+        // a compile kind's at least its sentence's: it may carry facts its sentence does not print (MAIN_TABLE_*'s
+        // second; the BE audit 6's L-2, 2026-11-21: an exact count refused a record lite builds)
+        if (code instanceof com.legend.error.CompileKind c && values.size() < c.arity()) {
+            throw new IllegalArgumentException("a record of " + c.qualified() + " has at least " + c.arity()
+                    + " values: " + o);
+        }
+        if (code instanceof com.legend.error.ErrorKind k) {
+            try {
+                k.form(values.size(), i -> values.get(i).isEmpty());
+            } catch (IllegalStateException e) {
+                throw new IllegalArgumentException("a record of " + k.qualified() + ": " + e.getMessage(), e);
+            }
+        }
+        return new com.legend.error.ErrorRecord(code, values,
+                absent(o, "position", "ErrorRecord") ? null : str(o.get("position")), frames);
+    }
+
+    private static List<String> strings(Json.Node n) {
+        List<String> out = new ArrayList<>();
+        for (Json.Node v : ((Json.Arr) n).items()) {
+            out.add(str(v));
+        }
+        return out;
     }
 
     static Map<String, Object> wSideShape(SideShape x) {
@@ -286,15 +348,14 @@ final class HostJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("name", x.name());
         o.put("wantTrue", x.wantTrue());
-        o.put("message", x.message());
+        o.put("failure", wRecord(x.failure()));
         return o;
     }
 
     static HostJudgment.AllRows rHjAllRows(Json.Obj o) {
         String v_name = str(field(o, "name", "AllRows"));
         boolean v_wantTrue = bool(field(o, "wantTrue", "AllRows"));
-        String v_message = str(field(o, "message", "AllRows"));
-        return new HostJudgment.AllRows(v_name, v_wantTrue, v_message);
+        return new HostJudgment.AllRows(v_name, v_wantTrue, rRecord(obj(field(o, "failure", "AllRows"))));
     }
 
     static Map<String, Object> wHjRows(HostJudgment.Rows x) {
@@ -370,13 +431,15 @@ final class HostJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("collection", wSideFacts(x.collection()));
         o.put("value", wSideFacts(x.value()));
+        o.put("keys", wKeys(x.keys()));
         return o;
     }
 
     static HostJudgment.Contains rHjContains(Json.Obj o) {
         HostJudgment.SideFacts v_collection = rSideFacts(obj(field(o, "collection", "Contains")));
         HostJudgment.SideFacts v_value = rSideFacts(obj(field(o, "value", "Contains")));
-        return new HostJudgment.Contains(v_collection, v_value);
+        HostJudgment.Keys v_keys = rKeys(obj(field(o, "keys", "Contains")));
+        return new HostJudgment.Contains(v_collection, v_value, v_keys);
     }
 
     static Map<String, Object> wHjTolerance(HostJudgment.Tolerance x) {
@@ -444,13 +507,15 @@ final class HostJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("typeName", x.typeName() == null ? null : x.typeName());
         o.put("acceptedTypes", new ArrayList<Object>(x.acceptedTypes()));
+        o.put("valueClass", x.valueClass() == null ? null : x.valueClass());
         return o;
     }
 
     static HostJudgment.InstanceOf rHjInstanceOf(Json.Obj o) {
         @Nullable String v_typeName = absent(o, "typeName", "InstanceOf") ? null : str(o.get("typeName"));
         java.util.Set<String> v_acceptedTypes = new java.util.LinkedHashSet<>(readList(field(o, "acceptedTypes", "InstanceOf"), n0 -> str(n0)));
-        return new HostJudgment.InstanceOf(v_typeName, v_acceptedTypes);
+        @Nullable String v_valueClass = absent(o, "valueClass", "InstanceOf") ? null : str(o.get("valueClass"));
+        return new HostJudgment.InstanceOf(v_typeName, v_acceptedTypes, v_valueClass);
     }
 
     static Map<String, Object> wHjIs(HostJudgment.Is x) {
@@ -467,14 +532,15 @@ final class HostJson {
     static Map<String, Object> wHjDecided(HostJudgment.Decided x) {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("held", x.held());
-        o.put("message", x.message() == null ? null : x.message());
+        o.put("failure", x.failure() == null ? null : wRecord(x.failure()));
         return o;
     }
 
     static HostJudgment.Decided rHjDecided(Json.Obj o) {
         boolean v_held = bool(field(o, "held", "Decided"));
-        @Nullable String v_message = absent(o, "message", "Decided") ? null : str(o.get("message"));
-        return new HostJudgment.Decided(v_held, v_message);
+        com.legend.error.@Nullable ErrorRecord v_failure = absent(o, "failure", "Decided") ? null
+                : rRecord(obj(o.get("failure")));
+        return new HostJudgment.Decided(v_held, v_failure);
     }
 
     static Map<String, Object> wHjSameElements(HostJudgment.SameElements x) {
@@ -498,7 +564,6 @@ final class HostJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("name", x.name());
         o.put("wantEqual", x.wantEqual());
-        o.put("incidental", x.incidental());
         o.put("gridPair", x.gridPair());
         o.put("e", wSideFacts(x.e()));
         o.put("a", wSideFacts(x.a()));
@@ -510,13 +575,12 @@ final class HostJson {
     static HostJudgment.Equals rHjEquals(Json.Obj o) {
         String v_name = str(field(o, "name", "Equals"));
         boolean v_wantEqual = bool(field(o, "wantEqual", "Equals"));
-        boolean v_incidental = bool(field(o, "incidental", "Equals"));
         boolean v_gridPair = bool(field(o, "gridPair", "Equals"));
         HostJudgment.SideFacts v_e = rSideFacts(obj(field(o, "e", "Equals")));
         HostJudgment.SideFacts v_a = rSideFacts(obj(field(o, "a", "Equals")));
         HostJudgment.Keys v_keys = rKeys(obj(field(o, "keys", "Equals")));
         HostJudgment.FlatFacts v_flat = rFlatFacts(obj(field(o, "flat", "Equals")));
-        return new HostJudgment.Equals(v_name, v_wantEqual, v_incidental, v_gridPair, v_e, v_a, v_keys, v_flat);
+        return new HostJudgment.Equals(v_name, v_wantEqual, v_gridPair, v_e, v_a, v_keys, v_flat);
     }
 
     static Map<String, Object> wHjJson(HostJudgment.Json x) {
@@ -564,29 +628,21 @@ final class HostJson {
         return new HostJudgment.Raise(v_failure);
     }
 
-    static Map<String, Object> wHjEngineText(HostJudgment.EngineText x) {
+    static Map<String, Object> wHjEdgeJudged(HostJudgment.EdgeJudged x) {
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("name", x.name());
-        o.put("golden", x.golden() == null ? null : x.golden());
-        o.put("ours", x.ours() == null ? null : x.ours());
-        o.put("textEqual", x.textEqual());
-        o.put("decline", x.decline() == null ? null : x.decline());
-        o.put("oursOrigin", x.oursOrigin() == null ? null : x.oursOrigin());
+        o.put("judgment", TestPlanJson.extension(x.judgment()));
         o.put("appeal", x.appeal());
-        o.put("routed", x.routed());
+        o.put("sideOrigin", x.sideOrigin() == null ? null : x.sideOrigin());
+        o.put("counted", x.counted());
         return o;
     }
 
-    static HostJudgment.EngineText rHjEngineText(Json.Obj o) {
-        String v_name = str(field(o, "name", "EngineText"));
-        @Nullable String v_golden = absent(o, "golden", "EngineText") ? null : str(o.get("golden"));
-        @Nullable String v_ours = absent(o, "ours", "EngineText") ? null : str(o.get("ours"));
-        boolean v_textEqual = bool(field(o, "textEqual", "EngineText"));
-        @Nullable String v_decline = absent(o, "decline", "EngineText") ? null : str(o.get("decline"));
-        @Nullable String v_oursOrigin = absent(o, "oursOrigin", "EngineText") ? null : str(o.get("oursOrigin"));
-        int v_appeal = Math.toIntExact(num(field(o, "appeal", "EngineText")));
-        boolean v_routed = bool(field(o, "routed", "EngineText"));
-        return new HostJudgment.EngineText(v_name, v_golden, v_ours, v_textEqual, v_decline, v_oursOrigin, v_appeal, v_routed);
+    static HostJudgment.EdgeJudged rHjEdgeJudged(Json.Obj o) {
+        Extension v_judgment = TestPlanJson.readExtension(obj(field(o, "judgment", "EdgeJudged")));
+        int v_appeal = Math.toIntExact(num(field(o, "appeal", "EdgeJudged")));
+        @Nullable String v_sideOrigin = absent(o, "sideOrigin", "EdgeJudged") ? null : str(o.get("sideOrigin"));
+        boolean v_counted = bool(field(o, "counted", "EdgeJudged"));
+        return new HostJudgment.EdgeJudged(v_judgment, v_appeal, v_sideOrigin, v_counted);
     }
 
     static Map<String, Object> wHjAssertError(HostJudgment.AssertError x) {
@@ -612,14 +668,15 @@ final class HostJson {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("inner", wHostJudgment(x.inner()));
         o.put("innerSides", x.innerSides());
-        o.put("unplanned", x.unplanned() == null ? null : x.unplanned());
+        o.put("unplanned", x.unplanned() == null ? null : wFailure(x.unplanned()));
         return o;
     }
 
     static HostJudgment.Messaged rHjMessaged(Json.Obj o) {
         HostJudgment v_inner = rHostJudgment(obj(field(o, "inner", "Messaged")));
         int v_innerSides = Math.toIntExact(num(field(o, "innerSides", "Messaged")));
-        @Nullable String v_unplanned = absent(o, "unplanned", "Messaged") ? null : str(o.get("unplanned"));
+        @Nullable Failure v_unplanned = absent(o, "unplanned", "Messaged") ? null
+                : rFailure(obj(o.get("unplanned")));
         return new HostJudgment.Messaged(v_inner, v_innerSides, v_unplanned);
     }
 
@@ -744,6 +801,8 @@ final class HostJson {
         o.put("assertion", wAssertion(x.assertion()));
         o.put("judgment", wHostJudgment(x.judgment()));
         o.put("asks", x.asks());
+        o.put("message", x.message() == null ? null : TestPlanJson.side(x.message()));
+        o.put("messageShape", x.messageShape() == null ? null : wSideShape(x.messageShape()));
         return o;
     }
 
@@ -751,7 +810,11 @@ final class HostJson {
         Assertion v_assertion = rAssertion(obj(field(o, "assertion", "Part")));
         HostJudgment v_judgment = rHostJudgment(obj(field(o, "judgment", "Part")));
         int v_asks = Math.toIntExact(num(field(o, "asks", "Part")));
-        return new HostJudgment.Part(v_assertion, v_judgment, v_asks);
+        TestPlan.@Nullable Side v_message = absent(o, "message", "Part") ? null
+                : TestPlanJson.readSide(obj(o.get("message")));
+        @Nullable SideShape v_shape = absent(o, "messageShape", "Part") ? null
+                : rSideShape(obj(o.get("messageShape")));
+        return new HostJudgment.Part(v_assertion, v_judgment, v_asks, v_message, v_shape);
     }
 
     static Map<String, Object> wRootLoop(RootLoop x) {
@@ -772,6 +835,7 @@ final class HostJson {
         o.put("listenerName", x.listenerName());
         o.put("steps", list(x.steps(), e0 -> wRootStep(e0)));
         o.put("message", x.message() == null ? null : wRlMessage(x.message()));
+        o.put("unplanned", x.unplanned() == null ? null : wFailure(x.unplanned()));
         return o;
     }
 
@@ -779,43 +843,70 @@ final class HostJson {
         String v_listenerName = str(field(o, "listenerName", "Root"));
         List<RootLoop.Step> v_steps = readList(field(o, "steps", "Root"), n0 -> rRootStep(obj(n0)));
         RootLoop.@Nullable Message v_message = absent(o, "message", "Root") ? null : rRlMessage(obj(o.get("message")));
-        return new RootLoop.Root(v_listenerName, v_steps, v_message);
+        @Nullable Failure v_unplanned = absent(o, "unplanned", "Root") ? null : rFailure(obj(o.get("unplanned")));
+        return new RootLoop.Root(v_listenerName, v_steps, v_message, v_unplanned);
     }
 
     static Map<String, Object> wRlMessage(RootLoop.Message x) {
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("side", x.side() == null ? null : TestPlanJson.side(x.side()));
-        o.put("refusal", x.refusal() == null ? null : wFailure(x.refusal()));
+        o.put("side", TestPlanJson.side(x.side()));
         o.put("carried", x.carried());
         return o;
     }
 
     static RootLoop.Message rRlMessage(Json.Obj o) {
-        TestPlan.@Nullable Side v_side = absent(o, "side", "Message") ? null : TestPlanJson.readSide(obj(o.get("side")));
-        @Nullable Failure v_refusal = absent(o, "refusal", "Message") ? null : rFailure(obj(o.get("refusal")));
+        TestPlan.Side v_side = TestPlanJson.readSide(obj(field(o, "side", "Message")));
         boolean v_carried = bool(field(o, "carried", "Message"));
-        return new RootLoop.Message(v_side, v_refusal, v_carried);
+        return new RootLoop.Message(v_side, v_carried);
     }
 
     static Map<String, Object> wRsRow(RootLoop.Row x) {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("name", x.name());
         o.put("verdict", x.verdict());
-        o.put("refusal", x.refusal() == null ? null : wFailure(x.refusal()));
-        o.put("orElse", x.orElse() == null ? null : wFailure(x.orElse()));
-        o.put("appeal", x.appeal());
-        o.put("decline", x.decline());
+        o.put("report", wRsReport(x.report()));
+        o.put("message", x.message() == null ? null : wRlMessage(x.message()));
+        o.put("unplanned", x.unplanned() == null ? null : wFailure(x.unplanned()));
         return o;
     }
 
     static RootLoop.Row rRsRow(Json.Obj o) {
         String v_name = str(field(o, "name", "Row"));
         int v_verdict = Math.toIntExact(num(field(o, "verdict", "Row")));
-        @Nullable Failure v_refusal = absent(o, "refusal", "Row") ? null : rFailure(obj(o.get("refusal")));
-        @Nullable Failure v_orElse = absent(o, "orElse", "Row") ? null : rFailure(obj(o.get("orElse")));
-        int v_appeal = Math.toIntExact(num(field(o, "appeal", "Row")));
-        @Nullable String v_decline = absent(o, "decline", "Row") ? null : str(o.get("decline"));
-        return new RootLoop.Row(v_name, v_verdict, v_refusal, v_orElse, v_appeal, v_decline);
+        RootLoop.Report v_report = rRsReport(obj(field(o, "report", "Row")));
+        RootLoop.@Nullable Message v_message = absent(o, "message", "Row") ? null : rRlMessage(obj(o.get("message")));
+        @Nullable Failure v_unplanned = absent(o, "unplanned", "Row") ? null : rFailure(obj(o.get("unplanned")));
+        return new RootLoop.Row(v_name, v_verdict, v_report, v_message, v_unplanned);
+    }
+
+    static Map<String, Object> wRsReport(RootLoop.Report x) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("family", x.family().name());
+        o.put("want", x.want());
+        o.put("e", x.e() == null ? null : wSideFacts(x.e()));
+        o.put("a", x.a() == null ? null : wSideFacts(x.a()));
+        o.put("fixed", x.fixed() == null ? null : wRecord(x.fixed()));
+        o.put("index", x.index());
+        // (written only where the report holds them -- a record of objects listed by their keys: every other
+        // report's JSON is as it was before the field, which the plans' size pins hold; read back as absent)
+        if (x.keys() != null) {
+            o.put("keys", wKeys(x.keys()));
+        }
+        return o;
+    }
+
+    static RootLoop.Report rRsReport(Json.Obj o) {
+        RootLoop.Family v_family = RootLoop.Family.valueOf(str(field(o, "family", "Report")));
+        boolean v_want = bool(field(o, "want", "Report"));
+        HostJudgment.@Nullable SideFacts v_e = absent(o, "e", "Report") ? null : rSideFacts(obj(o.get("e")));
+        HostJudgment.@Nullable SideFacts v_a = absent(o, "a", "Report") ? null : rSideFacts(obj(o.get("a")));
+        com.legend.error.@Nullable ErrorRecord v_fixed = absent(o, "fixed", "Report") ? null
+                : rRecord(obj(o.get("fixed")));
+        int v_index = Math.toIntExact(num(field(o, "index", "Report")));
+        // (written only where held, wRsReport: read as absent where it is not there)
+        HostJudgment.@Nullable Keys v_keys = !o.has("keys") || o.get("keys") instanceof Json.Null ? null
+                : rKeys(obj(o.get("keys")));
+        return new RootLoop.Report(v_family, v_want, v_e, v_a, v_fixed, v_index, v_keys);
     }
 
     static Map<String, Object> wRsDecided(RootLoop.Decided x) {
@@ -831,167 +922,12 @@ final class HostJson {
         return new RootLoop.Decided(v_failure, v_reported);
     }
 
-    static Map<String, Object> wAgreement(Agreement x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("hostVerdict", x.hostVerdict());
-        o.put("raisingVerdict", x.raisingVerdict());
-        return o;
+    static Map<String, Object> wRsJudged(RootLoop.Judged x) {
+        return new LinkedHashMap<>();
     }
 
-    static Agreement rAgreement(Json.Obj o) {
-        int v_hostVerdict = Math.toIntExact(num(field(o, "hostVerdict", "Agreement")));
-        int v_raisingVerdict = Math.toIntExact(num(field(o, "raisingVerdict", "Agreement")));
-        return new Agreement(v_hostVerdict, v_raisingVerdict);
-    }
-
-    static Map<String, Object> wAppeal(Appeal x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("number", x.number());
-        o.put("name", x.name());
-        o.put("kind", x.kind().name());
-        o.put("contract", x.contract() == null ? null : x.contract());
-        o.put("rows", x.rows() == null ? null : wAppealRows(x.rows()));
-        o.put("batched", x.batched() == null ? null : wAppealBatched(x.batched()));
-        o.put("joins", x.joins());
-        return o;
-    }
-
-    static Appeal rAppeal(Json.Obj o) {
-        int v_number = Math.toIntExact(num(field(o, "number", "Appeal")));
-        String v_name = str(field(o, "name", "Appeal"));
-        Appeal.Kind v_kind = Appeal.Kind.valueOf(str(field(o, "kind", "Appeal")));
-        @Nullable String v_contract = absent(o, "contract", "Appeal") ? null : str(o.get("contract"));
-        Appeal.@Nullable Rows v_rows = absent(o, "rows", "Appeal") ? null : rAppealRows(obj(o.get("rows")));
-        Appeal.@Nullable Batched v_batched = absent(o, "batched", "Appeal") ? null : rAppealBatched(obj(o.get("batched")));
-        int v_joins = Math.toIntExact(num(field(o, "joins", "Appeal")));
-        return new Appeal(v_number, v_name, v_kind, v_contract, v_rows, v_batched, v_joins);
-    }
-
-    static Map<String, Object> wAppealRows(Appeal.Rows x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("rows", wAppealRead(x.rows()));
-        o.put("population", wAppealRead(x.population()));
-        o.put("replaySql", x.replaySql() == null ? null : x.replaySql());
-        o.put("mappingFqn", x.mappingFqn() == null ? null : x.mappingFqn());
-        o.put("classFqn", x.classFqn() == null ? null : x.classFqn());
-        o.put("extentSubset", x.extentSubset());
-        o.put("ordered", x.ordered());
-        o.put("sortKeys", x.sortKeys() == null ? null : list(x.sortKeys(), e0 -> e0));
-        o.put("goldenPlan", x.goldenPlan() == null ? null : x.goldenPlan());
-        o.put("planBindings", map(x.planBindings(), e0 -> list(e0, e1 -> e1)));
-        o.put("temps", list(x.temps(), e0 -> wAppealTemp(e0)));
-        o.put("seed", x.seed() == null ? null : wAppealSeed(x.seed()));
-        o.put("on", com.legend.executionplan.PlanJson.targetJson(x.on()));
-        o.put("enums", wAppealEnums(x.enums()));
-        return o;
-    }
-
-    static Map<String, Object> wAppealEnums(Appeal.Enums x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("enums", list(x.enums(), e0 -> e0));
-        o.put("decodes", map(x.decodes(), e0 -> map(e0, e1 -> e1)));
-        o.put("properties", map(x.properties(), e0 -> e0));
-        return o;
-    }
-
-    static Appeal.Enums rAppealEnums(Json.Obj o) {
-        List<String> v_enums = readList(field(o, "enums", "Enums"), n0 -> str(n0));
-        Map<String, Map<String, String>> v_decodes = readMap(field(o, "decodes", "Enums"),
-                n0 -> readMap(n0, n1 -> str(n1)));
-        Map<String, String> v_properties = readMap(field(o, "properties", "Enums"), n0 -> str(n0));
-        return new Appeal.Enums(v_enums, v_decodes, v_properties);
-    }
-
-    static Appeal.Rows rAppealRows(Json.Obj o) {
-        Appeal.Read v_rows = rAppealRead(obj(field(o, "rows", "Rows")));
-        Appeal.Read v_population = rAppealRead(obj(field(o, "population", "Rows")));
-        @Nullable String v_replaySql = absent(o, "replaySql", "Rows") ? null : str(o.get("replaySql"));
-        @Nullable String v_mappingFqn = absent(o, "mappingFqn", "Rows") ? null : str(o.get("mappingFqn"));
-        @Nullable String v_classFqn = absent(o, "classFqn", "Rows") ? null : str(o.get("classFqn"));
-        boolean v_extentSubset = bool(field(o, "extentSubset", "Rows"));
-        boolean v_ordered = bool(field(o, "ordered", "Rows"));
-        @Nullable List<String> v_sortKeys = absent(o, "sortKeys", "Rows") ? null : readList(o.get("sortKeys"), n0 -> str(n0));
-        @Nullable String v_goldenPlan = absent(o, "goldenPlan", "Rows") ? null : str(o.get("goldenPlan"));
-        Map<String, List<String>> v_planBindings = readMap(field(o, "planBindings", "Rows"), n0 -> readList(n0, n1 -> str(n1)));
-        List<Appeal.TempTable> v_temps = readList(field(o, "temps", "Rows"), n0 -> rAppealTemp(obj(n0)));
-        Appeal.@Nullable InListSeed v_seed = absent(o, "seed", "Rows") ? null : rAppealSeed(obj(o.get("seed")));
-        ExecutionPlan.Target v_on = com.legend.executionplan.PlanJson.targetOf(obj(field(o, "on", "Rows")));
-        Appeal.Enums v_enums = rAppealEnums(obj(field(o, "enums", "Rows")));
-        return new Appeal.Rows(v_rows, v_population, v_replaySql, v_mappingFqn, v_classFqn, v_extentSubset, v_ordered, v_sortKeys, v_goldenPlan, v_planBindings, v_temps, v_seed, v_on, v_enums);
-    }
-
-    static Map<String, Object> wAppealRead(Appeal.Read x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("side", x.side() == null ? null : TestPlanJson.side(x.side()));
-        o.put("shape", x.shape() == null ? null : wSideShape(x.shape()));
-        o.put("failure", x.failure() == null ? null : wFailure(x.failure()));
-        o.put("unlisted", x.unlisted() == null ? null : wAppealUnlisted(x.unlisted()));
-        return o;
-    }
-
-    static Map<String, Object> wAppealUnlisted(Appeal.Unlisted x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("simpleName", x.simpleName());
-        o.put("message", x.message());
-        return o;
-    }
-
-    static Appeal.Unlisted rAppealUnlisted(Json.Obj o) {
-        String v_simpleName = str(field(o, "simpleName", "Unlisted"));
-        @Nullable String v_message = absent(o, "message", "Unlisted") ? null : str(o.get("message"));
-        return new Appeal.Unlisted(v_simpleName, v_message);
-    }
-
-    static Appeal.Read rAppealRead(Json.Obj o) {
-        TestPlan.@Nullable Side v_side = absent(o, "side", "Read") ? null : TestPlanJson.readSide(obj(o.get("side")));
-        @Nullable SideShape v_shape = absent(o, "shape", "Read") ? null : rSideShape(obj(o.get("shape")));
-        @Nullable Failure v_failure = absent(o, "failure", "Read") ? null : rFailure(obj(o.get("failure")));
-        Appeal.@Nullable Unlisted v_unlisted = absent(o, "unlisted", "Read") ? null
-                : rAppealUnlisted(obj(o.get("unlisted")));
-        return new Appeal.Read(v_side, v_shape, v_failure, v_unlisted);
-    }
-
-    static Map<String, Object> wAppealTemp(Appeal.TempTable x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("name", x.name());
-        o.put("kind", x.kind());
-        o.put("values", list(x.values(), e0 -> e0));
-        return o;
-    }
-
-    static Appeal.TempTable rAppealTemp(Json.Obj o) {
-        String v_name = str(field(o, "name", "TempTable"));
-        String v_kind = str(field(o, "kind", "TempTable"));
-        List<String> v_values = readList(field(o, "values", "TempTable"), n0 -> str(n0));
-        return new Appeal.TempTable(v_name, v_kind, v_values);
-    }
-
-    static Map<String, Object> wAppealSeed(Appeal.InListSeed x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("kind", x.kind());
-        o.put("values", list(x.values(), e0 -> e0));
-        return o;
-    }
-
-    static Appeal.InListSeed rAppealSeed(Json.Obj o) {
-        String v_kind = str(field(o, "kind", "InListSeed"));
-        List<String> v_values = readList(field(o, "values", "InListSeed"), n0 -> str(n0));
-        return new Appeal.InListSeed(v_kind, v_values);
-    }
-
-    static Map<String, Object> wAppealBatched(Appeal.Batched x) {
-        Map<String, Object> o = new LinkedHashMap<>();
-        o.put("golden", x.golden());
-        o.put("ours", x.ours() == null ? null : x.ours());
-        o.put("textEqual", x.textEqual());
-        return o;
-    }
-
-    static Appeal.Batched rAppealBatched(Json.Obj o) {
-        String v_golden = str(field(o, "golden", "Batched"));
-        @Nullable String v_ours = absent(o, "ours", "Batched") ? null : str(o.get("ours"));
-        boolean v_textEqual = bool(field(o, "textEqual", "Batched"));
-        return new Appeal.Batched(v_golden, v_ours, v_textEqual);
+    static RootLoop.Judged rRsJudged(Json.Obj o) {
+        return new RootLoop.Judged();
     }
 
     static Map<String, Object> wKindClass(KindClass x) {
@@ -1156,10 +1092,10 @@ final class HostJson {
                 o.putAll(wHjRaise(m));
                 yield o;
             }
-            case HostJudgment.EngineText m -> {
+            case HostJudgment.EdgeJudged m -> {
                 Map<String, Object> o = new LinkedHashMap<>();
-                o.put(TAG, "EngineText");
-                o.putAll(wHjEngineText(m));
+                o.put(TAG, "EdgeJudged");
+                o.putAll(wHjEdgeJudged(m));
                 yield o;
             }
             case HostJudgment.AssertError m -> {
@@ -1172,6 +1108,13 @@ final class HostJson {
                 Map<String, Object> o = new LinkedHashMap<>();
                 o.put(TAG, "Messaged");
                 o.putAll(wHjMessaged(m));
+                yield o;
+            }
+            case HostJudgment.Negated m -> {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put(TAG, "Negated");
+                o.put("inner", wHostJudgment(m.inner()));
+                o.put("kind", m.kind());
                 yield o;
             }
         };
@@ -1200,9 +1143,11 @@ final class HostJson {
             case "Json" -> rHjJson(o);
             case "Rendered" -> rHjRendered(o);
             case "Raise" -> rHjRaise(o);
-            case "EngineText" -> rHjEngineText(o);
+            case "EdgeJudged" -> rHjEdgeJudged(o);
             case "AssertError" -> rHjAssertError(o);
             case "Messaged" -> rHjMessaged(o);
+            case "Negated" -> new HostJudgment.Negated(rHostJudgment(obj(field(o, "inner", "Negated"))),
+                    str(field(o, "kind", "Negated")));
             default -> throw new IllegalArgumentException("no member '" + tag + "' of HostJudgment");
         };
     }
@@ -1280,6 +1225,12 @@ final class HostJson {
                 o.putAll(wRsDecided(m));
                 yield o;
             }
+            case RootLoop.Judged m -> {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put(TAG, "Judged");
+                o.putAll(wRsJudged(m));
+                yield o;
+            }
         };
     }
 
@@ -1288,6 +1239,7 @@ final class HostJson {
         return switch (tag) {
             case "Row" -> rRsRow(o);
             case "Decided" -> rRsDecided(o);
+            case "Judged" -> rRsJudged(o);
             default -> throw new IllegalArgumentException("no member '" + tag + "' of Step");
         };
     }

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,20 +93,39 @@ final class TestRunTest {
                 + "' AS actual, CAST(NULL AS VARCHAR) AS unjudged, FALSE AS lenient", verdictColumns());
     }
 
+    /** A fused statement of two members: a row per member, its number first, its columns shared by position and type
+     *  (item 3's S4, 2026-11-22: two seven-column members write the same five columns). */
     private static ExecutionPlan.TdsResult fused(String sql) {
+        List<ExecutionPlan.Column> columns = new ArrayList<>();
+        columns.add(col("__m", "Integer", "INTEGER"));
+        List<ExecutionPlan.Column> verdict = verdictColumns();
+        for (int k = 0; k < verdict.size(); k++) {
+            ExecutionPlan.Column c = verdict.get(k);
+            columns.add(new ExecutionPlan.Column("__s" + k, c.type(), c.multiplicity(), c.slot(), null, null));
+        }
+        return relation(sql, columns);
+    }
+
+    /** Each member's row in {@link #fused}'s columns: the five shared columns after the member's number. */
+    private static final List<List<Integer>> LAYOUT = List.of(List.of(1, 2, 3, 4, 5), List.of(1, 2, 3, 4, 5));
+
+    /** The HOST judge's side batch (HostSideBatch): its rows, each its side's index first -- a statement of its own,
+     *  not the database judge's fused row. */
+    private static ExecutionPlan.TdsResult hostBatch() {
         List<ExecutionPlan.Column> columns = new ArrayList<>();
         columns.add(col("ix", "Integer", "INTEGER"));
         columns.addAll(verdictColumns());
-        return relation(sql, columns);
+        return relation("SELECT 0 AS ix, TRUE AS verdict, 'x' AS expected, 'x' AS actual,"
+                + " CAST(NULL AS VARCHAR) AS unjudged, FALSE AS lenient", columns);
     }
 
     /** A hand-made plan's body facts (C5-J item 2, 2026-11-15: the plan carries them): no effects, no seeds, verdicts. */
     private static final com.legend.testexecutionplan.BodyFacts FACTS =
             new com.legend.testexecutionplan.BodyFacts(false, false, true, "A");
 
-    private static final String FUSED = "SELECT 0 AS ix, TRUE AS verdict, 'x' AS expected, 'x' AS actual,"
-            + " CAST(NULL AS VARCHAR) AS unjudged, FALSE AS lenient"
-            + " UNION ALL SELECT 1, FALSE, 'a', 'b', CAST(NULL AS VARCHAR), FALSE";
+    private static final String FUSED = "SELECT 1 AS __m, FALSE AS __s0, 'a' AS __s1, 'b' AS __s2,"
+            + " CAST(NULL AS VARCHAR) AS __s3, FALSE AS __s4"
+            + " UNION ALL SELECT 0, TRUE, 'x', 'x', CAST(NULL AS VARCHAR), FALSE";
 
     /** Two asserts: one holding, one not; each with a base of one rows side and one constant side. */
     private static TestPlan.Verdicts group(ExecutionPlan.TdsResult fused) {
@@ -117,7 +137,9 @@ final class TestRunTest {
                 List.of(left, right), wrapper(true, "x", "x"));
         TestPlan.Verdict second = new TestPlan.Verdict(nextVerdictId(), "assertEquals@3", "assertEquals",
                 List.of(left, right), wrapper(false, "a", "b"));
-        return new TestPlan.Verdicts(List.of(first, second), fused, TestPlan.JudgingRules.LITE);
+        // the database judge's fused statement carries each member's columns; the host's side batch none
+        boolean database = fused != null && fused.columns().get(0).name().equals("__m");
+        return new TestPlan.Verdicts(List.of(first, second), fused, null, null, database ? LAYOUT : null);
     }
 
     /** What the judges and the program's sink received, in order. */
@@ -147,6 +169,11 @@ final class TestRunTest {
 
         @Override
         public void reader(SideReader reader) {
+        }
+
+        @Override
+        public String raisedMessage(TestPlan.Verdict verdict, RuntimeException error) {
+            return String.valueOf(error.getMessage());
         }
 
         @Override
@@ -217,7 +244,7 @@ final class TestRunTest {
         TestPlan.Verdicts group = new TestPlan.Verdicts(List.of(
                 new TestPlan.Verdict(nextVerdictId(), "assert@1", "assert", List.of(base), null, raising),
                 new TestPlan.Verdict(nextVerdictId(), "assert@2", "assert", List.of(base), null, message)),
-                null, TestPlan.JudgingRules.LITE);
+                null);
         List<Object> read = new ArrayList<>();
         SideReader[] reader = new SideReader[1];
         Recording sink = new Recording() {
@@ -258,8 +285,10 @@ final class TestRunTest {
     }
 
     @Test
-    @DisplayName("the database rejects the fused statement: the judges told, the program fails by the verdicts' names,"
-            + " no wrapper run in its place (P1.2: exec runs only the plan's statements)")
+    @DisplayName("the database rejects the fused statement: the judges handed the rejection (they judge its segment on"
+            + " it, raising it at its first verdict, as the host's batch does), no verdict handed a row, the program"
+            + " fails with the database's own error, no wrapper run in its place (P1.2: exec runs only the plan's"
+            + " statements)")
     void aRejectedFusedStatementFailsTheProgram() {
         Recording sink = new Recording();
         com.legend.error.DataError e = assertThrows(com.legend.error.DataError.class,
@@ -267,11 +296,12 @@ final class TestRunTest {
                         sink));
         assertEquals(1, sink.events.size(), sink.events.toString());
         assertTrue(sink.events.get(0).startsWith("fused rejected: "), sink.events.get(0));
-        // the database's own error first, the verdicts named after it (round 25, 2026-11-09)
-        assertTrue(e.getMessage().startsWith(e.getCause().getMessage()), e.getMessage());
-        assertTrue(e.getMessage().endsWith(" (the database rejected the verdict statement of [assertEquals@2,"
-                + " assertEquals@3])"), e.getMessage());
-        assertTrue(sink.verdictRows.isEmpty(), "no wrapper ran in the fused statement's place");
+        // the database's own error, as the host judge's batch raises it (the compatibility program's A4 gate,
+        // 2026-11-19: until then the verdicts' names followed it, and the two judges' runs ended differently)
+        assertTrue(e.getMessage().contains("no_such_table_s1b"), e.getMessage());
+        assertFalse(e.getMessage().contains("rejected the verdict statement"), e.getMessage());
+        assertTrue(sink.verdictRows.stream().allMatch(java.util.Objects::isNull),
+                "no wrapper ran in the fused statement's place: " + sink.verdictRows);
     }
 
     @Test
@@ -282,7 +312,7 @@ final class TestRunTest {
         TestPlan.Verdict unjudged = new TestPlan.Verdict(nextVerdictId(), "assertIs@4", "assertIs",
                 g.verdicts().get(0).base(), null);
         TestPlan.Verdicts withUnjudged = new TestPlan.Verdicts(
-                List.of(g.verdicts().get(0), unjudged, g.verdicts().get(1)), null, TestPlan.JudgingRules.LITE);
+                List.of(g.verdicts().get(0), unjudged, g.verdicts().get(1)), null);
         Recording sink = new Recording();
         run(plan(TestPlan.Judge.DATABASE, withUnjudged), sessions(), sink);
         // 2026-11-03 (assertError an ordinary verdict under the database judge, ruling N3): a verdict with sides and no
@@ -299,22 +329,13 @@ final class TestRunTest {
     @DisplayName("host judging: each verdict's sides as typed rows, a constant side its text cells; nothing fused is sent")
     void hostJudgingHandsTheSides() throws IOException {
         Recording sink = new Recording();
-        run(plan(TestPlan.Judge.HOST, group(fused(FUSED))), sessions(), sink);
+        run(plan(TestPlan.Judge.HOST, group(hostBatch())), sessions(), sink);
         assertEquals(List.of("sides assertEquals@2", "sides assertEquals@3"), sink.events);
         List<PlanRunner.Rows> first = sink.sides.get(0);
         assertEquals(2, first.size());
         assertEquals(List.of(3L), first.get(0).rows().get(0), "the rows side, read from the database");
         assertEquals(List.of("3"), first.get(1).rows().get(0), "the constant side, its text cell as written");
         assertEquals("Integer", first.get(1).columns().get(0).type());
-    }
-
-    @Test
-    @DisplayName("both: the sides first, then the database rows, per group")
-    void bothJudgesHandsSidesThenRows() throws IOException {
-        Recording sink = new Recording();
-        run(plan(TestPlan.Judge.AGREEMENT, group(fused(FUSED))), sessions(), sink);
-        assertEquals(List.of("sides assertEquals@2", "sides assertEquals@3", "fused", "verdict assertEquals@2",
-                "verdict assertEquals@3"), sink.events);
     }
 
     @Test
@@ -361,8 +382,7 @@ final class TestRunTest {
                 null);
         TestPlan plan = new TestPlan(List.of(), List.of(
                 new TestPlan.Run(new ExecutionPlan.Check(ExecutionPlan.Sql.of("SELECT 1", target))),
-                new TestPlan.Verdicts(List.of(g.verdicts().get(0), g.verdicts().get(1), third), g.fused(),
-                        TestPlan.JudgingRules.LITE),
+                new TestPlan.Verdicts(List.of(g.verdicts().get(0), g.verdicts().get(1), third), g.fused()),
                 new TestPlan.Run(relation("SELECT 7 AS value", List.of(col("value", "Integer", "INTEGER"))))),
                 TestPlan.Judge.DATABASE, Map.of(), Map.of(), false, target, FACTS);
         String json = TestPlanJson.write(plan);
@@ -377,7 +397,7 @@ final class TestRunTest {
     private static TestPlan.Verdicts oneVerdict(String name, String sql) {
         TestPlan.Side side = new TestPlan.Side.Rows(relation(sql, List.of(col("value", "Integer", "INTEGER"))));
         return new TestPlan.Verdicts(List.of(new TestPlan.Verdict(nextVerdictId(), name, "assert", List.of(side), null)),
-                null, TestPlan.JudgingRules.LITE);
+                null);
     }
 
     @Test
@@ -403,14 +423,14 @@ final class TestRunTest {
         TestPlan.Side three = new TestPlan.Side.Constant(List.of(col("value", "Integer", null)),
                 List.of(List.of("3")), false);
         TestPlan.Verdicts then = new TestPlan.Verdicts(List.of(new TestPlan.Verdict(nextVerdictId(), "then@1",
-                "assertEquals", List.of(three, three), null)), null, TestPlan.JudgingRules.LITE);
+                "assertEquals", List.of(three, three), null)), null);
         TestPlan.Verdicts otherwise = new TestPlan.Verdicts(List.of(new TestPlan.Verdict(nextVerdictId(), "else@1",
-                "assertEquals", List.of(three, three), null)), null, TestPlan.JudgingRules.LITE);
+                "assertEquals", List.of(three, three), null)), null);
         TestPlan.Branch inner = new TestPlan.Branch(yes, List.of(), List.of(otherwise));
         TestPlan.Branch branch = new TestPlan.Branch(yes, List.of(then, inner), List.of(otherwise));
         Recording sink = new Recording();
-        run(plan(TestPlan.Judge.AGREEMENT, branch), PlanSessions.shared(), sink);
-        assertEquals(List.of("sides then@1", "verdict then@1"), sink.events);
+        run(plan(TestPlan.Judge.HOST, branch), PlanSessions.shared(), sink);
+        assertEquals(List.of("sides then@1"), sink.events);
     }
 
     @Test
@@ -421,7 +441,7 @@ final class TestRunTest {
         TestPlan.Side three = new TestPlan.Side.Constant(List.of(col("value", "Integer", null)),
                 List.of(List.of("3")), false);
         TestPlan.Verdicts step = new TestPlan.Verdicts(List.of(new TestPlan.Verdict(nextVerdictId(), "assertError@1",
-                "assertError", List.of(three), null)), null, TestPlan.JudgingRules.LITE);
+                "assertError", List.of(three), null)), null);
         Recording sink = new Recording();
         run(plan(TestPlan.Judge.DATABASE, step), PlanSessions.shared(), sink);
         assertEquals(List.of("sides assertError@1", "verdict assertError@1"), sink.events);
@@ -442,8 +462,8 @@ final class TestRunTest {
         String json = TestPlanJson.write(plan);
         assertEquals(plan, TestPlanJson.read(json), "the plan read back differs");
         assertTrue(json.contains("\"_type\":\"branch\""), json);
-        // the rules each verdict group is judged by are the plan's own (the explicit rule, 2026-11-04)
-        assertTrue(json.contains("\"rules\":\"lite\""), json);
+        // a plan carries no judging rules (version 32, train 17, 2026-11-18: the two-form kinds decide them)
+        assertTrue(!json.contains("\"rules\""), json);
         assertTrue(!plan.answers(), "a plan that only branches answers no rows");
         assertThrows(IllegalStateException.class, plan::answerShape, "a plan that only branches answers no rows");
         assertThrows(IllegalArgumentException.class, () -> new TestPlan.Branch(condition,
@@ -484,14 +504,14 @@ final class TestRunTest {
         TestPlan.Run write = new TestPlan.Run(new ExecutionPlan.Update(ExecutionPlan.Sql.of(
                 "INSERT INTO m3b_w VALUES (1)", target), null));
         TestPlan.Verdicts held = group(fused(FUSED));
-        TestPlan.Verdicts guarded = new TestPlan.Verdicts(held.verdicts(), held.fused(), sp, held.rules());
+        TestPlan.Verdicts guarded = new TestPlan.Verdicts(held.verdicts(), held.fused(), sp, null, held.layout());
         Recording ran = new Recording();
         run(plan(TestPlan.Judge.DATABASE, write, guarded), sessions(), ran);
         assertEquals(2, ran.verdictRows.size());
         assertEquals(0, count("m3b_sp"), "no savepoint statement around the fused statement");
         TestPlan.Verdicts rejected = group(fused("SELECT * FROM no_such_table_m3b"));
         assertThrows(com.legend.error.DataError.class, () -> run(plan(TestPlan.Judge.DATABASE, write,
-                new TestPlan.Verdicts(rejected.verdicts(), rejected.fused(), sp, rejected.rules())), sessions(),
+                new TestPlan.Verdicts(rejected.verdicts(), rejected.fused(), sp, null, rejected.layout())), sessions(),
                 new Recording()));
         assertEquals(0, count("m3b_sp"), "the rejection sent no savepoint statement and ran no wrapper");
     }

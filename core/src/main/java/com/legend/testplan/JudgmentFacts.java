@@ -28,12 +28,36 @@ final class JudgmentFacts {
     private JudgmentFacts() {
     }
 
+    /** Whether no Variant is among either side's values (after {@link #refuseIdentityOnly}'s refusal). */
+    static boolean computed(TypedSpec e, TypedSpec a) {
+        return com.legend.lowering.SideEqualities.refuseIdentityOnly(e, a) == com.legend.compiler.spec.typed.VariantEquality.Verdict.COMPUTED;
+    }
+
+    /** Whether a side's Variants meet values of other types alone (after {@link #refuseIdentityOnly}'s refusal). */
+    static boolean variantDisjoint(TypedSpec e, TypedSpec a) {
+        return com.legend.lowering.SideEqualities.refuseIdentityOnly(e, a) == com.legend.compiler.spec.typed.VariantEquality.Verdict.DISJOINT;
+    }
+
+    /** A membership of or in a Variant (after {@link #refuseIdentityOnly}'s refusal): the database judge's has no
+     *  typed form. */
+    static boolean variantMembership(TypedSpec coll, TypedSpec val) {
+        return variantDisjoint(coll, val) || PlatformTypes.isVariant(coll.info().type())
+                || PlatformTypes.isVariant(val.info().type());
+    }
+
     /** {@code s}'s static facts: the keyed class it declares, its kind class, whether it is Any-stamped, Nil-typed, a
      *  map carrier; its type's name for the census and the declared type's name its values are judged by. */
     static HostJudgment.SideFacts sideFacts(TypedSpec s) {
-        Type t = s.info().type();
+        Type t = sideType(s);
         return new HostJudgment.SideFacts(EqualityKeys.fqnOf(t), kindOf(t), AssertVerdicts.isAnyStamped(s),
                 PlatformTypes.isNil(t), PlatformTypes.isMapCarrier(t), AssertVerdicts.typeName(s), t.typeName());
+    }
+
+    /** A side's type for the judges: its own, or where it is declared Any and is a cast of a Variant (written
+     *  {@code v->cast(@Any)}), the Variant it is -- a fact the plan reads off the expression, so both judges read the
+     *  side as one (the audit of 8477c703, 2026-11-23: reading every Any side as a Variant made an Integer one). */
+    static Type sideType(TypedSpec s) {
+        return com.legend.compiler.spec.typed.VariantEquality.sideType(s);
     }
 
     /** The kind class of a type; null for a shape with no equality kind. */
@@ -79,6 +103,8 @@ final class JudgmentFacts {
      * keyed class a value in a key slot that declares no keyed class may carry as its own -- read once, here.
      */
     static HostJudgment.Keys keys(TypedSpec eSpec, TypedSpec aSpec, ModelContext ctx) {
+        // the host's comparison families (equals, contains, sameElements) all read their two sides' facts here
+        com.legend.lowering.SideEqualities.refuseIdentityOnly(eSpec, aSpec);
         String ef = EqualityKeys.fqnOf(eSpec.info().type());
         String af = EqualityKeys.fqnOf(aSpec.info().type());
         boolean eSubA = false;
@@ -90,6 +116,10 @@ final class JudgmentFacts {
         EqualityKeys e = ef != null && (ef.equals(af) || eSubA) ? EqualityKeys.resolve(ctx, eSpec.info().type())
                 : null;
         EqualityKeys a = aSubE ? EqualityKeys.resolve(ctx, aSpec.info().type()) : null;
+        // the two sides' own classes: a key declared Variant compares their Variants (register S401) -- never the classes
+        // an Any slot may hold, read below (one keyed class with a Variant key in the model is no Pair's)
+        com.legend.compiler.spec.typed.VariantEquality.refuseVariantKeys(e);
+        com.legend.compiler.spec.typed.VariantEquality.refuseVariantKeys(a);
         Map<String, KeyTree> byClass = new LinkedHashMap<>();
         Set<String> seen = new java.util.HashSet<>();
         ownClassesOfTheSlots(e, ctx, byClass, seen);
@@ -146,10 +176,9 @@ final class JudgmentFacts {
      * mapping that maps none decodes BY NAME, the identity over the enumeration's values (real pure's); a source value
      * naming another enumeration's value decodes nothing (no entry).
      */
-    static com.legend.testexecutionplan.Appeal.Enums enumsOf(ModelContext ctx, @Nullable String mappingFqn,
-            @Nullable String classFqn, com.legend.testexecutionplan.Appeal.Read rows) {
+    static com.legend.testexecutionplan.EnumFacts enumsOf(ModelContext ctx, @Nullable String mappingFqn,
+            @Nullable String classFqn, com.legend.testexecutionplan.@Nullable SideShape shape) {
         java.util.Set<String> enums = new java.util.LinkedHashSet<>();
-        com.legend.testexecutionplan.SideShape shape = rows.shape();
         for (com.legend.testexecutionplan.SideShape.Column column : shape == null
                 ? java.util.List.<com.legend.testexecutionplan.SideShape.Column>of() : shape.columns()) {
             if (ctx.findEnum(column.type()).isPresent()) {
@@ -170,7 +199,7 @@ final class JudgmentFacts {
                 }
             }
         }
-        return new com.legend.testexecutionplan.Appeal.Enums(java.util.List.copyOf(enums), decodes, properties);
+        return new com.legend.testexecutionplan.EnumFacts(java.util.List.copyOf(enums), decodes, properties);
     }
 
     /** {@code classFqn}'s properties of an enumeration type into {@code out} (a name already there is a more derived
@@ -195,7 +224,7 @@ final class JudgmentFacts {
     /** {@code enumFqn} decoded under {@code mappingFqn}: a source value to the value's name; null where the mapping's
      *  enumeration mapping reads another enumeration's value, or the enumeration is unknown. */
     private static @Nullable Map<String, String> decodeOf(ModelContext ctx, String mappingFqn, String enumFqn) {
-        var em = com.legend.plan.PlanText.enumMappingOf(ctx, mappingFqn, enumFqn);
+        var em = com.legend.plan.EnumMappings.of(ctx, mappingFqn, enumFqn);
         if (em == null) {
             var en = ctx.findEnum(enumFqn).orElse(null);
             if (en == null) {

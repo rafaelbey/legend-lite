@@ -76,74 +76,8 @@ public final class CanonicalDivergence {
         record("assertSameElements", held, byteEqual(e, a, true));
     }
 
-    /** R1b — the GRID channel (toCSV text verdicts): the actual side is
-     * ALREADY the platform's SQL-side render (Render = engine toCSV,
-     * H3 headline), so the byte answer is plain string equality; the
-     * census measures how often TdsCompare.renderedText's KEPT
-     * leniencies (row multiset, bounded float tolerance) do work the
-     * byte channel would refuse. */
-    public static void probeGridText(String expected, String actual,
-            boolean held, boolean sorted, String form) {
-        if (expected.equals(actual)) {
-            record("gridText", held, "EQUAL");
-            return;
-        }
-        // The CSVJOIN family spells the whole grid on ONE line (rows
-        // joined by the form's separator), which hid row-order drift
-        // from the line-based classifier as cell-diff@line0. Normalize
-        // rows to lines FIRST so one classifier judges every form —
-        // applied to both sides identically, so the multiset check
-        // below stays two-sided.
-        if (form.startsWith("CSVJOIN:")) {
-            String sep = form.substring("CSVJOIN:".length());
-            expected = expected.replace(sep, "\n");
-            actual = actual.replace(sep, "\n");
-        }
-        // name the first difference so the census classifies WHICH
-        // leniency did the work (row order vs cell spelling)
-        String[] el = expected.split("\\n", -1);
-        String[] al = actual.split("\\n", -1);
-        String why;
-        if (el.length != al.length) {
-            why = "line-count " + el.length + "!=" + al.length;
-        } else {
-            int i = 0;
-            while (i < el.length && el[i].equals(al[i])) {
-                i++;
-            }
-            java.util.List<String> es = new java.util.ArrayList<>(List.of(el));
-            java.util.List<String> as = new java.util.ArrayList<>(List.of(al));
-            java.util.Collections.sort(es);
-            java.util.Collections.sort(as);
-            why = es.equals(as)
-                    ? "row-order-only@line" + i
-                    : "cell-diff@line" + i + " e<" + trunc(el[i]) + "> a<"
-                            + trunc(al[i]) + ">";
-        }
-        // Row order on an UNORDERED chain is undefined on BOTH backends
-        // (no ORDER BY — the SQL spec fixes no arrival order, and the
-        // engine golden's order is its own accident): the byte answer
-        // is content equality under the same two-sided multiset policy
-        // the host verdict already applies, gated on the SAME
-        // compile-time sortedness fact the caller passes. A sorted
-        // chain in the wrong order stays a REAL disagreement. Counted
-        // never silent: the rescue is its own printed census (it is
-        // arrival-order-dependent BY DEFINITION, so it is a diagnostic
-        // count, never a pinnable one — pin disagree instead, which
-        // this policy makes exact).
-        if (!sorted && why.startsWith("row-order-only")) {
-            Census.inc(Census.Key.ROW_ORDER_CANON);
-            record("gridText", held, "EQUAL");
-            return;
-        }
-        record("gridText", held, "DIFFER:" + why);
-    }
-
-    /** Unordered-chain grid compares whose content matched only under
-     * the declared row-multiset policy (see probeGridText). */
-    private static String trunc(String s) {
-        return s.length() > 60 ? s.substring(0, 60) + "…" : s;
-    }
+    // (R1b, the GRID channel's probe (probeGridText) and its trunc: moved to the edge's UpstreamRenderedTexts, 2026-11-18,
+    // the edge audit's J40 -- legend-engine's toCSV text channel, the edge's alone; its census rows recorded here)
 
     /** Byte-channel answer encoded as a STRING — {@code "EQUAL"},
      * {@code "DIFFER"}, or {@code "residue:<reason>"} naming what fell
@@ -197,6 +131,10 @@ public final class CanonicalDivergence {
             case Boolean b -> "boolean";
             case String s -> "string";
             case com.legend.values.PureDateLiteral d -> "temporal";
+            // an enumeration's value compares within its enumeration alone, a Variant as a Variant (S169, S401; the
+            // round on the narrow review's fixes: once render named them, testDayOfWeek's enumeration reached here)
+            case LiteWords.EnumName en -> "enumeration\u0000" + en.enumeration();
+            case LiteWords.VariantText vt -> "variant";
             // unreachable: keyOf calls this only for values render()
             // accepted, and render's default is Residue — throwing keeps
             // the no-plausible-bucket rule (Charter C2.4)
@@ -208,7 +146,8 @@ public final class CanonicalDivergence {
     // (the R1 probe isolation and the full mute, R1_SUSPENDED, MUTED, r1Suspend and muteAll, deleted 2026-11-09: no
     // caller set either -- dead switches over the census)
 
-    private static void record(String family, boolean held, String byteAns) {
+    /** One verdict's census row: the lattice's {@code held} against the byte channel's answer, {@code byteAns}. */
+    public static void record(String family, boolean held, String byteAns) {
         if (byteAns.startsWith("residue:")) {
             Census.inc(Census.Key.DIVERGENCE_RESIDUE);
             sample(new Row(family, held, byteAns));
@@ -240,33 +179,11 @@ public final class CanonicalDivergence {
         return List.copyOf(DISAGREE_SAMPLES);
     }
 
-    /** A Decimal pair equal in value but not in scale (3.0D vs 3.00D):
-     * unequal under the engine's assert seam (host mode), equal under a
-     * scale-normalized canon — the D5 amendment's witness count. */
+    // (decimalScaleOnly, the count of Decimal pairs equal in value but not in scale under compiled legend-pure's
+    // scale-sensitive rule: deleted 2026-11-24 with that rule, B3 step 1a -- a Decimal compares by value on every route)
 
-    public static void decimalScaleOnly() {
-        Census.inc(Census.Key.DECIMAL_SCALE_ONLY);
-        sample(new Row("decimalScaleOnly", false,
-                "[" + com.legend.base.Attribution.now() + "]"));
-    }
-
-    public static long decimalScaleOnlyCount() {
-        return Census.count(Census.Key.DECIMAL_SCALE_ONLY);
-    }
-
-    /** OPEN_REGISTER §5 / X6: a byte-differing Double pair the DECLARED
-     * 2-ULP dialect-arithmetic policy adjudicated equal (cross-dialect
-     * libm last-ULP drift — H2-derived corpus goldens vs DuckDB
-     * transcendentals). Counted so the R3 census can retire or ratify
-     * the policy from its real witness set. */
-    public static void sqlUlpPolicy(String detail) {
-        Census.inc(Census.Key.SQL_ULP_POLICY);
-        sample(new Row("sqlUlpPolicy", true, detail));
-    }
-
-    public static long sqlUlpPolicyCount() {
-        return Census.count(Census.Key.SQL_ULP_POLICY);
-    }
+    // (sqlUlpPolicy, the count of Double pairs a 2-ULP policy called equal: no caller since S15's deletion, removed
+    // 2026-11-24, the review of B3 step 1b)
 
     // ── V7 (docs/V7_ASSERT_VERDICT_CHARTER.md §4.1): the corpus DUAL
     // CHANNEL census — the harness's host verdict vs the production
@@ -540,8 +457,7 @@ public final class CanonicalDivergence {
     public static String summary() {
         return "agree=" + Census.count(Census.Key.DIVERGENCE_AGREE) + " disagree=" + Census.count(Census.Key.DIVERGENCE_DISAGREE)
                 + " residue=" + Census.count(Census.Key.DIVERGENCE_RESIDUE)
-                + " | sql-verdict ulp-policy=" + Census.count(Census.Key.SQL_ULP_POLICY)
-                + " row-order-canon=" + Census.count(Census.Key.ROW_ORDER_CANON)
+                + " | sql-verdict row-order-canon=" + Census.count(Census.Key.ROW_ORDER_CANON)
 ;
     }
 
@@ -559,7 +475,7 @@ public final class CanonicalDivergence {
 
     public static void reset() {
         Census.reset(Census.Key.DIVERGENCE_AGREE, Census.Key.DIVERGENCE_DISAGREE, Census.Key.DIVERGENCE_RESIDUE,
-                Census.Key.SQL_ULP_POLICY, Census.Key.ROW_ORDER_CANON);
+                Census.Key.ROW_ORDER_CANON);
         SAMPLES.clear();
         DISAGREE_SAMPLES.clear();
         V7_FORMS.clear();

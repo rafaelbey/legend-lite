@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *       another dialect; adaptation is the boundary's charter).</li>
  *   <li>{@code rcorpus/Runner} seed replay — MIXED: corpus-authored
  *       setup statements AND Java-generated DDL
- *       ({@code Ddl.setUpDataSqlsText} output, which S4's loop spells
+ *       ({@code Ddl.setUpDataSqlsText} output -- {@code edge.EngineSeedText}'s since 2026-11-18, which S4's loop spells
  *       H2-style ON PURPOSE so the boundary can rewrite it). The
  *       Java-generated share is the F7.4 work item; when it lands this
  *       entry becomes corpus-only and the ledger does NOT shrink —
@@ -75,6 +75,11 @@ class RawSqlLedgerTest {
             // 2026-11-03 (docs/rust-port/PHASE1.md, the Postgres switch; rust/RETIRED_TESTS.md): Postgres's call left
             // Java too -- its fromEngineText is rust/lite-dialect/src/postgres.rs over raw_sql::translated. No Java
             // caller is left: RawSqlBoundary's translation is the Rust library's
+            // 2026-11-30 (the merge of main at 8d6bc27c5): main's Phase 6 B4 (ii) (2026-11-17) runs a product raw
+            // statement as written and moves the two translations to the edge's DuckDB and Postgres dialects
+            // (edge.PureText.DuckDb, PureText.Postgres: main's "PureText.java", 2); on the port the edge's dialects are
+            // the Rust library's upstream style (the owner's ruling 48), so the two calls are raw_sql::translated there
+            // and still no Java caller is left
             );
 
     private static final Pattern SITE =

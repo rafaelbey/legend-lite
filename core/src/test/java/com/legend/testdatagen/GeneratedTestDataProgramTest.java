@@ -126,7 +126,8 @@ class GeneratedTestDataProgramTest {
     static final String SLICE = "default\nPERSON\nID,NAME\n2,ann\n3,\"o'neil, jr\"\n-----\n"
             + "default\nBICYCLE\nID,PERSONID\n10,2\n11,3\n12,3\n-----\n";
 
-    /** Every in-process backend under every judge: the host's, the database's, both. */
+    /** Every in-process backend under every judge: the host's, the database's, both (the product's judges: the
+     *  printing test's product half). */
     static List<org.junit.jupiter.params.provider.Arguments> backendsAndJudges() {
         List<org.junit.jupiter.params.provider.Arguments> out = new ArrayList<>();
         for (TestBackend b : TestBackends.inProcess()) {
@@ -137,8 +138,20 @@ class GeneratedTestDataProgramTest {
         return out;
     }
 
+    /** Every in-process backend under the host judge: this class's bodies plan in the edge's style alone (the
+     *  generator binds legend-engine's plan handle, which only the edge plans), and the host judge is the only judge in
+     *  compatibility (rule 4 of the compatibility program's rules of record; A4 of the compatibility program, stage A
+     *  ratified by the user 2026-11-19: until A4 they ran under every judge). */
+    static List<org.junit.jupiter.params.provider.Arguments> backendsUnderTheHost() {
+        List<org.junit.jupiter.params.provider.Arguments> out = new ArrayList<>();
+        for (TestBackend b : TestBackends.inProcess()) {
+            out.add(org.junit.jupiter.params.provider.Arguments.of(b, PlanningOptions.JudgeMode.HOST));
+        }
+        return out;
+    }
+
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theGeneratorsResultIsPlannedAndJudged(TestBackend backend, PlanningOptions.JudgeMode judge) throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
         List<String> texts = new ArrayList<>();
@@ -146,7 +159,7 @@ class GeneratedTestDataProgramTest {
                 new TestDataGenerator.TableRowIds("default", "PERSON", List.of(
                         new TestDataGenerator.RowId(List.of("ID"), List.of(2L)),
                         new TestDataGenerator.RowId(List.of("ID"), List.of(3L))))), null, false,
-                PlannerViews.of(ctx), TestDataPlanner.Printing.CLEAN).fetches()) {
+                PlannerViews.of(ctx), LitePrinting.INSTANCE).fetches()) {
             texts.add(backend.dialect().render(f));
         }
         assertEquals(2, texts.size(), "one text per fetch");
@@ -191,7 +204,7 @@ class GeneratedTestDataProgramTest {
      * the texts' own faults fail at planning, upstream's lookups with upstream's own words.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theGeneratedTextIsComparedAsUpstreamDecides(TestBackend backend, PlanningOptions.JudgeMode judge)
             throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
@@ -254,8 +267,10 @@ class GeneratedTestDataProgramTest {
                     compare(backend, judge, ctx, LETS, e.getKey()));
         }
         // two constant texts: their load statements, compared as they always were
+        // (legend-engine's DDL text: the edge's style, S309)
         expect(wrong, "two constants", List.of("assertSameElements true"), run(backend, judge, ctx,
-                "{|t::assertTestData('" + pure(SLICE) + "', '" + pure(SLICE) + "', t::DB);}"));
+                "{|t::assertTestData('" + pure(SLICE) + "', '" + pure(SLICE) + "', t::DB);}", new ArrayList<>(),
+                com.legend.edge.PureText.UPSTREAM));
         assertEquals(List.of(), wrong, what);
     }
 
@@ -266,7 +281,7 @@ class GeneratedTestDataProgramTest {
      * same.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void aBitCellIsComparedAsUpstreamWritesIt(TestBackend backend, PlanningOptions.JudgeMode judge) throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
         String what = backend.name() + " " + judge;
@@ -306,8 +321,10 @@ class GeneratedTestDataProgramTest {
     /** {@code t::assertTestData(expected, $testData.dataCsvString, t::DB)} after {@code lets}, run. */
     private static List<String> compare(TestBackend backend, PlanningOptions.JudgeMode judge, ModelContext ctx,
             String lets, String expected) throws Exception {
+        // upstream's helper compares the two texts' load statements in legend-engine's DDL text: the compatibility
+        // edge's style (S309, RULED by the user 2026-11-14: the product refuses engine text by name)
         return run(backend, judge, ctx, "{|" + lets + "t::assertTestData('" + pure(expected)
-                + "', $testData.dataCsvString, t::DB);}");
+                + "', $testData.dataCsvString, t::DB);}", new ArrayList<>(), com.legend.edge.PureText.UPSTREAM);
     }
 
     /**
@@ -319,7 +336,7 @@ class GeneratedTestDataProgramTest {
      * statements the run sends hold no write); a direct read of the database after the reload is refused by name.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theQueryRunsOverTheSlice(TestBackend backend, PlanningOptions.JudgeMode judge) throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
         String what = backend.name() + " " + judge;
@@ -372,7 +389,7 @@ class GeneratedTestDataProgramTest {
      * ({@code name} read as {@code NAME}) and miss the label {@code "name"}.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theReloadReadsALowerCaseColumnByItsOwnLabel(TestBackend backend, PlanningOptions.JudgeMode judge)
             throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
@@ -406,7 +423,7 @@ class GeneratedTestDataProgramTest {
      * generator's runtime argument must be the body's runtime (M5).
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void whatTheReloadCannotAnswerIsRefusedByName(TestBackend backend, PlanningOptions.JudgeMode judge)
             throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
@@ -471,7 +488,7 @@ class GeneratedTestDataProgramTest {
      * its let, or none, is not refused by this guard.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void aSeedStringReadAcrossAnEffectIsRefusedByName(TestBackend backend, PlanningOptions.JudgeMode judge)
             throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
@@ -518,7 +535,7 @@ class GeneratedTestDataProgramTest {
      * order -- a failing assert before it is the body's outcome, as upstream's.
      */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theLastStatementRunsAfterTheAsserts(TestBackend backend, PlanningOptions.JudgeMode judge) throws Exception {
         ModelContext ctx = Compiler.compileModel(model(backend));
         String what = backend.name() + " " + judge;
@@ -546,13 +563,15 @@ class GeneratedTestDataProgramTest {
     /** A test-data generator's body planned whole (its comparison, its reload, the query over the slice) round-trips as
      *  JSON: the plan is data (B2d.2's audit, L5). */
     @ParameterizedTest
-    @MethodSource("backendsAndJudges")
+    @MethodSource("backendsUnderTheHost")
     void theGeneratorsPlanRoundTripsAsJson(TestBackend backend, PlanningOptions.JudgeMode judge) {
         ModelContext ctx = Compiler.compileModel(model(backend));
         com.legend.testexecutionplan.TestPlan plan = TestExecution.planBody(typed(ctx, "{|" + LETS
                 + "t::assertTestData('" + pure(SLICE) + "', $testData.dataCsvString, t::DB);\n"
-                + "t::loadAndTestExecution($query, [], $mapping, $runtime, $testData.dataCsvString, t::DB);}"), "t::RT",
-                ExecuteOptions.NONE.withJudgeMode(judge));
+                + "t::loadAndTestExecution($query, [], $mapping, $runtime, $testData.dataCsvString, t::DB);}",
+                com.legend.edge.PureText.UPSTREAM), "t::RT",
+                // the edge's style: the generator's body binds legend-engine's plan handle (as run's, 2026-11-16)
+                ExecuteOptions.NONE.withJudgeMode(judge).withStyle(com.legend.edge.PureText.UPSTREAM));
         org.junit.jupiter.api.Assertions.assertNull(com.legend.testexecutionplan.TestPlanJson.roundTripDifference(plan),
                 backend.name() + " " + judge);
     }
@@ -576,35 +595,49 @@ class GeneratedTestDataProgramTest {
      *  body's session recorded in {@code sent}. */
     private static List<String> run(TestBackend backend, PlanningOptions.JudgeMode judge, ModelContext ctx,
             String body, List<String> sent) throws Exception {
+        // the edge's style: a generated slice's body binds legend-engine's plan handle (the test data generator plans
+        // through executionPlan), which only the edge plans (the hook fold, 2026-11-16; the first full CI on D's stage
+        // found it planned on the product's, refused by name)
+        return run(backend, judge, ctx, body, sent, com.legend.edge.PureText.UPSTREAM);
+    }
+
+    /** {@link #run(TestBackend, PlanningOptions.JudgeMode, ModelContext, String, List)} planned in {@code style}. */
+    private static List<String> run(TestBackend backend, PlanningOptions.JudgeMode judge, ModelContext ctx,
+            String body, List<String> sent, com.legend.database.PlanStyle style) throws Exception {
         List<String> verdicts = new ArrayList<>();
         boolean[] failed = new boolean[1];
-        try (Connection c = backend.open()) {
+        // a fresh, seeded session per judge (isolated BOTH runs each judge's plan alone; the orchestrator's (b'), 2026-11-17)
+        // the seed's text rendered before the run (the runtime wall: a run renders nothing)
+        List<String> seed = CsvSeed.sqls(CSV, "t::DB", ctx, backend.dialect());
+        com.legend.exec.Sessions.Opener seeded = () -> {
+            Connection c = backend.open(style);   // the style's database (the audit's J22, 2026-11-17)
             try (Statement s = c.createStatement()) {
-                for (String sql : CsvSeed.sqls(CSV, "t::DB", ctx, backend.dialect())) {
+                for (String sql : seed) {
                     s.execute(sql);
                 }
                 s.execute("INSERT INTO PERSON (ID, NAME, MANAGERID) VALUES (6, '', 1)");
             }
-            com.legend.testexecutionplan.AssertListener listener = new com.legend.testexecutionplan.AssertListener() {
-                @Override
-                public void verdict(String assertName, boolean pass, @com.legend.base.Nullable String detail) {
-                    verdicts.add(assertName.substring(assertName.lastIndexOf(':') + 1) + " " + pass
-                            + (pass ? "" : " " + detail));
-                    failed[0] = !pass;
-                }
-            };
-            try {
-                TestExecution.runProgram(typed(ctx, body), "t::RT",
-                        com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(
-                                com.legend.testbackend.RecordingConnection.wrap(c, sent))), listener, null,
-                        ExecuteOptions.NONE.withJudgeMode(judge));
-            } catch (com.legend.error.NotImplementedException e) {
-                verdicts.add("NotImplementedException: " + e.getMessage());
-            } catch (AssertionError | RuntimeException e) {
-                // a failed verdict ends the body (the listener told it); anything else is the test's failure
-                if (!failed[0]) {
-                    throw e;
-                }
+            return com.legend.testbackend.RecordingConnection.wrap(c, sent);
+        };
+        com.legend.testexecutionplan.AssertListener listener = new com.legend.testexecutionplan.AssertListener() {
+            @Override
+            public void verdict(String assertName, boolean pass, @com.legend.base.Nullable String detail) {
+                verdicts.add(assertName.substring(assertName.lastIndexOf(':') + 1) + " " + pass
+                        + (pass ? "" : " " + detail));
+                failed[0] = !pass;
+            }
+        };
+        try {
+            TestExecution.runProgram(typed(ctx, body, style), "t::RT", new com.legend.exec.SessionSource.Fresh(seeded),
+                    // the run's hook goes with its style (census C1, the orchestrator's ruling of 2026-11-17)
+                    listener, style == com.legend.database.PlanStyle.PRODUCT ? com.legend.testexec.NoEdgeRun.NONE
+                            : com.legend.edge.AppealRun.with(null), ExecuteOptions.NONE.withJudgeMode(judge).withStyle(style));
+        } catch (com.legend.error.NotImplementedException e) {
+            verdicts.add("NotImplementedException: " + e.getMessage());
+        } catch (AssertionError | RuntimeException e) {
+            // a failed verdict ends the body (the listener told it); anything else is the test's failure
+            if (!failed[0]) {
+                throw e;
             }
         }
         return verdicts;
@@ -617,6 +650,15 @@ class GeneratedTestDataProgramTest {
                 parsed instanceof LambdaFunction lf && lf.parameters().isEmpty() ? lf.body() : List.of(parsed);
         return Compiler.queryResolved(ctx, Compiler.resolveQuery(statements,
                 new com.legend.model.ImportScope(List.of()), ctx));
+    }
+
+    /** {@link #typed(ModelContext, String)} under the comparison setting of the door whose style {@code style} is,
+     *  as that door types a body: one typed under one setting and planned in another's style is refused
+     *  ({@code planner.PlanEnv.refuseAnothersSetting}; step 6B's slice 7). */
+    static com.legend.TypedQuery typed(ModelContext ctx, String body, com.legend.database.PlanStyle style) {
+        com.legend.compiler.spec.CrossTypeRule setting = com.legend.testing.Lean.settingOf(style);
+        com.legend.TypedQuery typed = typed(ctx, body);
+        return setting == com.legend.compiler.spec.LiteCrossTypeRule.INSTANCE ? typed : typed.comparing(setting);
     }
 
     /** {@code text} as a Pure string literal's body. */

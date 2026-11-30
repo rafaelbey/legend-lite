@@ -2197,6 +2197,12 @@ impl crate::dialect::SqlDialect for BigQuery {
         500_000
     }
 
+    /// S20's DOUBLE literal waits on this lane's measurement (an F-row of the edge program, 2026-11-17): the DECIMAL of
+    /// its digits (`main`'s Java, merged 2026-11-30).
+    fn float_literal_kind(&self) -> &'static str {
+        "DECIMAL"
+    }
+
     /// A transaction needs a session script.
     fn keys_snapshot(&self) -> Result<KeysSnapshot, Refusal> {
         Ok(KeysSnapshot::None)

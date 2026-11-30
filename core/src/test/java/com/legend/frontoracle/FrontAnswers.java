@@ -4,7 +4,7 @@
 package com.legend.frontoracle;
 
 import com.legend.json.Json;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.ParseException;
 import com.legend.parser.PmcdParser;
 import com.legend.parser.SpecParser;
@@ -44,7 +44,7 @@ public final class FrontAnswers {
     }
 
     /** A question: the door, the dialect, the text. */
-    record Question(String door, Dialect dialect, String text) {
+    record Question(String door, GrammarLevel dialect, String text) {
     }
 
     /** A door's answer: its records in the codec, or the error it raised. */
@@ -94,7 +94,7 @@ public final class FrontAnswers {
                 for (Json.Node a : ((Json.Arr) o.get("asks")).items()) {
                     List<Json.Node> pair = ((Json.Arr) a).items();
                     String door = ((Json.Str) pair.get(0)).value();
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     Answer answer = ask(new Question(door, dialect, text), codec);
                     String hash = HexFormat.of().formatHex(md.digest(canonical(answer)
                             .getBytes(StandardCharsets.UTF_16LE)));

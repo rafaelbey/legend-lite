@@ -56,18 +56,19 @@ public final class CanonicalForm {
             // Decimal: SCALE-PRESERVING (X2 — engine equality is
             // getValue().equals; the scale IS identity)
             case BigDecimal bd -> new Result.Text(bd.toPlainString());
-            // TEMPORAL: PureDateLiteral is THE wire carrier (D-arc) —
-            // written precision survives, so the render is exact per H1:
-            // date-only precisions print bare, time-bearing forms take
-            // the GMT-normalized +0000 suffix. A java.sql or java.time
-            // temporal reaching here is a fetch-seam LEAK and reports
-            // as unmodeled-kind residue, never grows an arm.
-            // the zone from the HOUR on (register S121, pending: legend-pure writes it from the minute)
-            case com.legend.values.PureDateLiteral d ->
-                    new Result.Text(d.precision().atLeast(
-                            com.legend.values.PureDateLiteral.Precision.HOUR)
-                            ? d.toEngineString() + "+0000"
-                            : d.toEngineString());
+            // TEMPORAL: PureDateLiteral is THE wire carrier (D-arc) --
+            // written precision survives, so the render is exact per H1: the
+            // literal's own text at its written precision, every zone already
+            // GMT-normalized by the parser (census C5, 2026-11-17: legend-pure's
+            // +0000 suffix is the edge's spelling, never the instrument's -- the
+            // text alone is injective). A java.sql or java.time temporal reaching
+            // here is a fetch-seam LEAK and reports as unmodeled-kind residue.
+            case com.legend.values.PureDateLiteral d -> new Result.Text(d.canonicalText());
+            // an enumeration's value and a Variant, values of their own kinds on the host (register S169, S401): an
+            // enumeration renders its name and a Variant its JSON, pure's toString of each (BigQuery's warm lane on
+            // f9e74256: an enumeration had reached the residue arm once the host carried it as its own kind)
+            case LiteWords.EnumName en -> new Result.Text(en.name());
+            case LiteWords.VariantText vt -> new Result.Text(vt.json());
             default -> new Result.Residue(
                     "unmodeled-kind:" + v.getClass().getSimpleName());
         };

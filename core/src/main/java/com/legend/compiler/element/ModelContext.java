@@ -27,9 +27,13 @@ import java.util.Optional;
  */
 public interface ModelContext extends StoreLookups {
 
-    /** The grammar level the graph was compiled at ({@link GrammarLevel}): which upstream compiler's rules the typer
-     *  follows where legend-pure's and the engine's model compiler's differ (register row S1026). */
-    GrammarLevel grammarLevel();
+    /** Whether the engine's model compiler's rules hold for this graph, not legend-pure's: its compile entry parsed it
+     *  at a level of the engine's model compiler (lite's door or legend-engine's), not the platform's own sources --
+     *  which upstream compiler's rules the typer follows where the two differ (register row S1026). Until the merge of
+     *  main at {@code 8d6bc27c5} (2026-11-30) the graph carried the level itself, a second {@code GrammarLevel} enum
+     *  beside the parser's; the compiler never names the parser (ParserBoundaryArchTest), so it carries this one fact
+     *  of the parser's level, which its compile entry reads. */
+    boolean followsTheModelCompiler();
 
     /** O(1)-ish. The {@link TypedClass} for {@code fqn}, if present. */
     Optional<TypedClass> findClass(String fqn);

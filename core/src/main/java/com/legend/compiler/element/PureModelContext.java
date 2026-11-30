@@ -57,8 +57,9 @@ public final class PureModelContext implements ModelContext {
      * records; null on ordinary contexts. */
     private final com.legend.model.@com.legend.base.Nullable RuntimeDefinition overlayRuntime;
     private final com.legend.model.@com.legend.base.Nullable ConnectionDefinition overlayConnection;
-    /** The grammar level the graph was compiled at (2026-11-23, S1026): its compile entry names it. */
-    private final GrammarLevel grammarLevel;
+    /** Whether the engine's model compiler's rules hold (2026-11-23, S1026): its compile entry reads it from the level
+     *  it parsed at ({@link ModelContext#followsTheModelCompiler}). */
+    private final boolean followsTheModelCompiler;
 
     /** A context at lite's grammar level (the product's). */
     public PureModelContext(ModelBuilder model, com.legend.platform.Registrations registrations) {
@@ -71,15 +72,15 @@ public final class PureModelContext implements ModelContext {
     public PureModelContext(ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             com.legend.platform.Registrations registrations) {
-        this(model, wallSink, null, registrations, GrammarLevel.LEGEND_LITE);
+        this(model, wallSink, null, registrations, true);
     }
 
     private PureModelContext(ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             @com.legend.base.Nullable CheckedLayer prior,
-            com.legend.platform.Registrations registrations, GrammarLevel grammarLevel) {
+            com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
         this.model = Objects.requireNonNull(model, "model");
-        this.grammarLevel = Objects.requireNonNull(grammarLevel, "grammarLevel");
+        this.followsTheModelCompiler = followsTheModelCompiler;
         this.registrations = Objects.requireNonNull(registrations, "registrations");
         this.classifier = new TypeClassifier(model);
         this.functions = new FunctionCompiler(model, classifier);
@@ -135,8 +136,9 @@ public final class PureModelContext implements ModelContext {
      * platform bug and throws), over the index Phase E built for it. */
     public static CheckedLayer checkLayer(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, com.legend.platform.Registrations registrations) {
-        // the boot layer, the platform's own sources (Prelude, the system metamodel): legend-pure's level
-        return layerOf(from(normalized, index, registrations, GrammarLevel.LEGEND_PLATFORM));
+        // the boot layer, the platform's own sources (Prelude, the system metamodel): legend-pure's level, so legend-pure's
+        // rules (S1026)
+        return layerOf(from(normalized, index, registrations, false));
     }
 
     /** {@code alone}'s elements as a layer a graph is checked over: every element its index holds, which the
@@ -172,25 +174,25 @@ public final class PureModelContext implements ModelContext {
      * {@code ParsedModel} cannot reach element compilation.
      */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
-            ModelBuilder index, com.legend.platform.Registrations registrations, GrammarLevel grammarLevel) {
+            ModelBuilder index, com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
-        return from(normalized, index, null, null, registrations, grammarLevel);
+        return from(normalized, index, null, null, registrations, followsTheModelCompiler);
     }
 
     /** {@link #from} with a tolerant integrity wall sink (module compile). */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, java.util.@com.legend.base.Nullable Map<String, String> wallSink,
-            com.legend.platform.Registrations registrations, GrammarLevel grammarLevel) {
+            com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
-        return from(normalized, index, wallSink, null, registrations, grammarLevel);
+        return from(normalized, index, wallSink, null, registrations, followsTheModelCompiler);
     }
 
-    /** {@link #from} over a graph that includes an already-checked layer, at the grammar level its compile entry
-     *  parsed it at ({@link GrammarLevel}; 2026-11-23, S1026). */
+    /** {@link #from} over a graph that includes an already-checked layer, whose compile entry parsed it at a level
+     *  of the engine's model compiler or not ({@link ModelContext#followsTheModelCompiler}; 2026-11-23, S1026). */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             @com.legend.base.Nullable CheckedLayer prior, com.legend.platform.Registrations registrations,
-            GrammarLevel grammarLevel) {
+            boolean followsTheModelCompiler) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
         // THE Phase-E -> Phase-F gate (T4.1 step 2): the index Phase E read
         // gains Phase E's products — the compiled mappings (their facts
@@ -202,12 +204,12 @@ public final class PureModelContext implements ModelContext {
         // (static lineage #44) — F+ compilation never reads them
         normalized.legacySurfaces().values()
                 .forEach(index::retainLegacySurface);
-        return new PureModelContext(index, wallSink, prior, registrations, grammarLevel);
+        return new PureModelContext(index, wallSink, prior, registrations, followsTheModelCompiler);
     }
 
     @Override
-    public GrammarLevel grammarLevel() {
-        return grammarLevel;
+    public boolean followsTheModelCompiler() {
+        return followsTheModelCompiler;
     }
 
     @Override
@@ -628,7 +630,7 @@ public final class PureModelContext implements ModelContext {
         this.overlayRuntime = Objects.requireNonNull(runtime, "runtime");
         this.overlayConnection = Objects.requireNonNull(connection, "connection");
         this.registrations = base.registrations;
-        this.grammarLevel = base.grammarLevel;
+        this.followsTheModelCompiler = base.followsTheModelCompiler;
     }
 
     /**

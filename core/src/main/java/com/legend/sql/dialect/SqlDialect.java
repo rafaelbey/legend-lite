@@ -13,6 +13,12 @@ import com.legend.sql.SqlQuery;
  */
 public interface SqlDialect {
 
+    /** How this dialect's database computes with a Float literal (register S20, built 2026-11-17, Phase 5b): the
+     *  planner passes it to the lowering as data, which builds the literal's fact by it, and the dialect writes the
+     *  literal by that fact -- one source for both. The compatibility edge writes the product's (its own DECIMAL
+     *  override, the edge program's §6 row 21, was deleted 2026-11-25 by the user's ruling; register S20). */
+    com.legend.sql.SqlExpr.FloatLit.Kind floatLiteralKind();
+
     /** A query as SQL text: a statement with no bound parameters (one reaching the text is refused). */
     String render(SqlQuery query);
 
@@ -33,6 +39,15 @@ public interface SqlDialect {
      * the target, once per connection and again after a rollback
      * (D66, 2026-10-30), idempotent by contract. Default: none. */
     default java.util.List<String> sessionSetup() {
+        return java.util.List.of();
+    }
+
+    /** The statements a TEST plan's session runs after {@link #sessionSetup}, so a test body's outcome is one on every
+     *  run (G10; the compatibility owner's ruling of 2026-11-19, option (a)): where the database would otherwise answer
+     *  by how it schedules its threads. A product plan's session never runs them. A fact, as {@link #sessionSetup}:
+     *  the planner writes it into a test plan's target ({@code planner.Targets#forTest}) and the runner sends it as the
+     *  target's session statements. Default: none. */
+    default java.util.List<String> testSessionSetup() {
         return java.util.List.of();
     }
 
@@ -171,7 +186,7 @@ public interface SqlDialect {
         if (payload.elements().isEmpty()) {
             java.util.List<com.legend.sql.SqlExpr> none = new java.util.ArrayList<>(java.util.List.of(
                     new com.legend.sql.SqlExpr.Cast(new com.legend.sql.SqlExpr.NullLit(),
-                            com.legend.sql.SqlType.Scalar.JSON)));
+                            com.legend.sql.SqlType.Scalar.JSON, com.legend.sql.SqlExpr.Reason.DIALECT)));
             if (u.placed()) {
                 none.add(new com.legend.sql.SqlExpr.IntLit(0));
             }
@@ -183,7 +198,7 @@ public interface SqlDialect {
                 payload.elements().size());
         for (int i = 0; i < payload.elements().size(); i++) {
             com.legend.sql.SqlExpr element = new com.legend.sql.SqlExpr.Cast(
-                    new com.legend.sql.SqlExpr.StringLit(payload.elements().get(i)), com.legend.sql.SqlType.Scalar.JSON);
+                    new com.legend.sql.SqlExpr.StringLit(payload.elements().get(i)), com.legend.sql.SqlType.Scalar.JSON, com.legend.sql.SqlExpr.Reason.DIALECT);
             rows.add(u.placed() ? java.util.List.of(element, new com.legend.sql.SqlExpr.IntLit(i))
                     : java.util.List.of(element));
         }
@@ -215,13 +230,25 @@ public interface SqlDialect {
      *  the runner's copy's path; {@code after}, the statements that undo what they set on the session (H2's path
      *  variable), run on every exit, a failed load's too (the A checkpoint's tenets audit, 14, 2026-11-10: until then
      *  the last of {@code statements}, which a failed insert never reached). */
-    record CsvLoad(java.util.List<String> statements, java.util.List<String> after) {
+    record CsvLoad(java.util.List<String> statements, java.util.List<String> after,
+            java.util.List<com.legend.sql.dialect.RaiseSite> sites) {
         public CsvLoad {
             statements = java.util.List.copyOf(statements);
             after = java.util.List.copyOf(after);
+            sites = java.util.List.copyOf(sites);
             if (statements.isEmpty()) {
                 throw new IllegalArgumentException("a CSV load of no statement");
             }
+        }
+
+        /** A load whose render wrote no raise yet: its sites added by the render that returns it. */
+        public CsvLoad(java.util.List<String> statements, java.util.List<String> after) {
+            this(statements, after, java.util.List.of());
+        }
+
+        /** This load with the raise sites its render wrote (phase D's Phase 2: its statements' one site table). */
+        public CsvLoad withSites(java.util.List<com.legend.sql.dialect.RaiseSite> written) {
+            return new CsvLoad(statements, after, written);
         }
     }
 
@@ -331,16 +358,16 @@ public interface SqlDialect {
     }
 
     /**
-     * A raw statement as this session runs it (decision D2, the dialect program's Phase 1c): raw text is in the language
-     * of the database its connection DECLARES ({@code writtenFor}, that type's name), and is translated only when it
-     * runs on another. The engine's H2 text (legend-engine's test database's: its corpus's setup, an H2 connection's
-     * {@code executeInDb}) is this dialect's {@link #fromEngineText}; text written for any other database, or by this
-     * session's own dialect ({@code writtenFor} null), runs as written, as legend-engine sends it.
+     * A raw statement as this session runs it: AS WRITTEN, on every database (Phase 6's B4 (ii), 2026-11-17, ruled by the
+     * orchestrator under the user's "match engine": legend-engine sends executeInDb's text untranslated -- legend-pure
+     * 5.99.0's interpreted ExecuteInDb.java:127 takes the text and :191 runs statement.execute(sql); legend-engine
+     * 4.145.0's relationalExtension.pure:31-33 hands it there). {@code writtenFor} is the database its connection
+     * declares; the compatibility edge's dialects translate legend-engine's H2 text for DuckDB and Postgres
+     * ({@code edge.PureText.DuckDb}, {@code edge.PureText.Postgres}), the product never.
      */
-    String raw(String statement, @com.legend.base.Nullable String writtenFor);
-
-    /** One statement of the engine's H2 text as this database runs it: H2's own, translated, or refused by name. */
-    String fromEngineText(String statement);
+    default String raw(String statement, @com.legend.base.Nullable String writtenFor) {
+        return statement;
+    }
 
     /** The path a written model's specification names for this database's in-memory session, where legend-engine must
      *  be given one (it opens the path a specification names, and refuses one that names none); null when this
@@ -391,6 +418,13 @@ public interface SqlDialect {
      *  2026-11-05: ClickHouse refused a 1.3M-character statement at its AST limit, and with the limit raised its
      *  analyzer took 10-12 GB; SQLite and BigQuery cap a statement near 1M characters). */
     default int fusedStatementBudget() {
+        return Integer.MAX_VALUE;
+    }
+
+    /** The most members a FUSED verdict statement may hold on this database: each member a branch of its
+     *  {@code UNION ALL} (item 3's S4, 2026-11-22), so a database with a cap on a compound statement's terms says so;
+     *  unbounded elsewhere. A larger group is planned as several fused statements, halved as an over-budget one is. */
+    default int fusedMembers() {
         return Integer.MAX_VALUE;
     }
 

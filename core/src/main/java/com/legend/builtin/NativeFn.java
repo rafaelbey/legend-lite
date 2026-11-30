@@ -243,6 +243,16 @@ public final class NativeFn {
                 Pure.ASSERT_INSTANCE_OF__ANY_1__TYPE_1, Pure.ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1, Pure.ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1__ANY_MANY, Pure.ASSERT_INSTANCE_OF__ANY_1__TYPE_1__FN_1),
         ASSERT_IS("meta::pure::functions::asserts::assertIs",
                 Pure.ASSERT_IS__ANY_1__ANY_1, Pure.ASSERT_IS__ANY_1__ANY_1__STRING_1, Pure.ASSERT_IS__ANY_1__ANY_1__STRING_1__ANY_MANY, Pure.ASSERT_IS__ANY_1__ANY_1__FN_1),
+        // the four default-message asserts, platform-claimed (#28, the orchestrator's go of 2026-11-17): each judged as
+        // its positive family negated, its words the run's rules' (lite's sentence, or legend-pure's)
+        ASSERT_NOT_EQ("meta::pure::functions::asserts::assertNotEq",
+                Pure.ASSERT_NOT_EQ__ANY_1__ANY_1, Pure.ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1, Pure.ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY, Pure.ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1),
+        ASSERT_IS_NOT("meta::pure::functions::asserts::assertIsNot",
+                Pure.ASSERT_IS_NOT__ANY_1__ANY_1, Pure.ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1, Pure.ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY, Pure.ASSERT_IS_NOT__ANY_1__ANY_1__FN_1),
+        ASSERT_NOT_CONTAINS("meta::pure::functions::asserts::assertNotContains",
+                Pure.ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1, Pure.ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1, Pure.ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY, Pure.ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1),
+        ASSERT_NOT_SIZE("meta::pure::functions::asserts::assertNotSize",
+                Pure.ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1, Pure.ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1, Pure.ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY, Pure.ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1),
         ASSERT_EMPTY("meta::pure::functions::asserts::assertEmpty",
                 Pure.ASSERT_EMPTY__ANY_MANY, Pure.ASSERT_EMPTY__ANY_MANY__STRING_1, Pure.ASSERT_EMPTY__ANY_MANY__STRING_1__ANY_MANY, Pure.ASSERT_EMPTY__ANY_MANY__FN_1),
         ASSERT_NOT_EMPTY("meta::pure::functions::asserts::assertNotEmpty",
@@ -445,7 +455,9 @@ public final class NativeFn {
      *  processRelationQuantifiedComparison, processRelationIn, processRelationExists). */
     public enum RelationQuantifier implements Member {
         EXISTS("meta::pure::functions::relation::exists", Pure.EXISTS__RELATION_1__FUNCTION_1),
-        IN("meta::pure::functions::relation::in", Pure.IN__U_0_1__RELATION_1),
+        // (with the compatibility doors' functions beside lite's, builtin.Comparisons.IN_RELATION)
+        IN("meta::pure::functions::relation::in", Pure.IN__U_0_1__RELATION_1,
+                Pure.IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1, Pure.IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1),
         EQUAL_ANY("meta::pure::functions::relation::equalAny", Pure.EQUAL_ANY__U_0_1__RELATION_1),
         EQUAL_ALL("meta::pure::functions::relation::equalAll", Pure.EQUAL_ALL__U_0_1__RELATION_1),
         GREATER_THAN_ANY("meta::pure::functions::relation::greaterThanAny",
@@ -642,8 +654,14 @@ public final class NativeFn {
 
     /** forms single resolver / checker sites rewrite: tdsContains (EXISTS), variant get, alloyConfig, the from() mapping markers, the relational-mapper post-processor. */
     public enum ResolverForm implements Member {
+        // (with the compatibility doors' functions beside lite's, builtin.Comparisons.TDS_CONTAINS: the resolver
+        // rewrites each as it rewrites lite's)
         TDS_CONTAINS("meta::pure::tds::tdsContains",
-                Pure.TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1, Pure.TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1),
+                Pure.TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1, Pure.TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+                Pure.TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1,
+                Pure.TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1,
+                Pure.TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1,
+                Pure.TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1),
         VARIANT_GET("meta::pure::functions::variant::navigation::get",
                 Pure.GET__VARIANT_0_1__STRING_1, Pure.GET__VARIANT_0_1__INTEGER_1),
         ALLOY_CONFIG("meta::pure::graphFetch::execution::alloyConfig",
@@ -915,6 +933,24 @@ public final class NativeFn {
         public static boolean runsAFrame(@com.legend.base.Nullable com.legend.model.FunctionId id) {
             Handle h = id == null ? null : BY_ID.get(id);
             return h == EXECUTE || h == EXECUTION_PLAN_EXECUTE || h == EXECUTE_LEGEND_QUERY;
+        }
+
+        /** A call that hands legend-engine a QUERY, written as its first argument: to run ({@link #runsAFrame}), or
+         *  to give its SQL text or its plan ({@code toSQL}, {@code executionPlan}, and {@code toSQLString} with its
+         *  forms, {@link JavaRoutine}). In a test of legend-engine's the query is legend-engine's code and everything
+         *  around the call is the test's own (the edition program's step 3, 2026-11-26: the test body's stamp leaves
+         *  such a call alone, {@code UserCallInliner}'s stampAroundFrames). */
+        public static boolean handsEngineAQuery(@com.legend.base.Nullable com.legend.model.FunctionId id) {
+            if (runsAFrame(id)) {
+                return true;
+            }
+            Handle h = id == null ? null : BY_ID.get(id);
+            if (h == TO_SQL || h == EXECUTION_PLAN) {
+                return true;
+            }
+            JavaRoutine r = JavaRoutine.of(id).orElse(null);
+            return r == JavaRoutine.TO_SQL_STRING || r == JavaRoutine.TO_SQL_STRING_PRETTY
+                    || r == JavaRoutine.TO_NON_EXECUTABLE_SQL_STRING;
         }
 
         /** The ORCHESTRATION position of an execute call: its runtime

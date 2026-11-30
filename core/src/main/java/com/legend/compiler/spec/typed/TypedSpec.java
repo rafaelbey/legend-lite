@@ -25,6 +25,7 @@ public sealed interface TypedSpec permits
         TypedTestDataGen,
         TypedCInteger,
         TypedCString,
+        TypedNullCell,
         TypedCBoolean,
         TypedCFloat,
         TypedCDecimal,
@@ -75,7 +76,8 @@ public sealed interface TypedSpec permits
         TypedTableReference,
         TypedNewInstance,
         TypedCopyInstance,
-        TypedRelationOp
+        TypedRelationOp,
+        TypedCrossTypeComparison, TypedRunTimeComparison
         {
 
     /** This node's resolved type and multiplicity. */

@@ -5,7 +5,6 @@ package com.legend.test;
 
 import com.legend.ExecuteOptions;
 import com.legend.testexecutionplan.AssertListener;
-import com.legend.testexec.SqlReplayReferee;
 
 /**
  * The seam a caller instruments a {@link PureTestRunner} through. Every
@@ -39,17 +38,10 @@ public interface TestObserver extends AssertListener {
     default void privateWorkspace(boolean on) {
     }
 
-    /** The execution options the body and its setups run with — a recorder,
-     *  a test-resource resolver. {@code shared} says the body runs on the
-     *  package session (its statements join the session's seed ledger). */
-    default ExecuteOptions options(PureTests.TestCase test, boolean shared) {
-        return ExecuteOptions.NONE;
-    }
-
-    /** The referee for this test's asserts, or null for none. */
-    default @com.legend.base.Nullable SqlReplayReferee referee(PureTests.TestCase test) {
-        return null;
-    }
+    /** The audience {@code test}'s body and setups are run for: its options, its run hook and its door together (B3
+     *  step 2b, 2026-11-24: until then three methods, options, edgeRun and admitted, chosen apart). No default (census
+     *  K6, 2026-11-18, G7): every observer states its audience, so no observer is the product's by omission. */
+    Audience audience(PureTests.TestCase test);
 
     /** The body is about to execute; {@code effectful} says the platform
      *  found statement effects in it (an attempt a referee may mark). */
@@ -75,7 +67,11 @@ public interface TestObserver extends AssertListener {
     default void verdict(String assertName, boolean pass, @com.legend.base.Nullable String detail) {
     }
 
-    /** The observer every runner has when a caller attaches nothing. */
+    /** The observer of a caller that attaches no instrument: the product's run, stated (census K6, 2026-11-18). */
     TestObserver NONE = new TestObserver() {
+        @Override
+        public Audience audience(PureTests.TestCase test) {
+            return Audience.PRODUCT;
+        }
     };
 }

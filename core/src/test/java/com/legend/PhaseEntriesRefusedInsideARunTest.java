@@ -82,7 +82,7 @@ class PhaseEntriesRefusedInsideARunTest {
         out.put("normalize a model (phase E)", () -> ModelNormalizer.normalize(resolved, forNormalize, null));
         // at lite's grammar level, the port's typed context's (S1026; the merge of main at 4dfbb5b76, 2026-11-23)
         out.put("build a typed model (phase F)", () -> PureModelContext.from(normalized, index,
-                com.legend.lowering.PlatformRegistrations.current(), com.legend.compiler.element.GrammarLevel.LEGEND_LITE));
+                com.legend.lowering.PlatformRegistrations.current(), true));
         // J5 (2026-11-14): the entries that asked nothing until the final audit of 9af16fbe58
         com.legend.protocol.Protocol.PureModelContextData records = com.legend.parser.PmcdParser.parseModel(MODEL);
         com.legend.protocol.Protocol.Element element = records.elements().get(0);
@@ -106,12 +106,18 @@ class PhaseEntriesRefusedInsideARunTest {
         // (main's four lexer and IDE doors -- DocumentParse.tokens, element and importOf, ModelOrchestrator -- are not
         // here: the Java lexer and the ide package were deleted on the Rust port, phase 2 step 6b, 2026-11-06; the merge
         // of main at 4dfbb5b76, 2026-11-23)
-        out.put("parse a model (phases A and B) <- Parse.records", () -> com.legend.door.Parse.records(MODEL));
+        out.put("parse a model (phases A and B) <- Parse.engineRecords", () -> com.legend.door.Parse.engineRecords(MODEL));
+        out.put("parse a model (phases A and B) <- Parse.engineDocumentJson",
+                () -> com.legend.door.Parse.engineDocumentJson(MODEL));
         out.put("parse a model (phases A and B) <- Parse.documentJson, its source information named",
                 () -> com.legend.door.Parse.documentJson(MODEL, true));
         out.put("parse a query (phase C) <- Parse.query", () -> com.legend.door.Parse.query(QUERY,
-                com.legend.parser.Dialect.LEGEND_LITE));
+                com.legend.parser.GrammarLevel.LEGEND_LITE));
         out.put("parse a lambda (phase C)", () -> com.legend.door.Parse.lambdaJson(QUERY, false));
+        out.put("parse a lambda (phase C) <- Parse.engineLambdaJson", () -> com.legend.door.Parse.engineLambdaJson(QUERY));
+        // lite's API v1 (2026-11-17): query/parse reads lite's own grammar, its islands included, through the
+        // compiler's product entry (the level the compiler's, ParserBoundaryArchTest)
+        out.put("parse a lambda (phase C) <- Compiler.parseQueryJson", () -> Compiler.parseQueryJson(QUERY));
         out.put("read a model's records (phase B) <- Parse.model", () -> com.legend.door.Parse.model(records));
         // C5-J's last round (A1, 2026-11-15): the embedded languages' readers, each through its door -- an island's
         // SQL by each dialect (Postgres's for #SQL, SAP IQ's for #IQ), a #TS query and item, a #Cypher statement
@@ -128,8 +134,9 @@ class PhaseEntriesRefusedInsideARunTest {
                 "MATCH (p:Person) RETURN p.name AS name"));
         // and a product caller of them, the server's #TS item route (the compiler's island seams read their text while
         // typing, phase G, whose own question is asked first: "type a spec")
-        out.put("parse a timeseries item (phase C) <- the server's tsItem", () -> com.legend.server.PureV1Api.tsItem(
-                "{\"text\": \"avg(CLOSE, 3) AS m\"}"));
+        // (lite's API v1, 2026-11-17: the route's own Java is tsItemOf, its request read by the one road)
+        out.put("parse a timeseries item (phase C) <- the server's tsItem", () -> com.legend.server.LiteV1Api.tsItemOf(
+                "avg(CLOSE, 3) AS m"));
         // a test body's facts (the C5-J audit's nit, 2026-11-15): planning that asks on its own, never by the typing it
         // starts -- the body typed outside the run, so only the facts planner's own question can refuse it
         TypedQuery body = Compiler.query(ctx, QUERY);

@@ -17,7 +17,7 @@ class OffsetDateLiteralRefusalTest {
 
     @Test
     void anImpossibleDateWithAnOffsetIsRefusedAtTheLiteralAtEveryDialect() {
-        for (Dialect dialect : Dialect.values()) {
+        for (GrammarLevel dialect : GrammarLevel.values()) {
             ParseException refused = assertThrows(ParseException.class,
                     () -> SpecParser.parse("%2024-02-30T10:00+0500", dialect));
             assertEquals(1, refused.line(), "a refusal must be positioned");

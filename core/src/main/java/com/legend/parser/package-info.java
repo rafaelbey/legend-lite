@@ -2,7 +2,7 @@
  * Phases A, B, C &mdash; text &rarr; protocol records, through the doors.
  *
  * <p>The lexer and the parser are the Rust library's ({@code rust/lite-front}): the doors here hand it a text and a
- * {@link com.legend.parser.Dialect}, and read back its records or its error ({@link com.legend.parser.RustParsers},
+ * {@link com.legend.parser.GrammarLevel}, and read back its records or its error ({@link com.legend.parser.RustParsers},
  * found through the SPI seam; docs/rust-port/PHASE2.md). The Java lexer and parser it ports were deleted on
  * 2026-11-06 (step 6b).
  * <ul>
@@ -16,8 +16,8 @@
  *
  * <h2>Public surface</h2>
  * <pre>
- *   Protocol.PureModelContextData records = PmcdParser.parse(pureSource, Dialect.LEGEND_LITE).model();
- *   // three dialect levels — see {@link com.legend.parser.Dialect}
+ *   Protocol.PureModelContextData records = PmcdParser.parse(pureSource, GrammarLevel.LEGEND_LITE).model();
+ *   // three dialect levels — see {@link com.legend.parser.GrammarLevel}
  * </pre>
  * The compiler's model is not the parser's: a text becomes one through the
  * text's door, {@code com.legend.door.ModelFromText}, which hands the records to

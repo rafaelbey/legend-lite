@@ -57,8 +57,9 @@ interface VerdictArm {
             SpecCompiler specs, BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
 
     /** A quantified assert's predicate VECTOR ({@code xs->map(x | pred)}): every element true / false. */
-    TypedSide quantified(String fqn, TypedSpec predMap, boolean wantTrue, String message, List<TypedSpec> letPrefix,
-            SpecCompiler specs, BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
+    TypedSide quantified(String fqn, TypedSpec predMap, boolean wantTrue, com.legend.error.ErrorRecord failure,
+            List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
+            @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
 
     /** A quantified assert that meets THE VECTOR CONTRACT (VerdictQueries.vectorContract): the
      * per-element assert is the predicate it means over a row source. The database arm plans the
@@ -89,10 +90,10 @@ interface VerdictArm {
             List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
 
-    /** {@code assertEquals} / {@code assertNotEquals} after the text, rendered-text and grid-pair routes declined;
-     * {@code incidental}: the actual side's order is SQL arrival order (the judgment is order-insensitive);
-     * {@code gridPair}: a side is statically tabular. */
-    TypedSide equals(String name, boolean wantEqual, List<TypedSpec> args, boolean incidental,
+    /** {@code assertEquals} / {@code assertNotEquals} after the text, rendered-text and grid-pair routes declined, in
+     * order (a side with no defined order is refused before: OrderedAsserts, B3 step 4); {@code gridPair}: a side is
+     * statically tabular. */
+    TypedSide equals(String name, boolean wantEqual, List<TypedSpec> args,
             boolean gridPair, List<TypedSpec> letPrefix, SpecCompiler specs, BodyDriver.ExecEnv env,
             @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
 
@@ -110,6 +111,7 @@ interface VerdictArm {
             boolean orderedForm, List<TypedSpec> letPrefix, SpecCompiler specs,
             BodyDriver.ExecEnv env, @com.legend.base.Nullable AssertVerdicts.SpliceHook hook);
 
-    /** The static identity gate decided {@code assertIs} at compile time (a census fact). */
-    void staticallyDecided(String name);
+    /** The static identity gate decided {@code assertIs} at compile time (a census fact, counted at the root's turn:
+     *  J39, 2026-11-18). */
+    void staticallyDecided(BodyDriver.ExecEnv env);
 }

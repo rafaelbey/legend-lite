@@ -15,7 +15,7 @@ import com.legend.model.FunctionId;
 import com.legend.model.NativeFunctionDefinition;
 import com.legend.model.PackageableElement;
 import com.legend.model.SynthHat;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.platform.CoreFn;
 import com.legend.platform.DeclarationTable;
 import com.legend.platform.Feature;
@@ -223,7 +223,7 @@ final class PlatformTables {
         // platform version with them (parsed at lite's dialect: the engine's drops a constraint block, S89)
         FunctionDefinition conditions = (FunctionDefinition) ModelFromText.parse(
                 "function my::pkg::c(x:Integer[1]):Integer[1]\n[\n  $x > 0,\n  $return > 0\n]\n{\n  $x\n}",
-                Dialect.LEGEND_LITE).elements().get(0);
+                GrammarLevel.LEGEND_LITE).elements().get(0);
         if (conditions.preConstraints().size() != 1 || conditions.postConstraints().size() != 1) {
             throw new IllegalStateException("the conditioned case parses to one pre- and one post-condition");
         }
@@ -394,7 +394,7 @@ final class PlatformTables {
     /** The functions of a text at the engine's dialect (the tests' {@code Engine.model}). */
     private static List<Function> declare(String source) {
         List<Function> out = new ArrayList<>();
-        for (PackageableElement e : ModelFromText.parse(source, Dialect.LEGEND_ENGINE).elements()) {
+        for (PackageableElement e : ModelFromText.parse(source, GrammarLevel.LEGEND_ENGINE).elements()) {
             if (e instanceof Function f) {
                 out.add(f);
             }

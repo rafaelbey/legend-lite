@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.ffi.FrontReader;
 import com.legend.ffi.Lite;
 import com.legend.json.Json;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.PmcdParser;
 import com.legend.parser.RustParsers;
 import com.legend.parser.SectionGrammarRegistry;
@@ -50,7 +50,7 @@ class FrontReaderRoundTripTest {
                 for (Json.Node a : ((Json.Arr) o.get("asks")).items()) {
                     List<Json.Node> pair = ((Json.Arr) a).items();
                     String door = ((Json.Str) pair.get(0)).value();
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     String json = records(door, dialect, text, overlays);
                     if (json == null) {
                         continue;
@@ -89,7 +89,7 @@ class FrontReaderRoundTripTest {
     }
 
     /** The library's answer to one question, its records in the codec as it wrote them; {@code null} for an error. */
-    private static String records(String door, Dialect dialect, String text, String overlays) {
+    private static String records(String door, GrammarLevel dialect, String text, String overlays) {
         if (door.equals("pmcd")) {
             // A\n<the overlay sections, one line>\n<records>, or E\n<sections>\n<the error>
             String answer = Lite.shared().frontModel(dialect.name(), overlays, jsonString(text));

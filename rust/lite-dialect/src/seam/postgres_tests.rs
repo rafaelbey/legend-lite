@@ -32,7 +32,7 @@ fn facts_are_postgres() {
         r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false}"#
+            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
     // an engine-text dialect's configuration is no Postgres's
     assert_eq!(

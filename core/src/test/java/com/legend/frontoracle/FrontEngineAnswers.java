@@ -4,7 +4,7 @@
 package com.legend.frontoracle;
 
 import com.legend.json.Json;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.ParseException;
 import com.legend.parser.PmcdParser;
 import com.legend.parser.SpecParser;
@@ -55,8 +55,8 @@ public final class FrontEngineAnswers {
                 for (Json.Node a : ((Json.Arr) o.get("asks")).items()) {
                     List<Json.Node> pair = ((Json.Arr) a).items();
                     String door = ((Json.Str) pair.get(0)).value();
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
-                    String engineDoor = door.equals("pmcd") && dialect == Dialect.LEGEND_ENGINE ? "document"
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
+                    String engineDoor = door.equals("pmcd") && dialect == GrammarLevel.LEGEND_ENGINE ? "document"
                             : door.equals("lambda") ? "lambdaJson" : null;
                     if (engineDoor == null) {
                         continue;

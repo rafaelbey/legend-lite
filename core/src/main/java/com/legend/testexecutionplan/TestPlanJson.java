@@ -41,17 +41,62 @@ public final class TestPlanJson {
      *  payloads bound or inline -- and the product's version 48; 18 (2026-11-12, the C checkpoint's SHOULD-FIX 3): a
      *  target may carry its database's settings, the product's version 49; 19 (2026-11-12, the re-audit's S8): a target
      *  may carry its database's transaction statements, the product's version 50; 20 (2026-11-12, the user's ruling on
-     *  a snapshot's pull): the product's version 51; 21 (2026-11-15, C5-J item 2): the body's facts, {@code facts}
-     *  (its effects, inline CSV seeds, verdicts and shape: what a runner reads of the body). */
-    public static final int VERSION = 21;
+     *  a snapshot's pull): the product's version 51; 21 (2026-11-13, phase D's D1.1): the product's version 52; 22 (2026-11-13, E-5c, the user's
+     *  ruling O5, its number after D's): a side read from its group's fused row, {@code fusedCell}, a group's agreements
+     *  one per root ({@code agreements}, each with its {@code root}), and the product's version 53 (E-4: every cast's and
+     *  case's reason); 23 (2026-11-15, main's C5-J item 2 merged into E, its 21 renumbered after E's 22): the body's
+     *  facts, {@code facts} (its effects, inline CSV seeds, verdicts and shape: what a runner reads of the body); 24
+     *  (2026-11-16, phase D's option (D), merged after E): the product's version 54 (a plan's raises); 25 (2026-11-16, the P2 checkpoint audit's S1):
+     *  the product's version 55 (each statement's raises); 26 (2026-11-16, phase D's Phase 2, raises as SITES): the
+     *  product's version 56 (each statement's raise sites, its token's words planned); 27 (2026-11-17, C5's step E):
+     *  a side's shape and the plan's answer carry their size refusal's words, planned ({@code SideShape.sizeWords},
+     *  {@code TestPlan.answerSizeWords}); 28 (2026-11-17, census C1): the judging rules' one spelling,
+     *  an isolated step's as a verdict group's ({@code lite}, {@code compiledPureCompat}); 29 (2026-11-17, census
+     *  C1): the plan states whose words its failures are in ({@code upstreamWords}); 30 (2026-11-17, census C1): the judging
+     *  rules as their data ({@code floatUlps}, {@code decimalScale}); 31 (2026-11-18, census J29): the words' name in
+     *  {@code upstreamWords}' place ({@code words}: {@code lite}, or the edge's); 32 (2026-11-18, train 17, the
+     *  orchestrator's ruling): no judging rules -- a Float's tolerance and a Decimal's scale are the two-form kinds'
+     *  (the style's VerdictNumbers, the run hook's HostForms), and census C1's "the rules are data" is superseded; 33
+     *  (2026-11-19, A4 of the compatibility program, stage A ratified by the user 2026-11-19: the host judge is the
+     *  only judge in compatibility): a database root's row carries no {@code orElse}, {@code appeal} or
+     *  {@code decline}, and the edge's appeal record no {@code batched} or {@code joins} -- the database judge's
+     *  compatibility path deleted; 34 (stage B's B1, 2026-11-20, errors as records): a planned failure carries the facts an audience words
+     *  it from ({@code fact}: its kinded compile error and lite's wrapper, or a file's size against a load's limit), no words planned in a style's; no size refusal's words
+     *  ({@code SideShape.sizeWords}, {@code answerSizeWords}: the run raises the refusal as its record); and the
+     *  product's version 59 (a raise site's facts, no words); 35 (stage B's BE, 2026-11-21, the one error model): a
+     *  planned failure carries its error's {@code record} (a code, its values, its position, its frames) and, where it
+     *  has one, no message -- B1's {@code fact} and lite's wrapper texts gone; 36 (stage B's BE-P, 2026-11-21): no Java
+     *  in the test plan -- a planned failure carries no {@code where} (a planner method's name) and no kind of Java's
+     *  own exceptions (a defect fails loud, never planned); 37 (stage B's BE, item 2, 2026-11-21): a database root's row
+     *  and caller's message carry no refusal (a dialect's refusal refuses the body at planning, D: the slots were
+     *  always empty), a message's side is required, and the product's version 60 (no prose in the product plan); 38
+     *  (item 3, 2026-11-21, assert verdicts as records): a planned assert failure carries its record (an assert's
+     *  code and its values), a decided verdict's failure ({@code Decided.failure}) and a vector's ({@code
+     *  AllRows.failure}) are records, an unplanned message is its error's planned failure ({@code Messaged.unplanned}, and a database root's
+     *  {@code RootLoop.Root.unplanned}, required, null where none),
+     *  and the plan names no audience's words ({@code words} gone: one catalog); 39 (item 3's S4, 2026-11-21, the
+     *  database judge over typed values): a database root's row carries its typed report ({@code RootLoop.Row.report},
+     *  required, null for a seven-column row), and a fused verdict statement is one row, each member's columns under its
+     *  prefix; 40 (item 3's S4, 2026-11-22, the user: one column per type each assert reuses): the fused verdict
+     *  statement is a row per member, its number first, its columns shared by position and type, and the group carries
+     *  each member's columns ({@code Verdicts.layout}, absent where none); a database root's row carries its unrolled
+     *  element's own message or error ({@code RootLoop.Row.message}, {@code unplanned}) and an unrolled host part its
+     *  own message side ({@code HostJudgment.Part.message}, {@code messageShape}), the user's decision 4; 41 (item 3's S4
+     *  step 4, 2026-11-22: every assert typed or refused by name): a database root's row always carries its typed report
+     *  (the seven-column row gone), its families the last ones typed, and the host's membership its keys
+     *  ({@code HostJudgment.Contains.keys}) and an instanceOf its value's static class ({@code InstanceOf.valueClass}),
+     *  the audit of 946d16f2; 42 (B3 step 4, 2026-11-24, its review's M6): the host's equality carries no incidental
+     *  flag ({@code HostJudgment.Equals}: an assertEquals compares in order everywhere), so a plan written before reads
+     *  as a refusal of its version, never as an in-order compare. */
+    public static final int VERSION = 42;
 
     private TestPlanJson() {
     }
 
     /** The {@code _type} tags of a test plan's steps and sides, one spelling for the writer and the reader. */
-    enum StepTag { run, frameRun, verdicts, branch }
+    enum StepTag { run, frameRun, verdicts, branch, isolated }
 
-    enum SideTag { rows, keyedRows, constant }
+    enum SideTag { rows, keyedRows, constant, fusedCell }
 
     private static <E extends Enum<E>> E tag(Class<E> family, Json.Obj o, String what) {
         String name = o.getString("_type");
@@ -77,7 +122,7 @@ public final class TestPlanJson {
     /** G11's guard for a test body's plan: it survives its JSON, or it is refused by name, never run. */
     public static void requireRoundTrip(TestPlan plan) {
         // the plan is self-contained: every appeal its verdicts name, it carries (the slice 2 invariant audit's D2)
-        PlannedAppeals.requireCarried(plan);
+        NamedExtensions.requireCarried(plan);
         String why = roundTripDifference(plan);
         if (why != null) {
             throw new IllegalStateException("a test plan that is not portable data (G11): " + why);
@@ -111,6 +156,12 @@ public final class TestPlanJson {
         // each load once, every target naming it by identity (the data-in-the-plan design's 2.6, L2)
         out.put("loads", PlanJson.hoistLoads(out));
         return Json.toCompact(out);
+    }
+
+    /** One step's JSON, as {@link #write} writes it inside a plan: what a measurement of a step's plan data reads
+     *  (the judge's plan JSON per verdict step, 2026-11-15). */
+    public static String writeStep(TestPlan.TestStep step) {
+        return Json.toCompact(step(step));
     }
 
     private static List<Object> steps(List<TestPlan.TestStep> steps) {
@@ -156,6 +207,10 @@ public final class TestPlanJson {
                         // the host judge's facts, the judgment and the side shapes: the test plan's own codec
                         vo.put("host", HostJson.wHost(each.host()));
                     }
+                    if (each.inner() != null) {
+                        // an inner assert's typed row's report (item 3's S4)
+                        vo.put("inner", HostJson.wRsReport(each.inner()));
+                    }
                     verdicts.add(vo);
                 }
                 o.put("verdicts", verdicts);
@@ -167,15 +222,11 @@ public final class TestPlanJson {
                     sp.put("release", v.savepoint().release());
                     o.put("savepoint", sp);
                 }
-                o.put("rules", switch (v.rules()) {
-                    case LITE -> "lite";
-                    case COMPILED_PURE_COMPAT -> "compiledPureCompat";
-                });
                 if (v.roots() != null) {
                     o.put("roots", HostJson.wRootLoop(v.roots()));
                 }
-                if (v.agreement() != null) {
-                    o.put("agreement", HostJson.wAgreement(v.agreement()));
+                if (v.layout() != null) {
+                    o.put("layout", new ArrayList<Object>(v.layout()));
                 }
             }
             case TestPlan.Branch b -> {
@@ -183,6 +234,12 @@ public final class TestPlanJson {
                 o.put("condition", side(b.condition()));
                 o.put("then", steps(b.then()));
                 o.put("otherwise", steps(b.otherwise()));
+            }
+            case TestPlan.Isolated a -> {
+                // each judge's plan whole, as that judge's plan is written by itself: the isolation is in the data
+                o.put("_type", StepTag.isolated.name());
+                o.put("host", write(a.host()));
+                o.put("database", write(a.database()));
             }
         }
         return o;
@@ -205,6 +262,12 @@ public final class TestPlanJson {
                 so.put("columns", PlanJson.columnsJson(c.columns()));
                 so.put("cells", c.cells());
                 so.put("folded", c.folded());
+            }
+            case TestPlan.Side.FusedCell f -> {
+                so.put("_type", SideTag.fusedCell.name());
+                so.put("index", f.index());
+                so.put("at", f.at());
+                so.put("columns", PlanJson.columnsJson(f.columns()));
             }
         }
         return so;
@@ -273,54 +336,47 @@ public final class TestPlanJson {
     }
 
     private static Map<String, Object> extensions(Map<Integer, List<Extension>> byKey) {
-        List<ExtensionCodec> codecs = codecs();
         Map<String, Object> out = new LinkedHashMap<>();
         byKey.forEach((key, records) -> {
             List<Object> written = new ArrayList<>(records.size());
             for (Extension e : records) {
-                Map<String, Object> o = null;
-                if (e instanceof Appeal a) {
-                    // the test plan's own record (an engine-text assert's appeal, step 8b): its own codec
-                    o = new LinkedHashMap<>();
-                    o.put("_type", "appeal");
-                    o.putAll(HostJson.wAppeal(a));
-                }
-                for (ExtensionCodec c : o != null ? List.<ExtensionCodec>of() : codecs) {
-                    o = c.write(e);
-                    if (o != null) {
-                        break;
-                    }
-                }
-                if (o == null) {
-                    throw new IllegalStateException("a test plan's extension no codec writes: "
-                            + e.getClass().getSimpleName());
-                }
-                written.add(o);
+                written.add(extension(e));
             }
             out.put(Integer.toString(key), written);
         });
         return out;
     }
 
+    /** One extension record as its codec writes it, tagged; refused by name where no codec writes it (census C3,
+     *  2026-11-17: an edge-judged comparison's record, held by its verdict's judgment, written so too). */
+    static Map<String, Object> extension(Extension e) {
+        for (ExtensionCodec c : codecs()) {
+            Map<String, Object> o = c.write(e);
+            if (o != null) {
+                return o;
+            }
+        }
+        throw new IllegalStateException("a test plan's extension no codec writes: " + e.getClass().getSimpleName());
+    }
+
+    /** One extension record read by the codec that knows its tag; refused by name where none does. */
+    static Extension readExtension(Json.Obj o) {
+        String tag = o.getString("_type");
+        for (ExtensionCodec c : codecs()) {
+            Extension read = c.read(tag, o);
+            if (read != null) {
+                return read;
+            }
+        }
+        throw new IllegalArgumentException("a test plan's extension tagged '" + tag + "' no codec reads");
+    }
+
     private static Map<Integer, List<Extension>> readExtensions(Json.Obj byKey) {
-        List<ExtensionCodec> codecs = codecs();
         Map<Integer, List<Extension>> out = new LinkedHashMap<>();
         for (Map.Entry<String, Json.Node> e : byKey.fields().entrySet()) {
             List<Extension> records = new ArrayList<>();
             for (Json.Node n : ((Json.Arr) e.getValue()).items()) {
-                Json.Obj o = (Json.Obj) n;
-                String tag = o.getString("_type");
-                Extension read = "appeal".equals(tag) ? HostJson.rAppeal(o) : null;
-                for (ExtensionCodec c : read != null ? List.<ExtensionCodec>of() : codecs) {
-                    read = c.read(tag, o);
-                    if (read != null) {
-                        break;
-                    }
-                }
-                if (read == null) {
-                    throw new IllegalArgumentException("a test plan's extension tagged '" + tag + "' no codec reads");
-                }
-                records.add(read);
+                records.add(readExtension((Json.Obj) n));
             }
             out.put(Integer.parseInt(e.getKey()), records);
         }
@@ -338,6 +394,7 @@ public final class TestPlanJson {
     private static TestPlan.TestStep readStep(Json.Obj o) {
         return switch (tag(StepTag.class, o, "test plan step")) {
             case run -> new TestPlan.Run(PlanJson.nodeOf(o.getObj("node")));
+            case isolated -> new TestPlan.Isolated(read(o.getString("host")), read(o.getString("database")));
             case frameRun -> {
                 if (!(PlanJson.nodeOf(o.getObj("check")) instanceof ExecutionPlan.Check c)) {
                     throw new IllegalArgumentException("a frame run's step is a check");
@@ -355,26 +412,19 @@ public final class TestPlanJson {
                     Json.Obj w = vo.getObjOr("wrapper", null);
                     Json.Obj m = vo.getObjOr("message", null);
                     Json.Obj h = vo.getObjOr("host", null);
+                    Json.Obj in = vo.getObjOr("inner", null);
                     verdicts.add(new TestPlan.Verdict(vo.getInt("id"), vo.getString("name"), vo.getString("arm"),
                             base, w == null ? null : PlanJson.nodeOf(w), m == null ? null : readSide(m),
                             vo.getBoolOr("raises", false),
-                            h == null ? null : HostJson.rHost(h)));
+                            h == null ? null : HostJson.rHost(h), in == null ? null : HostJson.rRsReport(in)));
                 }
                 Json.Obj f = o.getObjOr("fused", null);
                 Json.Obj sp = o.getObjOr("savepoint", null);
                 Json.Obj roots = o.getObjOr("roots", null);
-                Json.Obj agreement = o.getObjOr("agreement", null);
-                String rules = o.getString("rules");
                 yield new TestPlan.Verdicts(verdicts, f == null ? null : typedResult(f, "a fused verdict statement"),
                         sp == null ? null : new TestPlan.Verdicts.Savepoint(sp.getString("set"),
                                 sp.getString("rollbackTo"), sp.getString("release")),
-                        switch (rules) {
-                            case "lite" -> TestPlan.JudgingRules.LITE;
-                            case "compiledPureCompat" -> TestPlan.JudgingRules.COMPILED_PURE_COMPAT;
-                            default -> throw new IllegalArgumentException("a verdict group's rules '" + rules
-                                    + "': lite or compiledPureCompat");
-                        }, roots == null ? null : HostJson.rRootLoop(roots),
-                        agreement == null ? null : HostJson.rAgreement(agreement));
+                        roots == null ? null : HostJson.rRootLoop(roots), readLayout(o));
             }
             case branch -> new TestPlan.Branch(readSide(o.getObj("condition")), readSteps(o.getArr("then")),
                     readSteps(o.getArr("otherwise")));
@@ -386,6 +436,22 @@ public final class TestPlanJson {
             throw new IllegalArgumentException(what + " is a typed result, not a " + o.getString("_type"));
         }
         return t;
+    }
+
+    /** A database judge's fused group's layout: each member's fused columns, or null where the group has none. */
+    private static @com.legend.base.Nullable List<List<Integer>> readLayout(Json.Obj o) {
+        if (!(o.getArrOr("layout", null) instanceof Json.Arr members)) {
+            return null;
+        }
+        List<List<Integer>> out = new ArrayList<>(members.items().size());
+        for (Json.Node m : members.items()) {
+            List<Integer> columns = new ArrayList<>();
+            for (Json.Node c : ((Json.Arr) m).items()) {
+                columns.add((int) ((Json.Num) c).longValue());
+            }
+            out.add(columns);
+        }
+        return out;
     }
 
     /** A verdict's side, or a branch's condition ({@code side}'s inverse). */
@@ -400,6 +466,8 @@ public final class TestPlanJson {
             }
             case constant -> new TestPlan.Side.Constant(PlanJson.columnsOf(so.getArr("columns")),
                     PlanJson.textCells(so.getArr("cells"), "a constant side"), so.getBool("folded"));
+            case fusedCell -> new TestPlan.Side.FusedCell(so.getInt("index"), so.getInt("at"),
+                    PlanJson.columnsOf(so.getArr("columns")));
         };
     }
 }

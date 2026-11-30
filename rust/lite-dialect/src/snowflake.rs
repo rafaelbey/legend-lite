@@ -2094,6 +2094,12 @@ fn is_number(driver_type_name: Option<&str>) -> bool {
 }
 
 impl crate::dialect::SqlDialect for Snowflake {
+    /// S20's DOUBLE literal waits on this lane's measurement (an F-row of the edge program, 2026-11-17): the DECIMAL of
+    /// its digits (`main`'s Java, merged 2026-11-30).
+    fn float_literal_kind(&self) -> &'static str {
+        "DECIMAL"
+    }
+
     /// The payload as one bound parameter, split by the database (main's ruling of 2026-11-11, round 2).
     fn deliver(&self, payload: &crate::dialect::DataPayload) -> Result<SqlSource, Refusal> {
         Ok(payload.bound())

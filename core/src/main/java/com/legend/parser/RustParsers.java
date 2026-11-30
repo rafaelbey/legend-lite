@@ -17,21 +17,21 @@ import java.util.ServiceLoader;
  */
 public interface RustParsers {
 
-    /** {@link SpecParser#parse(String, Dialect)}'s answer. */
-    ValueSpecification spec(String text, Dialect dialect);
+    /** {@link SpecParser#parse(String, GrammarLevel)}'s answer. */
+    ValueSpecification spec(String text, GrammarLevel dialect);
 
     /** {@link SpecParser#parseLambda(String)}'s answer. */
     LambdaFunction lambda(String text);
 
-    /** {@link SpecParser#parseCodeBlock(String, Dialect)}'s answer. */
-    List<ValueSpecification> block(String text, Dialect dialect);
+    /** {@link SpecParser#parseCodeBlock(String, GrammarLevel)}'s answer. */
+    List<ValueSpecification> block(String text, GrammarLevel dialect);
 
     /**
-     * {@link PmcdParser#parse(String, Dialect)}'s answer before its overlay grammars are called (docs/rust-port/
+     * {@link PmcdParser#parse(String, GrammarLevel)}'s answer before its overlay grammars are called (docs/rust-port/
      * PHASE2.md, "The model door's overlays"): Rust's records, or the error to raise, and each overlay section the walk
      * met, whose grammar {@link PmcdParser} calls and whose elements it splices -- Rust never makes an opaque element.
      */
-    ModelAnswer model(String text, Dialect dialect, List<Overlay> overlays);
+    ModelAnswer model(String text, GrammarLevel dialect, List<Overlay> overlays);
 
     /**
      * {@link PmcdParser#parseDocument(String, boolean)}'s answer (docs/rust-port/PHASE2.md §4 step 5): the model text
@@ -58,14 +58,14 @@ public interface RustParsers {
      * whole text's tokens, at {@code dialect}, by its kind's reader; how many were parsed, or the first one's error
      * thrown as its class ({@link ParseException} with its line and column).
      */
-    int elementSites(String text, Dialect dialect);
+    int elementSites(String text, GrammarLevel dialect);
 
     /**
      * Every {@code Database} at the token stream's start or after a {@code )}, a closing brace or a {@code ;}, in order,
      * parsed where it stands at {@code dialect} and emitted as legend-engine's element JSON: each one's qualified name
      * and JSON; or the first error, thrown as its class.
      */
-    List<DatabaseSite> databaseSites(String text, Dialect dialect);
+    List<DatabaseSite> databaseSites(String text, GrammarLevel dialect);
 
     /** The sections the model parser reads with a grammar of its own (the registry's built-in half, not overlays). */
     List<String> knownSections();
@@ -79,7 +79,7 @@ public interface RustParsers {
      * first token to the end of the last token its kind's reader consumed at {@code dialect} (a native's {@code ;}).
      * The first reader's error is thrown as its class.
      */
-    List<DeclarationExtent> declarationExtents(String text, Dialect dialect);
+    List<DeclarationExtent> declarationExtents(String text, GrammarLevel dialect);
 
     /** A declaration {@link #declarationExtents} found: its head ({@code Class}, {@code Enum}, {@code Profile},
      *  {@code function} or {@code native function}) and its text, {@code text.substring(start, end)}. */

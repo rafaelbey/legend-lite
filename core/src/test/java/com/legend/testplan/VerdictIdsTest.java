@@ -34,8 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VerdictIdsTest {
 
-    // an assertError over an assert too: under the agreement judge both its halves are steps of one plan (the slice 1
-    // audit, 2026-11-08: they shared an id)
+    // an assertError over an assert too (the slice 1 audit, 2026-11-08: under the agreement judge, deleted 2026-11-17,
+    // both its halves were steps of one plan and shared an id)
     private static final String BODY = "{| assertEquals(1, 1); assertSize([1, 2], 2); assertEquals('a', 'a');"
             + " assertSize([3], 1); assert(1 < 2); assertError(|assertEquals(1, 2), 'x');}";
 
@@ -44,13 +44,15 @@ class VerdictIdsTest {
         ModelContext ctx = Compiler.compileModel(StorelessRuntime.with("", Databases.PLATFORM));
         TypedQuery typed = typed(ctx, BODY);
         String rt = StorelessRuntime.RUNTIME;
-        for (com.legend.testplan.PlanningOptions.JudgeMode mode : com.legend.testplan.PlanningOptions.JudgeMode.values()) {
+        // (BOTH plans each judge alone: the HOST and DATABASE plans, measured here; the fused agreement is deleted)
+        for (com.legend.testplan.PlanningOptions.JudgeMode mode : List.of(com.legend.testplan.PlanningOptions.JudgeMode.HOST,
+                com.legend.testplan.PlanningOptions.JudgeMode.DATABASE)) {
             ExecuteOptions options = ExecuteOptions.NONE.withJudgeMode(mode);
             BodyDriver.ExecEnv env = BodyDriver.bodyEnv(typed, rt, Databases.dialect(Databases.PLATFORM), options.planning());
             TestDoor.Asserts asserts = switch (mode) {
                 case HOST -> HostAsserts.plan(typed, rt, env);
                 case DATABASE -> DatabaseAsserts.plan(typed, rt, env);
-                case BOTH -> AgreementAsserts.plan(typed, rt, env, null, false);
+                case BOTH -> throw new IllegalStateException("BOTH is planned isolated");
             };
             assertNotNull(asserts, mode + ": the body's asserts planned");
             TestPlan plan = TestDoor.planned(typed, rt, options.planning().features(), asserts);

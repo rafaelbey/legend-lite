@@ -114,7 +114,7 @@ final class ReceiverOwnedFunctions {
                 // engine's own Pure by type -- relational.pure's meta::relational::metamodel::filter and join, whose
                 // bodies call $db->filter(...) and ->join(...) -- so at LEGEND_PLATFORM the receiver's function takes
                 // the call, as before 2026-11-17
-                if (!t.model().grammarLevel().followsTheModelCompiler()) {
+                if (!t.model().followsTheModelCompiler()) {
                     return f;
                 }
                 // the owner's ruling 44, ASK 15 (d) (the typer slice's stage 1c, 2026-11-17; register row S1026): at the

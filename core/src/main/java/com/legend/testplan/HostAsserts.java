@@ -65,6 +65,9 @@ final class HostAsserts implements TestDoor.Asserts {
 
     /** The planned asserts by the statement's place in the body. */
     private final Map<Integer, Planned> byStatement;
+    /** The host side batches' steps by statement (the orchestrator's (1), 2026-11-17): a batched run's merged step at
+     *  its last statement, nothing at the others; absent where the statement's own step stands. */
+    private final Map<Integer, List<TestPlan.TestStep>> batched;
     /** The branches planned, by the statement's place. */
     private final Map<Integer, Branched> branches;
     /** The stamp parameter minted for each frame let, by the let's place (M9c): the comment the let's eager run
@@ -72,8 +75,9 @@ final class HostAsserts implements TestDoor.Asserts {
     private final Map<Integer, String> frameStamps;
 
     private HostAsserts(Map<Integer, Planned> byStatement, Map<Integer, String> frameStamps,
-            Map<Integer, Branched> branches) {
+            Map<Integer, Branched> branches, Map<Integer, List<TestPlan.TestStep>> batched) {
         this.byStatement = Collections.unmodifiableMap(new LinkedHashMap<>(byStatement));
+        this.batched = Collections.unmodifiableMap(new LinkedHashMap<>(batched));
         this.frameStamps = Collections.unmodifiableMap(new LinkedHashMap<>(frameStamps));
         this.branches = Collections.unmodifiableMap(new LinkedHashMap<>(branches));
         // (the plan-as-data design's step 5, 2026-11-08: no map by verdict -- the run reads a verdict's host facts
@@ -169,6 +173,12 @@ final class HostAsserts implements TestDoor.Asserts {
                             letPrefix.add(let);
                         }
                     } catch (RuntimeException e) {
+                        // held for the next assert's turn only where upstream raises it there; any other error
+                        // refuses the body here, as itself (the BE audit's finding 5, 2026-11-21: held, it was lost
+                        // where an effect, a frame or a branch followed, the body refused in the generic words)
+                        if (!com.legend.testexecutionplan.Failures.atItsTurn(e)) {
+                            throw e;
+                        }
                         pendingLet = e;
                     }
                 }
@@ -196,7 +206,7 @@ final class HostAsserts implements TestDoor.Asserts {
                 TypedSpec bare = Lets.bare(statement);
                 Planned p = pendingLet != null
                         ? planned(AssertVerdicts.HostAssert.raisingBeforeTheArm(AssertVerdicts.listenerName(bare),
-                                com.legend.testexecutionplan.Failures.of(pendingLet, "HostAsserts.plan: a let's handle registration")),
+                                com.legend.testexecutionplan.Failures.planned(pendingLet, "HostAsserts.plan: a let's handle registration")),
                                 HostSides.Planned.NONE, env)
                         : planAssertError(statement, bare, letPrefix, frames, specs, env);
                 if (p == null) {
@@ -213,12 +223,12 @@ final class HostAsserts implements TestDoor.Asserts {
             Planned p;
             if (pendingLet != null) {
                 p = planned(AssertVerdicts.HostAssert.raisingBeforeTheArm(AssertVerdicts.listenerName(bare),
-                        com.legend.testexecutionplan.Failures.of(pendingLet, "HostAsserts.plan: a let's handle registration")),
+                        com.legend.testexecutionplan.Failures.planned(pendingLet, "HostAsserts.plan: a let's handle registration")),
                         HostSides.Planned.NONE, env);
                 raisedByAnAssert = true;
             } else {
                 p = planAssert(statement, bare, letPrefix, frames, specs, env, env);
-                if (p != null && bodyEnv != null && AssertVerdicts.holdsEngineText(p.assertion().check().judgment())) {
+                if (p != null && bodyEnv != null && AssertVerdicts.holdsEdgeJudged(p.assertion().check().judgment())) {
                     // an engine-text assert of a system-routed body: its arm planned on the program's environment, its
                     // compatibility APPEAL on the body's -- the user's tables, the referee, the store provision
                     // (ExecEnv.appealOn: the database judge's split, the host's since 2026-11-06; until then the whole
@@ -250,7 +260,7 @@ final class HostAsserts implements TestDoor.Asserts {
         if (pendingLet != null && !raisedByAnAssert) {
             throw pendingLet;
         }
-        return new HostAsserts(planned, frameStamps, branches);
+        return new HostAsserts(planned, frameStamps, branches, HostSideBatching.steps(planned, env));
     }
 
     /** A branch statement planned: its condition a side (the lets before it), each side's statements a body of their
@@ -260,7 +270,7 @@ final class HostAsserts implements TestDoor.Asserts {
             BodyDriver.@Nullable ExecEnv bodyEnv, AssertBranch.Parts parts, List<TypedSpec> letPrefix,
             Map<String, BodyDriver.ExecFrame> frames) {
         TestPlan.Side condition = JudgePlans.plannedSide(parts.condition(), letPrefix, typed.specs(), env, false,
-                false, null).side();
+                HostSides.Fold.NONE, null).side();
         HostAsserts then = plan(AssertBranch.body(typed, parts.then()), runtime, env, bodyEnv, letPrefix, frames);
         HostAsserts otherwise = then == null ? null
                 : plan(AssertBranch.body(typed, parts.otherwise()), runtime, env, bodyEnv, letPrefix, frames);
@@ -312,7 +322,7 @@ final class HostAsserts implements TestDoor.Asserts {
         } catch (RuntimeException e) {
             // the frame environment raised: the walk raises it before the arm is entered (S1)
             return planned(AssertVerdicts.HostAssert.raisingBeforeTheArm(AssertVerdicts.listenerName(bare),
-                    com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssert: the frame environment")), HostSides.Planned.NONE, env);
+                    com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssert: the frame environment")), HostSides.Planned.NONE, env);
         }
         AssertVerdicts.HostAssert assertion;
         try {
@@ -321,7 +331,7 @@ final class HostAsserts implements TestDoor.Asserts {
             // the classification raised before any family was named: raised at the assert's turn, counted as the
             // walk counts it (entered, raised)
             assertion = AssertVerdicts.HostAssert.raising(AssertVerdicts.listenerName(bare), null,
-                    com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssert: the arm's classification"));
+                    com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssert: the arm's classification"));
         }
         com.legend.builtin.NativeFn.Verdict declined = assertion != null ? null : com.legend.builtin.NativeFn.Verdict
                 .of(com.legend.compiler.spec.typed.Calls.calleeIdOf(bare)).orElse(null);
@@ -337,7 +347,7 @@ final class HostAsserts implements TestDoor.Asserts {
             } catch (IllegalStateException | com.legend.error.NotImplementedException e) {
                 // the lowering's refusal of an assert native as a scalar (NoRule: "not as a scalar")
                 return planned(AssertVerdicts.HostAssert.raising(AssertVerdicts.listenerName(bare), null,
-                        com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssert: an assert native lowered as a scalar")),
+                        com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssert: an assert native lowered as a scalar")),
                         HostSides.Planned.NONE, env);
             }
             return null;
@@ -361,7 +371,7 @@ final class HostAsserts implements TestDoor.Asserts {
             // a side's planning raised: raised at the assert's turn, once its family is counted (the walk plans the
             // sides there, after the asserts before it ran)
             assertion = AssertVerdicts.HostAssert.raising(assertion.listenerName(), assertion.family(),
-                    com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssert: a side's planning"));
+                    com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssert: a side's planning"));
             sides = HostSides.Planned.NONE;
         }
         if (sides.on() != null && !sides.on().equals(target)
@@ -400,9 +410,10 @@ final class HostAsserts implements TestDoor.Asserts {
         try {
             args = AssertErrorNative.args(ae, letPrefix);
         } catch (com.legend.error.NotImplementedException e) {
-            // a shape the arm refuses: raised at the assert's turn, as the walk's arm raises it
+            // a shape the arm refuses: no error upstream raises at run, so Failures.planned refuses the body at
+            // planning (D, 2026-11-21; the BE audit 2's nit 2: until then this said it was raised at the assert's turn)
             return planned(AssertVerdicts.HostAssert.raising(name, null,
-                    com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssertError: a shape the arm refuses")), HostSides.Planned.NONE, env);
+                    com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssertError: a shape the arm refuses")), HostSides.Planned.NONE, env);
         }
         com.legend.compiler.spec.typed.TypedSpec inner = QueryDoor.innerAssert(ae, specs);
         if (inner != null) {
@@ -451,11 +462,11 @@ final class HostAsserts implements TestDoor.Asserts {
             hook = BodyDriver.spliceHook(frames, before, specs, env)::apply;
         } catch (RuntimeException e) {
             return planned(AssertVerdicts.HostAssert.raisingBeforeTheArm(name,
-                    com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssertError: the frame environment")), HostSides.Planned.NONE, env);
+                    com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssertError: the frame environment")), HostSides.Planned.NONE, env);
         }
         List<HostSides.Ask> asks = new ArrayList<>(working.size());
         for (TypedSpec side : working) {
-            asks.add(new HostSides.Ask(side, false, false, hook));
+            asks.add(new HostSides.Ask(side, false, HostSides.Fold.NONE, hook));
         }
         HostSides.Planned sides;
         com.legend.testexecutionplan.@Nullable Failure caught = null;
@@ -464,9 +475,10 @@ final class HostAsserts implements TestDoor.Asserts {
         } catch (RuntimeException e) {
             caught = AssertErrorNative.caught(e, "HostAsserts.planAssertError: f's sides");
             if (caught == null) {
-                // no error the arm takes (a wall): raised at the assert's turn, loud, as the walk's arm raises it
+                // no error the arm takes (a wall): planned at the assert's turn only if upstream raises it at run, else
+                // the body is refused at planning (D, 2026-11-21, as above)
                 return planned(AssertVerdicts.HostAssert.raising(name, null,
-                        com.legend.testexecutionplan.Failures.of(e, "HostAsserts.planAssertError: a wall f's sides raised")), HostSides.Planned.NONE,
+                        com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssertError: a wall f's sides raised")), HostSides.Planned.NONE,
                         env);
             }
             sides = HostSides.Planned.NONE;
@@ -495,7 +507,6 @@ final class HostAsserts implements TestDoor.Asserts {
     /** {@code env}: the body's environment -- the rules its verdicts are judged by, and its verdict ids. */
     private static Planned planned(AssertVerdicts.HostAssert assertion, HostSides.Planned sides,
             TestPlan.Verdicts.@Nullable Savepoint savepoint, BodyDriver.ExecEnv env) {
-        TestPlan.JudgingRules rules = env.options().judgingRules();
         // a caller's message, the check's last side (HostJudge.messaged), is the verdict's MESSAGE: the runner never
         // reads it on its own, the judge asks for it only where the assert fails (upstream evaluates it only there)
         List<TestPlan.Side> base = sides.base();
@@ -509,12 +520,35 @@ final class HostAsserts implements TestDoor.Asserts {
         // judgment and each side's shape, read by the run from the plan alone
         List<com.legend.testexecutionplan.SideShape> shapes = new java.util.ArrayList<>(sides.sides().size());
         for (JudgePlans.PlannedSide p : sides.sides()) {
-            shapes.add(JudgePlans.shapeOf(p));
+            shapes.add(JudgePlans.shapeOf(p, env.options().style()));
+        }
+        HostJudgment judgment = assertion.check().judgment();
+        if (judgment instanceof HostJudgment.Unrolled u) {
+            // each unrolled element's caller's message that reads leaves the base for its own part: read only where
+            // THAT element fails, as upstream evaluates it (item 3's S4 step 3, the user's decision 4, 2026-11-22)
+            List<TestPlan.Side> b = new java.util.ArrayList<>();
+            List<com.legend.testexecutionplan.SideShape> sh = new java.util.ArrayList<>();
+            List<HostJudgment.Part> parts = new java.util.ArrayList<>(u.parts().size());
+            int at = 0;
+            for (HostJudgment.Part part : u.parts()) {
+                int n = part.asks();
+                boolean lazy = part.judgment() instanceof HostJudgment.Messaged m && m.unplanned() == null
+                        && n == m.innerSides() + 1;
+                int kept = lazy ? n - 1 : n;
+                b.addAll(base.subList(at, at + kept));
+                sh.addAll(shapes.subList(at, at + kept));
+                parts.add(lazy ? new HostJudgment.Part(part.assertion(), part.judgment(), kept, base.get(at + kept),
+                        shapes.get(at + kept)) : part);
+                at += n;
+            }
+            base = b;
+            shapes = sh;
+            judgment = new HostJudgment.Unrolled(parts);
         }
         TestPlan.Verdict verdict = new TestPlan.Verdict(env.verdictIds().next(), assertion.listenerName(),
                 assertion.name(), base, null, message).withHost(new TestPlan.Host(AssertVerdicts.assertionOf(assertion),
-                assertion.check().judgment(), shapes));
-        return new Planned(assertion, sides, new TestPlan.Verdicts(List.of(verdict), null, savepoint, rules));
+                judgment, shapes));
+        return new Planned(assertion, sides, new TestPlan.Verdicts(List.of(verdict), null, savepoint));
     }
 
     @Override
@@ -522,6 +556,10 @@ final class HostAsserts implements TestDoor.Asserts {
         Branched b = branches.get(statement);
         if (b != null) {
             return List.of(b.node());
+        }
+        List<TestPlan.TestStep> merged = batched.get(statement);
+        if (merged != null) {
+            return merged;
         }
         Planned p = byStatement.get(statement);
         return p == null ? null : List.of(p.step());

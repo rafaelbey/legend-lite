@@ -13,7 +13,7 @@ import java.util.Objects;
 /**
  * THE MODEL DOORS: a model's text in, its records out -- every element in section order, then the
  * {@code __internal__::SectionIndex} the engine appends, exactly as {@code PureGrammarParser.parseModel} builds it --
- * or the engine's full PMCD JSON ({@code {"_type":"data","elements":[...]}}), at the {@link Dialect} the caller names.
+ * or the engine's full PMCD JSON ({@code {"_type":"data","elements":[...]}}), at the {@link GrammarLevel} the caller names.
  *
  * <p>The Rust library answers every door (docs/rust-port/PHASE2.md §4 steps 4 and 5: {@code rust/lite-front}'s
  * {@code model_parser.rs}, the section walk, and its section grammars over its lexer, through {@link RustParsers}):
@@ -30,7 +30,7 @@ public final class PmcdParser {
     }
 
     /** THE level the drop-in surface ({@link #parseDocument}, {@link #parseModel}) exists for, named once. */
-    private static final Dialect LEVEL = Dialect.LEGEND_ENGINE;
+    private static final GrammarLevel LEVEL = GrammarLevel.LEGEND_ENGINE;
 
     /**
      * A text parsed at a dialect: its records (every element in section order, then the section index), and the
@@ -65,15 +65,28 @@ public final class PmcdParser {
      * one. Rust never makes an opaque element. At the engine's dialect the walk refuses an unknown section before any
      * overlay grammar is consulted, so no text takes this path today; it is Java's answer by construction, not a
      * fallback.
+     *
+     * <p>Without source information, EVERY span goes (main's J35 of the edge audit, 2026-11-18, merged 2026-11-30 at
+     * {@code 8d6bc27c5}: {@code SourceInformation.stripAll} over the answer with its spans, main's form; legend-engine's
+     * five kept spans are the edge's, {@code edge.EngineSpans}), where until the merge the library's own answer without
+     * them kept legend-engine's.
      */
     public static String parseDocument(String source, boolean sourceInformation) {
         Objects.requireNonNull(source, "source");
-        String json = RustParsers.provider().document(source, sourceInformation, SectionGrammarRegistry.overlays());
-        if (json != null) {
-            return json;
+        String json = RustParsers.provider().document(source, true, SectionGrammarRegistry.overlays());
+        if (json == null) {
+            json = ProtocolEmitter.emit(parse(source, LEVEL).model());
         }
-        String emitted = ProtocolEmitter.emit(parse(source, LEVEL).model());
-        return sourceInformation ? emitted : com.legend.protocol.SourceInformation.withoutSpans(emitted);
+        return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
+    }
+
+    /** {@code source}'s protocol JSON parsed at {@code dialect} (main's J21 of the edge audit, 2026-11-17, merged
+     *  2026-11-30 at {@code 8d6bc27c5}: the product's door, {@code door.Parse.documentJson}, parses at legend-lite's one
+     *  grammar; the level-less entries are legend-engine's, the edge's door's alone): main's form, {@link #parse}'s
+     *  records -- the Rust library's, at that level -- emitted, every span stripped without source information. */
+    public static String parseDocument(String source, boolean sourceInformation, GrammarLevel dialect) {
+        String json = ProtocolEmitter.emit(parse(source, dialect).model());
+        return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
     }
 
     /**
@@ -98,7 +111,7 @@ public final class PmcdParser {
      * Java's walk put them -- through {@link OverlayElementSink}, the one producer of an opaque element. An overlay
      * grammar's exception wins over the parser's own error, as in Java's walk, which called it first.
      */
-    public static Parsed parse(String source, Dialect dialect) {
+    public static Parsed parse(String source, GrammarLevel dialect) {
         Objects.requireNonNull(source, "source");
         RustParsers.ModelAnswer answer = RustParsers.provider().model(source, dialect,
                 SectionGrammarRegistry.overlays());

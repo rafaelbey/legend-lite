@@ -26,7 +26,7 @@ import com.legend.model.ParsedModel;
 import com.legend.model.RuntimeDefinition;
 import com.legend.model.SetId;
 import com.legend.model.SignatureMangle;
-import com.legend.parser.Dialect;
+import com.legend.parser.GrammarLevel;
 import com.legend.parser.SpecParser;
 import com.legend.protocol.DerivedPropertyDefinition;
 import com.legend.protocol.Multiplicity;
@@ -194,7 +194,7 @@ public final class NameAnswers {
                     if (!((Json.Str) pair.get(0)).value().equals("pmcd") || asks >= limit) {
                         continue;
                     }
-                    Dialect dialect = Dialect.valueOf(((Json.Str) pair.get(1)).value());
+                    GrammarLevel dialect = GrammarLevel.valueOf(((Json.Str) pair.get(1)).value());
                     ParsedModel parsed;
                     try {
                         parsed = ModelFromText.parse(text, dialect);
@@ -549,8 +549,12 @@ public final class NameAnswers {
 
     static void index(StringBuilder f, ParsedModel m, ModelBuilder ix, RecordCodec codec) {
         IdentityHashMap<Object, String> labels = labels(m);
-        for (Map.Entry<String, String> d : ix.duplicateElements().entrySet()) {
-            f.append("d\t").append(d.getKey()).append('\t').append(d.getValue()).append('\n');
+        // the duplicates as their refusal reads, the kind's sentence (main's J10, 2026-11-17, merged 2026-11-30: the
+        // index keeps the names, ModelIntegrity raises CompileKind.DUPLICATE_ELEMENT; the same words as the message the
+        // index kept until then)
+        for (String d : ix.duplicateElements()) {
+            f.append("d\t").append(d).append('\t')
+                    .append(com.legend.error.CompileKind.DUPLICATE_ELEMENT.sentence(java.util.List.of(d))).append('\n');
         }
         f.append("o\tclasses\t").append(labels(labels, ix.classes())).append('\n');
         f.append("o\tassociations\t").append(labels(labels, ix.associations())).append('\n');
@@ -1235,7 +1239,7 @@ public final class NameAnswers {
     private static Optional<ModelUniverse> universe(String text) {
         ParsedModel parsed;
         try {
-            parsed = ModelFromText.parse(text, Dialect.LEGEND_LITE);
+            parsed = ModelFromText.parse(text, GrammarLevel.LEGEND_LITE);
         } catch (RuntimeException e) {
             return Optional.empty();
         }
@@ -1286,7 +1290,7 @@ public final class NameAnswers {
     static String queryForm(String text, Optional<ModelUniverse> u, RecordCodec codec) {
         ValueSpecification q;
         try {
-            q = SpecParser.parse(text, Dialect.LEGEND_LITE);
+            q = SpecParser.parse(text, GrammarLevel.LEGEND_LITE);
         } catch (RuntimeException e) {
             return "P\t" + error(e);
         }

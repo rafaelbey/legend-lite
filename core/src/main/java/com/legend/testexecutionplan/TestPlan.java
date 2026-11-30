@@ -33,6 +33,11 @@ import java.util.Objects;
  * @param session             the target of the session the body runs on: its runtime's, planned (the plan-as-data
  *                            design's slice 5, 2026-11-09: until then the door planned it from the model beside the
  *                            plan, so a plan read back from its JSON could not open its own session)
+ *                            (the answer's refusal of no rows is the run's record since stage B's B1, 2026-11-20:
+ *                            no {@code answerSizeWords})
+ *                            (the plan's {@code words}, the name of its audience's words: gone with item 3's S3,
+ *                            2026-11-21 -- a failure is a record of one catalog, so a plan no longer depends on its
+ *                            audience)
  */
 public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> steps, Judge judge,
         Map<Integer, List<Extension>> extensionsByStep, Map<Integer, List<Extension>> extensionsByVerdict,
@@ -60,6 +65,9 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
         return new TestPlan(parameters, steps, judge, extensionsByStep, byVerdict, answersLastVerdict, session, facts);
     }
 
+    // (answerSizeWords and withAnswerSizeWords, the answer's refusal of no rows worded at planning: deleted with
+    // stage B's B1, 2026-11-20, errors as records -- the run raises the refusal as its record)
+
     private static Map<Integer, List<Extension>> copied(Map<Integer, List<Extension>> m) {
         java.util.TreeMap<Integer, List<Extension>> out = new java.util.TreeMap<>();
         m.forEach((k, v) -> out.put(k, List.copyOf(v)));
@@ -71,7 +79,23 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
     public enum Judge { HOST, DATABASE, AGREEMENT }
 
     /** A step of a test body's program. */
-    public sealed interface TestStep permits Run, FrameRun, Verdicts, Branch {
+    public sealed interface TestStep permits Run, FrameRun, Verdicts, Branch, Isolated {
+    }
+
+    /** BOTH JUDGES, ISOLATED (the user's judge model, 2026-11-17; the orchestrator's (b'), the same day): the body
+     *  planned by the HOST judge alone and by the DATABASE judge alone -- each sub-plan byte-identical to what that
+     *  judge plans by itself (TestPlannerIsolationTest) -- run each in its own run, and the two runs' assert outcomes
+     *  compared by the runner, verdict and message, at this step. The one step of a plan whose judge is
+     *  {@link Judge#AGREEMENT}. */
+    public record Isolated(TestPlan host, TestPlan database) implements TestStep {
+        public Isolated {
+            Objects.requireNonNull(host, "host");
+            Objects.requireNonNull(database, "database");
+            if (host.judge() != Judge.HOST || database.judge() != Judge.DATABASE) {
+                throw new IllegalArgumentException("an agreement holds a HOST plan and a DATABASE plan, not "
+                        + host.judge() + " and " + database.judge());
+            }
+        }
     }
 
     /** A product step as the product's plan holds it (never a sequence: a program's steps are one list). */
@@ -120,6 +144,49 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
         return !(answer() instanceof ExecutionPlan.Constant);
     }
 
+    /** Whether this plan WRITES (the orchestrator's ruling on isolated BOTH, 2026-11-17): any statement that is not a
+     *  pure read -- a DDL, a DML, a plan load, a temp or staged table -- decided from the plan's own data alone: the
+     *  body's effects and inline-CSV seeds (its facts), its session target's loads, and every write node a step holds
+     *  (an update, an effect, a load), a branch's sides and each judge's plan of a pair included -- a write to the
+     *  graph's system database aside, which each run leases for itself. A plan that writes
+     *  cannot run both judges in turn on one given session: the second would read the first's writes. */
+    public boolean writes() {
+        if (facts.effects() || facts.seedsInlineCsv() || !session.loads().isEmpty() && !system(session)) {
+            return true;
+        }
+        return steps.stream().anyMatch(TestPlan::writes);
+    }
+
+    private static boolean writes(TestStep step) {
+        return switch (step) {
+            case Run r -> writes(r.node());
+            case FrameRun f -> false;
+            case Verdicts v -> false;
+            case Branch b -> b.then().stream().anyMatch(TestPlan::writes)
+                    || b.otherwise().stream().anyMatch(TestPlan::writes);
+            case Isolated pair -> pair.host().writes() || pair.database().writes();
+        };
+    }
+
+    private static boolean writes(Node node) {
+        return switch (node) {
+            case ExecutionPlan.Update u -> !system(u.sql().target());
+            case ExecutionPlan.Effect e -> !system(e.sql().target());
+            case ExecutionPlan.Load l -> !system(l.target());
+            case ExecutionPlan.Sequence s -> s.steps().stream().anyMatch(TestPlan::writes);
+            case ExecutionPlan.TdsResult t -> false;
+            case ExecutionPlan.Keyed k -> false;
+            case ExecutionPlan.Check c -> false;
+            case ExecutionPlan.Constant c -> false;
+        };
+    }
+
+    /** Whether {@code target} is the graph's system database: leased for each run, never the caller's session, so a
+     *  write there (the system metamodel store's seed) is no write to the session two judges would share. */
+    private static boolean system(ExecutionPlan.Target target) {
+        return target.database() instanceof ExecutionPlan.Database.System;
+    }
+
     /** The statements a verdict group or a branch may read, each a typed or keyed result: a group's fused statement,
      *  each verdict's wrapper, base sides and message; a branch's condition and both sides' steps' (whichever side
      *  runs). What the runner's callback for the step declares; a product step or a frame run has none here. */
@@ -127,6 +194,49 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
         List<Node> out = new java.util.ArrayList<>();
         statementsOf(step, out);
         return out;
+    }
+
+    /** The texts of the statements {@code step} sends, in order: a product step's or a frame run's node's, a verdict
+     *  group's or a branch's statements' ({@link #statements}). A raise site's words are filed at a step by a text's
+     *  index in this list (the K10 trim, 2026-11-18), and the hearing reads the text back through it; an isolated pair
+     *  holds no records of its own (each judge's plan files its own), and is refused by name. */
+    public static List<String> sentTexts(TestStep step) {
+        List<String> out = new java.util.ArrayList<>();
+        switch (step) {
+            case Run r -> textsOf(r.node(), out);
+            case FrameRun f -> textsOf(f.check(), out);
+            case Verdicts v -> statements(v).forEach(n -> textsOf(n, out));
+            case Branch b -> statements(b).forEach(n -> textsOf(n, out));
+            case Isolated p -> throw new IllegalStateException("an isolated pair is assembled after its two plans, each"
+                    + " filed at its own door");
+        }
+        return out;
+    }
+
+    /** The texts of the statements {@code node} sends, in order. */
+    private static void textsOf(Node node, List<String> into) {
+        switch (node) {
+            case ExecutionPlan.Sequence s -> s.steps().forEach(step -> textsOf(step, into));
+            case ExecutionPlan.TdsResult t -> into.add(t.sql().statement());
+            case ExecutionPlan.Keyed k -> {
+                into.add(k.keys().statement());
+                into.add(k.body().statement());
+            }
+            case ExecutionPlan.Update u -> into.add(u.sql().statement());
+            case ExecutionPlan.Check c -> into.add(c.sql().statement());
+            case ExecutionPlan.Effect e -> into.add(e.sql().statement());
+            case ExecutionPlan.Load l -> {
+                for (ExecutionPlan.LoadStep step : l.steps()) {
+                    if (step instanceof ExecutionPlan.LoadStep.File f
+                            && f.delivery() instanceof ExecutionPlan.LoadStep.Delivery.Reads reads) {
+                        into.addAll(reads.statements());
+                    }
+                }
+            }
+            case ExecutionPlan.Constant c -> {
+                // rows, no statement
+            }
+        }
     }
 
     private static void statementsOf(TestStep step, List<Node> out) {
@@ -143,6 +253,7 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
                     if (each.message() != null) {
                         sideStatement(each.message(), out);
                     }
+                    elementMessages(each, out);
                 }
             }
             case Branch b -> {
@@ -152,6 +263,76 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
             }
             case Run r -> throw new IllegalArgumentException("a product step's statements are the product plan's");
             case FrameRun f -> throw new IllegalArgumentException("a frame run's statement is its check's");
+            // each judge's plan is its own: its statements are its steps'
+            case Isolated iso -> {
+                iso.host().steps().forEach(each -> statementsOf(each, out));
+                iso.database().steps().forEach(each -> statementsOf(each, out));
+            }
+        }
+    }
+
+    /**
+     * The statements the test runner SENDS for {@code step} (2026-11-15, PR1's review: the judge-SQL pins counted the
+     * fused statement and the base sides alone): a verdict group's fused statement, else each verdict's wrapper; every
+     * raising verdict's wrapper (read with the raise's message bound, fused or not); each verdict's base and message
+     * sides; a branch's condition, then both sides' judge steps (a measurement counts what either side may send; a side's
+     * product steps are the product's).
+     */
+    public static List<Node> sent(TestStep step) {
+        List<Node> out = new java.util.ArrayList<>();
+        sentOf(step, out);
+        return out;
+    }
+
+    private static void sentOf(TestStep step, List<Node> out) {
+        switch (step) {
+            case Verdicts v -> {
+                if (v.fused() != null) {
+                    out.add(v.fused());
+                }
+                for (Verdict each : v.verdicts()) {
+                    if (each.wrapper() != null && (v.fused() == null || each.raises())) {
+                        out.add(each.wrapper());
+                    }
+                    each.base().forEach(side -> sideStatement(side, out));
+                    if (each.message() != null) {
+                        sideStatement(each.message(), out);
+                    }
+                    elementMessages(each, out);
+                }
+            }
+            case Branch b -> {
+                sideStatement(b.condition(), out);
+                b.then().forEach(inner -> sentInBranch(inner, out));
+                b.otherwise().forEach(inner -> sentInBranch(inner, out));
+            }
+            case Run r -> throw new IllegalArgumentException("a product step's statements are the product plan's");
+            case FrameRun f -> throw new IllegalArgumentException("a frame run's statement is its check's");
+            case Isolated iso -> {
+                iso.host().steps().forEach(each -> sentOf(each, out));
+                iso.database().steps().forEach(each -> sentOf(each, out));
+            }
+        }
+    }
+
+    /** A branch side's step: its judge statements, a product step's (a Run, a FrameRun) being the product's, which a
+     *  branch side holds beside its verdicts (round 55f, 2026-11-15: thrown here, two corpus bodies' judges measured
+     *  as refused -- relationalMapper's testRelationalDatabaseMapper, projection::union's testSimpleRelationalUnion). */
+    private static void sentInBranch(TestStep step, List<Node> out) {
+        if (!(step instanceof Run) && !(step instanceof FrameRun)) {
+            sentOf(step, out);
+        }
+    }
+
+    /** An unrolled host verdict's elements' own caller's messages (item 3's S4 step 3, the user's decision 4): each a
+     *  side of the plan, read only where its element fails. */
+    private static void elementMessages(Verdict each, List<Node> out) {
+        if (each.host() != null && each.host().judgment() instanceof HostJudgment.Unrolled u) {
+            for (HostJudgment.Part part : u.parts()) {
+                if (part.message() != null) {
+                    sideStatement(part.message(), out);
+                }
+            }
         }
     }
 
@@ -160,6 +341,8 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
             case Side.Rows r -> out.add(r.result());
             case Side.KeyedRows k -> out.add(k.keyed());
             case Side.Constant c -> {
+            }
+            case Side.FusedCell f -> {
             }
         }
     }
@@ -175,56 +358,87 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
      * plan-as-data design's step 3, 2026-11-08). Each {@link Verdict} is one assert.
      * {@code fused}: the group's wrapper over its verdicts' wrappers -- the verdict statements as ONE statement
      * answering one row per verdict, the verdict's index in the group first (the lowering's fusion, composed when the
-     * plan was made); null where the planner made none, and then each verdict's own wrapper runs. The test run sends
+     * plan was made); null where the planner made none, and then each verdict's own wrapper runs. {@code layout}: the
+     * database judge's fused statement's columns that hold each verdict's row, in its order (its columns shared by type
+     * across the members, item 3's S4, 2026-11-22); null on every other group. The test run sends
      * what the plan's judge asks ({@link Judge}) through the runner's open program; the runner judges nothing: the comparison rules and the messages are the judges' own code, reading the plan's
      * facts (the agreement's pairing among them, {@code agreement}). {@code roots}: the database judge's root loop of the segment this group closes (the plan-as-data
      * design's step 5, 2026-11-08), judged once the group's last verdict is in -- under the agreement judge, the
-     * database half's loop of the assert the group closes; null on every other group. {@code agreement}: under the
-     * agreement judge, the pairing of the assert this group closes (step 6), null otherwise.
+     * database half's loop of the asserts the group closes; null on every other group. {@code agreements}: under the
+     * agreement judge, the pairings of the asserts this group closes (step 6), one per root of {@code roots} in root
+     * order (E-5c, the user's ruling O5 of 2026-11-13: a segment's group may carry several asserts) -- or the one
+     * assert of a group with no loop (a raising assert's, or one the database judge declines); empty otherwise.
      */
     public record Verdicts(List<Verdict> verdicts, @com.legend.base.Nullable TdsResult fused,
-            @com.legend.base.Nullable Savepoint savepoint, JudgingRules rules,
-            @com.legend.base.Nullable RootLoop roots, @com.legend.base.Nullable Agreement agreement)
+            @com.legend.base.Nullable Savepoint savepoint, @com.legend.base.Nullable RootLoop roots,
+            @com.legend.base.Nullable List<List<Integer>> layout)
             implements TestStep {
         public Verdicts {
-            Objects.requireNonNull(rules, "a verdict group names the rules it is judged by");
             verdicts = List.copyOf(verdicts);
             if (verdicts.isEmpty()) {
                 throw new IllegalArgumentException("a verdict group holds at least one verdict");
             }
+            if (layout != null) {
+                // the database judge's fused statement (item 3's S4, 2026-11-22): a row per verdict, its member's
+                // number first; each verdict's row the fused columns its layout names, in its own order
+                layout = layout.stream().map(List::copyOf).toList();
+                if (fused == null || layout.size() != verdicts.size()) {
+                    throw new IllegalArgumentException("a fused layout of " + layout.size() + " members for "
+                            + verdicts.size() + " verdicts" + (fused == null ? " and no fused statement" : ""));
+                }
+                if (fused.columns().isEmpty() || !"__m".equals(fused.columns().get(0).name())) {
+                    throw new IllegalArgumentException("a fused layout over a statement whose first column is not the"
+                            + " member's number (__m)");
+                }
+                for (List<Integer> member : layout) {
+                    for (int c : member) {
+                        if (c < 1 || c >= fused.columns().size()) {
+                            throw new IllegalArgumentException("a member's row reads fused column " + c + " of "
+                                    + fused.columns().size() + " (the first is the member's number)");
+                        }
+                    }
+                }
+            }
             if (fused != null && fused.shape() != TdsResult.Shape.RELATION) {
                 throw new IllegalArgumentException("a fused verdict statement answers a relation, one row per verdict");
+            }
+            for (Verdict v : verdicts) {
+                for (Side side : v.base()) {
+                    if (side instanceof Side.FusedCell cell) {
+                        readsFused(fused, cell, v.name());
+                    }
+                }
+            }
+        }
+
+        /** A fused-cell side of verdict {@code name} reads columns of its group's fused statement. */
+        private static void readsFused(@com.legend.base.Nullable TdsResult fused, Side.FusedCell cell, String name) {
+            if (fused == null) {
+                throw new IllegalArgumentException(name + ": a side read from the fused row of a group with no fused"
+                        + " statement");
+            }
+            if (cell.at() + cell.columns().size() > fused.columns().size()) {
+                throw new IllegalArgumentException(name + ": a side reads the batch's columns from " + cell.at()
+                        + ", past the " + fused.columns().size() + " it answers");
             }
         }
 
         /** A group with no savepoint: its database's transaction survives a failing statement, the group runs
          *  outside any transaction, or no failure of its statements is one the program survives but the fused
          *  statement's. */
-        public Verdicts(List<Verdict> verdicts, @com.legend.base.Nullable TdsResult fused, JudgingRules rules) {
-            this(verdicts, fused, null, rules, null, null);
+        public Verdicts(List<Verdict> verdicts, @com.legend.base.Nullable TdsResult fused) {
+            this(verdicts, fused, null, null, null);
         }
 
         /** A group that closes no database segment and pairs no assert. */
         public Verdicts(List<Verdict> verdicts, @com.legend.base.Nullable TdsResult fused,
-                @com.legend.base.Nullable Savepoint savepoint, JudgingRules rules) {
-            this(verdicts, fused, savepoint, rules, null, null);
-        }
-
-        /** A group that pairs no assert. */
-        public Verdicts(List<Verdict> verdicts, @com.legend.base.Nullable TdsResult fused,
-                @com.legend.base.Nullable Savepoint savepoint, JudgingRules rules,
-                @com.legend.base.Nullable RootLoop roots) {
-            this(verdicts, fused, savepoint, rules, roots, null);
+                @com.legend.base.Nullable Savepoint savepoint) {
+            this(verdicts, fused, savepoint, null, null);
         }
 
         /** The same group closing a database segment, judged by {@code r} once its last verdict is in. */
         public Verdicts withRoots(@com.legend.base.Nullable RootLoop r) {
-            return new Verdicts(verdicts, fused, savepoint, rules, r, agreement);
-        }
-
-        /** The same group closing the agreement judge's assert {@code a}. */
-        public Verdicts withAgreement(@com.legend.base.Nullable Agreement a) {
-            return new Verdicts(verdicts, fused, savepoint, rules, roots, a);
+            return new Verdicts(verdicts, fused, savepoint, r, layout);
         }
 
         /**
@@ -260,34 +474,9 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
         }
     }
 
-    /**
-     * THE RULES A VERDICT GROUP IS JUDGED BY (the user, 2026-11-04: "explicit rule"): chosen upfront per run
-     * ({@code ExecuteOptions.withEngineCompat}), stamped on every group by its planner, read by both judges -- the
-     * database judge's statement was planned under them, the host judge compares by them. A reader of the plan sees
-     * which rules it judges by.
-     * <ul>
-     *   <li>{@link #LITE}: lite's own -- what a product run and every core test judge by.</li>
-     *   <li>{@link #COMPILED_PURE_COMPAT}: backwards compatibility with legend-pure's compiled runtime and
-     *       legend-engine's goldens (PCT channel B, the corpus), each leniency a register row: S132 (a String's float
-     *       tokens within 2 ULP), S127 (an Integer equal to a Decimal by text), S15/S132 (a Float within 2 ULP), S139 (a Decimal's scale part of its value).</li>
-     * </ul>
-     */
-    public enum JudgingRules {
-        LITE, COMPILED_PURE_COMPAT;
-
-        /** Whether two Floats within 2 ULP are equal: compatibility mode's tolerance alone; lite compares a Float
-         *  exactly (S15/S132, the user's ruling of 2026-11-05, built that day). */
-        public boolean floatTolerance() {
-            return this == COMPILED_PURE_COMPAT;
-        }
-
-        /** Whether two Decimals of one value and different scales differ ({@code 0.3D} and {@code 0.30D}): compiled
-         *  Pure's assert, compatibility mode's alone; lite compares a Decimal by value (S139, the user's ruling of
-         *  2026-11-05). */
-        public boolean decimalScale() {
-            return this == COMPILED_PURE_COMPAT;
-        }
-    }
+    // (JudgingRules: deleted 2026-11-18, train 17, the orchestrator's ruling -- a Float's tolerance and a Decimal's
+    // scale are the two-form kinds' now, the style's VerdictNumbers and the run hook's HostForms; census C1's "the
+    // judging rules are data" (2026-11-17) is superseded by them, and the plan carries no rules)
 
     /**
      * One assert of a {@link Verdicts} group, as data: {@code name}, the label the test listener reports under;
@@ -309,10 +498,13 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
      * function's sides, under the group's savepoint and binds what reading them RAISED (its message, line and column,
      * each absent where it raised nothing or carried no position) to the parameters {@link #RAISED_MESSAGE},
      * {@link #RAISED_LINE} and {@link #RAISED_COLUMN} before it runs the wrapper, the verdict statement comparing them.
+     * {@code inner}: where the asserted function IS one assert the database judge reads as a typed row (item 3's S4,
+     * 2026-11-21), that row's report -- the base is its row, and where its verdict fails, its failure, recorded from the
+     * row's values, is what the function raised; null otherwise.
      */
     public record Verdict(int id, String name, String arm, List<Side> base,
             @com.legend.base.Nullable Node wrapper, @com.legend.base.Nullable Side message, boolean raises,
-            @com.legend.base.Nullable Host host) {
+            @com.legend.base.Nullable Host host, RootLoop.@com.legend.base.Nullable Report inner) {
         /** The parameter a raising verdict's statement reads the message its base raised from (absent: none). */
         public static final String RAISED_MESSAGE = "__raised_message";
         /** The parameter a raising verdict's statement reads the raise's line from (absent: none or no position). */
@@ -343,6 +535,15 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
                 throw new IllegalArgumentException("a raising verdict's statement compares what its base raised: it"
                         + " has one, and its message is the statement's");
             }
+            if (inner != null && (!raises || base.size() != 1)) {
+                throw new IllegalArgumentException("an inner assert's typed row is a raising verdict's one base side");
+            }
+        }
+
+        /** A verdict with its host facts and no inner typed row. */
+        public Verdict(int id, String name, String arm, List<Side> base, @com.legend.base.Nullable Node wrapper,
+                @com.legend.base.Nullable Side message, boolean raises, @com.legend.base.Nullable Host host) {
+            this(id, name, arm, base, wrapper, message, raises, host, null);
         }
 
         /** A verdict that reads its base as any assert does. */
@@ -359,7 +560,12 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
 
         /** This verdict judged by the HOST judge with {@code h}'s facts. */
         public Verdict withHost(@com.legend.base.Nullable Host h) {
-            return new Verdict(id, name, arm, base, wrapper, message, raises, h);
+            return new Verdict(id, name, arm, base, wrapper, message, raises, h, inner);
+        }
+
+        /** This raising verdict's base an inner assert's typed row, recorded by {@code report} where it fails. */
+        public Verdict withInner(RootLoop.Report report) {
+            return new Verdict(id, name, arm, base, wrapper, message, raises, host, report);
         }
 
         /** A verdict whose failure message is its judge's own (the family's, or one the plan spelled). */
@@ -385,7 +591,7 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
 
     /** A side of an assert: a result the database answers (typed rows, or a keyed result's), or a constant the
      *  program wrote. */
-    public sealed interface Side permits Side.Rows, Side.KeyedRows, Side.Constant {
+    public sealed interface Side permits Side.Rows, Side.KeyedRows, Side.Constant, Side.FusedCell {
 
         /** A statement with its column facts, run as any typed result is. */
         record Rows(TdsResult result) implements Side {
@@ -402,6 +608,26 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
         }
 
         /**
+         * A side read from its group's batch (the host plan's own batch, the orchestrator's (1), 2026-11-17:
+         * consecutive asserts' sides read by one statement, no verdict in it): {@code index}, the side's place in the
+         * batch, its rows the batch's rows of that index in their order; {@code columns}, the side's own columns with
+         * their names and type facts, read from the batch's columns at {@code at} on, in order. Nothing is sent for
+         * it; its group's batch is read once, and the cells decode by these columns' facts as the side's own
+         * statement's would. Only in a group with a batch that answers those columns ({@link Verdicts}' invariant).
+         */
+        record FusedCell(int index, int at, List<Column> columns) implements Side {
+            public FusedCell {
+                if (index < 0 || at < 0) {
+                    throw new IllegalArgumentException("a batched side's index is its place in the batch, its columns"
+                            + " a place among the batch's");
+                }
+                columns = List.copyOf(columns);
+                if (columns.isEmpty()) {
+                    throw new IllegalArgumentException("a fused-cell side reads at least one column");
+                }
+            }
+        }
+        /**
          * A constant the program wrote (a literal side: {@code assertEquals(3, ...)}'s 3): its columns with their
          * type facts, and its rows as TEXT cells, each cell the literal's spelling as the program wrote it (null an
          * absent value); nothing is sent for it, the sink reads the cells by the columns' facts. The program's own
@@ -409,7 +635,9 @@ public record TestPlan(List<ExecutionPlan.Parameter> parameters, List<TestStep> 
          * 2026-10-30: "it's okay to join CONSTANT strings only"): the cells are the COMPILER's join of the program's
          * constant tokens ({@code 'a' + 'b'}, {@code joinStrings}, {@code replace} over literals, nothing else:
          * {@code compiler.spec.typed.Literals}, its admitted set pinned), not the tokens verbatim; a reader of the plan
-         * knows which.
+         * knows which. Since item 3's S7 (2026-11-23; the user's Q-D, superseding the 2026-10-30 ruling for compared
+         * sides) only a ruled carve-out's side is joined -- a caller's message, the compatibility edge's text verdicts
+         * until B3 ({@code testplan.HostSides.Fold}); a compared side holds the program's tokens, or is planned.
          */
         record Constant(List<Column> columns, List<List<String>> cells, boolean folded) implements Side {
             public Constant {
