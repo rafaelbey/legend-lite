@@ -528,7 +528,7 @@ fn front_answer(door: &str, dialect: lite_front::doors::Dialect, text: &[u16]) -
             Ok(w.finish())
         }
         "spec" => lite_front::doors::spec(text, dialect).map(|v| codec::write(&v, false)),
-        "lambda" => lite_front::doors::lambda(text).map(|v| codec::write(&v, true)),
+        "lambda" => lite_front::doors::lambda_at(text, dialect).map(|v| codec::write(&v, true)),
         "block" => lite_front::doors::block(text, dialect).map(|vs| {
             // a block's elements are tagged, as the door's declared List<ValueSpecification> writes them
             let mut w = codec::Writer::new();

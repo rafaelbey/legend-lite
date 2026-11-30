@@ -32,23 +32,20 @@ public final class SpecParser {
         return RustParsers.provider().spec(Objects.requireNonNull(source, "source"), dialect);
     }
 
-    /** A lambda's text as upstream {@code grammarToJson/lambda} reads it -- legend-engine's
-     *  grammar, so its level: text that is not a lambda becomes a parameterless one spanning
-     *  all its tokens, as legend-engine wraps it. */
+    /** A lambda's text as upstream {@code grammarToJson/lambda} reads it, at the caller's level (the product's
+     *  grammar, or legend-engine's where the edge parses its protocol: J21, 2026-11-17): text that is not a lambda
+     *  becomes a parameterless one spanning all its tokens, as legend-engine wraps it. The level-less door is
+     *  legend-engine's. */
     public static LambdaFunction parseLambda(String source) {
-        return RustParsers.provider().lambda(Objects.requireNonNull(source, "source"), GrammarLevel.LEGEND_ENGINE);
+        return parseLambda(source, GrammarLevel.LEGEND_ENGINE);
     }
 
-    /** A lambda's text at {@code dialect} (main's J21 of the edge audit, 2026-11-17, merged 2026-11-30 at
-     *  {@code 8d6bc27c5}): the product's door parses at legend-lite's one grammar. The Rust library's lambda door reads
-     *  legend-engine's level alone until stage B's replay of the front (ruling 48's B2, lite-front: J21); at another
-     *  level it is refused by name, never answered at the engine's. */
+    /** {@link #parseLambda(String)} at {@code dialect} (main's J21 of the edge audit, 2026-11-17, merged 2026-11-30 at
+     *  {@code 8d6bc27c5}): the product's door parses at legend-lite's one grammar. The Rust library's lambda door at that
+     *  level ({@code lite_front::doors::lambda_at}; stage B's replay of the front, ruling 48's B2). */
     public static LambdaFunction parseLambda(String source, GrammarLevel dialect) {
-        if (Objects.requireNonNull(dialect, "dialect") == GrammarLevel.LEGEND_ENGINE) {
-            return parseLambda(source);
-        }
-        throw new com.legend.error.NotImplementedException("a lambda's text at " + dialect + " (main's J21): the Rust"
-                + " library's lambda door reads legend-engine's level alone until stage B's replay of the front");
+        return RustParsers.provider().lambda(Objects.requireNonNull(source, "source"),
+                Objects.requireNonNull(dialect, "dialect"));
     }
 
     /** {@link #lambdaJson(String, boolean)} at {@code dialect}: the product's door parses at legend-lite's one grammar

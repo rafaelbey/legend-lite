@@ -13,8 +13,9 @@ use crate::model_parser::{OverlayGrammar, PmcdAnswer};
 use crate::records::{LambdaFunction, PmcdParserParsed, SourceInfo, ValueSpecification};
 use crate::spec_parser;
 
-/// The parse's level (Java's `parser.Dialect`), with three inner levels of Java's `LEGEND_ENGINE`, set by the doors alone
-/// (docs/rust-port/PHASE2.md section 6, the user's rulings of 2026-11-09).
+/// The parse's level (Java's `parser.GrammarLevel`, named `parser.Dialect` until main's `6822db295`; the same three
+/// levels), with three inner levels of Java's `LEGEND_ENGINE`, set by the doors alone (docs/rust-port/PHASE2.md section
+/// 6, the user's rulings of 2026-11-09).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Dialect {
     LegendPlatform,
@@ -426,9 +427,18 @@ pub fn spec(text: &[u16], dialect: Dialect) -> Answer<ValueSpecification> {
     read_expression(text, dialect.at_a_door(), |level| spec_parser::parse(text, level))
 }
 
-/// `SpecParser.parseLambda(text)`: a lambda at the engine's dialect, a non-lambda wrapped as a parameterless one.
+/// `SpecParser.parseLambda(text)`: a lambda at the engine's dialect, a non-lambda wrapped as a parameterless one (the
+/// level-less door, legend-engine's: the edge's alone since main's J21).
 pub fn lambda(text: &[u16]) -> Answer<LambdaFunction> {
-    read_expression(text, Dialect::LegendEngineDoor, |level| {
+    lambda_at(text, Dialect::LegendEngine)
+}
+
+/// `SpecParser.parseLambda(text, dialect)`: a lambda at `dialect`, a non-lambda wrapped as a parameterless one -- main's
+/// J21 of the edge audit (2026-11-17, merged 2026-11-30 at `8d6bc27c5`, stage B): the product's lambda door reads lite's
+/// one grammar, `LEGEND_LITE`. At the engine's dialect, [`lambda`]. On the caller's thread, which needs a big stack
+/// ([`PARSE_STACK`]).
+pub fn lambda_at(text: &[u16], dialect: Dialect) -> Answer<LambdaFunction> {
+    read_expression(text, dialect.at_a_door(), |level| {
         spec_parser::parse_lambda(text, level)
     })
 }
@@ -532,7 +542,7 @@ pub fn pmcd_answer_form(
 pub fn answer_form(door: &str, dialect: Dialect, text: &[u16]) -> Vec<u16> {
     let written = on_parse_stack(|| match door {
         "spec" => spec(text, dialect).map(|v| codec::write(&v, false)),
-        "lambda" => lambda(text).map(|v| codec::write(&v, true)),
+        "lambda" => lambda_at(text, dialect).map(|v| codec::write(&v, true)),
         "block" => block(text, dialect).map(|vs| {
             let mut w = codec::Writer::new();
             w.raw("[");

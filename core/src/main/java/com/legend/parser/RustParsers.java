@@ -20,9 +20,9 @@ public interface RustParsers {
     /** {@link SpecParser#parse(String, GrammarLevel)}'s answer. */
     ValueSpecification spec(String text, GrammarLevel dialect);
 
-    /** {@link SpecParser#parseLambda(String)}'s answer at {@code dialect}, the level its caller names (legend-engine's
-     *  for the level-less door; the merge of main at {@code 8d6bc27c5}: J21 has the product name no engine level outside
-     *  the parser and the edge, so the parser hands it here). */
+    /** {@link SpecParser#parseLambda(String, GrammarLevel)}'s answer at {@code dialect}, the level its caller names
+     *  (legend-engine's for the level-less door, lite's for the product's: main's J21, merged at {@code 8d6bc27c5}; the
+     *  Rust library's {@code lite_front::doors::lambda_at} since stage B's replay of the front). */
     LambdaFunction lambda(String text, GrammarLevel dialect);
 
     /** {@link SpecParser#parseCodeBlock(String, GrammarLevel)}'s answer. */

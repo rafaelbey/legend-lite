@@ -73,8 +73,9 @@ pub fn parse_tokens(tokens: &TokenStream<'_>, dialect: Dialect) -> Answer<ValueS
     SpecParser::new(tokens, JStr::default(), dialect, false).whole_line()
 }
 
-/// `SpecParser.parseLambda(source)`: at a level of the engine's dialect; a text that is not a lambda becomes a
-/// parameterless one spanning all its tokens.
+/// `SpecParser.parseLambda(source, dialect)`: at `dialect` (the level its door names: main's J21 of the edge audit,
+/// 2026-11-17, merged 2026-11-30 at `8d6bc27c5`, stage B -- the product's lambda door reads lite's one grammar, the
+/// level-less door legend-engine's); a text that is not a lambda becomes a parameterless one spanning all its tokens.
 pub fn parse_lambda(text: &[u16], dialect: Dialect) -> Answer<LambdaFunction> {
     let tokens = tokenize(text);
     let mut parser = SpecParser::new(&tokens, JStr::default(), dialect, false);
@@ -3426,9 +3427,11 @@ impl<'t, 's> SpecParser<'t, 's> {
     }
 
     /// `QuotedSpecParser.foldGrammar`: `compileLegendGrammar('<payload>')` (a literal, a `+` chain, or a let-bound
-    /// constant in scope) whose payload parses, at the engine's dialect, as functions only: the two-faced
-    /// `QuotedGrammarCall`, each function as its lambda (its declared parameters, its body). A payload the model
-    /// parser refuses with a `ParseException`, or one declaring anything else, leaves the plain call.
+    /// constant in scope) whose payload parses, at the host parse's own level (main's J21 of the edge audit, 2026-11-17,
+    /// merged 2026-11-30 at `8d6bc27c5`, stage B: the product has one grammar; a string's text, so at the engine's
+    /// dialect the quoted level, [`Dialect::quoted`]), as functions only: the two-faced `QuotedGrammarCall`, each function
+    /// as its lambda (its declared parameters, its body). A payload the model parser refuses with a `ParseException`, or
+    /// one declaring anything else, leaves the plain call.
     fn fold_grammar(&self, call: &Arc<AppliedFunction>) -> R<Option<ValueSpecification>> {
         if !(call.function == "compileLegendGrammar" || call.function == "meta::legend::compileLegendGrammar")
             || call.parameters.len() != 1
@@ -3438,7 +3441,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         let Some(src) = fold_string_concat(&call.parameters[0], &|n: &[u16]| self.const_string(n)) else {
             return Ok(None);
         };
-        let parsed = match crate::model_parser::parse(&src, Dialect::LegendEngine) {
+        let parsed = match crate::model_parser::parse(&src, self.dialect.quoted()) {
             Ok(p) => p,
             Err(e) if e.is_parse_exception() => return Ok(None),
             Err(e) => return Err(e),
