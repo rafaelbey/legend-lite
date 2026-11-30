@@ -767,11 +767,6 @@ impl AnsiSqlRenderer for H2 {
         "H2"
     }
 
-    /// The engine's H2 text is H2's own.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        Ok(statement.to_owned())
-    }
-
     /// The carrier strategies, the lateral rewrites (H2 2.1 has no LATERAL), AVG delivered as DOUBLE, and the
     /// references spelled by their sources last.
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
@@ -2029,10 +2024,6 @@ impl crate::dialect::SqlDialect for H2 {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

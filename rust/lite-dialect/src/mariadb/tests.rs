@@ -545,13 +545,6 @@ fn the_facts_and_the_wire_answer_as_java() {
         assert_eq!(d.script(&["a".into(), "b".into()]), "a;\nb;");
         assert_eq!(d.script_abort(), None);
         assert_eq!(
-            refused(SqlDialect::from_engine_text(d, "SELECT 1")),
-            (
-                Refusal::DIALECT_CAPABILITY,
-                "the engine's H2 text reached MariaDB, which has no translation of it".to_owned()
-            )
-        );
-        assert_eq!(
             refused(d.typeof_name(Scalar::Bigint)).1,
             "typeof reached MariaDB: its type names are DuckDB's"
         );

@@ -974,9 +974,8 @@ mod tests {
         let _serial = serial();
         assert_eq!(
             dialect(r#"{"dialect":"Oracle"}"#, "facts", "{}"),
-            "ERR\nILLEGAL_ARGUMENT\n-\n-\nunknown dialect 'Oracle': Rust answers DuckDb, H2, EngineStyleH2, EngineStyleDB2, \
-             EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, \
-             Snowflake, MariaDb, MySql, MongoDb"
+            "ERR\nILLEGAL_ARGUMENT\n-\n-\nunknown dialect 'Oracle': Rust answers DuckDb, H2, Postgres, SQLite, Trino, \
+             Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, MongoDb"
         );
         let geometry = r#"{"column":{"name":"g","dataType":"GEOMETRY","logicalType":"GEOMETRY","precision":null,"scale":null,"notNull":false}}"#;
         assert_eq!(

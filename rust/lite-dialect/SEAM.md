@@ -10,13 +10,14 @@ in the golden oracles; `src/seam/postgres_tests.rs` for Postgres, `src/seam/sqli
 ClickHouse, `src/seam/bigquery_tests.rs` for BigQuery, `src/seam/snowflake_tests.rs` for Snowflake,
 `src/seam/mariadb_tests.rs` for MariaDb and MySql, `src/seam/mongodb_tests.rs` for MongoDb).
 
-Rust answers DuckDB, H2 and H2Modern (docs/rust-port/PHASE1.md §4, steps 3 and 4b), the engine-text dialects
-`EngineStyleH2`, `EngineStyleDB2` and `EngineStyleComposite` (step 4c), Postgres (step 5b), SQLite (step 5d), Trino and
+Rust answers DuckDB, H2 and H2Modern (docs/rust-port/PHASE1.md §4, steps 3 and 4b), Postgres (step 5b), SQLite (step 5d), Trino and
 Databricks (step 6b), ClickHouse and BigQuery (step 6c), Snowflake (step 6e), MariaDB and MySQL (step 6f), MongoDB (step
-6g). Every answer below is DuckDB's -- `DuckDb.java`'s overrides, `AnsiSqlRenderer`'s implementations
+6g); each in the product's style or the compatibility edge's upstream one (§2's `style`; 2026-11-30, the owner's
+ruling 48). (The engine-text dialects -- `EngineStyleH2`, `EngineStyleDB2`, `EngineStyleComposite`, step 4c -- and their
+ops, `fromEngineText` and the five `engine.*`, went 2026-11-30, as main's A2 deleted the Java printers: §3b.) Every
+answer below is DuckDB's -- `DuckDb.java`'s overrides, `AnsiSqlRenderer`'s implementations
 and `SqlDialect`'s defaults, exactly as Java answers them -- unless §3a gives H2's and H2Modern's (`H2.java`'s and
-`H2Modern.java`'s overrides over the same base), §3b the engine-text dialects' (theirs over the same base, and Java's
-`EngineTextDialect`), §3c Postgres's (`Postgres.java`'s), §3d SQLite's
+`H2Modern.java`'s overrides over the same base), §3c Postgres's (`Postgres.java`'s), §3d SQLite's
 (`SQLite.java`'s, with `SqliteRegex.java`, `SqliteDigests.java` and the passes it installs), §3e Trino's (`Trino.java`'s,
 with `PivotAsGroupBy.java` and `AsOfAsPick.java`), §3f Databricks' (`Databricks.java`'s), §3g ClickHouse's
 (`ClickHouse.java`'s, with `OuterJoinResidualsAsMatches.java`), §3h BigQuery's (`BigQuery.java`'s, with
@@ -69,41 +70,28 @@ The phase and position fields are always `-`; the message is the rest of the tex
   outermost query render) and MariaDB's and MySQL's (the statement's labels and root selects, the markers and counted
   MODEs in scope, the root values written as their text) are. (This supersedes
   PHASE1.md §3's handle: no dialect state is held
-  between calls.) The JVM may read `facts` once per dialect and cache it. An engine-text dialect's render leaves one
-  piece of state on Java's dialect object -- the engine's alias plan of the query, which `renderedAlias` then reads --
-  and the seam rebuilds it from the query the caller says it rendered (`engine.renderedAlias`'s `rendered`, §3b).
+  between calls.) The JVM may read `facts` once per dialect and cache it.
 
 ## 2. Arguments
 
 ### `spec`
 
 ```json
-{"dialect": "DuckDb" | "H2" | "EngineStyleH2" | "EngineStyleDB2" | "EngineStyleComposite" | "Postgres"
+{"dialect": "DuckDb" | "H2" | "Postgres"
              | "SQLite" | "Trino" | "Databricks" | "ClickHouse" | "BigQuery" | "Snowflake" | "MariaDb" | "MySql"
              | "MongoDb",
- "server": null, "style": "upstream", "engineScanOrder": true | false,
- "quoteIdentifiers": true | false, "timeZone": "<zone>" | null}
+ "server": null, "style": "upstream", "engineScanOrder": true | false}
 ```
 
 | field | | |
 |---|---|---|
-| `dialect` | required string | Java's simple class name: `DuckDb`, `H2`, `H2Modern`, `EngineStyleH2`, `EngineStyleDB2`, `EngineStyleComposite`, `Postgres`, `SQLite`, `Trino`, `Databricks`, `ClickHouse`, `BigQuery`, `Snowflake`, `MariaDb`, `MySql` or `MongoDb`; any other is refused (`unknown dialect '<name>': Rust answers DuckDb, H2, H2Modern, EngineStyleH2, EngineStyleDB2, EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, MongoDb`). |
-| `server` | null or missing | (since the merge: a string is refused, no dialect is chosen by a server version) the server version a session reported: until 2026-11-10 the dialect was taken `forServer(server)` when given. DuckDB's `forServer` keeps itself and its `serverVersions` is null, so DuckDB ignores it; H2 is taken as H2Modern for a version that starts with neither `2.1` nor `2.2` (§3a); H2Modern, the engine-text dialects, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql and MongoDb keep themselves. |
-| `style` | `"upstream"` or missing (the product's) | (2026-11-30, the owner's ruling 48; the merge of main at `8d6bc27c5`) the compatibility edge's upstream style: main's `edge.PureText.<Dialect>` for the twelve product dialects (`src/upstream.rs`: PurePrintForms with PureDateTimePrint first of the render passes, `floatToText`, DuckDB's and Postgres's `raw` translation of legend-engine's H2 text, DuckDB's scan order, SQLite's decimal arithmetic as REAL arithmetic, MongoDB's `+0000` date-time format, H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` settings). The JVM's `edge.PureText.dialect(type)` sends it; no product dialect does. Any other value is refused (`unknown style '<s>': a dialect spells in the product's (no style) or the edge's ('upstream')`), and on an engine-text dialect any style (`<name> writes legend-engine's own text: it has no style`). |
+| `dialect` | required string | Java's simple class name: `DuckDb`, `H2`, `Postgres`, `SQLite`, `Trino`, `Databricks`, `ClickHouse`, `BigQuery`, `Snowflake`, `MariaDb`, `MySql` or `MongoDb`; any other is refused (`unknown dialect '<name>': Rust answers DuckDb, H2, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, MongoDb`; the engine-text dialects' names among them since 2026-11-30). |
+| `server` | null or missing | (since the merge: a string is refused, no dialect is chosen by a server version) the server version a session reported: until 2026-11-10 the dialect was taken `forServer(server)` when given. DuckDB's `forServer` keeps itself and its `serverVersions` is null, so DuckDB ignores it; H2 is taken as H2Modern for a version that starts with neither `2.1` nor `2.2` (§3a); H2Modern, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql and MongoDb keep themselves. |
+| `style` | `"upstream"` or missing (the product's) | (2026-11-30, the owner's ruling 48; the merge of main at `8d6bc27c5`) the compatibility edge's upstream style: main's `edge.PureText.<Dialect>` for the twelve product dialects (`src/upstream.rs`: PurePrintForms with PureDateTimePrint first of the render passes, `floatToText`, DuckDB's and Postgres's `raw` translation of legend-engine's H2 text, DuckDB's scan order, SQLite's decimal arithmetic as REAL arithmetic, MongoDB's `+0000` date-time format, H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` settings). The JVM's `edge.PureText.dialect(type)` sends it; no product dialect does. Any other value is refused (`unknown style '<s>': a dialect spells in the product's (no style) or the edge's ('upstream')`). |
 | `engineScanOrder` | boolean or missing (false) | `Boolean.getBoolean("legend.exec.engineScanOrder")`, which main's `PureText.DuckDb` reads at each render: the engine corpus runner's opt-in to `StableScanOrder` (main's W6: the product's DuckDB runs none). The edge's DuckDB passes its property's value at each call. Read as a boolean for every dialect; `true` anywhere but in the upstream style's DuckDB is refused (`engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the upstream style (main's PureText.DuckDb alone reads it), not <Dialect>'s`, with ` in the upstream style` after a styled dialect's name). |
-| `quoteIdentifiers` | boolean or missing (false) | an engine-text dialect's constructor argument (`new EngineStyleH2(quoteIdentifiers, timeZone)`, `new EngineStyleDB2(...)`; the plan text's connection): every physical identifier double-quoted. |
-| `timeZone` | string, null or missing (null) | the same constructors' second argument, the connection's zone: a DATETIME placeholder written in `GMTtoTZ`, a date-time constant shifted from GMT to the zone (`GMT` itself shifts none; §6). |
 
 A field the table does not name is refused (`a dialect's spec holds no field '<field>': its fields are dialect, server,
-engineScanOrder, style, quoteIdentifiers, timeZone`). `quoteIdentifiers` and `timeZone` configure an engine-text
-dialect alone: on `DuckDb`, `H2`, `H2Modern`, `Postgres`,
-`SQLite`, `Trino`, `Databricks`, `ClickHouse`, `BigQuery`, `Snowflake`, `MariaDb`, `MySql` or `MongoDb` either field, present even as its default, is refused (`IllegalArgumentException`: `quoteIdentifiers and timeZone
-configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not <Dialect>`). `EngineStyleComposite` has only
-Java's no-argument constructor: the fields may be absent or their defaults (`false`, `null`); any other value is refused
-(`EngineStyleComposite has only its default configuration (Java's one constructor: quoteIdentifiers false, timeZone
-null)`). The JVM's `new EngineStyleH2()` is `{"dialect":"EngineStyleH2"}` (or the fields at their defaults), `new
-EngineStyleH2(q)` is `{"dialect":"EngineStyleH2","quoteIdentifiers":q}`, and `new EngineStyleH2(q, tz)` adds
-`"timeZone":tz`.
+engineScanOrder, style`): the engine-text dialects' `quoteIdentifiers` and `timeZone` among them since 2026-11-30.
 
 ### `op` and `args`
 
@@ -139,12 +127,11 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `dml.render` | `{"dml": MIR DML}` | string: `render(SqlDml)` (a `createTableAs` -- a host's copy, main's 2026-11-12 -- DuckDB's `CREATE TABLE ["<schema>".]"<table>" AS <query>`, every other dialect's refused by name) |
 | `dml.renderStatement` | `{"dml": MIR DML}` | STATEMENT: `renderStatement(SqlDml)` (a `loadCsv` refused: `IllegalStateException`, its placeholders are the runner's) |
 | `csvLoad` | `{"load": MIR loadCsv}` | `{"statements": [string], "after": [string], "sites": [RAISE SITE]}` (§4; its statements' one site table, main's at `8d6bc27c5`): `csvLoad(SqlDml.LoadCsv)` (main's A3 of the data delivery design, merged 2026-11-23), the database's reader over the runner's copy, each `?` the copy's path, and the statements that undo what they set on the session. DuckDB's one `INSERT INTO <t> (<columns>) SELECT * FROM read_csv(?, header = true, delim = <d>, quote = <q>, escape = <q>, auto_detect = false, strict_mode = true, nullstr = '', max_line_size = <limit>, buffer_size = <limit>, columns = {'c0': 'VARCHAR', ...})` (the limit the load's megabytes in bytes), `after` none; H2's `SET @legend_csv = ?` then `INSERT INTO <t> (<columns>) SELECT NULLIF(C0, ''), ... FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0<d>C1<d>...C<width>', 'charset=UTF-8 fieldSeparator=<d> fieldDelimiter=<q> escape=<q> preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE <record check>` (a cell in the column past the table's raises), `after` `SET @legend_csv = NULL`, a white-space delimiter or quote refused (`a CSV file whose delimiter or quote is white space: H2's CSVREAD takes none in its options`); MongoDB's refused in its own words; every other dialect refuses it (`a CSV file's load into <table> reached <Dialect>, whose database reads no file of the runner's: refused by name, not split by the platform`). `dml.render` of a load is its statements joined by `;\n` |
-| `deliver` | `{"payload": {"source": MIR sourceUrl, "elements": [string], "boundBefore": n, "runValues": boolean}}` | MIR source: `deliver(DataPayload)` (main's JSON pass, 2026-11-11, merged 2026-11-23), the source a statement reads the payload from. DuckDB's (and Postgres', SQLite's, Trino's, ClickHouse's, BigQuery's, Snowflake's, MariaDB's, MySQL's) the payload bound: the `sourceUrl` of `data:application/json,<the elements' array>`, its alias, outputs and form kept, which each such dialect's render splits from one bound `payload` (§4); Databricks' bound while `boundBefore` and the array fit 1,048,576 characters and `runValues` is false, else the statement's own rows; H2's and MongoDB's the statement's own rows (`inlineRows`: a `values` of each element cast to JSON, its place an integer where the source is placed; no element a `subselect` of one typed NULL row under `WHERE FALSE`); the engine-text dialects refuse it (`a data: source reached the engine's H2 text, which no database executes`). Refused: a negative `boundBefore` (`a payload's characters bound before it: <n>`), a source that is no `sourceUrl` (`deliver's payload source is a sourceUrl, not <_type>`) |
+| `deliver` | `{"payload": {"source": MIR sourceUrl, "elements": [string], "boundBefore": n, "runValues": boolean}}` | MIR source: `deliver(DataPayload)` (main's JSON pass, 2026-11-11, merged 2026-11-23), the source a statement reads the payload from. DuckDB's (and Postgres', SQLite's, Trino's, ClickHouse's, BigQuery's, Snowflake's, MariaDB's, MySQL's) the payload bound: the `sourceUrl` of `data:application/json,<the elements' array>`, its alias, outputs and form kept, which each such dialect's render splits from one bound `payload` (§4); Databricks' bound while `boundBefore` and the array fit 1,048,576 characters and `runValues` is false, else the statement's own rows; H2's and MongoDB's the statement's own rows (`inlineRows`: a `values` of each element cast to JSON, its place an integer where the source is placed; no element a `subselect` of one typed NULL row under `WHERE FALSE`); Refused: a negative `boundBefore` (`a payload's characters bound before it: <n>`), a source that is no `sourceUrl` (`deliver's payload source is a sourceUrl, not <_type>`) |
 | `physicalName` | `{"name": string}` | string |
 | `storedName` | `{"name": string, "declaredQuoted": boolean}` | string |
 | `insertColumnName` | `{"name": string, "declaredQuoted": boolean}` | string |
-| `raw` | `{"statement": string, "writtenFor": string \| null}` | string: `fromEngineText(statement)` when `writtenFor` is `"H2"` (`RawSqlBoundary.ENGINE_TEXT`), else the statement as written |
-| `fromEngineText` | `{"statement": string}` | string: the engine's H2 text as DuckDB runs it (`RawSqlBoundary.translated`) |
+| `raw` | `{"statement": string, "writtenFor": string \| null}` | string: the statement as written (main's Phase 6 B4 (ii), `21102e98f5`); in the upstream style, DuckDB's and Postgres's translate legend-engine's H2 text where `writtenFor` is `"H2"` (`RawSqlBoundary.ENGINE_TEXT`; `RawSqlBoundary.translated`, Postgres's with its column types and lower-case bare names, §3c) |
 | `wireTypeName` | `{"driverTypeName": string \| null}` | string, never null: `WireNames.fold` (`""` for null) |
 | `typingWireName` | `{"driverTypeName": string \| null}` | string or null; DuckDB's is `wireTypeName`'s, always a string |
 | `deliversOwn` | `{"label": MIR type, "wire": string}` | boolean; DuckDB's is `false` |
@@ -159,16 +146,11 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
 | `host.statements` | `{"operation": HostOperation}` | `[string]`, in order; empty when the operation has nothing to do |
 | `duckdb.tables` | `{}` | (DuckDB only) DuckDB's own tables, which the JVM's `com.legend.sql.dialect.DuckDb` still offers by name (`LEXICON`, `CATALOG_TYPES`, `CATALOG_REFUSED`): `{"lexicon": {"quoteChar": string, "reservedWords": [string] (sorted)}, "catalogTypes": {<canonical type>: CatalogType, ...} (Java's order), "catalogRefused": {<canonical type>: <reason>, ...} (Java's order)}` |
 | `duckdb.readsStored` | `{"type": MIR column type}` | (DuckDB only) boolean: `readsStored(ColumnType)`, the `StoredReads` pass's question (a plain `OTHER` or `DISTINCT` column is read as text); `readsStored` answers the same for DuckDB |
-| `readsStored` | `{"type": MIR column type}` | (every dialect) boolean: Java's protected `AnsiSqlRenderer.readsStored(ColumnType)`, the dialect's override or the base's rule (a plain `OTHER` or `DISTINCT` column read as text): what `new StoredReads(new Postgres()::readsStored)` asks in core's same-package tests. DuckDB's is the base's; the engine-text dialects' `false` (every column as stored); Postgres's §3c |
+| `readsStored` | `{"type": MIR column type}` | (every dialect) boolean: Java's protected `AnsiSqlRenderer.readsStored(ColumnType)`, the dialect's override or the base's rule (a plain `OTHER` or `DISTINCT` column read as text): what `new StoredReads(new Postgres()::readsStored)` asks in core's same-package tests. DuckDB's is the base's; Postgres's §3c |
 | `tableName` | `{"name": string, "quoting": {"schema": boolean, "table": boolean}}` | (every dialect) string: Java's protected `AnsiSqlRenderer.tableName(name, quoting)`, a stored table's name as a query reads it (`quoting` is `NameQuoting`, its components by name): what `new Postgres().tableName(...)` asks in `TempTableAsTest`. DuckDB's is the base's (a schema-qualified name each part delimited, else `delimited` when declared quoted, `ident` otherwise) |
 | `scanOrderFirings` | `{}` | integer: the statements `StableScanOrder` has changed in this process, every dialect's (Java's `StableScanOrder.firings()`, which adds them to its own; the corpus runner's engine-order register) |
 | `sharedRelationsInPlace` | `{"query": MIR}` | MIR query (every dialect's; the JVM asks DuckDb's, as `scanOrderFirings`): the query with each relation it reads more than once (`WITH __let<n>`, `SqlWith.SHARED_PREFIX`) written back where each read stands, a derived table whose aliases are prefixed `s<n>_` (main's `SharedRelationsInPlace.all()`, `4c3a2cfbe`; `RustDialects.sharedRelationsInPlace`, which testplan's `BodyDriver.planValue` asks for the database judge's side), written as MirJson writes it |
 | `passed` | `{"query": MIR query}` | MIR query: `AnsiSqlRenderer.passed(query)` (main's E-4 of 2026-11-12, the cast-and-case census's reader, `PassedTrees`; stage B's replay, 2026-11-30): the query after the dialect's render passes (`ansi::passed`: the expansions first, the dialect's `passes()`, the stored reads last), before its result's labels and its text, as MirJson writes it. The JVM asks it through `RustDialects.passed(dialect, query)`: a shim's dialect by its class's simple name, or a `RustDialect` itself |
-| `engine.renderAsAliased` | `{"query": MIR query}` | (engine-text dialects only, §3b) string: `renderAsAliased(SqlQuery)` |
-| `engine.selectList` | `{"query": MIR query}` | (engine-text only) string, or null when the query is no select (`selectList(SqlQuery)`, `@Nullable`) |
-| `engine.collectionSplice` | `{"param": MIR expression}` | (engine-text only) string: `collectionSplice(PlanParam)`; `param` is a `planParam` |
-| `engine.renderedAlias` | `{"alias": string, "rendered": MIR query \| null}` | (engine-text only) string: `renderedAlias(alias)` on a dialect whose last render was `render(rendered)`; with no `rendered`, a dialect that rendered nothing (the alias itself) |
-| `engine.inTempTableSelect` | `{"table": string}` | (engine-text only) string: `inTempTableSelect(table)` |
 
 ### `facts`
 
@@ -206,7 +188,7 @@ DuckDB's it is:
 | `physicalName` | the name as written when pre-quoted (`"x"`), else bare when it is `[A-Za-z_][A-Za-z0-9_$]*` and not reserved (the engine's H2 words and `right`), else double-quoted | H2's |
 | `storedName` | delimited when declared quoted, else `physicalName`'s | H2's |
 | `insertColumnName` | delimited when declared quoted, else bare unless needed (`[A-Za-z_][A-Za-z0-9_]*`, not reserved; no `$`) | H2's |
-| `raw`, `fromEngineText` | the engine's H2 text as it is (H2's own) | H2's |
+| `raw` | as written | H2's |
 | `wireTypeName`, `typingWireName`, `deliversOwn`, `script` | the interface's defaults: `WireNames.fold`, the same name, `false`, the statements joined by `;\n` with a `;` last (`;` for none) | H2's |
 | `failingStatement` | the index of the first statement whose stripped text starts the stripped quote after `SQL statement: ` in the message (an empty statement starts every quote), or null when the message has no such marker or no statement starts it | H2's |
 | `catalogType`, `catalogColumnsQuery`, `bareNameReaches`, a converting `copySelectList` | the interface's refusals, naming `H2` (`copySelectList` of no conversion: `"*"`) | the same, naming `H2Modern` |
@@ -217,44 +199,13 @@ The refusals H2's Java words with the literal "H2" keep it on H2Modern: `a TYPEO
 H2`, `plan parameter '<name>' has no type and is not typed by its value, and H2 types a parameter when it prepares the
 statement: not bound on H2`, `origin-less column reference reached the case-sensitive H2 renderer: <ref> — ...`.
 
-### 3b. The engine-text dialects: EngineStyleH2, EngineStyleDB2, EngineStyleComposite
+### 3b. The engine-text dialects (deleted 2026-11-30)
 
-legend-engine's own SQL text (`EngineStyleH2.java`, `EngineStyleDB2.java`, `EngineStyleComposite.java`;
-`src/engine_style.rs`), never executed: the `toSQLString` and plan goldens. The three answer every op of §3 but
-`duckdb.*`, and the five `engine.*` ops (Java's `EngineTextDialect`), which every other dialect refuses. Where their
-answer differs from DuckDB's it is:
-
-| op | EngineStyleH2 | EngineStyleDB2 | EngineStyleComposite |
-|---|---|---|---|
-| `facts` | `SqlDialect`'s defaults: `{"relational": true, "inProcess": false, "dropsStagedTablesWithTheirTransaction": false, "needsStaticPivot": false, "serverVersions": null, "inMemoryPath": null, "scriptAbort": null, "sessionSetup": [], "keysSnapshot": {"refused": {"kind": "DIALECT_CAPABILITY", "message": "a dynamic pivot's probe plan reached EngineStyleH2, which says no snapshot for it"}}, "resultColumnLimit": {"refused": {"kind": "DIALECT_CAPABILITY", "message": "a dynamic pivot's probe plan reached EngineStyleH2, which says no column limit for it"}}}` | the same, naming `EngineStyleDB2` | the same, naming `EngineStyleComposite` |
-| `forServer` | `"EngineStyleH2"` | `"EngineStyleDB2"` | `"EngineStyleComposite"` |
-| `query.render`, `query.renderInline` | the engine's text on one line (`renderInline` is the same text): the passes (H2's carrier strategies with no literal reduction folded, the lateral explode as a union), a TDS join's bare star wrapped, the engine's alias plan (`"root"`, `<table>_<n>`), lowercase keywords, plan parameters as FreeMarker templates (`PARITY.md`) | H2's, but `concat` infix, DB2's function forms, the null-safe OR expansions, a WHERE conjunction over an OR-rooted conjunct wrapped, group keys as expressions joined by `,`, `+`/`-` tight, a boolean placeholder quoted | DB2's, but `char_length` and the full `substring` |
-| `query.renderStatement` | refused (`DialectCapability`): `the legacy engine-text plan binds no parameters: its parameters are template variables in its text (render)` | the same | the same |
-| `ddl.render` | the engine's `dataTypeToSqlText` types (`INT`, `OTHER`), its column rule (a reserved word of the engine's H2 list, a pre-quoted or a space-bearing name quoted), columns joined by `,`, key names raw | H2's | H2's |
-| `dml.render`, `dml.renderStatement` | a seed row as `loadValuesToDbTableH2` writes it (`insert into S.T (a,b) values (1,'x');`: one row, a cell a value); the other writes the base's (a store write refused naming the dialect) | H2's, naming `EngineStyleDB2` | H2's, naming `EngineStyleComposite` |
-| `physicalName` | the base's identifier rule over a lexicon of no reserved word: bare when `[A-Za-z_][A-Za-z0-9_]*`, a valid pre-quoted name as it is, else double-quoted | H2's | H2's |
-| `storedName` | `physicalName`'s, declared quoted or not | H2's | H2's |
-| `insertColumnName` | double-quoted when declared quoted; a name that is no plain identifier double-quoted with its quotes dropped; else the engine's column rule | H2's | H2's |
-| `raw`, `fromEngineText` | the engine's H2 text as it is | the same | the same |
-| `wireTypeName`, `typingWireName`, `deliversOwn`, `script`, `failingStatement` | the interface's defaults (`failingStatement`: null) | the same | the same |
-| `catalogType`, `catalogColumnsQuery`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's refusals, naming `EngineStyleH2` | naming `EngineStyleDB2` | naming `EngineStyleComposite` |
-| `duckdb.tables`, `duckdb.readsStored` | refused: `'<op>' is DuckDb's op, not EngineStyleH2's` | naming `EngineStyleDB2` | naming `EngineStyleComposite` |
-| `engine.renderAsAliased` | the query as `render` writes it, with the aliases it carries | DB2's text | Composite's text |
-| `engine.selectList` | the select list of the query's first select (a union's first branch, recursively) after the passes, the wrap and the alias plan; `null` for a `with` | DB2's | Composite's |
-| `engine.collectionSplice` | `${renderCollection(<name>![] "," <prefix> <suffix> <escapes> "null")}`, the escape pair with a trailing space (`{"'" : "''" }`); a RAW parameter refused (`IllegalStateException`: `RAW plan params are bare splices, never collections`) | H2's, a BOOLEAN quoted (`"'" "'" {}`) | DB2's |
-| `engine.renderedAlias` | the alias's rename in the engine's alias plan of `rendered` (as `render(rendered)` planned it: its passes, its wrap); the alias itself when `rendered` is absent or plans no rename of it | the same | the same |
-| `engine.inTempTableSelect` | `select "<table, lower case>_0".ColumnForStoringInCollection as ColumnForStoringInCollection from <table> as "<table, lower case>_0"` | the same | the same |
-
-`engine.renderedAlias` is the one stateful call of Java's `EngineTextDialect`: Java's `renderedAlias` reads the alias
-plan its dialect object's last `render` (or `selectList`) made, and `renderAsAliased` clears it. The JVM's shim keeps
-the last query it rendered through `query.render` (or asked `engine.selectList` of) and sends it as `rendered`; after an
-`engine.renderAsAliased`, or before any render, it sends none. The plan is a function of the query alone (made after the
-passes, which a render that succeeded ran without refusal), so the replay is Java's answer; the differential holds
-every alias of every engine-text `query.render` input of the oracles to it (`tests/dialect_differential.rs`).
-
-The refusals the engine text's Java words with "engine-H2" or "the engine text" keep their words on DB2 and Composite
-(`QUALIFY has no engine-H2 golden spelling`, `plan: struct extraction has no engine-H2 spelling`, `a TYPEOF compared
-with <TYPE>'s name reached the engine text`); those of `AnsiSqlRenderer` and `SqlDialect` name the dialect.
+`EngineStyleH2`, `EngineStyleDB2` and `EngineStyleComposite` -- legend-engine's own SQL text, never executed, with
+`fromEngineText` and the five `engine.*` ops (Java's `EngineTextDialect`) -- went 2026-11-30 with stage B's replay of
+main at `8d6bc27c5` (the owner's ruling 48: main's A2 deleted the Java printers), with `src/engine_style.rs`, the JDK
+time-zone rules only they read (`src/java_time.rs`) and their seam tests. A spec naming one is refused as an unknown
+dialect, an op of theirs as an unknown op.
 
 ### 3c. Postgres
 
@@ -269,7 +220,7 @@ PostgreSQL 16+ (`Postgres.java`; `src/postgres.rs`). Postgres answers every op o
 | `physicalName` | the name as written when pre-quoted (`"x"`, its interior a valid quoted body), else folded to lower case: bare when `[a-z_][a-z0-9_]*` and not one of Postgres's reserved words, else delimited |
 | `storedName` | delimited when declared quoted, else `physicalName`'s |
 | `insertColumnName` | delimited when declared quoted, else `physicalName`'s |
-| `raw`, `fromEngineText` | the engine's H2 text in DuckDB's flavour (`RawSqlBoundary.translated`), each column type's `DOUBLE` (not already `DOUBLE PRECISION`) as `DOUBLE PRECISION` and `TINYINT` as `SMALLINT`, a bare column name in lower case (`toLowerCase(Locale.ROOT)`) |
+| `raw` | as written; in the upstream style, the engine's H2 text in DuckDB's flavour (`RawSqlBoundary.translated`), each column type's `DOUBLE` (not already `DOUBLE PRECISION`) as `DOUBLE PRECISION` and `TINYINT` as `SMALLINT`, a bare column name in lower case (`toLowerCase(Locale.ROOT)`) |
 | `wireTypeName`, `typingWireName`, `failingStatement`, `catalogColumnsQuery`, a converting `copySelectList` | the interface's defaults, the refusals naming `Postgres` |
 | `deliversOwn` | `true` for a map label at the wire `ARRAY` (a map is carried as its entries' jsonb[]), else `false` |
 | `script` | DuckDB's: `BEGIN TRANSACTION;\n<s1>;\n<s2>;\nCOMMIT;` |
@@ -288,7 +239,7 @@ of a Postgres object are `readsStored` and `tableName` above.
 ### 3d. SQLite
 
 SQLite 3.47 through the xerial driver (`SQLite.java`, `SqliteRegex.java`, `SqliteDigests.java`; `src/sqlite.rs`,
-`src/sqlite/`). SQLite answers every op of §3 but `duckdb.*` and `engine.*`; where its answer differs from DuckDB's it
+`src/sqlite/`). SQLite answers every op of §3 but `duckdb.*`; where its answer differs from DuckDB's it
 is:
 
 | op | SQLite |
@@ -299,7 +250,7 @@ is:
 | `ddl.render` | a schema's table one delimited name (`"S.Trades"`), its columns by storage class (`INTEGER`, `REAL`, `TEXT`, a binary `BLOB`), the keys joined by `,`; a schema's creation and drop `SELECT 1;` |
 | `dml.render`, `dml.renderStatement` | the base's spellings, a schema's table named as the DDL names it; the store writes (`InsertSelect`, `Update`, `DeleteWhere`, `Merge`) refused naming SQLite; a temporary table from a query in the standard spelling, its query a root |
 | `physicalName`, `storedName`, `insertColumnName` | the base's identifier rule over SQLite's reserved words (`key`, `order`, ... delimited) |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached SQLite, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName` | `WireNames.fold` of the driver's name, `FLOAT` read as `DOUBLE` and `NUMERIC` (a NULL first value's) as `NULL`; `typingWireName` the same |
 | `deliversOwn` | `true` at the wire `NULL`; at `INTEGER` for a BOOLEAN or HUGEINT label; at `VARCHAR` for a DATE, TIMESTAMP, TIMESTAMPTZ, JSON, list, struct, map or decimal label; else `false` |
 | `script`, `scriptAbort`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `SQLite` |
@@ -316,8 +267,7 @@ no test calls a method of a SQLite object that is no `SqlDialect` method: the co
 ### 3e. Trino
 
 Trino 483 through its JDBC driver, its memory connector (`Trino.java`, with the passes `PivotAsGroupBy.java` and
-`AsOfAsPick.java`; `src/trino.rs`, `src/trino/`, `src/shared_passes.rs`). Trino answers every op of §3 but `duckdb.*` and
-`engine.*`; where its answer differs from DuckDB's it is:
+`AsOfAsPick.java`; `src/trino.rs`, `src/trino/`, `src/shared_passes.rs`). Trino answers every op of §3 but `duckdb.*`; where its answer differs from DuckDB's it is:
 
 | op | Trino |
 |---|---|
@@ -327,7 +277,7 @@ Trino 483 through its JDBC driver, its memory connector (`Trino.java`, with the 
 | `ddl.render` | the base's statements with every name quoted, a nullable column saying nothing (an explicit `NULL` is a syntax error), Trino's types (`TIMESTAMP(6)`, `TIMESTAMP(9)`, `TIME(6)`, `BOOLEAN` for a BIT, `DOUBLE` for a FLOAT) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted, a cell's integer a BIGINT; the store writes (`InsertSelect`, `Update`, `DeleteWhere`, `Merge`) and a temporary table from a query refused naming Trino |
 | `physicalName`, `storedName`, `insertColumnName` | every name delimited (`"x"`, a quote doubled), a valid double-quoted declaration (`"date"`) as it is |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached Trino, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `deliversOwn` | `true` for a struct label at the wire `JSON` (a ROW column is delivered as its JSON text), else `false` |
 | `wireTypeName`, `typingWireName`, `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `Trino` |
 | `readsStored` | the base's: a plain `OTHER` or `DISTINCT` read as text |
@@ -337,7 +287,7 @@ Trino 483 through its JDBC driver, its memory connector (`Trino.java`, with the 
 ### 3f. Databricks
 
 A Databricks SQL warehouse through its JDBC driver (`Databricks.java`; `src/databricks.rs`, `src/databricks/`).
-Databricks answers every op of §3 but `duckdb.*` and `engine.*`; where its answer differs from DuckDB's it is:
+Databricks answers every op of §3 but `duckdb.*`; where its answer differs from DuckDB's it is:
 
 | op | Databricks |
 |---|---|
@@ -347,7 +297,7 @@ Databricks answers every op of §3 but `duckdb.*` and `engine.*`; where its answ
 | `ddl.render` | the base's statements with every name in backticks, a nullable column saying nothing, Spark's types (`STRING` for an unbounded VARCHAR, `BOOLEAN` for a BIT; a TIME or a nanosecond timestamp refused) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name in backticks, a cell's integer a BIGINT; the store writes and a temporary table from a query refused naming Databricks |
 | `physicalName`, `storedName`, `insertColumnName` | every name in backticks (a backtick doubled); a valid double-quoted declaration its inner name, its doubled quotes single |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached Databricks, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName`, `deliversOwn`, `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `Databricks` |
 | `readsStored` | the base's: a plain `OTHER` or `DISTINCT` read as text |
 | `tableName` | the base's: a schema-qualified name each part in backticks, else in backticks |
@@ -362,7 +312,7 @@ make one (`TranslateTest`, `StoreWritesTest`, `CatalogGridTest`, `TempTableAsTes
 ### 3g. ClickHouse
 
 ClickHouse 25.8, its Memory engine, over HTTP (`ClickHouse.java`, with `OuterJoinResidualsAsMatches.java`;
-`src/clickhouse.rs`, `src/clickhouse/`). ClickHouse answers every op of §3 but `duckdb.*` and `engine.*`; where its
+`src/clickhouse.rs`, `src/clickhouse/`). ClickHouse answers every op of §3 but `duckdb.*`; where its
 answer differs from DuckDB's it is:
 
 | op | ClickHouse |
@@ -373,7 +323,7 @@ answer differs from DuckDB's it is:
 | `ddl.render` | the base's statements with every name quoted, ClickHouse's types (`Bool` for a BIT, `DateTime64(9)` for a nanosecond timestamp; a TIME refused) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted, a cell's integer `toInt64(n)`; the store writes and a temporary table from a query refused naming ClickHouse |
 | `physicalName`, `storedName`, `insertColumnName` | every name double-quoted (a quote doubled), a valid double-quoted declaration as it is |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached ClickHouse, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName` | ClickHouse's names, the `Nullable(...)` wrappers (Java's `trim` around each) dropped: `Int64`/`UInt32` `BIGINT`, `Int32`/`Int16`/`Int8`/`UInt16`/`UInt8` `INTEGER`, `Int128`/`UInt64` `HUGEINT`, `Float64` `DOUBLE`, `Float32` `FLOAT`, `Date32`/`Date` `DATE`, `DateTime...` `TIMESTAMP`, `Decimal...` `DECIMAL`, `Tuple(...)` `STRUCT`, `Nothing` `NULL`, any other its own name, each through `WireNames.fold`; null the empty string |
 | `deliversOwn` | `true` for a JSON label at the wire `VARCHAR` (a Variant is its JSON text), else `false` |
 | `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `ClickHouse` |
@@ -384,7 +334,7 @@ answer differs from DuckDB's it is:
 ### 3h. BigQuery
 
 Google BigQuery (GoogleSQL) through Google's JDBC driver (`BigQuery.java`, with `FoldsAsRecursiveCtes.java`;
-`src/bigquery.rs`, `src/bigquery/`). BigQuery answers every op of §3 but `duckdb.*` and `engine.*`; where its answer
+`src/bigquery.rs`, `src/bigquery/`). BigQuery answers every op of §3 but `duckdb.*`; where its answer
 differs from DuckDB's it is:
 
 | op | BigQuery |
@@ -395,7 +345,7 @@ differs from DuckDB's it is:
 | `ddl.render` | GoogleSQL's: `CREATE [TEMP ]TABLE <name> (<column> <type>[ NOT NULL], ..., PRIMARY KEY (<keys>) NOT ENFORCED);`, `DROP TABLE IF EXISTS ...;`, `CREATE SCHEMA IF NOT EXISTS ...;`, `DROP SCHEMA IF EXISTS ... CASCADE;`; its types (`INT64`, `FLOAT64`, `BOOL`, `DATETIME`, `STRING`, `NUMERIC(p, s)` or `BIGNUMERIC(p, s)`; a nanosecond timestamp, `OTHER`, `DISTINCT`, `ARRAY` and `OBJECT` refused) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name in backticks, a `DeleteAll` with `WHERE TRUE`; the store writes and a temporary table from a query refused naming BigQuery |
 | `physicalName`, `storedName`, `insertColumnName` | every name in backticks, a backtick and a backslash escaped by a backslash; a valid double-quoted declaration its inner name |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached BigQuery, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName` | `INT64` `BIGINT`, `FLOAT64` `DOUBLE`, `DATETIME` `TIMESTAMP`, any other its own name, each through `WireNames.fold`; null the empty string |
 | `deliversOwn` | `true` for a map label at the wire `ARRAY`, and at the wire `BIGNUMERIC` for a HUGEINT, a DOUBLE or a DECIMAL of at most 38 digits each side of the point; else `false` |
 | `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `BigQuery` |
@@ -414,7 +364,7 @@ make one (`ClickHouseDialectTest`, `BigQueryDialectTest`, `TranslateTest`, `Stor
 ### 3i. Snowflake
 
 Snowflake through its JDBC driver (`Snowflake.java`, its own nested `PivotAsGroupBy` among its passes;
-`src/snowflake.rs`, `src/snowflake/`). Snowflake answers every op of §3 but `duckdb.*` and `engine.*`; where its answer
+`src/snowflake.rs`, `src/snowflake/`). Snowflake answers every op of §3 but `duckdb.*`; where its answer
 differs from DuckDB's it is:
 
 | op | Snowflake |
@@ -425,7 +375,7 @@ differs from DuckDB's it is:
 | `ddl.render` | the base's statements with every name quoted, Snowflake's types (`BOOLEAN` for a BIT, `TIMESTAMP_NTZ` and `TIMESTAMP_NTZ(9)`, `VARIANT` for JSON, `ARRAY`, `OBJECT`; `OTHER` and `DISTINCT` refused) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted; the store writes and a temporary table from a query refused naming Snowflake |
 | `physicalName`, `storedName`, `insertColumnName` | every name double-quoted (a quote doubled), a valid double-quoted declaration as it is |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached Snowflake, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName` | the driver's `NUMBER` (trimmed, in any case) `"DECIMAL"` at the wire and null for typing (its scale, not its name, says integer or decimal); any other name through `WireNames.fold`, the same for both; null the empty string |
 | `deliversOwn` | `true` for a BIGINT or INTEGER label at a wire `DECIMAL(...,0)`, and for a struct or map label at the wire `OBJECT`; else `false` |
 | `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `Snowflake` |
@@ -445,7 +395,7 @@ not start it over in Java (§6).
 ### 3j. MariaDb
 
 MariaDB through MariaDB Connector/J (`MariaDb.java`, with `WindowAggregatesAsCorrelated.java`; `src/mariadb.rs`,
-`src/mariadb/`). MariaDb answers every op of §3 but `duckdb.*` and `engine.*`; where its answer differs from DuckDB's
+`src/mariadb/`). MariaDb answers every op of §3 but `duckdb.*`; where its answer differs from DuckDB's
 it is:
 
 | op | MariaDb |
@@ -456,7 +406,7 @@ it is:
 | `ddl.render` | the base's statements with every name quoted, MariaDB's types (`INT`, `BOOLEAN` for a BIT, `DOUBLE`, `DATETIME(6)`, `TIME(6)`, `LONGTEXT` for JSON, VARCHAR, OTHER, DISTINCT, ARRAY and OBJECT, `VARCHAR(n)` or `LONGBLOB` for a binary, `DECIMAL(p,s)`; a nanosecond date-time refused) |
 | `dml.render`, `dml.renderStatement` | the base's spellings, every name quoted; the store writes and a temporary table from a query refused naming MariaDb |
 | `physicalName`, `storedName`, `insertColumnName` | every name double-quoted (a quote doubled), a valid double-quoted declaration as it is |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached MariaDB, which has no translation of it`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName` | `LONGTEXT`, `MEDIUMTEXT`, `TEXT`, `TINYTEXT`, `CHAR` and `UUID` `VARCHAR`, `DATETIME` `TIMESTAMP`, any other its own name, each through `WireNames.fold`, the same for both; null the empty string |
 | `deliversOwn` | `true` at the wire `NULL`; for a BOOLEAN label at `INTEGER`, `BIGINT` or `TINYINT`; for an integer label at a `DECIMAL(...,0)` or `BIGINT UNSIGNED`; for a DECIMAL label at a `DECIMAL(...)` of its scale; for a list, struct, map or Variant label at `JSON` or `VARCHAR`; else `false` |
 | `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `MariaDb` |
@@ -475,7 +425,7 @@ dialect (`getClass().getSimpleName()`) and `MySQL` wherever they name the databa
 | `facts` | MariaDb's, but `"sessionSetup": ["SET SESSION sql_mode = 'ANSI_QUOTES,PIPES_AS_CONCAT,NO_BACKSLASH_ESCAPES,STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION,NO_UNSIGNED_SUBTRACTION'", "SET SESSION time_zone = '+00:00'", "SET NAMES utf8mb4 COLLATE utf8mb4_bin", "SET SESSION group_concat_max_len = 1073741824", "SET SESSION cte_max_recursion_depth = 100000000", "SET SESSION div_precision_increment = 30"]` |
 | `forServer` | `"MySql"` whatever the version |
 | the renders | MariaDB's with MySQL's hooks (`PARITY.md`): a quote and a backslash in a string literal each its own character (`CONCAT('', 'it', CHAR(39 USING utf8mb4), 's')`), a HUGEINT literal `CAST(... AS DECIMAL(38,0))`, a JSON value normalized by its CAST to JSON, an ordered or distinct JSON array GROUP_CONCAT's, a negative JSON index `$[last-n]`, a JSON scalar read by `JSON_EXTRACT` unquoted, a table function's argument bound first in a LATERAL derived table, a raise's two rows a UNION's, a year cast to SIGNED, a JSON value's text without its spaces, printf written out piece by piece, ICU's `$n` group references and REGEXP_REPLACE's occurrence, a JSON_TABLE boolean an INT, a root list, struct, map or Variant delivered as its text, a grouped MODE counted, a whole partition's quantile read from each row's rank (an ordered or framed one refused), a fold, reduction or walk that reads a row allowed, LATERAL; MySQL's passes (MariaDB's, then each window call inside an expression computed in a select below) |
-| `raw`, `fromEngineText` | as MariaDb's: the refusal names MariaDB (Java's literal text) |
+| `raw` | as written, as MariaDb's |
 
 MariaDb's and MySql's public statics (`LEXICON`, `CAPS`) are read by no Java code outside their classes (main and test
 sources, grepped; `MySql`'s constructor reads `MariaDb.LEXICON`), and no test calls a method of either object that is
@@ -502,7 +452,7 @@ MongoDB through its own connector, which runs the command text as an `aggregate`
 | `dml.render` | rows in: `{"insert": "<name>", "documents": [{...}]}`, each cell a literal value (a cast's literal itself; any other cell refused, naming its record); rows out: `{"delete": "<name>", "deletes": [{"q": {}, "limit": 0}]}`; a copy from a table, the store writes and a temporary table from a query refused |
 | `dml.renderStatement` | the base's: an insert, a copy or a delete-all its `dml.render` text with no binds; a temporary table from a query and the store writes the base's hooks' refusals naming MongoDb (worded unlike `dml.render`'s, as Java's) |
 | `physicalName`, `storedName`, `insertColumnName` | the name as it is: no quoting, no reserved words (a collection's or a field's name is a JSON string) |
-| `raw`, `fromEngineText` | the engine's H2 text refused (`DialectCapability`): `the engine's H2 text reached MongoDb, which runs no SQL text`; any other text as written |
+| `raw` | as written (main's `21102e98f5`: the engine's H2 text too) |
 | `wireTypeName`, `typingWireName`, `deliversOwn` | the interface's defaults (`WireNames.fold`; no carrier convention of its own) |
 | `script`, `failingStatement`, `catalogColumnsQuery`, `catalogType`, `bareNameReaches`, a converting `copySelectList`, `host.*` | the interface's defaults, the refusals naming `MongoDb` |
 | `readsStored` | a plain `OTHER` (a stored objectId, read as its hex text) alone; `DISTINCT` not |
@@ -535,11 +485,6 @@ Beyond MirJson's and `lite_json`'s words (§2), each op refuses as Java's method
 - `duckdb.tables`, `duckdb.readsStored` asked of another dialect: `'<op>' is DuckDb's op, not <Dialect>'s`.
 - `readsStored`: `missing field 'type'`, and the column type reader's words. `tableName`: `missing field 'name'`,
   `missing field 'quoting'`, `missing field 'schema'` / `'table'`, `field 'schema' is ..., not a boolean`.
-- `engine.*` asked of a dialect that is no engine-text dialect (`IllegalArgumentException`): `'<op>' is an engine-text
-  dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), not <Dialect>'s`.
-- `engine.collectionSplice`: `engine.collectionSplice's param is a planParam, not <_type>` (Java's signature takes a
-  `PlanParam`), and the dialect's own refusal of a RAW one.
-- `engine.renderedAlias`: `missing field 'alias'`, and whatever planning `rendered` refuses (its passes').
 - `catalogType`: `DialectCapability` -- `a DECIMAL column whose catalog gives no precision and scale ('<dataType>')
   cannot be declared`; `a column of DuckDB type '<dataType>' cannot be declared in a Pure Database (<why>)`, `<why>`
   the refused type's recorded reason, `a type this dialect does not read`, or `its catalog names no canonical type`.
@@ -725,14 +670,8 @@ answer cannot hold one, as JSON writes it `\u0000`).
   (every character at or below U+0020) is kept as is.
 - `Boolean.parseBoolean` (a secret's `USE_SSL`) is ASCII case-insensitive `true`, as Java's `equalsIgnoreCase` is on
   that word; `extensionName`'s pattern is ASCII, as Java's.
-- Postgres's `physicalName`, `bareNameReaches` and `fromEngineText` fold with Rust's `to_lowercase` where Java uses
+- Postgres's `physicalName`, `bareNameReaches` and its upstream style's `raw` fold with Rust's `to_lowercase` where Java uses
   `toLowerCase(Locale.ROOT)`: the same casing (a final sigma too), each from its own Unicode version.
-- An engine-text dialect's `timeZone` shifts a date-time constant with Java's time-zone rules (`ZoneId.of(zone,
-  ZoneId.SHORT_IDS)`): the Rust library embeds the build JDK's whole tzdb (JDK 25.0.4, tzdb 2026b; every region and
-  short ID, each region's rules exactly as `ZoneRules` holds them: `rust/oracles/tzdb`, `PARITY.md`), and a zone Java
-  does not know leaves the constant unshifted, as Java's caught `DateTimeException` does. The JVM's own tzdb is the
-  JDK's: a JVM of another tzdb version would shift by its own rules, and the data is regenerated with the build's JDK
-  (`rust/oracles/tzdb/BUILD.bazel` says how).
 - Snowflake's fresh names in a DML render: Java's `fresh` is started over only by a query's render, so a DML render
   on a Java object that rendered before counts on from there; the seam's dialect, made per call, starts at 0. The
   name is a lambda's own (a row's cell spelling a lambda: a Float's text, a list call, a map), so the SQL means the

@@ -146,11 +146,6 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::render_dml_statement(self, dml)
     }
 
-    /// The engine's H2 text translated for this dialect's database (Java's `SqlDialect.fromEngineText`, its name
-    /// kept).
-    #[allow(clippy::wrong_self_convention)]
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal>;
-
     /// Whether this printer labels its result's columns (Java's `labelsResults`, main's result labels of
     /// 2026-11-12): every SQL dialect does. An engine-text printer writes legend-engine's own text, whose labels are
     /// its own, and MongoDB's text is a pipeline, whose fields are its projections' names.

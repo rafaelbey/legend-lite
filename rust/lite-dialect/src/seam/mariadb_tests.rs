@@ -52,14 +52,11 @@ fn facts_are_each_databases() {
              \"SET SESSION div_precision_increment = 30\"],{tail}"
         )
     );
-    for (spec, name) in BOTH {
+    for (spec, _) in BOTH {
         let configured = spec.replace("\"server\":null", "\"quoteIdentifiers\":true");
         assert_eq!(
             refused(&configured, "facts", "{}").message,
-            format!(
-                "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not \
-                 {name}"
-            )
+            "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
         );
     }
 }
@@ -150,14 +147,6 @@ fn names_are_each_databases() {
             r#""\"x\"""#
         );
         // the engine's H2 text: no translation (the refusal names MariaDB on MySQL too, as Java's)
-        let r = refused(spec, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-        assert_eq!(
-            (r.kind(), r.message.as_str()),
-            (
-                "DIALECT_CAPABILITY",
-                "the engine's H2 text reached MariaDB, which has no translation of it"
-            )
-        );
         assert_eq!(
             answer("raw", &format!(r#"{{"statement":"select 1","writtenFor":"{name}"}}"#)),
             r#""select 1""#
@@ -257,13 +246,6 @@ fn the_interface_answers_as_each_database() {
         assert_eq!(
             refused(spec, "duckdb.tables", "{}").message,
             format!("'duckdb.tables' is DuckDb's op, not {name}'s")
-        );
-        assert_eq!(
-            refused(spec, "engine.selectList", &wrap("query", SELECT)).message,
-            format!(
-                "'engine.selectList' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, \
-                 EngineStyleComposite), not {name}'s"
-            )
         );
     }
 }

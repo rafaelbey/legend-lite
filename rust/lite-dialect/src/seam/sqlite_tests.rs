@@ -33,10 +33,10 @@ fn facts_are_sqlites() {
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":["PRAGMA case_sensitive_like = ON"],"#
             + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":2000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":500}"#
     );
-    // an engine-text dialect's configuration is no SQLite's
+    // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of SQLite's
     assert_eq!(
         refused(r#"{"dialect":"SQLite","quoteIdentifiers":false}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not SQLite"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -139,14 +139,6 @@ fn names_are_sqlites() {
         r#""\"Amt\"""#
     );
     // the engine's H2 text is refused; any other text as written
-    let r = refused(SQ, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached SQLite, which has no translation of it"
-        )
-    );
     // the engine's H2 text too, as written (main's 21102e98f5)
     assert_eq!(
         name(
@@ -286,10 +278,5 @@ fn reads_stored_is_the_bases_and_the_other_dialects_ops_are_refused() {
     assert_eq!(
         refused(SQ, "duckdb.tables", "{}").message,
         "'duckdb.tables' is DuckDb's op, not SQLite's"
-    );
-    assert_eq!(
-        refused(SQ, "engine.renderedAlias", r#"{"alias":"a","rendered":null}"#).message,
-        "'engine.renderedAlias' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), \
-         not SQLite's"
     );
 }

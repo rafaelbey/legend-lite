@@ -13,7 +13,6 @@ use crate::dialect::KeysSnapshot;
 use crate::duckdb_spellings as spellings;
 use crate::host_ops::{DuckDbHostOperations, HostOperations};
 use crate::passes::duckdb_passes;
-use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, AnsiState, Lexicon};
 use crate::rewriter::SqlRewriter;
@@ -487,12 +486,6 @@ impl AnsiSqlRenderer for DuckDb {
 
     fn product(&self) -> &'static str {
         "DuckDB"
-    }
-
-    /// The engine's H2 text translated for DuckDB: keyword column names quoted, H2's type kinds mapped,
-    /// `CURRENT_TIMESTAMP()` without parens.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        Ok(raw_sql::translated(statement, &|types| types, &|bare| bare.to_owned()))
     }
 
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
@@ -1828,10 +1821,6 @@ impl crate::dialect::SqlDialect for DuckDb {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

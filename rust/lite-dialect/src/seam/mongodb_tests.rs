@@ -33,7 +33,7 @@ fn facts_are_mongodbs() {
     let configured = MONGO.replace("\"server\":null", "\"timeZone\":\"UTC\"");
     assert_eq!(
         dispatch(&configured, "facts", "{}").unwrap_err().message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not MongoDb"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -134,14 +134,6 @@ fn names_are_json_strings() {
         ),
         r#""Order""#
     );
-    let r = refused("fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached MongoDb, which runs no SQL text"
-        )
-    );
     assert_eq!(
         ok("raw", r#"{"statement":"{\"find\": 1}","writtenFor":null}"#),
         r#""{\"find\": 1}""#
@@ -207,10 +199,5 @@ fn the_interface_answers_with_its_defaults() {
     assert_eq!(
         refused("duckdb.tables", "{}").message,
         "'duckdb.tables' is DuckDb's op, not MongoDb's"
-    );
-    assert_eq!(
-        refused("engine.selectList", &wrap("query", SELECT)).message,
-        "'engine.selectList' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), not \
-         MongoDb's"
     );
 }

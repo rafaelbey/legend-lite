@@ -574,14 +574,6 @@ impl AnsiSqlRenderer for Trino {
         "Trino"
     }
 
-    /// The engine's H2 text is refused here: Trino has no translation of it.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached Trino, which has no translation of it",
-        ))
-    }
-
     /// Native lists (the carrier strategies stand aside); a static pivot as a grouped CASE aggregation and an as-of
     /// join as a window pick; the star exclusion expanded; every list explosion an UNNEST in FROM; the substring start
     /// clamp; averages delivered as DOUBLE; QUALIFY as a wrapping subselect; a constant GROUP BY or ORDER BY key as a
@@ -1461,10 +1453,6 @@ impl crate::dialect::SqlDialect for Trino {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

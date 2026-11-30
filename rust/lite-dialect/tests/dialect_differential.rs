@@ -6,11 +6,14 @@
 //! fresh, op, kind, mir, answer}`), answered by a fresh Rust dialect of that name and compared with what the JVM's
 //! fresh dialect answered -- the SQL text exactly, a statement's binds, regions and raise sites as Java's record text
 //! (its `sites`, main's raise sites at `8d6bc27c5`: an answer frozen before main's statements carried sites holds
-//! none, and is read as a statement of no site), a refusal by its class and message. An input both oracles hold (the same op, configuration and MirJson) is one statement, so a
-//! dialect's count is of its distinct inputs (an engine-text dialect's default configuration and the first dump's none
-//! are one configuration). An engine-text dialect's own ops (`engine.*`) are answered as its `EngineTextDialect`
-//! answers them: a query's text, a select list or null, a collection parameter's template, an alias, the temp table's
-//! read. Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
+//! none, and is read as a statement of no site), a refusal by its class and message. An input both oracles hold (the
+//! same op, configuration and MirJson) is one statement, so a dialect's count is of its distinct inputs. A line's
+//! configuration is the seam spec's further fields: `{"style":"upstream"}` (with `"engineScanOrder":true` for the
+//! corpus's scan order) is the compatibility edge's dialect of that name, main's `edge.PureText` (the owner's ruling 48,
+//! 2026-11-30); null the product's. (The engine-text dialects, `EngineStyleH2`, `EngineStyleDB2` and
+//! `EngineStyleComposite`, and their own ops went 2026-11-30, as main's A2 deleted the Java printers.) Two ops the style's
+//! arms carry: `raw` (input `{"statement", "writtenFor"}`, answered by the dialect's `raw`) and `facts` (input `{}`,
+//! answered by the text of the facts a style may move, [`facts_text`]). Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
 //! its input the seam's `payload` (`{"source", "elements", "boundBefore", "runValues"}`) and its answer the delivered
 //! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text; one is no
 //! dialect's but every dialect's (the provider asks DuckDb's), `sharedRelationsInPlace`, its input a MIR query and its
@@ -34,12 +37,11 @@
 use lite_dialect::rewriter::{Rw, SqlRewriter, rewrite};
 use lite_dialect::seam::{open, read_statement, sites_json, statement_json};
 use lite_dialect::statement::list_text;
-use lite_dialect::{DataPayload, EngineTextDialect, PlanParam, Refusal, RenderedStatement, SqlDialect, dispatch};
+use lite_dialect::{DataPayload, Refusal, RenderedStatement, SqlDialect, dispatch};
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
 use lite_sql::{
     AggFn, ColumnKind, ColumnType, JoinKind, MAX_DEPTH, Origin, Projection, Scalar, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_expr, read_query, read_source, write_query,
-    write_source,
+    SqlSelect, SqlSource, SqlType, TypeFact, read_ddl, read_dml, read_query, read_source, write_query, write_source,
 };
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -75,42 +77,6 @@ fn the_seam_answers_as_duckdbs_renderer_does() {
 #[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
 fn the_seam_answers_as_h2s_renderer_does() {
     the_seam_answers_as_the_renderer_does("H2");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn enginestyleh2_renders_as_java_does() {
-    renders_as_java_does("EngineStyleH2");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn enginestyledb2_renders_as_java_does() {
-    renders_as_java_does("EngineStyleDB2");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn enginestylecomposite_renders_as_java_does() {
-    renders_as_java_does("EngineStyleComposite");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn the_seam_answers_as_enginestyleh2s_renderer_does() {
-    the_seam_answers_as_the_renderer_does("EngineStyleH2");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn the_seam_answers_as_enginestyledb2s_renderer_does() {
-    the_seam_answers_as_the_renderer_does("EngineStyleDB2");
-}
-
-#[test]
-#[ignore = "reads the JVM's oracles named by LITE_ORACLES"]
-fn the_seam_answers_as_enginestylecomposites_renderer_does() {
-    the_seam_answers_as_the_renderer_does("EngineStyleComposite");
 }
 
 #[test]
@@ -232,10 +198,6 @@ fn mongodb_renders_as_java_does() {
 fn the_seam_answers_as_mongodbs_renderer_does() {
     the_seam_answers_as_the_renderer_does("MongoDb");
 }
-
-/// An engine-text dialect's default configuration (Java's no-argument constructor), as the H2 dump writes it: an input
-/// the first dump holds with no configuration is the same input.
-const DEFAULT_ENGINE_CONFIG: &str = r#"{"quoteIdentifiers":false,"timeZone":null}"#;
 
 /// The spec the JVM's shim of `dialect` sends (`SEAM.md`), with a configured dialect's configuration's fields.
 fn spec(dialect: &str, config: Option<&Obj>) -> String {
@@ -362,10 +324,7 @@ fn input_key(line: &str) -> u128 {
     };
     let op =
         field("op", ",\"kind\":").unwrap_or_else(|| panic!("a line without an op: {}", &line[..line.len().min(200)]));
-    let config = match field("config", ",\"fresh\":").unwrap_or("null") {
-        DEFAULT_ENGINE_CONFIG => "null",
-        other => other,
-    };
+    let config = field("config", ",\"fresh\":").unwrap_or("null");
     hash(&[op, config, raw_mir(line)])
 }
 
@@ -459,7 +418,7 @@ struct Mismatch {
 #[derive(Debug, PartialEq)]
 enum Answer {
     Text(String),
-    /// `{"ok": null}`: an engine-text dialect's select list of a query that is no select
+    /// `{"ok": null}`: no op answers it since the engine-text dialects went (2026-11-30); read, never given
     Null,
     Statement {
         sql: String,
@@ -630,25 +589,9 @@ fn java_answer(a: &Obj) -> Answer {
     }
 }
 
-/// An engine-text dialect's surface, refused (a test's failure) on any other.
-fn engine(d: &dyn SqlDialect) -> &dyn EngineTextDialect {
-    d.engine_text()
-        .unwrap_or_else(|| panic!("{} is no engine-text dialect", d.dialect_name()))
-}
-
 /// Rust's answer for the op, and the query the passes would have seen (a DML statement's own, or its expressions in
 /// a select; none for DDL and for text).
 fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<SqlQuery>), lite_sql::Error> {
-    let input = |what: &str| {
-        mir.as_str()
-            .map_err(|e| lite_sql::Error(format!("{what}'s input: {e}")))
-    };
-    match op {
-        "fromEngineText" => return Ok((text(d.from_engine_text(input(op)?)), None)),
-        "engine.renderedAlias" => return Ok((Answer::Text(engine(d).rendered_alias(input(op)?)), None)),
-        "engine.inTempTableSelect" => return Ok((Answer::Text(engine(d).in_temp_table_select(input(op)?)), None)),
-        _ => {}
-    }
     let mir = mir.as_obj()?;
     Ok(match op {
         // a raw statement as the session runs it (`raw(statement, writtenFor)`): the edge's DuckDB and Postgres
@@ -672,27 +615,6 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
         "dml.renderStatement" => {
             let dml = read_dml(mir)?;
             (statement(d.render_dml_statement(&dml)), dml_query(&dml))
-        }
-        "engine.renderAsAliased" => {
-            let q = read_query(mir)?;
-            (text(engine(d).render_as_aliased(q.clone())), Some(q))
-        }
-        "engine.selectList" => {
-            let q = read_query(mir)?;
-            let list = match engine(d).select_list(q.clone()) {
-                Ok(Some(s)) => Answer::Text(s),
-                Ok(None) => Answer::Null,
-                Err(e) => Answer::Throws {
-                    class: e.class.to_owned(),
-                    message: e.message,
-                },
-            };
-            (list, Some(q))
-        }
-        "engine.collectionSplice" => {
-            let param = read_expr(mir)?;
-            let p = PlanParam::of(&param).unwrap_or_else(|| panic!("{op}'s input is no plan parameter"));
-            (text(engine(d).collection_splice(&p)), None)
         }
         // main's deliver (the JSON pass, merged 2026-11-23): the source answered, as MirJson writes it
         "deliver" => (text(delivered(d, mir)?), None),
@@ -1126,20 +1048,6 @@ fn cause(dialect: &str, q: Option<&SqlQuery>, java: &Answer, rust: &Answer) -> &
             (t.carrier || t.pivot, "CarrierStrategies"),
             (t.stored_reads, "StoredReads"),
         ]
-    } else if dialect.starts_with("EngineStyle") {
-        // the engine text's passes (EngineStyleH2.passes()): the carrier strategies, the lateral explode
-        vec![
-            (
-                t.float_print,
-                "FloatPrintText.Expansion (later passes see the expansion)",
-            ),
-            (
-                t.float_canon,
-                "FloatCanonText.Expansion (later passes see the expansion)",
-            ),
-            (t.carrier || t.pivot, "CarrierStrategies"),
-            (t.lateral, "LateralExplodeToUnion"),
-        ]
     } else {
         // the H2 family's passes (H2.passes()): a cast to DOUBLE over AVG, a reference re-spelled by its source
         if java_rest.starts_with("CAST(AVG(") || rust_rest.starts_with("CAST(AVG(") {
@@ -1369,17 +1277,17 @@ impl SqlRewriter for Triggers {
 /// The seam (`lite_dialect::dispatch`, the path `lite-ffi`'s `lite_dialect` takes) answering every op of the
 /// dialect's statements exactly as a fresh dialect called directly answers it: the same JSON text (the SQL as a JSON
 /// string, a statement in `SEAM.md`'s form), a statement read back from its JSON equal to the direct one (record for
-/// record) and its binds, regions and raise sites Java's record text, a refusal the same class and message. Each `query.render`
-/// line is also asked for `query.renderInline`, and an engine-text dialect's for each of its aliases after the render
-/// (`engine.renderedAlias` with the rendered query).
+/// record) and its binds, regions and raise sites Java's record text, a refusal the same class and message. Each
+/// `query.render` line is also asked for `query.renderInline`. A `facts` line (the style arms') is not asked: the seam's
+/// facts are its JSON, which the shim reads (`src/seam/tests.rs`).
 fn the_seam_answers_as_the_renderer_does(dialect: &'static str) {
     let tally = on_a_big_stack(move || seam_all(dialect));
     let mut report = String::new();
     let _ = writeln!(
         report,
-        "seam: {} {dialect} ops (and {} inline renders, {} aliases after a render) dispatched, {} answered as the \
-         renderer does, {} statements read back from JSON equal and Java's record text, {} refusals",
-        tally.ops, tally.inline, tally.aliases, tally.same, tally.statements, tally.refusals
+        "seam: {} {dialect} ops (and {} inline renders) dispatched, {} answered as the renderer does, {} statements \
+         read back from JSON equal and Java's record text, {} refusals",
+        tally.ops, tally.inline, tally.same, tally.statements, tally.refusals
     );
     for (op, n) in &tally.by_op {
         let _ = writeln!(report, "  {op:<24} {n:>6}");
@@ -1398,15 +1306,13 @@ fn the_seam_answers_as_the_renderer_does(dialect: &'static str) {
         "{} answers differ:\n{report}",
         tally.different.len()
     );
-    assert_eq!(tally.same, tally.ops + tally.inline + tally.aliases);
+    assert_eq!(tally.same, tally.ops + tally.inline);
 }
 
 #[derive(Default)]
 struct SeamTally {
     ops: usize,
     inline: usize,
-    /// engine-text aliases asked after a render
-    aliases: usize,
     same: usize,
     statements: usize,
     refusals: usize,
@@ -1423,97 +1329,30 @@ fn seam_all(dialect: &str) -> SeamTally {
         let op = doc.str("op").unwrap();
         let config = doc.obj_or_null("config").unwrap();
         let mir = doc.get("mir").unwrap();
-        let java = java_answer(doc.obj("answer").unwrap());
-        tally.ops += 1;
-        *tally.by_op.entry(op.to_owned()).or_default() += 1;
         if op == "facts" {
             // the seam's facts are its JSON (the shim's reading, seam/tests.rs); the differential holds the dialect's
             continue;
         }
+        let java = java_answer(doc.obj("answer").unwrap());
+        tally.ops += 1;
+        *tally.by_op.entry(op.to_owned()).or_default() += 1;
         let spec = spec(dialect, config);
         let raw = raw_mir(&e.line);
         seam_one(&e.at, &spec, op, (mir, raw), Some(&java), &mut tally);
         if op == "query.render" {
             tally.inline += 1;
             seam_one(&e.at, &spec, "query.renderInline", (mir, raw), None, &mut tally);
-            if dialect.starts_with("EngineStyle") {
-                rendered_aliases(&e.at, &spec, (mir, raw), &mut tally);
-            }
         }
     }
     tally
 }
 
-/// An engine-text dialect's aliases after a render: each source alias of the query asked through the seam's
-/// `engine.renderedAlias` with the query it rendered, held to Java's order of calls on one dialect object -- `render`,
-/// then `renderedAlias` (the oracle's dialects are fresh, so the oracle holds no alias a render planned).
-fn rendered_aliases(at: &str, spec: &str, input: (&Node, &str), tally: &mut SeamTally) {
-    let (mir, raw) = input;
-    let q = read_query(mir.as_obj().unwrap()).unwrap();
-    let mut aliases = Vec::new();
-    query_aliases(&q, &mut aliases);
-    let d = open(spec).unwrap();
-    if d.render(q).is_err() {
-        return;
-    }
-    for alias in aliases {
-        tally.aliases += 1;
-        let args = format!(
-            "{{\"alias\":{},\"rendered\":{raw}}}",
-            to_compact(&Node::Str(alias.clone()))
-        );
-        let seam = dispatch(spec, "engine.renderedAlias", &args);
-        let direct = engine(d.as_ref()).rendered_alias(&alias);
-        match seam {
-            Ok(json) if json == to_compact(&Node::Str(direct.clone())) => tally.same += 1,
-            other => tally.different.push(format!(
-                "{at} engine.renderedAlias {alias}: seam {other:?}, direct {direct}"
-            )),
-        }
-    }
-}
-
-/// Every source alias of a query, its subqueries' too.
-fn query_aliases(q: &SqlQuery, out: &mut Vec<String>) {
-    match q {
-        SqlQuery::Select(s) => source_aliases(&s.from, out),
-        SqlQuery::Union(u) => u.branches.iter().for_each(|b| query_aliases(b, out)),
-        SqlQuery::With(w) => {
-            w.ctes.iter().for_each(|c| query_aliases(&c.query, out));
-            query_aliases(&w.body, out);
-        }
-    }
-}
-
-fn source_aliases(s: &SqlSource, out: &mut Vec<String>) {
-    match s {
-        SqlSource::Join { left, right, .. } => {
-            source_aliases(left, out);
-            source_aliases(right, out);
-        }
-        SqlSource::Subselect { inner, alias, .. } => {
-            out.push(alias.clone());
-            query_aliases(inner, out);
-        }
-        SqlSource::Table { alias, .. } | SqlSource::Cte { alias, .. } => out.push(alias.clone()),
-        _ => {}
-    }
-}
-
 /// The seam's argument key of an op's input.
 fn input_key_of(op: &str) -> &'static str {
     match op {
-        "fromEngineText" => "statement",
-        "engine.collectionSplice" => "param",
-        "engine.renderedAlias" => "alias",
-        "engine.inTempTableSelect" => "table",
-        "query.render"
-        | "query.renderInline"
-        | "query.renderStatement"
-        | "engine.renderAsAliased"
-        | "engine.selectList"
-        | "sharedRelationsInPlace"
-        | "passed" => "query",
+        "query.render" | "query.renderInline" | "query.renderStatement" | "sharedRelationsInPlace" | "passed" => {
+            "query"
+        }
         "ddl.render" => "ddl",
         "dml.render" | "dml.renderStatement" => "dml",
         "deliver" => "payload",
@@ -1542,29 +1381,12 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
         "ddl.render" => d.render_ddl(&read_ddl(obj()).unwrap()).map(Direct::Text),
         "dml.render" => d.render_dml(&read_dml(obj()).unwrap()).map(Direct::Text),
         "dml.renderStatement" => d.render_dml_statement(&read_dml(obj()).unwrap()).map(Direct::Statement),
-        "fromEngineText" => d.from_engine_text(mir.as_str().unwrap()).map(Direct::Text),
         "raw" => d
             .raw(
                 obj().str("statement").unwrap(),
                 obj().str_or_null("writtenFor").unwrap(),
             )
             .map(Direct::Text),
-        "engine.renderAsAliased" => engine(d.as_ref())
-            .render_as_aliased(read_query(obj()).unwrap())
-            .map(Direct::Text),
-        "engine.selectList" => engine(d.as_ref())
-            .select_list(read_query(obj()).unwrap())
-            .map(|s| s.map_or(Direct::Null, Direct::Text)),
-        "engine.collectionSplice" => {
-            let param = read_expr(obj()).unwrap();
-            engine(d.as_ref())
-                .collection_splice(&PlanParam::of(&param).unwrap())
-                .map(Direct::Text)
-        }
-        "engine.renderedAlias" => Ok(Direct::Text(engine(d.as_ref()).rendered_alias(mir.as_str().unwrap()))),
-        "engine.inTempTableSelect" => Ok(Direct::Text(
-            engine(d.as_ref()).in_temp_table_select(mir.as_str().unwrap()),
-        )),
         "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
         "sharedRelationsInPlace" => in_place(read_query(obj()).unwrap()).map(Direct::Json),
         "passed" => d
@@ -1588,7 +1410,6 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
         (Ok(json), Ok(Direct::Text(sql))) => {
             (*json != to_compact(&Node::Str(sql.clone()))).then(|| format!("seam {json}\n    direct {sql:?}"))
         }
-        (Ok(json), Ok(Direct::Null)) => (json != "null").then(|| format!("seam {json}\n    direct null")),
         (Ok(json), Ok(Direct::Json(text))) => (json != text).then(|| format!("seam {json}\n    direct {text}")),
         (Ok(json), Ok(Direct::Statement(st))) => {
             let doc = parse_with_depth(json, MAX_DEPTH).unwrap_or_else(|e| panic!("{at}: the seam's JSON: {e}"));
@@ -1636,8 +1457,6 @@ enum Direct {
     Text(String),
     /// an answer the seam writes as JSON itself (a delivered source's MirJson)
     Json(String),
-    /// an engine-text dialect's select list of a query that is no select
-    Null,
     Statement(RenderedStatement),
 }
 
@@ -1697,9 +1516,9 @@ impl Facts {
     }
 }
 
-/// The ops whose MirJson is a query or a DML statement (an engine-text op's query too).
+/// The ops whose MirJson is a query or a DML statement.
 fn holds_a_query(op: &str) -> bool {
-    op.starts_with("query.") || op.starts_with("dml.") || op == "engine.renderAsAliased" || op == "engine.selectList"
+    op.starts_with("query.") || op.starts_with("dml.")
 }
 
 fn check_all_facts() -> Facts {
@@ -1904,194 +1723,4 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         other => lite_dialect::java::simple_name(other).to_owned(),
     };
     f.check(at, &kind, computed, e.r#type());
-}
-
-// ==================================================================
-// java.time over the JDK's tzdb, held to Java's own answers
-// ==================================================================
-
-/// The engine text's zone shift held to the JDK (`LITE_ZONE_ORACLES`: `rust/oracles/tzdb`'s `zone-golden.tsv` and
-/// `engine-text-zones.tsv`, its MANIFEST.tsv): every `O` line an instant's offset, standard offset and local date-time
-/// in a zone (and, for a year of four digits, `timestampLit`'s shift of its UTC text there), every `L` line a local
-/// date-time's valid offsets, transition and `ZonedDateTime.of` resolution, each as `lite_dialect::java_time` answers
-/// it; and every line of Java's own `EngineStyleH2(false, zone)` render of a date-time constant, rendered by the seam's
-/// dialect of that configuration. All exactly.
-#[test]
-#[ignore = "reads the JVM's zone oracles named by LITE_ZONE_ORACLES"]
-fn the_zone_shift_answers_as_java_does() {
-    let paths = std::env::var("LITE_ZONE_ORACLES")
-        .expect("LITE_ZONE_ORACLES is unset: it names zone-golden.tsv and engine-text-zones.tsv");
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut different = Vec::new();
-    for path in paths.split_whitespace() {
-        let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
-        let engine = path.ends_with("engine-text-zones.tsv");
-        for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.starts_with('#')) {
-            let fields: Vec<&str> = line.split('\t').collect();
-            let at = format!("{}:{}", path.rsplit(['/', '\\']).next().unwrap_or(path), n + 1);
-            let differs = if engine {
-                *counts.entry("engine-text renders").or_default() += 1;
-                engine_text_zone(&fields)
-            } else if fields[0] == "O" {
-                *counts.entry("O, instants").or_default() += 1;
-                let (o, shifted) = zone_instant(&fields);
-                *counts.entry("O, timestampLit shifts").or_default() += usize::from(shifted);
-                o
-            } else {
-                *counts.entry("L, local date-times").or_default() += 1;
-                zone_local(&fields)
-            };
-            if let Some(d) = differs {
-                different.push(format!("{at}: {line}\n    rust: {d}"));
-            }
-        }
-    }
-    let data = lite_dialect::java_time::tzdb();
-    eprintln!(
-        "zones: java {}, tzdb {}, {} regions, {} rule sets; {counts:?}; {} different",
-        data.java,
-        data.version,
-        data.region_ids().count(),
-        data.rule_sets(),
-        different.len()
-    );
-    for d in different.iter().take(SHOWN) {
-        eprintln!("{d}");
-    }
-    assert!(counts.values().sum::<usize>() > 0, "the zone oracles hold no line");
-    assert!(
-        different.is_empty(),
-        "{} zone answers differ from Java's",
-        different.len()
-    );
-}
-
-/// The embedded tzdb is the build JDK's (`LITE_TZDB_GENERATED`: `//rust/oracles/tzdb:tzdb_data`'s `out/tzdb.bin`,
-/// written on the build's JDK by every build): the committed `rust/oracles/tzdb/tzdb.bin` the dialect library embeds
-/// is that output byte for byte, so a JDK bump whose tzdb changes the rules fails here until the data is regenerated.
-#[test]
-#[ignore = "reads the tzdb the build's JDK writes, named by LITE_TZDB_GENERATED"]
-fn the_embedded_tzdb_is_the_build_jdks() {
-    let path = std::env::var("LITE_TZDB_GENERATED")
-        .expect("LITE_TZDB_GENERATED is unset: it names //rust/oracles/tzdb:tzdb_data's out/tzdb.bin");
-    let generated = std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
-    let embedded = lite_dialect::java_time::tzdb_bytes();
-    let data = lite_dialect::java_time::tzdb();
-    assert!(
-        generated == embedded,
-        "the embedded tzdb (rust/oracles/tzdb/tzdb.bin: java {}, tzdb {}, {} bytes) is not what the build's JDK writes \
-         ({path}, {} bytes): the JDK's time-zone rules changed. Regenerate the data and its oracles \
-         (rust/oracles/tzdb/BUILD.bazel): bazel build //rust/oracles/tzdb:tzdb_data; cp \
-         bazel-bin/rust/oracles/tzdb/out/tzdb.bin rust/oracles/tzdb/tzdb.bin; zstd -19 -f \
-         bazel-bin/rust/oracles/tzdb/out/zone-golden.tsv -o rust/oracles/tzdb/zone-golden.tsv.zst; rerun \
-         EngineTextZones.java as its comment says; update rust/oracles/tzdb/MANIFEST.tsv's versions and SHA-256s, and \
-         the counts java_time.rs's tests pin",
-        data.java,
-        data.version,
-        embedded.len(),
-        generated.len()
-    );
-}
-
-/// `O <zone> <epoch second> <offset> <standard offset> <local date-time>`: what differs, if anything, and whether the
-/// shift of the instant's UTC text was checked too.
-fn zone_instant(f: &[&str]) -> (Option<String>, bool) {
-    use lite_dialect::java_time::{LocalDateTime, shift_to_zone, zone_of};
-    let zone = zone_of(f[1]);
-    let epoch: i64 = f[2].parse().unwrap();
-    let offset = zone.offset_at(epoch);
-    let standard = zone.standard_offset_at(epoch);
-    let local = offset
-        .and_then(|o| LocalDateTime::at_offset(epoch, o))
-        .map(|l| l.to_java_string());
-    let java = (
-        Some(f[3].parse::<i32>().unwrap()),
-        Some(f[4].parse::<i32>().unwrap()),
-        Some(f[5].to_owned()),
-    );
-    if (offset, standard, local.clone()) != java {
-        return (Some(format!("{offset:?} {standard:?} {local:?}")), false);
-    }
-    // timestampLit's shift of the instant's UTC text (a year of four digits: the text the engine writes)
-    let utc = LocalDateTime::of_epoch_second(epoch).unwrap();
-    if !(0..=9999).contains(&utc.year) {
-        return (None, false);
-    }
-    let iso = format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
-        utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second
-    );
-    let mut expected = f[5].replace('T', " ");
-    if expected.len() == 16 {
-        expected.push_str(":00");
-    }
-    let shifted = shift_to_zone(&iso, f[1]);
-    (
-        (shifted.as_deref() != Some(expected.as_str())).then(|| format!("shift {iso}: {shifted:?}")),
-        true,
-    )
-}
-
-/// `L <zone> <local date-time> <valid offsets> <transition epoch second or -> <resolved local> <its offset> <its epoch
-/// second>`: what differs, if anything.
-fn zone_local(f: &[&str]) -> Option<String> {
-    use lite_dialect::java_time::{LocalDateTime, zone_of};
-    let zone = zone_of(f[1]);
-    let ldt = LocalDateTime::parse(f[2]).unwrap_or_else(|| panic!("an unreadable local date-time {}", f[2]));
-    let valid: Vec<i32> = f[3]
-        .split(',')
-        .filter(|s| !s.is_empty())
-        .map(|s| s.parse().unwrap())
-        .collect();
-    let transition = (f[4] != "-").then(|| f[4].parse::<i64>().unwrap());
-    let resolved = (
-        f[5].to_owned(),
-        f[6].parse::<i32>().unwrap(),
-        f[7].parse::<i64>().unwrap(),
-    );
-    let rust_valid = zone.valid_offsets(&ldt);
-    let rust_transition = zone.transition(&ldt).map(|t| t.map(|t| t.epoch_second));
-    let rust_resolved = zone
-        .resolve(&ldt)
-        .map(|(l, o)| (l.to_java_string(), o, l.to_epoch_second(o)));
-    (rust_valid.as_ref() != Some(&valid) || rust_transition != Some(transition) || rust_resolved != Some(resolved))
-        .then(|| format!("{rust_valid:?} {rust_transition:?} {rust_resolved:?}"))
-}
-
-/// `<zone> <iso> <Java's render>`: the seam's EngineStyleH2 of that zone rendering `select TIMESTAMP'<iso>' as "t"`.
-fn engine_text_zone(f: &[&str]) -> Option<String> {
-    let mut spec = Obj::new();
-    spec.insert("dialect", Node::Str("EngineStyleH2".to_owned()));
-    spec.insert("quoteIdentifiers", Node::Bool(false));
-    spec.insert("timeZone", Node::Str(f[0].to_owned()));
-    let d = open(&to_compact(&Node::Obj(spec))).unwrap();
-    let literal = SqlExpr::TimestampLit {
-        iso: f[1].to_owned(),
-        r#type: TypeFact::Typed {
-            r#type: SqlType::Scalar(Scalar::Timestamp),
-            nullable: false,
-        },
-    };
-    let select = SqlSelect {
-        projections: vec![Projection {
-            expr: literal,
-            alias: Some("t".to_owned()),
-            out: None,
-        }],
-        distinct: false,
-        from: SqlSource::Dual,
-        r#where: None,
-        group_by: Vec::new(),
-        having: None,
-        qualify: None,
-        order_by: Vec::new(),
-        limit: None,
-        offset: None,
-        outputs: Vec::new(),
-    };
-    let rendered = match d.render(SqlQuery::Select(Box::new(select))) {
-        Ok(text) => text,
-        Err(r) => format!("THROWS {}: {}", r.class, r.message),
-    };
-    (rendered != f[2]).then_some(rendered)
 }

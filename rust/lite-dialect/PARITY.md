@@ -5,7 +5,8 @@ Every dialect Rust answers, held to the JVM's own answers on the golden oracles 
 (step 3, its renderer and passes), the H2 family's execution dialects, H2 and H2Modern (step 4b), the engine-text
 dialects, EngineStyleH2, EngineStyleDB2 and EngineStyleComposite (step 4c), Postgres (step 5b), SQLite (step 5d), Trino
 and Databricks (step 6b), ClickHouse and BigQuery (step 6c), Snowflake (step 6e), MariaDB and MySQL (step 6f), MongoDB
-(step 6g: its aggregation pipeline and JSON writer).
+(step 6g: its aggregation pipeline and JSON writer). (The engine-text dialects were deleted 2026-11-30; the edge's
+spellings are the twelve dialects' upstream style: the last section.)
 Each is ported from
 its Java class, over a walk that keeps Java's identity semantics and a port of the typing rules Java's constructors
 apply. This file measures each on the oracles and says what of Java it does not reproduce exactly.
@@ -324,6 +325,10 @@ None of these reaches the oracles.
 - Java's frame interval `n * 7` and H2Modern's index `ix + 1` are `long` arithmetic, wrapping: so are Rust's.
 
 # The engine-text dialects: EngineStyleH2, EngineStyleDB2, EngineStyleComposite
+
+(DELETED 2026-11-30, stage B's replay of main at `8d6bc27c5`, the owner's ruling 48: main's A2 deleted the Java
+printers; `src/engine_style.rs`, `src/java_time.rs`, their tests, floors and seam ops went with them. This section is
+their record as it stood; the compatibility edge's spellings are the upstream style, the last section.)
 
 Step 4c (docs/rust-port/PHASE1.md §4): legend-engine's own SQL text, `EngineStyleH2.java`, `EngineStyleDB2.java` and
 `EngineStyleComposite.java` (`src/engine_style.rs`), with Java's `EngineTextDialect` (`dialect::EngineTextDialect`).

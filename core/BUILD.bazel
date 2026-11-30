@@ -2837,9 +2837,8 @@ junit_test(
         # edge/PureText.java, where main's W6 installs it, is the Rust library's upstream style on the port: ruling 48)
         "src/main/java/com/legend/ffi/RustDialect.java",
         "//rust/lite-dialect:src/passes.rs",
-        # 2026-11-03 (the H2 family's switch): the engine text is Rust's; the parked-work ledger reads it (until stage
-        # B's replay deletes the Rust EngineStyle, ruling 48)
-        "//rust/lite-dialect:src/engine_style.rs",
+        # (//rust/lite-dialect:src/engine_style.rs, the engine text the parked-work ledger read: gone 2026-11-30, stage
+        # B's replay deleting the Rust EngineStyle, ruling 48)
         ":guardrails_sources",
         ":product_jars",
     ],
@@ -2851,7 +2850,6 @@ junit_test(
         "-Dcore.literal_unroll=$(rlocationpath src/main/java/com/legend/compiler/spec/LiteralUnroll.java)",
         "-Dcore.duckdb_dialect=$(rlocationpath src/main/java/com/legend/ffi/RustDialect.java)",
         "-Dcore.duckdb_passes=$(rlocationpath //rust/lite-dialect:src/passes.rs)",
-        "-Dcore.engine_style_rs=$(rlocationpath //rust/lite-dialect:src/engine_style.rs)",
         "-Dlegend.sources=$(rlocationpath :guardrails_sources)",
         "-Dlegend.product.jars=$(rlocationpath :product_jars)",
     ],

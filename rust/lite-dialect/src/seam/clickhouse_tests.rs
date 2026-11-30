@@ -41,7 +41,7 @@ fn facts_are_clickhouses() {
     );
     assert_eq!(
         refused(r#"{"dialect":"ClickHouse","timeZone":"UTC"}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not ClickHouse"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -90,14 +90,6 @@ fn names_are_clickhouses() {
     assert_eq!(
         name("insertColumnName", r#"{"name":"a\"b","declaredQuoted":false}"#),
         r#""\"a\\\"b\"""#
-    );
-    let r = refused(CH, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached ClickHouse, which has no translation of it"
-        )
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"ClickHouse"}"#),
@@ -176,10 +168,5 @@ fn the_interface_answers_as_clickhouse() {
     assert_eq!(
         refused(CH, "duckdb.tables", "{}").message,
         "'duckdb.tables' is DuckDb's op, not ClickHouse's"
-    );
-    assert_eq!(
-        refused(CH, "engine.selectList", &wrap("query", SELECT)).message,
-        "'engine.selectList' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, EngineStyleComposite), \
-         not ClickHouse's"
     );
 }

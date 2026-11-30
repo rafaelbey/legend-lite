@@ -98,9 +98,6 @@ impl SqlDialect for Plain {
     fn raw(&self, s: &str, _: Option<&str>) -> Result<String, Refusal> {
         Ok(s.into())
     }
-    fn from_engine_text(&self, s: &str) -> Result<String, Refusal> {
-        Ok(s.into())
-    }
     fn stored_name(&self, n: &str, _: bool) -> String {
         n.into()
     }
@@ -333,13 +330,6 @@ fn raw_text_is_run_as_written_and_only_the_engines_text_op_translates() {
         r#""create schema S""#
     );
     assert_eq!(ok("raw", r#"{"statement":"create schema S"}"#), r#""create schema S""#);
-    assert_eq!(
-        ok(
-            "fromEngineText",
-            r#"{"statement":"insert into T (id, name) values (1, CURRENT_TIMESTAMP())"}"#
-        ),
-        r#""insert into T (\"id\", \"name\") values (1, CURRENT_TIMESTAMP)""#
-    );
 }
 
 #[test]
@@ -635,9 +625,8 @@ fn the_seam_refuses_what_it_cannot_read() {
         (r.class, r.message.as_str()),
         (
             Refusal::ILLEGAL_ARGUMENT,
-            "unknown dialect 'Oracle': Rust answers DuckDb, H2, EngineStyleH2, EngineStyleDB2, \
-             EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, \
-             MongoDb"
+            "unknown dialect 'Oracle': Rust answers DuckDb, H2, Postgres, SQLite, Trino, Databricks, ClickHouse, \
+             BigQuery, Snowflake, MariaDb, MySql, MongoDb"
         )
     );
     assert_eq!(
@@ -1124,20 +1113,6 @@ fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
         h2.starts_with(r#"{"_type":"values","rows":[[{"_type":"cast","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"JSON"},"nullable":false},"value":{"_type":"stringLit""#),
         "{h2}"
     );
-    // the engine text delivers none, by name
-    let engine = dispatch(
-        r#"{"dialect":"EngineStyleH2","quoteIdentifiers":false,"timeZone":null}"#,
-        "deliver",
-        PAYLOAD,
-    )
-    .unwrap_err();
-    assert_eq!(
-        (engine.class, engine.message.as_str()),
-        (
-            Refusal::DIALECT_CAPABILITY,
-            "a data: source reached the engine's H2 text, which no database executes"
-        )
-    );
     // the record's own check, and a source that is no sourceUrl
     let negative = PAYLOAD.replace(r#""boundBefore":0"#, r#""boundBefore":-1"#);
     assert_eq!(
@@ -1185,6 +1160,32 @@ fn the_spec_chooses_the_edges_upstream_style() {
             .unwrap_err()
             .message,
         "unknown style 'pure': a dialect spells in the product's (no style) or the edge's ('upstream')"
+    );
+    // the engine-text dialects and their ops went 2026-11-30 (main's A2 deleted the Java printers): unknown by name
+    for op in [
+        "fromEngineText",
+        "engine.renderAsAliased",
+        "engine.selectList",
+        "engine.collectionSplice",
+        "engine.renderedAlias",
+        "engine.inTempTableSelect",
+    ] {
+        assert_eq!(refused(op, "{}").message, format!("unknown dialect op '{op}'"));
+    }
+    for name in ["EngineStyleH2", "EngineStyleDB2", "EngineStyleComposite"] {
+        let r = dispatch(&format!(r#"{{"dialect":"{name}"}}"#), "facts", "{}").unwrap_err();
+        assert!(
+            r.message.starts_with(&format!("unknown dialect '{name}'")),
+            "{}",
+            r.message
+        );
+    }
+    let r = dispatch(r#"{"dialect":"DuckDb","quoteIdentifiers":false}"#, "facts", "{}").unwrap_err();
+    assert!(
+        r.message
+            .starts_with("a dialect's spec holds no field 'quoteIdentifiers'"),
+        "{}",
+        r.message
     );
     let r = dispatch(r#"{"dialect":"DuckDb","colour":"red"}"#, "facts", "{}").unwrap_err();
     assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT);

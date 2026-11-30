@@ -34,17 +34,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * the dialect threw (SEAM.md §5). The Rust dialect is made fresh for each call, so this object holds no dialect state;
  * the answers that take no argument (the facts) and the wire names are read once per dialect object and kept.
  */
-public final class RustDialect implements SqlDialect, RustDialects.EngineText {
+public final class RustDialect implements SqlDialect {
 
     private final String name;
     /** The spec's further fields, asked at each call (SEAM.md §2): none for the product's dialects; the style a caller
      *  chooses, and what it reads, for the compatibility edge's ({@link RustDialects#dialect(String,
      *  java.util.function.Supplier)}). */
     private final java.util.function.Supplier<Map<String, Object>> fields;
-    /** An engine-text dialect's configuration (SEAM.md §2), sent with it alone: the seam refuses it on any other. */
-    private final boolean engineText;
-    private final boolean quoteIdentifiers;
-    private final @Nullable String timeZone;
 
     /** The facts, read once by this dialect object. */
     private volatile Json.@Nullable Obj factsRead;
@@ -54,27 +50,13 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
 
     /** The dialect Rust names {@code name} (Java's simple class name: {@code DuckDb}, {@code H2}). */
     public RustDialect(String name) {
-        this(name, Map::of, false, false, null);
+        this(name, Map::of);
     }
 
     /** The dialect Rust names {@code name}, its spec's further fields {@code fields}'s at each call. */
     public RustDialect(String name, java.util.function.Supplier<Map<String, Object>> fields) {
-        this(name, fields, false, false, null);
-    }
-
-    /** The engine-text dialect Rust names {@code name}, made as Java's {@code new EngineStyleH2(quoteIdentifiers,
-     *  timeZone)} is. */
-    public RustDialect(String name, boolean quoteIdentifiers, @Nullable String timeZone) {
-        this(name, Map::of, true, quoteIdentifiers, timeZone);
-    }
-
-    private RustDialect(String name, java.util.function.Supplier<Map<String, Object>> fields, boolean engineText,
-            boolean quoteIdentifiers, @Nullable String timeZone) {
         this.name = name;
         this.fields = fields;
-        this.engineText = engineText;
-        this.quoteIdentifiers = quoteIdentifiers;
-        this.timeZone = timeZone;
     }
 
     // ---- the call
@@ -85,10 +67,6 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         // asked at each call: what a style reads may change between calls, as main's edge dialects read it at each
         // render
         s.putAll(fields.get());
-        if (engineText) {
-            s.put("quoteIdentifiers", quoteIdentifiers);
-            s.put("timeZone", timeZone);
-        }
         return Json.toCompact(s);
     }
 
@@ -469,13 +447,6 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
         return string(call("raw", args("statement", statement, "writtenFor", writtenFor)));
     }
 
-    /** The engine text's own entry (SEAM.md §3b; {@code fromEngineText} left main's SqlDialect at the merge of main at
-     *  {@code 8d6bc27c5}, a raw statement running as written in the product; the Rust EngineStyle and this entry go in
-     *  stage B's B2, ruling 48). */
-    public String fromEngineText(String statement) {
-        return string(call("fromEngineText", args("statement", statement)));
-    }
-
     @Override
     public String wireTypeName(@Nullable String driverTypeName) {
         return wireNames.computeIfAbsent(String.valueOf(driverTypeName),
@@ -565,39 +536,6 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
                 return null;
             }
         };
-    }
-
-    // ---- the engine text's own entry points (SEAM.md §3b; another dialect refuses them)
-
-    @Override
-    public String renderAsAliased(SqlQuery query) {
-        com.legend.base.RunScope.planning("render a query");
-        return string(call("engine.renderAsAliased", args("query", MirJson.query(query))));
-    }
-
-    @Override
-    public @Nullable String selectList(SqlQuery query) {
-        com.legend.base.RunScope.planning("render a statement");
-        return stringOrNull(call("engine.selectList", args("query", MirJson.query(query))));
-    }
-
-    @Override
-    public String collectionSplice(SqlExpr.PlanParam param) {
-        return string(call("engine.collectionSplice", args("param", MirJson.expr(param))));
-    }
-
-    @Override
-    public String renderedAlias(String alias, @Nullable SqlQuery rendered) {
-        Map<String, Object> a = args("alias", alias);
-        if (rendered != null) {
-            a.put("rendered", MirJson.query(rendered));
-        }
-        return string(call("engine.renderedAlias", a));
-    }
-
-    @Override
-    public String inTempTableSelect(String tempTable) {
-        return string(call("engine.inTempTableSelect", args("table", tempTable)));
     }
 
     /** {@inheritDoc} The name the library knows it by (Java's simple class name), whatever its style. */

@@ -35,7 +35,7 @@ fn facts_are_bigquerys() {
     );
     assert_eq!(
         refused(r#"{"dialect":"BigQuery","quoteIdentifiers":false}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not BigQuery"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -99,14 +99,6 @@ fn names_are_bigquerys() {
     assert_eq!(
         name("insertColumnName", r#"{"name":"a`b","declaredQuoted":false}"#),
         r#""`a\\`b`""#
-    );
-    let r = refused(BQ, "fromEngineText", r#"{"statement":"CREATE TABLE T (X DOUBLE)"}"#);
-    assert_eq!(
-        (r.kind(), r.message.as_str()),
-        (
-            "DIALECT_CAPABILITY",
-            "the engine's H2 text reached BigQuery, which has no translation of it"
-        )
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"BigQuery"}"#),
@@ -175,10 +167,5 @@ fn the_interface_answers_as_bigquery() {
     assert_eq!(
         refused(BQ, "duckdb.readsStored", r#"{"type":{"_type":"plain","kind":"OTHER"}}"#).message,
         "'duckdb.readsStored' is DuckDb's op, not BigQuery's"
-    );
-    assert_eq!(
-        refused(BQ, "engine.inTempTableSelect", r#"{"table":"t"}"#).message,
-        "'engine.inTempTableSelect' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, \
-         EngineStyleComposite), not BigQuery's"
     );
 }

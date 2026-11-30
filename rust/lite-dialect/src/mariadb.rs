@@ -1587,14 +1587,6 @@ impl AnsiSqlRenderer for MariaDb {
         rendered
     }
 
-    /// The engine's H2 text is refused here: MariaDB has no translation of it.
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        let _ = statement;
-        Err(Refusal::capability(
-            "the engine's H2 text reached MariaDB, which has no translation of it",
-        ))
-    }
-
     /// The portable carrier strategies, star exclusions spelled out, the substring start clamp, explosions placed as
     /// markers, QUALIFY as a wrapping subselect, a windowed GROUP_CONCAT as a correlated subquery, a constant key as an
     /// expression -- and on MySQL each window call inside an expression computed in a select below.
@@ -2427,10 +2419,6 @@ impl crate::dialect::SqlDialect for MariaDb {
 
     fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
         ansi::raw(self, statement, written_for)
-    }
-
-    fn from_engine_text(&self, statement: &str) -> Result<String, Refusal> {
-        AnsiSqlRenderer::from_engine_text(self, statement)
     }
 
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {

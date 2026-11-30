@@ -34,10 +34,10 @@ fn facts_are_postgres() {
             + r#""inMemoryPath":null,"scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
             + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
-    // an engine-text dialect's configuration is no Postgres's
+    // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Postgres's
     assert_eq!(
         refused(r#"{"dialect":"Postgres","timeZone":null}"#, "facts", "{}").message,
-        "quoteIdentifiers and timeZone configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not Postgres"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
     );
 }
 
@@ -136,13 +136,6 @@ fn names_are_postgres() {
         r#""\"Amt\"""#
     );
     // the engine's H2 text translated; any other text as written
-    assert_eq!(
-        name(
-            "fromEngineText",
-            r#"{"statement":"CREATE TABLE T (X DOUBLE, Y FLOAT)"}"#
-        ),
-        r#""CREATE TABLE T (\"x\" DOUBLE PRECISION, \"y\" DOUBLE PRECISION)""#
-    );
     // a raw statement as written, the engine's H2 text too (main's 21102e98f5)
     assert_eq!(
         name(
@@ -302,15 +295,6 @@ fn reads_stored_answers_for_every_dialect() {
         assert_eq!(reads(spec, "DISTINCT"), "true", "{spec}");
         assert_eq!(reads(spec, "JSON"), "false", "{spec}");
     }
-    // ... and the engine text's override: every column as stored (EngineStyleH2.readsStored, false)
-    for spec in [
-        r#"{"dialect":"EngineStyleH2"}"#,
-        r#"{"dialect":"EngineStyleDB2"}"#,
-        r#"{"dialect":"EngineStyleComposite"}"#,
-    ] {
-        assert_eq!(reads(spec, "DISTINCT"), "false", "{spec}");
-        assert_eq!(reads(spec, "OTHER"), "false", "{spec}");
-    }
     // DuckDB's own op keeps answering, and only for DuckDB
     let other = r#"{"type":{"_type":"plain","kind":"OTHER"}}"#;
     assert_eq!(ok(r#"{"dialect":"DuckDb"}"#, "duckdb.readsStored", other), "true");
@@ -323,9 +307,4 @@ fn reads_stored_answers_for_every_dialect() {
         "'duckdb.tables' is DuckDb's op, not Postgres's"
     );
     assert_eq!(refused(PG, "readsStored", "{}").message, "missing field 'type'");
-    assert_eq!(
-        refused(PG, "engine.inTempTableSelect", r#"{"table":"t"}"#).message,
-        "'engine.inTempTableSelect' is an engine-text dialect's op (EngineStyleH2, EngineStyleDB2, \
-         EngineStyleComposite), not Postgres's"
-    );
 }
