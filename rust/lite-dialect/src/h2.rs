@@ -1635,7 +1635,16 @@ impl AnsiSqlRenderer for H2 {
                 ..
             }
         ) || matches!(value, SqlExpr::StructGet { .. });
-        if navigation && matches!(target, SqlType::Scalar(_) | SqlType::Decimal { .. }) {
+        // a value typed JSON -- a variant, an Any's carrier -- read as a number, a decimal or a Boolean the same way: H2
+        // refuses the direct cast (main's audit of 2026-11-22, merged 2026-11-30); its VARCHAR cast stays the JSON text
+        let json_value = matches!(
+            value.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Json),
+                ..
+            }
+        ) && *target != SqlType::Scalar(Scalar::Varchar);
+        if (navigation || json_value) && matches!(target, SqlType::Scalar(_) | SqlType::Decimal { .. }) {
             w.append("CAST(CASE WHEN CAST(")
                 .expr(self, value, 0)?
                 .append(" AS VARCHAR) LIKE '\"%' THEN STRINGDECODE(SUBSTRING(CAST(")
