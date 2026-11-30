@@ -425,7 +425,6 @@ impl SqlRewriter for Reads {
             | SqlExpr::Exists { .. }
             | SqlExpr::InSubquery { .. }
             | SqlExpr::Quantified { .. }
-            | SqlExpr::DeferredTdsString { .. }
             | SqlExpr::Lambda(_) => self.refused = true,
             _ => {}
         }
@@ -936,7 +935,6 @@ fn plain(e: &SqlExpr) -> bool {
         | SqlExpr::Exists { .. }
         | SqlExpr::InSubquery { .. }
         | SqlExpr::Quantified { .. }
-        | SqlExpr::DeferredTdsString { .. }
         | SqlExpr::Lambda(_) => false,
         SqlExpr::WindowCall { .. } => {
             // the window's own function is an aggregate of its frame: its arguments are read as any value

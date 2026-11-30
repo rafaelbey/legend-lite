@@ -66,6 +66,10 @@ java_enum! {
         In => "IN",
         Coalesce => "COALESCE",
         ParseInt => "PARSE_INT",
+        // the database's own cast of a text to its 64-bit integer and to its double, no grammar check before it (main's
+        // `CAST_INT`, `CAST_FLOAT`, the edition program's step 5, 2026-11-26; merged 2026-11-30 at `8d6bc27c5`)
+        CastInt => "CAST_INT",
+        CastFloat => "CAST_FLOAT",
         Concat => "CONCAT",
         Length => "LENGTH",
         Upper => "UPPER",
@@ -73,6 +77,8 @@ java_enum! {
         Greatest => "GREATEST",
         Least => "LEAST",
         ConcatJoin => "CONCAT_JOIN",
+        // texts joined by a separator, an empty part skipped with its separator (main's `CONCAT_WS`, 2026-11-16)
+        ConcatWs => "CONCAT_WS",
         ListFilter => "LIST_FILTER",
         ListTransform => "LIST_TRANSFORM",
         ListConcat => "LIST_CONCAT",
@@ -104,6 +110,9 @@ java_enum! {
         Sinh => "SINH",
         Cosh => "COSH",
         Tanh => "TANH",
+        // acos and asin of a value the statement's own guard holds within [-1, 1] (main's, register S119)
+        AcosInDomain => "ACOS_IN_DOMAIN",
+        AsinInDomain => "ASIN_IN_DOMAIN",
         Ceiling => "CEILING",
         Floor => "FLOOR",
         Round => "ROUND",
@@ -119,6 +128,8 @@ java_enum! {
         RegexpExtractAll => "REGEXP_EXTRACT_ALL",
         RegexpReplace => "REGEXP_REPLACE",
         RegexpFullMatch => "REGEXP_FULL_MATCH",
+        // whether the whole text is a decimal number, a full match of `NUMERIC_TEXT` (main's, census J20)
+        IsNumeric => "IS_NUMERIC",
         MapFromLists => "MAP_FROM_LISTS",
         MapFromEntries => "MAP_FROM_ENTRIES",
         MapEmpty => "MAP_EMPTY",
@@ -127,6 +138,8 @@ java_enum! {
         MapValues => "MAP_VALUES",
         MapConcat => "MAP_CONCAT",
         Substring => "SUBSTRING",
+        // the database's own SUBSTRING over the arguments as given (main's, A3 of the compatibility program)
+        SubstringAsGiven => "SUBSTRING_AS_GIVEN",
         Strpos => "STRPOS",
         StartsWith => "STARTS_WITH",
         EndsWith => "ENDS_WITH",
@@ -212,19 +225,32 @@ java_enum! {
         AllDistinct => "ALL_DISTINCT",
         NullSafeEqual => "NULL_SAFE_EQUAL",
         NullSafeNotEqual => "NULL_SAFE_NOT_EQUAL",
+        // two sides' typed values the same, in order and in any order (main's, item 3's S4, 2026-11-22)
+        SameInOrder => "SAME_IN_ORDER",
+        SameInAnyOrder => "SAME_IN_ANY_ORDER",
         Strftime => "STRFTIME",
         Strptime => "STRPTIME",
         ParseDate => "PARSE_DATE",
         ListReverse => "LIST_REVERSE",
         Typeof => "TYPEOF",
         RoundHalfUp => "ROUND_HALF_UP",
+        // the database's own ROUND, and its own cast to a bare DECIMAL (main's, the edition program's step 5)
+        RoundRaw => "ROUND_RAW",
+        DecimalRaw => "DECIMAL_RAW",
         Error => "ERROR",
         FloorRaw => "FLOOR_RAW",
         ToVariant => "TO_VARIANT",
         BoolToText => "BOOL_TO_TEXT",
         DecimalToText => "DECIMAL_TO_TEXT",
-        FloatCanon => "FLOAT_CANON",
-        FloatPrint => "FLOAT_PRINT",
+        // (FLOAT_CANON: gone on main, `8a718b128`; FLOAT_PRINT renamed FLOAT_SHORTEST_TEXT, census B9, 2026-11-17)
+        FloatShortestText => "FLOAT_SHORTEST_TEXT",
+        // a Float's text (six decimals), its full-precision text as the database writes it, a DateTime's text, the
+        // judges' canon of a timestamp, and an element's text in a makeString (main's, phase D and census C5)
+        FloatToText => "FLOAT_TO_TEXT",
+        FloatFullText => "FLOAT_FULL_TEXT",
+        DatetimeToText => "DATETIME_TO_TEXT",
+        DatetimeCanonText => "DATETIME_CANON_TEXT",
+        CellText => "CELL_TEXT",
         VariantElements => "VARIANT_ELEMENTS",
         VariantGet => "VARIANT_GET",
         JsonType => "JSON_TYPE",
@@ -234,12 +260,17 @@ java_enum! {
 }
 
 impl SqlFn {
-    /// Java's `SqlFn.RAISING` (main's `5b7803675`, merged 2026-11-23), in its `EnumSet`'s order: the functions that
+    /// Java's `SqlFn.RAISING` (main's `5b7803675`, merged 2026-11-23; at `8d6bc27c5` with CAST_INT, CAST_FLOAT,
+    /// ACOS_IN_DOMAIN, ASIN_IN_DOMAIN and DECIMAL_RAW, merged 2026-11-30), in its `EnumSet`'s order: the functions that
     /// raise, or answer a fresh value, when evaluated -- never moved out of a branch, never dropped unread.
     pub const RAISING: &'static [SqlFn] = &[
         SqlFn::ParseInt,
+        SqlFn::CastInt,
+        SqlFn::CastFloat,
         SqlFn::Asin,
         SqlFn::Acos,
+        SqlFn::AcosInDomain,
+        SqlFn::AsinInDomain,
         SqlFn::Guid,
         SqlFn::MakeDate,
         SqlFn::MakeTimestamp,
@@ -248,8 +279,100 @@ impl SqlFn {
         SqlFn::AddIntervalTemporal,
         SqlFn::Strptime,
         SqlFn::ParseDate,
+        SqlFn::DecimalRaw,
         SqlFn::Error,
     ];
+
+    /// Java's `SqlFn.MAY_SKIP_AN_ARGUMENT` (main's `ea6b4f7b7`, merged 2026-11-30), in its `EnumSet`'s order: the
+    /// functions that may leave an argument unevaluated on some dialect -- AND, OR, COALESCE and every function a
+    /// dialect renders with a branch; any other evaluates all its arguments on every dialect.
+    pub const MAY_SKIP_AN_ARGUMENT: &'static [SqlFn] = &[
+        SqlFn::And,
+        SqlFn::Or,
+        SqlFn::Mod,
+        SqlFn::Rem,
+        SqlFn::Coalesce,
+        SqlFn::ParseInt,
+        SqlFn::Concat,
+        SqlFn::Length,
+        SqlFn::ConcatJoin,
+        SqlFn::ConcatWs,
+        SqlFn::ListConcat,
+        SqlFn::ListGet,
+        SqlFn::ListPosition,
+        SqlFn::Unnest,
+        SqlFn::ListFlatten,
+        SqlFn::Cbrt,
+        SqlFn::Asin,
+        SqlFn::Acos,
+        SqlFn::Round,
+        SqlFn::BitShiftRight,
+        SqlFn::RegexpExtractAll,
+        SqlFn::IsNumeric,
+        SqlFn::MapFromLists,
+        SqlFn::MapFromEntries,
+        SqlFn::MapExtract,
+        SqlFn::MapKeys,
+        SqlFn::MapValues,
+        SqlFn::Left,
+        SqlFn::Right,
+        SqlFn::Lpad,
+        SqlFn::Rpad,
+        SqlFn::Split,
+        SqlFn::SplitPart,
+        SqlFn::PureSplitPart,
+        SqlFn::AsciiCode,
+        SqlFn::EncodeBase64,
+        SqlFn::Levenshtein,
+        SqlFn::Hash,
+        SqlFn::Md5,
+        SqlFn::Sha1,
+        SqlFn::Sha256,
+        SqlFn::AddInterval,
+        SqlFn::AddIntervalTemporal,
+        SqlFn::EpochSeconds,
+        SqlFn::EpochMs,
+        SqlFn::Dayname,
+        SqlFn::Monthname,
+        SqlFn::IntDivide,
+        SqlFn::RepeatStr,
+        SqlFn::JaroWinkler,
+        SqlFn::DecodeBase64,
+        SqlFn::ListDistinct,
+        SqlFn::ListAppend,
+        SqlFn::ListAvg,
+        SqlFn::ListMedian,
+        SqlFn::ListMode,
+        SqlFn::ListSort,
+        SqlFn::ListSortDesc,
+        SqlFn::ListTail,
+        SqlFn::ListInit,
+        SqlFn::RangeFn,
+        SqlFn::ListProduct,
+        SqlFn::ListSlice,
+        SqlFn::RepeatValue,
+        SqlFn::ListBoolAnd,
+        SqlFn::ListBoolOr,
+        SqlFn::ParseDate,
+        SqlFn::ListReverse,
+        SqlFn::RoundHalfUp,
+        SqlFn::FloorRaw,
+        SqlFn::ToVariant,
+        SqlFn::BoolToText,
+        SqlFn::DecimalToText,
+        SqlFn::FloatShortestText,
+        SqlFn::FloatToText,
+        SqlFn::FloatFullText,
+        SqlFn::DatetimeToText,
+        SqlFn::DatetimeCanonText,
+        SqlFn::VariantElements,
+        SqlFn::VariantGet,
+        SqlFn::JsonType,
+    ];
+
+    /// Java's `SqlFn.NUMERIC_TEXT` (main's, census J20): `IS_NUMERIC`'s rule as a regular expression every
+    /// dialect's full match reads alike.
+    pub const NUMERIC_TEXT: &'static str = "[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?";
 
     /// Java's `drawsAfresh()` (main's `74080d0f8`): the database's random float or uuid, drawn afresh at every place
     /// it is written, so two places of it are two values.
@@ -453,8 +576,11 @@ java_enum! {
 }
 
 java_enum! {
-    /// Java's `SqlExpr.PlanParam.Kind`.
-    ParamKind {
+    /// Java's `SqlExpr.PlanParam.ValueType` (main's `PlanParam.Kind` until L-B.PlanParam, 2026-11-18; merged 2026-11-30 at
+    /// `8d6bc27c5`): the parameter's declared Pure type as a value class -- `OTHER` exactly the declared types with no
+    /// value class of their own. MirJson still writes it under the key `kind`. (`RAW`, the temp-table protocol's bare
+    /// splice, went with it: legend-engine's plan-template placeholder is the compatibility edge's.)
+    ParamValueType {
         String => "STRING",
         Date => "DATE",
         StrictDate => "STRICT_DATE",
@@ -463,7 +589,6 @@ java_enum! {
         Boolean => "BOOLEAN",
         Enum => "ENUM",
         Other => "OTHER",
-        Raw => "RAW",
     }
 }
 
@@ -476,10 +601,172 @@ java_enum! {
 }
 
 java_enum! {
-    /// Java's `SqlExpr.DeferredTdsString.Form`.
-    TdsForm {
-        TdsString => "TDS_STRING",
-        Csv => "CSV",
+    /// Java's `SqlExpr.FloatLit.Kind` (register S20, main's Phase 5b, merged 2026-11-30): how a target's database computes
+    /// with a Float literal -- the double, or the DECIMAL of its digits. The kind rides in the literal's type fact.
+    FloatLitKind {
+        Double => "DOUBLE",
+        Decimal => "DECIMAL",
+    }
+}
+
+java_enum! {
+    /// Java's `RaiseKind` (main's phase D, D1.1; merged 2026-11-30 at `8d6bc27c5`): the kinds of a product raise, what a
+    /// statement's guard refuses, one closed list. A raise's message is a `RaiseText` of one of these; its WORDS are the
+    /// error layer's (`com.legend.error.ErrorKind`), never SQL.
+    RaiseKind {
+        DivideByZero => "DIVIDE_BY_ZERO",
+        ShiftOutOfRange => "SHIFT_OUT_OF_RANGE",
+        DatePartAbsent => "DATE_PART_ABSENT",
+        IndexOutOfBounds => "INDEX_OUT_OF_BOUNDS",
+        InsertOutOfBounds => "INSERT_OUT_OF_BOUNDS",
+        SqrtOfNegative => "SQRT_OF_NEGATIVE",
+        InverseTrigOutOfDomain => "INVERSE_TRIG_OUT_OF_DOMAIN",
+        SizeNotMultiplicity => "SIZE_NOT_MULTIPLICITY",
+        SliceBoundsInverted => "SLICE_BOUNDS_INVERTED",
+        DateComponentInvalid => "DATE_COMPONENT_INVALID",
+        CastImpossible => "CAST_IMPOSSIBLE",
+        InstanceNotOf => "INSTANCE_NOT_OF",
+        MatchFailure => "MATCH_FAILURE",
+        RangeStepZero => "RANGE_STEP_ZERO",
+        ListLengthsDiffer => "LIST_LENGTHS_DIFFER",
+        MapKeysMisaligned => "MAP_KEYS_MISALIGNED",
+        MapKeyNull => "MAP_KEY_NULL",
+        MapKeysNotUnique => "MAP_KEYS_NOT_UNIQUE",
+        TextNotInteger => "TEXT_NOT_INTEGER",
+        TextNotFloat => "TEXT_NOT_FLOAT",
+        TextNotDate => "TEXT_NOT_DATE",
+        InverseTrigNan => "INVERSE_TRIG_NAN",
+        ParsedNanNotHeld => "PARSED_NAN_NOT_HELD",
+        NotFiniteNotHeld => "NOT_FINITE_NOT_HELD",
+        DatePastYears => "DATE_PAST_YEARS",
+        DateOutsideYears => "DATE_OUTSIDE_YEARS",
+        IntegerPast64Bits => "INTEGER_PAST_64_BITS",
+        MixedRankInexact => "MIXED_RANK_INEXACT",
+        ParameterFractionNotKept => "PARAMETER_FRACTION_NOT_KEPT",
+        SecondFractionNotKept => "SECOND_FRACTION_NOT_KEPT",
+        JudgedInstantNotHeld => "JUDGED_INSTANT_NOT_HELD",
+        JudgedTreeNotTyped => "JUDGED_TREE_NOT_TYPED",
+        CsvTooWide => "CSV_TOO_WIDE",
+        WindowFrameInverted => "WINDOW_FRAME_INVERTED",
+        WindowFrameOffsetInvalid => "WINDOW_FRAME_OFFSET_INVALID",
+        SubstringOutOfRange => "SUBSTRING_OUT_OF_RANGE",
+        AssertTrue => "ASSERT_TRUE",
+        AssertFalse => "ASSERT_FALSE",
+        AssertNotEmpty => "ASSERT_NOT_EMPTY",
+        UserFail => "USER_FAIL",
+    }
+}
+
+impl RaiseKind {
+    /// Java's `RaiseKind.MARK`, U+001C: the mark a product raise's text opens with, before its kind's name.
+    pub const MARK: char = '\u{1c}';
+
+    /// Java's `RaiseKind.TOKEN`: what a raise site's token opens with -- the mark, then `LG#`.
+    pub const TOKEN: &'static str = "\u{1c}LG#";
+
+    /// Java's `RaiseKind.token(n)`: the text a statement raises for its site `n`.
+    pub fn token(n: i32) -> String {
+        format!("{}{n}", RaiseKind::TOKEN)
+    }
+
+    /// Java's `RaiseKind.siteNumber(text)`: the site number `text` is the token of -- the mark, `LG#` and at most nine
+    /// digits, nothing else, at least 1 -- or -1 where it is no token.
+    pub fn site_number(text: &str) -> i32 {
+        let Some(digits) = text.strip_prefix(RaiseKind::TOKEN) else {
+            return -1;
+        };
+        // Java counts UTF-16 units; a digit is one, so a text past nine of them, or with any other character, is none
+        if digits.is_empty() || digits.encode_utf16().count() > 9 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return -1;
+        }
+        match digits.parse::<i32>() {
+            Ok(n) if n >= 1 => n,
+            _ => -1,
+        }
+    }
+}
+
+/// Java's `SqlExpr.Reason` (main's E-4, the cast-and-case rule, ruled 2026-11-12; merged 2026-11-30 at `8d6bc27c5`): WHY
+/// a `Cast` or a `Case` is in the SQL -- the user's own Pure call or a named product rule. MirJson spells it by its
+/// `code()`, never its `name()`, and refuses an unknown spelling with `Reason.of`'s own words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Reason {
+    User,
+    Declared,
+    Conform,
+    Operator,
+    Carrier,
+    Print,
+    Raise,
+    Dialect,
+    Judge,
+    JudgeNanos,
+    Slot,
+}
+
+impl Reason {
+    /// Every constant, in Java's declaration order (`values()`).
+    pub const ALL: &'static [Reason] = &[
+        Reason::User,
+        Reason::Declared,
+        Reason::Conform,
+        Reason::Operator,
+        Reason::Carrier,
+        Reason::Print,
+        Reason::Raise,
+        Reason::Dialect,
+        Reason::Judge,
+        Reason::JudgeNanos,
+        Reason::Slot,
+    ];
+
+    /// The constant's Java `name()` (its record text, `reason=DIALECT`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Reason::User => "USER",
+            Reason::Declared => "DECLARED",
+            Reason::Conform => "CONFORM",
+            Reason::Operator => "OPERATOR",
+            Reason::Carrier => "CARRIER",
+            Reason::Print => "PRINT",
+            Reason::Raise => "RAISE",
+            Reason::Dialect => "DIALECT",
+            Reason::Judge => "JUDGE",
+            Reason::JudgeNanos => "JUDGE_NANOS",
+            Reason::Slot => "SLOT",
+        }
+    }
+
+    /// Java's `code()`: its spelling in a plan.
+    pub fn code(self) -> &'static str {
+        match self {
+            Reason::User => "user",
+            Reason::Declared => "declared",
+            Reason::Conform => "conform",
+            Reason::Operator => "operator",
+            Reason::Carrier => "carrier",
+            Reason::Print => "print",
+            Reason::Raise => "raise",
+            Reason::Dialect => "dialect",
+            Reason::Judge => "judge",
+            Reason::JudgeNanos => "judge_nanos",
+            Reason::Slot => "slot",
+        }
+    }
+
+    /// Java's `Reason.of(code)`: the reason a plan spells `code`, or `Reason.of`'s refusal by name.
+    pub fn of(code: &str) -> Result<Reason, lite_json::Error> {
+        Reason::ALL
+            .iter()
+            .copied()
+            .find(|r| r.code() == code)
+            .ok_or_else(|| lite_json::Error(format!("no cast-or-case reason is spelled '{code}'")))
+    }
+}
+
+impl std::fmt::Display for Reason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 

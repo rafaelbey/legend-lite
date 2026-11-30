@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! The writer: MirJson's `query`, `source`, `expr`, ..., each object's fields in the order Java puts them. Every
-//! field is written, a nullable one absent as JSON null -- but for the three Java writes only when set (main's,
-//! merged 2026-11-23): a values' `payload` when it has one, a frame's `checked` when true; and a DropTable's
-//! `temporary`, which the merged MirJson never writes. A long or an int is a JSON integer; a double, a BigDecimal and
+//! field is written, a nullable one absent as JSON null -- but for those Java writes only when set: a values'
+//! `payload` when it has one, a frame's `checked` and a DropTable's `temporary` when true (main's, merged 2026-11-23);
+//! a select's `having`, `qualify` and `offset`, a membership's `rows` and a checked one's `statedSize` when it has one
+//! (main's, merged 2026-11-30 at `8d6bc27c5`). A long or an int is a JSON integer; a double, a BigDecimal and
 //! a window bound's number the text they were read from.
 
 use crate::mir::{
@@ -83,11 +84,18 @@ fn select(s: &SqlSelect) -> Obj {
     o.insert("from", write_source(&s.from));
     o.insert("where", expr_or_null(s.r#where.as_ref()));
     o.insert("groupBy", exprs(&s.group_by));
-    o.insert("having", expr_or_null(s.having.as_ref()));
-    o.insert("qualify", expr_or_null(s.qualify.as_ref()));
+    // a HAVING, QUALIFY or OFFSET a select does not have is not written (main's waste review of 2026-11-16)
+    if let Some(having) = &s.having {
+        o.insert("having", write_expr(having));
+    }
+    if let Some(qualify) = &s.qualify {
+        o.insert("qualify", write_expr(qualify));
+    }
     o.insert("orderBy", sort_keys(&s.order_by));
     o.insert("limit", s.limit.map_or(Node::Null, int));
-    o.insert("offset", s.offset.map_or(Node::Null, int));
+    if let Some(offset) = s.offset {
+        o.insert("offset", int(offset));
+    }
     o.insert("outputs", output_cols(&s.outputs));
     o
 }
@@ -287,17 +295,6 @@ pub fn write_source(src: &SqlSource) -> Node {
             o.insert("outputs", output_cols(outputs));
             o
         }
-        SqlSource::VarSetPlaceholder {
-            var_name,
-            alias,
-            outputs,
-        } => {
-            let mut o = tagged("varSet");
-            o.insert("varName", s(var_name));
-            o.insert("alias", s(alias));
-            o.insert("outputs", output_cols(outputs));
-            o
-        }
     };
     Node::Obj(o)
 }
@@ -343,9 +340,17 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             o.insert("collection", write_expr(collection));
             o.insert("extras", exprs(extras));
         }
-        SqlExpr::Membership { needle, collection, .. } => {
+        SqlExpr::Membership {
+            needle,
+            collection,
+            rows,
+            ..
+        } => {
             o.insert("needle", write_expr(needle));
             o.insert("collection", write_expr(collection));
+            if let Some(rows) = rows {
+                o.insert("rows", write_expr(rows));
+            }
         }
         SqlExpr::StarExcept { table, except, .. } => {
             o.insert("table", s_or_null(table));
@@ -364,16 +369,15 @@ pub fn write_expr(e: &SqlExpr) -> Node {
         SqlExpr::KeyCell { cell, .. } => o.insert("cell", int(i64::from(*cell))),
         SqlExpr::PlanParam {
             name,
-            kind,
+            value_type,
             optional,
-            enum_map_fn,
             declared,
             ..
         } => {
             o.insert("name", s(name));
-            o.insert("kind", s(kind.as_str()));
+            // the key "kind" carries the parameter's value type (main's L-B.PlanParam: the wire word kept)
+            o.insert("kind", s(value_type.as_str()));
             o.insert("optional", Node::Bool(*optional));
-            o.insert("enumMapFn", s_or_null(enum_map_fn));
             o.insert("declared", declared.map_or(Node::Null, |d| s(d.as_str())));
         }
         SqlExpr::FormatLit { parts, .. } => o.insert("parts", Node::Arr(parts.iter().map(fmt).collect())),
@@ -383,6 +387,10 @@ pub fn write_expr(e: &SqlExpr) -> Node {
         SqlExpr::OrderedListAgg { value, order_by, .. } => {
             o.insert("value", write_expr(value));
             o.insert("orderBy", write_expr(order_by));
+        }
+        SqlExpr::RaiseText { kind, operands } => {
+            o.insert("kind", s(kind.as_str()));
+            o.insert("operands", exprs(operands));
         }
         SqlExpr::ArrayLit { elements, .. } | SqlExpr::JsonArray { elements, .. } => {
             o.insert("elements", exprs(elements))
@@ -408,7 +416,12 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             o.insert("fn", s(r#fn.as_str()));
             o.insert("args", exprs(args));
         }
-        SqlExpr::Case { whens, otherwise, .. } => {
+        SqlExpr::Case {
+            whens,
+            otherwise,
+            reason,
+            ..
+        } => {
             let whens = whens
                 .iter()
                 .map(|w| {
@@ -420,6 +433,7 @@ pub fn write_expr(e: &SqlExpr) -> Node {
                 .collect();
             o.insert("whens", Node::Arr(whens));
             o.insert("otherwise", expr_or_null(otherwise.as_deref()));
+            o.insert("reason", s(reason.code()));
         }
         SqlExpr::Exists { subquery, .. } | SqlExpr::ScalarSubquery { subquery, .. } => {
             o.insert("subquery", write_query(subquery))
@@ -462,28 +476,17 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             list,
             scalar_carrier,
             at_least_only,
+            stated_size,
             ..
         } => {
             o.insert("list", write_expr(list));
             o.insert("scalarCarrier", Node::Bool(*scalar_carrier));
             o.insert("atLeastOnly", Node::Bool(*at_least_only));
+            if let Some(n) = stated_size {
+                o.insert("statedSize", int(i64::from(*n)));
+            }
         }
         SqlExpr::CompactList { list, .. } => o.insert("list", write_expr(list)),
-        SqlExpr::DeferredTdsString {
-            inner,
-            alias,
-            id,
-            form,
-            render_tds_null,
-            ..
-        } => {
-            o.insert("inner", Node::Obj(select(inner)));
-            o.insert("alias", s(alias));
-            o.insert("id", int(i64::from(*id)));
-            o.insert("form", s(form.as_str()));
-            o.insert("renderTdsNull", Node::Bool(*render_tds_null));
-        }
-        SqlExpr::TempTableInSplice { temp_table_name, .. } => o.insert("tempTableName", s(temp_table_name)),
         SqlExpr::JsonObject { kv, .. } => o.insert("kv", exprs(kv)),
         SqlExpr::JsonArrayAgg { value, order_keys, .. } => {
             o.insert("value", write_expr(value));
@@ -511,11 +514,11 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             o.insert("frame", f.as_ref().map_or(Node::Null, frame));
         }
         SqlExpr::Cast {
-            value, target, conform, ..
+            value, target, reason, ..
         } => {
             o.insert("value", write_expr(value));
             o.insert("target", write_type(target));
-            o.insert("conform", Node::Bool(*conform));
+            o.insert("reason", s(reason.code()));
         }
         SqlExpr::FoldCall {
             source,
@@ -575,8 +578,6 @@ pub fn expr_tag(e: &SqlExpr) -> &'static str {
         SqlExpr::ScalarSubquery { .. } => "scalarSubquery",
         SqlExpr::CheckedOne { .. } => "checkedOne",
         SqlExpr::CompactList { .. } => "compactList",
-        SqlExpr::DeferredTdsString { .. } => "deferredTdsString",
-        SqlExpr::TempTableInSplice { .. } => "tempTableInSplice",
         SqlExpr::JsonObject { .. } => "jsonObject",
         SqlExpr::JsonArray { .. } => "jsonArray",
         SqlExpr::JsonArrayAgg { .. } => "jsonArrayAgg",
@@ -585,6 +586,7 @@ pub fn expr_tag(e: &SqlExpr) -> &'static str {
         SqlExpr::Cast { .. } => "cast",
         SqlExpr::FoldCall { .. } => "foldCall",
         SqlExpr::Reducer(_) => "reducer",
+        SqlExpr::RaiseText { .. } => "raiseText",
     }
 }
 

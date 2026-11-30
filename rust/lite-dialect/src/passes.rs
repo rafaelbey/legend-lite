@@ -40,7 +40,7 @@ fn name_at(names: &[String], i: usize) -> Result<&str, Refusal> {
 }
 
 // ==================================================================
-// FloatPrintText.Expansion, FloatCanonText.Expansion
+// FloatPrintText.Expansion (FloatCanonText.Expansion: gone with FLOAT_CANON on main, `8a718b128`, merged 2026-11-30)
 // ==================================================================
 
 /// The first pass of a dialect that does not spell `FLOAT_PRINT` itself (Java's `FloatPrintText.Expansion`): each
@@ -111,7 +111,7 @@ impl SqlRewriter for FloatPrintExpansion {
 
     fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
         let SqlExpr::Call {
-            r#fn: SqlFn::FloatPrint,
+            r#fn: SqlFn::FloatShortestText,
             args,
             ..
         } = &e
@@ -129,74 +129,6 @@ impl SqlRewriter for FloatPrintExpansion {
         let spelled = self.bound(x)?;
         self.spelled.push((e, spelled.clone()));
         Ok(Rw::New(spelled))
-    }
-}
-
-/// The first pass of a dialect that does not spell `FLOAT_CANON` itself (Java's `FloatCanonText.Expansion`): each
-/// call becomes [`float_text::canon_of`].
-#[derive(Debug)]
-pub struct FloatCanonExpansion {
-    /// Java's `bindText`: the double's text read from a one-row derived table, written once.
-    pub bind_text: bool,
-    /// Java's `fresh`: the derived tables' alias counter (`__fcN`), per pass object.
-    pub fresh: u32,
-    /// Java's `spelledCalls`: an equal call is the same node, its alias too.
-    spelled: Vec<(SqlExpr, SqlExpr)>,
-}
-
-impl FloatCanonExpansion {
-    pub fn new(bind_text: bool) -> FloatCanonExpansion {
-        FloatCanonExpansion {
-            bind_text,
-            fresh: 0,
-            spelled: Vec::new(),
-        }
-    }
-}
-
-impl SqlRewriter for FloatCanonExpansion {
-    fn name(&self) -> &'static str {
-        "FloatCanonText.Expansion"
-    }
-
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::FloatCanon,
-            args,
-            ..
-        } = &e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        if !self.bind_text {
-            return Ok(Rw::New(float_text::canon_of(arg(args, 0)?.clone())));
-        }
-        if let Some((_, known)) = self.spelled.iter().find(|(k, _)| *k == e) {
-            return Ok(Rw::New(known.clone()));
-        }
-        let alias = format!("__fc{}", self.fresh);
-        self.fresh += 1;
-        let text = cast(arg(args, 0)?.clone(), varchar());
-        let t = build::output_col("t", varchar(), true);
-        let reference = build::typed_column(Some(&alias), "t", varchar(), true, Origin::Derived);
-        let bind = build::select_of(
-            vec![build::projection(text, Some("t".to_owned()), Some(t))?],
-            SqlSource::Dual,
-            Vec::new(),
-        )?;
-        let spelled = float_text::canon_of(reference);
-        let used = build::select_of(
-            vec![build::projection(
-                spelled,
-                Some("v".to_owned()),
-                Some(build::output_col("v", varchar(), true)),
-            )?],
-            build::subselect(build::query(bind), &alias, None),
-            Vec::new(),
-        )?;
-        let spelled_call = build::scalar_subquery(build::query(used));
-        self.spelled.push((e, spelled_call.clone()));
-        Ok(Rw::New(spelled_call))
     }
 }
 
@@ -323,8 +255,8 @@ fn windowize(e: SqlExpr, partition_by: &[SqlExpr], order_by: &[SortKey], frame: 
                 .collect(),
         ),
         SqlExpr::Cast {
-            value, target, conform, ..
-        } => build::cast_conform(windowize(*value, partition_by, order_by, frame), target, conform),
+            value, target, reason, ..
+        } => build::cast_reason(windowize(*value, partition_by, order_by, frame), target, reason),
         other => other,
     }
 }
@@ -376,14 +308,20 @@ fn unqualify(e: SqlExpr) -> SqlExpr {
         SqlExpr::RowOrder { .. } => build::row_order(None),
         SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args)),
         SqlExpr::Cast {
-            value, target, conform, ..
-        } => build::cast_conform(unqualify(*value), target, conform),
-        SqlExpr::Case { whens, otherwise, .. } => build::case(
+            value, target, reason, ..
+        } => build::cast_reason(unqualify(*value), target, reason),
+        SqlExpr::Case {
+            whens,
+            otherwise,
+            reason,
+            ..
+        } => build::case_reason(
             whens
                 .into_iter()
                 .map(|w| when(unqualify(w.condition), unqualify(w.then)))
                 .collect(),
             otherwise.map(|o| unqualify(*o)),
+            reason,
         ),
         SqlExpr::ArrayLit { elements, .. } => build::array_lit(all(elements)),
         SqlExpr::StructGet { source, field, .. } => build::struct_get(unqualify(*source), &field),
@@ -556,15 +494,23 @@ fn unwrap_elem_refs(e: SqlExpr, elem: &str) -> SqlExpr {
             call(SqlFn::ListGet, vec![build::derived(None, elem), int_lit(1)])
         }
         SqlExpr::Call { r#fn, args, .. } => call(r#fn, all(args)),
-        // the two-argument constructor: not a conformance cast
-        SqlExpr::Cast { value, target, .. } => cast(unwrap_elem_refs(*value, elem), target),
+        // its reason kept (main's FoldToListReduce, merged 2026-11-30)
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } => build::cast_reason(unwrap_elem_refs(*value, elem), target, reason),
         SqlExpr::ArrayLit { elements, .. } => build::array_lit(all(elements)),
-        SqlExpr::Case { whens, otherwise, .. } => build::case(
+        SqlExpr::Case {
+            whens,
+            otherwise,
+            reason,
+            ..
+        } => build::case_reason(
             whens
                 .into_iter()
                 .map(|w| when(unwrap_elem_refs(w.condition, elem), unwrap_elem_refs(w.then, elem)))
                 .collect(),
             otherwise.map(|o| unwrap_elem_refs(*o, elem)),
+            reason,
         ),
         SqlExpr::StructLit { fields, .. } => build::struct_lit(
             fields
@@ -605,12 +551,19 @@ fn unwrap_elem_refs(e: SqlExpr, elem: &str) -> SqlExpr {
             )
         }
         SqlExpr::Group { inner, .. } => build::group(unwrap_elem_refs(*inner, elem)),
+        // main's `co.withList(...)`: its flags and stated size kept
         SqlExpr::CheckedOne {
             list,
             scalar_carrier,
             at_least_only,
+            stated_size,
             ..
-        } => build::checked_one(unwrap_elem_refs(*list, elem), scalar_carrier, at_least_only),
+        } => build::checked_one_sized(
+            unwrap_elem_refs(*list, elem),
+            scalar_carrier,
+            at_least_only,
+            stated_size,
+        ),
         SqlExpr::CompactList { list, .. } => build::compact_list(unwrap_elem_refs(*list, elem)),
         // leaves and structures that cannot hold the element's reference (a subquery's is a known hole in Java)
         other => other,

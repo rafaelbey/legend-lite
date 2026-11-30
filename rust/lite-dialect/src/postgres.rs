@@ -2907,6 +2907,25 @@ impl AnsiSqlRenderer for Postgres {
             Ok(())
         };
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Postgres.java:call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's (d8276418e): the text in this database's binary collation
             F::BinaryCollate => {
                 w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE \"C\")");
@@ -2960,8 +2979,7 @@ impl AnsiSqlRenderer for Postgres {
             }
             F::DateTruncDay => ansi::cast_as(self, w, arg(a, 0)?, "DATE"),
             F::BoolToText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
-            F::FloatCanon => ansi::float_canon_by_text(self, w, a, parent_prec),
-            F::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             F::CurrentUserFn => {
                 w.append("current_user");
                 Ok(())

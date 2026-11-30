@@ -3,7 +3,8 @@
 
 //! The reader: MirJson's `read*`, from the JSON Java's `MirJson` writes. A nullable field may be missing or null; an
 //! unknown tag or constant is refused by name, worded as Java's (`unknown expression tag 'x'`); a field Java's reader
-//! does not read is not read (a frozen plan's `byValue`, the type hole main deleted, reads as no declared kind).
+//! does not read is not read (a frozen plan's `byValue`, the type hole main deleted, reads as no declared kind; a
+//! planParam's `enumMapFn` and a raise text's type, merged 2026-11-30 at `8d6bc27c5`).
 
 use crate::mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
@@ -12,13 +13,14 @@ use crate::mir::{
 };
 use crate::names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
-    NullOrder, Origin, ParamKind, Quantifier, Scalar, SourceUrlForm, SqlFn, TdsForm,
+    NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
 };
 use crate::stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
 use lite_json::{Error, Node, Obj};
 
-/// Every expression tag MirJson writes, in its `ExprTag` order.
-pub const EXPR_TAGS: [&str; 47] = [
+/// Every expression tag MirJson writes, in its `ExprTag` order (main's at `8d6bc27c5`, merged 2026-11-30:
+/// `deferredTdsString` and `tempTableInSplice` gone, `raiseText` last).
+pub const EXPR_TAGS: [&str; 46] = [
     "rowOrder",
     "storedRead",
     "reduceCollection",
@@ -55,8 +57,6 @@ pub const EXPR_TAGS: [&str; 47] = [
     "scalarSubquery",
     "checkedOne",
     "compactList",
-    "deferredTdsString",
-    "tempTableInSplice",
     "jsonObject",
     "jsonArray",
     "jsonArrayAgg",
@@ -66,6 +66,7 @@ pub const EXPR_TAGS: [&str; 47] = [
     "foldCall",
     "reducer",
     "keyCell",
+    "raiseText",
 ];
 
 /// Java's `named`: the constant `name` names, or `unknown <what> '<name>'`.
@@ -325,11 +326,6 @@ pub fn read_source(o: &Obj) -> Result<SqlSource, Error> {
             alias: alias()?,
             outputs: outputs()?,
         },
-        "varSet" => SqlSource::VarSetPlaceholder {
-            var_name: string(o, "varName")?,
-            alias: alias()?,
-            outputs: outputs()?,
-        },
         other => return Err(unknown_tag("source", other)),
     })
 }
@@ -372,9 +368,14 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
             extras: exprs(o.arr("extras")?)?,
             r#type,
         },
+        // Java's `o.has("rows") ? readExpr(o.getObj("rows")) : null`: written only when set (main's, merged 2026-11-30)
         "membership" => SqlExpr::Membership {
             needle: boxed(o, "needle")?,
             collection: boxed(o, "collection")?,
+            rows: match o.get("rows") {
+                None => None,
+                Some(_) => Some(boxed(o, "rows")?),
+            },
             r#type,
         },
         "column" => SqlExpr::Column(Column {
@@ -400,10 +401,8 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
             value: o.i64("value")?,
             r#type,
         },
-        "floatLit" => SqlExpr::FloatLit {
-            value: Double::parse(o.str("value")?)?,
-            r#type,
-        },
+        // Java's `FloatLit` constructor: a DOUBLE fact kept, any other the DECIMAL of the digits (register S20)
+        "floatLit" => SqlExpr::float_lit(Double::parse(o.str("value")?)?, r#type)?,
         "decimalLit" => SqlExpr::DecimalLit {
             value: BigDecimal::parse(o.str("value")?)?,
             r#type,
@@ -459,6 +458,11 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
             elements: exprs(o.arr("elements")?)?,
             r#type,
         },
+        // its fact read (Java's `readFact` of every expression) and dropped: a raise's text is always VARCHAR
+        "raiseText" => SqlExpr::RaiseText {
+            kind: named(RaiseKind::from_name, o.str("kind")?, "raise kind")?,
+            operands: exprs(o.arr("operands")?)?,
+        },
         "structLit" => SqlExpr::StructLit {
             fields: struct_lit_fields(o.arr("fields")?)?,
             r#type,
@@ -484,6 +488,7 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
                 })
                 .collect::<Result<_, Error>>()?,
             otherwise: expr_or_null(o, "otherwise")?.map(Box::new),
+            reason: Reason::of(o.str("reason")?)?,
             r#type,
         },
         "exists" => SqlExpr::Exists {
@@ -529,25 +534,11 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
             list: boxed(o, "list")?,
             scalar_carrier: o.bool("scalarCarrier")?,
             at_least_only: o.bool("atLeastOnly")?,
+            stated_size: stated_size(o)?,
             r#type,
         },
         "compactList" => SqlExpr::CompactList {
             list: boxed(o, "list")?,
-            r#type,
-        },
-        "deferredTdsString" => SqlExpr::DeferredTdsString {
-            inner: match read_query(o.obj("inner")?)? {
-                SqlQuery::Select(s) => s,
-                _ => return Err(Error("a deferred TDS string's query is not a select".to_owned())),
-            },
-            alias: string(o, "alias")?,
-            id: int(o, "id")?,
-            form: named(TdsForm::from_name, o.str("form")?, "TDS form")?,
-            render_tds_null: o.bool("renderTdsNull")?,
-            r#type,
-        },
-        "tempTableInSplice" => SqlExpr::TempTableInSplice {
-            temp_table_name: string(o, "tempTableName")?,
             r#type,
         },
         "jsonObject" => SqlExpr::JsonObject {
@@ -586,7 +577,7 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
         "cast" => SqlExpr::Cast {
             value: boxed(o, "value")?,
             target: read_type(o.obj("target")?)?,
-            conform: o.bool("conform")?,
+            reason: Reason::of(o.str("reason")?)?,
             r#type,
         },
         "foldCall" => SqlExpr::FoldCall {
@@ -605,12 +596,20 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
     })
 }
 
+/// Java's `getOr("statedSize", null) instanceof Json.Num n ? Integer.valueOf(Math.toIntExact(n.longValue())) : null`
+/// (main's, merged 2026-11-30): a number the int it is, anything else none.
+fn stated_size(o: &Obj) -> Result<Option<i32>, Error> {
+    match o.get("statedSize") {
+        Some(Node::Num(_)) => int(o, "statedSize").map(Some),
+        _ => Ok(None),
+    }
+}
+
 fn plan_param(o: &Obj, r#type: TypeFact) -> Result<SqlExpr, Error> {
     Ok(SqlExpr::PlanParam {
         name: string(o, "name")?,
-        kind: named(ParamKind::from_name, o.str("kind")?, "parameter kind")?,
+        value_type: named(ParamValueType::from_name, o.str("kind")?, "parameter kind")?,
         optional: o.bool("optional")?,
-        enum_map_fn: string_or_null(o, "enumMapFn")?,
         r#type,
         declared: o
             .str_or_null("declared")?

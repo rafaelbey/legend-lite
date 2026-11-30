@@ -174,7 +174,10 @@ fn call_nullability(f: SqlFn, a: &[SqlExpr], base: TypeFact) -> TypeFact {
     use SqlFn as F;
     let nul = match f {
         F::IsNull | F::IsNotNull => false,
-        F::Concat | F::ConcatJoin => false,
+        // main's SqlTyping at 8d6bc27c5 (merged 2026-11-30): the verdict over two sides' values a Boolean on every form;
+        // CONCAT_WS skips a NULL part, as concat() does
+        F::SameInOrder | F::SameInAnyOrder => false,
+        F::Concat | F::ConcatJoin | F::ConcatWs => false,
         F::Hash | F::Typeof => false,
         F::ListConcat | F::MapConcat | F::ListAppend => false,
         F::Coalesce | F::Greatest | F::Least => all_nullable(a),
@@ -239,9 +242,13 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::NullSafeNotEqual
         | F::ListBoolAnd
         | F::ListBoolOr
-        | F::Xor => scalar(Scalar::Boolean),
+        | F::Xor
+        // main's SqlTyping at 8d6bc27c5 (merged 2026-11-30), each new function at its kind
+        | F::SameInOrder
+        | F::SameInAnyOrder => scalar(Scalar::Boolean),
         F::Concat
         | F::ConcatJoin
+        | F::ConcatWs
         | F::Upper
         | F::Lower
         | F::Trim
@@ -250,6 +257,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Replace
         | F::Translate
         | F::Substring
+        | F::SubstringAsGiven
         | F::Left
         | F::Right
         | F::Lpad
@@ -275,8 +283,12 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::BoolToText
         // main's SqlTyping (a58084cd9, d8276418e): a Decimal's text and a text in its binary collation are texts
         | F::DecimalToText
-        | F::FloatCanon
-        | F::FloatPrint
+        | F::FloatShortestText
+        | F::FloatToText
+        | F::FloatFullText
+        | F::DatetimeToText
+        | F::DatetimeCanonText
+        | F::CellText
         | F::Format
         | F::JsonType
         | F::JsonPretty
@@ -295,6 +307,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::EpochMs
         | F::EpochNs
         | F::ParseInt
+        | F::CastInt
         | F::Hash => scalar(Scalar::Bigint),
         F::Sqrt
         | F::Cbrt
@@ -309,6 +322,8 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Asin
         | F::Random
         | F::Acos
+        | F::AcosInDomain
+        | F::AsinInDomain
         | F::Atan
         | F::Atan2
         | F::Sinh
@@ -318,7 +333,8 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Radians
         | F::Degrees
         | F::Divide
-        | F::JaroWinkler => scalar(Scalar::Double),
+        | F::JaroWinkler
+        | F::CastFloat => scalar(Scalar::Double),
         F::Today | F::MakeDate => scalar(Scalar::Date),
         F::Now
         | F::MakeTimestamp
@@ -496,6 +512,7 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::Abs
         | F::IntDivide
         | F::Round
+        | F::RoundRaw
         | F::Ceiling
         | F::Floor
         | F::Sign => arith_type(f, a),
@@ -635,6 +652,8 @@ fn null_strict(e: &SqlExpr) -> bool {
                 | SqlFn::AllDistinct
                 | SqlFn::ListBoolAnd
                 | SqlFn::ListBoolOr
+                | SqlFn::SameInOrder
+                | SqlFn::SameInAnyOrder
         )
     {
         return false;
@@ -722,6 +741,16 @@ fn arith_type(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             }
             Some(_) => TypeFact::Unknown,
         },
+        // the database's own ROUND of a DOUBLE is a DOUBLE; of any other operand that database's own kind: no fact (main's
+        // ROUND_RAW, merged 2026-11-30)
+        F::RoundRaw => match first_type(a) {
+            None => TypeFact::Unknown,
+            Some(TypeFact::Bottom) => TypeFact::Bottom,
+            Some(TypeFact::Typed { r#type, .. }) if *r#type == SqlType::Scalar(Scalar::Double) => {
+                scalar(Scalar::Double)
+            }
+            Some(_) => TypeFact::Unknown,
+        },
         F::Ceiling | F::Floor | F::Sign => match first_type(a) {
             None => TypeFact::Unknown,
             Some(TypeFact::Bottom) => TypeFact::Bottom,
@@ -734,7 +763,7 @@ fn arith_type(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             }
             Some(_) => TypeFact::Unknown,
         },
-        // Java's "non-arithmetic fn routed to arithType": callKind routes only the twelve above here
+        // Java's "non-arithmetic fn routed to arithType": callKind routes only the thirteen above here
         _ => TypeFact::Unknown,
     }
 }
@@ -1233,95 +1262,16 @@ fn branch_promote(a: &SqlType, b: &SqlType) -> Option<SqlType> {
     None
 }
 
-/// `SqlTyping.decimalLitType`, over `BigDecimal`'s text: typed as the emission -- a fractional literal its rendered
-/// digits, a scale-0 one by magnitude.
-pub fn decimal_lit_type(v: &BigDecimal) -> TypeFact {
-    decimal_text_type(v.as_str())
-}
-
-/// `decimalLitType(BigDecimal.valueOf(v))`, the fact of a Float literal, over `Double.toString`'s text of `v` (which
-/// `BigDecimal.valueOf` reads). A NaN or an infinity has none (Java's `BigDecimal.valueOf` refuses it).
-pub fn float_lit_type(double_text: &str) -> TypeFact {
-    if double_text.contains(['N', 'I']) {
-        return TypeFact::Unknown;
-    }
-    decimal_text_type(double_text)
-}
-
-fn decimal_text_type(text: &str) -> TypeFact {
-    let (negative, mut digits, mut scale) = unscaled(text);
-    if scale < 0 {
-        // setScale(0)
-        if digits != "0" {
-            digits.push_str(&"0".repeat((-scale) as usize));
-        }
-        scale = 0;
-    }
-    let precision = digits.len() as i64;
-    if scale > 0 {
-        let rendered = (precision - scale).max(1) + scale;
-        if rendered > 38 {
-            return scalar(Scalar::Double);
-        }
-        return typed(SqlType::Decimal {
-            precision: rendered as i32,
-            scale: scale as i32,
-        });
-    }
-    let bits = bit_length(negative, &digits);
-    if bits >= 128 {
-        return scalar(Scalar::Double);
-    }
-    if bits >= 64 {
-        return scalar(Scalar::Hugeint);
-    }
-    typed(SqlType::Decimal {
-        precision: precision.max(1) as i32,
-        scale: 0,
-    })
-}
+// `SqlTyping.decimalLitType` and a Float literal's fact: lite-sql's since 2026-11-30 (main's register S20 at
+// `8d6bc27c5`: MirJson's reader builds a Float literal as Java's constructor does)
+pub use lite_sql::{decimal_lit_type, float_lit_type};
 
 /// `BigDecimal.precision()`: the digits of its unscaled value (a zero has one).
 pub fn big_decimal_precision(v: &BigDecimal) -> usize {
     unscaled(v.as_str()).1.len()
 }
 
-/// A BigDecimal's text read as its sign, its unscaled digits (no leading zero but a lone `0`) and its scale.
-pub(crate) fn unscaled(text: &str) -> (bool, String, i64) {
-    let (negative, unsigned) = match text.as_bytes().first() {
-        Some(b'-') => (true, &text[1..]),
-        Some(b'+') => (false, &text[1..]),
-        _ => (false, text),
-    };
-    let (significand, exponent) = match unsigned.find(['e', 'E']) {
-        Some(i) => (&unsigned[..i], unsigned[i + 1..].parse::<i64>().unwrap_or(0)),
-        None => (unsigned, 0),
-    };
-    let (int, frac) = significand.split_once('.').unwrap_or((significand, ""));
-    let joined = format!("{int}{frac}");
-    let trimmed = joined.trim_start_matches('0');
-    let digits = if trimmed.is_empty() {
-        "0".to_owned()
-    } else {
-        trimmed.to_owned()
-    };
-    let negative = negative && digits != "0";
-    (negative, digits, frac.len() as i64 - exponent)
-}
-
-/// `BigInteger.bitLength()` of the integer whose sign and decimal digits these are: the bits of its minimal two's
-/// complement form, the sign bit excluded.
-fn bit_length(negative: bool, digits: &str) -> u32 {
-    if digits.len() > 39 {
-        return 200;
-    }
-    let Ok(m) = digits.parse::<u128>() else {
-        return 200;
-    };
-    // a negative n's bit length is that of -n - 1
-    let m = if negative { m - 1 } else { m };
-    128 - m.leading_zeros()
-}
+pub(crate) use lite_sql::unscaled;
 
 fn rem_decimal_type(a: &[SqlExpr]) -> Option<TypeFact> {
     let [l, r] = a else {
@@ -1367,7 +1317,17 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
     let b = Cow::Borrowed;
     match e {
         SqlExpr::StoredRead { column, .. } => vec![Cow::Owned(SqlExpr::Column(column.clone()))],
-        SqlExpr::Membership { needle, collection, .. } => vec![b(needle.as_ref()), b(collection.as_ref())],
+        // its rows last where it has them (main's, merged 2026-11-30)
+        SqlExpr::Membership {
+            needle,
+            collection,
+            rows,
+            ..
+        } => [needle, collection]
+            .into_iter()
+            .chain(rows)
+            .map(|x| b(x.as_ref()))
+            .collect(),
         SqlExpr::ReduceCollection { collection, extras, .. } => std::iter::once(b(collection.as_ref()))
             .chain(extras.iter().map(b))
             .collect(),
@@ -1419,6 +1379,8 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
             ]
         }
         SqlExpr::JsonObject { kv, .. } => kv.iter().map(b).collect(),
+        // a raise's operands (main's RaiseText, merged 2026-11-30)
+        SqlExpr::RaiseText { operands, .. } => operands.iter().map(b).collect(),
         SqlExpr::JsonArray { elements, .. } => elements.iter().map(b).collect(),
         SqlExpr::JsonArrayAgg { value, order_keys, .. } => std::iter::once(b(value.as_ref()))
             .chain(order_keys.iter().map(|k| b(&k.expr)))
@@ -1450,9 +1412,7 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
         | SqlExpr::TimestampLit { .. }
         | SqlExpr::TimeLit { .. }
         | SqlExpr::Exists { .. }
-        | SqlExpr::ScalarSubquery { .. }
-        | SqlExpr::DeferredTdsString { .. }
-        | SqlExpr::TempTableInSplice { .. } => Vec::new(),
+        | SqlExpr::ScalarSubquery { .. } => Vec::new(),
     }
 }
 
@@ -1497,9 +1457,7 @@ pub fn raises_nothing(e: &SqlExpr) -> bool {
         | SqlExpr::InSubquery { .. }
         | SqlExpr::Quantified { .. }
         | SqlExpr::Star { .. }
-        | SqlExpr::StarExcept { .. }
-        | SqlExpr::DeferredTdsString { .. }
-        | SqlExpr::TempTableInSplice { .. } => false,
+        | SqlExpr::StarExcept { .. } => false,
         // an aggregate of any record keeps no row of its own: dropped unread, its select's rows would be its source's
         _ => {
             !matches!(e, SqlExpr::Reducer(_)) && !aggregates_select(e) && children(e).iter().all(|c| raises_nothing(c))
@@ -1560,8 +1518,7 @@ pub fn source_outputs(s: &SqlSource) -> &[OutputCol] {
         | SqlSource::SourceUrl(lite_sql::SourceUrl { outputs, .. })
         | SqlSource::RawSql { outputs, .. }
         | SqlSource::GridReport { outputs, .. }
-        | SqlSource::Catalog { outputs, .. }
-        | SqlSource::VarSetPlaceholder { outputs, .. } => outputs,
+        | SqlSource::Catalog { outputs, .. } => outputs,
     }
 }
 
@@ -1582,8 +1539,7 @@ pub fn source_alias(s: &SqlSource) -> Result<&str, Refusal> {
         | SqlSource::SourceUrl(lite_sql::SourceUrl { alias, .. })
         | SqlSource::RawSql { alias, .. }
         | SqlSource::GridReport { alias, .. }
-        | SqlSource::Catalog { alias, .. }
-        | SqlSource::VarSetPlaceholder { alias, .. } => Ok(alias),
+        | SqlSource::Catalog { alias, .. } => Ok(alias),
     }
 }
 

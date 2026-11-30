@@ -885,6 +885,25 @@ impl ClickHouse {
             Ok(())
         };
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/ClickHouse.java:call
+            SqlFn::CastInt
+            | SqlFn::CastFloat
+            | SqlFn::ConcatWs
+            | SqlFn::AcosInDomain
+            | SqlFn::AsinInDomain
+            | SqlFn::IsNumeric
+            | SqlFn::SubstringAsGiven
+            | SqlFn::SameInOrder
+            | SqlFn::SameInAnyOrder
+            | SqlFn::RoundRaw
+            | SqlFn::DecimalRaw
+            | SqlFn::FloatToText
+            | SqlFn::FloatFullText
+            | SqlFn::DatetimeToText
+            | SqlFn::DatetimeCanonText
+            | SqlFn::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's (d8276418e): the binary collation not measured on ClickHouse, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached ClickHouse, whose binary collation is not measured",
@@ -946,8 +965,7 @@ impl ClickHouse {
             // Pure's divide is a Float division: both operands DOUBLE
             SqlFn::Divide => ansi::divide_as_doubles(self, w, a),
             SqlFn::Xor => ansi::xor_as_and_or(self, w, a, parent_prec),
-            SqlFn::FloatCanon => ansi::float_canon_by_text(self, w, a, parent_prec),
-            SqlFn::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            SqlFn::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),

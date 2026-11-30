@@ -8,15 +8,15 @@
 
 use crate::build::{self, call, cast, int_lit, string_lit};
 use crate::passes::{
-    CheckedDefectsToLists, ConstantKeysAsExpressions, FloatCanonExpansion, FloatPrintExpansion, FoldToListReduce,
-    OuterJoinSubqueryFilters, QuantileOrder, StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
+    CheckedDefectsToLists, ConstantKeysAsExpressions, FloatPrintExpansion, FoldToListReduce, OuterJoinSubqueryFilters,
+    QuantileOrder, StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
 };
 use crate::rewriter::{Identity, Rw, SqlRewriter, rewrite, rewrite_expr};
 use crate::typing::{self, scalar};
 use crate::{DuckDb, Refusal, SqlDialect};
 use lite_sql::{
     AggFn, BigDecimal, Column, ColumnKind, ColumnType, Hoist, JoinKind, NameQuoting, Origin, OutputCol, PivotUsing,
-    Projection, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
+    Projection, Reason, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
 
 // ---- builders
@@ -403,49 +403,20 @@ fn a_java_hash_map_iterates_by_bucket() {
 // the Float expansions
 // ==================================================================
 
-#[test]
-fn a_float_canon_is_expanded_in_place_or_bound_once_per_equal_call() {
-    let v = SqlExpr::Column(column(Some("t0"), "F", Scalar::Double, true));
-    let canon = || call(SqlFn::FloatCanon, vec![v.clone()]);
-    // DuckDB's: the spelling over CAST(v AS VARCHAR), in place
-    let e = walk(&mut FloatCanonExpansion::new(false), canon()).into_inner();
-    assert_eq!(e, crate::float_text::canon_of(v.clone()));
-    assert!(matches!(e, SqlExpr::Case { .. }));
-    // bound: (SELECT <spelling over __fc0.t> AS v FROM (SELECT CAST(v AS VARCHAR) AS t) AS __fc0), an equal call
-    // the same node, another call the next alias
-    let mut bound = FloatCanonExpansion::new(true);
-    let first = walk(&mut bound, canon()).into_inner();
-    let again = walk(&mut bound, canon()).into_inner();
-    assert_eq!(first, again);
-    let SqlExpr::ScalarSubquery { subquery, r#type } = &first else {
-        panic!("{first:?}")
-    };
-    assert_eq!(r#type, &fact(Scalar::Varchar, true));
-    let SqlSource::Subselect { alias, .. } = &select_of(subquery).from else {
-        panic!()
-    };
-    assert_eq!(alias, "__fc0");
-    let next = walk(&mut bound, call(SqlFn::FloatCanon, vec![int_lit(1)])).into_inner();
-    let SqlExpr::ScalarSubquery { subquery, .. } = &next else {
-        panic!()
-    };
-    let SqlSource::Subselect { alias, .. } = &select_of(subquery).from else {
-        panic!()
-    };
-    assert_eq!(alias, "__fc1");
-}
+// (a_float_canon_is_expanded_in_place_or_bound_once_per_equal_call: FLOAT_CANON and its expansion gone on main,
+// `8a718b128`, merged 2026-11-30)
 
 #[test]
 fn a_float_print_binds_a_double_and_reads_any_other_value_in_place() {
     let dbl = SqlExpr::Column(column(Some("t0"), "F", Scalar::Double, true));
     let e = walk(
         &mut FloatPrintExpansion::new(false),
-        call(SqlFn::FloatPrint, vec![dbl.clone()]),
+        call(SqlFn::FloatShortestText, vec![dbl.clone()]),
     )
     .into_inner();
     assert_eq!(e, crate::float_text::print_of(dbl.clone()));
     let mut bound = FloatPrintExpansion::new(true);
-    let e = walk(&mut bound, call(SqlFn::FloatPrint, vec![dbl])).into_inner();
+    let e = walk(&mut bound, call(SqlFn::FloatShortestText, vec![dbl])).into_inner();
     let SqlExpr::ScalarSubquery { subquery, .. } = &e else {
         panic!("{e:?}")
     };
@@ -461,7 +432,7 @@ fn a_float_print_binds_a_double_and_reads_any_other_value_in_place() {
     assert_eq!(alias, "__fp0");
     // a literal is the database's own cast: in place, even when binding
     let lit = int_lit(3);
-    let e = walk(&mut bound, call(SqlFn::FloatPrint, vec![lit.clone()])).into_inner();
+    let e = walk(&mut bound, call(SqlFn::FloatShortestText, vec![lit.clone()])).into_inner();
     assert_eq!(e, crate::float_text::print_of(lit));
 }
 
@@ -706,7 +677,7 @@ fn a_scalar_fold_whose_body_does_not_decompose_is_refused() {
 #[test]
 fn a_list_fold_wraps_each_element_and_unwraps_its_references() {
     let shadowing = build::lambda(&["e"], build::derived(None, "e"));
-    let conformed = build::cast_conform(build::derived(None, "e"), t(Scalar::Varchar), true);
+    let conformed = build::cast_reason(build::derived(None, "e"), t(Scalar::Varchar), Reason::Conform);
     let body = call(
         SqlFn::ListConcat,
         vec![
@@ -724,11 +695,12 @@ fn a_list_fold_wraps_each_element_and_unwraps_its_references() {
     assert_eq!(*w.body, build::array_lit(vec![build::derived(None, "e")]));
     let SqlExpr::Lambda(l) = lam else { panic!() };
     let inner = args_of(&args_of(&l.body)[1]);
-    // a reference under a cast unwraps (the cast rebuilt by the two-argument constructor: not a conformance)
-    let SqlExpr::Cast { value, conform, .. } = &inner[0] else {
+    // a reference under a cast unwraps, the cast rebuilt with its own reason (main's FoldToListReduce, merged
+    // 2026-11-30: until then by the two-argument constructor, not a conformance)
+    let SqlExpr::Cast { value, reason, .. } = &inner[0] else {
         panic!()
     };
-    assert!(!conform);
+    assert_eq!(*reason, Reason::Conform);
     assert_eq!(
         **value,
         call(SqlFn::ListGet, vec![build::derived(None, "e"), int_lit(1)])

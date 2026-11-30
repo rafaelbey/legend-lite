@@ -16,6 +16,10 @@
 //! The ops of main's at `4dfbb5b76` that carry inputs of their own (the stage A arms and the suite's dump, 2026-11-24):
 //! `csvLoad`'s input is a MIR loadCsv, `sharedRelationsInPlace`'s a MIR query, and `deliver`'s the seam's payload
 //! (`{"source", "elements", "boundBefore", "runValues"}`), whose source is MirJson and the rest written as given.
+//!
+//! The merge of main at `8d6bc27c5` (2026-11-30): the texts main's MirJson no longer reads (a cast's `conform`, a
+//! FLOAT_CANON call, a `varSet` source, ...) are refused by Rust too -- `LITE_UNREADABLE` names files of JSON lines
+//! `{dialect, op, kind, at, reason, input}`, `input` last, each of which Rust's reader must refuse.
 
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
 use lite_sql::{
@@ -63,6 +67,71 @@ fn every_dumped_statement_round_trips() {
         failures.len().min(SHOWN),
         failures[..failures.len().min(SHOWN)].join("\n")
     );
+}
+
+#[test]
+#[ignore = "reads main's unreadable MIR named by LITE_UNREADABLE"]
+fn every_unreadable_statement_is_refused() {
+    let paths = std::env::var("LITE_UNREADABLE")
+        .expect("LITE_UNREADABLE is unset: it names files of the MIR main's Java refuses (JSON lines), by whitespace");
+    let paths: Vec<String> = paths.split_whitespace().map(str::to_owned).collect();
+    let run = std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(move || {
+            let (mut refused, mut read) = (0usize, Vec::new());
+            for path in &paths {
+                let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("cannot open {path}: {e}"));
+                for (i, line) in BufReader::new(file).lines().enumerate() {
+                    let line = line.unwrap_or_else(|e| panic!("{path}:{}: {e}", i + 1));
+                    if line.is_empty() {
+                        continue;
+                    }
+                    let doc = parse_with_depth(&line, MAX_DEPTH).unwrap_or_else(|e| panic!("{path}:{}: {e}", i + 1));
+                    let doc = doc.as_obj().unwrap();
+                    let op = doc.str("op").unwrap().to_owned();
+                    let input = doc.get("input").and_then(|n| n.as_obj().ok());
+                    match input.map(|o| read_back(&op, o)) {
+                        Some(Err(_)) => refused += 1,
+                        _ => read.push(format!(
+                            "{path}:{}: {op} read: {}",
+                            i + 1,
+                            doc.str("reason").unwrap_or("?")
+                        )),
+                    }
+                }
+            }
+            (refused, read)
+        })
+        .unwrap();
+    let (refused, read) = run.join().unwrap();
+    eprintln!("{refused} unreadable MirJson texts refused, {} read", read.len());
+    assert!(
+        read.is_empty(),
+        "{} texts main's Java refuses were read by Rust; the first {}:\n{}",
+        read.len(),
+        read.len().min(SHOWN),
+        read[..read.len().min(SHOWN)].join("\n")
+    );
+}
+
+/// The MirJson text `obj` read by its op's reader and written back.
+fn read_back(op: &str, obj: &Obj) -> Result<Node, lite_sql::Error> {
+    match op.split('.').next() {
+        Some("query") => read_query(obj).map(|q| write_query(&q)),
+        Some("ddl") => read_ddl(obj).map(|d| write_ddl(&d)),
+        Some("dml") => read_dml(obj).map(|d| write_dml(&d)),
+        // an engine-text op's MirJson: a query, or an expression (a collection splice's parameter)
+        Some("engine") => match obj.str("_type")? {
+            "select" | "union" | "with" => read_query(obj).map(|q| write_query(&q)),
+            _ => read_expr(obj).map(|e| write_expr(&e)),
+        },
+        // main's ops of their own inputs (4dfbb5b76): a CSV file's load, the shared relations written in place, and a
+        // delivery's payload
+        Some("csvLoad") => read_dml(obj).map(|d| write_dml(&d)),
+        Some("sharedRelationsInPlace") => read_query(obj).map(|q| write_query(&q)),
+        Some("deliver") => payload(obj),
+        _ => Err(lite_sql::Error(format!("unknown op {op}"))),
+    }
 }
 
 #[derive(Default)]
@@ -188,23 +257,7 @@ fn round_trip(line: &str, tally: &mut Tally) -> Result<(), String> {
     *tally.ops.entry(op.clone()).or_default() += 1;
     count_tags(read_from, &mut tally.tags);
     let obj = read_from.as_obj().map_err(|e| format!("{at}: {e}"))?;
-    let back = match op.split('.').next() {
-        Some("query") => read_query(obj).map(|q| write_query(&q)),
-        Some("ddl") => read_ddl(obj).map(|d| write_ddl(&d)),
-        Some("dml") => read_dml(obj).map(|d| write_dml(&d)),
-        // an engine-text op's MirJson: a query, or an expression (a collection splice's parameter)
-        Some("engine") => match obj.str("_type").map_err(|e| format!("{at}: {e}"))? {
-            "select" | "union" | "with" => read_query(obj).map(|q| write_query(&q)),
-            _ => read_expr(obj).map(|e| write_expr(&e)),
-        },
-        // main's ops of their own inputs (4dfbb5b76): a CSV file's load, the shared relations written in place, and a
-        // delivery's payload
-        Some("csvLoad") => read_dml(obj).map(|d| write_dml(&d)),
-        Some("sharedRelationsInPlace") => read_query(obj).map(|q| write_query(&q)),
-        Some("deliver") => payload(obj),
-        _ => return Err(format!("{at}: unknown op")),
-    }
-    .map_err(|e| format!("{at}: refused: {e}"))?;
+    let back = read_back(&op, obj).map_err(|e| format!("{at}: refused: {e}"))?;
     // Java's own bytes: the MirJson text as the probe wrote it, between `"mir":` and `,"answer":` -- so the round
     // trip is held to what Java wrote, not to lite-json's reading of it
     let raw = raw_mir(line).ok_or_else(|| format!("{at}: no MirJson text in the line"))?;

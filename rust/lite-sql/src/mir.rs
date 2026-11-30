@@ -6,13 +6,13 @@
 //! (`r#type`, `r#fn`, `r#where`, `r#in`); a Java `Map` is its entries in order; a nullable component is an `Option`.
 //!
 //! Where Java types a component narrowly -- `StoredRead.column` a `Column`, `FoldCall.lambda` a `Lambda`,
-//! `Pivot.Using.agg` a `Reducer`, `DeferredTdsString.inner` a `SqlSelect`, `Values.payload` a `SourceUrl` -- the
-//! record is a struct of its own, which its variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` have no variant: they are resolved before a plan is
+//! `Pivot.Using.agg` a `Reducer`, `Values.payload` a `SourceUrl` -- the record is a struct of its own, which its
+//! variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` have no variant: they are resolved before a plan is
 //! written, and MirJson refuses them.
 
 use crate::names::{
-    AggFn, CatalogGrid, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind, NullOrder,
-    Origin, ParamKind, Quantifier, Scalar, SourceUrlForm, SqlFn, TdsForm,
+    AggFn, CatalogGrid, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart, JoinKind,
+    JsonKind, NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
 };
 use crate::stmt::ColumnType;
 use lite_json::Error;
@@ -118,8 +118,15 @@ pub fn pivot_presented(physical: &str) -> String {
     }
 }
 
-/// Java's `SqlExpr.TDS_NULL_CELL`: the spelling of real pure's `^TDSNull()` instance (the compiler's
-/// `PlatformTypes.TDS_NULL_CELL` is this constant).
+/// Java's `SqlExpr.NULL_CELL_WIRE` (main's census C5, step C, C-2, 2026-11-17; merged 2026-11-30 at `8d6bc27c5`): a
+/// PRESENT NULL CELL's value on the wire, U+2400, a marker no expected String is written as. An ABSENT element is SQL
+/// NULL, a different thing.
+pub const NULL_CELL_WIRE: &str = "\u{2400}";
+
+/// The TDS null-cell sentinel, `"TDSNull"`: Java's `SqlExpr.TDS_NULL_CELL` until main replaced it with
+/// [`NULL_CELL_WIRE`] (census C5, 2026-11-17). Kept for lite-types' `PlatformTypes.TDS_NULL_CELL`, another helper's
+/// crate, until its replay moves it.
+// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:NULL_CELL_WIRE (lite-types' platform.rs reads this)
 pub const TDS_NULL_CELL: &str = "TDSNull";
 
 /// Java's `SqlSource`.
@@ -193,11 +200,7 @@ pub enum SqlSource {
         alias: String,
         outputs: Vec<OutputCol>,
     },
-    VarSetPlaceholder {
-        var_name: String,
-        alias: String,
-        outputs: Vec<OutputCol>,
-    },
+    // (VarSetPlaceholder, the engine's cross-store plan variable: gone on main, merged 2026-11-30 at `8d6bc27c5`)
 }
 
 /// Java's `SqlSource.SourceUrl`: an external semi-structured source, a `data:` payload or a `file:` the dialect
@@ -257,9 +260,12 @@ pub enum SqlExpr {
         extras: Vec<SqlExpr>,
         r#type: TypeFact,
     },
+    /// `rows` (main's step 6B, slice 6; merged 2026-11-30): the collection's ROWS riding beside its value, a
+    /// `ScalarSubquery` of them -- a database with no list membership reads the rows, one that has writes the list.
     Membership {
         needle: Box<SqlExpr>,
         collection: Box<SqlExpr>,
+        rows: Option<Box<SqlExpr>>,
         r#type: TypeFact,
     },
     Column(Column),
@@ -307,11 +313,12 @@ pub enum SqlExpr {
         cell: i32,
         r#type: TypeFact,
     },
+    /// `value_type` (main's L-B.PlanParam, 2026-11-18; merged 2026-11-30): the parameter's declared Pure type as a value
+    /// class, MirJson's `kind`; the enumeration-mapping function went with legend-engine's template parameter.
     PlanParam {
         name: String,
-        kind: ParamKind,
+        value_type: ParamValueType,
         optional: bool,
-        enum_map_fn: Option<String>,
         r#type: TypeFact,
         /// `declared` (main's P4, `4793298ba`, merged 2026-11-23): set when each database types the placeholder by its
         /// declared Pure type; it replaces the type hole's `byValue`.
@@ -364,9 +371,11 @@ pub enum SqlExpr {
         args: Vec<SqlExpr>,
         r#type: TypeFact,
     },
+    /// `reason` (main's E-4, merged 2026-11-30): why it is in the SQL.
     Case {
         whens: Vec<When>,
         otherwise: Option<Box<SqlExpr>>,
+        reason: Reason,
         r#type: TypeFact,
     },
     Exists {
@@ -399,27 +408,26 @@ pub enum SqlExpr {
         subquery: Box<SqlQuery>,
         r#type: TypeFact,
     },
+    /// `stated_size` (main's B1, H13 section 22; merged 2026-11-30): the list's size where its typed multiplicity states
+    /// one number, the raise's size operand; `None` where only the database knows it.
     CheckedOne {
         list: Box<SqlExpr>,
         scalar_carrier: bool,
         at_least_only: bool,
+        stated_size: Option<i32>,
         r#type: TypeFact,
     },
     CompactList {
         list: Box<SqlExpr>,
         r#type: TypeFact,
     },
-    DeferredTdsString {
-        inner: Box<SqlSelect>,
-        alias: String,
-        id: i32,
-        form: TdsForm,
-        render_tds_null: bool,
-        r#type: TypeFact,
-    },
-    TempTableInSplice {
-        temp_table_name: String,
-        r#type: TypeFact,
+    // (DeferredTdsString and TempTableInSplice, legend-engine's plan-text vocabulary: gone on main, merged 2026-11-30)
+    /// A RAISE'S MESSAGE (Java's `SqlExpr.RaiseText`, main's phase D, D1.1; merged 2026-11-30 at `8d6bc27c5`): the kind
+    /// of what a guard refuses and its operands, typed SQL -- the message argument of `Call(ERROR, ...)`. Its type is
+    /// always `VARCHAR` ([`SqlExpr::r#type`]); MirJson writes it and its reader reads and drops it, as Java's does.
+    RaiseText {
+        kind: RaiseKind,
+        operands: Vec<SqlExpr>,
     },
     JsonObject {
         kv: Vec<SqlExpr>,
@@ -442,10 +450,12 @@ pub enum SqlExpr {
         r#type: TypeFact,
     },
     Lambda(Lambda),
+    /// `reason` (main's E-4, merged 2026-11-30): why it is in the SQL -- `Reason::Conform` the conformance cast, which
+    /// was the boolean `conform` until then.
     Cast {
         value: Box<SqlExpr>,
         target: SqlType,
-        conform: bool,
+        reason: Reason,
         r#type: TypeFact,
     },
     FoldCall {
@@ -460,10 +470,17 @@ pub enum SqlExpr {
     Reducer(Reducer),
 }
 
+/// Java's `SqlTyping.T_VARCHAR`: a raise's text, never null.
+static T_VARCHAR: TypeFact = TypeFact::Typed {
+    r#type: SqlType::Scalar(Scalar::Varchar),
+    nullable: false,
+};
+
 impl SqlExpr {
     /// The node's type fact (Java's `type()`).
     pub fn r#type(&self) -> &TypeFact {
         match self {
+            SqlExpr::RaiseText { .. } => &T_VARCHAR,
             SqlExpr::Column(c) => &c.r#type,
             SqlExpr::Lambda(l) => &l.r#type,
             SqlExpr::Reducer(r) => &r.r#type,
@@ -503,8 +520,6 @@ impl SqlExpr {
             | SqlExpr::ScalarSubquery { r#type, .. }
             | SqlExpr::CheckedOne { r#type, .. }
             | SqlExpr::CompactList { r#type, .. }
-            | SqlExpr::DeferredTdsString { r#type, .. }
-            | SqlExpr::TempTableInSplice { r#type, .. }
             | SqlExpr::JsonObject { r#type, .. }
             | SqlExpr::JsonArray { r#type, .. }
             | SqlExpr::JsonArrayAgg { r#type, .. }
@@ -512,6 +527,48 @@ impl SqlExpr {
             | SqlExpr::Cast { r#type, .. }
             | SqlExpr::FoldCall { r#type, .. } => r#type,
         }
+    }
+}
+
+/// Java's `SqlTyping.T_DOUBLE`: a Float literal's fact on a target that computes with the double.
+const T_DOUBLE: TypeFact = TypeFact::Typed {
+    r#type: SqlType::Scalar(Scalar::Double),
+    nullable: false,
+};
+
+impl SqlExpr {
+    /// Java's `new SqlExpr.FloatLit(value, type)` (main's register S20, merged 2026-11-30 at `8d6bc27c5`): a `DOUBLE`
+    /// fact (not null, `SqlTyping.T_DOUBLE` exactly) is the target's kind, kept; any other is the DECIMAL of the digits
+    /// (`decimalLitType(BigDecimal.valueOf(value))`, the numeric charter's Rule 1) -- which a NaN or an infinity has
+    /// none of, refused as `BigDecimal.valueOf` refuses it.
+    pub fn float_lit(value: Double, r#type: TypeFact) -> Result<SqlExpr, Error> {
+        let r#type = if r#type == T_DOUBLE {
+            T_DOUBLE
+        } else if !value.value().is_finite() {
+            return Err(Error(format!(
+                "a Float literal of no DOUBLE fact has no DECIMAL of its digits: {}",
+                value.text()
+            )));
+        } else {
+            crate::facts::float_lit_type(value.text())
+        };
+        Ok(SqlExpr::FloatLit { value, r#type })
+    }
+
+    /// Java's `SqlExpr.FloatLit.of(value, kind)`: a user's Float literal on a target that computes with `kind`.
+    pub fn float_lit_of(value: Double, kind: FloatLitKind) -> Result<SqlExpr, Error> {
+        SqlExpr::float_lit(
+            value,
+            match kind {
+                FloatLitKind::Double => T_DOUBLE,
+                FloatLitKind::Decimal => TypeFact::Unknown,
+            },
+        )
+    }
+
+    /// Java's `FloatLit.isDouble()`: whether this is a Float literal the database computes with as a double.
+    pub fn is_double_float_lit(&self) -> bool {
+        matches!(self, SqlExpr::FloatLit { r#type, .. } if *r#type == T_DOUBLE)
     }
 }
 

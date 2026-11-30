@@ -165,15 +165,19 @@ pub fn expr(e: &SqlExpr) -> String {
             exprs(extras),
             t(r#type)
         ),
+        // main's record components at 8d6bc27c5 (merged 2026-11-30), printed by main's own jars: a membership's rows,
+        // a checked one's stated size, a parameter's value type, a cast's and a case's reason, a raise text
         SqlExpr::Membership {
             needle,
             collection,
+            rows,
             r#type,
         } => {
             format!(
-                "Membership[needle={}, collection={}, type={}]",
+                "Membership[needle={}, collection={}, rows={}, type={}]",
                 expr(needle),
                 expr(collection),
+                opt_expr(rows.as_deref()),
                 t(r#type)
             )
         }
@@ -210,14 +214,12 @@ pub fn expr(e: &SqlExpr) -> String {
         SqlExpr::KeyCell { cell, r#type } => format!("KeyCell[cell={cell}, type={}]", t(r#type)),
         SqlExpr::PlanParam {
             name,
-            kind,
+            value_type,
             optional,
-            enum_map_fn,
             r#type,
             declared,
         } => format!(
-            "PlanParam[name={name}, kind={kind}, optional={optional}, enumMapFn={}, type={}, declared={}]",
-            opt(enum_map_fn.as_deref()),
+            "PlanParam[name={name}, valueType={value_type}, optional={optional}, type={}, declared={}]",
             t(r#type),
             opt(declared.map(|d| d.as_str()))
         ),
@@ -261,9 +263,10 @@ pub fn expr(e: &SqlExpr) -> String {
         SqlExpr::Case {
             whens,
             otherwise,
+            reason,
             r#type,
         } => format!(
-            "Case[whens={}, otherwise={}, type={}]",
+            "Case[whens={}, otherwise={}, reason={reason}, type={}]",
             list(whens, |w| format!(
                 "When[condition={}, then={}]",
                 expr(&w.condition),
@@ -326,32 +329,16 @@ pub fn expr(e: &SqlExpr) -> String {
             list: l,
             scalar_carrier,
             at_least_only,
+            stated_size,
             r#type,
         } => format!(
-            "CheckedOne[list={}, scalarCarrier={scalar_carrier}, atLeastOnly={at_least_only}, type={}]",
+            "CheckedOne[list={}, scalarCarrier={scalar_carrier}, atLeastOnly={at_least_only}, statedSize={}, type={}]",
             expr(l),
+            stated_size.map_or_else(|| "null".to_owned(), |n| n.to_string()),
             t(r#type)
         ),
         SqlExpr::CompactList { list: l, r#type } => format!("CompactList[list={}, type={}]", expr(l), t(r#type)),
-        SqlExpr::DeferredTdsString {
-            inner,
-            alias,
-            id,
-            form,
-            render_tds_null,
-            r#type,
-        } => format!(
-            "DeferredTdsString[inner={}, alias={alias}, id={id}, form={form}, renderTdsNull={render_tds_null}, \
-             type={}]",
-            select(inner),
-            t(r#type)
-        ),
-        SqlExpr::TempTableInSplice {
-            temp_table_name,
-            r#type,
-        } => {
-            format!("TempTableInSplice[tempTableName={temp_table_name}, type={}]", t(r#type))
-        }
+        SqlExpr::RaiseText { kind, operands } => format!("RaiseText[kind={kind}, operands={}]", exprs(operands)),
         SqlExpr::JsonObject { kv, r#type } => format!("JsonObject[kv={}, type={}]", exprs(kv), t(r#type)),
         SqlExpr::JsonArray { elements, r#type } => {
             format!("JsonArray[elements={}, type={}]", exprs(elements), t(r#type))
@@ -384,10 +371,10 @@ pub fn expr(e: &SqlExpr) -> String {
         SqlExpr::Cast {
             value,
             target,
-            conform,
+            reason,
             r#type,
         } => format!(
-            "Cast[value={}, target={}, conform={conform}, type={}]",
+            "Cast[value={}, target={}, reason={reason}, type={}]",
             expr(value),
             sql_type_text(target),
             t(r#type)
@@ -591,15 +578,5 @@ pub fn source(s: &SqlSource) -> String {
             opt(column_pattern.as_deref()),
             output_cols_text(outputs)
         ),
-        SqlSource::VarSetPlaceholder {
-            var_name,
-            alias,
-            outputs,
-        } => {
-            format!(
-                "VarSetPlaceholder[varName={var_name}, alias={alias}, outputs={}]",
-                output_cols_text(outputs)
-            )
-        }
     }
 }

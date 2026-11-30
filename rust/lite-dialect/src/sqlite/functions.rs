@@ -154,6 +154,25 @@ impl Sqlite {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/SQLite.java:call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's (d8276418e): the text in this database's binary collation
             F::BinaryCollate => {
                 w.append("(").expr(self, arg(a, 0)?, 0)?.append(" COLLATE BINARY)");
@@ -182,8 +201,7 @@ impl Sqlite {
                 w.append("pi()");
                 Ok(())
             }
-            F::FloatCanon => ansi::float_canon_by_text(self, w, a, parent_prec),
-            F::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             // the hooks: this dialect's own
             F::Hash => self.hash_signed(w, a),
             F::Round => self.round_half_even(w, a),

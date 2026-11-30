@@ -154,9 +154,11 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
             let rest = (0..extras.len()).map(|_| next()).collect();
             build::reduce_collection(*reducer, collection, rest)
         }
-        SqlExpr::Membership { .. } => {
+        // main's `new Membership(cs.get(0), cs.get(1), cs.size() > 2 ? cs.get(2) : null)` (merged 2026-11-30)
+        SqlExpr::Membership { rows, .. } => {
             let needle = next();
-            build::membership(needle, next())
+            let collection = next();
+            build::membership_rows(needle, collection, rows.as_ref().map(|_| next()))
         }
         SqlExpr::InSubquery { subquery, .. } => build::in_subquery(next(), subquery.as_ref().clone()),
         SqlExpr::CheckedDefects { hoists, .. } => {
@@ -177,13 +179,20 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
             subquery,
             ..
         } => build::quantified(next(), *comparison, *quantifier, subquery.as_ref().clone()),
+        // main's `withList`: its flags and stated size kept
         SqlExpr::CheckedOne {
             scalar_carrier,
             at_least_only,
+            stated_size,
             ..
-        } => build::checked_one(next(), *scalar_carrier, *at_least_only),
+        } => build::checked_one_sized(next(), *scalar_carrier, *at_least_only, *stated_size),
         SqlExpr::CompactList { .. } => build::compact_list(next()),
         SqlExpr::Group { .. } => build::group(next()),
+        // main's `new RaiseText(r.kind(), cs)` (merged 2026-11-30)
+        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+            kind: *kind,
+            operands: (0..operands.len()).map(|_| next()).collect(),
+        },
         SqlExpr::ArrayLit { elements, r#type } => {
             build::array_lit_given((0..elements.len()).map(|_| next()).collect(), r#type.clone())
         }
@@ -202,7 +211,12 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
         ),
         SqlExpr::StructGet { field, r#type, .. } => build::struct_get_given(next(), field.clone(), r#type.clone()),
         SqlExpr::Call { r#fn, args, .. } => build::call(*r#fn, (0..args.len()).map(|_| next()).collect()),
-        SqlExpr::Case { whens, otherwise, .. } => {
+        SqlExpr::Case {
+            whens,
+            otherwise,
+            reason,
+            ..
+        } => {
             let ws = whens
                 .iter()
                 .map(|_| {
@@ -214,7 +228,7 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
                 })
                 .collect();
             let ot = otherwise.as_ref().map(|_| next());
-            build::case(ws, ot)
+            build::case_reason(ws, ot, *reason)
         }
         SqlExpr::WindowCall {
             r#fn,
@@ -261,7 +275,7 @@ pub fn with_children(e: &SqlExpr, cs: Vec<SqlExpr>) -> Result<SqlExpr, Refusal> 
             body: Box::new(next()),
             r#type: l.r#type.clone(),
         }),
-        SqlExpr::Cast { target, conform, .. } => build::cast_conform(next(), target.clone(), *conform),
+        SqlExpr::Cast { target, reason, .. } => build::cast_reason(next(), target.clone(), *reason),
         SqlExpr::FoldCall {
             acc_is_list,
             homogeneous,
@@ -2391,7 +2405,7 @@ fn literal_fold(f: SqlFn, lr_type: &TypeFact, elements: &[SqlExpr]) -> Option<Sq
     if let TypeFact::Typed { r#type: t, .. } = lr_type
         && !matches!(folded.r#type(), TypeFact::Typed { r#type: ft, .. } if ft == t)
     {
-        return Some(build::cast_conform(folded, t.clone(), false));
+        return Some(build::cast(folded, t.clone()));
     }
     Some(folded)
 }

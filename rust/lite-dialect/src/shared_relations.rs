@@ -69,15 +69,6 @@ impl SqlRewriter for AliasPrefix {
                 u.alias = self.p(&u.alias);
                 SqlSource::SourceUrl(u)
             }
-            SqlSource::VarSetPlaceholder {
-                var_name,
-                alias,
-                outputs,
-            } => SqlSource::VarSetPlaceholder {
-                var_name,
-                alias: self.p(&alias),
-                outputs,
-            },
             SqlSource::RawSql {
                 sql,
                 alias,

@@ -7,8 +7,8 @@
 //! plan read after a render). The oracles hold the rest (`tests/dialect_differential.rs`).
 
 use super::*;
-use crate::build::{call, case, cast, cast_conform, decimal_lit, float_lit, int_lit, null_lit, string_lit, when};
-use lite_sql::{BigDecimal, Column, NameQuoting, Origin, OutputCol, TypeFact};
+use crate::build::{call, case, cast, cast_reason, decimal_lit, float_lit, int_lit, null_lit, string_lit, when};
+use lite_sql::{BigDecimal, Column, NameQuoting, Origin, OutputCol, Reason, TypeFact};
 
 // ---- builders
 
@@ -79,26 +79,20 @@ fn eq(a: SqlExpr, b: SqlExpr) -> SqlExpr {
     call(SqlFn::Equal, vec![a, b])
 }
 
-fn param(name: &str, kind: ParamKind, optional: bool) -> SqlExpr {
+fn param(name: &str, value_type: ParamValueType, optional: bool) -> SqlExpr {
     SqlExpr::PlanParam {
         name: name.into(),
-        kind,
+        value_type,
         optional,
-        enum_map_fn: None,
         r#type: TypeFact::Unknown,
         declared: None,
     }
 }
 
+/// An enum parameter (its mapping function, the engine's selector template's, gone on main with legend-engine's
+/// template parameter, L-B.PlanParam, merged 2026-11-30).
 fn enum_param(name: &str, optional: bool) -> SqlExpr {
-    SqlExpr::PlanParam {
-        name: name.into(),
-        kind: ParamKind::Enum,
-        optional,
-        enum_map_fn: Some("f".into()),
-        r#type: TypeFact::Unknown,
-        declared: None,
-    }
+    param(name, ParamValueType::Enum, optional)
 }
 
 fn date_part(p: DatePart) -> SqlExpr {
@@ -252,22 +246,7 @@ fn frames_are_named_and_spelled_as_the_engine_writes_them() {
         "select \"root\".ID as \"id\" from firmTable as \"root\" inner join (select distinct \"persontable_1\".FIRMID \
          from personTable as \"persontable_1\") as \"persontable_0\" on (\"root\".ID = \"persontable_0\".FIRMID)"
     );
-    // a cross-store plan variable: its variable's group, its columns bare
-    let from = crate::build::join(
-        table("firmTable", "t0"),
-        SqlSource::VarSetPlaceholder {
-            var_name: "tdsVar".into(),
-            alias: "t1".into(),
-            outputs: Vec::new(),
-        },
-        JoinKind::Inner,
-        Some(eq(col("t0", "ID"), col("t1", "fid"))),
-    );
-    assert_eq!(
-        render(&h2(), query(select(vec![proj(col("t1", "fid"), "f")], from.unwrap()))),
-        "select \"tdsvar_0\".fid as \"f\" from firmTable as \"root\" inner join (${tdsVar}) as \"tdsvar_0\" on \
-         (\"root\".ID = \"tdsvar_0\".fid)"
-    );
+    // (a cross-store plan variable, its variable's group: gone on main, merged 2026-11-30)
     // a correlated EXISTS joins the outer numbering, its projections the literal 1
     let sub = SqlSelect {
         r#where: Some(eq(col("t1", "ID"), col("t0", "ID"))),
@@ -438,62 +417,59 @@ fn literals_and_references_are_the_engines() {
 fn plan_parameters_are_the_engines_templates() {
     let d = h2();
     let kinds = [
-        (ParamKind::Raw, "${p}"),
-        (ParamKind::String, "'${p?replace(\"'\", \"''\")}'"),
-        (ParamKind::Date, "TIMESTAMP'${p}'"),
-        (ParamKind::StrictDate, "DATE'${p}'"),
-        (ParamKind::Datetime, "TIMESTAMP'${p}'"),
-        (ParamKind::Enum, "'${p}'"),
-        (ParamKind::Float, "${p}"),
-        (ParamKind::Boolean, "${p}"),
-        (ParamKind::Other, "${p}"),
+        (ParamValueType::String, "'${p?replace(\"'\", \"''\")}'"),
+        (ParamValueType::Date, "TIMESTAMP'${p}'"),
+        (ParamValueType::StrictDate, "DATE'${p}'"),
+        (ParamValueType::Datetime, "TIMESTAMP'${p}'"),
+        (ParamValueType::Enum, "'${p}'"),
+        (ParamValueType::Float, "${p}"),
+        (ParamValueType::Boolean, "${p}"),
+        (ParamValueType::Other, "${p}"),
     ];
     for (kind, spelled) in kinds {
         assert_eq!(expr(&d, &param("p", kind, false)), spelled, "{kind}");
     }
     assert_eq!(
-        expr(&in_zone("EST"), &param("p", ParamKind::Datetime, false)),
+        expr(&in_zone("EST"), &param("p", ParamValueType::Datetime, false)),
         "TIMESTAMP'${GMTtoTZ( \"[EST]\" p)}'"
     );
     // an optional one: varPlaceHolderToString in every position
     assert_eq!(
-        expr(&d, &param("p", ParamKind::String, true)),
+        expr(&d, &param("p", ParamValueType::String, true)),
         "${varPlaceHolderToString(p![] \"'\" \"'\" {\"'\" : \"''\"} \"null\")}"
     );
     assert_eq!(
-        expr(&in_zone("US/Arizona"), &param("p", ParamKind::Datetime, true)),
+        expr(&in_zone("US/Arizona"), &param("p", ParamValueType::Datetime, true)),
         "${varPlaceHolderToString(GMTtoTZ( \"[US/Arizona]\" p![]) \"TIMESTAMP'\" \"'\" {} \"null\")}"
     );
     assert_eq!(
-        expr(&d, &param("p", ParamKind::Boolean, true)),
+        expr(&d, &param("p", ParamValueType::Boolean, true)),
         "${varPlaceHolderToString(p![] \"\" \"\" {} \"null\")}"
     );
     // DB2 quotes a boolean
     assert_eq!(
-        expr(&db2(), &param("p", ParamKind::Boolean, true)),
+        expr(&db2(), &param("p", ParamValueType::Boolean, true)),
         "${varPlaceHolderToString(p![] \"'\" \"'\" {} \"null\")}"
-    );
-    assert_eq!(
-        refused(&d, &param("p", ParamKind::Raw, true)),
-        Refusal::illegal_state("RAW plan params are bare splices, never collections")
     );
     // the collection template: each escape pair with a trailing space
     let splice = |d: &EngineStyle, kind| d.collection_splice(&PlanParam::of(&param("p", kind, false)).unwrap());
     assert_eq!(
-        splice(&d, ParamKind::String).unwrap(),
+        splice(&d, ParamValueType::String).unwrap(),
         "${renderCollection(p![] \",\" \"'\" \"'\" {\"'\" : \"''\" } \"null\")}"
     );
     assert_eq!(
-        splice(&d, ParamKind::Float).unwrap(),
+        splice(&d, ParamValueType::Float).unwrap(),
         "${renderCollection(p![] \",\" \"CAST(\" \" AS FLOAT)\" {} \"null\")}"
     );
     assert_eq!(
-        splice(&db2(), ParamKind::Boolean).unwrap(),
+        splice(&db2(), ParamValueType::Boolean).unwrap(),
         "${renderCollection(p![] \",\" \"'\" \"'\" {} \"null\")}"
     );
-    assert_eq!(splice(&d, ParamKind::Raw).unwrap_err().class, Refusal::ILLEGAL_STATE);
     // a property read through a parameter: its dotted placeholder; through anything else refused
-    let get = crate::build::struct_get(crate::build::struct_get(param("p", ParamKind::Other, false), "a"), "b");
+    let get = crate::build::struct_get(
+        crate::build::struct_get(param("p", ParamValueType::Other, false), "a"),
+        "b",
+    );
     assert_eq!(expr(&d, &get), "'${p.a.b}'");
     let r = refused(&d, &crate::build::struct_get(bare("A"), "a"));
     assert_eq!(
@@ -508,44 +484,24 @@ fn plan_parameters_are_the_engines_templates() {
 #[test]
 fn enum_and_optional_parameter_comparisons_are_the_engines_selectors() {
     let d = h2();
-    let selector = "(${optionalVarPlaceHolderOperationSelector(e, equalEnumOperationSelector(f(e), '\"t0\".TYPE in \
-                    (${f(e)})', '\"t0\".TYPE = ${f(e)}'), '0 = 1')})";
-    assert_eq!(expr(&d, &eq(col("t0", "TYPE"), enum_param("e", false))), selector);
-    // the parameter on either side; its negation a lowercase not
-    assert_eq!(expr(&d, &eq(enum_param("e", false), col("t0", "TYPE"))), selector);
-    assert_eq!(
-        expr(
-            &d,
-            &call(SqlFn::Not, vec![eq(col("t0", "TYPE"), enum_param("e", false))])
-        ),
-        format!("not {selector}")
-    );
-    // optional: the parameter's holder name
-    assert!(
-        expr(&d, &eq(col("t0", "TYPE"), enum_param("e", true)))
-            .starts_with("(${optionalVarPlaceHolderOperationSelector(e![], equalEnumOperationSelector(f(e![]), ")
-    );
-    // a decode chain's raw source column is compared; a quote in the column's text escaped into the template
-    let decode = case(
-        vec![when(eq(col("t0", "C"), string_lit("A")), string_lit("Alpha"))],
-        Some(null_lit()),
-    );
-    assert!(expr(&d, &eq(decode, enum_param("e", false))).contains("'\"t0\".C in (${f(e)})'"));
-    let quoted = call(SqlFn::Upper, vec![string_lit("it's")]);
-    assert!(expr(&d, &eq(quoted, enum_param("e", false))).contains("'upper(\\'it\\'\\'s\\') = ${f(e)}'"));
+    // (an enum parameter's selector template over its mapping function: the function gone on main with legend-engine's
+    // template parameter, L-B.PlanParam, merged 2026-11-30)
     // a required parameter against an enum literal: plain equality
     assert_eq!(expr(&d, &eq(string_lit("NO"), enum_param("e", false))), "'NO' = '${e}'");
     // an optional parameter's equality: null-safe, H2's spelling and DB2's OR form
     let holder = "${varPlaceHolderToString(p![] \"TIMESTAMP'\" \"'\" {} \"null\")}";
-    let e = eq(col("t0", "D"), param("p", ParamKind::Date, true));
+    let e = eq(col("t0", "D"), param("p", ParamValueType::Date, true));
     assert_eq!(expr(&d, &e), format!("\"t0\".D is not distinct from {holder}"));
     assert_eq!(
         expr(&db2(), &e),
         format!("(\"t0\".D = {holder} or (\"t0\".D is null and {holder} is null))")
     );
-    let both = eq(param("p", ParamKind::Date, true), param("p", ParamKind::Date, true));
+    let both = eq(
+        param("p", ParamValueType::Date, true),
+        param("p", ParamValueType::Date, true),
+    );
     assert_eq!(expr(&d, &both), format!("{holder} is not distinct from {holder}"));
-    let left = eq(param("p", ParamKind::Date, true), col("t0", "D"));
+    let left = eq(param("p", ParamValueType::Date, true), col("t0", "D"));
     assert_eq!(expr(&d, &left), format!("{holder} is not distinct from \"t0\".D"));
 }
 
@@ -605,30 +561,18 @@ fn boolean_text_and_in_lists_are_the_engines() {
     // a singleton in-list is equality (Java's: any second argument, not only a literal)
     assert_eq!(expr(&d, &call(SqlFn::In, vec![a.clone(), int_lit(1)])), "a = 1");
     assert_eq!(expr(&d, &call(SqlFn::In, vec![a.clone(), b.clone()])), "a = b");
-    let splice = SqlExpr::TempTableInSplice {
-        temp_table_name: "tempTableForIn_x".into(),
-        r#type: TypeFact::Unknown,
-    };
-    assert_eq!(
-        expr(&d, &call(SqlFn::In, vec![a.clone(), splice])),
-        "a in (select \"temptableforin_x_0\".ColumnForStoringInCollection as ColumnForStoringInCollection from \
-         tempTableForIn_x as \"temptableforin_x_0\")"
-    );
-    assert_eq!(
-        expr(&d, &call(SqlFn::In, vec![a.clone(), param("p", ParamKind::Raw, false)])),
-        "a in (${p})"
-    );
+    // (the temp-table IN splice and a RAW parameter's bare splice: gone on main, merged 2026-11-30)
     assert_eq!(
         expr(
             &in_zone("EST"),
-            &call(SqlFn::In, vec![a.clone(), param("p", ParamKind::Datetime, false)])
+            &call(SqlFn::In, vec![a.clone(), param("p", ParamValueType::Datetime, false)])
         ),
         "a in (${renderCollectionWithTz(p![] \"[EST]\" \",\" \"TIMESTAMP'\" \"'\" \"null\")})"
     );
     assert_eq!(
         expr(
             &d,
-            &call(SqlFn::In, vec![a.clone(), param("p", ParamKind::String, false)])
+            &call(SqlFn::In, vec![a.clone(), param("p", ParamValueType::String, false)])
         ),
         "a in (${renderCollection(p![] \",\" \"'\" \"'\" {\"'\" : \"''\" } \"null\")})"
     );
@@ -890,7 +834,7 @@ fn h2s_functions_are_the_engines_spellings() {
         f(
             SqlFn::Coalesce,
             vec![
-                call(SqlFn::ListLength, vec![param("p", ParamKind::String, false)]),
+                call(SqlFn::ListLength, vec![param("p", ParamValueType::String, false)]),
                 int_lit(0)
             ]
         ),
@@ -1323,7 +1267,10 @@ fn casts_are_spelled_per_dynafunction() {
     assert_eq!(c(SqlType::Scalar(Scalar::Hugeint)), "cast(a as hugeint)");
     assert_eq!(c(SqlType::Scalar(Scalar::TemporalText)), "a");
     assert_eq!(
-        expr(&d, &cast_conform(a.clone(), SqlType::Scalar(Scalar::Bigint), true)),
+        expr(
+            &d,
+            &cast_reason(a.clone(), SqlType::Scalar(Scalar::Bigint), Reason::Conform)
+        ),
         "a"
     );
     assert_eq!(

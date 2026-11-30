@@ -653,12 +653,6 @@ impl AnsiSqlRenderer for MongoDb {
             SqlExpr::Group { inner, .. } => {
                 w.expr(self, inner, 0)?;
             }
-            SqlExpr::TempTableInSplice { temp_table_name, .. } => {
-                return Err(Refusal::illegal_state(format!(
-                    "temp-table IN splice '{temp_table_name}' reached an executable dialect — plan-text vocabulary \
-                     only"
-                )));
-            }
             SqlExpr::PlanParam { .. } => {
                 let p = PlanParam::of(e).expect("a plan parameter");
                 return self.placeholder(w, &one_value(&p)?);
@@ -742,6 +736,7 @@ impl AnsiSqlRenderer for MongoDb {
                 whens,
                 otherwise,
                 r#type,
+                ..
             } => {
                 return self.case_expr(w, whens, otherwise.as_deref(), r#type);
             }
@@ -783,10 +778,11 @@ impl AnsiSqlRenderer for MongoDb {
                 return self.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
             }
             SqlExpr::CompactList { list, .. } => return self.compact_list(w, list, parent_prec),
-            SqlExpr::DeferredTdsString { id, .. } => {
-                return Err(Refusal::illegal_state(format!(
-                    "deferred relation-toString reached the renderer — the execution boundary must resolve the \
-                     dynamic column list first (DeferredTdsString id {id})"
+            // a raise's message (main's RaiseText, merged 2026-11-30): MongoDb writes its kind as main's raise sites do
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MongoDb.java:expr (RaiseText, the raise sites)
+            SqlExpr::RaiseText { kind, .. } => {
+                return Err(Refusal::capability(format!(
+                    "a raise's text ({kind}) is not yet replayed into the Rust dialects (stage B)"
                 )));
             }
             SqlExpr::WindowCall {
@@ -806,9 +802,10 @@ impl AnsiSqlRenderer for MongoDb {
             } => {
                 w.expr(self, value, parent_prec)?;
             }
+            // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
             SqlExpr::Cast {
-                value, target, conform, ..
-            } => return self.variant_aware_cast(w, value, target, *conform),
+                value, target, reason, ..
+            } => return self.variant_aware_cast(w, value, target, *reason == lite_sql::Reason::Conform),
             SqlExpr::FoldCall { .. } => return self.fold_call(w, e),
             SqlExpr::JsonObject { kv, .. } => return self.json_object(w, kv),
             SqlExpr::JsonArray { elements, .. } => return self.json_array(w, elements),

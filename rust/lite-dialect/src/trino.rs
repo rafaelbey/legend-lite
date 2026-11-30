@@ -258,11 +258,7 @@ fn rows_as_json(s: &SqlSelect) -> Result<Cow<'_, SqlSelect>, Refusal> {
             && is_struct(type_of(&p.expr))
             && !matches!(p.expr, SqlExpr::StringLit { .. })
         {
-            let cast = build::cast_conform(
-                build::cast_conform(p.expr.clone(), st.clone(), false),
-                SqlType::Scalar(Scalar::Json),
-                false,
-            );
+            let cast = build::cast(build::cast(p.expr.clone(), st.clone()), SqlType::Scalar(Scalar::Json));
             ps.push(build::projection(cast, name, p.out.clone())?);
             changed = true;
         } else {

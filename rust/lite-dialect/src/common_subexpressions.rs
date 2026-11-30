@@ -346,8 +346,6 @@ fn own_movable(e: &SqlExpr) -> bool {
         | SqlExpr::Quantified { .. }
         | SqlExpr::Star { .. }
         | SqlExpr::StarExcept { .. }
-        | SqlExpr::DeferredTdsString { .. }
-        | SqlExpr::TempTableInSplice { .. }
         | SqlExpr::Reducer(_) => false,
         SqlExpr::ScalarSubquery { .. } => is_bind(e),
         _ => true,
@@ -497,7 +495,7 @@ fn shallow(e: &SqlExpr) -> String {
         } => {
             format!("ReduceCollection {reducer:?} {} {type:?}", extras.len())
         }
-        E::Membership { r#type, .. } => format!("Membership {type:?}"),
+        E::Membership { rows, r#type, .. } => format!("Membership {} {type:?}", rows.is_some()),
         E::Group { r#type, .. } => format!("Group {type:?}"),
         E::ArrayLit { elements, r#type } => format!("ArrayLit {} {type:?}", elements.len()),
         E::OrderedListAgg { r#type, .. } => format!("OrderedListAgg {type:?}"),
@@ -510,8 +508,9 @@ fn shallow(e: &SqlExpr) -> String {
         E::Case {
             whens,
             otherwise,
+            reason,
             r#type,
-        } => format!("Case {} {} {type:?}", whens.len(), otherwise.is_some()),
+        } => format!("Case {} {} {reason:?} {type:?}", whens.len(), otherwise.is_some()),
         E::InSubquery { subquery, r#type, .. } => format!("InSubquery {subquery:?} {type:?}"),
         E::CheckedDefects { hoists, r#type, .. } => {
             let own: Vec<(&Vec<String>, bool)> = hoists.iter().map(|h| (&h.path, h.to_many)).collect();
@@ -530,11 +529,13 @@ fn shallow(e: &SqlExpr) -> String {
         E::CheckedOne {
             scalar_carrier,
             at_least_only,
+            stated_size,
             r#type,
             ..
         } => {
-            format!("CheckedOne {scalar_carrier} {at_least_only} {type:?}")
+            format!("CheckedOne {scalar_carrier} {at_least_only} {stated_size:?} {type:?}")
         }
+        E::RaiseText { kind, operands } => format!("RaiseText {kind:?} {}", operands.len()),
         E::CompactList { r#type, .. } => format!("CompactList {type:?}"),
         E::WindowCall {
             r#fn,
@@ -555,11 +556,8 @@ fn shallow(e: &SqlExpr) -> String {
         }
         E::Lambda(l) => format!("Lambda {:?} {:?}", l.params, l.r#type),
         E::Cast {
-            target,
-            conform,
-            r#type,
-            ..
-        } => format!("Cast {target:?} {conform} {type:?}"),
+            target, reason, r#type, ..
+        } => format!("Cast {target:?} {reason:?} {type:?}"),
         E::FoldCall {
             acc_is_list,
             homogeneous,
@@ -609,9 +607,7 @@ fn shallow(e: &SqlExpr) -> String {
         | E::TimestampLit { .. }
         | E::TimeLit { .. }
         | E::Exists { .. }
-        | E::ScalarSubquery { .. }
-        | E::DeferredTdsString { .. }
-        | E::TempTableInSplice { .. } => format!("{e:?}"),
+        | E::ScalarSubquery { .. } => format!("{e:?}"),
     }
 }
 

@@ -941,6 +941,25 @@ impl AnsiSqlRenderer for H2 {
     ) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/H2.java:call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -1103,8 +1122,7 @@ impl AnsiSqlRenderer for H2 {
             F::ParseDate => ansi::cast_as(self, w, arg(a, 0)?, "TIMESTAMP"),
             // Pure's divide-with-scale is HALF_UP: plain ROUND
             F::RoundHalfUp => self.plain(w, "ROUND", a),
-            F::FloatCanon => ansi::float_canon_by_text(self, w, a, parent_prec),
-            F::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             // ---- the hooks: this dialect's own (or the base's refusal)
             F::ListFilter
             | F::ListTransform

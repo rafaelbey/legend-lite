@@ -36,6 +36,25 @@ impl MariaDb {
         use SqlFn as F;
         let call_type = fact_type(t);
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/MariaDb.java:call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's (d8276418e): the binary collation not measured on MariaDB, refused by name
             F::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached MariaDB, whose binary collation is not measured",
@@ -234,13 +253,7 @@ impl MariaDb {
                 w.piece(&*t)?;
                 Ok(())
             }
-            // a Float's literal spelling, the value read once
-            F::FloatCanon => {
-                let layout = self.float_layout(self.ex(arg(a, 0)?, 0), true);
-                w.piece(&*layout)?;
-                Ok(())
-            }
-            F::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             // NULL-skipping, as DuckDB's
             F::Greatest => {
                 let p = self.null_skipping("GREATEST", a);

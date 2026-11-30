@@ -41,7 +41,7 @@ const SELF_JOIN: &str = r#"{"_type":"select","projections":[{"expr":{"_type":"co
 /// `with c as (select 1) select * from c as c0`: no select, so no select list.
 const WITH: &str = r#"{"_type":"with","ctes":[{"name":"c","query":{"_type":"select","projections":[{"expr":{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":1},"alias":"one","out":null}],"distinct":false,"from":{"_type":"dual"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]},"materialized":false}],"body":{"_type":"select","projections":[],"distinct":false,"from":{"_type":"cte","name":"c","alias":"c0","outputs":[]},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":null,"offset":null,"outputs":[]},"recursive":false}"#;
 
-const STRING_PARAM: &str = r#"{"_type":"planParam","type":{"_type":"unknown"},"name":"names","kind":"STRING","optional":false,"enumMapFn":null,"declared":null}"#;
+const STRING_PARAM: &str = r#"{"_type":"planParam","type":{"_type":"unknown"},"name":"names","kind":"STRING","optional":false,"declared":null}"#;
 
 #[test]
 fn the_seam_opens_the_three_with_their_configuration() {
@@ -302,10 +302,11 @@ fn the_engine_text_ops_answer_as_engine_text_dialect_does() {
         ok(COMPOSITE_TEXT, "engine.collectionSplice", &wrap("param", &boolean)),
         r#""${renderCollection(names![] \",\" \"'\" \"'\" {} \"null\")}""#
     );
+    // RAW is no parameter kind since main's L-B.PlanParam (merged 2026-11-30): MirJson's reader refuses it by name
     let raw = STRING_PARAM.replace("STRING", "RAW");
     assert_eq!(
         refused(H2_TEXT, "engine.collectionSplice", &wrap("param", &raw)),
-        Refusal::illegal_state("RAW plan params are bare splices, never collections")
+        Refusal::illegal_argument("unknown parameter kind 'RAW'")
     );
     let r = refused(
         H2_TEXT,

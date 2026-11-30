@@ -1260,13 +1260,10 @@ impl SqlRewriter for Triggers {
     fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
         match &e {
             SqlExpr::Call {
-                r#fn: SqlFn::FloatPrint,
+                r#fn: SqlFn::FloatShortestText,
                 ..
             } => self.float_print = true,
-            SqlExpr::Call {
-                r#fn: SqlFn::FloatCanon,
-                ..
-            } => self.float_canon = true,
+            // (FLOAT_CANON: gone on main, `8a718b128`, merged 2026-11-30 -- no input holds it)
             SqlExpr::Call {
                 r#fn: SqlFn::Substring, ..
             } => self.substring = true,
@@ -1437,9 +1434,7 @@ fn source_aliases(s: &SqlSource, out: &mut Vec<String>) {
             out.push(alias.clone());
             query_aliases(inner, out);
         }
-        SqlSource::Table { alias, .. } | SqlSource::VarSetPlaceholder { alias, .. } | SqlSource::Cte { alias, .. } => {
-            out.push(alias.clone())
-        }
+        SqlSource::Table { alias, .. } | SqlSource::Cte { alias, .. } => out.push(alias.clone()),
         _ => {}
     }
 }
@@ -1731,7 +1726,6 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         | SqlExpr::ScalarSubquery { subquery, .. }
         | SqlExpr::InSubquery { subquery, .. }
         | SqlExpr::Quantified { subquery, .. } => query_facts(at, subquery, f),
-        SqlExpr::DeferredTdsString { inner, .. } => query_facts(at, &SqlQuery::Select(inner.clone()), f),
         SqlExpr::WindowCall { r#fn, .. } => match r#fn.as_ref() {
             lite_sql::SqlAgg::RankingFn { args, .. } | lite_sql::SqlAgg::ValueFn { args, .. } => {
                 args.iter().for_each(|a| expr_facts(at, a, f))
@@ -1782,11 +1776,15 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         } => typing::fold_type(source, lambda, init, *acc_is_list),
         SqlExpr::Reducer(r) => typing::reducer_fact(r),
         SqlExpr::StoredRead { column, .. } => column.r#type.clone(),
+        // a raise's text is always VARCHAR (main's RaiseText, merged 2026-11-30)
         SqlExpr::StringLit { .. }
         | SqlExpr::JsonKindLit { .. }
         | SqlExpr::TypeNameLit { .. }
-        | SqlExpr::DeferredTdsString { .. } => scalar(Scalar::Varchar),
+        | SqlExpr::RaiseText { .. } => scalar(Scalar::Varchar),
         SqlExpr::IntLit { .. } | SqlExpr::RowOrder { .. } => scalar(Scalar::Bigint),
+        // main's FloatLit constructor (register S20, merged 2026-11-30): a DOUBLE fact is the target's kind, any other
+        // the DECIMAL of the digits
+        SqlExpr::FloatLit { .. } if e.is_double_float_lit() => scalar(Scalar::Double),
         SqlExpr::FloatLit { value, .. } => typing::float_lit_type(value.text()),
         SqlExpr::DecimalLit { value, .. } => typing::decimal_lit_type(value),
         SqlExpr::BoolLit { .. } | SqlExpr::Exists { .. } | SqlExpr::InSubquery { .. } | SqlExpr::Quantified { .. } => {
@@ -1802,8 +1800,7 @@ fn expr_facts(at: &str, e: &SqlExpr, f: &mut Facts) {
         | SqlExpr::Star { .. }
         | SqlExpr::StarExcept { .. }
         | SqlExpr::FormatLit { .. }
-        | SqlExpr::DatePartLit { .. }
-        | SqlExpr::TempTableInSplice { .. } => TypeFact::Unknown,
+        | SqlExpr::DatePartLit { .. } => TypeFact::Unknown,
         // the leaves the builder supplies
         SqlExpr::Column(_) | SqlExpr::Lambda(_) | SqlExpr::PlanParam { .. } | SqlExpr::KeyCell { .. } => return,
     };

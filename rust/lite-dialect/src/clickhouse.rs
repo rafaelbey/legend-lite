@@ -166,7 +166,6 @@ fn source_class(src: &SqlSource) -> &'static str {
         SqlSource::RawSql { .. } => "RawSql",
         SqlSource::GridReport { .. } => "GridReport",
         SqlSource::Catalog { .. } => "Catalog",
-        SqlSource::VarSetPlaceholder { .. } => "VarSetPlaceholder",
     }
 }
 

@@ -19,8 +19,8 @@ use crate::statement::RenderedStatement;
 use crate::writer::{Piece, SqlWriter};
 use lite_sql::{
     AggFn, BigDecimal, Bound, Column, ColumnType, Cte, DateFmt, DeclaredKind, Frame, JoinKind, JsonArrayAggKey,
-    JsonKind, Lambda, NameQuoting, OutputCol, ParamKind, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml,
-    SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    JsonKind, Lambda, NameQuoting, OutputCol, ParamValueType, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl,
+    SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -68,9 +68,9 @@ pub struct AnsiState {
 #[derive(Debug, Clone, Copy)]
 pub struct PlanParam<'a> {
     pub name: &'a str,
-    pub kind: ParamKind,
+    /// main's `valueType` (L-B.PlanParam; merged 2026-11-30 at `8d6bc27c5`, its `enumMapFn` gone with it).
+    pub value_type: ParamValueType,
     pub optional: bool,
-    pub enum_map_fn: Option<&'a str>,
     pub r#type: &'a TypeFact,
     /// main's `declared` (P4, `4793298ba`, merged 2026-11-23), in the type hole's `byValue` place.
     pub declared: Option<DeclaredKind>,
@@ -82,16 +82,14 @@ impl<'a> PlanParam<'a> {
         match e {
             SqlExpr::PlanParam {
                 name,
-                kind,
+                value_type,
                 optional,
-                enum_map_fn,
                 r#type,
                 declared,
             } => Some(PlanParam {
                 name,
-                kind: *kind,
+                value_type: *value_type,
                 optional: *optional,
-                enum_map_fn: enum_map_fn.as_deref(),
                 r#type,
                 declared: *declared,
             }),
@@ -152,6 +150,9 @@ pub trait AnsiSqlRenderer: Sized {
     /// This dialect's MIR passes, run at render entry (the carrier strategy pass first).
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>>;
 
+    // FLOAT_CANON's flags: their arms gone with the function on main (`8a718b128`, merged 2026-11-30), the flags and
+    // their overrides the dialect replay's to delete
+    // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:spellsFloatCanon, bindsFloatText
     fn spells_float_canon(&self) -> bool {
         false
     }

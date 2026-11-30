@@ -8,7 +8,7 @@
 
 use crate::float_text;
 use crate::java::{big_decimal_plain, column_type_text, expr_text, output_cols_text, plain, simple_name};
-use crate::passes::{FloatCanonExpansion, FloatPrintExpansion, StoredReads};
+use crate::passes::{FloatPrintExpansion, StoredReads};
 use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
@@ -17,8 +17,8 @@ use crate::statement::{AsText, Bind, Binding, RenderedStatement, list_text};
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, ParamKind,
-    Projection, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, Projection,
+    Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect,
     SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 
@@ -61,15 +61,13 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
     Ok(q)
 }
 
-/// What `render` runs (Java's `renderPasses`): a Float's print forms and its literal spelling expanded first unless
-/// the dialect spells them itself, then the dialect's `passes`, then the stored reads last.
+/// What `render` runs (Java's `renderPasses`): a Float's print form expanded first unless the dialect spells it itself,
+/// then the dialect's `passes`, then the stored reads last (its literal spelling's expansion went with FLOAT_CANON on
+/// main, `8a718b128`, merged 2026-11-30).
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::new();
     if !d.spells_float_print() {
         ps.push(Box::new(FloatPrintExpansion::new(d.binds_float_print())));
-    }
-    if !d.spells_float_canon() {
-        ps.push(Box::new(FloatCanonExpansion::new(d.binds_float_text())));
     }
     ps.extend(d.passes());
     ps.push(Box::new(StoredReads::new(D::reads_stored)));
@@ -497,11 +495,6 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             Ok(())
         }
         SqlSource::Subselect { inner, alias, .. } => d.subselect_source(w, inner, alias, depth),
-        SqlSource::VarSetPlaceholder { var_name, alias, .. } => {
-            let a = d.alias_ident(alias);
-            w.append("(${").append(var_name).append("}) as ").append(&a);
-            Ok(())
-        }
         // a payload's digest (main's Values.payload, b1f4359b8): renderers read no part of it
         SqlSource::Values {
             rows,
@@ -727,11 +720,6 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Group { inner, .. } => {
             w.append("(").expr(d, inner, 0)?.append(")");
         }
-        SqlExpr::TempTableInSplice { temp_table_name, .. } => {
-            return Err(Refusal::illegal_state(format!(
-                "temp-table IN splice '{temp_table_name}' reached an executable dialect — plan-text vocabulary only"
-            )));
-        }
         // a plan parameter is BOUND where it is written
         SqlExpr::PlanParam { .. } => {
             let p = PlanParam::of(e).expect("a plan parameter");
@@ -860,6 +848,7 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             whens,
             otherwise,
             r#type,
+            ..
         } => return d.case_expr(w, whens, otherwise.as_deref(), r#type),
         SqlExpr::Exists { subquery, .. } => {
             w.append("EXISTS (");
@@ -916,10 +905,11 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             return d.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
         }
         SqlExpr::CompactList { list, .. } => return d.compact_list(w, list, parent_prec),
-        SqlExpr::DeferredTdsString { id, .. } => {
-            return Err(Refusal::illegal_state(format!(
-                "deferred relation-toString reached the renderer — the execution boundary must resolve the dynamic \
-                 column list first (DeferredTdsString id {id})"
+        // a raise's message (main's RaiseText, merged 2026-11-30): each dialect writes its kind as main's raise sites do
+        // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:expr (RaiseText, the raise sites)
+        SqlExpr::RaiseText { kind, .. } => {
+            return Err(Refusal::capability(format!(
+                "a raise's text ({kind}) is not yet replayed into the Rust dialects (stage B)"
             )));
         }
         SqlExpr::WindowCall {
@@ -934,6 +924,7 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
                 whens,
                 otherwise,
                 r#type,
+                ..
             }) = frame_guarded(e)?
             {
                 return d.case_expr(w, &whens, otherwise.as_deref(), &r#type);
@@ -947,9 +938,10 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
             target: SqlType::Tagged { .. },
             ..
         } => return d.expr(w, value, parent_prec),
+        // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
         SqlExpr::Cast {
-            value, target, conform, ..
-        } => return d.variant_aware_cast(w, value, target, *conform),
+            value, target, reason, ..
+        } => return d.variant_aware_cast(w, value, target, *reason == Reason::Conform),
         SqlExpr::FoldCall { .. } => return d.fold_call(w, e),
         SqlExpr::JsonObject { kv, .. } => return d.json_object(w, kv),
         SqlExpr::JsonArray { elements, .. } => return d.json_array(w, elements),
@@ -1430,7 +1422,10 @@ pub fn part(e: &SqlExpr) -> Result<DatePart, Refusal> {
     }
 }
 
-/// A Float's literal spelling: the portable decomposition over the double's text.
+/// A Float's literal spelling: the portable decomposition over the double's text. (No arm calls it since FLOAT_CANON
+/// went on main, `8a718b128`, merged 2026-11-30: the dialect replay deletes it with `FloatCanonText`.)
+// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/FloatCanonText.java (deleted on main; ClickHouse's format
+// reads `float_text::canon_of`, main's FLOAT_TO_TEXT there)
 pub fn float_canon_by_text<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
@@ -2146,19 +2141,8 @@ pub fn text_bind(p: &PlanParam<'_>, as_text: AsText) -> Result<Bind, Refusal> {
 
 /// A plan parameter bound as one value; what one value cannot carry is refused by name.
 pub fn scalar_bind(p: &PlanParam<'_>) -> Result<Bind, Refusal> {
-    if p.kind == ParamKind::Raw {
-        return Err(Refusal::capability(format!(
-            "plan parameter '{}' is RAW: it splices plan text, never a bound value",
-            p.name
-        )));
-    }
-    if p.enum_map_fn.is_some() {
-        return Err(Refusal::capability(format!(
-            "enum plan parameter '{}' carries the legacy printer's mapping function (a value table, a plan \
-             template's): never a bound value",
-            p.name
-        )));
-    }
+    // (a RAW parameter and an enum parameter's mapping function, refused here: gone with legend-engine's template
+    // parameter on main, L-B.PlanParam, merged 2026-11-30)
     Ok(Bind {
         parameter: p.name.to_owned(),
         binding: Binding::One {

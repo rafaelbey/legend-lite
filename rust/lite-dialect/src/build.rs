@@ -14,7 +14,7 @@ use crate::refusal::Refusal;
 use crate::typing::{self, scalar};
 use lite_sql::{
     AggFn, BigDecimal, Column, Cte, Double, Frame, Hoist, JoinKind, JsonArrayAggKey, Lambda, NullOrder, Origin,
-    OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    OutputCol, Projection, Quantifier, Reason, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
     SqlSource, SqlType, SqlUnion, SqlWith, StructLitField, TypeFact, When,
 };
 
@@ -149,12 +149,22 @@ pub fn call(f: SqlFn, args: Vec<SqlExpr>) -> SqlExpr {
     SqlExpr::Call { r#fn: f, args, r#type }
 }
 
-/// `new SqlExpr.Case(whens, otherwise)`.
+/// A dialect's own CASE: `new SqlExpr.Case(whens, otherwise, Reason.DIALECT)`, the reason main's dialects give the
+/// nodes they build for a database's own requirement (merged 2026-11-30 at `8d6bc27c5`). A rebuilt node keeps its own
+/// reason ([`case_reason`]).
+// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:Case (each dialect site's own Reason: main's dialects
+// build a few CASEs for another reason -- PRINT, RAISE -- which the dialect replay names site by site)
 pub fn case(whens: Vec<When>, otherwise: Option<SqlExpr>) -> SqlExpr {
+    case_reason(whens, otherwise, Reason::Dialect)
+}
+
+/// `new SqlExpr.Case(whens, otherwise, reason)`.
+pub fn case_reason(whens: Vec<When>, otherwise: Option<SqlExpr>, reason: Reason) -> SqlExpr {
     let r#type = typing::case_type(&whens, otherwise.as_ref());
     SqlExpr::Case {
         whens,
         otherwise: otherwise.map(Box::new),
+        reason,
         r#type,
     }
 }
@@ -164,18 +174,23 @@ pub fn when(condition: SqlExpr, then: SqlExpr) -> When {
     When { condition, then }
 }
 
-/// `new SqlExpr.Cast(value, target)`.
+/// A dialect's own CAST: `new SqlExpr.Cast(value, target, Reason.DIALECT)`, the reason main's dialects give the nodes
+/// they build for a database's own requirement (merged 2026-11-30 at `8d6bc27c5`; until then `new Cast(value, target)`,
+/// not conform). A rebuilt node keeps its own reason ([`cast_reason`]).
+// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/SqlExpr.java:Cast (each dialect site's own Reason: main's dialects
+// build a few CASTs for another reason -- PRINT in FloatShortestText, RAISE, OPERATOR -- which the dialect replay names
+// site by site)
 pub fn cast(value: SqlExpr, target: SqlType) -> SqlExpr {
-    cast_conform(value, target, false)
+    cast_reason(value, target, Reason::Dialect)
 }
 
-/// `new SqlExpr.Cast(value, target, conform)`.
-pub fn cast_conform(value: SqlExpr, target: SqlType, conform: bool) -> SqlExpr {
+/// `new SqlExpr.Cast(value, target, reason)`.
+pub fn cast_reason(value: SqlExpr, target: SqlType, reason: Reason) -> SqlExpr {
     let r#type = typing::cast_type(&value, &target);
     SqlExpr::Cast {
         value: Box::new(value),
         target,
-        conform,
+        reason,
         r#type,
     }
 }
@@ -233,10 +248,17 @@ pub fn struct_get_given(source: SqlExpr, field: String, given: TypeFact) -> SqlE
 
 /// `new SqlExpr.Membership(needle, collection)`.
 pub fn membership(needle: SqlExpr, collection: SqlExpr) -> SqlExpr {
+    membership_rows(needle, collection, None)
+}
+
+/// `new SqlExpr.Membership(needle, collection, rows)` (main's, merged 2026-11-30): the collection's rows riding beside
+/// its value.
+pub fn membership_rows(needle: SqlExpr, collection: SqlExpr, rows: Option<SqlExpr>) -> SqlExpr {
     let r#type = typing::membership_type(&needle, &collection);
     SqlExpr::Membership {
         needle: Box::new(needle),
         collection: Box::new(collection),
+        rows: rows.map(Box::new),
         r#type,
     }
 }
@@ -332,6 +354,17 @@ pub fn checked_child_value(envelope: SqlExpr, to_many: bool) -> SqlExpr {
 /// `new SqlExpr.CheckedOne(list, scalarCarrier, atLeastOnly)`: an at-least-one guard keeps the list's fact, the
 /// exactly-one narrowing yields the element's.
 pub fn checked_one(list: SqlExpr, scalar_carrier: bool, at_least_only: bool) -> SqlExpr {
+    checked_one_sized(list, scalar_carrier, at_least_only, None)
+}
+
+/// `new SqlExpr.CheckedOne(list, scalarCarrier, atLeastOnly, statedSize)` (main's, merged 2026-11-30); a rebuilt check
+/// keeps its flags and stated size (Java's `withList`).
+pub fn checked_one_sized(
+    list: SqlExpr,
+    scalar_carrier: bool,
+    at_least_only: bool,
+    stated_size: Option<i32>,
+) -> SqlExpr {
     let r#type = if at_least_only {
         list.r#type().clone()
     } else {
@@ -341,6 +374,7 @@ pub fn checked_one(list: SqlExpr, scalar_carrier: bool, at_least_only: bool) -> 
         list: Box::new(list),
         scalar_carrier,
         at_least_only,
+        stated_size,
         r#type,
     }
 }

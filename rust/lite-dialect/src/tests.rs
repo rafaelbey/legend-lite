@@ -11,7 +11,7 @@ use crate::raw_sql::translated;
 use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement, list_text};
 use crate::{AnsiSqlRenderer, DuckDb, Refusal, SqlDialect, SqlWriter, ansi};
 use lite_sql::{
-    Column, ColumnKind, ColumnType, DdlColumn, DeclaredKind, JoinKind, NameQuoting, Origin, OutputCol, ParamKind,
+    Column, ColumnKind, ColumnType, DdlColumn, DeclaredKind, JoinKind, NameQuoting, Origin, OutputCol, ParamValueType,
     Projection, Scalar, SortKey, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType, TypeFact,
 };
 
@@ -75,9 +75,8 @@ fn query(s: SqlSelect) -> SqlQuery {
 fn param(name: &str, r#type: TypeFact, declared: Option<DeclaredKind>) -> SqlExpr {
     SqlExpr::PlanParam {
         name: name.to_owned(),
-        kind: ParamKind::Other,
+        value_type: ParamValueType::Other,
         optional: false,
-        enum_map_fn: None,
         r#type,
         declared,
     }
@@ -665,6 +664,7 @@ fn a_checked_one_spells_puress_size_guard() {
         list: Box::new(list),
         scalar_carrier: false,
         at_least_only: false,
+        stated_size: None,
         r#type: TypeFact::Unknown,
     };
     assert_eq!(
@@ -916,7 +916,6 @@ fn the_pass_pipeline_runs_in_javas_order() {
         names,
         [
             "FloatPrintText.Expansion",
-            "FloatCanonText.Expansion",
             "CarrierStrategies",
             "QuantileOrder",
             "UnqualifyPivotArgs",
@@ -934,8 +933,9 @@ fn the_pass_pipeline_runs_in_javas_order() {
     let mut scan = DuckDb::new();
     scan.engine_scan_order = true;
     let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
+    // [8..12]: one pass fewer before them since FLOAT_CANON's expansion went on main (`8a718b128`, merged 2026-11-30)
     assert_eq!(
-        names[9..13],
+        names[8..12],
         [
             "OuterJoinSubqueryFilters",
             "SelectMerge",

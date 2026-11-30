@@ -5,7 +5,7 @@
 //! the class Java threw and its exact message -- the dump records `{"throws": <class>, "message": <text>}`, and the
 //! JVM shim rethrows a `DialectCapability` refusal as one (docs/rust-port/PHASE1.md §3).
 
-use lite_sql::SqlExpr;
+use lite_sql::{SqlExpr, SqlFn};
 
 /// A refusal to render: the Java exception the renderer would have thrown.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,4 +137,10 @@ pub fn tail(a: &[SqlExpr], from: usize) -> Result<&[SqlExpr], Refusal> {
         });
     }
     Ok(&a[from..])
+}
+
+/// The refusal of a function main added at `8d6bc27c5` (merged 2026-11-30) that the Rust dialects do not write yet:
+/// each dialect's replay of main's own arm removes the refusal (helper sql's markers, `STAGE-B-REPLAY`).
+pub fn not_yet_replayed(f: SqlFn) -> Refusal {
+    Refusal::capability(format!("{f} is not yet replayed into the Rust dialects (stage B)"))
 }

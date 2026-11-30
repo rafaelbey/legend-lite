@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Every tag family round-trips, text to MIR to text, byte for byte; an unknown tag or constant is refused by name.
-//! The samples are MirJson as Java's writer spells it: every field, in its order, null for an absent value (but a
-//! values' payload and a frame's checked, which main's MirJson writes only when set).
+//! The samples are MirJson as Java's writer spells it: every field, in its order, null for an absent value (but those
+//! main's MirJson writes only when set: a values' payload, a frame's checked; a select's having, qualify and offset, a
+//! membership's rows, a checked one's stated size).
 
 use crate::*;
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
@@ -123,7 +124,8 @@ fn plain(kind: &str) -> String {
     t("plain", &[("kind", &s(kind))])
 }
 
-/// The smallest select: one literal projected, FROM-less.
+/// The smallest select: one literal projected, FROM-less -- no HAVING, QUALIFY or OFFSET, which main's MirJson does not
+/// write when a select has none (merged 2026-11-30 at `8d6bc27c5`).
 fn select() -> String {
     let projection = o(&[("expr", &int_lit(1)), ("alias", &s("x")), ("out", &out_col("x"))]);
     t(
@@ -134,14 +136,17 @@ fn select() -> String {
             ("from", &t("dual", &[])),
             ("where", "null"),
             ("groupBy", "[]"),
-            ("having", "null"),
-            ("qualify", "null"),
             ("orderBy", "[]"),
             ("limit", "null"),
-            ("offset", "null"),
             ("outputs", &a(&[&out_col("x")])),
         ],
     )
+}
+
+/// A Float literal's fact on a target that computes with the double (`SqlTyping.T_DOUBLE`), which its constructor
+/// keeps: any other is the DECIMAL of its digits (main's register S20, merged 2026-11-30).
+fn double() -> String {
+    typed(&scalar("DOUBLE"), false)
 }
 
 fn select_from(from: &str) -> String {
@@ -275,6 +280,15 @@ fn every_expression_tag_round_trips() {
             &unknown_fact(),
             &[("needle", &int_lit(1)), ("collection", &arr_lit())],
         ),
+        e(
+            "membership",
+            &unknown_fact(),
+            &[
+                ("needle", &int_lit(1)),
+                ("collection", &arr_lit()),
+                ("rows", &e("scalarSubquery", &bigint(), &[("subquery", &select())])),
+            ],
+        ),
         col("a"),
         e(
             "starExcept",
@@ -284,7 +298,12 @@ fn every_expression_tag_round_trips() {
         e("star", &unknown_fact(), &[("table", &s("t0"))]),
         str_lit("it's \\\"quoted\\\", \\\\ \\n \\u0001 é ∑"),
         int_lit(i64::MIN),
-        e("floatLit", &unknown_fact(), &[("value", &s("1.0E10"))]),
+        e("floatLit", &double(), &[("value", &s("1.0E10"))]),
+        e(
+            "floatLit",
+            &typed(&t("decimal", &[("precision", "4"), ("scale", "2")]), false),
+            &[("value", &s("19.75"))],
+        ),
         e("decimalLit", &unknown_fact(), &[("value", &s("-1.230E+5"))]),
         bool_lit(),
         e("nullLit", &t("bottom", &[]), &[]),
@@ -297,7 +316,6 @@ fn every_expression_tag_round_trips() {
                 ("name", &s("p")),
                 ("kind", &s("STRICT_DATE")),
                 ("optional", "true"),
-                ("enumMapFn", &s("f")),
                 ("declared", &s("DATE_TIME")),
             ],
         ),
@@ -337,6 +355,7 @@ fn every_expression_tag_round_trips() {
             &[
                 ("whens", &a(&[&o(&[("condition", &bool_lit()), ("then", &int_lit(1))])])),
                 ("otherwise", "null"),
+                ("reason", &s("judge_nanos")),
             ],
         ),
         e("exists", &unknown_fact(), &[("subquery", &select())]),
@@ -375,19 +394,25 @@ fn every_expression_tag_round_trips() {
                 ("atLeastOnly", "false"),
             ],
         ),
-        e("compactList", &unknown_fact(), &[("list", &arr_lit())]),
         e(
-            "deferredTdsString",
-            &unknown_fact(),
+            "checkedOne",
+            &bigint(),
             &[
-                ("inner", &select()),
-                ("alias", &s("x")),
-                ("id", "3"),
-                ("form", &s("CSV")),
-                ("renderTdsNull", "true"),
+                ("list", &arr_lit()),
+                ("scalarCarrier", "false"),
+                ("atLeastOnly", "false"),
+                ("statedSize", "2"),
             ],
         ),
-        e("tempTableInSplice", &unknown_fact(), &[("tempTableName", &s("tt"))]),
+        e("compactList", &unknown_fact(), &[("list", &arr_lit())]),
+        e(
+            "raiseText",
+            &typed(&scalar("VARCHAR"), false),
+            &[
+                ("kind", &s("SIZE_NOT_MULTIPLICITY")),
+                ("operands", &a(&[&int_lit(1), &str_lit("f")])),
+            ],
+        ),
         e(
             "jsonObject",
             &unknown_fact(),
@@ -410,7 +435,7 @@ fn every_expression_tag_round_trips() {
             &[
                 ("value", &int_lit(1)),
                 ("target", &t("decimal", &[("precision", "38"), ("scale", "2")])),
-                ("conform", "true"),
+                ("reason", &s("conform")),
             ],
         ),
         e(
@@ -429,6 +454,9 @@ fn every_expression_tag_round_trips() {
     ];
     let mut tags: Vec<&str> = samples.iter().map(|text| expr_tag(&expr(text))).collect();
     tags.sort_unstable();
+    // a tag may have more than one sample: an optional field set and not (a membership's rows, a checked one's stated
+    // size), a Float literal's two kinds (main's, merged 2026-11-30)
+    tags.dedup();
     let mut all = EXPR_TAGS.to_vec();
     all.sort_unstable();
     assert_eq!(tags, all, "one sample per expression tag");
@@ -453,7 +481,7 @@ fn the_values_read_are_the_records_fields() {
         panic!()
     };
     assert_eq!(value, i64::MAX);
-    let SqlExpr::FloatLit { value, .. } = expr(&e("floatLit", &unknown_fact(), &[("value", &s("4.9E-324"))])) else {
+    let SqlExpr::FloatLit { value, .. } = expr(&e("floatLit", &double(), &[("value", &s("4.9E-324"))])) else {
         panic!()
     };
     assert_eq!((value.value(), value.text()), (f64::from_bits(1), "4.9E-324"));
@@ -582,10 +610,6 @@ fn every_source_tag_round_trips() {
                 ("alias", &s("c")),
                 ("outputs", "[]"),
             ],
-        ),
-        t(
-            "varSet",
-            &[("varName", &s("v")), ("alias", &s("vs")), ("outputs", "[]")],
         ),
     ];
     for source in &sources {
@@ -720,7 +744,7 @@ fn numbers_keep_the_text_java_wrote() {
         "Infinity",
         "-Infinity",
     ] {
-        expr(&e("floatLit", &unknown_fact(), &[("value", &s(text))]));
+        expr(&e("floatLit", &double(), &[("value", &s(text))]));
     }
     for text in [
         "0",
@@ -952,29 +976,7 @@ fn a_narrowly_typed_field_takes_only_its_type() {
         ],
     );
     assert_eq!(refusal(&fold, read_expr), "a fold's lambda is not a lambda");
-    let union = t(
-        "union",
-        &[
-            ("branches", &a(&[&select(), &select()])),
-            ("all", "false"),
-            ("outputs", "[]"),
-        ],
-    );
-    let deferred = e(
-        "deferredTdsString",
-        &bigint(),
-        &[
-            ("inner", &union),
-            ("alias", &s("x")),
-            ("id", "1"),
-            ("form", &s("TDS_STRING")),
-            ("renderTdsNull", "false"),
-        ],
-    );
-    assert_eq!(
-        refusal(&deferred, read_expr),
-        "a deferred TDS string's query is not a select"
-    );
+    // (a deferred TDS string's query, a select: the node is gone on main, merged 2026-11-30 at `8d6bc27c5`)
     let using = o(&[
         ("agg", &t("valueFn", &[("fn", &s("LAG")), ("args", "[]")])),
         ("alias", &s("u")),
@@ -1025,15 +1027,14 @@ fn an_absent_nullable_field_reads_as_null_and_is_written_as_null() {
     let node = parse_with_depth(&text, MAX_DEPTH).unwrap();
     let q = read_query(node.as_obj().unwrap()).unwrap();
     let written = to_compact(&write_query(&q));
+    // main's MirJson (merged 2026-11-30): a select's absent HAVING, QUALIFY and OFFSET are not written, its WHERE and
+    // LIMIT are written as null
     assert!(
-        written.contains("\"where\":null,\"groupBy\":[],\"having\":null,\"qualify\":null"),
+        written.contains("\"where\":null,\"groupBy\":[],\"orderBy\""),
         "{written}"
     );
     assert!(written.contains("\"nullOrder\":null,\"outputName\":null"), "{written}");
-    assert!(
-        written.ends_with("\"limit\":null,\"offset\":null,\"outputs\":[]}"),
-        "{written}"
-    );
+    assert!(written.ends_with("\"limit\":null,\"outputs\":[]}"), "{written}");
     let missing_required = t("cte", &[("name", &s("c")), ("outputs", "[]")]);
     assert_eq!(refusal(&missing_required, read_source), "missing field 'alias'");
     // an output column's origin is no nullable field: Java's reader takes a name only
@@ -1074,8 +1075,9 @@ fn every_name_table_is_javas() {
         all.len()
     }
     // 181 -> 182 (2026-11-10): main's SqlFn.LIST_AT (2026-11-03), merged into the port; 182 -> 184 (2026-11-23):
-    // main's BINARY_COLLATE (d8276418e) and DECIMAL_TO_TEXT (a58084cd9), merged at 4dfbb5b76
-    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 184);
+    // main's BINARY_COLLATE (d8276418e) and DECIMAL_TO_TEXT (a58084cd9), merged at 4dfbb5b76; 184 -> 199 (2026-11-30):
+    // main's seventeen new functions, FLOAT_CANON gone and FLOAT_PRINT renamed, merged at 8d6bc27c5
+    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 199);
     assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 40);
     assert_eq!(names(Scalar::ALL, Scalar::as_str, Scalar::from_name), 13);
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
@@ -1094,9 +1096,18 @@ fn every_name_table_is_javas() {
     assert_eq!(names(NullOrder::ALL, NullOrder::as_str, NullOrder::from_name), 2);
     assert_eq!(names(JoinKind::ALL, JoinKind::as_str, JoinKind::from_name), 8);
     assert_eq!(names(CatalogGrid::ALL, CatalogGrid::as_str, CatalogGrid::from_name), 4);
-    assert_eq!(names(ParamKind::ALL, ParamKind::as_str, ParamKind::from_name), 9);
+    // 2026-11-30 (main at 8d6bc27c5): PlanParam.Kind is ValueType, RAW gone; DeferredTdsString.Form gone with its node;
+    // RaiseKind and FloatLit.Kind new
+    assert_eq!(
+        names(ParamValueType::ALL, ParamValueType::as_str, ParamValueType::from_name),
+        8
+    );
     assert_eq!(names(Quantifier::ALL, Quantifier::as_str, Quantifier::from_name), 2);
-    assert_eq!(names(TdsForm::ALL, TdsForm::as_str, TdsForm::from_name), 2);
+    assert_eq!(names(RaiseKind::ALL, RaiseKind::as_str, RaiseKind::from_name), 40);
+    assert_eq!(
+        names(FloatLitKind::ALL, FloatLitKind::as_str, FloatLitKind::from_name),
+        2
+    );
     assert_eq!(names(FrameKind::ALL, FrameKind::as_str, FrameKind::from_name), 2);
     assert_eq!(names(ColumnKind::ALL, ColumnKind::as_str, ColumnKind::from_name), 18);
     assert_eq!(
@@ -1137,7 +1148,6 @@ fn param(declared: &str) -> String {
             ("name", &s("n")),
             ("kind", &s("FLOAT")),
             ("optional", "false"),
-            ("enumMapFn", "null"),
             ("declared", declared),
         ],
     )
@@ -1156,7 +1166,8 @@ fn a_parameter_is_typed_by_its_declared_kind() {
         panic!()
     };
     assert_eq!(declared, None);
-    // a frozen plan's byValue is a key main's reader does not read: no declared kind, written as main writes it
+    // a frozen plan's byValue and enumMapFn are keys main's reader does not read: no declared kind, written as main
+    // writes it (enumMapFn: main's L-B.PlanParam, merged 2026-11-30)
     let frozen = e(
         "planParam",
         &unknown_fact(),
@@ -1425,29 +1436,254 @@ fn a_snapshot_is_made_and_a_staged_table_dropped() {
 
 #[test]
 fn the_trees_new_constants_are_javas() {
-    // main's SqlFn.RAISING (5b7803675), drawsAfresh (74080d0f8), SqlWith.SHARED_PREFIX (4c3a2cfbe), SourceUrl.PLACE
-    let raising: Vec<&str> = SqlFn::RAISING.iter().map(|f| f.as_str()).collect();
-    assert_eq!(
-        raising,
-        [
-            "PARSE_INT",
-            "ASIN",
-            "ACOS",
-            "GUID",
-            "MAKE_DATE",
-            "MAKE_TIMESTAMP",
-            "ADD_INTERVAL",
-            "TIMEZONE",
-            "ADD_INTERVAL_TEMPORAL",
-            "STRPTIME",
-            "PARSE_DATE",
-            "ERROR"
-        ]
-    );
+    // main's SqlFn.RAISING (5b7803675; at 8d6bc27c5, merged 2026-11-30, in the tree's new section below), drawsAfresh
+    // (74080d0f8), SqlWith.SHARED_PREFIX (4c3a2cfbe), SourceUrl.PLACE
     let afresh: Vec<SqlFn> = SqlFn::ALL.iter().copied().filter(|f| f.draws_afresh()).collect();
     assert_eq!(afresh, [SqlFn::Guid, SqlFn::Random]);
     assert_eq!((SqlWith::SHARED_PREFIX, SourceUrl::PLACE), ("__let", "u_frame_ord__"));
     let pos = |f: SqlFn| SqlFn::ALL.iter().position(|g| *g == f);
     assert_eq!(pos(SqlFn::BinaryCollate), pos(SqlFn::LcFirst).map(|p| p + 1));
     assert_eq!(pos(SqlFn::DecimalToText), pos(SqlFn::BoolToText).map(|p| p + 1));
+}
+
+// ---------------------------------------------------------------- main's tree at 8d6bc27c5 (merged 2026-11-30)
+
+/// Main's constants at `8d6bc27c5`, as its own jars print them (helpers/sql/enums/Enums.java, stage B), one table per
+/// line: the constants in declaration order, a set in its `EnumSet`'s order.
+const MAIN_SQL_FN: &str = "AND OR NOT EQUAL NOT_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL PLUS MINUS TIMES DIVIDE MOD REM \
+         NEGATE ABS IS_NULL IS_NOT_NULL IN COALESCE PARSE_INT CAST_INT CAST_FLOAT CONCAT LENGTH UPPER LOWER \
+         GREATEST LEAST CONCAT_JOIN CONCAT_WS LIST_FILTER LIST_TRANSFORM LIST_CONCAT LIST_GET LIST_POSITION \
+         LIST_AT LIST_EXISTS LIST_FOR_ALL STRUCT_INSERT UNNEST LIST_FLATTEN JSON_MERGE_PATCH SQRT CBRT EXP LN \
+         LOG10 POW PI SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH ACOS_IN_DOMAIN ASIN_IN_DOMAIN CEILING \
+         FLOOR ROUND SIGN XOR BIT_AND BIT_OR BIT_XOR BIT_SHIFT_LEFT BIT_SHIFT_RIGHT BIT_NOT REGEXP_EXTRACT \
+         REGEXP_EXTRACT_ALL REGEXP_REPLACE REGEXP_FULL_MATCH IS_NUMERIC MAP_FROM_LISTS MAP_FROM_ENTRIES \
+         MAP_EMPTY MAP_EXTRACT MAP_KEYS MAP_VALUES MAP_CONCAT SUBSTRING SUBSTRING_AS_GIVEN STRPOS STARTS_WITH \
+         ENDS_WITH MATCHES LEFT RIGHT LPAD RPAD TRIM LTRIM RTRIM REPLACE SPLIT SPLIT_PART TRANSLATE \
+         PURE_SPLIT_PART REVERSE_STRING ASCII_CODE CHR UC_FIRST LC_FIRST BINARY_COLLATE ENCODE_BASE64 \
+         LEVENSHTEIN GUID FORMAT HASH MD5 SHA1 SHA256 RANDOM EXTRACT TODAY NOW DATE_TRUNC_DAY MAKE_DATE \
+         MAKE_TIMESTAMP DATE_TRUNC ADD_INTERVAL DATE_DIFF TIME_BUCKET TIMEZONE DATE_AT_TIME EPOCH_NS \
+         FROM_EPOCH_NS ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS FROM_EPOCH_SECONDS FROM_EPOCH_MS DAYNAME \
+         MONTHNAME COT RADIANS DEGREES INT_DIVIDE REPEAT_STR JARO_WINKLER DECODE_BASE64 CURRENT_USER_FN \
+         LIST_LENGTH LIST_ZIP LIST_DISTINCT LIST_APPEND LIST_SUM LIST_MIN LIST_MAX LIST_AVG LIST_MEDIAN \
+         LIST_MODE LIST_SORT LIST_SORT_DESC LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_REDUCE LIST_SLICE \
+         REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR IS_DISTINCT_FROM ALL_DISTINCT NULL_SAFE_EQUAL \
+         NULL_SAFE_NOT_EQUAL SAME_IN_ORDER SAME_IN_ANY_ORDER STRFTIME STRPTIME PARSE_DATE LIST_REVERSE TYPEOF \
+         ROUND_HALF_UP ROUND_RAW DECIMAL_RAW ERROR FLOOR_RAW TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
+         FLOAT_SHORTEST_TEXT FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT CELL_TEXT \
+         VARIANT_ELEMENTS VARIANT_GET JSON_TYPE JSON_ARRAY_LENGTH JSON_PRETTY";
+const MAIN_RAISING: &str = "PARSE_INT CAST_INT CAST_FLOAT ASIN ACOS ACOS_IN_DOMAIN ASIN_IN_DOMAIN GUID MAKE_DATE MAKE_TIMESTAMP \
+         ADD_INTERVAL TIMEZONE ADD_INTERVAL_TEMPORAL STRPTIME PARSE_DATE DECIMAL_RAW ERROR";
+const MAIN_MAY_SKIP: &str = "AND OR MOD REM COALESCE PARSE_INT CONCAT LENGTH CONCAT_JOIN CONCAT_WS LIST_CONCAT LIST_GET \
+         LIST_POSITION UNNEST LIST_FLATTEN CBRT ASIN ACOS ROUND BIT_SHIFT_RIGHT REGEXP_EXTRACT_ALL IS_NUMERIC \
+         MAP_FROM_LISTS MAP_FROM_ENTRIES MAP_EXTRACT MAP_KEYS MAP_VALUES LEFT RIGHT LPAD RPAD SPLIT \
+         SPLIT_PART PURE_SPLIT_PART ASCII_CODE ENCODE_BASE64 LEVENSHTEIN HASH MD5 SHA1 SHA256 ADD_INTERVAL \
+         ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS DAYNAME MONTHNAME INT_DIVIDE REPEAT_STR JARO_WINKLER \
+         DECODE_BASE64 LIST_DISTINCT LIST_APPEND LIST_AVG LIST_MEDIAN LIST_MODE LIST_SORT LIST_SORT_DESC \
+         LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_SLICE REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR \
+         PARSE_DATE LIST_REVERSE ROUND_HALF_UP FLOOR_RAW TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
+         FLOAT_SHORTEST_TEXT FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT \
+         VARIANT_ELEMENTS VARIANT_GET JSON_TYPE";
+const MAIN_RAISE_KIND: &str = "DIVIDE_BY_ZERO SHIFT_OUT_OF_RANGE DATE_PART_ABSENT INDEX_OUT_OF_BOUNDS INSERT_OUT_OF_BOUNDS \
+         SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY SLICE_BOUNDS_INVERTED \
+         DATE_COMPONENT_INVALID CAST_IMPOSSIBLE INSTANCE_NOT_OF MATCH_FAILURE RANGE_STEP_ZERO \
+         LIST_LENGTHS_DIFFER MAP_KEYS_MISALIGNED MAP_KEY_NULL MAP_KEYS_NOT_UNIQUE TEXT_NOT_INTEGER \
+         TEXT_NOT_FLOAT TEXT_NOT_DATE INVERSE_TRIG_NAN PARSED_NAN_NOT_HELD NOT_FINITE_NOT_HELD \
+         DATE_PAST_YEARS DATE_OUTSIDE_YEARS INTEGER_PAST_64_BITS MIXED_RANK_INEXACT \
+         PARAMETER_FRACTION_NOT_KEPT SECOND_FRACTION_NOT_KEPT JUDGED_INSTANT_NOT_HELD JUDGED_TREE_NOT_TYPED \
+         CSV_TOO_WIDE WINDOW_FRAME_INVERTED WINDOW_FRAME_OFFSET_INVALID SUBSTRING_OUT_OF_RANGE ASSERT_TRUE \
+         ASSERT_FALSE ASSERT_NOT_EMPTY USER_FAIL";
+const MAIN_REASON: &str = "USER=user DECLARED=declared CONFORM=conform OPERATOR=operator CARRIER=carrier PRINT=print \
+         RAISE=raise DIALECT=dialect JUDGE=judge JUDGE_NANOS=judge_nanos SLOT=slot";
+
+fn spelled<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> String {
+    all.iter().map(|c| name(*c)).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn the_functions_their_sets_and_the_raise_kinds_are_mains() {
+    assert_eq!(spelled(SqlFn::ALL, SqlFn::as_str), MAIN_SQL_FN);
+    assert_eq!(spelled(SqlFn::RAISING, SqlFn::as_str), MAIN_RAISING);
+    assert_eq!(spelled(SqlFn::MAY_SKIP_AN_ARGUMENT, SqlFn::as_str), MAIN_MAY_SKIP);
+    assert_eq!(
+        SqlFn::NUMERIC_TEXT,
+        "[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?"
+    );
+    assert_eq!(spelled(RaiseKind::ALL, RaiseKind::as_str), MAIN_RAISE_KIND);
+    let reasons: Vec<String> = Reason::ALL
+        .iter()
+        .map(|r| format!("{}={}", r.as_str(), r.code()))
+        .collect();
+    assert_eq!(reasons.join(" "), MAIN_REASON);
+    for f in SqlFn::ALL {
+        assert_eq!(SqlFn::from_name(f.as_str()), Some(*f));
+    }
+    // FLOAT_CANON is gone, FLOAT_PRINT renamed: a frozen plan's call of either is refused by name
+    let canon = e("call", &bigint(), &[("fn", &s("FLOAT_CANON")), ("args", "[]")]);
+    assert_eq!(refusal(&canon, read_expr), "unknown function 'FLOAT_CANON'");
+    let print = e("call", &bigint(), &[("fn", &s("FLOAT_PRINT")), ("args", "[]")]);
+    assert_eq!(refusal(&print, read_expr), "unknown function 'FLOAT_PRINT'");
+    // RaiseKind's mark and a site's token (RaiseKind.token, siteNumber)
+    assert_eq!(
+        (RaiseKind::MARK, RaiseKind::token(7)),
+        ('\u{1c}', "\u{1c}LG#7".to_owned())
+    );
+    for (text, n) in [
+        ("\u{1c}LG#1", 1),
+        ("\u{1c}LG#999999999", 999_999_999),
+        ("\u{1c}LG#0", -1),
+        ("\u{1c}LG#", -1),
+        ("\u{1c}LG#1234567890", -1),
+        ("\u{1c}LG#1a", -1),
+        ("LG#1", -1),
+    ] {
+        assert_eq!(RaiseKind::site_number(text), n, "{text:?}");
+    }
+}
+
+#[test]
+fn a_cast_and_a_case_say_why_they_are_in_the_sql() {
+    let cast = |reason: &str| {
+        e(
+            "cast",
+            &unknown_fact(),
+            &[
+                ("value", &int_lit(1)),
+                ("target", &scalar("VARCHAR")),
+                ("reason", &s(reason)),
+            ],
+        )
+    };
+    for r in Reason::ALL {
+        let SqlExpr::Cast { reason, .. } = expr(&cast(r.code())) else {
+            panic!()
+        };
+        assert_eq!(reason, *r);
+    }
+    // the reason travels by its code, refused otherwise with Reason.of's words; a frozen cast's conform reads as none
+    assert_eq!(
+        refusal(&cast("CONFORM"), read_expr),
+        "no cast-or-case reason is spelled 'CONFORM'"
+    );
+    let frozen = e(
+        "cast",
+        &unknown_fact(),
+        &[
+            ("value", &int_lit(1)),
+            ("target", &scalar("VARCHAR")),
+            ("conform", "false"),
+        ],
+    );
+    assert_eq!(refusal(&frozen, read_expr), "missing field 'reason'");
+    let case = e(
+        "caseExpr",
+        &bigint(),
+        &[("whens", "[]"), ("otherwise", &int_lit(1)), ("reason", &s("slot"))],
+    );
+    let SqlExpr::Case { reason, .. } = expr(&case) else {
+        panic!()
+    };
+    assert_eq!(reason, Reason::Slot);
+}
+
+#[test]
+fn a_membership_carries_its_rows_and_a_checked_one_its_stated_size() {
+    let rows = e("scalarSubquery", &bigint(), &[("subquery", &select())]);
+    let with_rows = e(
+        "membership",
+        &unknown_fact(),
+        &[("needle", &int_lit(1)), ("collection", &arr_lit()), ("rows", &rows)],
+    );
+    let SqlExpr::Membership { rows: Some(r), .. } = expr(&with_rows) else {
+        panic!()
+    };
+    assert_eq!(expr_tag(&r), "scalarSubquery");
+    // Java's `o.has("rows")`: a null there is read as an object, and refused
+    let null_rows = e(
+        "membership",
+        &unknown_fact(),
+        &[("needle", &int_lit(1)), ("collection", &arr_lit()), ("rows", "null")],
+    );
+    assert_eq!(refusal(&null_rows, read_expr), "field 'rows' is null, not an object");
+    let checked = |size: &str| {
+        e(
+            "checkedOne",
+            &bigint(),
+            &[
+                ("list", &arr_lit()),
+                ("scalarCarrier", "false"),
+                ("atLeastOnly", "false"),
+                ("statedSize", size),
+            ],
+        )
+    };
+    let SqlExpr::CheckedOne { stated_size, .. } = expr(&checked("3")) else {
+        panic!()
+    };
+    assert_eq!(stated_size, Some(3));
+    // Java's `getOr("statedSize", null) instanceof Json.Num`: anything else is none, written as none
+    for none in ["null", "\"3\""] {
+        let node = parse_with_depth(&checked(none), MAX_DEPTH).unwrap();
+        let SqlExpr::CheckedOne { stated_size, .. } = read_expr(node.as_obj().unwrap()).unwrap() else {
+            panic!()
+        };
+        assert_eq!(stated_size, None, "{none}");
+    }
+    assert_eq!(
+        refusal(&checked("2147483648"), read_expr),
+        "field 'statedSize' is not an int: 2147483648"
+    );
+}
+
+#[test]
+fn a_float_literal_is_the_targets_kind_or_the_decimal_of_its_digits() {
+    // Java's FloatLit constructor (register S20): a DOUBLE fact, never null, kept; any other the DECIMAL of the digits
+    let read = |fact: &str, value: &str| {
+        let text = e("floatLit", fact, &[("value", &s(value))]);
+        let node = parse_with_depth(&text, MAX_DEPTH).unwrap();
+        read_expr(node.as_obj().unwrap())
+    };
+    let fact = |e: Result<SqlExpr, Error>| e.unwrap().r#type().clone();
+    let decimal = |precision, scale| TypeFact::Typed {
+        r#type: SqlType::Decimal { precision, scale },
+        nullable: false,
+    };
+    assert_eq!(fact(read(&unknown_fact(), "19.75")), decimal(4, 2));
+    assert_eq!(fact(read(&typed(&scalar("DOUBLE"), true), "0.5")), decimal(2, 1));
+    assert_eq!(fact(read(&bigint(), "1.0E10")), decimal(11, 0));
+    let kept = read(&double(), "19.75").unwrap();
+    assert!(kept.is_double_float_lit());
+    assert!(!read(&unknown_fact(), "19.75").unwrap().is_double_float_lit());
+    // a NaN or an infinity has no DECIMAL of its digits: refused where its fact is not DOUBLE
+    assert!(read(&unknown_fact(), "NaN").is_err());
+    assert!(read(&bigint(), "-Infinity").is_err());
+    assert!(read(&double(), "NaN").is_ok());
+    let of = SqlExpr::float_lit_of(Double::parse("1.5").unwrap(), FloatLitKind::Decimal).unwrap();
+    assert_eq!(of.r#type(), &decimal(2, 1));
+}
+
+#[test]
+fn a_raise_text_is_its_kind_and_its_operands() {
+    let raise = |fact: &str| {
+        e(
+            "raiseText",
+            fact,
+            &[("kind", &s("USER_FAIL")), ("operands", &a(&[&str_lit("boom")]))],
+        )
+    };
+    let SqlExpr::RaiseText { kind, operands } = expr(&raise(&typed(&scalar("VARCHAR"), false))) else {
+        panic!()
+    };
+    assert_eq!((kind, operands.len()), (RaiseKind::UserFail, 1));
+    // its fact is read and dropped (Java's RaiseText has none): always VARCHAR, never null
+    let node = parse_with_depth(&raise(&unknown_fact()), MAX_DEPTH).unwrap();
+    let read = read_expr(node.as_obj().unwrap()).unwrap();
+    assert_eq!(to_compact(&write_expr(&read)), raise(&typed(&scalar("VARCHAR"), false)));
+    let missing = t("raiseText", &[("kind", &s("USER_FAIL")), ("operands", "[]")]);
+    assert_eq!(refusal(&missing, read_expr), "missing field 'type'");
+    let unknown = e(
+        "raiseText",
+        &unknown_fact(),
+        &[("kind", &s("VALUE_NOT_HELD")), ("operands", "[]")],
+    );
+    assert_eq!(refusal(&unknown, read_expr), "unknown raise kind 'VALUE_NOT_HELD'");
 }

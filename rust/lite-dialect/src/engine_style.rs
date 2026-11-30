@@ -36,9 +36,9 @@ use crate::rewriter::SqlRewriter;
 use crate::statement::{RenderedStatement, utf16_len};
 use crate::writer::SqlWriter;
 use lite_sql::{
-    AggFn, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, Frame, JoinKind, JsonKind, ParamKind, Projection,
-    Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource, SqlType,
-    StructField, TypeFact,
+    AggFn, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, Frame, JoinKind, JsonKind, ParamValueType,
+    Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSource,
+    SqlType, StructField, TypeFact,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -366,20 +366,8 @@ impl EngineStyle {
         if let Some(p) = PlanParam::of(e) {
             return self.plan_param(w, &p);
         }
-        // an enum parameter's comparison: one selector template; its negation a lowercase not around it
-        if let SqlExpr::Call {
-            r#fn: SqlFn::Not, args, ..
-        } = e
-            && args.len() == 1
-            && let Some(selector) = self.enum_selector(&args[0])?
-        {
-            w.append("not ").append(&selector);
-            return Ok(());
-        }
-        if let Some(selector) = self.enum_selector(e)? {
-            w.append(&selector);
-            return Ok(());
-        }
+        // (an enum parameter's comparison, one selector template over its mapping function: the function gone with
+        // legend-engine's template parameter on main, L-B.PlanParam, merged 2026-11-30)
         if self.optional_param_equality(w, e)? {
             return Ok(());
         }
@@ -520,25 +508,10 @@ impl EngineStyle {
     /// lowercase in-list.
     fn in_arm(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
         if a.len() == 2
-            && let SqlExpr::TempTableInSplice { temp_table_name, .. } = &a[1]
-        {
-            let alias = temp_table_name.to_lowercase() + "_0";
-            w.expr(self, &a[0], 4)?.append(" in (select \"").append(&alias);
-            w.append("\".ColumnForStoringInCollection as ColumnForStoringInCollection from ")
-                .append(temp_table_name);
-            w.append(" as \"").append(&alias).append("\")");
-            return Ok(());
-        }
-        if a.len() == 2
             && let Some(cp) = PlanParam::of(&a[1])
         {
-            // the temp-table protocol's wrapper variable: a bare splice
-            if cp.kind == ParamKind::Raw {
-                w.expr(self, &a[0], 4)?.append(" in (${").append(cp.name).append("})");
-                return Ok(());
-            }
             // a non-default zone's date-time collection: the TZ-shifting template, quotes unescaped
-            if cp.kind == ParamKind::Datetime
+            if cp.value_type == ParamValueType::Datetime
                 && let Some(tz) = &self.time_zone
             {
                 w.expr(self, &a[0], 4)?
@@ -574,12 +547,11 @@ impl EngineStyle {
             return Ok(());
         }
         let name = p.name;
-        match p.kind {
-            ParamKind::Raw => w.append("${").append(name).append("}"),
-            ParamKind::String => w.append("'${").append(name).append("?replace(\"'\", \"''\")}'"),
-            ParamKind::Date => w.append("TIMESTAMP'${").append(name).append("}'"),
-            ParamKind::StrictDate => w.append("DATE'${").append(name).append("}'"),
-            ParamKind::Datetime => match &self.time_zone {
+        match p.value_type {
+            ParamValueType::String => w.append("'${").append(name).append("?replace(\"'\", \"''\")}'"),
+            ParamValueType::Date => w.append("TIMESTAMP'${").append(name).append("}'"),
+            ParamValueType::StrictDate => w.append("DATE'${").append(name).append("}'"),
+            ParamValueType::Datetime => match &self.time_zone {
                 Some(tz) => w
                     .append("TIMESTAMP'${GMTtoTZ( \"[")
                     .append(tz)
@@ -588,8 +560,10 @@ impl EngineStyle {
                     .append(")}'"),
                 None => w.append("TIMESTAMP'${").append(name).append("}'"),
             },
-            ParamKind::Enum => w.append("'${").append(name).append("}'"),
-            ParamKind::Float | ParamKind::Boolean | ParamKind::Other => w.append("${").append(name).append("}"),
+            ParamValueType::Enum => w.append("'${").append(name).append("}'"),
+            ParamValueType::Float | ParamValueType::Boolean | ParamValueType::Other => {
+                w.append("${").append(name).append("}")
+            }
         };
         Ok(())
     }
@@ -598,83 +572,30 @@ impl EngineStyle {
     /// connection's zone.
     fn holder(&self, p: &PlanParam<'_>) -> Result<String, Refusal> {
         let mut inner = format!("{}![]", p.name);
-        if p.kind == ParamKind::Datetime
+        if p.value_type == ParamValueType::Datetime
             && let Some(tz) = &self.time_zone
         {
             inner = format!("GMTtoTZ( \"[{tz}]\" {inner})");
         }
         Ok(format!(
             "${{varPlaceHolderToString({inner} {} \"null\")}}",
-            self.holder_args(p.kind)?
+            self.holder_args(p.value_type)?
         ))
     }
 
     /// The template's prefix, suffix and escape map for a parameter's kind; DB2 quotes a boolean.
-    fn holder_args(&self, k: ParamKind) -> Result<&'static str, Refusal> {
-        if self.profile.db2() && k == ParamKind::Boolean {
+    fn holder_args(&self, k: ParamValueType) -> Result<&'static str, Refusal> {
+        if self.profile.db2() && k == ParamValueType::Boolean {
             return Ok("\"'\" \"'\" {}");
         }
         Ok(match k {
-            ParamKind::Raw => {
-                return Err(Refusal::illegal_state(
-                    "RAW plan params are bare splices, never collections",
-                ));
-            }
-            ParamKind::String => "\"'\" \"'\" {\"'\" : \"''\"}",
+            ParamValueType::String => "\"'\" \"'\" {\"'\" : \"''\"}",
             // DATE and DATETIME both carry the TIMESTAMP keyword on the upgraded-H2 plan surface
-            ParamKind::Date | ParamKind::Datetime => "\"TIMESTAMP'\" \"'\" {}",
-            ParamKind::StrictDate => "\"DATE'\" \"'\" {}",
-            ParamKind::Float => "\"CAST(\" \" AS FLOAT)\" {}",
-            ParamKind::Boolean | ParamKind::Enum | ParamKind::Other => "\"\" \"\" {}",
+            ParamValueType::Date | ParamValueType::Datetime => "\"TIMESTAMP'\" \"'\" {}",
+            ParamValueType::StrictDate => "\"DATE'\" \"'\" {}",
+            ParamValueType::Float => "\"CAST(\" \" AS FLOAT)\" {}",
+            ParamValueType::Boolean | ParamValueType::Enum | ParamValueType::Other => "\"\" \"\" {}",
         })
-    }
-
-    /// `rawColumn = enumParam` as the engine's `optionalVarPlaceHolderOperationSelector` template; none when the
-    /// expression is not that shape. The column is written now, quoted into the template's arguments (`'` as `\'`).
-    fn enum_selector(&self, e: &SqlExpr) -> Result<Option<String>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::Equal,
-            args,
-            ..
-        } = e
-        else {
-            return Ok(None);
-        };
-        if args.len() != 2 {
-            return Ok(None);
-        }
-        // the enum parameter may sit on either side
-        let (p, other) = match (PlanParam::of(&args[1]), PlanParam::of(&args[0])) {
-            (Some(p1), _) if p1.enum_map_fn.is_some() => (p1, &args[0]),
-            (_, Some(p0)) if p0.enum_map_fn.is_some() => (p0, &args[1]),
-            _ => return Ok(None),
-        };
-        // a required parameter against an enum literal: plain placeholder equality
-        if matches!(other, SqlExpr::StringLit { .. }) && !p.optional {
-            return Ok(None);
-        }
-        // the class property may arrive as the mapping's decode chain: the template compares its raw source
-        let column = decode_shapes::source_expr(other).unwrap_or(other);
-        let mut cw = SqlWriter::new();
-        self.expr(&mut cw, column, 4)?;
-        let col = cw.into_text()?.replace('\'', "\\'");
-        let pn = format!("{}{}", p.name, if p.optional { "![]" } else { "" });
-        let f = format!("{}({pn})", p.enum_map_fn.unwrap_or_default());
-        Ok(Some(
-            "(${optionalVarPlaceHolderOperationSelector(".to_owned()
-                + &pn
-                + ", equalEnumOperationSelector("
-                + &f
-                + ", '"
-                + &col
-                + " in (${"
-                + &f
-                + "})', '"
-                + &col
-                + " = ${"
-                + &f
-                + "}'), '0 = 1')})",
-        ))
     }
 
     /// An optional plan parameter in an equality: null-safe on the plan surface (`nullSafeEq`), its side kept; false
@@ -926,6 +847,25 @@ impl EngineStyle {
             Ok(())
         };
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/(the engine style, deleted by the edge replay) EngineStyle h2_call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's EngineStyleH2 (d8276418e): the order key is the text as it is
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -1071,8 +1011,7 @@ impl EngineStyle {
             F::IsDistinctFrom | F::NullSafeNotEqual => ansi::distinct_from(self, w, a),
             F::NullSafeEqual => ansi::not_distinct_from(self, w, a),
             F::RoundHalfUp => plain(w, "ROUND"),
-            F::FloatCanon => ansi::float_canon_by_text(self, w, a, parent_prec),
-            F::FloatPrint => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
             // ---- the hooks
             F::ListFilter
             | F::ListTransform
@@ -1207,6 +1146,25 @@ impl EngineStyle {
             Ok(())
         };
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/(the engine style, deleted by the edge replay) EngineStyle db2_call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             // main's EngineStyleDB2 (d8276418e): the binary collation not measured on legend-engine's DB2 text (its
             // composite text, which takes it from here, too), refused by name
             F::BinaryCollate => Err(Refusal::capability(
@@ -1432,8 +1390,7 @@ impl EngineStyle {
             | F::BoolToText
             // main's EngineStyleDB2 (a58084cd9): a Decimal's text its parent's
             | F::DecimalToText
-            | F::FloatCanon
-            | F::FloatPrint
+            | F::FloatShortestText
             | F::VariantElements
             | F::VariantGet
             | F::JsonType
@@ -1446,6 +1403,25 @@ impl EngineStyle {
     fn composite_call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], parent_prec: i32) -> Result<(), Refusal> {
         use SqlFn as F;
         match f {
+            // main's sixteen new functions (merged 2026-11-30 at `8d6bc27c5`), each dialect's own writing of them its
+            // replay's
+            // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/(the engine style, deleted by the edge replay) EngineStyle composite_call
+            F::CastInt
+            | F::CastFloat
+            | F::ConcatWs
+            | F::AcosInDomain
+            | F::AsinInDomain
+            | F::IsNumeric
+            | F::SubstringAsGiven
+            | F::SameInOrder
+            | F::SameInAnyOrder
+            | F::RoundRaw
+            | F::DecimalRaw
+            | F::FloatToText
+            | F::FloatFullText
+            | F::DatetimeToText
+            | F::DatetimeCanonText
+            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
             F::Length => {
                 w.append("char_length(").expr(self, arg(a, 0)?, 0)?.append(")");
                 Ok(())
@@ -1627,8 +1603,7 @@ impl EngineStyle {
             // main's EngineStyleComposite (d8276418e, a58084cd9): both DB2's
             | F::BinaryCollate
             | F::DecimalToText
-            | F::FloatCanon
-            | F::FloatPrint
+            | F::FloatShortestText
             | F::VariantElements
             | F::VariantGet
             | F::JsonType
@@ -2457,27 +2432,12 @@ fn wrap_tds_join_top(query: SqlQuery) -> Result<SqlQuery, Refusal> {
         return Ok(query);
     }
     const WRAP: &str = "tdswrap__";
-    // a placeholder's columns spell unquoted
-    let mut ph_cols = HashSet::new();
-    let mut srcs = VecDeque::from([&s.from]);
-    while let Some(x) = srcs.pop_front() {
-        if let SqlSource::VarSetPlaceholder { outputs, .. } = x {
-            ph_cols.extend(outputs.iter().map(|o| o.name.as_str()));
-        }
-        if let SqlSource::Join { left, right, .. } = x {
-            srcs.push_back(left);
-            srcs.push_back(right);
-        }
-    }
+    // (a cross-store plan variable's columns, spelled unquoted: the variable gone on main, merged 2026-11-30)
     let cols = s
         .outputs
         .iter()
         .map(|o| {
-            let name = if ph_cols.contains(o.name.as_str()) {
-                o.name.clone()
-            } else {
-                format!("\"{}\"", o.name)
-            };
+            let name = format!("\"{}\"", o.name);
             let column = lite_sql::Column {
                 table: Some(WRAP.to_owned()),
                 name,
@@ -2578,12 +2538,6 @@ impl AliasPlan {
                 self.plan_source(left, leftmost, groups);
                 self.plan_source(right, false, groups);
             }
-            // a cross-store plan variable groups by its variable name
-            SqlSource::VarSetPlaceholder { var_name, alias, .. } => {
-                let renamed = next_in_group(&var_name.to_lowercase(), groups);
-                self.renames.insert(alias.clone(), renamed);
-                self.placeholders.insert(alias.clone());
-            }
             SqlSource::Cte { .. }
             | SqlSource::Pivot { .. }
             | SqlSource::Values { .. }
@@ -2627,7 +2581,6 @@ fn first_inner_table(q: &SqlQuery) -> String {
         Some(SqlSource::Cte { name, .. }) => name.to_lowercase(),
         Some(SqlSource::Table { name, .. }) => name.rsplit('.').next().unwrap_or(name).to_lowercase(),
         Some(SqlSource::Subselect { inner, .. }) => first_inner_table(inner),
-        Some(SqlSource::VarSetPlaceholder { var_name, .. }) => var_name.to_lowercase(),
         _ => "subselect".to_owned(),
     }
 }
@@ -2852,13 +2805,6 @@ impl AnsiSqlRenderer for EngineStyle {
                 }
                 written?;
                 w.append(") as \"").append(&self.rename(alias)).append("\"");
-            }
-            SqlSource::VarSetPlaceholder { var_name, alias, .. } => {
-                w.append("(${")
-                    .append(var_name)
-                    .append("}) as \"")
-                    .append(&self.rename(alias))
-                    .append("\"");
             }
             SqlSource::Join {
                 left, right, kind, on, ..
@@ -3453,7 +3399,7 @@ impl EngineTextDialect for EngineStyle {
         Ok(format!(
             "${{renderCollection({}![] \",\" {} \"null\")}}",
             cp.name,
-            self.holder_args(cp.kind)?.replace("\"}", "\" }")
+            self.holder_args(cp.value_type)?.replace("\"}", "\" }")
         ))
     }
 

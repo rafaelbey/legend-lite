@@ -349,19 +349,23 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
                 )));
             }
         },
+        // its rows after its collection, rewritten where it has them (main's, merged 2026-11-30)
         SqlExpr::Membership {
             needle,
             collection,
+            rows,
             r#type,
         } => {
             let needle = boxed(r, needle, c)?;
             let collection = boxed(r, collection, c)?;
+            let rows = rows.map(|o| boxed(r, o, c)).transpose()?;
             if *c {
-                build::membership(*needle, *collection)
+                build::membership_rows(*needle, *collection, rows.map(|o| *o))
             } else {
                 SqlExpr::Membership {
                     needle,
                     collection,
+                    rows,
                     r#type,
                 }
             }
@@ -455,6 +459,7 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
         SqlExpr::Case {
             whens,
             otherwise,
+            reason,
             r#type,
         } => {
             let whens = whens
@@ -467,11 +472,12 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
                 .collect::<Result<Vec<_>, Refusal>>()?;
             let otherwise = otherwise.map(|o| boxed(r, o, c)).transpose()?;
             if *c {
-                build::case(whens, otherwise.map(|o| *o))
+                build::case_reason(whens, otherwise.map(|o| *o), reason)
             } else {
                 SqlExpr::Case {
                     whens,
                     otherwise,
+                    reason,
                     r#type,
                 }
             }
@@ -556,20 +562,23 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
             }
         }
         // rewriteExpr, not the hook alone: a pass reaches the calls nested under the wrapper
+        // Java's `withList`: its flags and stated size kept
         SqlExpr::CheckedOne {
             list,
             scalar_carrier,
             at_least_only,
+            stated_size,
             r#type,
         } => {
             let list = boxed(r, list, c)?;
             if *c {
-                build::checked_one(*list, scalar_carrier, at_least_only)
+                build::checked_one_sized(*list, scalar_carrier, at_least_only, stated_size)
             } else {
                 SqlExpr::CheckedOne {
                     list,
                     scalar_carrier,
                     at_least_only,
+                    stated_size,
                     r#type,
                 }
             }
@@ -590,23 +599,10 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
                 SqlExpr::ScalarSubquery { subquery: q, r#type }
             }
         }
-        SqlExpr::DeferredTdsString {
-            inner,
-            alias,
-            id,
-            form,
-            render_tds_null,
-            r#type,
-        } => match rewrite(r, SqlQuery::Select(inner))?.take(c) {
-            SqlQuery::Select(inner) => SqlExpr::DeferredTdsString {
-                inner,
-                alias,
-                id,
-                form,
-                render_tds_null,
-                r#type,
-            },
-            _ => return Err(Refusal::class_cast("SqlUnion", "SqlSelect")),
+        // its kind kept, its operands rewritten (main's RaiseText, merged 2026-11-30); its type is always VARCHAR
+        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+            kind,
+            operands: exprs(r, operands, c)?,
         },
         SqlExpr::JsonObject { kv, r#type } => {
             let kv = exprs(r, kv, c)?;
@@ -694,17 +690,17 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
         SqlExpr::Cast {
             value,
             target,
-            conform,
+            reason,
             r#type,
         } => {
             let value = boxed(r, value, c)?;
             if *c {
-                build::cast_conform(*value, target, conform)
+                build::cast_reason(*value, target, reason)
             } else {
                 SqlExpr::Cast {
                     value,
                     target,
-                    conform,
+                    reason,
                     r#type,
                 }
             }

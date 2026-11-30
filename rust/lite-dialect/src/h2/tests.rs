@@ -10,7 +10,7 @@ use crate::SqlDialect;
 use crate::build::{bool_lit, call, cast, float_lit, int_lit, null_lit, string_lit};
 use crate::statement::list_text;
 use crate::writer::SqlWriter;
-use lite_sql::{CatalogGrid, DeclaredKind, Offset, ParamKind};
+use lite_sql::{CatalogGrid, DeclaredKind, Offset, ParamValueType};
 
 // ---- builders
 
@@ -81,9 +81,8 @@ fn key(e: SqlExpr, ascending: bool, null_order: Option<NullOrder>) -> SortKey {
 fn param(name: &str, r#type: TypeFact, declared: Option<DeclaredKind>) -> SqlExpr {
     SqlExpr::PlanParam {
         name: name.into(),
-        kind: ParamKind::Other,
+        value_type: ParamValueType::Other,
         optional: false,
-        enum_map_fn: None,
         r#type,
         declared,
     }

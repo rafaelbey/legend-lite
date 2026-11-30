@@ -93,22 +93,7 @@ impl Snowflake {
         Ok(())
     }
 
-    /// Pure's literal spelling of a Float (Java's `floatCanon`): the digits placed by their exponent at every
-    /// magnitude, every zero `0.0`; NaN and the infinities the database's text with `.0`.
-    pub(super) fn float_canon(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
-        let p = self.shortest_digits(v, |d| {
-            format!(
-                "CASE WHEN {} THEN CAST({} AS VARCHAR) || '.0' WHEN {} = 0 THEN '0.0' ELSE {} || {} END",
-                non_finite(&d.value),
-                d.value,
-                d.value,
-                d.sign,
-                d.unfolded()
-            )
-        });
-        w.piece(&*p)?;
-        Ok(())
-    }
+    // (`floatCanon`, Pure's literal spelling of a Float: gone with FLOAT_CANON on main, `8a718b128`, merged 2026-11-30)
 
     /// Pure's print form of a Float (Java's `floatPrint`): the text where it is plain; past it, a whole value's exact
     /// digits under 10^38 with `.0`; a value from 10^-17 below 10^-4 at eighteen places trimmed; else the text with

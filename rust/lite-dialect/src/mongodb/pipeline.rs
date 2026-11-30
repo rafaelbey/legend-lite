@@ -91,9 +91,6 @@ fn base_of(src: &SqlSource) -> Result<Option<String>, Refusal> {
         SqlSource::Join { left, .. } => base_of(left),
         SqlSource::Values { .. } | SqlSource::Dual => Ok(None),
         SqlSource::Cte { .. } => Err(Refusal::capability("a CTE reference reached MongoDb: no shape yet")),
-        SqlSource::VarSetPlaceholder { var_name, .. } => Err(Refusal::illegal_state(format!(
-            "a plan variable ({var_name}) reached an executable dialect: plan-text vocabulary only"
-        ))),
         SqlSource::RawSql { .. } => Err(Refusal::capability(
             "a raw statement as a relation reached MongoDb: a user's own pipeline as a source is not run yet",
         )),

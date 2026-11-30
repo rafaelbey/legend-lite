@@ -104,8 +104,6 @@ impl FoldsAsRecursiveCtes {
             SqlExpr::Exists { .. }
             | SqlExpr::InSubquery { .. }
             | SqlExpr::Quantified { .. }
-            | SqlExpr::DeferredTdsString { .. }
-            | SqlExpr::TempTableInSplice { .. }
             | SqlExpr::RowOrder { .. }
             | SqlExpr::StoredRead { .. }
             | SqlExpr::Star { .. }
