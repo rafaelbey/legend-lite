@@ -17,7 +17,7 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_javacompat::character;
-use lite_sql::{DateFmt, DateFmtPart, DatePart, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
+use lite_sql::{DateFmt, DateFmtPart, DatePart, RaiseKind, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
 
 fn wall(f: SqlFn, why: &str) -> Refusal {
     Refusal::capability(format!("{f} reached BigQuery: {why}"))
@@ -624,7 +624,9 @@ impl BigQuery {
                     .expr(self, ks, 0)?
                     .append(") <> ARRAY_LENGTH(");
                 w.expr(self, vs, 0)?;
-                w.append(") THEN ERROR('The map key list does not align with the map value list.') ELSE ");
+                w.append(") THEN ");
+                self.map_raise(w, RaiseKind::MapKeysMisaligned)?;
+                w.append(" ELSE ");
                 w.piece(&*self.keys_checked(ks, e.clone(), e.clone(), zipped))?
                     .append(" END)");
             }
@@ -679,18 +681,25 @@ impl BigQuery {
         pc(move |w| {
             w.append(&format!("(CASE WHEN (SELECT COUNTIF({k} IS NULL) FROM UNNEST("))
                 .expr(self, xs, 0)?;
-            w.append(&format!(
-                ") AS {e}) > 0 THEN ERROR('Map keys can not be NULL.') WHEN (SELECT COUNT(DISTINCT {k}) "
-            ));
+            w.append(&format!(") AS {e}) > 0 THEN "));
+            self.map_raise(w, RaiseKind::MapKeyNull)?;
+            w.append(&format!(" WHEN (SELECT COUNT(DISTINCT {k}) "));
             w.append("FROM UNNEST(")
                 .expr(self, xs, 0)?
                 .append(&format!(") AS {e}) < ARRAY_LENGTH("));
-            w.expr(self, xs, 0)?
-                .append(") THEN ERROR('Map keys must be unique.') ELSE ")
-                .piece(&*then)?;
+            w.expr(self, xs, 0)?.append(") THEN ");
+            self.map_raise(w, RaiseKind::MapKeysNotUnique)?;
+            w.append(" ELSE ").piece(&*then)?;
             w.append(" END)");
             Ok(())
         })
+    }
+
+    /// A map's raise of `kind`, inside the platform's envelope, its kind alone (Java's `mapRaise`, main's D1.1 and
+    /// raises as sites: until then these three raised a bare ERROR('...') outside it).
+    fn map_raise(&self, w: &mut SqlWriter, kind: RaiseKind) -> Result<(), Refusal> {
+        let args = ansi::raise_args(self, kind, &[])?;
+        ansi::raise_envelope(self, w, &args, "ERROR")
     }
 
     /// A map cast to another map's key and value types, entry by entry (Java's `mapAs`).

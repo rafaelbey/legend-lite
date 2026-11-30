@@ -1597,7 +1597,9 @@ impl AnsiSqlRenderer for BigQuery {
             let t = self.bq_type(&out.r#type)?;
             let datetime = t == "DATETIME";
             w.append(if datetime { "CAST(IF(TRUE, " } else { "IF(TRUE, " });
-            ansi::raise_envelope(self, w, args, "ERROR")?;
+            // its raise's message made this dialect's text first (Java's `raiseEnvelope(writer, raised(call).args(), ...)`)
+            let args = ansi::raised(self, SqlFn::Error, args)?;
+            ansi::raise_envelope(self, w, &args, "ERROR")?;
             if datetime {
                 w.append(", CAST(NULL AS STRING)) AS DATETIME)");
             } else {

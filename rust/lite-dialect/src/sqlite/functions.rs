@@ -16,7 +16,7 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_javacompat::character;
-use lite_sql::{AggFn, DateFmt, DateFmtPart, DatePart, Lambda, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
+use lite_sql::{AggFn, DateFmt, DateFmtPart, DatePart, Lambda, RaiseKind, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
 use std::borrow::Cow;
 
 const UTC_ZONES: &[&str] = &["UTC", "GMT", "Etc/UTC", "Z"];
@@ -461,7 +461,16 @@ impl Sqlite {
                 w.append(" IS NULL THEN NULL ELSE coalesce(");
                 self.add_interval(a, t)?(w)?;
                 w.append(", ");
-                let past = [build::string_lit("a date past the years 0000-9999 has no SQLite value")];
+                // DATE_PAST_YEARS, its facts the years and the database (main's raises as sites)
+                let past = ansi::raise_args(
+                    self,
+                    RaiseKind::DatePastYears,
+                    &[
+                        build::string_lit("0000"),
+                        build::string_lit("9999"),
+                        build::string_lit("SQLite"),
+                    ],
+                )?;
                 self.raise(&past)(w)?;
                 w.append(") END)");
                 Ok(())
@@ -597,11 +606,12 @@ impl Sqlite {
             .append(name);
         w.append("(").expr(self, &a[0], 0)?.append("), ");
         // register S138 (the user's ruling, 2026-11-05; main's SQLite.java): the guard exists because the database cannot
-        // hold NaN (the engine's answer), and says so
-        let undefined = [build::string_lit(&format!(
-            "{} of a value outside [-1, 1] is NaN, which this database cannot hold",
-            f.as_str().to_lowercase()
-        ))];
+        // hold NaN (the engine's answer), and says so -- INVERSE_TRIG_NAN, its fact the function (main's raises as sites)
+        let undefined = ansi::raise_args(
+            self,
+            RaiseKind::InverseTrigNan,
+            &[build::string_lit(&f.as_str().to_lowercase())],
+        )?;
         self.raise(&undefined)(w)?;
         w.append(") END)");
         Ok(())
@@ -1581,22 +1591,15 @@ impl Sqlite {
     /// Pure's parseDate of a text: its date's fields padded, its time and fraction as written; a text that is no
     /// date raises (Java's `parsedDate`).
     fn parsed_date<'a>(&'a self, x: &'a SqlExpr) -> P<'a> {
-        let message = vec![build::call(
-            SqlFn::Concat,
-            vec![
-                build::string_lit("Could not parse '"),
-                x.clone(),
-                build::string_lit("' as a date"),
-            ],
-        )];
-        let raised = self.raise_owned(message);
         let held = padded(date_time_text(self.ex(x, 0)));
         pc(move |w| {
             w.append(
                 "(SELECT CASE WHEN date(substr(__pp.t, 1, 10)) = substr(__pp.t, 1, 10) AND (length(__pp.t) = 10 OR \
                  substr(__pp.t, 11, 1) = ' ') THEN __pp.t ELSE ",
             );
-            raised(w)?;
+            // TEXT_NOT_DATE, its operand the text (main's raises as sites): its site taken where it is written
+            let message = ansi::raise_args(self, RaiseKind::TextNotDate, std::slice::from_ref(x))?;
+            self.raise(&message)(w)?;
             w.append(" END FROM (SELECT ");
             held(w)?;
             w.append(" AS t) AS __pp)");

@@ -821,9 +821,10 @@ impl AnsiSqlRenderer for MongoDb {
                 list,
                 scalar_carrier,
                 at_least_only,
+                stated_size,
                 ..
             } => {
-                return self.checked_one(w, list, *scalar_carrier, *at_least_only, parent_prec);
+                return self.checked_one(w, list, *scalar_carrier, *at_least_only, *stated_size, parent_prec);
             }
             SqlExpr::CompactList { list, .. } => return self.compact_list(w, list, parent_prec),
             // a raise's message where a raise is not, written as a raise's is (Java's raiseMessage; main's raises as

@@ -18,7 +18,7 @@ use crate::refusal::{Refusal, arg};
 use crate::renderer::AnsiSqlRenderer;
 use crate::writer::SqlWriter;
 use lite_javacompat::character;
-use lite_sql::{AggFn, DateFmt, DateFmtPart, DatePart, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
+use lite_sql::{AggFn, DateFmt, DateFmtPart, DatePart, RaiseKind, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
 
 /// The zones whose wall time is UTC's (Java's `UTC_ZONES`).
 const UTC_ZONES: &[&str] = &["UTC", "GMT", "Etc/UTC", "Z"];
@@ -493,10 +493,12 @@ impl MariaDb {
                 w.append(" IS NULL THEN NULL ELSE coalesce(");
                 let added = self.add_interval(a)?;
                 w.piece(&*added)?.append(", ");
-                let message = [build::string_lit(&format!(
-                    "a date past the year 9999 has no {} value",
-                    self.product()
-                ))];
+                // DATE_PAST_YEARS, its facts the year and the database (main's raises as sites, merged 2026-11-30)
+                let message = ansi::raise_args(
+                    self,
+                    RaiseKind::DatePastYears,
+                    &[build::string_lit("9999"), build::string_lit(self.product())],
+                )?;
                 let raise = self.raise(&message, call_type);
                 w.piece(&*raise)?.append(") END)");
                 Ok(())
@@ -637,11 +639,12 @@ impl MariaDb {
             .append(name);
         w.append("(").expr(self, x, 0)?.append("), ");
         // register S138 (the user's ruling, 2026-11-05; main's MariaDb.java): the guard exists because the database cannot
-        // hold NaN (the engine's answer), and says so
-        let message = [build::string_lit(&format!(
-            "{} of a value outside [-1, 1] is NaN, which this database cannot hold",
-            f.as_str().to_lowercase()
-        ))];
+        // hold NaN (the engine's answer), and says so -- INVERSE_TRIG_NAN, its fact the function (main's raises as sites)
+        let message = ansi::raise_args(
+            self,
+            RaiseKind::InverseTrigNan,
+            &[build::string_lit(&f.as_str().to_lowercase())],
+        )?;
         let raise = self.raise(&message, Some(&SqlType::Scalar(Scalar::Double)));
         w.piece(&*raise)?.append(") END)");
         Ok(())
@@ -693,7 +696,8 @@ impl MariaDb {
         }
     }
 
-    /// Java's `branch`: a CASE branch, error() raised in the CASE's own type.
+    /// Java's `branch`: a CASE branch, error() raised in the CASE's own type -- its raise's message made this
+    /// dialect's text here (Java's `raise(raised(c).args(), slot)`, main's raises as sites).
     pub(super) fn branch<'a>(&'a self, e: &'a SqlExpr, slot: Option<&SqlType>) -> Result<P<'a>, Refusal> {
         if let SqlExpr::Call {
             r#fn: SqlFn::Error,
@@ -701,7 +705,14 @@ impl MariaDb {
             r#type,
         } = e
         {
-            return Ok(self.raise(args, slot.or(fact_type(r#type))));
+            let slot = slot.or(fact_type(r#type));
+            return Ok(match ansi::raised(self, SqlFn::Error, args)? {
+                std::borrow::Cow::Borrowed(args) => self.raise(args, slot),
+                std::borrow::Cow::Owned(args) => {
+                    let slot = slot.cloned();
+                    pc(move |w| self.raise(&args, slot.as_ref())(w))
+                }
+            });
         }
         Ok(self.ex(e, 0))
     }
@@ -1933,14 +1944,8 @@ impl MariaDb {
                 .append(" IS NULL THEN NULL ELSE coalesce(");
             let utc = utc_of(self.ex(x, 0));
             w.piece(&*utc)?.append(", ");
-            let message = [build::call(
-                SqlFn::Concat,
-                vec![
-                    build::string_lit("Could not parse '"),
-                    x.clone(),
-                    build::string_lit("' as a date"),
-                ],
-            )];
+            // TEXT_NOT_DATE, its operand the text (main's raises as sites)
+            let message = ansi::raise_args(self, RaiseKind::TextNotDate, std::slice::from_ref(x))?;
             let raise = self.raise(&message, Some(&SqlType::Scalar(Scalar::Timestamp)));
             w.piece(&*raise)?.append(") END)");
             Ok(())

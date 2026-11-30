@@ -1040,7 +1040,7 @@ fn a_csv_load_is_read_by_duckdbs_read_csv_and_h2s_csvread() {
     );
     assert_eq!(
         dispatch(r#"{"dialect":"H2"}"#, "csvLoad", &format!(r#"{{"load":{LOAD_CSV}}}"#)).unwrap(),
-        r#"{"statements":["SET @legend_csv = ?","INSERT INTO T (a, b) SELECT NULLIF(C0, ''), NULLIF(C1, '') FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0,C1,C2', 'charset=UTF-8 fieldSeparator=, fieldDelimiter=\" escape=\" preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE CASE WHEN \"C2\" IS NOT NULL THEN SIGNAL('45000', CHAR(31) || ('a record of the CSV file has more cells than its table''s 2 column(s)') || CHAR(31)) ELSE TRUE END"],"after":["SET @legend_csv = NULL"],"sites":[]}"#
+        r#"{"statements":["SET @legend_csv = ?","INSERT INTO T (a, b) SELECT NULLIF(C0, ''), NULLIF(C1, '') FROM (SELECT * FROM CSVREAD(@legend_csv, 'C0,C1,C2', 'charset=UTF-8 fieldSeparator=, fieldDelimiter=\" escape=\" preserveWhitespace=true') OFFSET 1 ROW) AS x WHERE CASE WHEN \"C2\" IS NOT NULL THEN SIGNAL('45000', CHAR(31) || ('\u001cLG#1') || CHAR(31)) ELSE TRUE END"],"after":["SET @legend_csv = NULL"],"sites":[{"n":1,"kind":"CSV_TOO_WIDE","operands":[{"_type":"intLit","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BIGINT"},"nullable":false},"value":2}]}]}"#
     );
     let sqlite = dispatch(
         r#"{"dialect":"SQLite"}"#,

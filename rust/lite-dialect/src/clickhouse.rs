@@ -35,8 +35,9 @@ use lite_sql::{
     OutputCol, Projection, Quantifier, Reducer, Scalar, SortKey, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
     SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::LazyLock;
 
 mod aggregates;
@@ -64,6 +65,73 @@ pub struct ClickHouse {
     nesting: Cell<usize>,
     /// Java's `correlatedExists`: whether the root statement being written holds a correlated subquery.
     correlated_exists: Cell<bool>,
+    /// Java's `lambdas` (main's b87d3e789a, merged 2026-11-30): how deep the writer is in a lambda's body, where
+    /// ClickHouse evaluates every branch of a CASE for every element, so a branch's raise carries its own guard.
+    lambdas: Cell<usize>,
+    /// Java's `raiseGuards`: inside a lambda's body, the conditions under which each CASE branch being written is the one
+    /// taken, outermost first (Java's deque reversed); a raise written there raises only where all hold (`error`).
+    raise_guards: RefCell<RaiseGuards>,
+}
+
+/// Java's `raiseGuards`' deque, outermost first.
+#[derive(Default)]
+struct RaiseGuards(Vec<RaiseGuard>);
+
+impl std::fmt::Debug for RaiseGuards {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "RaiseGuards({})", self.0.len())
+    }
+}
+
+/// One of Java's `raiseGuards`: a condition written where a raise's guard is (a piece over the dialect, owning what it
+/// writes).
+pub(crate) type RaiseGuard = Rc<dyn Fn(&ClickHouse, &mut SqlWriter) -> Result<(), Refusal>>;
+
+impl ClickHouse {
+    /// Java's `guardedError`: `raise` (an `ERROR` call's arguments, its message a raise text) written in a branch this
+    /// dialect writes as text, taken where `taken` holds: inside a lambda the raise carries it (`error`), as a CASE of
+    /// the MIR's branch's raise does.
+    pub(crate) fn guarded_error(&self, w: &mut SqlWriter, raise: &[SqlExpr], taken: RaiseGuard) -> Result<(), Refusal> {
+        let guarded = self.lambdas.get() > 0;
+        if guarded {
+            self.raise_guards.borrow_mut().0.push(taken);
+        }
+        let written = self.error(w, raise);
+        if guarded {
+            self.raise_guards.borrow_mut().0.pop();
+        }
+        written
+    }
+
+    /// `branch` written under `guard` (Java's push/try/finally pop around a branch) where it is one.
+    fn under_guard(&self, guard: Option<RaiseGuard>, branch: &P<'_>, w: &mut SqlWriter) -> Result<(), Refusal> {
+        let guarded = guard.is_some();
+        if let Some(g) = guard {
+            self.raise_guards.borrow_mut().0.push(g);
+        }
+        let written = branch(w);
+        if guarded {
+            self.raise_guards.borrow_mut().0.pop();
+        }
+        written
+    }
+}
+
+/// Java's `allOf`: the conjunction of `conditions`, true where there are none.
+fn all_of(conditions: &[SqlExpr]) -> SqlExpr {
+    let Some((first, rest)) = conditions.split_first() else {
+        return build::bool_lit(true);
+    };
+    rest.iter()
+        .fold(first.clone(), |out, c| build::call(SqlFn::And, vec![out, c.clone()]))
+}
+
+/// A raise's guard that writes `e` (Java's `x -> x.expr(guard, 0)`).
+fn expr_guard(e: SqlExpr) -> RaiseGuard {
+    Rc::new(move |d: &ClickHouse, w: &mut SqlWriter| {
+        w.expr(d, &e, 0)?;
+        Ok(())
+    })
 }
 
 impl ClickHouse {
@@ -367,10 +435,6 @@ fn inner_as_output(
         Ok(Rw::Same(x))
     })
 }
-
-/// The message a date-time parameter of a digit past the microsecond raises (Java's `FRACTION`, main's S181, A7).
-const FRACTION: &str =
-    "a DateTime parameter has more fraction digits than ClickHouse keeps (6): refused, never cut (S181)";
 
 /// A date's text, refused outside ClickHouse's dates, 1900 to 2299 (Java's `inRange`; its year `^(-?\d+)-`, read by
 /// `Integer.parseInt`).
@@ -1368,19 +1432,69 @@ impl AnsiSqlRenderer for ClickHouse {
         let as_text = r#type
             .as_text
             .ok_or_else(|| Refusal::null_pointer("a date bound as its text"))?;
-        let range = crate::build::string_lit(functions::DATE_RANGE);
-        let fraction = crate::build::string_lit(FRACTION);
-        // a value of a digit past the six kept raises too (S181, A7: never cut)
+        // a value of a digit past the six kept raises too (S181, A7: never cut). In a lambda each raise carries the
+        // condition its branch is taken on (guarded_error: a CASE there evaluates every branch); a NULL parameter makes
+        // both conditions NULL, which raises neither (main's b87d3e789a)
+        let bind = ansi::text_bind(p, as_text)?;
+        let year_outside: RaiseGuard = {
+            let bind = bind.clone();
+            Rc::new(move |_: &ClickHouse, w: &mut SqlWriter| {
+                w.append("toInt32(substring(")
+                    .bind(bind.clone())
+                    .append(", 1, 4)) NOT BETWEEN 1900 AND 2299");
+                Ok(())
+            })
+        };
+        let fraction_past: RaiseGuard = {
+            let bind = bind.clone();
+            Rc::new(move |_: &ClickHouse, w: &mut SqlWriter| {
+                w.append("substring(")
+                    .bind(bind.clone())
+                    .append(", 27) NOT IN ('', '000')");
+                Ok(())
+            })
+        };
         w.append("CASE WHEN ")
             .bind(ansi::text_bind(p, as_text)?)
-            .append(" IS NULL THEN NULL WHEN toInt32(substring(")
-            .bind(ansi::text_bind(p, as_text)?)
-            .append(", 1, 4)) NOT BETWEEN 1900 AND 2299 THEN CAST(");
-        self.error(w, std::slice::from_ref(&range))?;
-        w.append(&format!(" AS {}) WHEN substring(", r#type.name))
-            .bind(ansi::text_bind(p, as_text)?)
-            .append(", 27) NOT IN ('', '000') THEN CAST(");
-        self.error(w, std::slice::from_ref(&fraction))?;
+            .append(" IS NULL THEN NULL WHEN ");
+        year_outside(self, w)?;
+        w.append(" THEN CAST(");
+        // DATE_OUTSIDE_YEARS, its facts the years and the database (main's BE-P)
+        self.guarded_error(
+            w,
+            &[functions::raise_text(
+                lite_sql::RaiseKind::DateOutsideYears,
+                vec![
+                    build::string_lit("1900"),
+                    build::string_lit("2299"),
+                    build::string_lit("ClickHouse"),
+                ],
+            )],
+            year_outside.clone(),
+        )?;
+        w.append(&format!(" AS {}) WHEN ", r#type.name));
+        fraction_past(self, w)?;
+        w.append(" THEN CAST(");
+        // the kind, the parameter's name, the database, the digits kept (main's BE audit 4's M1)
+        let taken: RaiseGuard = Rc::new(move |d: &ClickHouse, w: &mut SqlWriter| {
+            w.append("NOT coalesce(");
+            year_outside(d, w)?;
+            w.append(", false) AND ");
+            fraction_past(d, w)
+        });
+        self.guarded_error(
+            w,
+            &[functions::raise_text(
+                lite_sql::RaiseKind::ParameterFractionNotKept,
+                vec![
+                    build::string_lit("DateTime"),
+                    build::string_lit(p.name),
+                    build::string_lit("ClickHouse"),
+                    build::int_lit(6),
+                ],
+            )],
+            taken,
+        )?;
         w.append(&format!(" AS {}) ELSE toDateTime64(substring(", r#type.name))
             .bind(ansi::text_bind(p, as_text)?)
             .append(", 1, 26), 6, 'UTC') END");
@@ -1514,15 +1628,33 @@ impl AnsiSqlRenderer for ClickHouse {
         let slot = fact_type(r#type);
         let unify = needs_unifying(whens.iter().map(|wh| &wh.then).chain(otherwise));
         w.append("CASE");
+        // inside a lambda every branch is evaluated (lambdas): each branch is written under the condition it is taken
+        // on, for a raise in it to raise there alone (main's b87d3e789a)
+        let guarded = self.lambdas.get() > 0;
+        let mut not_taken: Vec<SqlExpr> = Vec::new();
         for wh in whens {
             w.append(" WHEN ").expr(self, &wh.condition, 0)?.append(" THEN ");
+            let guard = guarded.then(|| {
+                let mut taken = not_taken.clone();
+                taken.push(wh.condition.clone());
+                expr_guard(all_of(&taken))
+            });
             let b = self.branch(&wh.then, slot, unify)?;
-            b(w)?;
+            self.under_guard(guard, &b, w)?;
+            // a CASE takes a later branch where this condition is false or NULL
+            not_taken.push(build::call(
+                SqlFn::Not,
+                vec![build::call(
+                    SqlFn::Coalesce,
+                    vec![wh.condition.clone(), build::bool_lit(false)],
+                )],
+            ));
         }
         if let Some(o) = otherwise {
             w.append(" ELSE ");
+            let guard = guarded.then(|| expr_guard(all_of(&not_taken)));
             let b = self.branch(o, slot, unify)?;
-            b(w)?;
+            self.under_guard(guard, &b, w)?;
         }
         w.append(" END");
         Ok(())
@@ -1530,6 +1662,13 @@ impl AnsiSqlRenderer for ClickHouse {
 
     fn expr(&self, w: &mut SqlWriter, e: &SqlExpr, parent_prec: i32) -> Result<(), Refusal> {
         match e {
+            // a raise reaches its writer with its site's values, before its text is the site's token (`error` reads
+            // them; the base rewrites the call first, `raised`)
+            SqlExpr::Call {
+                r#fn: SqlFn::Error,
+                args,
+                ..
+            } => self.error(w, args),
             // an Int64: a bare literal is typed by its magnitude
             SqlExpr::IntLit { value, .. } => {
                 w.append(&format!("toInt64({value})"));
@@ -1699,8 +1838,11 @@ impl AnsiSqlRenderer for ClickHouse {
             let ps = l.params.iter().map(|p| self.param(p)).collect::<Result<Vec<_>, _>>()?;
             format!("({})", ps.join(", "))
         };
-        w.append(&head).append(" -> ").expr(self, &l.body, 0)?;
-        Ok(())
+        w.append(&head).append(" -> ");
+        self.lambdas.set(self.lambdas.get() + 1);
+        let written = w.expr(self, &l.body, 0).map(|_| ());
+        self.lambdas.set(self.lambdas.get() - 1);
+        written
     }
 
     fn list_call(&self, w: &mut SqlWriter, f: SqlFn, args: &[SqlExpr]) -> Result<(), Refusal> {

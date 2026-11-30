@@ -1380,6 +1380,96 @@ impl AnsiSqlRenderer for DuckDb {
 
     /// A scalar cast of a variant access extracts text first (`->>`); a whole stored Variant casts as it is, but to
     /// text.
+    /// A literal only (main's register S399, merged 2026-11-30): a TIMESTAMP literal is microseconds; any other value
+    /// DuckDB types as a date-time may be a `TIMESTAMP_NS` its type does not say, read by `judged_cast`.
+    fn judges_as_held(&self, value: &SqlExpr, target: &SqlType, reason: lite_sql::Reason) -> bool {
+        reason == lite_sql::Reason::Judge
+            && matches!(value, SqlExpr::TimestampLit { .. })
+            && ansi::judges_as_held(value, target, reason)
+    }
+
+    /// The judge's instant (register S399; S181, the user's rule of 2026-11-22; Java's `variantAwareCast`'s judged
+    /// arms): to the microsecond (`JUDGE`), a value DuckDB types as a date-time read as its TIMESTAMP, a nanosecond one
+    /// with a digit past the sixth refused, and one written as its text read as DuckDB's TIMESTAMP, a text with a
+    /// nonzero digit past the sixth refused; to the nanosecond (`JUDGE_NANOS`), DuckDB's TIMESTAMP_NS, a value outside
+    /// the days it holds refused, a text with a nonzero digit past the ninth too.
+    fn judged_cast(
+        &self,
+        w: &mut SqlWriter,
+        v: &SqlExpr,
+        target: &SqlType,
+        reason: lite_sql::Reason,
+    ) -> Result<(), Refusal> {
+        let typed = matches!(
+            v.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Timestamp),
+                ..
+            }
+        );
+        if *target == SqlType::Scalar(Scalar::Timestamp) && reason == lite_sql::Reason::Judge {
+            if typed {
+                w.append("(CASE WHEN ")
+                    .expr(self, v, 4)?
+                    .append(" IS NULL THEN NULL WHEN CAST(");
+                w.expr(self, v, 0)?
+                    .append(" AS TIMESTAMP) <> ")
+                    .expr(self, v, 4)?
+                    .append(" THEN ");
+                ansi::judged_raise(self, w, 6)?;
+                w.append(" ELSE CAST(").expr(self, v, 0)?.append(" AS TIMESTAMP) END)");
+                return Ok(());
+            }
+            let pattern = ansi::digit_past(6);
+            return ansi::judged_text(
+                self,
+                w,
+                v,
+                6,
+                &|w: &mut SqlWriter| {
+                    w.append("regexp_matches(")
+                        .expr(self, v, 0)?
+                        .append(&format!(", '{pattern}')"));
+                    Ok(())
+                },
+                &|w: &mut SqlWriter| {
+                    w.append("CAST(").expr(self, v, 0)?.append(" AS TIMESTAMP)");
+                    Ok(())
+                },
+            );
+        }
+        if *target == SqlType::Scalar(Scalar::Timestamp) && reason == lite_sql::Reason::JudgeNanos {
+            let micros = |w: &mut SqlWriter| -> Result<(), Refusal> {
+                if typed {
+                    w.expr(self, v, 0)?;
+                } else {
+                    w.append("CAST(").expr(self, v, 0)?.append(" AS TIMESTAMP)");
+                }
+                Ok(())
+            };
+            w.append("(CASE WHEN ")
+                .expr(self, v, 4)?
+                .append(" IS NULL THEN NULL WHEN ");
+            if !typed {
+                w.append("regexp_matches(")
+                    .expr(self, v, 0)?
+                    .append(&format!(", '{}') THEN ", ansi::digit_past(9)));
+                ansi::judged_raise(self, w, 9)?;
+                w.append(" WHEN ");
+            }
+            micros(w)?;
+            w.append(&format!(" < TIMESTAMP '{FIRST_NANOS_DAY}' OR "));
+            micros(w)?;
+            w.append(&format!(" >= TIMESTAMP '{DAY_PAST_NANOS}' THEN "));
+            ansi::judged_range_raise(self, w, FIRST_NANOS_DAY, "2262-04-10")?;
+            w.append(" ELSE CAST(")
+                .expr(self, v, 0)?
+                .append(" AS TIMESTAMP_NS) END)");
+            return Ok(());
+        }
+        self.variant_aware_cast(w, v, target, false)
+    }
+
     fn variant_aware_cast(
         &self,
         w: &mut SqlWriter,
@@ -1541,6 +1631,11 @@ impl DuckDb {
         )
     }
 }
+
+/// The days DuckDB's `TIMESTAMP_NS` holds, whole (Java's `FIRST_NANOS_DAY`, `DAY_PAST_NANOS`; measured on 1.5.6,
+/// 2026-11-22).
+const FIRST_NANOS_DAY: &str = "1677-09-22";
+const DAY_PAST_NANOS: &str = "2262-04-11";
 
 impl DuckDb {
     /// `writer.function(name, args)`: this database's plain spelling of a call.

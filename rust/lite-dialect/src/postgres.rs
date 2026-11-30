@@ -28,8 +28,8 @@ use crate::writer::SqlWriter;
 use crate::{build, carrier, raw_sql};
 use lite_sql::{
     AggFn, Bound, Column, ColumnKind, ColumnType, Cte, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlDdl,
-    SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
+    JsonArrayAggKey, JsonKind, Lambda, NameQuoting, Origin, Projection, RaiseKind, Reducer, Scalar, SortKey, SqlAgg,
+    SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::sync::LazyLock;
 
@@ -794,13 +794,13 @@ impl Postgres {
             w.append("(CASE WHEN (SELECT count(*) FROM ");
             unnest(entries.clone())(w)?;
             w.append(" AS __mk(e) WHERE jsonb_typeof(e -> 'key') = 'null') > 0 THEN ");
-            self.map_raise("Map keys can not be NULL.")(w)?;
+            self.map_raise(RaiseKind::MapKeyNull)?(w)?;
             w.append(" WHEN (SELECT count(DISTINCT e -> 'key') FROM ");
             unnest(entries.clone())(w)?;
             w.append(" AS __mk(e)) < cardinality(");
             entries(w)?;
             w.append(") THEN ");
-            self.map_raise("Map keys must be unique.")(w)?;
+            self.map_raise(RaiseKind::MapKeysNotUnique)?(w)?;
             w.append(" ELSE ");
             entries(w)?;
             w.append(" END)");
@@ -808,15 +808,16 @@ impl Postgres {
         })
     }
 
-    /// DuckDB's map error, raised as a map (the CASE's type).
-    fn map_raise<'a>(&'a self, message: &str) -> P<'a> {
-        let raised = self.raise(vec![build::string_lit(message)], None, true);
-        pc(move |w| {
+    /// A map's raise of `kind`, raised as a map (the CASE's type; Java's `mapRaise`): its kind alone (main's raises as
+    /// sites), its site taken when the raise is made, as Java's `raiseArgs` is.
+    fn map_raise<'a>(&'a self, kind: RaiseKind) -> Result<P<'a>, Refusal> {
+        let raised = self.raise(ansi::raise_args(self, kind, &[])?, None, true);
+        Ok(pc(move |w| {
             w.append("CAST(");
             raised(w)?;
             w.append(" AS JSONB[])");
             Ok(())
-        })
+        }))
     }
 
     /// The map calls: a map is its entries in order, a `JSONB[]` of `{"key": k, "value": v}`.
@@ -881,7 +882,7 @@ impl Postgres {
                     .expr(self, ks, 0)?
                     .append(") <> cardinality(");
                 w.expr(self, vs, 0)?.append(") THEN ");
-                self.map_raise("The map key list does not align with the map value list.")(w)?;
+                self.map_raise(RaiseKind::MapKeysMisaligned)?(w)?;
                 w.append(" ELSE ");
                 self.keys_checked(entries)(w)?;
                 w.append(" END)");
@@ -1138,6 +1139,18 @@ impl Postgres {
     /// then the slot's own type where a CASE branch IS the raise; a raise whose value is a list or a map (the kind
     /// unnest takes), or one written where the planner evaluates, carries an empty VOLATILE term (Java's `raise`).
     fn raise<'a, A: AsRef<[SqlExpr]> + 'a>(&'a self, a: A, slot: Option<SqlType>, unnestable: bool) -> P<'a> {
+        self.raise_on_row(a, slot, unnestable, None)
+    }
+
+    /// `raise` whose message also joins `row_term` cut to nothing, so it depends on the row (Java's four-argument
+    /// `raise`, for `raise_as`).
+    fn raise_on_row<'a, A: AsRef<[SqlExpr]> + 'a>(
+        &'a self,
+        a: A,
+        slot: Option<SqlType>,
+        unnestable: bool,
+        row_term: Option<SqlExpr>,
+    ) -> P<'a> {
         let text_piece = pc(move |w| {
             let a = a.as_ref();
             w.append("CAST(CAST(chr(31) || ");
@@ -1145,6 +1158,11 @@ impl Postgres {
                 w.expr(self, &a[1], 0)?.append(" || chr(30) || ");
             }
             w.append("(").expr(self, arg(a, 0)?, 0)?.append(") || chr(31)");
+            if let Some(row_term) = &row_term {
+                w.append(" || left(CAST(")
+                    .expr(self, row_term, 0)?
+                    .append(" AS VARCHAR), 0)");
+            }
             let volatile = unnestable || w.in_planned();
             w.append(if volatile {
                 " || left(CAST(random() AS VARCHAR), 0)"
@@ -1175,21 +1193,22 @@ impl Postgres {
     }
 
     /// `raise(a, slot)`: unnestable when the slot is a list or a map.
-    fn raise_in<'a>(&'a self, a: &'a [SqlExpr], slot: Option<&SqlType>) -> P<'a> {
+    fn raise_in<'a, A: AsRef<[SqlExpr]> + 'a>(&'a self, a: A, slot: Option<&SqlType>) -> P<'a> {
         let unnestable = matches!(slot, Some(SqlType::Array { .. } | SqlType::Map { .. }));
         self.raise(a, slot.cloned(), unnestable)
     }
 
-    /// A CASE branch: one that IS error() raised in the CASE's own type.
-    fn branch<'a>(&'a self, value: &'a SqlExpr, slot: Option<&SqlType>) -> P<'a> {
-        match value {
+    /// A CASE branch: one that IS error() raised in the CASE's own type, its raise's message made this dialect's text
+    /// here (Java's `raise(raised(call).args(), slot)`, main's raises as sites).
+    fn branch<'a>(&'a self, value: &'a SqlExpr, slot: Option<&SqlType>) -> Result<P<'a>, Refusal> {
+        Ok(match value {
             SqlExpr::Call {
                 r#fn: SqlFn::Error,
                 args,
                 ..
-            } => self.raise_in(args, slot),
+            } => self.raise_in(ansi::raised(self, SqlFn::Error, args)?, slot),
             other => self.ex(other, 0),
-        }
+        })
     }
 
     /// COALESCE: an empty list arm takes another arm's type (`'{}'`, which Postgres resolves against them).
@@ -2466,7 +2485,8 @@ impl AnsiSqlRenderer for Postgres {
                 ..
             } = &p.expr
         {
-            self.raise_in(args, Some(&out.r#type))(w)?;
+            // its raise's message made this dialect's text first (Java's `raise(raised(c).args(), ...)`)
+            self.raise_in(ansi::raised(self, SqlFn::Error, args)?, Some(&out.r#type))(w)?;
             return self.label(w, p);
         }
         if let Some(out) = &p.out
@@ -3542,6 +3562,31 @@ impl AnsiSqlRenderer for Postgres {
         ansi::boolean_operand(self, w, e, prec)
     }
 
+    /// A guarded parse's raise, typed as the slot (the raise is text here, `raise`; Java's `raiseAs`): it depends on its
+    /// row -- a site's message is a constant token, and a STABLE cast of a constant is pre-evaluated wherever the
+    /// planner estimates -- so the parsed text, cut to nothing, joins it.
+    fn raise_as(&self, w: &mut SqlWriter, raise: &SqlExpr, slot: &SqlType) -> Result<(), Refusal> {
+        let SqlExpr::Call {
+            r#fn: SqlFn::Error,
+            args,
+            ..
+        } = raise
+        else {
+            return w.expr(self, raise, 0).map(|_| ());
+        };
+        let row_term = match args.first() {
+            Some(SqlExpr::RaiseText { operands, .. }) => operands.first().cloned(),
+            _ => None,
+        };
+        let unnestable = matches!(slot, SqlType::Array { .. } | SqlType::Map { .. });
+        self.raise_on_row(
+            ansi::raised(self, SqlFn::Error, args)?,
+            Some(slot.clone()),
+            unnestable,
+            row_term,
+        )(w)
+    }
+
     /// The base CASE (its conditions as `condition` writes them), with a branch that IS error() raised in the CASE's
     /// own type.
     fn case_expr(
@@ -3557,11 +3602,11 @@ impl AnsiSqlRenderer for Postgres {
             w.append(" WHEN ");
             self.condition(w, &wh.condition)?;
             w.append(" THEN ");
-            self.branch(&wh.then, slot)(w)?;
+            self.branch(&wh.then, slot)?(w)?;
         }
         if let Some(o) = otherwise {
             w.append(" ELSE ");
-            self.branch(o, slot)(w)?;
+            self.branch(o, slot)?(w)?;
         }
         w.append(" END");
         Ok(())

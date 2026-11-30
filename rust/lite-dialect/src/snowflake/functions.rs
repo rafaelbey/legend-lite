@@ -1837,8 +1837,13 @@ impl Snowflake {
 
     /// error(msg[, 'line:col']): the sentinel-wrapped message cast to a type it cannot parse, typed as its slot where
     /// a CASE branch or a projection IS the raise (Java's `raise`).
-    pub(super) fn raise<'a>(&'a self, a: &'a [SqlExpr], slot: Option<&SqlType>) -> Result<P<'a>, Refusal> {
+    pub(super) fn raise<'a, A: AsRef<[SqlExpr]> + 'a>(
+        &'a self,
+        a: A,
+        slot: Option<&SqlType>,
+    ) -> Result<P<'a>, Refusal> {
         let text_piece = pc(move |w| {
+            let a = a.as_ref();
             w.append("CHR(31) || ");
             if a.len() > 1 {
                 w.expr(self, &a[1], 0)?.append(" || CHR(30) || ");

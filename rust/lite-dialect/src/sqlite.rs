@@ -1389,7 +1389,7 @@ fn delivered_value(e: &SqlExpr, label: &SqlType) -> Option<SqlExpr> {
 
 /// A big integer's value, raised past 64 bits.
 fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
-    build::case(
+    build::case_reason(
         vec![build::when(
             build::call(
                 SqlFn::Or,
@@ -1398,12 +1398,17 @@ fn hugeint_raised(e: &SqlExpr) -> SqlExpr {
                     build::call(SqlFn::Less, vec![e.clone(), build::int_lit(i64::MIN)]),
                 ],
             ),
+            // INTEGER_PAST_64_BITS, its fact the database (main's raises as sites, merged 2026-11-30)
             build::call(
                 SqlFn::Error,
-                vec![build::string_lit("an integer past 64 bits has no SQLite value")],
+                vec![SqlExpr::RaiseText {
+                    kind: lite_sql::RaiseKind::IntegerPast64Bits,
+                    operands: vec![build::string_lit("SQLite")],
+                }],
             ),
         )],
         Some(e.clone()),
+        lite_sql::Reason::Raise,
     )
 }
 
@@ -1532,6 +1537,13 @@ fn laterals_of(src: &SqlSource, into: &mut Markers) -> Result<(), Refusal> {
     }
     Ok(())
 }
+
+/// A judged date-time text's second where SQLite's date functions read none -- a year outside 0000 to 9999, which they
+/// answer NULL -- its own day and time as written, to the second (Java's `WIDE_YEAR_SECOND`; `__it.t`: the text, its
+/// 'T' a space and its day's fields padded).
+const WIDE_YEAR_SECOND: &str = "CASE WHEN instr(__it.t, ' ') = 0 THEN __it.t || ' 00:00:00' ELSE substr(__it.t, 1, \
+                                instr(__it.t, ' ') + 5) || CASE WHEN substr(__it.t, instr(__it.t, ' ') + 6, 1) = ':' \
+                                THEN substr(__it.t, instr(__it.t, ' ') + 6, 3) ELSE ':00' END END";
 
 /// A date-time text as held: its 'T' a space (Java's `dateTimeText`).
 fn date_time_text(t: P<'_>) -> P<'_> {
@@ -2465,6 +2477,80 @@ impl AnsiSqlRenderer for Sqlite {
             .append(") = 'array' THEN ");
         w.expr(self, arg(args, 0)?, 0)?.append(" END)");
         Ok(())
+    }
+
+    /// Never here: a date-time is held as its text, which the judge's own arm reads in one form (`judged_cast`; Java's
+    /// `judgesAsHeld`, main's register S399).
+    fn judges_as_held(&self, value: &SqlExpr, target: &SqlType, reason: lite_sql::Reason) -> bool {
+        let _ = (value, target, reason);
+        false
+    }
+
+    /// A judge's instant (register S399; Java's `variantAwareCast`'s judged arms): a date-time is held here as its text,
+    /// so it is read in one form, 'YYYY-MM-DD HH:MM:SS.fffffffff', every digit it carries compared -- nine -- one with a
+    /// nonzero digit past its ninth refused, never cut; a judged day SQLite's date() of its text, or, for a year outside
+    /// 0000 to 9999, the text's own day.
+    fn judged_cast(
+        &self,
+        w: &mut SqlWriter,
+        v: &SqlExpr,
+        target: &SqlType,
+        reason: lite_sql::Reason,
+    ) -> Result<(), Refusal> {
+        let _ = reason;
+        let from = type_of(v);
+        if *target == SqlType::Scalar(Scalar::Timestamp) {
+            let t: P<'_> = match from {
+                Some(SqlType::Scalar(Scalar::Date)) => pc(move |w| {
+                    w.append("(").expr(self, v, 0)?.append(" || ' 00:00:00')");
+                    Ok(())
+                }),
+                Some(SqlType::Scalar(Scalar::Timestamp)) => pc(move |w| {
+                    w.expr(self, v, 0)?;
+                    Ok(())
+                }),
+                _ => padded(date_time_text(pc(move |w| {
+                    w.expr(self, v, 0)?;
+                    Ok(())
+                }))),
+            };
+            // its fraction the run of digits after the point (a zone after it is no digit of it)
+            let f = "substr(__i0.t, instr(__i0.t, '.') + 1)";
+            w.append(
+                "(SELECT CASE WHEN __it.t IS NULL THEN NULL WHEN length(__it.d) > 9 AND ltrim(substr(__it.d, 10), '0') \
+                 <> '' THEN ",
+            );
+            ansi::judged_raise(self, w, 9)?;
+            w.append(&format!(
+                " ELSE coalesce(strftime('%Y-%m-%d %H:%M:%S', __it.t), {WIDE_YEAR_SECOND}) || '.' || substr(__it.d || \
+                 '000000000', 1, 9) END FROM (SELECT __i0.t AS t, CASE WHEN instr(__i0.t, '.') > 0 THEN substr({f}, 1, \
+                 length({f}) - length(ltrim({f}, '0123456789'))) ELSE '' END AS d FROM (SELECT "
+            ));
+            t(w)?;
+            w.append(" AS t) AS __i0) AS __it)");
+            return Ok(());
+        }
+        if *target == SqlType::Scalar(Scalar::Date) {
+            let t: P<'_> = if from == Some(&SqlType::Scalar(Scalar::Date)) {
+                pc(move |w| {
+                    w.expr(self, v, 0)?;
+                    Ok(())
+                })
+            } else {
+                padded(date_time_text(pc(move |w| {
+                    w.expr(self, v, 0)?;
+                    Ok(())
+                })))
+            };
+            w.append(
+                "(SELECT coalesce(date(__dd.t), CASE WHEN instr(__dd.t, ' ') > 0 THEN substr(__dd.t, 1, instr(__dd.t, \
+                 ' ') - 1) ELSE __dd.t END) FROM (SELECT ",
+            );
+            t(w)?;
+            w.append(" AS t) AS __dd)");
+            return Ok(());
+        }
+        self.variant_aware_cast(w, v, target, false)
     }
 
     fn variant_aware_cast(
