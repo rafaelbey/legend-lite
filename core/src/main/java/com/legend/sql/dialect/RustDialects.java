@@ -22,6 +22,12 @@ public interface RustDialects {
     /** The dialect the Rust library answers for {@code name} (Java's simple class name: {@code DuckDb}, {@code H2}). */
     SqlDialect dialect(String name);
 
+    /** The dialect the Rust library answers for {@code name} with its spec's further fields {@code spec}'s, asked at
+     *  each call (rust/lite-dialect/SEAM.md §2): the style it spells in and what that style reads -- the compatibility
+     *  edge's ({@code edge.PureText.dialect}: main's edge dialects, the owner's ruling 48), whose fields only it
+     *  names. */
+    SqlDialect dialect(String name, java.util.function.Supplier<Map<String, Object>> spec);
+
     /** The engine-text dialect the Rust library answers for {@code name} ({@code EngineStyleH2}, ...), made as Java's
      *  {@code new EngineStyleH2(quoteIdentifiers, timeZone)} is. */
     EngineText engineText(String name, boolean quoteIdentifiers, @Nullable String timeZone);

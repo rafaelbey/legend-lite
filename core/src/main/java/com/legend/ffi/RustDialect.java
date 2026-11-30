@@ -37,6 +37,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class RustDialect implements SqlDialect, RustDialects.EngineText {
 
     private final String name;
+    /** The spec's further fields, asked at each call (SEAM.md §2): none for the product's dialects; the style a caller
+     *  chooses, and what it reads, for the compatibility edge's ({@link RustDialects#dialect(String,
+     *  java.util.function.Supplier)}). */
+    private final java.util.function.Supplier<Map<String, Object>> fields;
     /** An engine-text dialect's configuration (SEAM.md §2), sent with it alone: the seam refuses it on any other. */
     private final boolean engineText;
     private final boolean quoteIdentifiers;
@@ -50,17 +54,24 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
 
     /** The dialect Rust names {@code name} (Java's simple class name: {@code DuckDb}, {@code H2}). */
     public RustDialect(String name) {
-        this(name, false, false, null);
+        this(name, Map::of, false, false, null);
+    }
+
+    /** The dialect Rust names {@code name}, its spec's further fields {@code fields}'s at each call. */
+    public RustDialect(String name, java.util.function.Supplier<Map<String, Object>> fields) {
+        this(name, fields, false, false, null);
     }
 
     /** The engine-text dialect Rust names {@code name}, made as Java's {@code new EngineStyleH2(quoteIdentifiers,
      *  timeZone)} is. */
     public RustDialect(String name, boolean quoteIdentifiers, @Nullable String timeZone) {
-        this(name, true, quoteIdentifiers, timeZone);
+        this(name, Map::of, true, quoteIdentifiers, timeZone);
     }
 
-    private RustDialect(String name, boolean engineText, boolean quoteIdentifiers, @Nullable String timeZone) {
+    private RustDialect(String name, java.util.function.Supplier<Map<String, Object>> fields, boolean engineText,
+            boolean quoteIdentifiers, @Nullable String timeZone) {
         this.name = name;
+        this.fields = fields;
         this.engineText = engineText;
         this.quoteIdentifiers = quoteIdentifiers;
         this.timeZone = timeZone;
@@ -71,8 +82,9 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     private String spec() {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("dialect", name);
-        // read at each call, as Java's DuckDb read it at each render
-        s.put("engineScanOrder", Boolean.getBoolean("legend.exec.engineScanOrder"));
+        // asked at each call: what a style reads may change between calls, as main's edge dialects read it at each
+        // render
+        s.putAll(fields.get());
         if (engineText) {
             s.put("quoteIdentifiers", quoteIdentifiers);
             s.put("timeZone", timeZone);
@@ -586,6 +598,12 @@ public final class RustDialect implements SqlDialect, RustDialects.EngineText {
     @Override
     public String inTempTableSelect(String tempTable) {
         return string(call("engine.inTempTableSelect", args("table", tempTable)));
+    }
+
+    /** {@inheritDoc} The name the library knows it by (Java's simple class name), whatever its style. */
+    @Override
+    public String dialectName() {
+        return name;
     }
 
     @Override

@@ -852,7 +852,7 @@ impl BigQuery {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            SqlFn::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            SqlFn::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             SqlFn::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "STRING"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug

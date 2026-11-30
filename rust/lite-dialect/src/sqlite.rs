@@ -2687,7 +2687,11 @@ impl AnsiSqlRenderer for Sqlite {
     fn call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], t: &TypeFact, parent_prec: i32) -> Result<(), Refusal> {
         // a Decimal's arithmetic refused (main's D2a): SQLite holds no exact decimal, so the sum, difference, product,
         // quotient or remainder would be the double's, silently approximate
-        if DECIMAL_ARITHMETIC.contains(&f) && a.iter().any(holds_a_decimal) {
+        // (the compatibility edge's SQLite writes it as REAL arithmetic: Java's `refusesDecimalArithmetic()`)
+        if crate::upstream::refuses_decimal_arithmetic(self)
+            && DECIMAL_ARITHMETIC.contains(&f)
+            && a.iter().any(holds_a_decimal)
+        {
             return Err(Refusal::capability(format!(
                 "a Decimal's arithmetic ({f}) reached SQLite, which holds no exact decimal (a decimal is a REAL \
                  there): refused, never approximated"

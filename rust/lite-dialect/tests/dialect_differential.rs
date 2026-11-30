@@ -651,6 +651,11 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
     }
     let mir = mir.as_obj()?;
     Ok(match op {
+        // a raw statement as the session runs it (`raw(statement, writtenFor)`): the edge's DuckDB and Postgres
+        // translate legend-engine's H2 text (the upstream style, 2026-11-30), every other as written
+        "raw" => (text(d.raw(mir.str("statement")?, mir.str_or_null("writtenFor")?)), None),
+        // the facts a style may move ([`facts_text`])
+        "facts" => (Answer::Text(facts_text(d)), None),
         "query.render" => {
             let q = read_query(mir)?;
             (text(d.render(q.clone())), Some(q))
@@ -704,6 +709,28 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
         }
         other => panic!("unknown op {other}"),
     })
+}
+
+/// The facts a style may move, as the style arms' Java writes them (`ArmsStyle.factsText`): the database settings
+/// (`{required=[NAME=VALUE, ...], readBack=...}` or `null`), then each session setup as Java's `List.toString`.
+fn facts_text(d: &dyn SqlDialect) -> String {
+    let settings = match d.database_settings() {
+        None => "null".to_owned(),
+        Some(s) => format!(
+            "{{required=[{}], readBack={}}}",
+            s.required
+                .iter()
+                .map(|(n, v)| format!("{n}={v}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            s.read_back
+        ),
+    };
+    format!(
+        "databaseSettings={settings}; sessionSetup=[{}]; testSessionSetup=[{}]",
+        d.session_setup().join(", "),
+        d.test_session_setup().join(", ")
+    )
 }
 
 /// `q` with each shared relation written in place, as compact MirJson.
@@ -1399,6 +1426,10 @@ fn seam_all(dialect: &str) -> SeamTally {
         let java = java_answer(doc.obj("answer").unwrap());
         tally.ops += 1;
         *tally.by_op.entry(op.to_owned()).or_default() += 1;
+        if op == "facts" {
+            // the seam's facts are its JSON (the shim's reading, seam/tests.rs); the differential holds the dialect's
+            continue;
+        }
         let spec = spec(dialect, config);
         let raw = raw_mir(&e.line);
         seam_one(&e.at, &spec, op, (mir, raw), Some(&java), &mut tally);
@@ -1495,7 +1526,13 @@ fn input_key_of(op: &str) -> &'static str {
 /// answer, to hold a statement's record text to.
 fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&Answer>, tally: &mut SeamTally) {
     let (mir, raw) = input;
-    let seam = dispatch(spec, op, &format!("{{\"{}\":{raw}}}", input_key_of(op)));
+    // a raw statement's args are its input's own fields (`{"statement", "writtenFor"}`)
+    let args = if op == "raw" {
+        raw.to_owned()
+    } else {
+        format!("{{\"{}\":{raw}}}", input_key_of(op))
+    };
+    let seam = dispatch(spec, op, &args);
     let d = open(spec).unwrap();
     let obj = || mir.as_obj().unwrap();
     let direct: Result<Direct, Refusal> = match op {
@@ -1506,6 +1543,12 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
         "dml.render" => d.render_dml(&read_dml(obj()).unwrap()).map(Direct::Text),
         "dml.renderStatement" => d.render_dml_statement(&read_dml(obj()).unwrap()).map(Direct::Statement),
         "fromEngineText" => d.from_engine_text(mir.as_str().unwrap()).map(Direct::Text),
+        "raw" => d
+            .raw(
+                obj().str("statement").unwrap(),
+                obj().str_or_null("writtenFor").unwrap(),
+            )
+            .map(Direct::Text),
         "engine.renderAsAliased" => engine(d.as_ref())
             .render_as_aliased(read_query(obj()).unwrap())
             .map(Direct::Text),

@@ -1041,7 +1041,7 @@ impl AnsiSqlRenderer for H2 {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            F::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
@@ -1988,7 +1988,11 @@ impl crate::dialect::SqlDialect for H2 {
     /// The product's H2's settings: H2's own defaults, `MODE=REGULAR` and `DEFAULT_NULL_ORDERING=LOW` (main's
     /// `ProductDatabaseSettings`, the audit's J22 RULED 2026-11-17; merged 2026-11-30 at `8d6bc27c5`).
     fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
-        Some(crate::h2::database_settings(PRODUCT_SETTINGS))
+        // the plan style's settings (Java's two-form `DatabaseSettingsForm`): the edge's are legend-engine's
+        Some(crate::h2::database_settings(crate::upstream::h2_settings(
+            self,
+            PRODUCT_SETTINGS,
+        )))
     }
 
     fn dialect_name(&self) -> &'static str {

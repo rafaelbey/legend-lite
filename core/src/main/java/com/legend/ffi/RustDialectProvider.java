@@ -31,6 +31,11 @@ public final class RustDialectProvider implements RustDialects {
     }
 
     @Override
+    public SqlDialect dialect(String name, java.util.function.Supplier<Map<String, Object>> spec) {
+        return new RustDialect(name, spec);
+    }
+
+    @Override
     public RustDialects.EngineText engineText(String name, boolean quoteIdentifiers, @Nullable String timeZone) {
         return new RustDialect(name, quoteIdentifiers, timeZone);
     }

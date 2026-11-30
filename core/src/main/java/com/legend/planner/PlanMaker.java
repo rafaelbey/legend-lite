@@ -145,7 +145,7 @@ public final class PlanMaker {
             // query's own database holds none of it
             if (readsAnotherSource(l.plan())) {
                 throw new NotImplementedException("a query reading the system metamodel store beside another source,"
-                        + " on " + dialect.getClass().getSimpleName() + ": the process's catalog answers the metamodel"
+                        + " on " + dialect.dialectName() + ": the process's catalog answers the metamodel"
                         + " alone, and the query's own database holds none of it");
             }
             com.legend.executionplan.DatabaseType runsOn = ConnectionPlans.type(decided.target().type());
@@ -216,8 +216,8 @@ public final class PlanMaker {
             SqlDialect decided = decide(l.ctx(), runtime, com.legend.database.PlanStyle.PRODUCT).dialect();
             if (decided.getClass() != dialect.getClass()) {
                 throw new NotImplementedException("the pull copied into " + table + " runs on "
-                        + decided.getClass().getSimpleName() + ", and the copy is made on "
-                        + dialect.getClass().getSimpleName() + ": a snapshot's copy reads its host's own database");
+                        + decided.dialectName() + ", and the copy is made on "
+                        + dialect.dialectName() + ": a snapshot's copy reads its host's own database");
             }
             SqlQuery lowered = DataSources.read(EnumValueTables.apply(l.plan()), dialect);
             if (KeyedPivot.dynamic(lowered) != null) {
@@ -1311,7 +1311,10 @@ public final class PlanMaker {
     private static ProjectPlan project(Target decided, ModelContext ctx, SqlDialect dialect) {
         boolean platform = decided instanceof Target.Platform;
         return ctx.derived(Projects.class, c -> new Projects()).byKind.computeIfAbsent(
-                (platform ? "platform/" : "declared/") + dialect.getClass().getName(), k -> {
+                // by the dialect's class and its name: on the Rust port the edge's dialects of every database are one
+                // class (SqlDialect.dialectName; the merge of main at 8d6bc27c5), each a class of its own on main
+                (platform ? "platform/" : "declared/") + dialect.getClass().getName() + "/" + dialect.dialectName(),
+                k -> {
                     // the platform's database is keyed by the stores alone and filled with nothing, as the server kept it
                     // (the full audit, 2026-11-09: keyed by the Data rows too, an edited row made a fresh one); a
                     // declared database by what it holds, the stores and the Data rows

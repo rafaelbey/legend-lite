@@ -31,6 +31,7 @@ use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
 use crate::statement::{AsText, Bind, Binding, RaiseSite, Region, RenderedStatement};
 use crate::trino::Trino;
+use crate::upstream::{Style, styled};
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
     MAX_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
@@ -54,6 +55,17 @@ pub const DIALECTS: &[&str] = &[
     "MariaDb",
     "MySql",
     "MongoDb",
+];
+
+/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none), legend-engine's scan order
+/// (the edge's DuckDB's), the style it spells in, and an engine-text dialect's configuration.
+pub const SPEC_FIELDS: &[&str] = &[
+    "dialect",
+    "server",
+    "engineScanOrder",
+    "style",
+    "quoteIdentifiers",
+    "timeZone",
 ];
 
 /// Every op the seam answers (`SEAM.md`, "Ops").
@@ -116,10 +128,13 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
 }
 
-/// The dialect a spec names (`{"dialect": name, "server": null, "engineScanOrder": bool, "quoteIdentifiers": bool,
-/// "timeZone": zone or null}`), made fresh; a spec names no server version (`server` null or missing, since main's
-/// SqlDialect lost `forServer` on 2026-11-05; merged 2026-11-10). `quoteIdentifiers` and `timeZone` configure an engine-text dialect (Java's constructor
-/// arguments) and are refused on any other; `EngineStyleComposite` has only its default configuration.
+/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing, "engineScanOrder":
+/// bool, "quoteIdentifiers": bool, "timeZone": zone or null}`), made fresh; a spec names no server version (`server`
+/// null or missing, since main's SqlDialect lost `forServer` on 2026-11-05; merged 2026-11-10). `style` chooses the
+/// edge's upstream style (main's `edge.PureText` dialect of the name; the owner's ruling 48), whose DuckDB alone reads
+/// `engineScanOrder` (true refused anywhere else). `quoteIdentifiers` and `timeZone` configure an engine-text dialect
+/// (Java's constructor arguments) and are refused on any other; `EngineStyleComposite` has only its default
+/// configuration. Any other field is refused by name.
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
     let spec = parse(spec).map_err(json)?;
     let Node::Obj(spec) = spec else {
@@ -132,10 +147,40 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             "a dialect's spec names no server version: no dialect is chosen by one (main's SqlDialect, 2026-11-05)",
         ));
     }
+    // every field a spec may hold, any other refused by name (a field the seam does not read is no field)
+    if let Some((field, _)) = spec.iter().find(|(k, _)| !SPEC_FIELDS.contains(k)) {
+        return Err(Refusal::illegal_argument(format!(
+            "a dialect's spec holds no field '{field}': its fields are {}",
+            SPEC_FIELDS.join(", ")
+        )));
+    }
     let engine_scan_order = match spec.get("engineScanOrder") {
         None => false,
         Some(_) => spec.bool("engineScanOrder").map_err(json)?,
     };
+    // the style the dialect spells in (the owner's ruling 48): the product's, or the edge's upstream style (main's
+    // `edge.PureText` dialects), which alone reads legend-engine's scan order -- its DuckDB's (`scanOrderPasses`)
+    let style = match spec.str_or_null("style").map_err(json)? {
+        None => Style::Product,
+        Some(Style::UPSTREAM) => Style::Upstream { engine_scan_order },
+        Some(other) => {
+            return Err(Refusal::illegal_argument(format!(
+                "unknown style '{other}': a dialect spells in the product's (no style) or the edge's ('{}')",
+                Style::UPSTREAM
+            )));
+        }
+    };
+    if engine_scan_order && (style == Style::Product || name != "DuckDb") {
+        return Err(Refusal::illegal_argument(format!(
+            "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
+             upstream style (main's PureText.DuckDb alone reads it), not {name}'s{}",
+            if style == Style::Product {
+                ""
+            } else {
+                " in the upstream style"
+            }
+        )));
+    }
     // an engine-text dialect's configuration: Java's `new EngineStyleH2(quoteIdentifiers, timeZone)`
     let quote_identifiers = match spec.get("quoteIdentifiers") {
         None => None,
@@ -144,6 +189,11 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
     let time_zone = spec.str_or_null("timeZone").map_err(json)?;
     let configured = spec.get("quoteIdentifiers").is_some() || spec.get("timeZone").is_some();
     let dialect: Box<dyn SqlDialect> = match name {
+        "EngineStyleH2" | "EngineStyleDB2" | "EngineStyleComposite" if style != Style::Product => {
+            return Err(Refusal::illegal_argument(format!(
+                "{name} writes legend-engine's own text: it has no style"
+            )));
+        }
         "DuckDb" | "H2" | "Postgres" | "SQLite" | "Trino" | "Databricks" | "ClickHouse" | "BigQuery" | "Snowflake"
         | "MariaDb" | "MySql" | "MongoDb"
             if configured =>
@@ -153,22 +203,18 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
                  {name}"
             )));
         }
-        "DuckDb" => {
-            let mut d = DuckDb::new();
-            d.engine_scan_order = engine_scan_order;
-            Box::new(d)
-        }
-        "H2" => Box::new(H2::new()),
-        "Postgres" => Box::new(Postgres::new()),
-        "SQLite" => Box::new(Sqlite::new()),
-        "Trino" => Box::new(Trino::new()),
-        "Databricks" => Box::new(Databricks::new()),
-        "ClickHouse" => Box::new(ClickHouse::new()),
-        "BigQuery" => Box::new(BigQuery::new()),
-        "Snowflake" => Box::new(Snowflake::new()),
-        "MariaDb" => Box::new(MariaDb::new()),
-        "MySql" => Box::new(MariaDb::mysql()),
-        "MongoDb" => Box::new(MongoDb::new()),
+        "DuckDb" => Box::new(styled(DuckDb::new(), style)),
+        "H2" => Box::new(styled(H2::new(), style)),
+        "Postgres" => Box::new(styled(Postgres::new(), style)),
+        "SQLite" => Box::new(styled(Sqlite::new(), style)),
+        "Trino" => Box::new(styled(Trino::new(), style)),
+        "Databricks" => Box::new(styled(Databricks::new(), style)),
+        "ClickHouse" => Box::new(styled(ClickHouse::new(), style)),
+        "BigQuery" => Box::new(styled(BigQuery::new(), style)),
+        "Snowflake" => Box::new(styled(Snowflake::new(), style)),
+        "MariaDb" => Box::new(styled(MariaDb::new(), style)),
+        "MySql" => Box::new(styled(MariaDb::mysql(), style)),
+        "MongoDb" => Box::new(styled(MongoDb::new(), style)),
         "EngineStyleComposite" if quote_identifiers == Some(true) || time_zone.is_some() => {
             return Err(Refusal::illegal_argument(
                 "EngineStyleComposite has only its default configuration (Java's one constructor: quoteIdentifiers \

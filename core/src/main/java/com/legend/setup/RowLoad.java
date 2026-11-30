@@ -229,7 +229,7 @@ public record RowLoad(@Nullable String schema, String table, com.legend.sql.Name
                 if (digits > kept) {
                     throw new com.legend.error.DataError("the table " + where() + "'s column " + column(c) + " is "
                             + p.kind() + ", which keeps " + kept + " fraction digits on "
-                            + dialect.getClass().getSimpleName() + ", and its data holds '" + text + "', of " + digits
+                            + dialect.dialectName() + ", and its data holds '" + text + "', of " + digits
                             + ": refused, never cut (S181)");
                 }
             }

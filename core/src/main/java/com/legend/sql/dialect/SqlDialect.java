@@ -13,6 +13,15 @@ import com.legend.sql.SqlQuery;
  */
 public interface SqlDialect {
 
+    /** This dialect's simple name, as a refusal names it and as knowledge derived per dialect is keyed: its class's.
+     *  On the Rust port the compatibility edge's dialects (main's {@code edge.PureText.<Dialect>}, each keeping its
+     *  product dialect's simple name) are the Rust library's dialects in the upstream style, one Java class for every
+     *  database, which answer the name the library knows them by (the owner's ruling 48; the merge of main at
+     *  {@code 8d6bc27c5}, 2026-11-30). */
+    default String dialectName() {
+        return getClass().getSimpleName();
+    }
+
     /** How this dialect's database computes with a Float literal (register S20, built 2026-11-17, Phase 5b): the
      *  planner passes it to the lowering as data, which builds the literal's fact by it, and the dialect writes the
      *  literal by that fact -- one source for both. The compatibility edge writes the product's (its own DECIMAL

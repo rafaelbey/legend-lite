@@ -84,6 +84,7 @@ pub mod statement;
 pub mod texts;
 pub mod trino;
 pub mod typing;
+pub mod upstream;
 pub mod wire_names;
 pub mod writer;
 

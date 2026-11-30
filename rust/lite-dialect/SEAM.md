@@ -81,7 +81,7 @@ The phase and position fields are always `-`; the message is the rest of the tex
 {"dialect": "DuckDb" | "H2" | "EngineStyleH2" | "EngineStyleDB2" | "EngineStyleComposite" | "Postgres"
              | "SQLite" | "Trino" | "Databricks" | "ClickHouse" | "BigQuery" | "Snowflake" | "MariaDb" | "MySql"
              | "MongoDb",
- "server": null, "engineScanOrder": true | false,
+ "server": null, "style": "upstream", "engineScanOrder": true | false,
  "quoteIdentifiers": true | false, "timeZone": "<zone>" | null}
 ```
 
@@ -89,11 +89,14 @@ The phase and position fields are always `-`; the message is the rest of the tex
 |---|---|---|
 | `dialect` | required string | Java's simple class name: `DuckDb`, `H2`, `H2Modern`, `EngineStyleH2`, `EngineStyleDB2`, `EngineStyleComposite`, `Postgres`, `SQLite`, `Trino`, `Databricks`, `ClickHouse`, `BigQuery`, `Snowflake`, `MariaDb`, `MySql` or `MongoDb`; any other is refused (`unknown dialect '<name>': Rust answers DuckDb, H2, H2Modern, EngineStyleH2, EngineStyleDB2, EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, MongoDb`). |
 | `server` | null or missing | (since the merge: a string is refused, no dialect is chosen by a server version) the server version a session reported: until 2026-11-10 the dialect was taken `forServer(server)` when given. DuckDB's `forServer` keeps itself and its `serverVersions` is null, so DuckDB ignores it; H2 is taken as H2Modern for a version that starts with neither `2.1` nor `2.2` (§3a); H2Modern, the engine-text dialects, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql and MongoDb keep themselves. |
-| `engineScanOrder` | boolean or missing (false) | `Boolean.getBoolean("legend.exec.engineScanOrder")`, which Java's `DuckDb` reads at each render: the engine corpus runner's opt-in to `StableScanOrder`. The JVM passes its property's value. Read as a boolean for every dialect; only DuckDB reads it. |
+| `style` | `"upstream"` or missing (the product's) | (2026-11-30, the owner's ruling 48; the merge of main at `8d6bc27c5`) the compatibility edge's upstream style: main's `edge.PureText.<Dialect>` for the twelve product dialects (`src/upstream.rs`: PurePrintForms with PureDateTimePrint first of the render passes, `floatToText`, DuckDB's and Postgres's `raw` translation of legend-engine's H2 text, DuckDB's scan order, SQLite's decimal arithmetic as REAL arithmetic, MongoDB's `+0000` date-time format, H2's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH` settings). The JVM's `edge.PureText.dialect(type)` sends it; no product dialect does. Any other value is refused (`unknown style '<s>': a dialect spells in the product's (no style) or the edge's ('upstream')`), and on an engine-text dialect any style (`<name> writes legend-engine's own text: it has no style`). |
+| `engineScanOrder` | boolean or missing (false) | `Boolean.getBoolean("legend.exec.engineScanOrder")`, which main's `PureText.DuckDb` reads at each render: the engine corpus runner's opt-in to `StableScanOrder` (main's W6: the product's DuckDB runs none). The edge's DuckDB passes its property's value at each call. Read as a boolean for every dialect; `true` anywhere but in the upstream style's DuckDB is refused (`engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the upstream style (main's PureText.DuckDb alone reads it), not <Dialect>'s`, with ` in the upstream style` after a styled dialect's name). |
 | `quoteIdentifiers` | boolean or missing (false) | an engine-text dialect's constructor argument (`new EngineStyleH2(quoteIdentifiers, timeZone)`, `new EngineStyleDB2(...)`; the plan text's connection): every physical identifier double-quoted. |
 | `timeZone` | string, null or missing (null) | the same constructors' second argument, the connection's zone: a DATETIME placeholder written in `GMTtoTZ`, a date-time constant shifted from GMT to the zone (`GMT` itself shifts none; §6). |
 
-`quoteIdentifiers` and `timeZone` configure an engine-text dialect alone: on `DuckDb`, `H2`, `H2Modern`, `Postgres`,
+A field the table does not name is refused (`a dialect's spec holds no field '<field>': its fields are dialect, server,
+engineScanOrder, style, quoteIdentifiers, timeZone`). `quoteIdentifiers` and `timeZone` configure an engine-text
+dialect alone: on `DuckDb`, `H2`, `H2Modern`, `Postgres`,
 `SQLite`, `Trino`, `Databricks`, `ClickHouse`, `BigQuery`, `Snowflake`, `MariaDb`, `MySql` or `MongoDb` either field, present even as its default, is refused (`IllegalArgumentException`: `quoteIdentifiers and timeZone
 configure an engine-text dialect (EngineStyleH2, EngineStyleDB2), not <Dialect>`). `EngineStyleComposite` has only
 Java's no-argument constructor: the fields may be absent or their defaults (`false`, `null`); any other value is refused

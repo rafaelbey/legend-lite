@@ -273,10 +273,18 @@ fn the_seam_opens_the_h2_family_and_names_every_dialect_it_answers() {
          EngineStyleComposite, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql, \
          MongoDb"
     );
-    // the engine's scan order is DuckDB's switch: read as a boolean, ignored by H2
+    // the engine's scan order is the edge's DuckDB's switch: off on H2 as anywhere (read as a boolean), on refused by
+    // name (main's PureText.DuckDb alone reads it; 2026-11-30, the upstream style)
     assert_eq!(
-        dispatch(r#"{"dialect":"H2","engineScanOrder":true}"#, "facts", "{}").unwrap(),
+        dispatch(r#"{"dialect":"H2","engineScanOrder":false}"#, "facts", "{}").unwrap(),
         ok(H2, "facts", "{}")
+    );
+    assert_eq!(
+        dispatch(r#"{"dialect":"H2","engineScanOrder":true}"#, "facts", "{}")
+            .unwrap_err()
+            .message,
+        "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
+         upstream style (main's PureText.DuckDb alone reads it), not H2's"
     );
     for op in OPS {
         assert_eq!(dispatch(H2, op, "[]").unwrap_err().kind(), "ILLEGAL_ARGUMENT", "{op}");
