@@ -1127,6 +1127,18 @@ fn spell(src: &SqlSource, table: Option<&str>, into: &mut Vec<Projection>) -> Re
 // ==================================================================
 
 impl AnsiSqlRenderer for BigQuery {
+    /// A Float's text (Java's `floatToText`, main's S311): `FORMAT`'s six decimals, trimmed; its `nan` and `inf` by Pure's
+    /// names.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        w.append("REPLACE(REPLACE(");
+        ansi::trimmed_six(w, "RTRIM", |w| {
+            w.append("FORMAT('%.6f', ").expr(self, &d, 0)?.append(")");
+            Ok(())
+        })?;
+        w.append(", 'nan', 'NaN'), 'inf', 'Infinity')");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here (main's round 2, 2026-11-11): each element a JSON value,
     /// a frame's record its place as the array's offset from 0; an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
@@ -1204,13 +1216,8 @@ impl AnsiSqlRenderer for BigQuery {
         ))
     }
 
-    /// A Float's literal spelling over the double's text bound once.
-    fn binds_float_text(&self) -> bool {
-        true
-    }
-
-    /// A Float's print forms over the value and its text bound once.
-    fn binds_float_print(&self) -> bool {
+    /// A Float's canonical text over the value and its text bound once (Java's `readsLongTextOnce`).
+    fn reads_long_text_once(&self) -> bool {
         true
     }
 

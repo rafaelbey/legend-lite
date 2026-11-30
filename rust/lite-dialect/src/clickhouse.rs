@@ -968,6 +968,18 @@ impl ClickHouse {
 // ==================================================================
 
 impl AnsiSqlRenderer for ClickHouse {
+    /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed by the standard's trailing trim;
+    /// its `nan` and `inf` by Pure's names.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        w.append("replaceAll(replaceAll(");
+        ansi::trimmed_six_standard(w, |w| {
+            w.append("printf('%.6f', ").expr(self, &d, 0)?.append(")");
+            Ok(())
+        })?;
+        w.append(", 'nan', 'NaN'), 'inf', 'Infinity')");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its raw JSON
     /// text, a frame's record its place as its index from 0; an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {

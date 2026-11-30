@@ -354,7 +354,31 @@ fn json_of<'a>(v: P<'a>, t: Option<&SqlType>) -> P<'a> {
             Ok(())
         });
     }
+    // a Float as a JSON number of seventeen significant digits (main's E-v3): SQLite's JSON writes a REAL with
+    // fifteen; seventeen read back every one, the NULL kept by a guard
+    if scalar_is(t, Scalar::Double) {
+        return pc(move |w| {
+            w.append("json(");
+            exact_text(v.clone())(w)?;
+            w.append(")");
+            Ok(())
+        });
+    }
     v
+}
+
+/// A double's text that reads back as the same double (Java's `exactText`, main's Phase 8): seventeen significant
+/// digits, the NULL kept (printf writes NULL as 0.0). The Float carrier, a Float's full text and the JSON carrier's
+/// number.
+pub(crate) fn exact_text<'a>(v: P<'a>) -> P<'a> {
+    pc(move |w| {
+        w.append("CASE WHEN ");
+        v(w)?;
+        w.append(" IS NULL THEN NULL ELSE printf('%!.17g', ");
+        v(w)?;
+        w.append(") END");
+        Ok(())
+    })
 }
 
 /// A refusal of a list plan parameter: SQLite binds no array (Java's `listParameter`).
@@ -818,6 +842,20 @@ impl Sqlite {
         }
         if t.is_none() && matches!(x.as_ref(), SqlExpr::BoolLit { .. }) {
             t = Some(SqlType::Scalar(Scalar::Boolean));
+        }
+        // a Float literal is written as its own shortest digits, which read back (a computed one: json_of's Float)
+        if scalar_is(t.as_ref(), Scalar::Double) && matches!(x.as_ref(), SqlExpr::FloatLit { .. }) {
+            return self.ex_cow(x, 0);
+        }
+        // a Decimal as a JSON number of the text its cell is written with (delivered_value: its scale's digits), never
+        // the REAL's fifteen-digit JSON (main's item 3 S4)
+        if let Some(d @ SqlType::Decimal { .. }) = &t
+            && let Some(text) = delivered_value(&x, d)
+        {
+            return pc(move |w| {
+                w.append("json(").expr(self, &text, 0)?.append(")");
+                Ok(())
+            });
         }
         json_of(self.ex_cow(x, 0), t.as_ref())
     }
@@ -1290,16 +1328,22 @@ fn delivered_value(e: &SqlExpr, label: &SqlType) -> Option<SqlExpr> {
         return None;
     }
     if let SqlType::Decimal { scale, .. } = label {
-        // printf reads a NULL as 0 and writes '0.00': a NULL stays NULL
+        // printf reads a NULL as 0 and writes '0.00': a NULL stays NULL. A label of scale 0 promises nothing of the
+        // value's digits: its text is the value's own, never printf('%.0f'), which read 0.1 back as 0 (main's F49)
+        let text = if *scale == 0 {
+            build::cast(e.clone(), SqlType::Scalar(Scalar::Varchar))
+        } else {
+            build::call(
+                SqlFn::Format,
+                vec![build::string_lit(&format!("%.{scale}f")), e.clone()],
+            )
+        };
         return Some(build::case(
             vec![build::when(
                 build::call(SqlFn::IsNull, vec![e.clone()]),
                 build::cast(build::null_lit(), SqlType::Scalar(Scalar::Double)),
             )],
-            Some(build::call(
-                SqlFn::Format,
-                vec![build::string_lit(&format!("%.{scale}f")), e.clone()],
-            )),
+            Some(text),
         ));
     }
     if *label == SqlType::Scalar(Scalar::Double) {
@@ -1588,6 +1632,25 @@ fn padded(text: P<'_>) -> P<'_> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Sqlite {
+    /// The Float carrier (Java's `exactFloatText`): seventeen significant digits ([`exact_text`]), SQLite's own cast
+    /// writing fifteen.
+    fn exact_float_text(&self, w: &mut SqlWriter, value: &SqlExpr, target: &SqlType) -> Result<(), Refusal> {
+        let _ = target;
+        exact_text(self.ex(value, 0))(w)
+    }
+
+    /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed; its `Inf` by Pure's name (no NaN
+    /// is stored).
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        w.append("replace(");
+        ansi::trimmed_six(w, "rtrim", |w| {
+            w.append("printf('%.6f', ").expr(self, &d, 0)?.append(")");
+            Ok(())
+        })?;
+        w.append(", 'Inf', 'Infinity')");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its JSON text
     /// (an atom `json_each` answers as its SQL value put back as its JSON text), a frame's record its place as the
     /// array's key; an empty array no row.
@@ -1786,11 +1849,6 @@ impl AnsiSqlRenderer for Sqlite {
             Box::new(crate::passes::ConstantKeysAsExpressions::default()),
             Box::new(crate::common_subexpressions::CommonSubexpressions::new()),
         ]
-    }
-
-    /// A Float's literal spelling over the double's text bound ONCE.
-    fn binds_float_text(&self) -> bool {
-        true
     }
 
     /// A UNION branch takes no ORDER BY, LIMIT or parentheses here: such a branch, or a union, is `SELECT * FROM

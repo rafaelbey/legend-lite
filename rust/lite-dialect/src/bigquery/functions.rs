@@ -828,7 +828,6 @@ impl BigQuery {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/BigQuery.java:call
             SqlFn::CastInt
             | SqlFn::CastFloat
-            | SqlFn::ConcatWs
             | SqlFn::AcosInDomain
             | SqlFn::AsinInDomain
             | SqlFn::IsNumeric
@@ -836,12 +835,23 @@ impl BigQuery {
             | SqlFn::SameInOrder
             | SqlFn::SameInAnyOrder
             | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw
-            | SqlFn::FloatToText
-            | SqlFn::FloatFullText
-            | SqlFn::DatetimeToText
-            | SqlFn::DatetimeCanonText
-            | SqlFn::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            // a row's cells joined: no CONCAT_WS here; ARRAY_TO_STRING omits a NULL element
+            SqlFn::ConcatWs => {
+                w.append("ARRAY_TO_STRING([")
+                    .list(self, crate::refusal::tail(a, 1)?)?
+                    .append("], ")
+                    .expr(self, arg(a, 0)?, 0)?
+                    .append(")");
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            SqlFn::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            SqlFn::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "STRING"),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): the binary collation not measured on BigQuery, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached BigQuery, whose binary collation is not measured",
@@ -901,7 +911,7 @@ impl BigQuery {
             SqlFn::LcFirst => ansi::first_char_cased(self, w, "lower", a, parent_prec),
             SqlFn::DateTruncDay => ansi::cast_as(self, w, a0()?, "DATE"),
             SqlFn::Error => ansi::raise_envelope(self, w, a, "ERROR"),
-            SqlFn::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Hash => self.hash_signed(w, a),
             SqlFn::Round => self.round_half_even(w, a),

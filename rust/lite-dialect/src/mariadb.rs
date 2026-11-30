@@ -1474,6 +1474,33 @@ fn inlineable(s: &SqlSelect) -> bool {
 // ==================================================================
 
 impl AnsiSqlRenderer for MariaDb {
+    /// A Float's text (Java's `floatToText`, main's S311): `FORMAT`'s six decimals in the `en_US` locale, its grouping commas
+    /// taken out, trimmed by the standard's trailing trim; MySQL's (Java's override) from 1e60 the value's leading 21
+    /// digits formatted and the rest written as zeros, then `.0`.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        let maria = |w: &mut SqlWriter| -> Result<(), Refusal> {
+            ansi::trimmed_six_standard(w, |w| {
+                w.append("REPLACE(FORMAT(")
+                    .expr(self, &d, 0)?
+                    .append(", 6, 'en_US'), ',', '')");
+                Ok(())
+            })
+        };
+        if !self.mysql {
+            return maria(w);
+        }
+        w.append("CASE WHEN ABS(").expr(self, &d, 0)?.append(") < 1E60 THEN ");
+        maria(w)?;
+        w.append(" ELSE CONCAT(REPLACE(FORMAT(")
+            .expr(self, &d, 0)?
+            .append(" / POW(10, FLOOR(LOG10(ABS(")
+            .expr(self, &d, 0)?
+            .append("))) - 20), 0, 'en_US'), ',', ''), REPEAT('0', FLOOR(LOG10(ABS(")
+            .expr(self, &d, 0)?
+            .append("))) - 20), '.0') END");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here by `JSON_TABLE` (main's JSON pass, 2026-11-11): each
     /// element its JSON, a frame's record its place as the ordinality from 0; an empty array no row. MySQL's its own.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
@@ -1559,11 +1586,6 @@ impl AnsiSqlRenderer for MariaDb {
         Err(Refusal::capability(
             "the engine's H2 text reached MariaDB, which has no translation of it",
         ))
-    }
-
-    /// A Float's literal spelling is this dialect's own, the value read once.
-    fn spells_float_canon(&self) -> bool {
-        true
     }
 
     /// The portable carrier strategies, star exclusions spelled out, the substring start clamp, explosions placed as

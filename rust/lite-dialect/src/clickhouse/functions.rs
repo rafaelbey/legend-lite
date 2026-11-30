@@ -905,7 +905,6 @@ impl ClickHouse {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/ClickHouse.java:call
             SqlFn::CastInt
             | SqlFn::CastFloat
-            | SqlFn::ConcatWs
             | SqlFn::AcosInDomain
             | SqlFn::AsinInDomain
             | SqlFn::IsNumeric
@@ -913,12 +912,26 @@ impl ClickHouse {
             | SqlFn::SameInOrder
             | SqlFn::SameInAnyOrder
             | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw
-            | SqlFn::FloatToText
-            | SqlFn::FloatFullText
-            | SqlFn::DatetimeToText
-            | SqlFn::DatetimeCanonText
-            | SqlFn::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            // a row's cells joined: each part goes into the array as it is (already a text), the NULLs filtered out
+            SqlFn::ConcatWs => {
+                w.append("arrayStringConcat(arrayFilter(\"__x\" -> \"__x\" IS NOT NULL, [")
+                    .list(self, crate::refusal::tail(a, 1)?)?
+                    .append("]), ")
+                    .expr(self, arg(a, 0)?, 0)?
+                    .append(")");
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            SqlFn::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            SqlFn::FloatFullText => {
+                w.append("toString(").expr(self, arg(a, 0)?, 0)?.append(")");
+                Ok(())
+            }
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): the binary collation not measured on ClickHouse, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached ClickHouse, whose binary collation is not measured",
@@ -980,7 +993,7 @@ impl ClickHouse {
             // Pure's divide is a Float division: both operands DOUBLE
             SqlFn::Divide => ansi::divide_as_doubles(self, w, a),
             SqlFn::Xor => ansi::xor_as_and_or(self, w, a, parent_prec),
-            SqlFn::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),
@@ -1513,8 +1526,17 @@ impl ClickHouse {
             w.append(", ");
             let as_text = conversions.as_ref().is_some_and(|c| i - 1 < c.len() && c[i - 1] == 's');
             if real && as_text {
-                let canon = crate::float_text::canon_of(build::cast(x.clone(), SqlType::Scalar(Scalar::Double)));
-                w.expr(self, &canon, 0)?;
+                // a Float under %s is its toString: S311's one call (main's plan row 10; until then Pure's literal
+                // canon, FLOAT_CANON's portable spelling)
+                let text = build::call(
+                    SqlFn::FloatToText,
+                    vec![build::cast_reason(
+                        x.clone(),
+                        SqlType::Scalar(Scalar::Double),
+                        lite_sql::Reason::Dialect,
+                    )],
+                );
+                w.expr(self, &text, 0)?;
             } else if as_text
                 && (is_scalar(x, Scalar::Boolean) || is_scalar(x, Scalar::Bigint) || is_scalar(x, Scalar::Integer))
             {

@@ -40,13 +40,15 @@ fn name_at(names: &[String], i: usize) -> Result<&str, Refusal> {
 }
 
 // ==================================================================
-// FloatPrintText.Expansion (FloatCanonText.Expansion: gone with FLOAT_CANON on main, `8a718b128`, merged 2026-11-30)
+// FloatShortestText.Expansion (main's at `8d6bc27c5`, renamed from FloatPrintText; FloatCanonText.Expansion gone with
+// FLOAT_CANON on main, `8a718b128`)
 // ==================================================================
 
-/// The first pass of a dialect that does not spell `FLOAT_PRINT` itself (Java's `FloatPrintText.Expansion`): each
-/// call becomes [`float_text::print_of`], so every later pass sees the expanded tree.
+/// The first Float pass of a dialect that does not spell `FLOAT_SHORTEST_TEXT` itself (Java's
+/// `FloatShortestText.Expansion`): each call becomes [`float_text::print_of`], so every later pass sees the expanded
+/// tree.
 #[derive(Debug)]
-pub struct FloatPrintExpansion {
+pub struct FloatShortestTextExpansion {
     /// Java's `bind`: the value and its text read from a one-row derived table, each written once.
     pub bind: bool,
     /// Java's `fresh`: the derived tables' alias counter (`__fpN`), per pass object.
@@ -55,9 +57,9 @@ pub struct FloatPrintExpansion {
     spelled: Vec<(SqlExpr, SqlExpr)>,
 }
 
-impl FloatPrintExpansion {
-    pub fn new(bind: bool) -> FloatPrintExpansion {
-        FloatPrintExpansion {
+impl FloatShortestTextExpansion {
+    pub fn new(bind: bool) -> FloatShortestTextExpansion {
+        FloatShortestTextExpansion {
             bind,
             fresh: 0,
             spelled: Vec::new(),
@@ -79,7 +81,11 @@ impl FloatPrintExpansion {
         let texted = build::select_of(
             vec![
                 projection(v.clone(), "v", double())?,
-                projection(cast(v, varchar()), "t", varchar())?,
+                projection(
+                    build::cast_reason(v, varchar(), lite_sql::Reason::Print),
+                    "t",
+                    varchar(),
+                )?,
             ],
             build::subselect(build::query(value), &inner, None),
             Vec::new(),
@@ -104,9 +110,9 @@ fn is_double(x: &SqlExpr) -> bool {
     )
 }
 
-impl SqlRewriter for FloatPrintExpansion {
+impl SqlRewriter for FloatShortestTextExpansion {
     fn name(&self) -> &'static str {
-        "FloatPrintText.Expansion"
+        "FloatShortestText.Expansion"
     }
 
     fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {

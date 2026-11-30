@@ -8,7 +8,7 @@
 
 use crate::float_text;
 use crate::java::{big_decimal_plain, column_type_text, expr_text, output_cols_text, plain, simple_name};
-use crate::passes::{FloatPrintExpansion, StoredReads};
+use crate::passes::{FloatShortestTextExpansion, StoredReads};
 use crate::raw_sql;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
@@ -231,13 +231,19 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
     Ok(q)
 }
 
-/// What `render` runs (Java's `renderPasses`): a Float's print form expanded first unless the dialect spells it itself,
-/// then the dialect's `passes`, then the stored reads last (its literal spelling's expansion went with FLOAT_CANON on
-/// main, `8a718b128`, merged 2026-11-30).
+/// What `render` runs (Java's `renderPasses`, main's at `8d6bc27c5`): the product's texts first -- a DateTime's text,
+/// the judges' canon of a timestamp, a joined cell's text and a lone cell's (the compatibility edge's spelling passes,
+/// before them, are no product dialect's) -- then lite's canonical text of a Float expanded unless the dialect spells
+/// it itself, then the dialect's `passes`, then the stored reads last.
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
-    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::new();
-    if !d.spells_float_print() {
-        ps.push(Box::new(FloatPrintExpansion::new(d.binds_float_print())));
+    let mut ps: Vec<Box<dyn SqlRewriter>> = vec![
+        Box::new(crate::texts::DateTimeTextExpansion),
+        Box::new(crate::texts::DateTimeCanonTextExpansion),
+        Box::new(crate::texts::CellTextsExpansion::default()),
+        Box::new(crate::texts::CellTextsRest),
+    ];
+    if !d.spells_float_shortest_text() {
+        ps.push(Box::new(FloatShortestTextExpansion::new(d.reads_long_text_once())));
     }
     ps.extend(d.passes());
     ps.push(Box::new(StoredReads::new(D::reads_stored)));
@@ -1130,6 +1136,10 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         SqlExpr::Cast {
             value, target, reason, ..
         } if judged(*reason) => return d.judged_cast(w, value, target, *reason),
+        // the Float carrier (main's Phase 8): a carrier's cast of a Float to text, its exact text
+        SqlExpr::Cast {
+            value, target, reason, ..
+        } if carries_float_as_text(value, target, *reason) => return d.exact_float_text(w, value, target),
         // the conformance cast, the boolean `conform` until main's Reason (merged 2026-11-30)
         SqlExpr::Cast {
             value, target, reason, ..
@@ -1656,27 +1666,117 @@ pub fn part(e: &SqlExpr) -> Result<DatePart, Refusal> {
     }
 }
 
-/// A Float's literal spelling: the portable decomposition over the double's text. (No arm calls it since FLOAT_CANON
-/// went on main, `8a718b128`, merged 2026-11-30: the dialect replay deletes it with `FloatCanonText`.)
-// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/FloatCanonText.java (deleted on main; ClickHouse's format
-// reads `float_text::canon_of`, main's FLOAT_TO_TEXT there)
-pub fn float_canon_by_text<D: AnsiSqlRenderer>(
-    d: &D,
-    w: &mut SqlWriter,
-    a: &[SqlExpr],
-    parent_prec: i32,
-) -> Result<(), Refusal> {
-    d.expr(w, &float_text::canon_of(arg(a, 0)?.clone()), parent_prec)
-}
-
-/// A Float's print form: the portable decomposition over the double's text.
-pub fn float_print_by_text<D: AnsiSqlRenderer>(
+/// Lite's canonical text of a Float (Java's `floatShortestTextByCast`, `args` a `FLOAT_SHORTEST_TEXT` call's): the
+/// portable decomposition over the double's text.
+pub fn float_shortest_text_by_cast<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
     args: &[SqlExpr],
     parent_prec: i32,
 ) -> Result<(), Refusal> {
     d.expr(w, &float_text::print_of(arg(args, 0)?.clone()), parent_prec)
+}
+
+/// Java's `javaPattern` (main's audit of 2026-11-22): a Java-style date pattern (DateTimeFormatter's, Joda's), each
+/// part as `letters` spells it, a nanosecond part's micro letters then `000`, and each run of text quoted ONCE, a quote
+/// inside it doubled -- adjacent texts merged, since two quoted runs that touch read as one escaped quote.
+pub fn java_pattern(parts: &[DateFmt], letters: impl Fn(DateFmtPart) -> &'static str) -> String {
+    fn quoted(out: &mut String, text: &mut String) {
+        if !text.is_empty() {
+            out.push('\'');
+            out.push_str(&text.replace('\'', "''"));
+            out.push('\'');
+            text.clear();
+        }
+    }
+    let mut out = String::new();
+    let mut text = String::new();
+    for p in parts {
+        match p {
+            DateFmt::Text { s } => text.push_str(s),
+            DateFmt::Part(part) => {
+                quoted(&mut out, &mut text);
+                out.push_str(letters(*part));
+                if *part == DateFmtPart::SubsecNano {
+                    text.push_str("000");
+                }
+            }
+        }
+    }
+    quoted(&mut out, &mut text);
+    out
+}
+
+/// Java's `expandedFirst`: a call the base renderer's first passes expand (`DATETIME_TO_TEXT`, `DATETIME_CANON_TEXT`,
+/// `CELL_TEXT`: [`crate::texts`]) reaching a dialect's arm is a renderer bug, refused by name.
+pub fn expanded_first(f: SqlFn) -> Refusal {
+    Refusal::illegal_state(format!("renderer bug: {f} is expanded before any dialect reads it"))
+}
+
+/// Java's `asDouble`: `x` as a double -- itself where its fact is one (a column, a computed double), else cast (a
+/// literal is cast too), for a format call's `%f`.
+pub fn as_double(x: &SqlExpr) -> SqlExpr {
+    let double = !matches!(x, SqlExpr::FloatLit { .. })
+        && matches!(
+            x.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Double),
+                ..
+            }
+        );
+    if double {
+        x.clone()
+    } else {
+        crate::build::cast_reason(x.clone(), SqlType::Scalar(Scalar::Double), Reason::Print)
+    }
+}
+
+/// Java's `trimmedSix`: `text` -- a six-decimal fixed-point text -- its trailing zeros dropped by the trailing trim
+/// `trim` names, a whole value keeping one (`.000000` marked `.#` before the trim, the mark written `0` after it),
+/// `-0.000000` written `0.000000` first.
+pub fn trimmed_six(
+    w: &mut SqlWriter,
+    trim: &str,
+    text: impl FnOnce(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    w.append("REPLACE(").append(trim).append("(REPLACE(");
+    unsigned_zero(w, text)?;
+    w.append(", '.000000', '.#'), '0'), '#', '0')");
+    Ok(())
+}
+
+/// Java's `unsignedZero`: `text` with `-0.000000` written `0.000000`.
+fn unsigned_zero(w: &mut SqlWriter, text: impl FnOnce(&mut SqlWriter) -> Result<(), Refusal>) -> Result<(), Refusal> {
+    w.append("REPLACE(");
+    text(w)?;
+    w.append(", '-0.000000', '0.000000')");
+    Ok(())
+}
+
+/// Java's `trimmedSixStandard`: [`trimmed_six`] spelled by the SQL standard's trailing trim, for a database whose
+/// `RTRIM` takes no character.
+pub fn trimmed_six_standard(
+    w: &mut SqlWriter,
+    text: impl FnOnce(&mut SqlWriter) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
+    w.append("REPLACE(TRIM(TRAILING '0' FROM REPLACE(");
+    unsigned_zero(w, text)?;
+    w.append(", '.000000', '.#')), '#', '0')");
+    Ok(())
+}
+
+/// Java's `carriesFloatAsText`: a carrier's cast of a Float to text (never a print), whose text must read back as the
+/// same double.
+pub fn carries_float_as_text(value: &SqlExpr, target: &SqlType, reason: Reason) -> bool {
+    reason == Reason::Carrier
+        && *target == SqlType::Scalar(Scalar::Varchar)
+        && matches!(
+            value.r#type(),
+            TypeFact::Typed {
+                r#type: SqlType::Scalar(Scalar::Double),
+                ..
+            }
+        )
 }
 
 /// CAST rendering; the temporal-text and decimal-text marker casts are label devices that never render.

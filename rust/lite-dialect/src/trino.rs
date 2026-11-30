@@ -506,6 +506,15 @@ fn element_only(l: &Lambda, f: SqlFn) -> Result<(), Refusal> {
 // ==================================================================
 
 impl AnsiSqlRenderer for Trino {
+    /// A Float's text (Java's `floatToText`, main's S311): `format`'s six decimals (Java's, NaN and the infinities by name),
+    /// trimmed by the standard's trailing trim.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        ansi::trimmed_six_standard(w, |w| {
+            w.append("format('%.6f', ").expr(self, &d, 0)?.append(")");
+            Ok(())
+        })
+    }
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element a `JSON`, a
     /// frame's record its place as the ordinality from 0; an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {

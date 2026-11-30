@@ -715,7 +715,6 @@ impl Databricks {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/Databricks.java:call
             SqlFn::CastInt
             | SqlFn::CastFloat
-            | SqlFn::ConcatWs
             | SqlFn::AcosInDomain
             | SqlFn::AsinInDomain
             | SqlFn::IsNumeric
@@ -723,12 +722,20 @@ impl Databricks {
             | SqlFn::SameInOrder
             | SqlFn::SameInAnyOrder
             | SqlFn::RoundRaw
-            | SqlFn::DecimalRaw
-            | SqlFn::FloatToText
-            | SqlFn::FloatFullText
-            | SqlFn::DatetimeToText
-            | SqlFn::DatetimeCanonText
-            | SqlFn::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | SqlFn::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            SqlFn::ConcatWs => {
+                w.append("concat_ws(")
+                    .join(a, ", ", |w, e| self.as_text(w, e))?
+                    .append(")");
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            SqlFn::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            SqlFn::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "STRING"),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            SqlFn::DatetimeToText | SqlFn::DatetimeCanonText | SqlFn::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): the binary collation not measured on Databricks, refused by name
             SqlFn::BinaryCollate => Err(Refusal::capability(
                 "a binary collation (texts ordered by their code points) reached Databricks, whose binary collation is not measured",
@@ -787,7 +794,7 @@ impl Databricks {
                 let unit = self.string_lit(trunc_unit(part(a0()?)?)?)?;
                 ansi::date_trunc_date_grained(self, w, a, &unit)
             }
-            SqlFn::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),

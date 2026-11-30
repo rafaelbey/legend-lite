@@ -369,6 +369,18 @@ impl DuckDb {
 }
 
 impl AnsiSqlRenderer for DuckDb {
+    /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed; its `nan` and `inf` by Pure's
+    /// names.
+    fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
+        let d = ansi::as_double(x);
+        w.append("replace(replace(");
+        ansi::trimmed_six(w, "rtrim", |w| {
+            w.append("printf('%.6f', ").expr(self, &d, 0)?.append(")");
+            Ok(())
+        })?;
+        w.append(", 'nan', 'NaN'), 'inf', 'Infinity')");
+        Ok(())
+    }
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its `JSON`, a
     /// frame's record its place as the array's key (from 0, the payload's order); an empty array no row.
     fn source_url_source(&self, w: &mut SqlWriter, u: &lite_sql::SourceUrl) -> Result<(), Refusal> {
@@ -610,7 +622,6 @@ impl AnsiSqlRenderer for DuckDb {
             // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/DuckDb.java:call
             F::CastInt
             | F::CastFloat
-            | F::ConcatWs
             | F::AcosInDomain
             | F::AsinInDomain
             | F::IsNumeric
@@ -618,12 +629,18 @@ impl AnsiSqlRenderer for DuckDb {
             | F::SameInOrder
             | F::SameInAnyOrder
             | F::RoundRaw
-            | F::DecimalRaw
-            | F::FloatToText
-            | F::FloatFullText
-            | F::DatetimeToText
-            | F::DatetimeCanonText
-            | F::CellText => Err(crate::refusal::not_yet_replayed(f)),
+            | F::DecimalRaw => Err(crate::refusal::not_yet_replayed(f)),
+            // the product's join of a row's cells (CellTexts): a NULL part skipped with its separator
+            F::ConcatWs => {
+                w.function(self, "concat_ws", a)?;
+                Ok(())
+            }
+            // a Float's text (main's S311): this dialect's one format call
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
+            // a Float's full-precision text (toCSV's Float cell): the database's own
+            F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
+            // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug
+            F::DatetimeToText | F::DatetimeCanonText | F::CellText => Err(ansi::expanded_first(f)),
             // main's (d8276418e): this database compares texts by their code points already, so the order key is the text
             F::BinaryCollate => {
                 w.expr(self, arg(a, 0)?, parent_prec)?;
@@ -716,7 +733,7 @@ impl AnsiSqlRenderer for DuckDb {
             F::RoundHalfUp => self.plain(w, "ROUND", a),
             F::Error => ansi::raise_envelope(self, w, a, "error"),
             F::BoolToText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
-            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // ---- the hooks
             F::ListFilter
             | F::ListTransform

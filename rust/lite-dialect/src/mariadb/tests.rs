@@ -582,9 +582,9 @@ fn the_pass_lists_are_javas_in_their_order() {
     let mut my = maria.clone();
     my.push("WindowsComputedBelow");
     assert_eq!(names(&MariaDb::mysql()), my);
-    // a Float's literal spelling is the dialect's own; its print forms expanded before every pass
+    // a Float's canonical text expanded before every pass (its literal spelling, FLOAT_CANON, gone on main)
     let d = MariaDb::new();
-    assert!(d.spells_float_canon() && !d.spells_float_print());
+    assert!(!d.spells_float_shortest_text());
 }
 
 // ---- the statement's root: its labels delivered, MySQL's JSON as text

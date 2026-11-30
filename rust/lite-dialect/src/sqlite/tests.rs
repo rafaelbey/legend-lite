@@ -144,7 +144,11 @@ fn the_passes_are_sqlites_in_javas_order() {
     assert_eq!(
         names,
         vec![
-            "FloatPrintText.Expansion",
+            "DateTimeText.Expansion",
+            "DateTimeCanonText.Expansion",
+            "CellTexts.Expansion",
+            "CellTexts.Rest",
+            "FloatShortestText.Expansion",
             "CarrierStrategies",
             "StarExceptToColumns",
             "SubstringClamp",
@@ -160,7 +164,8 @@ fn the_passes_are_sqlites_in_javas_order() {
             "StoredReads",
         ]
     );
-    assert!(Sqlite::new().binds_float_text());
+    // (binds_float_text, FLOAT_CANON's flag, gone with the function on main: `8a718b128`)
+    assert!(!Sqlite::new().reads_long_text_once());
 }
 
 #[test]

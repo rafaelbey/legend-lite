@@ -17,8 +17,10 @@ use lite_sql::{DateFmt, DateFmtPart, Scalar, SqlExpr, SqlFn, SqlType, TypeFact};
 /// refused by a raise.
 pub const JSON_DEPTH: usize = 6;
 
-/// A date-time's text in a wire: Pure's date-time to the millisecond.
-const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S.%L+0000";
+/// The `$dateToString` format of a date-time's text (Java's `dateTimeFormat`, main's S312 at `8d6bc27c5`): the
+/// product's, ISO 8601 in UTC with six fraction digits and `Z` (MongoDB keeps milliseconds, so the last three of the
+/// six are its zeros); the compatibility edge's is legend-pure's (`+0000`), the style replay's.
+const DATE_TIME_FORMAT: &str = "%Y-%m-%dT%H:%M:%S.%L000Z";
 
 /// `String.format(Locale.ROOT, template, args...)` for a template whose only directives are `%s`.
 fn fill(template: &str, args: &[&str]) -> String {
@@ -753,7 +755,7 @@ fn format_argument(d: &MongoDb, w: &mut SqlWriter, value: &SqlExpr) -> Result<()
         " {\"branches\": [{\"case\": {\"$eq\": [\"$$g0\", null]}, \"then\": \"\"},",
         " {\"case\": {\"$eq\": [{\"$type\": \"$$g0\"}, \"string\"]}, \"then\": \"$$g0\"},",
         " {\"case\": {\"$eq\": [{\"$type\": \"$$g0\"}, \"date\"]}, \"then\": {\"$dateToString\":",
-        " {\"date\": \"$$g0\", \"format\": \"%Y-%m-%dT%H:%M:%S.%L+0000\"}}},",
+        " {\"date\": \"$$g0\", \"format\": \"%Y-%m-%dT%H:%M:%S.%L000Z\"}}},",
         " {\"case\": {\"$in\": [{\"$type\": \"$$g0\"}, [\"double\", \"decimal\"]]}, \"then\": "
     ));
     number_text_of(d, w, &json::var("g0"), false)?;

@@ -45,36 +45,25 @@ pub(super) fn interval(n: i64, unit: &str) -> Result<String, Refusal> {
 
 /// The date format in Joda's letters (`format_datetime`, `parse_datetime`; Java's `formatText`).
 pub(super) fn format_text(parts: &[DateFmt]) -> String {
-    let mut out = String::new();
-    for p in parts {
-        match p {
-            DateFmt::Text { s } => {
-                if !s.is_empty() {
-                    out.push('\'');
-                    out.push_str(&s.replace('\'', "''"));
-                    out.push('\'');
-                }
-            }
-            DateFmt::Part(part) => out.push_str(match part {
-                DateFmtPart::Year4 => "yyyy",
-                DateFmtPart::Month2 => "MM",
-                DateFmtPart::Day2 => "dd",
-                DateFmtPart::Hour2 => "HH",
-                DateFmtPart::Min2 => "mm",
-                DateFmtPart::Sec2 => "ss",
-                DateFmtPart::SubsecMicro => "SSSSSS",
-                DateFmtPart::SubsecNano => "SSSSSS'000'",
-                DateFmtPart::SubsecMin => "SSS",
-                DateFmtPart::MonthAbbrev => "MMM",
-                DateFmtPart::MonthName => "MMMM",
-                DateFmtPart::WeekdayName => "EEEE",
-                DateFmtPart::Hour12 => "hh",
-                DateFmtPart::Hour12Nopad => "h",
-                DateFmtPart::Ampm => "a",
-            }),
-        }
-    }
-    out
+    // a Java-style pattern, its texts quoted once per run (ansi::java_pattern: main's audit of 2026-11-22, a
+    // nanosecond's "000" quoted beside a 'Z' read as one escaped quote)
+    crate::ansi::java_pattern(parts, |part| match part {
+        DateFmtPart::Year4 => "yyyy",
+        DateFmtPart::Month2 => "MM",
+        DateFmtPart::Day2 => "dd",
+        DateFmtPart::Hour2 => "HH",
+        DateFmtPart::Min2 => "mm",
+        DateFmtPart::Sec2 => "ss",
+        DateFmtPart::SubsecMicro => "SSSSSS",
+        DateFmtPart::SubsecNano => "SSSSSS",
+        DateFmtPart::SubsecMin => "SSS",
+        DateFmtPart::MonthAbbrev => "MMM",
+        DateFmtPart::MonthName => "MMMM",
+        DateFmtPart::WeekdayName => "EEEE",
+        DateFmtPart::Hour12 => "hh",
+        DateFmtPart::Hour12Nopad => "h",
+        DateFmtPart::Ampm => "a",
+    })
 }
 
 /// `writer`, for an aggregate Trino cannot order: an ordered one is refused (Java's `unordered`).

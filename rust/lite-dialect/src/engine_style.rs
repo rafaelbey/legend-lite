@@ -1011,7 +1011,7 @@ impl EngineStyle {
             F::IsDistinctFrom | F::NullSafeNotEqual => ansi::distinct_from(self, w, a),
             F::NullSafeEqual => ansi::not_distinct_from(self, w, a),
             F::RoundHalfUp => plain(w, "ROUND"),
-            F::FloatShortestText => ansi::float_print_by_text(self, w, a, parent_prec),
+            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // ---- the hooks
             F::ListFilter
             | F::ListTransform
