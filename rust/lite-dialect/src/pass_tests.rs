@@ -733,6 +733,33 @@ fn a_list_fold_wraps_each_element_and_unwraps_its_references() {
     assert_eq!(inner[1], shadowing);
 }
 
+#[test]
+fn a_list_folds_element_under_a_raise_text_unwraps() {
+    // main's FoldToListReduce at 8d6bc27c5: `case RaiseText r -> r.withChildren(...)`, its operands unwrapped
+    let raise = SqlExpr::RaiseText {
+        kind: lite_sql::RaiseKind::IndexOutOfBounds,
+        operands: vec![build::derived(None, "e"), int_lit(3)],
+    };
+    let body = call(
+        SqlFn::ListConcat,
+        vec![build::derived(None, "a"), build::array_lit(vec![raise])],
+    );
+    let e = walk(&mut FoldToListReduce, fold(body, true, false)).into_inner();
+    let [_, lam, _] = args_of(&e) else { panic!() };
+    let SqlExpr::Lambda(l) = lam else { panic!() };
+    let SqlExpr::ArrayLit { elements, .. } = &args_of(&l.body)[1] else {
+        panic!()
+    };
+    let SqlExpr::RaiseText { operands, .. } = &elements[0] else {
+        panic!()
+    };
+    assert_eq!(
+        operands[0],
+        call(SqlFn::ListGet, vec![build::derived(None, "e"), int_lit(1)])
+    );
+    assert_eq!(operands[1], int_lit(3));
+}
+
 // ==================================================================
 // CheckedDefectsToLists
 // ==================================================================
