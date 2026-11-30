@@ -1917,6 +1917,17 @@ impl CarrierStrategies {
         {
             return Ok(Some(picked));
         }
+        // the collection's rows riding beside its value (main's step 6B, slice 6; merged 2026-11-30): main's membership rule
+        // writes the needle among them, an EXISTS over the rows -- not yet replayed, refused by name where main reads them
+        // STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/CarrierStrategies.java:membershipRule (m.rows())
+        if let SqlExpr::Membership { rows: Some(rows), .. } = e
+            && let SqlExpr::ScalarSubquery { subquery, .. } = rows.as_ref()
+            && !crate::typing::query_outputs(subquery).is_empty()
+        {
+            return Err(Refusal::capability(
+                "a membership over its collection's rows is not yet replayed into the Rust dialects (stage B)",
+            ));
+        }
         if let SqlExpr::Membership { needle, collection, .. } = e
             && let Some(rewritten) = membership_rule(needle, collection)?
         {

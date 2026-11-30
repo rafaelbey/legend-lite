@@ -620,7 +620,10 @@ pub fn join_keyword<D: AnsiSqlRenderer>(d: &D, kind: JoinKind) -> Result<String,
 // Expressions
 // ==================================================================
 
-/// The checked-narrowing spelling: execution dialects emit Pure's toOne size guard.
+/// The checked-narrowing spelling: execution dialects emit Pure's toOne size guard. (Main's raise reads the check's
+/// stated size as its size operand, a RaiseText's, merged 2026-11-30: the raise sites' replay writes it.)
+// STAGE-B-REPLAY: core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java:checkedOne (co.statedSize(), the
+// SIZE_NOT_MULTIPLICITY RaiseText)
 pub fn checked_one<D: AnsiSqlRenderer>(
     d: &D,
     w: &mut SqlWriter,
