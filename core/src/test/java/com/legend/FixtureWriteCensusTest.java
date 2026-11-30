@@ -96,9 +96,9 @@ class FixtureWriteCensusTest {
      *  together. 948/950 -> 951 (2026-11-15, merged main cf865632c (#101) into claude/total-wall-e, measured by the
      *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. (2026-11-23, stage A's dialect
      *  replay: SelectLayersTest retired with the Java pass it called, now the Rust library's -- its two sends gone from
-     *  the pins; the ceiling a ceiling.) 950/951 -> 951 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust
-     *  port: main's ceiling; the census's pins equal on the merged tree, its total under it). */
-    private static final int CEILING = 951;
+     *  the pins; the ceiling a ceiling.) 950/951 -> 933 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust
+     *  port: measured by the census's run on the merged tree, f4e487412 -- not the two sides' moves added). */
+    private static final int CEILING = 933;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
