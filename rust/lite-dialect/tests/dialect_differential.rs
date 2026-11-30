@@ -4,8 +4,9 @@
 //! The Rust dialects held to Java's own answers: every statement the golden oracles hold for a dialect (`LITE_ORACLES`,
 //! the oracle files separated by whitespace, as Bazel's `$(rootpaths)` writes them: JSON lines of `{dialect, config?,
 //! fresh, op, kind, mir, answer}`), answered by a fresh Rust dialect of that name and compared with what the JVM's
-//! fresh dialect answered -- the SQL text exactly, a statement's binds and regions as Java's record text, a refusal by
-//! its class and message. An input both oracles hold (the same op, configuration and MirJson) is one statement, so a
+//! fresh dialect answered -- the SQL text exactly, a statement's binds, regions and raise sites as Java's record text
+//! (its `sites`, main's raise sites at `8d6bc27c5`: an answer frozen before main's statements carried sites holds
+//! none, and is read as a statement of no site), a refusal by its class and message. An input both oracles hold (the same op, configuration and MirJson) is one statement, so a
 //! dialect's count is of its distinct inputs (an engine-text dialect's default configuration and the first dump's none
 //! are one configuration). An engine-text dialect's own ops (`engine.*`) are answered as its `EngineTextDialect`
 //! answers them: a query's text, a select list or null, a collection parameter's template, an alias, the temp table's
@@ -432,6 +433,8 @@ struct Tally {
     identical: usize,
     /// the identical statements that bind or have a region (their binds and regions Java's record text)
     statements_with_binds: usize,
+    /// the identical statements that raise (their raise sites Java's record text)
+    statements_with_sites: usize,
     /// (op or kind) -> [identical, different, refused wrongly, accepted wrongly]
     by_op: BTreeMap<String, [usize; 4]>,
     by_kind: BTreeMap<String, [usize; 4]>,
@@ -459,6 +462,7 @@ enum Answer {
         sql: String,
         binds: String,
         regions: String,
+        sites: String,
     },
     Throws {
         class: String,
@@ -477,8 +481,8 @@ impl Tally {
         let read: Vec<String> = self.read.iter().map(|(f, n)| format!("{n} of {f}")).collect();
         let _ = writeln!(
             out,
-            "{dialect}: {} distinct statements (lines read: {}), {} identical, {} not (the SQL, the binds and the \
-             regions compared exactly)",
+            "{dialect}: {} distinct statements (lines read: {}), {} identical, {} not (the SQL, the binds, the \
+             regions and the raise sites compared exactly)",
             self.statements,
             read.join(", "),
             self.identical,
@@ -486,8 +490,8 @@ impl Tally {
         );
         let _ = writeln!(
             out,
-            "of the identical statements, {} bind a parameter or have a region; Java refused {:?}",
-            self.statements_with_binds, self.refusals
+            "of the identical statements, {} bind a parameter or have a region, {} raise; Java refused {:?}",
+            self.statements_with_binds, self.statements_with_sites, self.refusals
         );
         let table = |out: &mut String, title: &str, rows: &BTreeMap<String, [usize; 4]>| {
             let _ = writeln!(
@@ -584,6 +588,11 @@ fn compare(dialect: &str, e: &Entry, tally: &mut Tally) {
         {
             tally.statements_with_binds += 1;
         }
+        if let Answer::Statement { sites, .. } = &java
+            && sites != "[]"
+        {
+            tally.statements_with_sites += 1;
+        }
         return;
     }
     let cause = cause(dialect, query.as_ref(), &java, &rust);
@@ -611,6 +620,8 @@ fn java_answer(a: &Obj) -> Answer {
             sql: o.str("sql").unwrap().to_owned(),
             binds: o.str("binds").unwrap().to_owned(),
             regions: o.str("regions").unwrap().to_owned(),
+            // main's raise sites (merged 2026-11-30); an answer frozen before them is a statement of none
+            sites: o.str_or_null("sites").unwrap().unwrap_or("[]").to_owned(),
         },
         other => panic!("an ok answer neither text, null nor a statement: {other:?}"),
     }
@@ -768,6 +779,7 @@ fn statement(r: Result<RenderedStatement, Refusal>) -> Answer {
             sql: s.sql,
             binds: list_text(&s.binds),
             regions: list_text(&s.regions),
+            sites: list_text(&s.sites),
         },
         Err(e) => Answer::Throws {
             class: e.class.to_owned(),
@@ -781,7 +793,12 @@ fn flat(a: &Answer) -> String {
     match a {
         Answer::Text(s) => s.clone(),
         Answer::Null => "NULL (no select)".to_owned(),
-        Answer::Statement { sql, binds, regions } => format!("{sql} binds={binds} regions={regions}"),
+        Answer::Statement {
+            sql,
+            binds,
+            regions,
+            sites,
+        } => format!("{sql} binds={binds} regions={regions} sites={sites}"),
         Answer::Throws { class, message } => format!("THROWS {class}: {message}"),
     }
 }
@@ -1316,7 +1333,7 @@ impl SqlRewriter for Triggers {
 /// The seam (`lite_dialect::dispatch`, the path `lite-ffi`'s `lite_dialect` takes) answering every op of the
 /// dialect's statements exactly as a fresh dialect called directly answers it: the same JSON text (the SQL as a JSON
 /// string, a statement in `SEAM.md`'s form), a statement read back from its JSON equal to the direct one (record for
-/// record) and its binds and regions Java's record text, a refusal the same class and message. Each `query.render`
+/// record) and its binds, regions and raise sites Java's record text, a refusal the same class and message. Each `query.render`
 /// line is also asked for `query.renderInline`, and an engine-text dialect's for each of its aliases after the render
 /// (`engine.renderedAlias` with the rendered query).
 fn the_seam_answers_as_the_renderer_does(dialect: &'static str) {
@@ -1516,8 +1533,16 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
             let doc = parse_with_depth(json, MAX_DEPTH).unwrap_or_else(|e| panic!("{at}: the seam's JSON: {e}"));
             let back = read_statement(doc.as_obj().unwrap()).unwrap_or_else(|r| panic!("{at}: {r}"));
             let javas = match java {
-                Some(Answer::Statement { sql, binds, regions }) => {
-                    *sql == back.sql && *binds == list_text(&back.binds) && *regions == list_text(&back.regions)
+                Some(Answer::Statement {
+                    sql,
+                    binds,
+                    regions,
+                    sites,
+                }) => {
+                    *sql == back.sql
+                        && *binds == list_text(&back.binds)
+                        && *regions == list_text(&back.regions)
+                        && *sites == list_text(&back.sites)
                 }
                 _ => true,
             };

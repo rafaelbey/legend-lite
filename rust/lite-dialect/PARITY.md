@@ -26,8 +26,9 @@ engine-text dialect's default configuration and the first dump's none are one) c
   `snowflake_`, `mariadb_`, `mysql_`, `mongodb_`): every
   distinct input of the dialect, answered by a fresh Rust dialect of that
   name and configuration (made by the seam's `open`, as the JVM's shim makes it) and compared with the fresh JVM
-  dialect's answer -- the SQL text exactly, a statement's binds and regions as Java's record text, a refusal by its Java
-  class and message, an engine-text op's string (or a select list's null); at least the dialect's floor
+  dialect's answer -- the SQL text exactly, a statement's binds, regions and raise sites (its `sites`, main's at
+  `8d6bc27c5`, compared since 2026-11-30; an answer frozen before them is a statement of none) as Java's record text, a
+  refusal by its Java class and message, an engine-text op's string (or a select list's null); at least the dialect's floor
   (`tests/<dialect>-floor.txt`) identical;
 - `typing_reproduces_javas_facts`: every node of every distinct statement of the oracles (all dialects: one tree), its
   type fact recomputed by `src/typing.rs` from its children's and compared with the fact Java's constructor stored;
