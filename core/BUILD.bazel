@@ -146,6 +146,7 @@ legend_java_library(
     resources = glob(["src/main/ffi-parser/META-INF/**"]),
     resource_strip_prefix = "core/src/main/ffi-parser",
     deps = [
+        ":error",
         ":ffi",
         ":parser",
         ":protocol",
@@ -716,6 +717,8 @@ legend_java_library(
             "src/test/java/com/legend/server/PostgresArmTest.java",
             # LiteTest is :ffi_test's alone: the Rust library in its runfiles, and native access
             "src/test/java/com/legend/ffi/LiteTest.java",
+            # LiteRecordTest is :ffi_record_test's alone, for the same reason (the error contract's record, ruling 48)
+            "src/test/java/com/legend/ffi/LiteRecordTest.java",
             # LiteMissingTest is :ffi_missing_test's alone: its JVM names a library that is not there
             "src/test/java/com/legend/ffi/LiteMissingTest.java",
             # FrontReaderRoundTripTest is :front_reader_test's alone: the front oracle's questions in its runfiles
@@ -1287,6 +1290,29 @@ junit_test(
     select = ["--select-class=com.legend.ffi.LiteTest"],
     deps = [
         ":ffi",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# THE ERROR CONTRACT CARRIES THE RECORD (the owner's ruling 48, 2026-11-30): an error rust/lite-error builds as a catalog
+# kind crosses the library (lite_probe_record) with its code and values, and the shim's decoder
+# (RustParserProvider.recorded) rebuilds the exception main's Java builds.
+junit_test(
+    name = "ffi_record_test",
+    memory_mb = 512,
+    size = "small",
+    srcs = ["src/test/java/com/legend/ffi/LiteRecordTest.java"],
+    data = ["//rust/lite-ffi:lite_ffi"],
+    env = {"LEGEND_FFI_LIBRARY": "$(rlocationpaths //rust/lite-ffi:lite_ffi)"},
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    select = ["--select-class=com.legend.ffi.LiteRecordTest"],
+    deps = [
+        ":error",
+        ":ffi",
+        ":rust_parser",
         "//json",
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",

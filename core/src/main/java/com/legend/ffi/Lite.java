@@ -57,6 +57,7 @@ public final class Lite {
     private final MethodHandle echo;
     private final MethodHandle probeRefusal;
     private final MethodHandle probePanic;
+    private final MethodHandle probeRecord;
     private final MethodHandle free;
     private final MethodHandle unfreed;
 
@@ -69,6 +70,7 @@ public final class Lite {
         echo = downcall(library, "lite_echo", UNARY);
         probeRefusal = downcall(library, "lite_probe_refusal", REFUSAL_PROBE);
         probePanic = downcall(library, "lite_probe_panic", UNARY);
+        probeRecord = downcall(library, "lite_probe_record", UNARY);
         free = downcall(library, "lite_free", FREE);
         unfreed = downcall(library, "lite_unfreed", COUNT);
     }
@@ -300,6 +302,17 @@ public final class Lite {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment m = utf8(arena, message);
             return answer(take(guarded(() -> (MemorySegment) probePanic.invokeExact(m))));
+        }
+    }
+
+    /** The probe of the error contract's record (the owner's ruling 48, 2026-11-30): {@code spec}, a JSON object
+     *  ({@code class}, {@code phase}, {@code element}, {@code code}, {@code values}), raised by the library as
+     *  rust/lite-error builds it; the answer {@code E\n<the error>}, the error's JSON with its record (code, values),
+     *  which {@code RustParserProvider.recorded} rebuilds as main's Java builds it. */
+    public String probeRecord(String spec) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment s = utf8(arena, spec);
+            return answer(take(guarded(() -> (MemorySegment) probeRecord.invokeExact(s))));
         }
     }
 
