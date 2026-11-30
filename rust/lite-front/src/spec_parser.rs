@@ -882,7 +882,8 @@ impl<'t, 's> SpecParser<'t, 's> {
 
     /// `NumberLiterals.floating`: a float, the double, on every dialect -- main's register S20 (`62e87db69`, Phase 5b,
     /// 2026-11-17; merged 2026-11-30 at `8d6bc27c5`, stage B): lite's and the platform's dialects no longer keep the
-    /// exact digits a double loses. What ruling 11 refuses at those dialects, an infinite double, stays refused.
+    /// exact digits a double loses. What ruling 11 refuses at those dialects -- an infinite double, and a huge exponent
+    /// (one no BigDecimal reads) -- stays refused.
     fn parse_float(&mut self) -> R<ValueSpecification> {
         let tok = self.pos;
         self.pos += 1;
@@ -907,10 +908,10 @@ impl<'t, 's> SpecParser<'t, 's> {
                     jcat!("float literal out of range: '", self.tokens.text(tok), "'"),
                 )
             };
-            // an infinite double, as the rows name it (`BigDecimal.valueOf(d)` refused it while the digits were kept); a
-            // finite double whose text no BigDecimal reads (`1.5e-99999999999`, the double 0.0) is the double, as main
-            // reads it since S20
-            if !d.is_finite() {
+            // what the parse refused while it kept the digits (`new BigDecimal(text)`, then `BigDecimal.valueOf(d)`):
+            // ruling 11's "huge exponent" -- one no BigDecimal reads, `1.5e-99999999999` and `0e99999999999` (the double
+            // 0.0, which main reads since S20) as well as `1.5e99999999999` -- and an infinite double (`1e999`)
+            if BigDecimal::parse_units(text).is_err() || !d.is_finite() {
                 return Err(refused());
             }
         }
