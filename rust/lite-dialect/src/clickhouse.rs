@@ -1690,6 +1690,19 @@ impl AnsiSqlRenderer for ClickHouse {
                 args,
                 ..
             } => self.error(w, args),
+            // an unused slot of a type that is never NULL here (a Map, a Tuple) holds the type's default: the slot is
+            // never read (Java's variantAwareCast's SLOT arm, round 53 of 2026-11-15; merged 2026-11-30)
+            SqlExpr::Cast {
+                value,
+                target: target @ (SqlType::Map { .. } | SqlType::Struct { .. }),
+                reason: lite_sql::Reason::Slot,
+                ..
+            } if matches!(value.as_ref(), SqlExpr::NullLit { .. }) => {
+                let name = cast_type_name(self, target)?;
+                let lit = self.string_lit(&name)?;
+                w.append(&format!("defaultValueOfTypeName({lit})"));
+                Ok(())
+            }
             // an Int64: a bare literal is typed by its magnitude
             SqlExpr::IntLit { value, .. } => {
                 w.append(&format!("toInt64({value})"));
