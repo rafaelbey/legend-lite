@@ -1,0 +1,20 @@
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B, the owner's ruling 46 as ruling 48 pinned it; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NAMES ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-01, the refreeze helper of part
+# B3). Every key of the five files that moved, by the commit that moved it -- MEASURED: NameAnswers at the head
+# d2fa16be42 (the compiler's root package, the model, builtin and platform as the merge of main at 8d6bc27c5 and the B2
+# replays left them) on one jar snapshot, over the front oracle's stage B question set and the committed queries.tsv's
+# pairs (31,260, unchanged: the identity oracle's re-key is the probe helper's), two runs byte-identical on all five
+# files and on --legacy's file (A with --live: 31,260 universes the same; B with --texts), compared with the committed
+# files key by key (port-scratch/mergeB/helpers/refreeze/tools/lower_attr.py): a moved key whose new form, ErrorLines'
+# record suffixes taken off (--legacy), hashes to its committed hash moved by the records alone; every other moved key
+# is one the B2 lower-tier helper measured (its classify.py: each moved form with its cause undone hashes to the frozen
+# hash; helpers/lower/oracle/names/attribution-models.tsv, attribution-queries.tsv), and the run answers every committed
+# key byte for byte as the B2 error helper's re-ask at 5b745ceb7c did (helpers/error/oracle/names, whose --legacy run
+# equals the lower helper's on all five files). Columns: item, commit, oracle file, keys, what moved, how measured,
+# examples.
+the error catalog's records on every error line (the owner's ruling 48; the B2 error replay)	the port's 8612f5965f..ae3bbff715 (ErrorRecord, CompileKind, the oracle tools' record suffix), main's ErrorRecord and catalog	names/models.tsv, stores.tsv, duplicates.tsv	models 68,416 of 74,311 keys by the records alone (and the 5,895 below with them: every model line holds a MISSING[type] record), stores 63, duplicates 123; 0 unattributed	a line gains its record's code and operands and nothing else	the new form's hash with the suffixes taken off is the committed hash	models: MISSING[type] 543,013 records over the run; DUPLICATE_ELEMENT 123; MISSING_TABLE 48
+main's relational language of a synthesized function (FunctionDefinition.Synthesized.relationalLanguage: DerivedProps' provenance)	a5ed35a75c	names/models.tsv	5,885 model asks (with the records), 0 unattributed	a derived property's synthesized function records its relational language	the lower helper's classify.py: the cause undone gives the frozen hash	attribution-models.tsv's rows
+main's S20: a Float literal is the double	62e87db69	names/models.tsv, queries.tsv	10 model asks (with the records; the front's and model oracle's S20 keys), 5 query pairs (query de46ba08d0fe), 0 unattributed	a CFloat without exact	the lower helper's classify.py	de46ba08d0fe over 5 models
+main's 23 new lite local names in the call builder's bare sweep (cellText, typeRaise, assertRaise, sqlSubstring, sqlPosition, hasSameElements, 17 *AsWritten)	acdd49d533, d2ed063ea9, e13a9c6d63, 2a05b904bc, a3be7b09ea, 615b11e363	names/calls.tsv	+230 lines (23 names x 10 shapes), 14,454 kept, 0 gone	new call shapes	the run's calls.tsv equals the lower and error helpers' byte for byte; the lower helper's moved-calls.tsv names the 230	platform cellText 0 ...
+the stage B supplement (rust/oracles/front/MANIFEST.tsv): the lower and error helpers' 12 model texts	2b59369feb, a0760b7e16, a3be7b09ea, 8a4d11fae; the port's 18ee56744b	names/models.tsv, stores.tsv, duplicates.tsv	+36 model asks in each (models 36 with records; stores 6 with records; duplicates 0)	new keys: six calls of the compiler's own natives refused by name at three levels; a view's MISSING_SCHEMA and MISSING[column]	the 36 keys equal the helpers' supplement runs (helpers/error/oracle/supp-names, esupp-names)	-
+nothing else	-	names/queries.tsv, stores.tsv, duplicates.tsv, calls.tsv	queries 31,255 of 31,260 pairs kept; stores 74,248, duplicates 74,188, calls 14,454 kept	-	runs A and B against the committed files	-
