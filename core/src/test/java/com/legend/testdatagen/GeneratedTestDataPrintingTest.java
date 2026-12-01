@@ -79,6 +79,21 @@ class GeneratedTestDataPrintingTest {
                 + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         String what = backend.name() + " " + judge;
+        // on the Rust port (2026-12-01, stage B's style replay; the owner's ruling 50, "Keep S1089": ruling 44
+        // (g) holds where it reaches an outcome): the body's test-data generator is an effect (register S1089:
+        // programFacts sees the typer-built generator, where main's Java sees none), so the BOTH judge's isolated
+        // pair cannot run its two plans in turn on this one given session, and is refused by name (IsolatedRun's
+        // NEEDS_A_SESSION_PER_JUDGE) before anything runs; main runs it there. On a Fresh or Declared source both
+        // answer
+        if (judge == PlanningOptions.JudgeMode.BOTH) {
+            IllegalArgumentException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> run(backend, ctx, body("default\nEVENT\nID,STAMP\n"
+                            + "1,2020-01-02T03:04:05.123000000Z\n2,---null---\n-----\n"),
+                            ExecuteOptions.NONE.withJudgeMode(judge)), what);
+            assertEquals("isolated BOTH needs a session per judge: run it on a Fresh or Declared source",
+                    refused.getMessage(), what);
+            return;
+        }
         // lite's own rules: the product's DateTime text (register S312; W4 of docs/records/d-plan-2026-11-16.md)
         assertEquals(List.of("assertEquals true"), run(backend, ctx, body("default\nEVENT\nID,STAMP\n"
                 + "1,2020-01-02T03:04:05.123000000Z\n2,---null---\n-----\n"),
