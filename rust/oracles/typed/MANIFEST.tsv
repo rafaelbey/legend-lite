@@ -42,7 +42,7 @@
 # Timing (a cheap timing mode, never hashed: each phase's wall time per ask in the tags): D-E-F 120 s, G over every body
 # 670 s (strict and tolerant), a query's G 22 s, G-half 232 s, programFacts 27 s, summed over the four JVMs.
 models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end)	ed140cdd46a4db16816a3cced2ed1895e3c23b2d82b2a39dc7c8c28aae55b1b6
-queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end)	dce10cd8ae9516d389323aecdb3dac9fc72f645d3500229335c86a9b1822a4ca
+queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below)	dfd9df106eab8115115c78ae3e3bcb4c817c468d5c93ae7199fcf9f58b4fdcde
 # CASES: the typer's own (port-scratch/typer1b/tools/gen_typed_cases.py; JSON per line, the element cases' form with
 # "queries", "site", "note" and, where the owner ruled it, "status"): ruling 36's 74 one-view models (r36.c00-c73, each
 # with the bare view and a select of its column), item6's nine relational spellings (generated from the i6 template with
@@ -211,3 +211,16 @@ attribution-2026-11-23-stageA-typed.tsv	the stage A re-freeze's moved asks, by t
 # b128a96972ff5358841f8b96c3689e7be1850b3c74017ca86165b2555fa85f26, schema.txt
 # 93e792d653daa9b9656d72365cba67c27a9c65d611147f1f1b776420dda13a16.
 attribution-2026-11-30-stageB-typed.tsv	the stage B re-freeze's moved asks, by the commit that moved them, the supplement's added asks and the schema's change: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	36bac893777d61e553e09c3a755c93f3a7cb212e64beb51a1f7c95d89d0e4059
+# THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE B (2026-12-01, the merge of main at 8d6bc27c5, part B3;
+# the probe helper, after the typed helper's re-freeze committed): the identity oracle re-frozen at stage B
+# (rust/oracles/identity/hits.tsv e77d4b05ea963953..., ab2c1bdc24) names 33,008 pairs; TypedAnswers re-run at the head
+# 54a053ccc7 (the typed helper's jar snapshot and sources) with the re-frozen hits.tsv, --queries-only over every pair
+# and the cases' 233, in four JVMs, twice (B --texts), byte-identical. Kept 31,370 of the 31,493 committed, each line
+# as committed and in the same relative order; dropped 123, each by the identity's own rule for its keys (106
+# questions main's tests ask no more, 10 models renamed, 6 queries renamed (main's test texts or inputs as given), 1
+# the PCT-LETS rule (its fixed counter)); added 1871, the identity's added keys of main's tests (cast_case_census_test
+# 1,861, core_edge_tests 5, lean_sql_baseline_test 3, core_tests_planner 1, core_edge_tests_integration_h2 1).
+# models.tsv and schema.txt unchanged (their asks read no pair). The re-keyed pairs are names' exactly (the same 123
+# dropped and 1,871 added). Previous SHA-256 of queries.tsv:
+# dce10cd8ae9516d389323aecdb3dac9fc72f645d3500229335c86a9b1822a4ca.
+attribution-2026-11-30-stageB-rekey-typed.tsv	the query pairs' re-key to the identity re-frozen at stage B: every dropped and added pair and its cause (plain text: its own SHA-256)	041d5bb68a72ffd6470f81ef45cdf211bc8a4568ab49ea94d816970c2cc91835
