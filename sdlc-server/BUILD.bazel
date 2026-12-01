@@ -90,17 +90,19 @@ legend_java_library(
 # The page's SDLC and Depot: the rules and all they reach, compiled to WebAssembly -- FROZEN since 2026-11-03 (the Rust
 # port's phase 1, docs/rust-port/PHASE1.md §5): what the rules reach includes core's dialects, which move to Rust and
 # TeaVM cannot compile, so the page keeps a module TeaVM built until the Rust wasm32 build replaces it.
-# RE-FROZEN 2026-11-24 (the owner's rulings 16 and 46, docs/rust-port/PHASE3_SHIM_DESIGN.md §10; stage A, the merge of
-# main at 4dfbb5b76): TeaVM's build of //sdlc-server:page on pristine main at 4dfbb5b76, the merge point, beside
+# RE-FROZEN 2026-12-01 (the owner's rulings 16 and 46, docs/rust-port/PHASE3_SHIM_DESIGN.md §10; stage B, the merge of
+# main at 8d6bc27c5): TeaVM's build of //sdlc-server:page on pristine main at 8d6bc27c5, the merge point, beside
 # //wasm:planner's; sha-256
-#   classes.wasm               bc9b2a00dfdaa57b7f4ae6756ca8822836ed8b2d39bd2cec352f8fdee90abb49 (5,190,556 bytes)
+#   classes.wasm               92e68f3f2f7235ef70382d5c7edc3e6aca9e33b4c33abef4efdfe021244823a5 (5,249,192 bytes)
 #   wasm-gc-module-runtime.js  05a76aaced9113a89533c1b6609e19dcb2a484bb7f20593f4980e0cfbb6b9787 (unchanged)
 # (first frozen at 6f61be3f0, its classes.wasm
 #   392d446adfa41cb89579e2f780d230f1f44fdc1cd792b12962918030819eed08;
 # re-frozen 2026-11-11 from main at c4a39e06d (ruling 16), its classes.wasm
-#   88260212440278ded0c3026acede015752e63a6735a651d6ac199c221b90ccc3)
+#   88260212440278ded0c3026acede015752e63a6735a651d6ac199c221b90ccc3;
+# re-frozen 2026-11-24 from main at 4dfbb5b76 (stage A), its classes.wasm
+#   bc9b2a00dfdaa57b7f4ae6756ca8822836ed8b2d39bd2cec352f8fdee90abb49)
 # TeaVM's build of this module is not byte-reproducible either (its start function differed between two compiles of
-# 4dfbb5b76, PHASE1.md §5's notes), so the hash names the build committed.
+# 4dfbb5b76, and again of 8d6bc27c5, PHASE1.md §5's notes), so the hash names the build committed.
 filegroup(
     name = "page",
     srcs = [

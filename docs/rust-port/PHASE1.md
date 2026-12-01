@@ -694,6 +694,26 @@ planner came out byte for byte the same and the page did not: its start function
 same length. So both TeaVM builds can vary in the start function alone, and each hash names the build committed.
 `wasm/frozen_module_differs.json`, regenerated as on 2026-11-11, is byte for byte the file it replaces (66 inputs).
 
+**Re-frozen 2026-12-01** (the owner's rulings 16 and 46, PHASE3_SHIM_DESIGN.md §10; stage B, the merge of `main` at
+`8d6bc27c5`): after that merge the planner of 2026-11-24 wrote PlanJson version 51 where `main`'s host runner reads 61,
+and lacked the lite API v1 exports `main`'s TypeScript calls (`queryParseOrError`, `queryPrintOrError`,
+`queryPlanHeldOrError`, `queryTypeHeldOrError`, `modelElementsOrError`, `modelCreateClassOrError`, `tsItemOrError`, ...).
+`//wasm:planner` and `//sdlc-server:page` are now TeaVM's build on pristine `main` at `8d6bc27c5` (mainB-base), beside
+`//wasm:engine_planner` (`main`'s new engine module, frozen from the same checkout at the merge, B1). SHA-256: the
+planner's `classes.wasm` `b9fb09813d064da633571a4a06cf5f44b0671113ff81285d67cac39a01118f76` (9,214,558 bytes; was
+`dc60bd41...`), the page's `92e68f3f2f7235ef70382d5c7edc3e6aca9e33b4c33abef4efdfe021244823a5` (5,249,192 bytes; was
+`bc9b2a00...`), the engine module's `3c3920d0...` (9,465,007 bytes, unchanged since B1), the three runtimes `05a76aac...`,
+unchanged; the BUILD comments carry them. All three are the bytes `main`'s own suite at `8d6bc27c5` (693 of 697 targets
+passed, 4 skipped) built and passed on in that checkout (its build-event digests), served again from the action cache.
+Compiled again with no cache, the planner came out byte for byte the same; the engine module's start function (618 KB)
+differs in 751 bytes and the page's (304 KB) in 22, at the same lengths, so each hash names the build committed. Of the
+118 tests that read the three modules, 113 pass without cached results; 88 of them fail at the same head with the
+planner and page of 2026-11-24 put back (their missing exports, the plan's version). The 3 others fail the same with
+either: `//datacube:timeseries_sql_measure` and `:ts_examples_measure` (manual measures, failing the same on pristine
+`main` at `8d6bc27c5`, "inRun, G4"), and `//core:guardrails_edge` (ten source guards the edge's upstream style's
+guard fits close; no module is read). `wasm/frozen_module_differs.json`, regenerated as before, is byte for byte the
+file it replaces (66 inputs; engine corpus 9,134 inputs, 9,068 matched; showcase 123 of 123; lite projects 168 of 168).
+
 ## 6. CI, emulated locally (2026-11-04)
 
 The user ruled out a CI run on the branch: `tools/ci-local` runs `gates-run.yml`'s lanes here instead -- macOS
