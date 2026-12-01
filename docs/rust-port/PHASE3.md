@@ -2119,6 +2119,70 @@ done, in the order of the design's §3.
      (TRIAGE item 6's class, `rust/lite-dialect/SEAM.md` §6); lite-names' `cargo fmt` and clippy drift, there before
      the stage (carried, below).
 
+   **The merge of main at `8d6bc27c5` (the owner's ruling 46, stage B, pinned by ruling 48; 2026-11-30 to 2026-12-01;**
+   [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** main's PRs #118 to #141 (the compatibility program's
+   stages A and B, the edge audits, the error catalog, the edition program), past stage A's `4dfbb5b76`. Every
+   measurement and tool is in `port-scratch/mergeB/` (its RESUME.md; each helper's in `helpers/<name>/`).
+
+   - *Citations first* (B0, `5f3b57d5b`): PR #102's row is its S500; main's rows reach S436 inside S400-S499.
+   - *The merge* (B1, `a2ec52423`, parents `5f3b57d5b` and `8d6bc27c5`): 107 conflicted paths (58 content, 49
+     modify/delete, 1 rename/delete), exactly merge-tree's list, resolved by class (its message): the port's deletions
+     kept, main's changes saved for the replay; main's EngineStyle shims deleted (ruling 48); the port's grammar-level
+     enum folded into main's `GrammarLevel` (S1026's one fact, ratified). `c1d079afd`, `f4e487412`: main's new guards
+     met the Rust seam, ruling 48's S1390 and main's moved words (`8a4d11fae`), ruling 42's pin moved to the edge;
+     `0f12f7a839`: the ratchets measured (bare-name arms 206, fixture writes 933; unchanged at B2's end).
+   - *The replay* (B2), each zero-diff against main's Java at `8d6bc27c5` (asked of a throwaway checkout):
+     - lite-sql and MirJson (`e6bc448748` to `45bf8369cb`): the Cast/Case reasons, RaiseText and RaiseKind, a
+       membership's rows, PlanParam's value type, a Float literal's kind, main's SqlFn; the round trip 108 constructed
+       and 30,683 readable frozen texts, 0 diffs. The coordinator's checkpoint 4 at the codec alone: every failure of
+       the 33 both-changed sources' tests named by cause, none a Java one (`port-scratch/mergeB/runs/ck4_report.md`).
+     - lite-front (`a02b611fd1` S20, `0f5012110b` J21's lambda door at a grammar level, `b0b5f9681e`, `8a42a84af8` the
+       coordinator's condition 2 pin, `858ab909bc` ruling 11's refusal kept); J35's Rust half with the re-freeze
+       (`d2fa16be42`, below).
+     - the lower tiers and D, E, F (`edc2daa526` to `dc336e5f7f`): main's natives and the comparison families, the
+       generated tables, PlatformTypes and EqualityFacts, the COMPILER_OWN refusal, the main table (ruling 39 as main's;
+       a set reading no table, S1097), F's words.
+     - the error catalog (`8612f5965f` to `ae3bbff715`): lite-error's ErrorRecord, ErrorCode and CompileKind; D, E and
+       F's records; the FFI's error contract carrying the record, Java and Rust; the frozen error lines with their
+       records (no sentence byte moved); the coordinator's condition 3 -- the port's engine-worded refusals are catalog
+       kinds, five sites taking main's MISSING and ten port-only kinds (S1105); CompileKind's "Can't find " pin
+       6 -> 15 and a new " does not contain " row, the catalog's own rows, accepted by the coordinator as within it.
+     - lite-dialect, two helpers by theme (`020a981aa1` to `a811f4ea89`, `213286e7d5`): S20's doubles, the Float and
+       date-time texts, main's new functions, raise sites with their table (the differential now compares a
+       statement's sites), the Reasons at dialect sites, main's passes (CarrierStrategies, SelectMerge,
+       CorrelatedFiltersAsJoins, ExistsJoins on ClickHouse, ...), H2's product settings, the seam op `passed`; the
+       tagged node across the seam (`43b7e6ff37`, `0316295ad9`: a seam-only MIR form, main's words in Rust); every
+       product dialect 0 mismatches over 387,777 lines of main's answers (every frozen input main still reads,
+       re-written in main's form, and main's own suite's 301,897 dialect calls) but S1113's six SQLite ties; main's
+       dead Java deleted (CellTexts, DateTimeText, DateTimeCanonText, SameValuesForm, CorrelatedFiltersAsJoins,
+       SpellingArm).
+     - the edge's upstream style (`029ef9f712`) and the Rust EngineStyle deleted (`eadf84fb33`: engine_style.rs,
+       java_time.rs, the engine ops, fromEngineText, the three shims), the guards fitted (`a617564f26`, `8ed408c966`):
+       the style oracle (41,430 calls of main's PureText dialects) and 69,066 arms at 0.
+     - *Ruling 49* (the owner, 2026-11-30, "Keep ruling 11") and *ruling 50* (the owner, 2026-12-01, "Keep S1089";
+       the fit `ed8482f048`): §10.
+   - *The full suite at the integrated head* (`38d74a9f54`, before the B3 oracles): 736 targets; against main's 697,
+     4 moved and fixed -- `d68c5ec18c` (the dialect's answers read at the plan reader's depth: a statement's raise
+     sites carry their operands as MIR; //core:iq_parity_test and its Postgres lane) and `2c68fb19a2` (S1006's line
+     in main's new edge corpus goldens) --, 3 gone as before (the deleted Java lexer and IDE lanes, the dialect
+     capability page), the Rust targets new.
+   - *The re-freeze* (B3), every moved key attributed (`attribution-2026-11-30-stageB*.tsv` beside each oracle), two
+     runs byte-identical each: the browser modules (`31f4a82a3a`, ruling 16); builtin, platform, types, front (ruling
+     49's 48 keys kept as the port's, the J35 bare forms 1,475), model, names, normalizer, element (`7149a30333` to
+     `15487a3352`); mir (`b1e41f42a3` to `fecc787f84`: 6,682 moved answers, each measured at the B2 commit that moves
+     it; 86,903 frozen lines dropped with main's commit; the stage's arms, main's suite, the tagged re-dump and a
+     crash file committed); typed (`593845713d`); identity and plan (`ab2c1bdc24`, `ee47cde62b`, `558f9433e5`; plan
+     v61 / test plan v42) with the typed and names query pairs re-keyed (`5f6d4d16ee`, 31,260 -> 33,008). The
+     coordinator's condition 8: Typer.synth's mode re-entries before typed-once change no typed answer and no
+     identity or plan key (typed-once off or the order swapped, measured).
+   - *The baseline* (`42c5e6c357`): rust/BASELINE.tsv is main at `8d6bc27c5`, 697 targets, 693 passed, 4 skipped (the
+     old table kept as rust/BASELINE-4dfbb5b76.tsv).
+   - *Noted*: the Mac slept on battery twice during runs (no result of a sleeping window counted); main's
+     TaggedComparables.java has no caller; the seam-only MirJson form threads a flag through main's MirJson, so the
+     next merge of main's MirJson conflicts more often; the seam refuses `engineScanOrder` on a product dialect
+     (main's product ignores it: the scan order is the edge's); H2's engine settings live in Java's
+     EngineDatabaseSettings and Rust's `h2_settings`, a pair.
+
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
@@ -2275,7 +2339,9 @@ when that slice lands.
   parsed the model at (`GrammarLevel`, `ModelContext.grammarLevel()`, `b8eb9a3e4`): ReceiverOwnedFunctions refuses a
   model function of a platform form's name at LEGEND_ENGINE and LEGEND_LITE (the engine's model compiler) and types
   the receiver's `_this` function at LEGEND_PLATFORM (legend-pure's resolution by type). The Rust typer needs the
-  same level in its context, set by the same compile entries.
+  same level in its context, set by the same compile entries. **2026-11-30 (stage B, the coordinator's
+  ratification):** the port's level enum is folded into main's `GrammarLevel` (main's rename `6822db295`), and the
+  compiled context carries one fact, `ModelContext.followsTheModelCompiler()`: the Rust typer needs that one fact.
 - **Lowering (I): ASK 17's three calls the engine plans** (the owner's ruling 43, 2026-11-16; reach 0 texts). A view
   column's `mod` over floats, `md5` over an integer and `minus` over strings, which lite refuses when the lifted
   view's function is typed, planned as legend-engine 4.145.0 plans them per dialect (DuckDB `cast(fmod(F,G) as
@@ -2306,8 +2372,32 @@ when that slice lands.
   `98129ca4e`, `d58488c7d`; the names oracle's 4 others are core's ObjectIdentityTest literal texts, their order the
   source's, kept). Still frozen: the front oracle's 46 such texts (spec questions at LEGEND_LITE), each answered as
   written, which a re-made question set may not hold again. Re-examined at stage B's re-freeze, or settled by the
-  owner's option (b): the PCT adapter (`pct_adapter.pure`) sorting the captured lets.
+  owner's option (b): the PCT adapter (`pct_adapter.pure`) sorting the captured lets. **2026-12-01 (stage B's
+  re-freeze):** the counter fixed (a list-valued let was counted alone; `rust/oracles/identity/MANIFEST.tsv`'s dated
+  line): the front's texts of that construction 46 -> 53; the names and typed pairs 42 after the re-key (38 by stage
+  A's counter: 4 ObjectIdentityTest literal texts, the rest PCT expressions main's new lean_sql_baseline_test and
+  cast_case_census_test read from captured files, their 840 identity keys answered alike by main, outside rule (a)).
+  A second left-out rule, ANON-ID: two PCT keys whose text holds legend-pure's anonymous id, which changes run to
+  run.
 - **lite-names: `cargo fmt` and clippy drift** (found at stage A's start head `3b54a4e58`, before the merge; left out
   of the stage's commits, the coordinator's decision). `cargo fmt --check` differs in `relational_type_inference.rs`
   and `tests.rs`; clippy's `question_mark` lint at `relational_type_inference.rs:706`. A formatting commit of its
-  own, no behaviour.
+  own, no behaviour. Still there at stage B's end (2026-12-01).
+- **The editions (main's `b9c65b0cd`; ruling 45 withdrawn by ruling 48).** A door's edition reaches the typer, the
+  planner and the lowering: the Rust typer and lowering slices carry it as main's Java does (lite's doors Pure's
+  meaning, no flag; legend-engine's door the engine's SQL through the edition table, H2 and DuckDB, others refused by
+  name).
+- **`#TS` with G (ruling 48).** Its translator (`protocol/ts`, TsIslands) stays Java and moves to Rust with G's
+  translators and the `protocol/sql` it is built on (ruling 42's list).
+- **The typer (G): records on two of its errors' paths** (stage B's error replay, the lead's call). NO_MATCHING_FUNCTION
+  keeps its text without a record (the typer restores a record-less error by its text, `Overloads.restored`), and the
+  typed oracle's error lines carry no record (no Rust differential reads them yet): both gain main's record when the
+  Rust typer lands, with its differential.
+- **ASK 17's review: r36.c73** (stage B's typed re-freeze). The case (one view model) is now refused when it compiles
+  at LEGEND_LITE, in main's words, and its two queries' inlined bodies with it; its siblings carry the owner's rulings
+  from ASK 17, it has none.
+- **lite-front: the type `Dialect` named `GrammarLevel`** (main's rename `6822db295`, carried from stage B by the
+  lead's call: a name only, 214 mentions in lite-front, the front oracle's ask keys say "dialect").
+- **S1094: an overlay grammar's section in a quoted grammar's payload** (stage B's front replay). The Rust expression
+  doors read no registered overlay; only a test grammar is registered, so the product cannot reach it; the front
+  oracle leaves out the two `###Toy` payload texts (4 asks). Closed when the Rust doors read overlays.

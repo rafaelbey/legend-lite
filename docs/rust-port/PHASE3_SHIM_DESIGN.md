@@ -439,7 +439,8 @@ Each with my recommendation first.
     under an import; `docs/SEMANTICS_REGISTER.md`'s numbering note). **Noted 2026-11-30 (stage B of ruling 46, at
     main's `8d6bc27c5`; ruling 48):** main now numbers its own rows up to S436, and S400-S402, S405 and S420-S436 are
     inside the S400-S499 block assigned above to its Deephaven line; main's numbers stay main's (ruling 46), none is a
-    port row, and the port's new rows stay S1091 and up.
+    port row, and the port's new rows stay S1091 and up (2026-12-01: stage B wrote S1094, S1095, S1097, S1105 and
+    S1113; the next new row is S1131, the SEMANTICS_REGISTER's block note).
 16. **The browser modules are re-frozen from `main`** (2026-11-11): `wasm/planner/` and `sdlc-server/page/` are built by
     TeaVM from pristine `main` at `c4a39e06d` and frozen, so they write `main`'s plan format (v31) and the tab's Output
     into a table works again; the list of inputs where the frozen module and the Rust parser differ is regenerated.
@@ -821,6 +822,12 @@ Each with my recommendation first.
     - The two rules of the engine's grammar the stage's check found not yet written -- a lone `\r` inside a quoted
       name, a raw line break in `~mainTable`'s quoted path -- join S1352's list, carried, not closed in stage A
       (PHASE3.md, "Carried to the slices not yet begun").
+    - **2026-11-30 (stage B, the coordinator's condition 2):** main's model routes moved to lite/v1 (`LiteV1Api`), which
+      compiles at LEGEND_LITE (J21), where this ruling accepts the line break as main does: the fuzz pin's four
+      line-break payloads are written again, 24 -> 28 (`c1d079afd`), read back at lite's level; LEGEND_ENGINE still
+      refuses them. A direct pin holds the ruling at the doors: the four payloads in a quoted Relational column name are
+      refused by name at LEGEND_ENGINE (`pmcd` and `document`) and accepted at LEGEND_LITE and LEGEND_PLATFORM
+      (`8a42a84af8`, lite-front's `doors::refusal_tests`). Nothing else of the ruling moved.
 
 48. **Stage B: merging main at `8d6bc27c5`** (2026-11-30; the read-only survey `port-scratch/mainsyncB/REPORT.md`,
     measured at `c04c30ec5` and re-measured at `8d6bc27c5`; each question asked alone; all as recommended):
@@ -849,6 +856,33 @@ Each with my recommendation first.
       never, and comparing them where both types are known is a compile error; a literal reads as the other side's
       type where nothing is lost. R28 follows main's row as before; ASK 3's (c) is re-planned on the amended rule
       after stage B.
+
+49. **Ruling 11 holds against main's S20** (2026-11-30; the owner's answer, "Keep ruling 11", to stage B's question sent
+    beside B2; `port-scratch/mergeB/helpers/front/reask/supp*`, `proposed_rows.md`). main's Java at `8d6bc27c5` reads a
+    float literal through `Double.parseDouble` (S20, `62e87db69`), so at LEGEND_LITE and LEGEND_PLATFORM `1e999`,
+    `1.0e999` and `1.5e99999999999` read as `Infinity`, and `1.5e-99999999999` and its kin as `0.0`, where before S20
+    lite answered each with a raw `NumberFormatException` -- ruling 11's premise. This is a side effect of S20's IEEE
+    ruling, not a decision about overflow. The Rust front keeps ruling 11's refusal, a `ParseException` `float literal
+    out of range: '<text>'` at the number's token, at LEGEND_LITE and LEGEND_PLATFORM; what LEGEND_ENGINE reads is
+    unchanged (`858ab909bc`, the front helper's `7d6e2b59af`):
+    - Register row S1095, LITE-ONLY: a difference from main, and from the engine as ruling 11 already ruled; dated
+      2026-11-30 lines on S1324 and S1326 (main now accepts them: S20, `62e87db69`; ruling 49 keeps the refusal).
+    - Stage B's front re-freeze keeps the port's refusal on these keys, attributed to ruling 49 (48 `ruling49` rows of
+      `rust/oracles/front/deliberate-differences.tsv`, `6114d97bb2`); every other front key S20 moved follows main as
+      measured.
+
+50. **Ruling 44 (g) holds where it reaches an outcome** (2026-12-01; the owner's answer, "Keep S1089", to stage B's
+    question sent beside B2; the style helper's d1 diagnostic, `port-scratch/mergeB/helpers/style/RESUME.md`). main's
+    GeneratedTestDataPrintingTest (new since `4dfbb5b76`) runs three timestamp bodies with a test-data generator under
+    the BOTH judge on one given session; on the port, S1089 makes the typer-built generator an effect of the body
+    (ProgramFacts' StatementEffects), and main's own IsolatedRun refuses a plan with effects on a given session
+    (`TestPlan.writes` reads `facts.effects()`; main's ProgramFacts lists test-data generation among a body's effects),
+    so the pair is refused by name, `NEEDS_A_SESSION_PER_JUDGE`, where main's Java, seeing no generator, runs both
+    plans there. On a Fresh or Declared source both answer:
+    - The test fitted (`ed8482f048`): the three bodies on both edge lanes assert IsolatedRun's named refusal, each with a
+      dated row of rust/RETIRED_TESTS.md naming this ruling.
+    - S1089's reach gains a dated line: from 2026-12-01 an OUTCOME, on a given session under the BOTH judge.
+    - Any key of stage B's re-freeze this moves is attributed to ruling 50.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
