@@ -80,20 +80,21 @@ class TestLaneOrderGuardrailTest {
     @Test
     void emulationIsInstalledOnlyBehindTheSwitch() throws IOException {
         // main's W6 (2026-11-16, merged 2026-11-30): the edge's DuckDB installs it, legend-engine's scan order being
-        // compatibility; on the port the edge's dialects are the Rust library's (the owner's ruling 48's upstream style),
-        // so still no Java source installs the pass, and the switch is still read by the Rust dialect's shim alone
-        // 2026-11-03 (docs/rust-port/PHASE1.md, the DuckDB switch; rust/RETIRED_TESTS.md): DuckDB's pass list is the
-        // Rust library's (rust/lite-dialect/src/passes.rs, duckdb_passes), so no Java source installs the pass; the
-        // switch is read once on the JVM, by the shim that hands it to the library in the dialect's spec
+        // compatibility. On the port the edge's dialects are the Rust library's in its upstream style (the owner's
+        // ruling 48; stage B's style replay, 2026-11-30): the switch is read where main reads it, the edge's
+        // PureText.java -- which hands it to the library in the edge DuckDB's spec at each call -- and no Java source
+        // installs the pass: the library's DuckDB installs it (rust/lite-dialect/src/passes.rs, duckdb_passes) behind
+        // the switch, which only its upstream style reads (src/upstream.rs). (2026-11-03 to 2026-11-30 the Rust dialect's
+        // shim, ffi/RustDialect.java, read it for every dialect.)
         assertEquals(new TreeSet<>(),
                 filesMatching(PASS_INSTALL), "StableScanOrder is installed in Java again: DuckDB's pass list is Rust's");
-        assertEquals(new TreeSet<>(List.of("com/legend/ffi/RustDialect.java")),
+        assertEquals(new TreeSet<>(List.of("com/legend/edge/PureText.java")),
                 filesMatching(SWITCH_LITERAL),
-                "legend.exec.engineScanOrder is named outside the Rust dialect's shim: only the corpus lanes'"
-                + " build flags (spec/corpus.bzl) set it, only the shim reads it");
-        String shim = Files.readString(Runfile.property("core.duckdb_dialect"));
-        assertEquals(1, count(SWITCH_READ, shim), "the switch is read exactly once");
-        assertEquals(0, count(Pattern.compile("setProperty\\(\"legend\\.exec\\.engineScanOrder\""), shim),
+                "legend.exec.engineScanOrder is named outside the edge's DuckDB: only the corpus lanes'"
+                + " build flags (spec/corpus.bzl) set it, only the edge's DuckDB reads it");
+        String duck = Files.readString(Runfile.property("core.duckdb_dialect"));
+        assertEquals(1, count(SWITCH_READ, duck), "the switch is read exactly once");
+        assertEquals(0, count(Pattern.compile("setProperty\\(\"legend\\.exec\\.engineScanOrder\""), duck),
                 "product never sets the switch");
         String passes = Files.readString(Runfile.property("core.duckdb_passes"));
         assertEquals(1, count(Pattern.compile("StableScanOrder::new\\(\\)"), passes),
@@ -101,6 +102,10 @@ class TestLaneOrderGuardrailTest {
         assertEquals(true, passes.replaceAll("\\s+", " ").contains(
                 "if engine_scan_order { ps.push(Box::new(StableScanOrder::new())); }"),
                 "the pass must be installed INSIDE the switch's if-block — never unconditionally");
+        // the switch is the upstream style's alone: the library reads it only as that style's field
+        String style = Files.readString(Runfile.property("core.upstream_rs")).replaceAll("\\s+", " ");
+        assertEquals(true, style.contains("matches!( style(d), Style::Upstream { engine_scan_order: true } )"),
+                "the scan order is read outside the upstream style: the product's DuckDB runs none (main's W6)");
     }
 
     @Test

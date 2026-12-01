@@ -6,8 +6,9 @@ package com.legend.sql.dialect;
 /** Planted (the review of the guard line, G, SHOULD 1, 2026-11-18): a dialect handing the function's name to a
  *  keeper whose parameter is a String, setting no field of its own -- the hand-off is the call. */
 // (the Rust port, the merge of main at 8d6bc27c5, 2026-11-30: a SqlDialect, not an AnsiSqlRenderer subclass -- the
-// port has no Java renderer, so no AnsiSqlRenderer)
-public abstract class PlantedLaunderNameHanded implements SqlDialect {
+// port has no Java renderer, so no AnsiSqlRenderer; 2026-12-01: rooted on PlantedDialectBase, the planted stand-in for
+// the renderer's root that SqlFnSortedTest.renderer reads, as main's are rooted on AnsiSqlRenderer)
+public abstract class PlantedLaunderNameHanded extends PlantedDialectBase {
 
     static void keep() {
         Keeper.keep(com.legend.sql.SqlFn.ABS.name());

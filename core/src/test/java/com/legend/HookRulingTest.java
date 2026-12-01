@@ -573,39 +573,76 @@ class HookRulingTest {
      *  compatibility edge's dialects override to spell upstream's text, each declared once in the product
      *  ({@code com.legend.sql.dialect}) with lite's own default. A spelling hook is terminal when its product default is
      *  pinned ({@link #eachSpellingHooksProductDefault}) and every override outside its declaring class is an edge
-     *  class ({@link #onlyTheEdgeOverridesASpellingHook}). Named by method; each one's product declarer is found. */
+     *  class ({@link #onlyTheEdgeOverridesASpellingHook}; on the Rust port, the upstream style's: 2026-11-30). Named by
+     *  method. */
     static final List<String> SPELLING_HOOKS = List.of("raw", "spellingPasses", "raiseMessage", "scanOrderPasses",
             "dateTimeFormat");
 
-    /** (c) for the spelling hooks: every class of the product's and the edge's jars that overrides one, other than its
-     *  one product declarer, is an edge class. */
+    /** (c) for the spelling hooks: every override is the edge's. On main each hook is a {@code @SpellingArm} method of
+     *  the Java dialects, overridden by the edge's twelve subclasses ({@code edge.PureText}); on the Rust port (stage
+     *  B's style replay, 2026-11-30, the owner's ruling 48: main's hooks are the style's now) the dialects are the Rust
+     *  library's, each hook one function of the upstream style's module ({@code rust/lite-dialect/src/upstream.rs})
+     *  answering the product's own form outside the style, and the guard reads the library's sources: each hook is
+     *  that module's ({@link #RUST_SPELLING_HOOKS}), a product dialect calls it, and no other source reads the style --
+     *  the seam alone makes it from a spec. {@code raiseMessage} has no hook there: since K10 the edge raises as the
+     *  product ({@link #theEdgesDialectsRaiseAsTheProductSinceK10}). Until 2026-11-30 this read the jars for
+     *  {@code sql.dialect.SpellingArm} (deleted with this fit: the Java dialects are shims, and the port's edge has no
+     *  Java dialect). */
     @Test
-    void onlyTheEdgeOverridesASpellingHook() {
-        JavaClasses all = classes("legend.product.jars", "legend.edge.jars");
-        TreeSet<String> overriders = new TreeSet<>();
-        for (String name : SPELLING_HOOKS) {
-            List<JavaClass> declarers = new java.util.ArrayList<>();
-            for (JavaClass c : all) {
-                boolean declares = c.getMethods().stream().anyMatch(m -> m.getOwner().equals(c)
-                        && m.getName().equals(name) && m.isAnnotatedWith(com.legend.sql.dialect.SpellingArm.class));
-                if (declares && c.getPackageName().equals("com.legend.sql.dialect")) {
-                    declarers.add(c);
-                }
+    void onlyTheEdgeOverridesASpellingHook() throws java.io.IOException {
+        Map<String, String> sources = new java.util.TreeMap<>();
+        for (java.nio.file.Path f : com.legend.testing.Runfile.listed("core.lite_dialect_sources")) {
+            String path = f.toString().replace('\\', '/');
+            int at = path.lastIndexOf("/rust/lite-dialect/");
+            sources.put(at >= 0 ? path.substring(at + "/rust/lite-dialect/".length()) : path,
+                    java.nio.file.Files.readString(f));
+        }
+        assertTrue(sources.containsKey("src/upstream.rs"), "the style's module is read: " + sources.keySet());
+        assertEquals(List.of(), spellingHookProblems(sources), "a spelling hook outside the upstream style");
+        // the guard bites: a product source reading the style, and a hook gone from the style's module
+        Map<String, String> planted = new java.util.TreeMap<>(sources);
+        planted.put("src/planted.rs", "fn x(d: &D) -> bool { matches!(d.ansi_state().style.get(), "
+                + "crate::upstream::Style::Upstream { .. }) }");
+        planted.put("src/upstream.rs", sources.get("src/upstream.rs").replace("pub fn date_time_format<",
+                "pub fn date_time_form<"));
+        assertEquals(2, spellingHookProblems(planted).size(), spellingHookProblems(planted).toString());
+    }
+
+    /** Main's spelling hooks, by method, and the upstream style's function answering each on the Rust port. */
+    static final Map<String, String> RUST_SPELLING_HOOKS = Map.of("raw", "raw", "spellingPasses", "spelling_passes",
+            "scanOrderPasses", "engine_scan_order", "dateTimeFormat", "date_time_format");
+
+    /** What breaks the rule in the library's sources (path -> text; tests aside): a hook the style's module does not
+     *  declare or no product dialect calls, and a source other than the style's module and the seam reading the
+     *  style. */
+    static List<String> spellingHookProblems(Map<String, String> sources) {
+        List<String> out = new java.util.ArrayList<>();
+        Map<String, String> product = new java.util.TreeMap<>();
+        sources.forEach((path, text) -> {
+            if (path.startsWith("src/") && !path.endsWith("tests.rs") && !path.contains("/tests/")) {
+                // a source's own test module (Rust's convention: last, under #[cfg(test)]) is no product code
+                int tests = text.indexOf("#[cfg(test)]\nmod tests {");
+                product.put(path, tests >= 0 ? text.substring(0, tests) : text);
             }
-            assertEquals(1, declarers.size(), name + " is declared once in the product: " + declarers);
-            JavaClass declarer = declarers.get(0);
-            for (JavaClass c : all) {
-                if (c.equals(declarer) || !c.isAssignableTo(declarer.getName())) {
-                    continue;
-                }
-                if (c.getMethods().stream().anyMatch(m -> m.getOwner().equals(c) && m.getName().equals(name))) {
-                    assertTrue(inEdge(c.getPackageName()),
-                            c.getName() + " overrides the spelling hook " + name + " outside the edge");
-                    overriders.add(name + " <- " + c.getName());
-                }
+        });
+        String style = product.getOrDefault("src/upstream.rs", "");
+        for (Map.Entry<String, String> h : new java.util.TreeMap<>(RUST_SPELLING_HOOKS).entrySet()) {
+            if (!java.util.regex.Pattern.compile("\\bpub fn " + h.getValue() + "<").matcher(style).find()) {
+                out.add(h.getKey() + ": src/upstream.rs declares no " + h.getValue());
+            }
+            java.util.regex.Pattern call = java.util.regex.Pattern.compile("upstream::" + h.getValue() + "\\(");
+            if (product.entrySet().stream().noneMatch(e -> !e.getKey().equals("src/upstream.rs")
+                    && call.matcher(e.getValue()).find())) {
+                out.add(h.getKey() + ": no product dialect calls upstream::" + h.getValue());
             }
         }
-        assertFalse(overriders.isEmpty());
+        java.util.regex.Pattern reads = java.util.regex.Pattern.compile("Style::Upstream|\\.style\\.get\\(\\)");
+        product.forEach((path, text) -> {
+            if (!path.equals("src/upstream.rs") && !path.equals("src/seam.rs") && reads.matcher(text).find()) {
+                out.add(path + " reads the upstream style outside src/upstream.rs");
+            }
+        });
+        return out;
     }
 
     /** Where a planned raise stands in a statement: the projection, a CASE's ELSE branch, an operand of AND (the review
@@ -761,11 +798,30 @@ class HookRulingTest {
             } catch (NotImplementedException refused) {
                 continue;
             }
-            if (!inEdge(d.getClass().getPackageName())) {
+            if (!inEdge(d.getClass().getPackageName()) && !upstreamStyle(d)) {
                 out.add(t + " -> " + d.getClass().getName());
             }
         }
         return out;
+    }
+
+    /** Whether {@code d} is the Rust library's dialect in the edge's upstream style: on the Rust port (stage B's style
+     *  replay, 2026-11-30, the owner's ruling 48) the edge's dialects are the library's, {@code PureText.dialect}
+     *  choosing the style through the seam's spec -- read here as the seam reads it, the dialect's own spec
+     *  ({@code ffi.RustDialect.spec}, SEAM.md §2). A product dialect -- a shim, or the library's dialect with no style --
+     *  is none. */
+    static boolean upstreamStyle(com.legend.sql.dialect.SqlDialect d) {
+        if (!d.getClass().getName().equals("com.legend.ffi.RustDialect")) {
+            return false;
+        }
+        Object spec;
+        try {
+            spec = invoke(d, "spec");
+        } catch (Exception e) {
+            throw new IllegalStateException("the Rust dialect's spec: " + e, e);
+        }
+        return spec instanceof String text && com.legend.json.Json.parse(text) instanceof com.legend.json.Json.Obj o
+                && "upstream".equals(o.getStringOr("style", null));
     }
 
     /** Every database the edge plans for has the edge's own dialect, or is refused by name -- never the product's. */

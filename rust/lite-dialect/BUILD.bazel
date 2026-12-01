@@ -117,11 +117,15 @@ rust_test(
 )
 
 # the crate's sources and manifest, for //rust/lite-guards' source and crate-graph guards (2026-11-11,
-# docs/rust-port/PHASE3_CRATES.md §3)
+# docs/rust-port/PHASE3_CRATES.md §3), and for core's HookRulingTest, whose spelling-hook guard reads the upstream style
+# (2026-11-30, stage B's style replay)
 filegroup(
     name = "sources",
     srcs = glob(["src/**/*.rs", "tests/**/*.rs"]) + ["Cargo.toml"],
-    visibility = ["//rust/lite-guards:__pkg__"],
+    visibility = [
+        "//core:__pkg__",
+        "//rust/lite-guards:__pkg__",
+    ],
 )
 
 guards_package()

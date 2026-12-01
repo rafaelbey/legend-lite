@@ -79,8 +79,9 @@ class EdgeOnlyDataTest {
                     "READ_API (2026-11-18): generic SQL DDL in lite's sealed MIR vocabulary (ruled READ_API at J40)"),
             Map.entry("component com.legend.compiler.spec.typed.ExecutionContext#connectionInstance: by the edge",
                     "READ_API (2026-11-18): lite's execution frame's own connection fact (ruled at J40)"),
-            Map.entry("component com.legend.compiler.spec.typed.ExecutionContext#quoteIdentifiers: by the edge",
-                    "READ_API (2026-11-18): lite's execution frame's own connection fact (ruled at J40)"),
+            // (ExecutionContext#quoteIdentifiers, READ_API 2026-11-18: out 2026-12-01 on the Rust port -- the product
+            // reads it, the context's own quoteIdentifiersRead() refusing a value it cannot read statically: the owner's
+            // ruling 42, S1008; a pin moving down)
             Map.entry("component com.legend.compiler.spec.typed.ExecutionContext#storeFqn: by the edge",
                     "READ_API (2026-11-18): lite's execution frame's own connection fact (ruled at J40)"),
             // train 16 (F's e92c465d) moved planText to the edge's EnginePlans: a plan connection's class name and type
@@ -124,6 +125,96 @@ class EdgeOnlyDataTest {
                     "RULED_PENDING (2026-11-18): v57's decimal digits, self-describing and unread; the size before the user"),
             Map.entry("component com.legend.executionplan.ExecutionPlan$DecimalDigits#scale: by none",
                     "RULED_PENDING (2026-11-18): v57's decimal digits, self-describing and unread; the size before the user"));
+
+    /** THE MIR'S DATA THE RUST LIBRARY READS (the Rust port, 2026-12-01, stage B's style replay; the owner's ruling 48):
+     *  main's product readers of these pieces are its Java dialects' renderers; on the port the dialects are the Rust
+     *  library's (rust/lite-dialect), which reads each piece across the codec (MirJson, a copy here), so the jars show no
+     *  product reader and the measure finds each "by none". Each, exactly as found, with the field the library reads
+     *  it by, held named in the library's product sources ({@code core.lite_dialect_sources}; the upstream style's
+     *  module and the tests aside): a piece the edge alone uses is never here, a pinned piece a Java product class
+     *  reads again leaves (the measure's equality), and one the library names no more is reported. Its limit: a field
+     *  name the library writes for another record too (name, table, schema, kind) reads as found. */
+    static final Map<String, String> RUST_READS = Map.ofEntries(
+            Map.entry("component com.legend.sql.DateFmt$Text#s: by none", "s"),
+            Map.entry("component com.legend.sql.SqlAgg$ValueFn#fn: by none", "r#fn"),
+            Map.entry("component com.legend.sql.SqlDdl$Column#declaredQuoted: by none", "declared_quoted"),
+            Map.entry("component com.legend.sql.SqlDdl$Column#name: by none", "name"),
+            Map.entry("component com.legend.sql.SqlDdl$Column#notNull: by none", "not_null"),
+            Map.entry("component com.legend.sql.SqlDdl$Column#primaryKey: by none", "primary_key"),
+            Map.entry("component com.legend.sql.SqlDdl$Column#type: by none", "r#type"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateSchema#quoted: by none", "quoted"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateSchema#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateTable#columns: by none", "columns"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateTable#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateTable#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateTable#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlDdl$CreateTable#temporary: by none", "temporary"),
+            Map.entry("component com.legend.sql.SqlDdl$DropSchema#quoted: by none", "quoted"),
+            Map.entry("component com.legend.sql.SqlDdl$DropSchema#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDdl$DropTable#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDdl$DropTable#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDdl$DropTable#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlDdl$DropTable#temporary: by none", "temporary"),
+            Map.entry("component com.legend.sql.SqlDml$DeleteAll#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDml$DeleteAll#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDml$DeleteAll#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#columns: by none", "columns"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#quotedColumns: by none", "quoted_columns"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#source: by none", "source"),
+            Map.entry("component com.legend.sql.SqlDml$InsertFromTable#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#columns: by none", "columns"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#quotedColumns: by none", "quoted_columns"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#rows: by none", "rows"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDml$InsertValues#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#columns: by none", "columns"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#delimiter: by none", "delimiter"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#quote: by none", "quote"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#quotedColumns: by none", "quoted_columns"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#quoting: by none", "quoting"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#schema: by none", "schema"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#sizeLimitMegabytes: by none", "size_limit_megabytes"),
+            Map.entry("component com.legend.sql.SqlDml$LoadCsv#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlExpr$CheckedOne#atLeastOnly: by none", "at_least_only"),
+            Map.entry("component com.legend.sql.SqlExpr$CheckedOne#scalarCarrier: by none", "scalar_carrier"),
+            Map.entry("component com.legend.sql.SqlExpr$CheckedOne#statedSize: by none", "stated_size"),
+            Map.entry("component com.legend.sql.SqlExpr$FormatLit#parts: by none", "parts"),
+            Map.entry("component com.legend.sql.SqlExpr$JsonKindLit#kind: by none", "kind"),
+            Map.entry("component com.legend.sql.SqlExpr$KeyCell#cell: by none", "cell"),
+            Map.entry("component com.legend.sql.SqlExpr$RowOrder#table: by none", "table"),
+            Map.entry("component com.legend.sql.SqlExpr$TimeLit#iso: by none", "iso"),
+            Map.entry("component com.legend.sql.SqlExpr$TypeNameLit#scalar: by none", "scalar"),
+            Map.entry("component com.legend.sql.SqlExpr$WindowCall$Frame#checked: by none", "checked"),
+            Map.entry("component com.legend.sql.SqlExpr$WindowCall$Frame#kind: by none", "kind"),
+            Map.entry("component com.legend.sql.SqlExpr$WindowCall$Frame$Bound$IntervalFollowing#unit: by none", "unit"),
+            Map.entry("component com.legend.sql.SqlExpr$WindowCall$Frame$Bound$IntervalPreceding#unit: by none", "unit"),
+            Map.entry("component com.legend.sql.SqlSource$Catalog#columnPattern: by none", "column_pattern"),
+            Map.entry("component com.legend.sql.SqlSource$Catalog#grid: by none", "grid"),
+            Map.entry("component com.legend.sql.SqlSource$Catalog#schemaPattern: by none", "schema_pattern"),
+            Map.entry("component com.legend.sql.SqlSource$Catalog#tablePattern: by none", "table_pattern"),
+            Map.entry("component com.legend.sql.SqlSource$Table#quoting: by none", "quoting"));
+
+    /** The pinned pieces whose field the Rust library's product sources do not name. */
+    static List<String> rustUnread(Map<String, String> pins, Map<String, String> sources) {
+        StringBuilder text = new StringBuilder();
+        sources.forEach((path, body) -> {
+            if (!path.equals("src/upstream.rs")) {
+                text.append(body).append('\n');
+            }
+        });
+        List<String> out = new ArrayList<>();
+        new TreeMap<>(pins).forEach((piece, field) -> {
+            java.util.regex.Pattern named = java.util.regex.Pattern.compile((field.startsWith("r#") ? ""
+                    : "(?<![\\w#])") + java.util.regex.Pattern.quote(field) + "\\b");
+            if (!named.matcher(text).find()) {
+                out.add(piece + " (" + field + ")");
+            }
+        });
+        return out;
+    }
 
     /** PIECES EDGE-ONLY IN MEANING, NOT IN READERS (the orchestrator's ruling of 2026-11-18, train 18, on the GUARD
      *  stream's L-B check of E-Java's item 2b, 11bb6517d3): the measure above finds a product reader for each --
@@ -391,9 +482,17 @@ class EdgeOnlyDataTest {
         Map<String, String> byKind = new TreeMap<>();
         found.forEach(f -> byKind.merge(f.substring(f.lastIndexOf(": ") + 2), "1", (a, b) -> String.valueOf(
                 Integer.parseInt(a) + 1)));
-        assertEquals(new TreeSet<>(OPEN.keySet()), found, "a piece of the plan's or the MIR's data with no real product"
+        // the Rust port (2026-12-01): the MIR's data the Rust library reads is the product's ({@link #RUST_READS})
+        Set<String> expected = new TreeSet<>(OPEN.keySet());
+        expected.addAll(RUST_READS.keySet());
+        assertEquals(expected, found, "a piece of the plan's or the MIR's data with no real product"
                 + " use -- the edge's data in the product (J28's, J31's shape): move it to the edge, delete it, or rule"
                 + " it here (" + byKind + ")");
+        assertEquals(List.of(), rustUnread(RUST_READS, SqlFnSortedTest.rustSources()), "a piece the Rust library"
+                + " reads no more: delete its pin, the measure then names it");
+        assertEquals(List.of("component planted.X#gone: by none (gone_field)"), rustUnread(Map.of(
+                "component planted.X#gone: by none", "gone_field"), Map.of("src/passes.rs", "let kept = 1;",
+                "src/upstream.rs", "gone_field")), "the reading bites: a field only the upstream style names is unread");
     }
 
     @Test

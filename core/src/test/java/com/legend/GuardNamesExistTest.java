@@ -119,6 +119,17 @@ class GuardNamesExistTest {
             Map.entry("ArchitectureTest.java | com.legend.generators.PreludeGenerator",
                     "outside core: spec/src/gen/java, 2026-11-17"));
 
+    /** {@link #ABSENT_ON_PURPOSE}, and on the Rust port (2026-12-01, stage B's style replay) SqlFnSortedTest's names of
+     *  main's renderer root, its writer and its dialect passes, each the Rust library's
+     *  ({@code SqlFnSortedTest.RUST_PORTS}, which says where): absent on purpose, so a name that comes back to a jar, or
+     *  goes from that file, is named as any listed one is. */
+    static Map<String, String> absentOnPurpose() {
+        Map<String, String> out = new TreeMap<>(ABSENT_ON_PURPOSE);
+        SqlFnSortedTest.RUST_PORTS.forEach((name, rust) -> out.put("SqlFnSortedTest.java | " + name,
+                "the Rust library's on the port: rust/lite-dialect " + rust + ", 2026-12-01"));
+        return out;
+    }
+
     private static final String TEST_ROOT = "core/src/test/java/";
 
     /** ArchitectureTest's name-pattern sites handed a name or a call, which this test does not read: the runner's
@@ -673,7 +684,7 @@ class GuardNamesExistTest {
         assertEquals(sites - NAME_HANDED_PATTERN_SITES, namePatterns(arch).size(), "ArchitectureTest's pattern sites"
                 + " handed a name (not read) number " + NAME_HANDED_PATTERN_SITES + ": " + namePatterns(arch));
         assertTrue(packageLiterals(arch).size() > 40, "ArchitectureTest's package literals are read");
-        assertEquals(List.of(), stale(sources, classes, mainFiles::contains, ABSENT_ON_PURPOSE), "a guard names what is"
+        assertEquals(List.of(), stale(sources, classes, mainFiles::contains, absentOnPurpose()), "a guard names what is"
                 + " not there: it reads nothing for that name");
     }
 
