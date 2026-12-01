@@ -6,4 +6,9 @@
 # with #TS and the other island languages in a body, a property and a service (main's e3aaf7f4b and 1082285b5), 3 with
 # the model arms no frozen text reaches (main's 5e25dba58 and 7fd31cf14); the oracle re-asked of main's Java at
 # 4dfbb5b76; measured: all 87,594.
-87594
+# 87594 -> 87630 (2026-12-01): the merge of main at 8d6bc27c5 (the owner's ruling 46, stage B, part B3): the question
+# set gains 12 model texts at three dialects (rust/oracles/front/MANIFEST.tsv, stage B), 36 pmcd asks: the lower and
+# error helpers' texts that reach an arm no frozen text reaches (the compiler's own natives refused by name,
+# hasSameElements, MAIN_TABLE_DATABASES_INCONSISTENT, four of the error catalog's kinds); the oracle re-asked of
+# main's Java at 8d6bc27c5; measured: all 87,630 (87,083 identical, 547 listed).
+87630

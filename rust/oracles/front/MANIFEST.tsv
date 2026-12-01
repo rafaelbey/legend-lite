@@ -30,7 +30,7 @@
 # 29cd362130390c069446bba9ac90636436edd9d5e370c985728749dded87f0af, answers.tsv
 # 1ab0e05482845807a48e425eb2bf158f96adb97efa15ee9e3f3da5c36ea857d2, engine.tsv
 # bdaa4ae9720d326abe936430cf7ad99c2e07240212766e80ca3417a52d48a4b9.
-questions.jsonl.zst	{"sha","asks":[[door, dialect], ...],"text"} per text, by sha (the 2026-11-05 set's 52,143, then stage A's supplement's 35: 52,178 lines); doors pmcd (PmcdParser.parse), spec (SpecParser.parse), lambda (SpecParser.parseLambda, the engine's dialect), block (SpecParser.parseCodeBlock)	528023c649fa509c6969da303f58f660729d51870e8ab8615015510d9242d9fc
+questions.jsonl.zst	{"sha","asks":[[door, dialect], ...],"text"} per text, by sha (the 2026-11-05 set's 52,143, then stage A's supplement's 35, then stage B's 83: 52,261 lines; stage B's lambda asks at LEGEND_LITE and LEGEND_PLATFORM end the asks of the lines they join); doors pmcd (PmcdParser.parse), spec (SpecParser.parse), lambda (SpecParser.parseLambda at its ask's level, main's J21; every ask before stage B at the engine's dialect), block (SpecParser.parseCodeBlock)	707931bc3f2189374128c92b4fd5c368c093a2ee8a8a5d4fa4e897ecf36fcc3e
 # The records the doors can return, by reflection over PmcdParser.Parsed, ValueSpecification and LambdaFunction:
 # 395 records, 39 sealed parents, their components in canonical order with their declared types. The answers reach 390;
 # PAwsDefault is the parser's but no test reaches it, PCNull, POrigin, PSdlc and PSerializer are the JSON readers'.
@@ -75,10 +75,56 @@ schema.json	{"records":{tag:[[component, declared type], ...]},"sealed":{tag:[su
 # 2026-11-05 writer recorded otherwise (pmcd at LEGEND_ENGINE, 00dc41c7...: its engine JSON's refusal was the answer's
 # error there; the hashes frozen 2026-11-06 are of the parse's answer with the engine error, as main answers).
 # Previous SHA-256 of answers.tsv: 90fd97157b25506837cc51d2865ec46e13bf8b27de47bf9dfbc5757a79392435.
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
+# B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper). The answers are main's (ruling 17's
+# precedent): main's Java at 8d6bc27c5 -- a throwaway checkout of main (mainB, with the merged head's MirJson.java
+# placed over main's, which no front answer reads), its //core:lexer, :parser, :protocol, :values, :spi, :error, :edge
+# jars and their closure (SHA-256s in port-scratch/mergeB/helpers/refreeze/front/jars-mainB.sha256), the JDK
+# 25.0.4+7-LTS -- asked every question by stage A's FrontTokens and FrontAnswers (main's names: GrammarLevel; the lambda
+# door at its ask's level, SpecParser.parseLambda(text, level), main's J21) and the engine file by the head's oracle
+# tool's call (FrontEngineAnswers.shimForms: each form its own call of PmcdParser.parseDocument(text, b) and
+# SpecParser.lambdaJson(text, b), the door's returnSourceInformation as the bare column has always meant), the toy
+# overlay registered: two runs byte-identical (live and cut files). THE QUESTION SET GROWS, NOT APPEND-ONLY: its
+# 52,178 lines keep their order and texts, 29,200 of them byte for byte; the 22,978 with a spec or lambda ask gain, at
+# the end of their asks, the lambda door at LEGEND_LITE and LEGEND_PLATFORM (every frozen lambda ask was at
+# LEGEND_ENGINE: J21's level-taking door, which no frozen ask reached -- measured: lite-front's lambda door made to
+# ignore its level leaves the frozen set's 901 lambda asks identical and the joined set's 29,587 differ); then 83 new
+# lines: 71 of the front helper's hand-written expression texts (compileLegendGrammar payloads, float literals) asked at
+# the lambda door at those two levels (the 2 whose payload holds a ###Toy overlay section left out: both doors accept,
+# with different records, S1094, which the deliberate list cannot hold), and 12 model texts asked at pmcd at the three
+# levels, the lower and error helpers' texts that reach an arm no frozen ask reaches (the compiler's own natives
+# refused by name, hasSameElements, MAIN_TABLE_DATABASES_INCONSISTENT, MISSING_ENUM_VALUE, MISSING_PROPERTY_IN_HIERARCHY,
+# a view's MISSING_SCHEMA and MISSING[column]). 52,261 texts; 156,935 asks (+46,134: lambda 46,098, pmcd 36); 30,111
+# engine asks (+12 document). Every file's keys compared with the frozen files by (sha, door, level), not by line
+# (port-scratch/mergeB/helpers/refreeze/tools/front_keys.py). Moved: tokens 0 of 52,178; answers 12 of 110,801, every
+# one A -> A at LEGEND_LITE or LEGEND_PLATFORM, main's S20 (62e87db69: a Float literal's CFloat is the double, no
+# exact; with NumberLiterals.floating's 4dfbb5b76 body main gives back the frozen hash 12/12); engine 1,475 of 30,099,
+# the bare form's sha alone (document 1,460, lambdaJson 15), main's J35 (bf5746af7b, its residue 3671cc6596: the
+# product's JSON without source information drops every span, SourceInformation.stripAll; asked with the old cut,
+# edge.EngineSpans.withoutSpans, main gives back the frozen bare hash 1,475/1,475). The old keys are byte for byte the
+# B2 front replay's re-ask's (helpers/front/reask/A, A_strip). Added: answers 46,134 (lambda LEGEND_LITE 22,977 A and
+# 72 E, LEGEND_PLATFORM 22,985 A and 64 E; pmcd 36 A), engine 12 (A), tokens 83. None unattributed
+# (attribution-2026-11-30-stageB-front.tsv). lite-front answers every question as the new files say: tokens 52,261;
+# block 80, lambda 46,938 and 61 listed, pmcd 87,083 and 547 listed, spec 22,221 and 5 listed; document 28,994 and 216
+# listed, lambdaJson 901 (the live files before the cut: tokens 2d44569821660bb53ac6c8a8f70526f683c509abca66995dd028970fb3575eb0,
+# answers 0760ada6cd054d0aaedf56623fd600481a039f68bca05bc1688e25489ce8128f, engine
+# a5f2635eeb534dcb63cbf33f8f6f072e37bdd2fb5a51e2c44756bbee83268b8c) -- the 61 new listed asks (deliberate-differences.tsv, its dated header line: ruling49 48, the
+# owner's ruling 49 of 2026-11-30 keeping ruling 11 against S20, a float literal main reads as Infinity or 0.0 refused
+# at LEGEND_LITE and LEGEND_PLATFORM; PARITY rows 3 and 8, ruling 4, 6; ruling18 7); the engine file's bare forms by
+# lite-front's port of stripAll (J35's Rust half, its own commit before this one). Floors at the new totals (lambda
+# 901 -> 46,999, pmcd 87,594 -> 87,630, document 29,198 -> 29,210; block, spec and lambdaJson unchanged), each dated
+# where it is written. schema.json unchanged (RecordCodec.schema over main's records gives it back byte for byte). Main's
+# full answers, every ask of the question set in this file's order (FrontOracle's writer), are archived beside the
+# earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/front-answers-java-2026-11-30-stageB.jsonl.zst
+# (69,658,024 bytes, `zstd -d --long=27`), the SHA-256 of its uncompressed text 233a88b2ee0c5a5860797b58e874ffdc51b63df924547b342e4ca06151a55a8d
+# (front-answers-java-2026-11-30-stageB.sha256 beside it). Previous SHA-256s: questions.jsonl 528023c649fa509c6969da303f58f660729d51870e8ab8615015510d9242d9fc,
+# tokens.tsv 4ca8ac4be337259c8f086f66987cadf374967a7398c489a1dbdad0ccd82cd181, answers.tsv bc5b6cb33c4ae8d1411d5ccaef0953c7749f07b685f47c9550d204a5a5b9f3c8, engine.tsv
+# 7db111b260d3ca05a1156c6fdf3ce4ee63599f26d370785e6e145229f5161511.
 # tokens: FrontTokens (Java's lexer), main's Java at 4dfbb5b76 since stage A (//core:front_tokens at 1245f88bb before, live ef73a34d352891783c9221648b6ab017ed1236afc04db861c1f9eda114031c38, its first 52,143 lines again); live tokens.tsv 9f535bdbca450b9f12ccbd5bdcfe5b878926117945a4bbb582786297b8efa839
-tokens.tsv.zst	FrontTokens over main's Java at 4dfbb5b76 (stage A; //core:front_tokens at 1245f88bb before): [the token stream's canonical form's sha (FrontTokens.canonical), its token count] per text, 52,178 lines	4ca8ac4be337259c8f086f66987cadf374967a7398c489a1dbdad0ccd82cd181
+tokens.tsv.zst	FrontTokens over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 at stage A; //core:front_tokens at 1245f88bb before): [the token stream's canonical form's sha (FrontTokens.canonical), its token count] per text, 52,261 lines	365a2a90a905c684f32bb714a9006a1962abf4ef84d689a8b2a6a5603eed352e
 # answers: FrontAnswers (Java's four doors, the toy overlay registered), main's Java at 4dfbb5b76 since stage A (above; //core:front_answers at 1245f88bb before, live 612023ef03f53d566b848226a6c4126a55e28eb39c80c84be00962a67e4a1b37); live answers.tsv a2ae51f42608f163d6ff55f9db190f6441cf3ac1838b7755ecc95c5c54e91e04 (its first 110,596 lines 1c83a996a8febdf40dfb78b64142d43abad6e1c84b48789c538c92ad9183812c, the re-freeze's)
-answers.tsv.zst	FrontAnswers over main's Java at 4dfbb5b76 (stage A; //core:front_answers at 1245f88bb before): [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 110,801 lines	bc5b6cb33c4ae8d1411d5ccaef0953c7749f07b685f47c9550d204a5a5b9f3c8
+answers.tsv.zst	FrontAnswers over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 at stage A; //core:front_answers at 1245f88bb before): [door, dialect, the answer's canonical form's sha (FrontAnswers.canonical), A or E] per ask, 156,935 lines	eb64f7c0686faaade8855660b204c307570da879f2b07bd3e71798dd1865abc0
 # engine: FrontEngineAnswers (Java's parser and ProtocolEmitter), main's Java at 4dfbb5b76 since stage A (//core:front_engine_answers at 1245f88bb before, live 271c7794729b70cc153badbdf1e850752f3133a69168e52708b22ec6b8f6c84d, its first 30,064 lines again); live engine.tsv db5c675ee30e08a03ced54a07342cf049fee2874ff26d2330a8d3e9809b4d0d0
-engine.tsv.zst	FrontEngineAnswers over main's Java at 4dfbb5b76 (stage A; //core:front_engine_answers at 1245f88bb before): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,099 lines	7db111b260d3ca05a1156c6fdf3ce4ee63599f26d370785e6e145229f5161511
+engine.tsv.zst	the doors' engine JSON over main's Java at 8d6bc27c5 (stage B: FrontEngineAnswers.shimForms' calls, the bare form main's SourceInformation.stripAll; FrontEngineAnswers at 4dfbb5b76 at stage A and //core:front_engine_answers at 1245f88bb before, the bare form withoutSpans): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,111 lines	8f104586f54b2c1f20edf86d5b5aa4cdf005d5a6cb123e5f9161940108a32a06
 attribution-2026-11-23-stageA-front.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them, and stage A's supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	24a0a919d34fe25f3bc728a4f411ebcf53893ba46e06b63e9a41fb4edf7c70c1
+attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by the commit of main that moved them, and the stage B supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	8e93b9d9109ee98a10f97ff4a7887c0df4c14156e9fb5951adf3a0a39a8b9e69
