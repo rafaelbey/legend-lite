@@ -79,9 +79,19 @@ rust_test(
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
         "//rust/oracles:suite_scan",
+        # the merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01): main's own suite's calls, the stage B arms and
+        # the deliberate list (register S1113)
+        "//rust/oracles:suite_8d6bc27c5",
+        "//rust/oracles:suite_8d6bc27c5_upstream",
+        "//rust/oracles:suite_8d6bc27c5_scan",
+        "//rust/oracles:suite_8d6bc27c5_tagged",
+        "//rust/oracles:suite_8d6bc27c5_raw",
+        "//rust/oracles:stageb_arms",
+        "//rust/oracles:mir/deliberate-differences.tsv",
     ],
     edition = "2024",
     env = {
+        "LITE_DIALECT_DELIBERATE": "$(rootpath //rust/oracles:mir/deliberate-differences.tsv)",
         "LITE_DIALECT_FLOORS": " ".join([
             "$(rootpath tests/duckdb-floor.txt)",
             "$(rootpath tests/h2-floor.txt)",
@@ -106,7 +116,35 @@ rust_test(
             "$(rootpaths //rust/oracles:stage_arms)",
             "$(rootpath //rust/oracles:suite_dump)",
             "$(rootpath //rust/oracles:suite_scan)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_scan)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_raw)",
+            "$(rootpaths //rust/oracles:stageb_arms)",
         ]),
+    },
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":lite_dialect",
+        "//rust/lite-json:lite_json",
+        "//rust/lite-sql:lite_sql",
+    ],
+)
+
+# Java's JDK crashes over the oracles' inputs (//rust/oracles:crashes; 2026-12-01, the merge of main at 8d6bc27c5, part
+# B3): by the stage B lead's rule their answers are compared with nothing; every Rust dialect answers each one without a
+# panic -- the differential's tests with LITE_DIALECT_JAVA_CRASHES set (no floor, no deliberate list), the seam's and
+# the typing's as over the other oracles (tests/dialect_differential.rs)
+rust_test(
+    name = "dialect_crash_test",
+    srcs = ["tests/dialect_differential.rs"],
+    args = ["--ignored"],
+    data = ["//rust/oracles:crashes"],
+    edition = "2024",
+    env = {
+        "LITE_DIALECT_JAVA_CRASHES": "1",
+        "LITE_ORACLES": "$(rootpath //rust/oracles:crashes)",
     },
     visibility = ["//gates:__pkg__"],
     deps = [

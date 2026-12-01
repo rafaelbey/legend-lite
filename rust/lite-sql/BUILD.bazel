@@ -40,6 +40,16 @@ rust_test(
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
         "//rust/oracles:suite_scan",
+        # the merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01): main's own suite's calls (but its raw
+        # statements), Java's crashes, the stage B arms (but the style's raw statements and facts) and the SQL helper's
+        # constructed inputs
+        "//rust/oracles:suite_8d6bc27c5",
+        "//rust/oracles:suite_8d6bc27c5_upstream",
+        "//rust/oracles:suite_8d6bc27c5_scan",
+        "//rust/oracles:suite_8d6bc27c5_tagged",
+        "//rust/oracles:crashes",
+        "//rust/oracles:stageb_mir_arms",
+        "//rust/oracles:stageb_sql_constructed",
     ],
     edition = "2024",
     env = {
@@ -53,6 +63,13 @@ rust_test(
             "$(rootpaths //rust/oracles:stage_arms)",
             "$(rootpath //rust/oracles:suite_dump)",
             "$(rootpath //rust/oracles:suite_scan)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_scan)",
+            "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
+            "$(rootpath //rust/oracles:crashes)",
+            "$(rootpaths //rust/oracles:stageb_mir_arms)",
+            "$(rootpath //rust/oracles:stageb_sql_constructed)",
         ]),
     },
     visibility = ["//gates:__pkg__"],
