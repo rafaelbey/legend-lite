@@ -1,0 +1,23 @@
+# The MIR oracles' deliberate differences (2026-12-01, the merge of main at 8d6bc27c5, stage B, part B3): the statements
+# whose Java answer is implementation-defined, held by the dialect differential (rust/lite-dialect/tests/
+# dialect_differential.rs, `Deliberate`) to this list instead of to the frozen answer: Rust's answer the one named here,
+# the frozen Java answer one of the two named; never counted identical, so a dialect's floor is its distinct statements
+# less its listed ones, and the seam test leaves a listed statement's Java record text to this list.
+# S1113 (CommonSubexpressions' tie): main binds the first of two equal-size repeated nodes its IdentityHashMap iterates,
+# which follows the JVM's identity-hash stream -- the stream the source launcher's in-process javac moves before
+# mir/ReAnswer.java runs, so another text of that file, a recomposed input, or another hash mode answers otherwise
+# (port-scratch/mergeB/csetie: -XX:hashCode=2, 3 and 4 the other way; dialectB 82c786e572: 40 asks in one JVM, both ways);
+# Rust binds in a pre-order walk. Measured 2026-12-01 over mir/suite-8d6bc27c5.jsonl.zst, the six statements of the
+# whole suite's dump main gives two ways: each Java answer named is main's own bytes (the frozen answer of
+# mir/ReAnswer.java, and the inputs helper's run of its ReAnswer8 or the lead's -XX:hashCode=2 run), and Rust answers
+# one of the two for each (the frozen one for five of them, the other for line 162549).
+# A statement is named by its dialect, op, configuration and MirJson text as Java wrote them, an answer by its text --
+# its kind and fields joined by NUL (statement, sql, binds, regions, sites) -- each by the 64-bit FNV-1a hash of its
+# UTF-8 bytes. Lines of mir/suite-8d6bc27c5.jsonl: 162549, 162552, 163115, 163118, 163121, 163122.
+# dialect	op	config	mir	register row	Rust's answer	main's two answers
+SQLite	query.renderStatement	null	f9b37508cf15e940	S1113	0436b39d40a9e643	8114c1c2e70f5813,0436b39d40a9e643
+SQLite	query.renderStatement	null	a887fa06e4dcc582	S1113	592de16a6cc51791	592de16a6cc51791,4bff34ea7f5a3c01
+SQLite	query.renderStatement	null	4baf163b73ce4143	S1113	3d10d09de873d3f2	3d10d09de873d3f2,7639c8d90c7dfef2
+SQLite	query.renderStatement	null	f12c9f73caadd1a1	S1113	bf9bcf1a5abcab44	bf9bcf1a5abcab44,e1faa246e667433c
+SQLite	query.renderStatement	null	69b910a872adef5d	S1113	d96b490068033284	d96b490068033284,4d54b2ad6fd7e97c
+SQLite	query.renderStatement	null	d53dfb3aad4309fe	S1113	8b69f062e33cdab1	8b69f062e33cdab1,d8ac54eb7bd2da11

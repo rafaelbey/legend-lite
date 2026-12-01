@@ -23,9 +23,15 @@
 //! dialect's render passes, as compact MirJson.
 //!
 //! One test per dialect asserts that at least its floor (`tests/<dialect>-floor.txt`, or the file of that name among
-//! `LITE_DIALECT_FLOORS`) of its statements are identical. Each prints the counts by op and by MIR kind, the first
-//! mismatches, and each mismatch's likely cause: the pass whose signature its first difference carries, else the first
-//! pass, in the order the dialect runs its passes, whose trigger the statement holds (`rust/lite-dialect/PARITY.md`).
+//! `LITE_DIALECT_FLOORS`) of its statements are identical. A statement the deliberate list names (2026-12-01, stage B's
+//! B3: `LITE_DIALECT_DELIBERATE`, else `rust/oracles/mir/deliberate-differences.tsv`; [`Deliberate`]) is held to the list
+//! instead -- Rust's answer the one named there, Java's frozen answer one of the two named -- and counted apart, never
+//! identical: a Java answer that is implementation-defined (register S1113). With `LITE_DIALECT_JAVA_CRASHES` set the
+//! oracles are Java's JDK crashes (the stage B lead's rule, 2026-11-30: `rust/oracles/mir/crashes.jsonl.zst`): no answer
+//! is compared and no floor read, and each dialect must answer every statement without a panic. Each prints the counts
+//! by op and by MIR kind, the first mismatches, and each mismatch's likely cause: the pass whose signature its first
+//! difference carries, else the first pass, in the order the dialect runs its passes, whose trigger the statement holds
+//! (`rust/lite-dialect/PARITY.md`).
 //! With `LITE_DIALECT_MISMATCHES` naming a directory, each dialect writes its every mismatch to `<dialect>.txt` there
 //! (and the seam test its every difference to `seam-<dialect>.txt`, each tagged by the check it failed).
 //!
@@ -335,11 +341,116 @@ fn of_dialect(dialect: &str) -> impl Fn(&str) -> bool {
 }
 
 // ==================================================================
+// The deliberate differences
+// ==================================================================
+
+/// The oracles' deliberate differences (2026-12-01, the merge of main at `8d6bc27c5`, stage B's B3): the statements
+/// whose Java answer is implementation-defined, each with its register row, Rust's answer and the two answers main's Java
+/// gives (`rust/oracles/mir/deliberate-differences.tsv`, or the file `LITE_DIALECT_DELIBERATE` names). A listed
+/// statement holds when Rust answers exactly the answer named and the frozen Java answer is one of the two named; it is
+/// never counted identical, so a dialect's floor is its distinct statements less the listed ones. Register S1113: main's
+/// CommonSubexpressions binds the first of two equal-size repeated nodes its IdentityHashMap iterates, which follows the
+/// JVM's identity-hash stream, so main gives six SQLite statements two ways; Rust binds in a pre-order walk, one of them.
+/// A statement is named by its dialect, op, configuration and MirJson text as Java wrote them, an answer by its text
+/// ([`answer_text`]), each by its 64-bit FNV-1a hash ([`fnv`]).
+struct Deliberate {
+    listed: HashMap<(String, String, String, u64), Listed>,
+}
+
+struct Listed {
+    /// the register row
+    row: String,
+    rust: u64,
+    java: [u64; 2],
+}
+
+impl Listed {
+    fn holds(&self, java: &Answer, rust: &Answer) -> bool {
+        fnv(&answer_text(rust)) == self.rust && self.java.contains(&fnv(&answer_text(java)))
+    }
+}
+
+impl Deliberate {
+    fn load() -> Deliberate {
+        // Java's crashes are compared with nothing: no list
+        if std::env::var_os("LITE_DIALECT_JAVA_CRASHES").is_some() {
+            return Deliberate { listed: HashMap::new() };
+        }
+        let path = std::env::var("LITE_DIALECT_DELIBERATE").unwrap_or_else(|_| {
+            format!(
+                "{}/../oracles/mir/deliberate-differences.tsv",
+                option_env!("CARGO_MANIFEST_DIR").unwrap_or("rust/lite-dialect")
+            )
+        });
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read the deliberate list {path}: {e}"));
+        let mut listed = HashMap::new();
+        for l in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let f: Vec<&str> = l.split('\t').collect();
+            assert_eq!(f.len(), 7, "{path}: dialect, op, config, mir, row, rust, java: {l}");
+            let hex = |s: &str| u64::from_str_radix(s, 16).unwrap_or_else(|e| panic!("{path}: {s}: {e}"));
+            let (a, b) = f[6]
+                .split_once(',')
+                .unwrap_or_else(|| panic!("{path}: two Java answers: {l}"));
+            let key = (f[0].to_owned(), f[1].to_owned(), f[2].to_owned(), hex(f[3]));
+            let row = Listed {
+                row: f[4].to_owned(),
+                rust: hex(f[5]),
+                java: [hex(a), hex(b)],
+            };
+            assert!(listed.insert(key, row).is_none(), "{path}: listed twice: {l}");
+        }
+        Deliberate { listed }
+    }
+
+    fn listed(&self, dialect: &str) -> usize {
+        self.listed.keys().filter(|k| k.0 == dialect).count()
+    }
+
+    /// The listing of an oracle line's statement, if any (its op, configuration and MirJson read from its text).
+    fn get(&self, dialect: &str, line: &str) -> Option<&Listed> {
+        let field = |name: &str, end: &str| {
+            let key = format!(",\"{name}\":");
+            let start = line.find(&key)? + key.len();
+            Some(&line[start..start + line[start..].find(end)?])
+        };
+        let op = field("op", ",\"kind\":")?.trim_matches('"');
+        let config = field("config", ",\"fresh\":").unwrap_or("null");
+        self.listed
+            .get(&(dialect.to_owned(), op.to_owned(), config.to_owned(), fnv(raw_mir(line))))
+    }
+}
+
+/// 64-bit FNV-1a of a text's UTF-8 bytes: a stable name for a statement or an answer in a committed list.
+fn fnv(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// An answer's text for the deliberate list: its kind and its fields, separated by NUL.
+fn answer_text(a: &Answer) -> String {
+    match a {
+        Answer::Text(s) => format!("text\0{s}"),
+        Answer::Null => "null".to_owned(),
+        Answer::Statement {
+            sql,
+            binds,
+            regions,
+            sites,
+        } => format!("statement\0{sql}\0{binds}\0{regions}\0{sites}"),
+        Answer::Throws { class, message } => format!("throws\0{class}\0{message}"),
+    }
+}
+
+// ==================================================================
 // The differential
 // ==================================================================
 
 fn renders_as_java_does(dialect: &'static str) {
-    let floor = floor(dialect);
+    // Java's crashes: compared with nothing, so no floor; a panic fails the test (2026-12-01)
+    let crashes = std::env::var_os("LITE_DIALECT_JAVA_CRASHES").is_some();
+    let floor = if crashes { 0 } else { floor(dialect) };
     let tally = on_a_big_stack(move || compare_all(dialect));
     let report = tally.report(dialect);
     eprintln!("{report}");
@@ -357,6 +468,17 @@ fn renders_as_java_does(dialect: &'static str) {
         .unwrap_or_else(|e| panic!("cannot write {out}: {e}"));
     }
     assert!(tally.statements > 0, "the oracles hold no {dialect} statement");
+    assert_eq!(
+        tally.deliberate, tally.listed_met,
+        "{dialect}: a statement the deliberate list names does not answer as it says"
+    );
+    // the Bazel target names the list, and reads every committed oracle: there each listed statement is met
+    if std::env::var_os("LITE_DIALECT_DELIBERATE").is_some() {
+        assert_eq!(
+            tally.listed_met, tally.listed,
+            "{dialect}: the deliberate list names statements the oracles do not hold"
+        );
+    }
     assert!(
         tally.identical >= floor,
         "{} of {} {dialect} statements render as Java's, below the floor of {floor}",
@@ -397,6 +519,10 @@ struct Tally {
     statements_with_binds: usize,
     /// the identical statements that raise (their raise sites Java's record text)
     statements_with_sites: usize,
+    /// the statements the deliberate list names that answer as it says, those met, and how many it names
+    deliberate: usize,
+    listed_met: usize,
+    listed: usize,
     /// (op or kind) -> [identical, different, refused wrongly, accepted wrongly]
     by_op: BTreeMap<String, [usize; 4]>,
     by_kind: BTreeMap<String, [usize; 4]>,
@@ -455,6 +581,11 @@ impl Tally {
             "of the identical statements, {} bind a parameter or have a region, {} raise; Java refused {:?}",
             self.statements_with_binds, self.statements_with_sites, self.refusals
         );
+        let _ = writeln!(
+            out,
+            "{} statements the deliberate list names answer as it says ({} met of {} it names)",
+            self.deliberate, self.listed_met, self.listed
+        );
         let table = |out: &mut String, title: &str, rows: &BTreeMap<String, [usize; 4]>| {
             let _ = writeln!(
                 out,
@@ -497,17 +628,19 @@ impl Tally {
 
 fn compare_all(dialect: &'static str) -> Tally {
     let (entries, read) = distinct(dialect);
+    let deliberate = Deliberate::load();
     let mut tally = Tally {
         read,
+        listed: deliberate.listed(dialect),
         ..Tally::default()
     };
     for e in entries {
-        compare(dialect, &e, &mut tally);
+        compare(dialect, &e, &deliberate, &mut tally);
     }
     tally
 }
 
-fn compare(dialect: &str, e: &Entry, tally: &mut Tally) {
+fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally) {
     let doc = parse_with_depth(&e.line, MAX_DEPTH).unwrap();
     let doc = doc.as_obj().unwrap();
     let at = &e.at;
@@ -526,6 +659,27 @@ fn compare(dialect: &str, e: &Entry, tally: &mut Tally) {
     let (rust, query) =
         answer(d.as_ref(), &op, mir).unwrap_or_else(|e| panic!("{at}: {op} {kind}: unreadable MIR: {e}"));
     tally.statements += 1;
+    // a statement the deliberate list names: held to the list, never counted identical (2026-12-01)
+    if let Some(listed) = deliberate.get(dialect, &e.line) {
+        tally.listed_met += 1;
+        if listed.holds(&java, &rust) {
+            tally.deliberate += 1;
+            return;
+        }
+        let cause = "deliberate (the list's answers)";
+        *tally.causes.entry(cause).or_default() += 1;
+        let short = format!(
+            "{at} {op} {kind} [{cause}: {}]: {}",
+            listed.row,
+            difference(&java, &rust, 100)
+        );
+        let full = format!(
+            "{at} {op} {kind} [{cause}: {}]\n  java: {java:?}\n  rust: {rust:?}",
+            listed.row
+        );
+        tally.mismatches.push(Mismatch { short, full });
+        return;
+    }
     let outcome = match (&java, &rust) {
         (Answer::Throws { .. }, Answer::Throws { .. })
         | (Answer::Text(_), Answer::Text(_))
@@ -1322,6 +1476,7 @@ struct SeamTally {
 
 fn seam_all(dialect: &str) -> SeamTally {
     let (entries, _) = distinct(dialect);
+    let deliberate = Deliberate::load();
     let mut tally = SeamTally::default();
     for e in entries {
         let doc = parse_with_depth(&e.line, MAX_DEPTH).unwrap();
@@ -1338,7 +1493,9 @@ fn seam_all(dialect: &str) -> SeamTally {
         *tally.by_op.entry(op.to_owned()).or_default() += 1;
         let spec = spec(dialect, config);
         let raw = raw_mir(&e.line);
-        seam_one(&e.at, &spec, op, (mir, raw), Some(&java), &mut tally);
+        // a statement the deliberate list names: its Java record text is the dialect test's to hold, by the list
+        let java = deliberate.get(dialect, &e.line).is_none().then_some(&java);
+        seam_one(&e.at, &spec, op, (mir, raw), java, &mut tally);
         if op == "query.render" {
             tally.inline += 1;
             seam_one(&e.at, &spec, "query.renderInline", (mir, raw), None, &mut tally);
