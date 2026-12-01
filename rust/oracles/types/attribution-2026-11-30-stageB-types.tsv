@@ -1,0 +1,13 @@
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B, the owner's ruling 46 as ruling 48 pinned it; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE TYPE ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-01, the refreeze helper of part
+# B3). Every line of type-facts.tsv that moved, by the commit of main (or the B2 replay's oracle tool) that moved it --
+# MEASURED: TypeOracle at the head d2fa16be42 (core's type layer as the merge of main at 8d6bc27c5 and the B2 replay left
+# it) on one jar snapshot, two runs byte-identical and byte-identical to the B2 lower-tier helper's run at 5098433133;
+# the lower helper's types_attr.py (re-run over the head's run: refreeze/attr/types_attr.txt) replaces every sample
+# type's index by its spelling, compares the old and new lines as multisets and classifies each difference -- a constant
+# main removed or added (its const line, its class sample's lines, its string's lines) or an op the replay's tool asks --
+# and prints anything else as UNATTRIBUTED: none. 26,339 -> 34,889 lines (comments 82 -> 91; the type samples 347 ->
+# 341). Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's PlatformTypes constants removed: TDS_NULL_CELL; DROP_SCHEMA_STATEMENT, CREATE_SCHEMA_STATEMENT, DROP_TABLE_STATEMENT; TO_SQL_STRING, TO_SQL_STRING_PRETTY; TO_SQL; TO_NON_EXECUTABLE_SQL_STRING	7b0abf858b; f6bf05bc42; b414c7bac1; 0f08c265bd; 9099e1d6d3	types/type-facts.tsv	8 const lines, 8 type samples and their 320 ops, 23 strings' 368 lines gone; the later samples renumbered (every equality bit string re-spelt)	constants gone	types_attr.py	const TDS_NULL_CELL ...
+main's PlatformTypes constants added: SQL_NULL_FQN, VARIANT_EQUALITY_REFUSED	a012c7fd73, 581a93cb32	types/type-facts.tsv	2 const lines, 2 type samples and their 80 ops, 6 strings' 96 lines added	constants added	types_attr.py	const SQL_NULL_FQN ...
+the B2 lower-tier replay's oracle tool: main's four new predicates (isTdsNull, isSqlNull, isEnumClass, isTdsCsvRead) and EqualityFacts (exactNumber, numberPlace, aDate, declaredOpen, castNeverFails) asked of every sample	4351357afc (port: TypeOracle); main's EqualityFacts and PlatformTypes predicates	types/type-facts.tsv	9 new ops: 349 lines each, isTdsCsvRead 6,282 (8,774 lines)	new lines	types_attr.py	type.isTdsNull ...
