@@ -177,7 +177,7 @@ attribution-2026-11-30-stageB.tsv	the stage B re-freeze's moved rows, by the rep
 # - JAVA'S CRASHES (crashes.jsonl.zst): the lines of the files above and of suite-8d6bc27c5 main answers with a JDK crash
 #   (IndexOutOfBounds 5,957, ClassCast 1,044, NullPointer 5: malformed trees, MaySkipCensusTest's above all), moved out of
 #   the compared files by the stage B lead's rule (2026-11-30): compared with nothing, each answered by every Rust dialect
-#   without a panic (//rust/lite-dialect:dialect_crash_test); 6,994 of the suite's dump, then dialect-arms' 12.
+#   without a panic (//rust/lite-dialect:dialect_crash_test); dialect-arms' 12 (each still answered by Rust as Java answers it, 2026-12-01), then the suite's dump's 6,994.
 # - THE DELIBERATE LIST (deliberate-differences.tsv): S1113's six statements, each with Rust's answer and the two main
 #   gives (its header).
 stageb-dialecta-doubles-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectA's theme doubles (S20: a Float literal by its fact); ops query.render, query.renderStatement	19013a05be08ab50555eba157998e5627f031205b9fd8c1f97718f4e9bf2febf
