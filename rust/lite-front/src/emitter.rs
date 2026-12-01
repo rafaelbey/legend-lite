@@ -12,7 +12,7 @@
 //!
 //! The family: this module (`ProtocolEmitter`), `tail_emitter` (`TailEmitter`), `mapping_emitter` (`MappingEmitter`),
 //! `connection_emitters` (`ConnectionEmitters`, `AuthSpecEmitter`), `gql_emitter` (`GqlEmitter`); the doors' span cut is
-//! `source_information` (`SourceInformation.withoutSpans`).
+//! `source_information` (`SourceInformation.stripAll`, since the merge of main at `8d6bc27c5`; `withoutSpans` before).
 
 use crate::doors::JavaError;
 use crate::jtypes::{JStr, JValue};

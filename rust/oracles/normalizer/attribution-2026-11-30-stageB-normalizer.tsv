@@ -1,0 +1,18 @@
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B, the owner's ruling 46 as ruling 48 pinned it; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NORMALIZER ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-01, the refreeze helper of
+# part B3). Every key that moved, by the commit that moved it -- MEASURED: the oracle's tool at the head d2fa16be42 (core
+# as the merge of main at 8d6bc27c5 and the B2 replays left it) on one jar snapshot, over the front oracle's stage B
+# question set, two runs byte-identical, compared with the committed file key by key (port-scratch/mergeB/helpers/
+# refreeze/tools/lower_attr.py): a moved key whose new form, ErrorLines' record suffixes taken off (--legacy), hashes
+# to its committed hash moved by the records alone; every other moved key is one the B2 lower-tier helper measured (its
+# classify.py: each moved form with its cause undone hashes to the frozen hash; helpers/lower/oracle/normalizer/), and the run
+# answers every committed key byte for byte as the B2 helpers' re-ask did (helpers/error/oracle/normalizer at 5b745ceb7c, whose
+# --legacy run equals the lower helper's; the model the lower helper's at 5098433133). Columns: item, commit, oracle
+# file, keys, what moved, how measured, examples.
+the error catalog's records on every error line (the owner's ruling 48; the B2 error replay)	the port's 8612f5965f..ae3bbff715 (ErrorRecord, CompileKind, the oracle tools' record suffix), main's ErrorRecord and catalog	normalizer/answers.tsv	2,278 of 74,383 keys by the records alone (and 2,637 below with them), 0 unattributed	a line gains its record's code and operands and nothing else	the new form's hash with the suffixes taken off is the committed hash	MISSING[mapping] 921, MISSING[association] 648, MISSING_JOIN 420 records over the run
+main's relational language of a synthesized function (FunctionDefinition.Synthesized.relationalLanguage, ofRelationalLanguage: a mapping's provenance, AssociationSynthesis, LiftedViews)	a5ed35a75c	normalizer/answers.tsv	25,083 keys (2,550 of them with the records), 0 unattributed	a synthesized function records its relational language	the lower helper's classify.py (helpers/lower/oracle/normalizer/attribution.tsv)	-
+main's DUPLICATE_CLASS_MAPPING_IDS: the first id alone (BE audits 2 and 3), with the relational language	8a4d11fae, a5ed35a75c	normalizer/answers.tsv	78 keys (with the records), 0 unattributed	the refusal's words and its record	the lower helper's classify.py	-
+main's SUBSTRING and POSITION by name (RelOpTranslator: sqlSubstring, sqlPosition), with the relational language	2a05b904bc, a5ed35a75c	normalizer/answers.tsv	57 keys, 0 unattributed	a ###Relational dynaFunction's native	the lower helper's classify.py	-
+main's S20	62e87db69	normalizer/answers.tsv	10 keys, 0 unattributed	a CFloat without exact	the lower helper's classify.py	-
+main's MAIN_TABLE sentences (ruling 48: S1390 rewritten as main's; the class's simple name at NORMALIZE; one table told from two)	fc32c2723e, 8a4d11fae, aa9b01bf9	normalizer/answers.tsv	9 keys (3 texts, with the records), 0 unattributed	the main table's refusal in main's words and its record	the lower helper's classify.py	-
+the stage B supplement (rust/oracles/front/MANIFEST.tsv): the lower and error helpers' 12 model texts	2b59369feb, a0760b7e16, a3be7b09ea, 8a4d11fae; the port's 18ee56744b	normalizer/answers.tsv	+36 asks (33 with records: MAIN_TABLE_DATABASES_INCONSISTENT, MISSING_ENUM_VALUE, MISSING_PROPERTY_IN_HIERARCHY, MISSING_SCHEMA, MISSING[column], 3 each, ...)	new keys	the 36 keys equal the helpers' supplement runs (helpers/error/oracle/supp-normalizer, esupp-normalizer)	-

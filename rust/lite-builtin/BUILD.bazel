@@ -47,8 +47,9 @@ rust_test(
 
 # The model differential (tests/model_differential.rs): every model text of the front oracle (//rust/oracles:front_questions)
 # at every dialect asked, through this crate's door, its canonical text held to Java's door's (the SHA-256 per ask,
-# frozen: //rust/oracles:model_answers, rust/oracles/model/MANIFEST.tsv): all 87,594 identical (87,564 before stage A's
-# supplement, 2026-11-23), no list of differences. Large: 87,594 parses and conversions, about 25 s optimized.
+# frozen: //rust/oracles:model_answers, rust/oracles/model/MANIFEST.tsv): all 87,630 identical (87,564 before stage A's
+# supplement, 2026-11-23; 87,594 before stage B's, 2026-12-01), no list of differences. Large: 87,630 parses and
+# conversions, about 25 s optimized.
 rust_test(
     name = "model_differential_test",
     size = "large",

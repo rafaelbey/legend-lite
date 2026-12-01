@@ -1,0 +1,13 @@
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B, the owner's ruling 46 as ruling 48 pinned it; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE MODEL ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-01, the refreeze helper of
+# part B3). Every key that moved, by the commit that moved it -- MEASURED: the oracle's tool at the head d2fa16be42 (core
+# as the merge of main at 8d6bc27c5 and the B2 replays left it) on one jar snapshot, over the front oracle's stage B
+# question set, two runs byte-identical, compared with the committed file key by key (port-scratch/mergeB/helpers/
+# refreeze/tools/lower_attr.py): a moved key whose new form, ErrorLines' record suffixes taken off (--legacy), hashes
+# to its committed hash moved by the records alone; every other moved key is one the B2 lower-tier helper measured (its
+# classify.py: each moved form with its cause undone hashes to the frozen hash; helpers/lower/oracle/model/), and the run
+# answers every committed key byte for byte as the B2 helpers' re-ask did (helpers/error/oracle/model at 5b745ceb7c, whose
+# --legacy run equals the lower helper's; the model the lower helper's at 5098433133). Columns: item, commit, oracle
+# file, keys, what moved, how measured, examples.
+main's S20: a Float literal is the double	62e87db69	model/answers.tsv	10 of 87,594 asks, all A -> A, 0 unattributed	a CFloat without exact in the parsed model's records	the lower helper's classify.py (helpers/lower/oracle/model/attribution.tsv), the run's 87,594 old lines equal to its re-ask byte for byte	040d67bce73b LEGEND_LITE; 18b873430453 LEGEND_PLATFORM
+the stage B supplement (rust/oracles/front/MANIFEST.tsv): the lower and error helpers' 12 model texts	2b59369feb, a0760b7e16, a3be7b09ea, 8a4d11fae; the port's 18ee56744b	model/answers.tsv	+36 asks, all A	new keys	the lower helper's 8 texts' 24 asks equal its supplement run (helpers/lower/oracle/supp-model); lite-builtin's door answers all 36 as Java	-

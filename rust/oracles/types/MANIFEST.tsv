@@ -22,5 +22,20 @@
 # //rust/lite-types:type_differential_test holds lite-types to the new file, every line; its FLOOR moved 26,429 ->
 # 26,339 with the A2 replay (82e2d02e8, dated there). Previous SHA-256:
 # a0674d87453300e602983f31b70b1780e45b9c646fbf9bd830e4d632f1397365.
-type-facts.tsv	java rust/oracles/types/TypeOracle.java (TypeOracle's header)	24685004e (the merged head's type layer, main's at 4dfbb5b76), 25.0.4+7-LTS	55e9f16516fce549dfbb4572a42dd2bb6b1186fce6c905f25b3fd9981b60671a
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
+# B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): TypeOracle re-run at the head
+# d2fa16be42 (core's type layer as the merge of main at 8d6bc27c5, a2ec52423, and the B2 lower-tier replay left it: main's,
+# ruling 14; the tool as the replay extended it, 4351357afc (integrated as 592bc1e5e4)), on one jar snapshot of //core:compiler_element_type's
+# closure (port-scratch/mergeB/helpers/refreeze/jars-head.sha256), the build's JDK, the Rust parser from //rust/lite-ffi
+# at the same commit: two runs (A, B) byte-identical, and byte-identical to the B2 lower-tier replay's run at
+# 5098433133. 26,339 -> 34,889 lines: main removed eight PlatformTypes constants (TDS_NULL_CELL 7b0abf858b; the DDL
+# statements f6bf05bc42; toSQL's names b414c7bac1, 0f08c265bd, 9099e1d6d3: 8 samples, their 320 ops, 23 strings' 368
+# lines) and added two (SQL_NULL_FQN a012c7fd73, VARIANT_EQUALITY_REFUSED 581a93cb32: 2 samples, 80 ops, 6 strings'
+# 96 lines), and the replay's tool asks main's four new predicates and EqualityFacts of every sample (9 ops, 8,774
+# lines); every other line the same once the samples renumber, none unattributed (attribution-2026-11-30-stageB-types.tsv).
+# //rust/lite-types:type_differential_test holds lite-types to the new file, every line; its FLOOR moved 26,339 ->
+# 34,889 with the B2 replay (cc157db4fa (integrated as dc336e5f7f), dated there), re-measured here: 34,889, it stands. Previous SHA-256:
+# 55e9f16516fce549dfbb4572a42dd2bb6b1186fce6c905f25b3fd9981b60671a.
+type-facts.tsv	java rust/oracles/types/TypeOracle.java (TypeOracle's header)	d2fa16be42 (the merged head's type layer, main's at 8d6bc27c5), 25.0.4+7-LTS	8f9cdc133bb6a6d946060facee8ab36275fd4d40fed591cefe73652535f0522b
 attribution-2026-11-23-stageA-types.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	653363c8b33d3b07e50d1d2c69fd38e854ae62daba7901eec9e3043a747f3cf4
+attribution-2026-11-30-stageB-types.tsv	the stage B re-freeze's moved lines, by the commit of main (or the replay's tool) that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	78bf6ef89795aae3340e525ec5746e35ca3d1c19875ca205fbec7ef2dd5b0d54

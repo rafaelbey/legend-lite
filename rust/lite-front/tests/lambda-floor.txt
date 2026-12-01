@@ -1,8 +1,14 @@
 # The lambda door's floor (tests/front_parser_differential.rs): how many of the front oracle's lambda questions
-# (SpecParser.parseLambda, the engine's dialect) must be answered as Java answers them or be listed
+# (SpecParser.parseLambda at its ask's level: the engine's dialect, and since stage B LEGEND_LITE
+# and LEGEND_PLATFORM too) must be answered as Java answers them or be listed
 # (rust/oracles/front/deliberate-differences.tsv). Measured at every one of them; a floor only rises.
 # 876 -> 901 (2026-11-23): the merge of main at 4dfbb5b76 (the owner's ruling 46, stage A, part A3): the question set
 # gains stage A's supplement (rust/oracles/front/MANIFEST.tsv), 25 lambda asks, the 25 expression texts: #TS and a
 # profile on every island language (main's e3aaf7f4b and 1082285b5); the oracle re-asked of main's Java at 4dfbb5b76;
 # measured: all 901.
-901
+# 901 -> 46999 (2026-12-01): the merge of main at 8d6bc27c5 (the owner's ruling 46, stage B, part B3): the lambda door
+# takes a grammar level (main's J21, 172805463) and the question set gains it at LEGEND_LITE and LEGEND_PLATFORM
+# (rust/oracles/front/MANIFEST.tsv, stage B): 46,098 asks, every frozen text with a spec or lambda ask and 71
+# hand-written expression texts; the oracle re-asked of main's Java at 8d6bc27c5; measured: all 46,999 (46,938
+# identical, 61 listed).
+46999

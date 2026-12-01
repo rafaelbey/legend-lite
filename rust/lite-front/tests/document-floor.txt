@@ -7,4 +7,8 @@
 # engine's dialect: 7 with #TS and the other island languages (main's e3aaf7f4b and 1082285b5), 3 with the model arms
 # no frozen text reaches (main's 5e25dba58 and 7fd31cf14); the oracle re-asked of main's Java at 4dfbb5b76; measured:
 # all 29,198.
-29198
+# 29198 -> 29210 (2026-12-01): the merge of main at 8d6bc27c5 (the owner's ruling 46, stage B, part B3): the question
+# set gains 12 model texts (rust/oracles/front/MANIFEST.tsv, stage B), 12 document asks; the oracle re-asked of main's
+# Java at 8d6bc27c5, the bare form main's door's (SourceInformation.stripAll, J35); measured: all 29,210 (28,994
+# identical, 216 listed).
+29210
