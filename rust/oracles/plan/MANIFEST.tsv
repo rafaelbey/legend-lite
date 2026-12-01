@@ -35,9 +35,9 @@
 # toString was): the query ids above are now test 10,076, service 11,538, spec 3,551 (the vs: ids renamed), fixture 432;
 # no row split or merged, so the plan ids and the rows' count are unchanged. Previous SHA-256:
 # 33c6cef3eae91d5ccca79b69b20619287aabf99bbaecf852886005fed3280c5c.
-plan-ids.tsv.zst	model, query, doors, use, execution plan ids, test plan ids: 61,912 rows; 35,206 execution plans (32,888 rows through executionPlan, 84 projectPlan, 2,195 plan@ -- the text plan renders from the execution plan since 169fedc97), 26,745 test plans; re-keyed 2026-11-13, re-frozen 2026-11-13, 2026-11-14 twice, 2026-11-16 and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every plan id new (round 2, 2026-11-24, the PCT-LETS rule applied; below)	a3c3849972753e473218c8e3d75dc121fcfd597104884ebbe83ec87e1850fc50
+plan-ids.tsv.zst	model, query, doors, use, execution plan ids, test plan ids: 176,329 rows; 68,033 execution plan ids (65,360 rows through executionPlan, 120 projectPlan, 2,487 plan@), 196,010 test plan ids in 108,362 rows (61,912 rows, 35,206 execution plans (32,888 rows through executionPlan, 84 projectPlan, 2,195 plan@ -- the text plan renders from the execution plan since 169fedc97), 26,745 test plans before stage B); re-keyed 2026-11-13, re-frozen 2026-11-13, 2026-11-14 twice, 2026-11-16 and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every plan id new (round 2, 2026-11-24, the PCT-LETS rule applied; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (176,329 rows; 68,033 execution plan ids (65,360 rows through executionPlan, 120 projectPlan, 2,487 plan@), 196,010 test plan ids in 108,362 rows; every plan id new; below)	32c47ef605a8c224006e89ee194bd3c3a4e675a4cedba436f16dfa061521ed82
 # Every execution plan the ids name, once: id TAB E TAB the PlanJson (v31) text, sorted by id. 424,296,853 characters.
-execution-plans.tsv.zst	id TAB E TAB PlanJson (v51), sorted by id: 24,157 lines, 590,381,613 characters; RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every text new (round 2, 2026-11-24; below)	4b83aff247f8316e65a21ef9d4ccdfb4be76fd11b6151f7a2ca4ec2a9bfe67db
+execution-plans.tsv.zst	id TAB E TAB PlanJson (v61), sorted by id: 45,216 lines, 679,545,518 characters (v51, 24,157 lines before stage B); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A: every text new (round 2, 2026-11-24; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (PlanJson v61: 45,216 lines, 679,545,518 characters, every text new; below)	f627f8767039bef6379601dd242b0a57dd84c229955f4a55cc8ce48756fc675c
 # THE HOST JUDGE'S TEST PLANS, DEDUPLICATED (2026-11-11; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 18;
 # docs/rust-port/PHASE3.md step 0): every test plan a host-judge row names, once, 16,247 plans of 30,212,521,643
 # characters, rebuilt exactly from four files. THE FORMAT is rust/tools/test-plan-texts.py's header (the writer, the
@@ -60,10 +60,10 @@ execution-plans.tsv.zst	id TAB E TAB PlanJson (v51), sorted by id: 24,157 lines,
 # --ids rust/oracles/plan/plan-ids.tsv.zst`: all 16,247 plans rebuilt, each hashing to its id; every value's rebuilt text
 # to its key; every frame its row of the frame table; the index every value's frame; the rebuilt archive's SHA-256 the
 # archive's (below); the plans' ids exactly the test plan ids the host judge's rows name in plan-ids.
-test-plans-host.tsv.zst	id TAB T TAB the plan's text outlined, sorted by id: 17,024 lines in 89 frames; re-frozen 2026-11-13, 2026-11-14 twice and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	b055915ddd0aaf4e3fe609d1a1826ae09eda09ced6664a8dc97de236e1a18ddf
-test-plan-values.tsv.zst	key TAB the value's text outlined, in the order the plans first reach them: 30,477 lines in 42 frames; RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	fa979921c8a599b56e4d6c67e8f11cab8141ba83c1ec33cb6b9d1707958262f5
-test-plan-values-index.tsv.zst	a value's key's first 16 hex digits TAB the values frame it is in, sorted: 30,477 lines; RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	6a10168a05df0eadd8b5b93cd886931a5212a9a96aba633c67681fdc969454d1
-test-plan-frames.tsv	store TAB frame TAB first key TAB byte offset TAB byte length TAB lines, the 131 frames of the two stores (plain text: its own SHA-256); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below)	cf40407ee5ccee4c0277e4bff5fe3b540bd9acca644f11f53761ab1250ca7956
+test-plans-host.tsv.zst	id TAB T TAB the plan's text outlined, sorted by id: 61,494 lines in 20 frames (17,024 in 89 before stage B; 221 at stage B's defaults, below); re-frozen 2026-11-13, 2026-11-14 twice and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (61,494 lines in 221 frames; below)	0a97ad92809d78b6de91ad0b47efbad3c651200795cd01beb64566434e44a989
+test-plan-values.tsv.zst	key TAB the value's text outlined, in the order the plans first reach them: 128,256 lines in 11 frames (30,477 in 42 before stage B; 78,865 at stage B's defaults, below); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines in 83 frames; below)	c5309ba480fcb78c82131470aa4fb01f336fb52630a1d2ef6d8c49173f0bf143
+test-plan-values-index.tsv.zst	a value's key's first 16 hex digits TAB the values frame it is in, sorted: 128,256 lines (30,477 before stage B); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines; below)	13904be883c9a597b65a2e8b1927eb2d45c8a58737d5f9e6fc812e54d06347a1
+test-plan-frames.tsv	store TAB frame TAB first key TAB byte offset TAB byte length TAB lines, the 31 frames of the two stores (131 before stage B) (plain text: its own SHA-256); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (the 304 frames of the two stores; below)	a5c28f433cea105ab1bdbc3062a77b1b205dea9b8fa049565d9a1412db3ed226
 # THE ARCHIVE THEY ARE MADE FROM (kept outside git): the same plans as one stream, id TAB T TAB the TestPlanJson (v11)
 # text, sorted by id: 16,247 lines, 30,212,521,643 characters (the stress suites' plans carry their test data's CSV
 # several times over, about 2.5 MB each, and compress about 900 to 1).
@@ -301,3 +301,58 @@ attribution-2026-11-17-typer-stage1c-s1006.tsv	the typer slice's stage 1c item 1
 # more pairs of PCT-LETS keys) and 2 new; the names oracle is not re-frozen here (the lead's).
 attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples; round 2's items (2026-11-24) last (plain text: its own SHA-256)	96183bf55213399adcb1420e9745e10da8cbfa81289358db385b6f3223f16fc2
 # THE MERGE OF MAIN AT 4dfbb5b76, STAGE A (end)
+# THE MERGE OF MAIN AT 8d6bc27c5, STAGE B (2026-11-30; begin)
+# RE-FROZEN, ATTRIBUTED (the owner's ruling 46 as ruling 48 pinned it, stage B, part B3; run 2026-12-01; the probe,
+# the runs SC1 and SC2, MAINP1 and the rule: rust/oracles/identity/MANIFEST.tsv's block of the same name). EVERY PLAN
+# ID MOVED: main's plan formats are PlanJson v61 and TestPlanJson v42 at 8d6bc27c5 (v51 and v21 frozen), each bump its
+# commit (the themes file), and with them each plan's content by the themes of main's changes: a plan's raises and
+# their sites (the error catalog's records, 18ee56744b among the B2 replays), the MIR codec (7d9a3518b1), main's MIR
+# (the Cast/Case reason, raise kinds and operands, a parameter's declared type), the loads, a target's settings and
+# session (J22), the SQL texts (main's dialects, replayed by B2 with zero diffs but S1113), the judging rules gone,
+# the verdicts as typed records (#132), the isolated judges. Each moved plan's JSON parsed old and new and its paths
+# named (tools/plan_paths.py, plan_themes.py): attribution-2026-11-30-stageB.tsv beside this file; every key's causes
+# in the identity oracle's attribution-2026-11-30-stageB-keys.tsv.zst. MEASURED against main: of the kept keys' moved
+# plans main answers 28,223 execution plans and 13,012 test plans as the head; the rest the port's names by place (6),
+# ruling 44's (g) (1) and tests main has not (7). plan-ids.tsv: 176,329 rows, 68,033 execution plan ids, 196,010 test
+# plan ids (HOST 86,450 rows under the product's style, 7,059 a compatibility style; DATABASE 13,831; BOTH 1,022);
+# 117,570 plan ids, every one new, 48,504 named no more; every text taken from SC1's identity-plan files
+# (port-scratch/mergeB/helpers/probe/store/SC1-plans.tsv.zst, each text hashed to its masked id; none holds a local
+# path). execution-plans.tsv: 45,216 plans. The host judge's test plans, deduplicated: the four store files MADE by
+# `python3 rust/tools/test-plan-texts.py write <the new host archive> <dir>` (its defaults), twice, byte for byte the
+# same, and CHECKED by `check rust/oracles/plan --sha b5869db7... --ids rust/oracles/plan/plan-ids.tsv.zst`: all
+# 61,494 plans rebuilt to their ids (18,616,284,483 characters), every value to its key, the rebuilt archive's SHA-256
+# the new archive's, the store's ids exactly the host rows'. test-plans-host.tsv.zst is 15,829,687 bytes, over this
+# file's 10 MB rule for a store in git (the largest frozen file in git is now mir/suite-8d6bc27c5.jsonl.zst, 12.3 MB):
+# main's equality_positions_pin_test alone plans 50,483 of the 61,494 -- the lead's call (reported). The new archives,
+# outside git (plan-test-plans.sha256 beside them; each checked by decompressing it):
+# /Users/cocobey73/.local/legend-lite/oracle-archive/plan-test-plans-host-2026-11-30-stageB.tsv.zst (30,728,885
+# bytes), SHA-256 of its text b5869db7f5e8528cdb020404dbacbf465764ba2fa84f8178539f4e27e19f428c, and
+# plan-test-plans-database-judge-2026-11-30-stageB.tsv.zst (1,861,179 bytes, 10,860 plans: the ids only DATABASE or
+# BOTH rows name), 39133cdd30e7ce4227c000ddd20e0602c96846c8d34d114510548ac94bb250c8; the earlier archives, kept.
+# Previous SHA-256s: plan-ids.tsv a3c3849972753e473218c8e3d75dc121fcfd597104884ebbe83ec87e1850fc50,
+# execution-plans.tsv 4b83aff247f8316e65a21ef9d4ccdfb4be76fd11b6151f7a2ca4ec2a9bfe67db, test-plans-host.tsv
+# b055915ddd0aaf4e3fe609d1a1826ae09eda09ced6664a8dc97de236e1a18ddf, test-plan-values.tsv
+# fa979921c8a599b56e4d6c67e8f11cab8141ba83c1ec33cb6b9d1707958262f5, test-plan-values-index.tsv
+# 6a10168a05df0eadd8b5b93cd886931a5212a9a96aba633c67681fdc969454d1, test-plan-frames.tsv
+# cf40407ee5ccee4c0277e4bff5fe3b540bd9acca644f11f53761ab1250ca7956.
+attribution-2026-11-30-stageB.tsv	the merge of main at 8d6bc27c5 (stage B): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	595c5ff6187a3af47c64aa08a8141da7e99580330e9666300d7aa80002f91519
+# THE MERGE OF MAIN AT 8d6bc27c5, STAGE B (end)
+# 2026-12-01 (the lead's decision on the 10 MB rule; stage B, part B3, the probe helper): THE HOST STORE RE-MADE
+# WITHIN THE RULE, no plan dropped and no reader changed. The writer's own parameters measured on the stage B host
+# archive (b5869db7...; port-scratch/mergeB/helpers/probe/tools/store_sweep.sh and store_sweep2.sh, the four files'
+# bytes each): at the defaults (--min 8192 --frame 2097152) test-plans-host 15,829,687; --min 4096, 2,048, 1,024 or
+# 512 bring it to 13.1, 12.0, 11.7 and 11.4 MB while the values store grows (10.0, 12.5, 15.3, 17.7 MB); frames of 4,
+# 8 and 32 MiB at --min 8192 give 13.8, 12.1 and 10.6 MB; --min 2048 or 1024 with 16 MiB frames leave the values store
+# at 11.0 and 14.1 MB, --min 2048 with 32 MiB frames at 10.8. The one setting with every file under 10 MB: --min 4096
+# --frame 16777216 (16 MiB frames) -- test-plans-host.tsv.zst 9,738,054 bytes in 20 frames, test-plan-values.tsv.zst
+# 8,450,123 in 11, the index 1,040,955, the frame table 3,513. MADE by `python3 rust/tools/test-plan-texts.py write
+# <the stage B host archive> <dir> --min 4096 --frame 16777216`, twice, byte for byte the same, and CHECKED by `check
+# rust/oracles/plan --sha b5869db7... --ids rust/oracles/plan/plan-ids.tsv.zst`: all 61,494 plans rebuilt to their ids
+# (18,616,284,483 characters), every one of the 128,256 values to its key, the rebuilt archive's SHA-256 the
+# archive's, the store's ids exactly the host rows'; the reader: 151 ms a plan from a fresh reader (decompressing a
+# median 33.6 MB), 16 ms from one reader. The stage B block's sentence on the rule's exception is superseded; main's
+# equality_positions_pin_test still plans 50,483 of the 61,494. Previous SHA-256s (stage B's defaults):
+# test-plans-host.tsv ef479b47f28259e8936e7b62604b966e38b16a250c26272f3840438e4e5840c4, test-plan-values.tsv
+# e5a83ca6aed5b6f73fc7380d2e317f0ab405697af7bc845f23925814e2ad8c00, test-plan-values-index.tsv
+# 6a7b3d96e211766fb3a7f4e91be50f2587fdd3ec1612e3c951971827224258e9, test-plan-frames.tsv
+# 43718824238b65478addb681af8fbc36e72e20a4807576a497c0259bbf5a6f68.

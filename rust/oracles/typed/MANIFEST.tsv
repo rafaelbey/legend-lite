@@ -41,8 +41,8 @@
 # ask's own tree, 7,972 a source node outside it, 3,533 synthesized tokens.
 # Timing (a cheap timing mode, never hashed: each phase's wall time per ask in the tags): D-E-F 120 s, G over every body
 # 670 s (strict and tolerant), a query's G 22 s, G-half 232 s, programFacts 27 s, summed over the four JVMs.
-models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,575 lines since stage A's supplement (74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end)	6832d6a6d6434d5bb7d1fa6d01a30b249ad6a0866057b19ace308a116eebfb44
-queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end)	b128a96972ff5358841f8b96c3689e7be1850b3c74017ca86165b2555fa85f26
+models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end)	ed140cdd46a4db16816a3cced2ed1895e3c23b2d82b2a39dc7c8c28aae55b1b6
+queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below)	dfd9df106eab8115115c78ae3e3bcb4c817c468d5c93ae7199fcf9f58b4fdcde
 # CASES: the typer's own (port-scratch/typer1b/tools/gen_typed_cases.py; JSON per line, the element cases' form with
 # "queries", "site", "note" and, where the owner ruled it, "status"): ruling 36's 74 one-view models (r36.c00-c73, each
 # with the bare view and a select of its column), item6's nine relational spellings (generated from the i6 template with
@@ -55,7 +55,7 @@ cases.jsonl	the typer's own cases: 138 texts (233 queries)	11cf00b5935ee1774e7bc
 # SCHEMA: FrontCodegen's typed mode (run by hand: java ... com.legend.frontoracle.FrontCodegen typed OUT MAIN, on the
 # tree's jars), the record types the canonical text writes, their components in order, and the codec's rules -- the
 # Rust writer's (rust/lite-spec's, with the port) schema; no Bazel target checks it for staleness yet.
-schema.txt	the canonical text's schema, 393 lines; re-made 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end)	93e792d653daa9b9656d72365cba67c27a9c65d611147f1f1b776420dda13a16
+schema.txt	the canonical text's schema, 394 lines; re-made 2026-11-23 (the merge of main at 4dfbb5b76, stage A); re-made 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end)	d18e1efd3d18b6702e263290cd40fdeec8d68bff3174be7d131407150306d80b
 # FORMS (outside git, beside the other oracles' archives; run B's, with run A's per-ask tags), SHA-256 of each text in
 # ~/.local/legend-lite/oracle-archive/typed-texts-java.sha256: typed-forms-models-java-2026-11-16-typer-stage1b.jsonl.zst
 # (2,033,824,964 bytes of text, 7.3 MB), typed-forms-queries-java-2026-11-16-typer-stage1b.jsonl.zst (5,769,494,227
@@ -147,3 +147,80 @@ attribution-2026-11-23-stageA-typed.tsv	the stage A re-freeze's moved asks, by t
 # asks (the UserFunctionIntegrationTest pairs), 1 of c4afec56d's (the PostgresDialectTest pair). The per-pair rows:
 # attribution-2026-11-23-stageA-typed.tsv's last six.
 # Previous SHA-256s: queries.tsv 5d28d3ca9f90ffbb35ae47604e6d7d4e04b0fe59128775ce89e470cc63e1144d, attribution-2026-11-23-stageA-typed.tsv 30bcce3e08ef130eb567af1e112dc9c80cb1c2dae7771d5c52d3088e0c1402f8.
+# THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage B,
+# part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the typed helper): TypedAnswers re-run at the head
+# 54a053ccc7 (G, the typer: the port's own Java with main's G merged in at a2ec52423, the port's rulings kept; every B2
+# replay integrated, the Rust parser among them, and the B3 MIR re-freeze), on one jar snapshot of //core:planner's
+# closure (port-scratch/mergeB/helpers/typed/jars-head.sha256), the build's JDK (25.0.4+7-LTS), the Rust parser from
+# //rust/lite-ffi at the same commit, over stage B's question set (rust/oracles/front/questions.jsonl.zst, 52,261
+# texts), the identity oracle's t: pairs (its committed hits.tsv: the same 31,260 pairs as frozen; the probe helper
+# re-keys them to the re-frozen identity after this) and the cases (element's and these, unchanged), in four JVMs at
+# once as before (--shard i/4, merged in ask order): run A 540 s, run B (--texts --check-door) 587 s, every shard
+# exiting 0, their models.tsv and queries.tsv byte-identical; B's door check: compileErrors the door's in every model
+# run (strict 50,683, tolerant 74,575). The frozen files are the pre-merge code's answers byte for byte (stage A's jars
+# at 895dedca1, code-identical with the merge's first parent 5f3b57d5b but for comments in RelationalTypeInference, its
+# own TypedAnswers, over the frozen question set: its forms the old side of every moved ask). Compared key by key (the
+# key sequences equal; the supplement's asks set aside; every line whole): models moved 27,802 of 74,575 asks over 9,835
+# texts, queries 24,820 of 31,493 over 15,737 queries; none gone, none added by main; the islands column moved nowhere.
+# Every moved ask is attributed (attribution-2026-11-30-stageB-typed.tsv: each moved ask's old and new forms matched
+# node by node, every difference one a cause makes -- a definition hash through the definition texts both sides hashed,
+# written by a measurement copy of the tool over the moved asks; the four causes no node rule shows proved by a variant
+# of the head with the commit's change reversed, never committed): main's 4aaf44b6bd (the editions' step 2a:
+# TypedNativeCall.outsideStore, false on every moved call) 19,533 model and 22,930 query asks; a5ed35a75c (a synthesized
+# function's relational language, in its definition's hash) 21,608 and 173; 6c124bb9ab (TypedProject. wireForm gone)
+# 1,705 and 6,353; 9cccabbc83 (TypedSort.pureNullOrder gone) 141 and 6,932; 2a05b904bc (SQL's SUBSTRING and POSITION by
+# name: sqlSubstring, sqlPosition) 643 and 2,063, and by a variant 1 model and 2 query asks whose typing it turns into a
+# refusal (a view's position over a nullable column: the typer's case r36.c73 at LEGEND_LITE and its two queries'
+# inliner; main's own Java at 8d6bc27c5 refuses them in the same words, probed in mainB; cases.jsonl unchanged, its note
+# the record of the old answer); b3238d00cd (a comparison a function keeps for its call, TypedRunTimeComparison,
+# answered at the call) 725 and 6; 9346e59670 (readThroughExecuteValues) 479 and 218; e9363946fb and c495e11623
+# (prelude.pure's lines) 488 model asks; main's catalog words on error lines (8a4d11fae; fc32c2723e and aa9b01bf9 for
+# MAIN_TABLE, ruling 48) 215 model asks; b0df6ea84b (a comparison across known types refused where written: 176 model
+# asks' typings turned refusals; TypedCrossTypeComparison 78 query asks); 49a1a127bb (the fold stops comparing numbers,
+# Decimals and dates) 31 query asks; d2ed063ea9 and 7930e33d93 (typeRaise, a match failure's kind) 31 model asks;
+# 24fd21d6e9 (a map's count; a literal's cast kept) by a variant, 12 model and 2 query asks; 62e87db69 (S20, lite-front
+# a02b611fd1) 8 and 5; ebe565540c (the literal rule) 11 and 2; e9363946fb (the four asserts natives) 6 model asks;
+# 386db8fe83 and c758fe95af (Cypher's stored lists by their JSON text) by a variant, 4 query asks; e13a9c6d63
+# (assertRaise) 2; ef7ee2b69d (TypedJsonResult.recorded) 2; acdd49d533 (cellText) 1 query ask. No B2 replay moved a
+# typed answer but S20's front replay; typings turned refusals: 177 model asks and 2 query asks' inliner (b0df6ea84b,
+# 2a05b904bc); no refusal turned a typing. The typed lines carry no error record (TypedAnswers writes the message; the
+# record suffix is the names, normalizer and element tools'). STAGE B'S SUPPLEMENT: the question set's 12 new model
+# texts (rust/oracles/front/MANIFEST.tsv; the 71 expression texts have no model ask), every ask parsed: models.tsv gains
+# their 36 lines (LEGEND_ENGINE, LEGEND_LITE and LEGEND_PLATFORM 12 each; 33 build refusals, 3 builds) after the
+# questions' asks and before the cases' -- 74,611 lines; queries.tsv gains none. schema.txt re-made (FrontCodegen's
+# typed mode on the head's jars; the pre-merge jars make the committed file byte for byte): 393 -> 394 lines --
+# TypedCrossTypeComparison (b0df6ea84b), TypedRunTimeComparison (b3238d00cd), TypedNullCell (7b0abf858b),
+# TypedNativeCall.outsideStore (4aaf44b6bd), readThroughExecuteValues (9346e59670), TypedJsonResult.recorded
+# (ef7ee2b69d), TypedProject.wireForm and TypedSort.pureNullOrder gone (6c124bb9ab, 9cccabbc83), Synthesized.
+# relationalLanguage (a5ed35a75c), and the MIR records main changed (45e795adb0, 9822fd89c8, 939d606023, 9ae8f6f86d,
+# a671009a93, df50405375, ff4a9a6914, ab0e2ccde5). MEASURED, NOT FROZEN (the coordinator's condition 8 of stage B, typed
+# side): the merge orders main's two mode re-entries in Typer.synth (an island's output, a caller's lambda) before the
+# port's typed-once check (ruling 44). The head with typed-once disabled (no typedOnce answer, no let typing reused)
+# answers every model and query ask as run A (MOVED 0); with the check moved before the re-entries, likewise (MOVED 0);
+# an instrumented copy (answers as run A) met 27,206 typed-once answers over 8,222 model asks and 24,339 over 619 query
+# asks, 1,386 let typings reused over 83, asItsAuthors re-entries 64 over 2, island re-entries none, and no typed-once
+# answer on a re-entry's node, none where the two orders part, none registered under another comparison mode or function
+# than its reuse. The --live-registrations measurement re-measured at the head: a run handing F Compiler.buildModel's
+# registrations answers as run A (MOVED 0). The forms (run B's, every ask of the question set and the cases) and run A's
+# per-ask tags are archived beside the earlier freezes:
+# ~/.local/legend-lite/oracle-archive/typed-forms-models-java-2026-11-30-stageB.jsonl.zst (2,046,191,705 bytes of text,
+# 7.3 MB), typed-forms-queries-java-2026-11-30-stageB.jsonl.zst (5,848,841,566 bytes, 5.0 MB), typed-tags-models-... and
+# typed-tags-queries-java-2026-11-30-stageB.tsv.zst (`zstd -d --long=31`), the SHA-256 of each text in
+# typed-texts-java-2026-11-30-stageB.sha256 beside them (checked by decompressing them). Previous SHA-256s: models.tsv
+# 6832d6a6d6434d5bb7d1fa6d01a30b249ad6a0866057b19ace308a116eebfb44, queries.tsv
+# b128a96972ff5358841f8b96c3689e7be1850b3c74017ca86165b2555fa85f26, schema.txt
+# 93e792d653daa9b9656d72365cba67c27a9c65d611147f1f1b776420dda13a16.
+attribution-2026-11-30-stageB-typed.tsv	the stage B re-freeze's moved asks, by the commit that moved them, the supplement's added asks and the schema's change: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	36bac893777d61e553e09c3a755c93f3a7cb212e64beb51a1f7c95d89d0e4059
+# THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE B (2026-12-01, the merge of main at 8d6bc27c5, part B3;
+# the probe helper, after the typed helper's re-freeze committed): the identity oracle re-frozen at stage B
+# (rust/oracles/identity/hits.tsv e77d4b05ea963953..., ab2c1bdc24) names 33,008 pairs; TypedAnswers re-run at the head
+# 54a053ccc7 (the typed helper's jar snapshot and sources) with the re-frozen hits.tsv, --queries-only over every pair
+# and the cases' 233, in four JVMs, twice (B --texts), byte-identical. Kept 31,370 of the 31,493 committed, each line
+# as committed and in the same relative order; dropped 123, each by the identity's own rule for its keys (106
+# questions main's tests ask no more, 10 models renamed, 6 queries renamed (main's test texts or inputs as given), 1
+# the PCT-LETS rule (its fixed counter)); added 1871, the identity's added keys of main's tests (cast_case_census_test
+# 1,861, core_edge_tests 5, lean_sql_baseline_test 3, core_tests_planner 1, core_edge_tests_integration_h2 1).
+# models.tsv and schema.txt unchanged (their asks read no pair). The re-keyed pairs are names' exactly (the same 123
+# dropped and 1,871 added). Previous SHA-256 of queries.tsv:
+# dce10cd8ae9516d389323aecdb3dac9fc72f645d3500229335c86a9b1822a4ca.
+attribution-2026-11-30-stageB-rekey-typed.tsv	the query pairs' re-key to the identity re-frozen at stage B: every dropped and added pair and its cause (plain text: its own SHA-256)	041d5bb68a72ffd6470f81ef45cdf211bc8a4568ab49ea94d816970c2cc91835
