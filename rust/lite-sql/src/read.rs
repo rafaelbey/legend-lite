@@ -9,11 +9,12 @@
 use crate::mir::{
     BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
     OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource,
-    SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedSlot, TypeFact, When,
+    SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact,
+    When,
 };
 use crate::names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
-    NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
+    NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn, TaggedOrder,
 };
 use crate::stmt::{Assignment, ColumnType, DdlColumn, SqlDdl, SqlDml};
 use lite_json::{Error, Node, Obj};
@@ -68,6 +69,11 @@ pub const EXPR_TAGS: [&str; 46] = [
     "keyCell",
     "raiseText",
 ];
+
+/// The dialect seam's own expression tags (MirJson's `SeamTag`, the port's extension of 2026-11-30): a tagged value and
+/// a tagged list, which MirJson writes and reads through its seam entries alone -- a plan never holds one. This codec
+/// is the seam's, so it reads and writes them.
+pub const SEAM_EXPR_TAGS: [&str; 2] = ["tagged", "taggedList"];
 
 /// Java's `named`: the constant `name` names, or `unknown <what> '<name>'`.
 fn named<T>(from_name: fn(&str) -> Option<T>, name: &str, what: &str) -> Result<T, Error> {
@@ -345,7 +351,7 @@ fn pivot_using(u: &Obj) -> Result<PivotUsing, Error> {
 /// Java's `readExpr`.
 pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
     let t = tag(o)?;
-    if !EXPR_TAGS.contains(&t) {
+    if !EXPR_TAGS.contains(&t) && !SEAM_EXPR_TAGS.contains(&t) {
         return Err(unknown_tag("expression", t));
     }
     let r#type = read_fact(o.obj("type")?)?;
@@ -462,6 +468,40 @@ pub fn read_expr(o: &Obj) -> Result<SqlExpr, Error> {
         "raiseText" => SqlExpr::RaiseText {
             kind: named(RaiseKind::from_name, o.str("kind")?, "raise kind")?,
             operands: exprs(o.arr("operands")?)?,
+        },
+        // the dialect seam's form (MirJson's `readSeamForm`, 2026-11-30): every component, in the order written
+        "tagged" => SqlExpr::Tagged {
+            tag: boxed(o, "tag")?,
+            comparable: boxed(o, "comparable")?,
+            candidates: objs(o.arr("candidates")?)
+                .map(|c| {
+                    let c = c?;
+                    Ok(TaggedCandidate {
+                        kind: string(c, "kind")?,
+                        slot: read_type(c.obj("slot")?)?,
+                        value: read_expr(c.obj("value")?)?,
+                    })
+                })
+                .collect::<Result<_, Error>>()?,
+            r#type,
+        },
+        "taggedList" => SqlExpr::TaggedList {
+            positions: boxed(o, "positions")?,
+            tags: boxed(o, "tags")?,
+            comparable: boxed(o, "comparable")?,
+            channels: objs(o.arr("channels")?)
+                .map(|c| {
+                    let c = c?;
+                    Ok(TaggedChannel {
+                        kind: string(c, "kind")?,
+                        slot: read_type(c.obj("slot")?)?,
+                        values: read_expr(c.obj("values")?)?,
+                    })
+                })
+                .collect::<Result<_, Error>>()?,
+            rows: expr_or_null(o, "rows")?.map(Box::new),
+            order: named(TaggedOrder::from_name, o.str("order")?, "tagged list order")?,
+            r#type,
         },
         "structLit" => SqlExpr::StructLit {
             fields: struct_lit_fields(o.arr("fields")?)?,

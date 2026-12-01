@@ -339,6 +339,45 @@ pub fn expr(e: &SqlExpr) -> String {
         ),
         SqlExpr::CompactList { list: l, r#type } => format!("CompactList[list={}, type={}]", expr(l), t(r#type)),
         SqlExpr::RaiseText { kind, operands } => format!("RaiseText[kind={kind}, operands={}]", exprs(operands)),
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            r#type,
+        } => format!(
+            "Tagged[tag={}, comparable={}, candidates={}, type={}]",
+            expr(tag),
+            expr(comparable),
+            list(candidates, |c| format!(
+                "Candidate[kind={}, slot={}, value={}]",
+                c.kind,
+                sql_type_text(&c.slot),
+                expr(&c.value)
+            )),
+            t(r#type)
+        ),
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            order,
+            r#type,
+        } => format!(
+            "TaggedList[positions={}, tags={}, comparable={}, channels={}, rows={}, order={order}, type={}]",
+            expr(positions),
+            expr(tags),
+            expr(comparable),
+            list(channels, |c| format!(
+                "Channel[kind={}, slot={}, values={}]",
+                c.kind,
+                sql_type_text(&c.slot),
+                expr(&c.values)
+            )),
+            opt_expr(rows.as_deref()),
+            t(r#type)
+        ),
         SqlExpr::JsonObject { kv, r#type } => format!("JsonObject[kv={}, type={}]", exprs(kv), t(r#type)),
         SqlExpr::JsonArray { elements, r#type } => {
             format!("JsonArray[elements={}, type={}]", exprs(elements), t(r#type))

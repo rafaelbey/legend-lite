@@ -462,6 +462,106 @@ fn every_expression_tag_round_trips() {
     assert_eq!(tags, all, "one sample per expression tag");
 }
 
+/// A tagged value in the dialect seam's form: two candidates of the same kind and slot and one of another (its type's
+/// slots the distinct pairs).
+fn tagged_value() -> String {
+    let slot = |kind: &str, sql: &str| o(&[("kind", &s(kind)), ("type", &scalar(sql))]);
+    let candidate =
+        |kind: &str, sql: &str, value: &str| o(&[("kind", &s(kind)), ("slot", &scalar(sql)), ("value", value)]);
+    let slots = a(&[&slot("Integer", "BIGINT"), &slot("Float", "DOUBLE")]);
+    e(
+        "tagged",
+        &typed(&t("tagged", &[("slots", &slots)]), true),
+        &[
+            ("tag", &int_lit(1)),
+            ("comparable", &col("a")),
+            (
+                "candidates",
+                &a(&[
+                    &candidate("Integer", "BIGINT", &int_lit(3)),
+                    &candidate("Integer", "BIGINT", &int_lit(1)),
+                    &candidate("Float", "DOUBLE", &col("a")),
+                ]),
+            ),
+        ],
+    )
+}
+
+/// A tagged list in the dialect seam's form: two channels, its rows absent or present, in an order.
+fn tagged_list(rows: &str, order: &str) -> String {
+    let channel = |kind: &str, sql: &str| o(&[("kind", &s(kind)), ("slot", &scalar(sql)), ("values", &arr_lit())]);
+    let slots = a(&[
+        &o(&[("kind", &s("Integer")), ("type", &scalar("BIGINT"))]),
+        &o(&[("kind", &s("String")), ("type", &scalar("VARCHAR"))]),
+    ]);
+    let element = t("tagged", &[("slots", &slots)]);
+    e(
+        "taggedList",
+        &typed(&t("array", &[("element", &element)]), false),
+        &[
+            ("positions", &arr_lit()),
+            ("tags", &arr_lit()),
+            ("comparable", &arr_lit()),
+            (
+                "channels",
+                &a(&[&channel("Integer", "BIGINT"), &channel("String", "VARCHAR")]),
+            ),
+            ("rows", rows),
+            ("order", &s(order)),
+        ],
+    )
+}
+
+#[test]
+fn a_tagged_value_and_list_cross_the_seam_in_its_own_form() {
+    // MirJson's seam form (the port's extension of 2026-11-30): every component, read and written back byte for byte
+    let SqlExpr::Tagged { candidates, .. } = expr(&tagged_value()) else {
+        panic!("not a tagged value")
+    };
+    assert_eq!(candidates.len(), 3);
+    assert_eq!(expr_tag(&expr(&tagged_value())), "tagged");
+    let rows = e(
+        "scalarSubquery",
+        &bigint(),
+        &[(
+            "subquery",
+            &t(
+                "select",
+                &[
+                    ("projections", "[]"),
+                    ("distinct", "false"),
+                    ("from", &t("dual", &[])),
+                    ("where", "null"),
+                    ("groupBy", "[]"),
+                    ("orderBy", "[]"),
+                    ("limit", "null"),
+                    ("outputs", "[]"),
+                ],
+            ),
+        )],
+    );
+    for (rows, order) in [("null", "POSITION"), (rows.as_str(), "COMPARABLE_THEN_TYPE_DESC")] {
+        let SqlExpr::TaggedList {
+            channels,
+            rows: read,
+            order: o,
+            ..
+        } = expr(&tagged_list(rows, order))
+        else {
+            panic!("not a tagged list")
+        };
+        assert_eq!(channels.len(), 2);
+        assert_eq!(read.is_some(), rows != "null");
+        assert_eq!(o.as_str(), order);
+    }
+    assert_eq!(
+        refusal(&tagged_list("null", "SIDEWAYS"), read_expr),
+        "unknown tagged list order 'SIDEWAYS'"
+    );
+    // its tags are the seam's, never an ExprTag
+    assert!(SEAM_EXPR_TAGS.iter().all(|t| !EXPR_TAGS.contains(t)));
+}
+
 #[test]
 fn the_values_read_are_the_records_fields() {
     let SqlExpr::Column(c) = expr(&col("a")) else { panic!() };
@@ -926,11 +1026,8 @@ fn an_unknown_tag_or_constant_is_refused_by_name() {
     );
     assert_eq!(refusal(&t("nope", &[]), read_ddl), "unknown DDL statement tag 'nope'");
     assert_eq!(refusal(&t("nope", &[]), read_dml), "unknown DML statement tag 'nope'");
-    // Java's own `Tagged`s are resolved before a plan is written: no tag
-    assert_eq!(
-        refusal(&e("tagged", &bigint(), &[]), read_expr),
-        "unknown expression tag 'tagged'"
-    );
+    // a tagged value or list crosses the dialect seam in its own form (2026-11-30): its tag is read, its fields required
+    assert_eq!(refusal(&e("tagged", &bigint(), &[]), read_expr), "missing field 'tag'");
     let call = e("call", &bigint(), &[("fn", &s("NOPE")), ("args", "[]")]);
     assert_eq!(refusal(&call, read_expr), "unknown function 'NOPE'");
     assert_eq!(refusal(&scalar("NOPE"), read_type), "unknown scalar type 'NOPE'");

@@ -19,7 +19,9 @@
 //!
 //! The merge of main at `8d6bc27c5` (2026-11-30): the texts main's MirJson no longer reads (a cast's `conform`, a
 //! FLOAT_CANON call, a `varSet` source, ...) are refused by Rust too -- `LITE_UNREADABLE` names files of JSON lines
-//! `{dialect, op, kind, at, reason, input}`, `input` last, each of which Rust's reader must refuse.
+//! `{dialect, op, kind, at, reason, input}`, `input` last, each of which Rust's reader must refuse. The seam's `passed`
+//! (the dialect replay's, 2026-11-30) carries a MIR query too; and a query handed to a dialect may hold a tagged value or
+//! list in the seam's own form (`tagged`, `taggedList`: MirJson's seam entries, the tagged helper's of 2026-11-30).
 
 use lite_json::{Node, Obj, parse_with_depth, to_compact};
 use lite_sql::{
@@ -132,6 +134,8 @@ fn read_back(op: &str, obj: &Obj) -> Result<Node, lite_sql::Error> {
         // delivery's payload
         Some("csvLoad") => read_dml(obj).map(|d| write_dml(&d)),
         Some("sharedRelationsInPlace") => read_query(obj).map(|q| write_query(&q)),
+        // the seam's `passed` (main's AnsiSqlRenderer.passed, stage B's dialect replay): its input a MIR query
+        Some("passed") => read_query(obj).map(|q| write_query(&q)),
         Some("deliver") => payload(obj),
         _ => Err(lite_sql::Error(format!("unknown op {op}"))),
     }

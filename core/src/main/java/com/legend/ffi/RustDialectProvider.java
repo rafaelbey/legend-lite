@@ -117,14 +117,14 @@ public final class RustDialectProvider implements RustDialects {
     @Override
     public com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query) {
         Map<String, Object> args = new LinkedHashMap<>();
-        args.put("query", MirJson.query(query));
+        args.put("query", MirJson.seamQuery(query));
         String answer;
         try {
             answer = Lite.shared().dialect(spec("DuckDb"), "sharedRelationsInPlace", Json.toCompact(args));
         } catch (LiteRefusal refusal) {
             throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        return MirJson.readQuery((Json.Obj) Json.parse(answer, new Json.Config(
+        return MirJson.readSeamQuery((Json.Obj) Json.parse(answer, new Json.Config(
                 com.legend.executionplan.PlanJson.MAX_DEPTH)));
     }
 

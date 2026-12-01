@@ -539,6 +539,21 @@ fn shallow(e: &SqlExpr) -> String {
             format!("CheckedOne {scalar_carrier} {at_least_only} {stated_size:?} {type:?}")
         }
         E::RaiseText { kind, operands } => format!("RaiseText {kind:?} {}", operands.len()),
+        // a tagged value's or list's kinds and slots (the seam's form of 2026-11-30); its values are its children
+        E::Tagged { candidates, r#type, .. } => {
+            let own: Vec<(&String, &SqlType)> = candidates.iter().map(|c| (&c.kind, &c.slot)).collect();
+            format!("Tagged {own:?} {type:?}")
+        }
+        E::TaggedList {
+            channels,
+            rows,
+            order,
+            r#type,
+            ..
+        } => {
+            let own: Vec<(&String, &SqlType)> = channels.iter().map(|c| (&c.kind, &c.slot)).collect();
+            format!("TaggedList {own:?} {} {order:?} {type:?}", rows.is_some())
+        }
         E::CompactList { r#type, .. } => format!("CompactList {type:?}"),
         E::WindowCall {
             r#fn,

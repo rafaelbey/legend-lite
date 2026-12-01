@@ -604,6 +604,68 @@ pub fn rewrite_expr<R: SqlRewriter + ?Sized>(r: &mut R, e: SqlExpr) -> Result<Rw
             kind,
             operands: exprs(r, operands, c)?,
         },
+        // its children rewritten in `children()`'s order, rebuilt where one moved (main's SqlRewriter: `same ? t :
+        // t.withChildren(cs)`; the seam's form of a tagged value or list, 2026-11-30)
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            r#type,
+        } => {
+            let tag = boxed(r, tag, c)?;
+            let comparable = boxed(r, comparable, c)?;
+            let mut cs = Vec::with_capacity(candidates.len());
+            for cd in candidates {
+                cs.push(lite_sql::TaggedCandidate {
+                    value: rewrite_expr(r, cd.value)?.take(c),
+                    ..cd
+                });
+            }
+            if *c {
+                build::tagged(*tag, *comparable, cs)?
+            } else {
+                SqlExpr::Tagged {
+                    tag,
+                    comparable,
+                    candidates: cs,
+                    r#type,
+                }
+            }
+        }
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            order,
+            r#type,
+        } => {
+            let positions = boxed(r, positions, c)?;
+            let tags = boxed(r, tags, c)?;
+            let comparable = boxed(r, comparable, c)?;
+            let mut chs = Vec::with_capacity(channels.len());
+            for ch in channels {
+                chs.push(lite_sql::TaggedChannel {
+                    values: rewrite_expr(r, ch.values)?.take(c),
+                    ..ch
+                });
+            }
+            let rows = rows.map(|o| boxed(r, o, c)).transpose()?;
+            if *c {
+                build::tagged_list(*positions, *tags, *comparable, chs, rows.map(|o| *o), order)?
+            } else {
+                SqlExpr::TaggedList {
+                    positions,
+                    tags,
+                    comparable,
+                    channels: chs,
+                    rows,
+                    order,
+                    r#type,
+                }
+            }
+        }
         SqlExpr::JsonObject { kv, r#type } => {
             let kv = exprs(r, kv, c)?;
             if *c {

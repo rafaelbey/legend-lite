@@ -15,7 +15,7 @@ use crate::typing::{self, scalar};
 use lite_sql::{
     AggFn, BigDecimal, Column, Cte, Double, Frame, Hoist, JoinKind, JsonArrayAggKey, Lambda, NullOrder, Origin,
     OutputCol, Projection, Quantifier, Reason, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType, SqlUnion, SqlWith, StructLitField, TypeFact, When,
+    SqlSource, SqlType, SqlUnion, SqlWith, StructLitField, TaggedCandidate, TaggedChannel, TaggedOrder, TypeFact, When,
 };
 
 // ---- literals
@@ -384,6 +384,110 @@ pub fn compact_list(list: SqlExpr) -> SqlExpr {
     SqlExpr::CompactList {
         list: Box::new(list),
         r#type,
+    }
+}
+
+/// `new SqlExpr.Tagged(tag, comparable, candidates)`: its type the tagged type of its candidates
+/// ([`typing::tagged_type`]); none is refused, as Java's constructor refuses it.
+pub fn tagged(tag: SqlExpr, comparable: SqlExpr, candidates: Vec<TaggedCandidate>) -> Result<SqlExpr, Refusal> {
+    if candidates.is_empty() {
+        return Err(Refusal::illegal_argument(
+            "a tagged value chooses among candidates; none were given",
+        ));
+    }
+    let r#type = typing::tagged_type(&candidates);
+    Ok(SqlExpr::Tagged {
+        tag: Box::new(tag),
+        comparable: Box::new(comparable),
+        candidates,
+        r#type,
+    })
+}
+
+/// `new SqlExpr.TaggedList(positions, tags, comparable, channels, rows, order, UNKNOWN)`: its type an array of the
+/// tagged type of its channels ([`typing::tagged_list_type`]); none, or a (kind, slot) pair twice, is refused, as
+/// Java's constructor refuses it.
+pub fn tagged_list(
+    positions: SqlExpr,
+    tags: SqlExpr,
+    comparable: SqlExpr,
+    channels: Vec<TaggedChannel>,
+    rows: Option<SqlExpr>,
+    order: TaggedOrder,
+) -> Result<SqlExpr, Refusal> {
+    if channels.is_empty() {
+        return Err(Refusal::illegal_argument(
+            "a tagged list holds its elements in channels; none were given",
+        ));
+    }
+    let r#type = typing::tagged_list_type(&channels)?;
+    Ok(SqlExpr::TaggedList {
+        positions: Box::new(positions),
+        tags: Box::new(tags),
+        comparable: Box::new(comparable),
+        channels,
+        rows: rows.map(Box::new),
+        order,
+        r#type,
+    })
+}
+
+/// A tagged value or list with each child mapped by `f`, in `children()`'s order (main's
+/// `withChildren(children().map(f))`, FoldToListReduce's and UnqualifyPivotArgs's visit): its kinds, slots, rows' place
+/// and order kept, so the rebuild is never refused -- a value's type recomputed from its candidates, a list's the same
+/// (its channels' pairs). Any other node is `e` itself.
+pub fn tagged_mapped(e: SqlExpr, mut f: impl FnMut(SqlExpr) -> SqlExpr) -> SqlExpr {
+    match e {
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            ..
+        } => {
+            let tag = f(*tag);
+            let comparable = f(*comparable);
+            let candidates: Vec<TaggedCandidate> = candidates
+                .into_iter()
+                .map(|c| TaggedCandidate { value: f(c.value), ..c })
+                .collect();
+            let r#type = typing::tagged_type(&candidates);
+            SqlExpr::Tagged {
+                tag: Box::new(tag),
+                comparable: Box::new(comparable),
+                candidates,
+                r#type,
+            }
+        }
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            order,
+            r#type,
+        } => {
+            let positions = f(*positions);
+            let tags = f(*tags);
+            let comparable = f(*comparable);
+            let channels = channels
+                .into_iter()
+                .map(|c| TaggedChannel {
+                    values: f(c.values),
+                    ..c
+                })
+                .collect();
+            SqlExpr::TaggedList {
+                positions: Box::new(positions),
+                tags: Box::new(tags),
+                comparable: Box::new(comparable),
+                channels,
+                rows: rows.map(|r| Box::new(f(*r))),
+                order,
+                r#type,
+            }
+        }
+        other => other,
     }
 }
 

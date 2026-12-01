@@ -9,13 +9,15 @@
 //! Also here, as the rules read them: `SqlExpr.children()` (the one structural-recursion contract), `SqlQuery`'s and
 //! `SqlSource`'s `outputs()` and `alias()`, and `SqlAgg.aggregatesSelect`.
 //!
-//! Not ported: `taggedType` and `taggedListType` (the Rust MIR has no `Tagged`/`TaggedList`: MirJson refuses them),
-//! `subsumes` and `whereNullRejections` (no caller in the dialects).
+//! Not ported: `subsumes` and `whereNullRejections` (no caller in the dialects). `taggedType` and `taggedListType`
+//! are, since a tagged value or list crosses the dialect seam in its own form (2026-11-30, the merge of main at
+//! `8d6bc27c5`): a pass that rebuilds one recomputes its type, as Java's constructors do.
 
 use crate::refusal::Refusal;
 use lite_sql::{
     AggFn, BigDecimal, DatePart, JoinKind, Lambda, OutputCol, Reducer, Scalar, SqlAgg, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact,
+    When,
 };
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -42,6 +44,50 @@ pub fn nullable(f: TypeFact) -> TypeFact {
         } => TypeFact::Typed { r#type, nullable: true },
         other => other,
     }
+}
+
+/// `SqlTyping.taggedType(candidates)`: a tagged value's type -- the distinct (kind, slot) pairs of its candidates in
+/// order of first appearance, nullable where any candidate's value is.
+pub fn tagged_type(candidates: &[TaggedCandidate]) -> TypeFact {
+    let mut slots: Vec<TaggedSlot> = Vec::new();
+    let mut nullable = false;
+    for c in candidates {
+        let slot = TaggedSlot {
+            kind: c.kind.clone(),
+            r#type: c.slot.clone(),
+        };
+        if !slots.contains(&slot) {
+            slots.push(slot);
+        }
+        nullable |= may_be_null(&c.value);
+    }
+    TypeFact::Typed {
+        r#type: SqlType::Tagged { slots },
+        nullable,
+    }
+}
+
+/// `SqlTyping.taggedListType(channels)`: a tagged list's type -- an array of the tagged type of its channels' (kind,
+/// slot) pairs, in channel order; never null. A pair twice is refused (Java's `IllegalArgumentException`).
+pub fn tagged_list_type(channels: &[TaggedChannel]) -> Result<TypeFact, Refusal> {
+    let mut slots: Vec<TaggedSlot> = Vec::new();
+    for ch in channels {
+        let slot = TaggedSlot {
+            kind: ch.kind.clone(),
+            r#type: ch.slot.clone(),
+        };
+        if slots.contains(&slot) {
+            return Err(Refusal::illegal_argument(format!(
+                "a tagged list's channels are distinct (kind, slot) pairs; Slot[kind={}, type={}] twice",
+                slot.kind,
+                crate::java::sql_type_text(&slot.r#type)
+            )));
+        }
+        slots.push(slot);
+    }
+    Ok(typed(SqlType::Array {
+        element: Box::new(SqlType::Tagged { slots }),
+    }))
 }
 
 /// `SqlTyping.mayBeNull(e)`: can this operand deliver SQL NULL? The non-value ride-alongs (a lambda, a format or a
@@ -1393,6 +1439,29 @@ pub fn children(e: &SqlExpr) -> Vec<Cow<'_, SqlExpr>> {
         SqlExpr::JsonObject { kv, .. } => kv.iter().map(b).collect(),
         // a raise's operands (main's RaiseText, merged 2026-11-30)
         SqlExpr::RaiseText { operands, .. } => operands.iter().map(b).collect(),
+        // a tagged value's tag, comparable and candidates' values; a tagged list's positions, tags, comparable, channels'
+        // values and its rows last where it has them (main's `children()`, the seam's form of 2026-11-30)
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            ..
+        } => [b(tag.as_ref()), b(comparable.as_ref())]
+            .into_iter()
+            .chain(candidates.iter().map(|c| b(&c.value)))
+            .collect(),
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            ..
+        } => [b(positions.as_ref()), b(tags.as_ref()), b(comparable.as_ref())]
+            .into_iter()
+            .chain(channels.iter().map(|c| b(&c.values)))
+            .chain(rows.iter().map(|r| b(r.as_ref())))
+            .collect(),
         SqlExpr::JsonArray { elements, .. } => elements.iter().map(b).collect(),
         SqlExpr::JsonArrayAgg { value, order_keys, .. } => std::iter::once(b(value.as_ref()))
             .chain(order_keys.iter().map(|k| b(&k.expr)))

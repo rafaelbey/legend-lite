@@ -37,6 +37,16 @@ import java.util.Map;
  * the reader switches over exhaustively; the writer's switches run over the sealed interfaces, so a new MIR variant
  * fails to compile here until it has its tag. Numbers travel losslessly: a long as a JSON integer, a double and a
  * BigDecimal as their own text. An unknown tag is refused by name.
+ *
+ * <p>THE DIALECT SEAM'S FORM (a port extension beside the DDL/DML codec, 2026-11-30, the merge of main at
+ * {@code 8d6bc27c5}, stage B's tagged helper): a {@link SqlExpr.Tagged} or {@link SqlExpr.TaggedList} -- a mixed
+ * selection or list that reaches a dialect, where main's renderers refuse it by name ({@code AnsiSqlRenderer.tagged},
+ * MongoDb's arms) or carry it through a pass ({@code SharedRelationsInPlace}, {@code FoldToListReduce}) -- crosses the
+ * Rust port's back seam as its own tag ({@link SeamTag}: {@code tagged}, {@code taggedList}) with every component, so the
+ * Rust dialect answers it at the point main's Java does. It is written and read ONLY through the seam's entries
+ * ({@link #seamQuery}, {@link #seamSource}, {@link #seamDml}, {@link #readSeamQuery}, {@link #readSeamSource},
+ * {@link #readSeamExpr}: {@code com.legend.ffi.RustDialect}'s); every other entry is main's: a plan's writer refuses a
+ * tagged node with main's words, and its reader refuses the seam's tags as unknown, so a plan never holds one.
  */
 public final class MirJson {
     private MirJson() {
@@ -54,6 +64,9 @@ public final class MirJson {
         jsonObject, jsonArray, jsonArrayAgg, windowCall, lambda, cast, foldCall, reducer, keyCell,
         raiseText
     }
+
+    // the dialect seam's own tags (the port's, 2026-11-30: the class doc), never an ExprTag: a plan never holds one
+    enum SeamTag { tagged, taggedList }
 
     enum AggTag { reducer, rankingFn, valueFn }
 
@@ -77,28 +90,37 @@ public final class MirJson {
     // ---------------------------------------------------------------- writing
 
     public static Map<String, Object> query(SqlQuery q) {
+        return query(q, false);
+    }
+
+    /** {@link #query} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static Map<String, Object> seamQuery(SqlQuery q) {
+        return query(q, true);
+    }
+
+    private static Map<String, Object> query(SqlQuery q, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (q) {
             case SqlSelect s -> {
                 o.put("_type", QueryTag.select.name());
                 List<Object> projections = new ArrayList<>();
                 for (SqlSelect.Projection p : s.projections()) {
-                    projections.add(projection(p));
+                    projections.add(projection(p, seam));
                 }
                 o.put("projections", projections);
                 o.put("distinct", s.distinct());
-                o.put("from", source(s.from()));
-                o.put("where", s.where() == null ? null : expr(s.where()));
-                o.put("groupBy", exprs(s.groupBy()));
+                o.put("from", source(s.from(), seam));
+                o.put("where", s.where() == null ? null : expr(s.where(), seam));
+                o.put("groupBy", exprs(s.groupBy(), seam));
                 // a HAVING, QUALIFY or OFFSET a select does not have is not written (the waste review of 2026-11-16: the
                 // clauses almost no select has were a null each in every select of a plan's tree); read back as none
                 if (s.having() != null) {
-                    o.put("having", expr(s.having()));
+                    o.put("having", expr(s.having(), seam));
                 }
                 if (s.qualify() != null) {
-                    o.put("qualify", expr(s.qualify()));
+                    o.put("qualify", expr(s.qualify(), seam));
                 }
-                o.put("orderBy", sortKeys(s.orderBy()));
+                o.put("orderBy", sortKeys(s.orderBy(), seam));
                 o.put("limit", s.limit());
                 if (s.offset() != null) {
                     o.put("offset", s.offset());
@@ -109,7 +131,7 @@ public final class MirJson {
                 o.put("_type", QueryTag.union.name());
                 List<Object> branches = new ArrayList<>();
                 for (SqlQuery b : u.branches()) {
-                    branches.add(query(b));
+                    branches.add(query(b, seam));
                 }
                 o.put("branches", branches);
                 o.put("all", u.all());
@@ -121,31 +143,31 @@ public final class MirJson {
                 for (SqlWith.Cte c : w.ctes()) {
                     Map<String, Object> co = new LinkedHashMap<>();
                     co.put("name", c.name());
-                    co.put("query", query(c.query()));
+                    co.put("query", query(c.query(), seam));
                     co.put("materialized", c.materialized());
                     ctes.add(co);
                 }
                 o.put("ctes", ctes);
-                o.put("body", query(w.body()));
+                o.put("body", query(w.body(), seam));
                 o.put("recursive", w.recursive());
             }
         }
         return o;
     }
 
-    private static Map<String, Object> projection(SqlSelect.Projection p) {
+    private static Map<String, Object> projection(SqlSelect.Projection p, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
-        o.put("expr", expr(p.expr()));
+        o.put("expr", expr(p.expr(), seam));
         o.put("alias", p.alias());
         o.put("out", p.out() == null ? null : outputCol(p.out()));
         return o;
     }
 
-    private static List<Object> sortKeys(List<SqlSelect.SortKey> keys) {
+    private static List<Object> sortKeys(List<SqlSelect.SortKey> keys, boolean seam) {
         List<Object> out = new ArrayList<>();
         for (SqlSelect.SortKey k : keys) {
             Map<String, Object> o = new LinkedHashMap<>();
-            o.put("expr", expr(k.expr()));
+            o.put("expr", expr(k.expr(), seam));
             o.put("ascending", k.ascending());
             o.put("nullOrder", k.nullOrder() == null ? null : k.nullOrder().name());
             o.put("outputName", k.outputName());
@@ -172,6 +194,15 @@ public final class MirJson {
     }
 
     public static Map<String, Object> source(SqlSource src) {
+        return source(src, false);
+    }
+
+    /** {@link #source} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static Map<String, Object> seamSource(SqlSource src) {
+        return source(src, true);
+    }
+
+    private static Map<String, Object> source(SqlSource src, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (src) {
             case SqlSource.Table t -> {
@@ -189,7 +220,7 @@ public final class MirJson {
             }
             case SqlSource.Subselect s -> {
                 o.put("_type", SourceTag.subselect.name());
-                o.put("inner", query(s.inner()));
+                o.put("inner", query(s.inner(), seam));
                 o.put("alias", s.alias());
                 o.put("frameName", s.frameName());
             }
@@ -201,22 +232,22 @@ public final class MirJson {
             }
             case SqlSource.Join j -> {
                 o.put("_type", SourceTag.join.name());
-                o.put("left", source(j.left()));
-                o.put("right", source(j.right()));
+                o.put("left", source(j.left(), seam));
+                o.put("right", source(j.right(), seam));
                 o.put("kind", j.kind().name());
-                o.put("on", j.on() == null ? null : expr(j.on()));
+                o.put("on", j.on() == null ? null : expr(j.on(), seam));
                 o.put("outputs", outputCols(j.outputs()));
             }
             case SqlSource.Pivot p -> {
                 o.put("_type", SourceTag.pivot.name());
-                o.put("source", source(p.source()));
-                o.put("on", exprs(p.on()));
-                o.put("in", exprs(p.in()));
-                o.put("named", exprs(p.named()));
+                o.put("source", source(p.source(), seam));
+                o.put("on", exprs(p.on(), seam));
+                o.put("in", exprs(p.in(), seam));
+                o.put("named", exprs(p.named(), seam));
                 List<Object> usings = new ArrayList<>();
                 for (SqlSource.Pivot.Using u : p.usings()) {
                     Map<String, Object> uo = new LinkedHashMap<>();
-                    uo.put("agg", agg(u.agg()));
+                    uo.put("agg", agg(u.agg(), seam));
                     uo.put("alias", u.alias());
                     uo.put("type", u.type() == null ? null : type(u.type()));
                     usings.add(uo);
@@ -229,7 +260,7 @@ public final class MirJson {
                 o.put("_type", SourceTag.values.name());
                 List<Object> rows = new ArrayList<>();
                 for (List<SqlExpr> row : v.rows()) {
-                    rows.add(exprs(row));
+                    rows.add(exprs(row, seam));
                 }
                 o.put("rows", rows);
                 o.put("columns", new ArrayList<Object>(v.columns()));
@@ -237,7 +268,7 @@ public final class MirJson {
                 o.put("outputs", outputCols(v.outputs()));
                 SqlSource.SourceUrl named = v.payload();
                 if (named != null) {
-                    o.put("payload", source(named));
+                    o.put("payload", source(named, seam));
                 }
             }
             case SqlSource.Dual d -> o.put("_type", SourceTag.dual.name());
@@ -257,7 +288,7 @@ public final class MirJson {
             }
             case SqlSource.GridReport g -> {
                 o.put("_type", SourceTag.gridReport.name());
-                o.put("grid", query(g.grid()));
+                o.put("grid", query(g.grid(), seam));
                 o.put("part", g.part().name());
                 o.put("alias", g.alias());
                 o.put("outputs", outputCols(g.outputs()));
@@ -282,15 +313,19 @@ public final class MirJson {
         return o;
     }
 
-    private static List<Object> exprs(List<SqlExpr> es) {
+    private static List<Object> exprs(List<SqlExpr> es, boolean seam) {
         List<Object> out = new ArrayList<>();
         for (SqlExpr e : es) {
-            out.add(expr(e));
+            out.add(expr(e, seam));
         }
         return out;
     }
 
     public static Map<String, Object> expr(SqlExpr e) {
+        return expr(e, false);
+    }
+
+    private static Map<String, Object> expr(SqlExpr e, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (e) {
             case SqlExpr.RowOrder r -> {
@@ -299,21 +334,21 @@ public final class MirJson {
             }
             case SqlExpr.StoredRead r -> {
                 tag(o, ExprTag.storedRead, r.type());
-                o.put("column", expr(r.column()));
+                o.put("column", expr(r.column(), seam));
                 o.put("stored", columnType(r.stored()));
             }
             case SqlExpr.ReduceCollection r -> {
                 tag(o, ExprTag.reduceCollection, r.type());
                 o.put("reducer", r.reducer().name());
-                o.put("collection", expr(r.collection()));
-                o.put("extras", exprs(r.extras()));
+                o.put("collection", expr(r.collection(), seam));
+                o.put("extras", exprs(r.extras(), seam));
             }
             case SqlExpr.Membership m -> {
                 tag(o, ExprTag.membership, m.type());
-                o.put("needle", expr(m.needle()));
-                o.put("collection", expr(m.collection()));
+                o.put("needle", expr(m.needle(), seam));
+                o.put("collection", expr(m.collection(), seam));
                 if (m.rows() != null) {
-                    o.put("rows", expr(m.rows()));
+                    o.put("rows", expr(m.rows(), seam));
                 }
             }
             case SqlExpr.Column c -> {
@@ -358,7 +393,7 @@ public final class MirJson {
             }
             case SqlExpr.Group g -> {
                 tag(o, ExprTag.group, g.type());
-                o.put("inner", expr(g.inner()));
+                o.put("inner", expr(g.inner(), seam));
             }
             case SqlExpr.PlanParam p -> planParam(o, p);
             case SqlExpr.KeyCell k -> {
@@ -388,59 +423,59 @@ public final class MirJson {
             }
             case SqlExpr.OrderedListAgg a -> {
                 tag(o, ExprTag.orderedListAgg, a.type());
-                o.put("value", expr(a.value()));
-                o.put("orderBy", expr(a.orderBy()));
+                o.put("value", expr(a.value(), seam));
+                o.put("orderBy", expr(a.orderBy(), seam));
             }
             case SqlExpr.RaiseText r -> {
                 tag(o, ExprTag.raiseText, r.type());
                 o.put("kind", r.kind().name());
-                o.put("operands", exprs(r.operands()));
+                o.put("operands", exprs(r.operands(), seam));
             }
             case SqlExpr.ArrayLit a -> {
                 tag(o, ExprTag.arrayLit, a.type());
-                o.put("elements", exprs(a.elements()));
+                o.put("elements", exprs(a.elements(), seam));
             }
-            case SqlExpr.StructLit s -> structLit(o, s);
+            case SqlExpr.StructLit s -> structLit(o, s, seam);
             case SqlExpr.StructGet g -> {
                 tag(o, ExprTag.structGet, g.type());
-                o.put("source", expr(g.source()));
+                o.put("source", expr(g.source(), seam));
                 o.put("field", g.field());
             }
             case SqlExpr.Call c -> {
                 tag(o, ExprTag.call, c.type());
                 o.put("fn", c.fn().name());
-                o.put("args", exprs(c.args()));
+                o.put("args", exprs(c.args(), seam));
             }
-            case SqlExpr.Case c -> caseExpr(o, c);
+            case SqlExpr.Case c -> caseExpr(o, c, seam);
             case SqlExpr.Exists x -> {
                 tag(o, ExprTag.exists, x.type());
-                o.put("subquery", query(x.subquery()));
+                o.put("subquery", query(x.subquery(), seam));
             }
             case SqlExpr.InSubquery i -> {
                 tag(o, ExprTag.inSubquery, i.type());
-                o.put("value", expr(i.value()));
-                o.put("subquery", query(i.subquery()));
+                o.put("value", expr(i.value(), seam));
+                o.put("subquery", query(i.subquery(), seam));
             }
-            case SqlExpr.CheckedDefects d -> checkedDefects(o, d);
+            case SqlExpr.CheckedDefects d -> checkedDefects(o, d, seam);
             case SqlExpr.CheckedChildValue v -> {
                 tag(o, ExprTag.checkedChildValue, v.type());
-                o.put("envelope", expr(v.envelope()));
+                o.put("envelope", expr(v.envelope(), seam));
                 o.put("toMany", v.toMany());
             }
             case SqlExpr.Quantified q -> {
                 tag(o, ExprTag.quantified, q.type());
-                o.put("value", expr(q.value()));
+                o.put("value", expr(q.value(), seam));
                 o.put("comparison", q.comparison().name());
                 o.put("quantifier", q.quantifier().name());
-                o.put("subquery", query(q.subquery()));
+                o.put("subquery", query(q.subquery(), seam));
             }
             case SqlExpr.ScalarSubquery s -> {
                 tag(o, ExprTag.scalarSubquery, s.type());
-                o.put("subquery", query(s.subquery()));
+                o.put("subquery", query(s.subquery(), seam));
             }
             case SqlExpr.CheckedOne c -> {
                 tag(o, ExprTag.checkedOne, c.type());
-                o.put("list", expr(c.list()));
+                o.put("list", expr(c.list(), seam));
                 o.put("scalarCarrier", c.scalarCarrier());
                 o.put("atLeastOnly", c.atLeastOnly());
                 if (c.statedSize() != null) {
@@ -449,45 +484,48 @@ public final class MirJson {
             }
             case SqlExpr.CompactList c -> {
                 tag(o, ExprTag.compactList, c.type());
-                o.put("list", expr(c.list()));
+                o.put("list", expr(c.list(), seam));
             }
-            case SqlExpr.Tagged t -> throw new IllegalStateException("a tagged value (SqlExpr.Tagged) is resolved"
-                    + " at its query's root before a plan is written: its tag and slots are the plan's columns");
-            case SqlExpr.TaggedList tl -> throw new IllegalStateException("a tagged list (SqlExpr.TaggedList) is"
-                    + " resolved at its query's root before a plan is written: its rows' tag and slots are the plan's"
+            case SqlExpr.Tagged t when !seam -> throw new IllegalStateException("a tagged value (SqlExpr.Tagged) is"
+                    + " resolved at its query's root before a plan is written: its tag and slots are the plan's columns");
+            case SqlExpr.TaggedList tl when !seam -> throw new IllegalStateException("a tagged list (SqlExpr.TaggedList)"
+                    + " is resolved at its query's root before a plan is written: its rows' tag and slots are the plan's"
                     + " columns");
+            // the dialect seam's form (the port's, 2026-11-30: the class doc): every component, as a dialect reads it
+            case SqlExpr.Tagged t -> tagged(o, t);
+            case SqlExpr.TaggedList tl -> taggedList(o, tl);
             case SqlExpr.JsonObject j -> {
                 tag(o, ExprTag.jsonObject, j.type());
-                o.put("kv", exprs(j.kv()));
+                o.put("kv", exprs(j.kv(), seam));
             }
             case SqlExpr.JsonArray j -> {
                 tag(o, ExprTag.jsonArray, j.type());
-                o.put("elements", exprs(j.elements()));
+                o.put("elements", exprs(j.elements(), seam));
             }
-            case SqlExpr.JsonArrayAgg j -> jsonArrayAgg(o, j);
-            case SqlExpr.WindowCall w -> windowCall(o, w);
+            case SqlExpr.JsonArrayAgg j -> jsonArrayAgg(o, j, seam);
+            case SqlExpr.WindowCall w -> windowCall(o, w, seam);
             case SqlExpr.Lambda l -> {
                 tag(o, ExprTag.lambda, l.type());
                 o.put("params", new ArrayList<Object>(l.params()));
-                o.put("body", expr(l.body()));
+                o.put("body", expr(l.body(), seam));
             }
             case SqlExpr.Cast c -> {
                 tag(o, ExprTag.cast, c.type());
-                o.put("value", expr(c.value()));
+                o.put("value", expr(c.value(), seam));
                 o.put("target", type(c.target()));
                 o.put("reason", c.reason().code());
             }
             case SqlExpr.FoldCall f -> {
                 tag(o, ExprTag.foldCall, f.type());
-                o.put("source", expr(f.source()));
-                o.put("lambda", expr(f.lambda()));
-                o.put("init", expr(f.init()));
+                o.put("source", expr(f.source(), seam));
+                o.put("lambda", expr(f.lambda(), seam));
+                o.put("init", expr(f.init(), seam));
                 o.put("accIsList", f.accIsList());
                 o.put("homogeneous", f.homogeneous());
             }
             case SqlAgg.Reducer r -> {
                 tag(o, ExprTag.reducer, r.type());
-                reducerFields(o, r);
+                reducerFields(o, r, seam);
             }
         }
         return o;
@@ -511,72 +549,72 @@ public final class MirJson {
         o.put("parts", parts);
     }
 
-    private static void structLit(Map<String, Object> o, SqlExpr.StructLit s) {
+    private static void structLit(Map<String, Object> o, SqlExpr.StructLit s, boolean seam) {
         tag(o, ExprTag.structLit, s.type());
         List<Object> fields = new ArrayList<>();
         for (SqlExpr.StructLit.Field f : s.fields()) {
             Map<String, Object> fo = new LinkedHashMap<>();
             fo.put("name", f.name());
-            fo.put("value", expr(f.value()));
+            fo.put("value", expr(f.value(), seam));
             fo.put("declared", f.declared() == null ? null : type(f.declared()));
             fields.add(fo);
         }
         o.put("fields", fields);
     }
 
-    private static void caseExpr(Map<String, Object> o, SqlExpr.Case c) {
+    private static void caseExpr(Map<String, Object> o, SqlExpr.Case c, boolean seam) {
         tag(o, ExprTag.caseExpr, c.type());
         List<Object> whens = new ArrayList<>();
         for (SqlExpr.Case.When w : c.whens()) {
             Map<String, Object> wo = new LinkedHashMap<>();
-            wo.put("condition", expr(w.condition()));
-            wo.put("then", expr(w.then()));
+            wo.put("condition", expr(w.condition(), seam));
+            wo.put("then", expr(w.then(), seam));
             whens.add(wo);
         }
         o.put("whens", whens);
-        o.put("otherwise", c.otherwise() == null ? null : expr(c.otherwise()));
+        o.put("otherwise", c.otherwise() == null ? null : expr(c.otherwise(), seam));
         o.put("reason", c.reason().code());
     }
 
-    private static void checkedDefects(Map<String, Object> o, SqlExpr.CheckedDefects d) {
+    private static void checkedDefects(Map<String, Object> o, SqlExpr.CheckedDefects d, boolean seam) {
         tag(o, ExprTag.checkedDefects, d.type());
-        o.put("own", expr(d.own()));
+        o.put("own", expr(d.own(), seam));
         List<Object> hoists = new ArrayList<>();
         for (SqlExpr.CheckedDefects.Hoist h : d.hoists()) {
             Map<String, Object> ho = new LinkedHashMap<>();
             ho.put("path", new ArrayList<Object>(h.path()));
-            ho.put("envelope", expr(h.envelope()));
+            ho.put("envelope", expr(h.envelope(), seam));
             ho.put("toMany", h.toMany());
             hoists.add(ho);
         }
         o.put("hoists", hoists);
     }
 
-    private static void jsonArrayAgg(Map<String, Object> o, SqlExpr.JsonArrayAgg j) {
+    private static void jsonArrayAgg(Map<String, Object> o, SqlExpr.JsonArrayAgg j, boolean seam) {
         tag(o, ExprTag.jsonArrayAgg, j.type());
-        o.put("value", expr(j.value()));
+        o.put("value", expr(j.value(), seam));
         List<Object> keys = new ArrayList<>();
         for (SqlExpr.JsonArrayAgg.Key k : j.orderKeys()) {
             Map<String, Object> ko = new LinkedHashMap<>();
-            ko.put("expr", expr(k.expr()));
+            ko.put("expr", expr(k.expr(), seam));
             ko.put("desc", k.desc());
             keys.add(ko);
         }
         o.put("orderKeys", keys);
     }
 
-    private static void windowCall(Map<String, Object> o, SqlExpr.WindowCall w) {
+    private static void windowCall(Map<String, Object> o, SqlExpr.WindowCall w, boolean seam) {
         tag(o, ExprTag.windowCall, w.type());
-        o.put("fn", agg(w.fn()));
-        o.put("partitionBy", exprs(w.partitionBy()));
-        o.put("orderBy", sortKeys(w.orderBy()));
+        o.put("fn", agg(w.fn(), seam));
+        o.put("partitionBy", exprs(w.partitionBy(), seam));
+        o.put("orderBy", sortKeys(w.orderBy(), seam));
         if (w.frame() == null) {
             o.put("frame", null);
         } else {
             Map<String, Object> fo = new LinkedHashMap<>();
             fo.put("kind", w.frame().kind().name());
-            fo.put("from", bound(w.frame().from()));
-            fo.put("to", bound(w.frame().to()));
+            fo.put("from", bound(w.frame().from(), seam));
+            fo.put("to", bound(w.frame().to(), seam));
             if (w.frame().checked()) {
                 fo.put("checked", true);   // a renderer's (FrameGuard): never a lowered plan's, kept if met
             }
@@ -584,41 +622,84 @@ public final class MirJson {
         }
     }
 
+    /** A tagged value in the dialect seam's form (the class doc): its tag, its comparable and each candidate's kind,
+     *  slot and value, in their order. */
+    private static void tagged(Map<String, Object> o, SqlExpr.Tagged t) {
+        o.put("_type", SeamTag.tagged.name());
+        o.put("type", fact(t.type()));
+        o.put("tag", expr(t.tag(), true));
+        o.put("comparable", expr(t.comparable(), true));
+        List<Object> candidates = new ArrayList<>();
+        for (SqlExpr.Tagged.Candidate c : t.candidates()) {
+            Map<String, Object> co = new LinkedHashMap<>();
+            co.put("kind", c.kind());
+            co.put("slot", type(c.slot()));
+            co.put("value", expr(c.value(), true));
+            candidates.add(co);
+        }
+        o.put("candidates", candidates);
+    }
+
+    /** A tagged list in the dialect seam's form (the class doc): its positions, tags and comparable, each channel's
+     *  kind, slot and values in their order, its rows (null where it has none) and its order. */
+    private static void taggedList(Map<String, Object> o, SqlExpr.TaggedList tl) {
+        o.put("_type", SeamTag.taggedList.name());
+        o.put("type", fact(tl.type()));
+        o.put("positions", expr(tl.positions(), true));
+        o.put("tags", expr(tl.tags(), true));
+        o.put("comparable", expr(tl.comparable(), true));
+        List<Object> channels = new ArrayList<>();
+        for (SqlExpr.TaggedList.Channel ch : tl.channels()) {
+            Map<String, Object> co = new LinkedHashMap<>();
+            co.put("kind", ch.kind());
+            co.put("slot", type(ch.slot()));
+            co.put("values", expr(ch.values(), true));
+            channels.add(co);
+        }
+        o.put("channels", channels);
+        o.put("rows", tl.rows() == null ? null : expr(tl.rows(), true));
+        o.put("order", tl.order().name());
+    }
+
     private static void tag(Map<String, Object> o, ExprTag t, TypeFact type) {
         o.put("_type", t.name());
         o.put("type", fact(type));
     }
 
-    private static void reducerFields(Map<String, Object> o, SqlAgg.Reducer r) {
+    private static void reducerFields(Map<String, Object> o, SqlAgg.Reducer r, boolean seam) {
         o.put("fn", r.fn().name());
-        o.put("args", exprs(r.args()));
+        o.put("args", exprs(r.args(), seam));
         o.put("distinct", r.distinct());
-        o.put("orderBy", sortKeys(r.orderBy()));
+        o.put("orderBy", sortKeys(r.orderBy(), seam));
     }
 
     public static Map<String, Object> agg(SqlAgg a) {
+        return agg(a, false);
+    }
+
+    private static Map<String, Object> agg(SqlAgg a, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (a) {
             case SqlAgg.Reducer r -> {
                 o.put("_type", AggTag.reducer.name());
                 o.put("type", fact(r.type()));
-                reducerFields(o, r);
+                reducerFields(o, r, seam);
             }
             case SqlAgg.RankingFn r -> {
                 o.put("_type", AggTag.rankingFn.name());
                 o.put("fn", r.fn().name());
-                o.put("args", exprs(r.args()));
+                o.put("args", exprs(r.args(), seam));
             }
             case SqlAgg.ValueFn v -> {
                 o.put("_type", AggTag.valueFn.name());
                 o.put("fn", v.fn().name());
-                o.put("args", exprs(v.args()));
+                o.put("args", exprs(v.args(), seam));
             }
         }
         return o;
     }
 
-    private static Map<String, Object> bound(SqlExpr.WindowCall.Frame.Bound b) {
+    private static Map<String, Object> bound(SqlExpr.WindowCall.Frame.Bound b, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (b) {
             case SqlExpr.WindowCall.Frame.Bound.UnboundedPreceding u -> o.put("_type", BoundTag.unboundedPreceding.name());
@@ -644,11 +725,11 @@ public final class MirJson {
             }
             case SqlExpr.WindowCall.Frame.Bound.ComputedPreceding c -> {
                 o.put("_type", BoundTag.computedPreceding.name());
-                o.put("offset", expr(c.offset()));
+                o.put("offset", expr(c.offset(), seam));
             }
             case SqlExpr.WindowCall.Frame.Bound.ComputedFollowing c -> {
                 o.put("_type", BoundTag.computedFollowing.name());
-                o.put("offset", expr(c.offset()));
+                o.put("offset", expr(c.offset(), seam));
             }
         }
         return o;
@@ -826,6 +907,15 @@ public final class MirJson {
     }
 
     public static Map<String, Object> dml(SqlDml d) {
+        return dml(d, false);
+    }
+
+    /** {@link #dml} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static Map<String, Object> seamDml(SqlDml d) {
+        return dml(d, true);
+    }
+
+    private static Map<String, Object> dml(SqlDml d, boolean seam) {
         Map<String, Object> o = new LinkedHashMap<>();
         switch (d) {
             case SqlDml.InsertValues iv -> {
@@ -834,7 +924,7 @@ public final class MirJson {
                 o.put("quotedColumns", List.copyOf(iv.quotedColumns()));
                 List<Object> rows = new ArrayList<>();
                 for (List<SqlExpr> row : iv.rows()) {
-                    rows.add(exprs(row));
+                    rows.add(exprs(row, seam));
                 }
                 o.put("rows", rows);
             }
@@ -848,7 +938,7 @@ public final class MirJson {
             case SqlDml.CreateTempTableAs ct -> {
                 o.put("_type", DmlTag.createTempTableAs.name());
                 o.put("table", ct.table());
-                o.put("query", query(ct.query()));
+                o.put("query", query(ct.query(), seam));
                 o.put("columns", ct.columns());
                 o.put("staged", ct.staged());
             }
@@ -856,13 +946,13 @@ public final class MirJson {
                 o.put("_type", DmlTag.createTableAs.name());
                 o.put("schema", ca.schema());
                 o.put("table", ca.table());
-                o.put("query", query(ca.query()));
+                o.put("query", query(ca.query(), seam));
             }
             case SqlDml.InsertSelect is -> {
                 target(o, DmlTag.insertSelect, is.schema(), is.table(), is.quoting());
                 o.put("columns", is.columns());
                 o.put("quotedColumns", List.copyOf(is.quotedColumns()));
-                o.put("query", query(is.query()));
+                o.put("query", query(is.query(), seam));
             }
             case SqlDml.Update u -> {
                 target(o, DmlTag.update, u.schema(), u.table(), u.quoting());
@@ -873,24 +963,24 @@ public final class MirJson {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("column", a.column());
                     m.put("quoted", a.quoted());
-                    m.put("value", expr(a.value()));
+                    m.put("value", expr(a.value(), seam));
                     assignments.add(m);
                 }
                 o.put("assignments", assignments);
-                o.put("where", u.where() == null ? null : expr(u.where()));
+                o.put("where", u.where() == null ? null : expr(u.where(), seam));
             }
             case SqlDml.DeleteWhere dw -> {
                 target(o, DmlTag.deleteWhere, dw.schema(), dw.table(), dw.quoting());
                 o.put("alias", dw.alias());
                 o.put("storedTypes", storedTypes(dw.storedTypes()));
-                o.put("where", dw.where() == null ? null : expr(dw.where()));
+                o.put("where", dw.where() == null ? null : expr(dw.where(), seam));
             }
             case SqlDml.Merge m -> {
                 target(o, DmlTag.merge, m.schema(), m.table(), m.quoting());
                 o.put("columns", m.columns());
                 o.put("quotedColumns", List.copyOf(m.quotedColumns()));
                 o.put("keys", m.keys());
-                o.put("query", query(m.query()));
+                o.put("query", query(m.query(), seam));
                 o.put("alias", m.alias());
                 o.put("sourceAlias", m.sourceAlias());
             }
@@ -960,27 +1050,37 @@ public final class MirJson {
     }
 
     public static SqlQuery readQuery(Json.Obj o) {
+        return readQuery(o, false);
+    }
+
+    /** {@link #readQuery} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static SqlQuery readSeamQuery(Json.Obj o) {
+        return readQuery(o, true);
+    }
+
+    private static SqlQuery readQuery(Json.Obj o, boolean seam) {
         return switch (tagOf(QueryTag.class, o, "query")) {
             case select -> {
                 List<SqlSelect.Projection> projections = new ArrayList<>();
                 for (Json.Node n : o.getArr("projections").items()) {
-                    projections.add(readProjection((Json.Obj) n));
+                    projections.add(readProjection((Json.Obj) n, seam));
                 }
                 Json.Obj where = objOrNull(o, "where");
                 Json.Obj having = objOrNull(o, "having");
                 Json.Obj qualify = objOrNull(o, "qualify");
                 Json.Node limit = o.getOr("limit", null);
                 Json.Node offset = o.getOr("offset", null);
-                yield new SqlSelect(projections, o.getBool("distinct"), readSource(o.getObj("from")),
-                        where == null ? null : readExpr(where), readExprs(o.getArr("groupBy")),
-                        having == null ? null : readExpr(having), qualify == null ? null : readExpr(qualify),
-                        readSortKeys(o.getArr("orderBy")), limit == null ? null : ((Json.Num) limit).longValue(),
+                yield new SqlSelect(projections, o.getBool("distinct"), readSource(o.getObj("from"), seam),
+                        where == null ? null : readExpr(where, seam), readExprs(o.getArr("groupBy"), seam),
+                        having == null ? null : readExpr(having, seam),
+                        qualify == null ? null : readExpr(qualify, seam),
+                        readSortKeys(o.getArr("orderBy"), seam), limit == null ? null : ((Json.Num) limit).longValue(),
                         offset == null ? null : ((Json.Num) offset).longValue(), readOutputCols(o.getArr("outputs")));
             }
             case union -> {
                 List<SqlQuery> branches = new ArrayList<>();
                 for (Json.Node n : o.getArr("branches").items()) {
-                    branches.add(readQuery((Json.Obj) n));
+                    branches.add(readQuery((Json.Obj) n, seam));
                 }
                 yield new SqlUnion(branches, o.getBool("all"), readOutputCols(o.getArr("outputs")));
             }
@@ -988,26 +1088,26 @@ public final class MirJson {
                 List<SqlWith.Cte> ctes = new ArrayList<>();
                 for (Json.Node n : o.getArr("ctes").items()) {
                     Json.Obj c = (Json.Obj) n;
-                    ctes.add(new SqlWith.Cte(c.getString("name"), readQuery(c.getObj("query")),
+                    ctes.add(new SqlWith.Cte(c.getString("name"), readQuery(c.getObj("query"), seam),
                             c.getBool("materialized")));
                 }
-                yield new SqlWith(ctes, readQuery(o.getObj("body")), o.getBool("recursive"));
+                yield new SqlWith(ctes, readQuery(o.getObj("body"), seam), o.getBool("recursive"));
             }
         };
     }
 
-    private static SqlSelect.Projection readProjection(Json.Obj o) {
+    private static SqlSelect.Projection readProjection(Json.Obj o, boolean seam) {
         Json.Obj out = objOrNull(o, "out");
-        return new SqlSelect.Projection(readExpr(o.getObj("expr")), o.getStringOr("alias", null),
+        return new SqlSelect.Projection(readExpr(o.getObj("expr"), seam), o.getStringOr("alias", null),
                 out == null ? null : readOutputCol(out));
     }
 
-    private static List<SqlSelect.SortKey> readSortKeys(Json.Arr a) {
+    private static List<SqlSelect.SortKey> readSortKeys(Json.Arr a, boolean seam) {
         List<SqlSelect.SortKey> out = new ArrayList<>();
         for (Json.Node n : a.items()) {
             Json.Obj k = (Json.Obj) n;
             String nullOrder = k.getStringOr("nullOrder", null);
-            out.add(new SqlSelect.SortKey(readExpr(k.getObj("expr")), k.getBool("ascending"),
+            out.add(new SqlSelect.SortKey(readExpr(k.getObj("expr"), seam), k.getBool("ascending"),
                     nullOrder == null ? null : named(SqlSelect.SortKey.NullOrder.class, nullOrder, "null order"),
                     k.getStringOr("outputName", null)));
         }
@@ -1028,6 +1128,15 @@ public final class MirJson {
     }
 
     public static SqlSource readSource(Json.Obj o) {
+        return readSource(o, false);
+    }
+
+    /** {@link #readSource} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static SqlSource readSeamSource(Json.Obj o) {
+        return readSource(o, true);
+    }
+
+    private static SqlSource readSource(Json.Obj o, boolean seam) {
         return switch (tagOf(SourceTag.class, o, "source")) {
             case table -> {
                 Map<String, SqlDdl.ColumnType> stored = new LinkedHashMap<>();
@@ -1039,37 +1148,37 @@ public final class MirJson {
                         readOutputCols(o.getArr("outputs")), o.getBool("call"), stored,
                         new NameQuoting(q.getBool("schema"), q.getBool("table")));
             }
-            case subselect -> new SqlSource.Subselect(readQuery(o.getObj("inner")), o.getString("alias"),
+            case subselect -> new SqlSource.Subselect(readQuery(o.getObj("inner"), seam), o.getString("alias"),
                     o.getStringOr("frameName", null));
             case cte -> new SqlSource.Cte(o.getString("name"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")));
             case join -> {
                 Json.Obj on = objOrNull(o, "on");
-                yield new SqlSource.Join(readSource(o.getObj("left")), readSource(o.getObj("right")),
+                yield new SqlSource.Join(readSource(o.getObj("left"), seam), readSource(o.getObj("right"), seam),
                         named(SqlSource.Join.Kind.class, o.getString("kind"), "join kind"),
-                        on == null ? null : readExpr(on), readOutputCols(o.getArr("outputs")));
+                        on == null ? null : readExpr(on, seam), readOutputCols(o.getArr("outputs")));
             }
             case pivot -> {
                 List<SqlSource.Pivot.Using> usings = new ArrayList<>();
                 for (Json.Node n : o.getArr("usings").items()) {
                     Json.Obj u = (Json.Obj) n;
                     Json.Obj t = objOrNull(u, "type");
-                    usings.add(new SqlSource.Pivot.Using((SqlAgg.Reducer) readAgg(u.getObj("agg")),
+                    usings.add(new SqlSource.Pivot.Using((SqlAgg.Reducer) readAgg(u.getObj("agg"), seam),
                             u.getString("alias"), t == null ? null : readType(t)));
                 }
-                yield new SqlSource.Pivot(readSource(o.getObj("source")), readExprs(o.getArr("on")),
-                        readExprs(o.getArr("in")), readExprs(o.getArr("named")), usings, o.getString("alias"),
-                        readOutputCols(o.getArr("outputs")));
+                yield new SqlSource.Pivot(readSource(o.getObj("source"), seam), readExprs(o.getArr("on"), seam),
+                        readExprs(o.getArr("in"), seam), readExprs(o.getArr("named"), seam), usings,
+                        o.getString("alias"), readOutputCols(o.getArr("outputs")));
             }
             case values -> {
                 List<List<SqlExpr>> rows = new ArrayList<>();
                 for (Json.Node n : o.getArr("rows").items()) {
-                    rows.add(readExprs((Json.Arr) n));
+                    rows.add(readExprs((Json.Arr) n, seam));
                 }
                 Json.Obj named = o.getObjOr("payload", null);
                 yield new SqlSource.Values(rows, strings(o.getArr("columns")), o.getString("alias"),
                         readOutputCols(o.getArr("outputs")),
-                        named == null ? null : (SqlSource.SourceUrl) readSource(named));
+                        named == null ? null : (SqlSource.SourceUrl) readSource(named, seam));
             }
             case dual -> new SqlSource.Dual();
             case sourceUrl -> new SqlSource.SourceUrl(o.getString("url"), o.getString("alias"),
@@ -1077,7 +1186,7 @@ public final class MirJson {
                             "form"));
             case rawSql -> new SqlSource.RawSql(o.getString("sql"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")), o.getString("writtenFor"));
-            case gridReport -> new SqlSource.GridReport(readQuery(o.getObj("grid")),
+            case gridReport -> new SqlSource.GridReport(readQuery(o.getObj("grid"), seam),
                     named(SqlSource.GridReport.Part.class, o.getString("part"), "part"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")));
             case catalog -> new SqlSource.Catalog(named(SqlSource.Catalog.Grid.class, o.getString("grid"), "grid"),
@@ -1086,26 +1195,40 @@ public final class MirJson {
         };
     }
 
-    private static List<SqlExpr> readExprs(Json.Arr a) {
+    private static List<SqlExpr> readExprs(Json.Arr a, boolean seam) {
         List<SqlExpr> out = new ArrayList<>();
         for (Json.Node n : a.items()) {
-            out.add(readExpr((Json.Obj) n));
+            out.add(readExpr((Json.Obj) n, seam));
         }
         return out;
     }
 
     public static SqlExpr readExpr(Json.Obj o) {
+        return readExpr(o, false);
+    }
+
+    /** {@link #readExpr} on the dialect seam: a tagged node in its seam form (the class doc). */
+    public static SqlExpr readSeamExpr(Json.Obj o) {
+        return readExpr(o, true);
+    }
+
+    private static SqlExpr readExpr(Json.Obj o, boolean seam) {
+        SeamTag st = seam ? seamTag(o) : null;
+        if (st != null) {
+            return readSeamForm(o, st);
+        }
         ExprTag t = tagOf(ExprTag.class, o, "expression");
         TypeFact type = readFact(o.getObj("type"));
         return switch (t) {
             case rowOrder -> new SqlExpr.RowOrder(o.getStringOr("table", null), type);
-            case storedRead -> new SqlExpr.StoredRead((SqlExpr.Column) readExpr(o.getObj("column")),
+            case storedRead -> new SqlExpr.StoredRead((SqlExpr.Column) readExpr(o.getObj("column"), seam),
                     readColumnType(o.getObj("stored")), type);
             case reduceCollection -> new SqlExpr.ReduceCollection(
-                    named(SqlAgg.Fn.class, o.getString("reducer"), "aggregate"), readExpr(o.getObj("collection")),
-                    readExprs(o.getArr("extras")), type);
-            case membership -> new SqlExpr.Membership(readExpr(o.getObj("needle")), readExpr(o.getObj("collection")),
-                    o.has("rows") ? readExpr(o.getObj("rows")) : null, type);
+                    named(SqlAgg.Fn.class, o.getString("reducer"), "aggregate"), readExpr(o.getObj("collection"), seam),
+                    readExprs(o.getArr("extras"), seam), type);
+            case membership -> new SqlExpr.Membership(readExpr(o.getObj("needle"), seam),
+                    readExpr(o.getObj("collection"), seam), o.has("rows") ? readExpr(o.getObj("rows"), seam) : null,
+                    type);
             case column -> {
                 String origin = o.getStringOr("origin", null);
                 yield new SqlExpr.Column(o.getStringOr("table", null), o.getString("name"), type,
@@ -1121,7 +1244,7 @@ public final class MirJson {
             case boolLit -> new SqlExpr.BoolLit(o.getBool("value"), type);
             case nullLit -> new SqlExpr.NullLit(type);
             case dateLit -> new SqlExpr.DateLit(o.getString("iso"), type);
-            case group -> new SqlExpr.Group(readExpr(o.getObj("inner")), type);
+            case group -> new SqlExpr.Group(readExpr(o.getObj("inner"), seam), type);
             case keyCell -> new SqlExpr.KeyCell(o.getInt("cell"), type);
             case planParam -> {
                 String declared = o.getStringOr("declared", null);
@@ -1143,101 +1266,149 @@ public final class MirJson {
                     "scalar type"), type);
             case timestampLit -> new SqlExpr.TimestampLit(o.getString("iso"), type);
             case timeLit -> new SqlExpr.TimeLit(o.getString("iso"), type);
-            case orderedListAgg -> new SqlExpr.OrderedListAgg(readExpr(o.getObj("value")),
-                    readExpr(o.getObj("orderBy")), type);
-            case arrayLit -> new SqlExpr.ArrayLit(readExprs(o.getArr("elements")), type);
+            case orderedListAgg -> new SqlExpr.OrderedListAgg(readExpr(o.getObj("value"), seam),
+                    readExpr(o.getObj("orderBy"), seam), type);
+            case arrayLit -> new SqlExpr.ArrayLit(readExprs(o.getArr("elements"), seam), type);
             case raiseText -> new SqlExpr.RaiseText(named(com.legend.sql.RaiseKind.class, o.getString("kind"),
-                    "raise kind"), readExprs(o.getArr("operands")));
+                    "raise kind"), readExprs(o.getArr("operands"), seam));
             case structLit -> {
                 List<SqlExpr.StructLit.Field> fields = new ArrayList<>();
                 for (Json.Node n : o.getArr("fields").items()) {
                     Json.Obj f = (Json.Obj) n;
                     Json.Obj declared = objOrNull(f, "declared");
-                    fields.add(new SqlExpr.StructLit.Field(f.getString("name"), readExpr(f.getObj("value")),
+                    fields.add(new SqlExpr.StructLit.Field(f.getString("name"), readExpr(f.getObj("value"), seam),
                             declared == null ? null : readType(declared)));
                 }
                 yield new SqlExpr.StructLit(fields, type);
             }
-            case structGet -> new SqlExpr.StructGet(readExpr(o.getObj("source")), o.getString("field"), type);
+            case structGet -> new SqlExpr.StructGet(readExpr(o.getObj("source"), seam), o.getString("field"), type);
             case call -> new SqlExpr.Call(named(SqlFn.class, o.getString("fn"), "function"),
-                    readExprs(o.getArr("args")), type);
+                    readExprs(o.getArr("args"), seam), type);
             case caseExpr -> {
                 List<SqlExpr.Case.When> whens = new ArrayList<>();
                 for (Json.Node n : o.getArr("whens").items()) {
                     Json.Obj w = (Json.Obj) n;
-                    whens.add(new SqlExpr.Case.When(readExpr(w.getObj("condition")), readExpr(w.getObj("then"))));
+                    whens.add(new SqlExpr.Case.When(readExpr(w.getObj("condition"), seam),
+                            readExpr(w.getObj("then"), seam)));
                 }
                 Json.Obj otherwise = objOrNull(o, "otherwise");
-                yield new SqlExpr.Case(whens, otherwise == null ? null : readExpr(otherwise),
+                yield new SqlExpr.Case(whens, otherwise == null ? null : readExpr(otherwise, seam),
                         SqlExpr.Reason.of(o.getString("reason")), type);
             }
-            case exists -> new SqlExpr.Exists(readQuery(o.getObj("subquery")), type);
-            case inSubquery -> new SqlExpr.InSubquery(readExpr(o.getObj("value")), readQuery(o.getObj("subquery")),
-                    type);
+            case exists -> new SqlExpr.Exists(readQuery(o.getObj("subquery"), seam), type);
+            case inSubquery -> new SqlExpr.InSubquery(readExpr(o.getObj("value"), seam),
+                    readQuery(o.getObj("subquery"), seam), type);
             case checkedDefects -> {
                 List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
                 for (Json.Node n : o.getArr("hoists").items()) {
                     Json.Obj h = (Json.Obj) n;
                     hoists.add(new SqlExpr.CheckedDefects.Hoist(strings(h.getArr("path")),
-                            readExpr(h.getObj("envelope")), h.getBool("toMany")));
+                            readExpr(h.getObj("envelope"), seam), h.getBool("toMany")));
                 }
-                yield new SqlExpr.CheckedDefects(readExpr(o.getObj("own")), hoists, type);
+                yield new SqlExpr.CheckedDefects(readExpr(o.getObj("own"), seam), hoists, type);
             }
-            case checkedChildValue -> new SqlExpr.CheckedChildValue(readExpr(o.getObj("envelope")),
+            case checkedChildValue -> new SqlExpr.CheckedChildValue(readExpr(o.getObj("envelope"), seam),
                     o.getBool("toMany"), type);
-            case quantified -> new SqlExpr.Quantified(readExpr(o.getObj("value")),
+            case quantified -> new SqlExpr.Quantified(readExpr(o.getObj("value"), seam),
                     named(SqlFn.class, o.getString("comparison"), "function"),
                     named(SqlExpr.Quantifier.class, o.getString("quantifier"), "quantifier"),
-                    readQuery(o.getObj("subquery")), type);
-            case scalarSubquery -> new SqlExpr.ScalarSubquery(readQuery(o.getObj("subquery")), type);
-            case checkedOne -> new SqlExpr.CheckedOne(readExpr(o.getObj("list")), o.getBool("scalarCarrier"),
+                    readQuery(o.getObj("subquery"), seam), type);
+            case scalarSubquery -> new SqlExpr.ScalarSubquery(readQuery(o.getObj("subquery"), seam), type);
+            case checkedOne -> new SqlExpr.CheckedOne(readExpr(o.getObj("list"), seam), o.getBool("scalarCarrier"),
                     o.getBool("atLeastOnly"), o.getOr("statedSize", null) instanceof Json.Num n
                             ? Integer.valueOf(Math.toIntExact(n.longValue())) : null, type);
-            case compactList -> new SqlExpr.CompactList(readExpr(o.getObj("list")), type);
-            case jsonObject -> new SqlExpr.JsonObject(readExprs(o.getArr("kv")), type);
-            case jsonArray -> new SqlExpr.JsonArray(readExprs(o.getArr("elements")), type);
+            case compactList -> new SqlExpr.CompactList(readExpr(o.getObj("list"), seam), type);
+            case jsonObject -> new SqlExpr.JsonObject(readExprs(o.getArr("kv"), seam), type);
+            case jsonArray -> new SqlExpr.JsonArray(readExprs(o.getArr("elements"), seam), type);
             case jsonArrayAgg -> {
                 List<SqlExpr.JsonArrayAgg.Key> keys = new ArrayList<>();
                 for (Json.Node n : o.getArr("orderKeys").items()) {
                     Json.Obj k = (Json.Obj) n;
-                    keys.add(new SqlExpr.JsonArrayAgg.Key(readExpr(k.getObj("expr")), k.getBool("desc")));
+                    keys.add(new SqlExpr.JsonArrayAgg.Key(readExpr(k.getObj("expr"), seam), k.getBool("desc")));
                 }
-                yield new SqlExpr.JsonArrayAgg(readExpr(o.getObj("value")), keys, type);
+                yield new SqlExpr.JsonArrayAgg(readExpr(o.getObj("value"), seam), keys, type);
             }
             case windowCall -> {
                 Json.Obj f = objOrNull(o, "frame");
                 SqlExpr.WindowCall.Frame frame = f == null ? null : new SqlExpr.WindowCall.Frame(
                         named(SqlExpr.WindowCall.Frame.Kind.class, f.getString("kind"), "frame kind"),
-                        readBound(f.getObj("from")), readBound(f.getObj("to")), f.getBoolOr("checked", false));
-                yield new SqlExpr.WindowCall(readAgg(o.getObj("fn")), readExprs(o.getArr("partitionBy")),
-                        readSortKeys(o.getArr("orderBy")), frame, type);
+                        readBound(f.getObj("from"), seam), readBound(f.getObj("to"), seam),
+                        f.getBoolOr("checked", false));
+                yield new SqlExpr.WindowCall(readAgg(o.getObj("fn"), seam), readExprs(o.getArr("partitionBy"), seam),
+                        readSortKeys(o.getArr("orderBy"), seam), frame, type);
             }
-            case lambda -> new SqlExpr.Lambda(strings(o.getArr("params")), readExpr(o.getObj("body")), type);
-            case cast -> new SqlExpr.Cast(readExpr(o.getObj("value")), readType(o.getObj("target")),
+            case lambda -> new SqlExpr.Lambda(strings(o.getArr("params")), readExpr(o.getObj("body"), seam), type);
+            case cast -> new SqlExpr.Cast(readExpr(o.getObj("value"), seam), readType(o.getObj("target")),
                     SqlExpr.Reason.of(o.getString("reason")), type);
-            case foldCall -> new SqlExpr.FoldCall(readExpr(o.getObj("source")),
-                    (SqlExpr.Lambda) readExpr(o.getObj("lambda")), readExpr(o.getObj("init")),
+            case foldCall -> new SqlExpr.FoldCall(readExpr(o.getObj("source"), seam),
+                    (SqlExpr.Lambda) readExpr(o.getObj("lambda"), seam), readExpr(o.getObj("init"), seam),
                     o.getBool("accIsList"), o.getBool("homogeneous"), type);
-            case reducer -> readReducer(o, type);
+            case reducer -> readReducer(o, type, seam);
         };
     }
 
-    private static SqlAgg.Reducer readReducer(Json.Obj o, TypeFact type) {
+    /** The seam's tag {@code o} carries, or null: every other tag is an {@link ExprTag}, or refused by its name. */
+    private static @com.legend.base.Nullable SeamTag seamTag(Json.Obj o) {
+        String name = o.getString("_type");
+        for (SeamTag t : SeamTag.values()) {
+            if (t.name().equals(name)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /** A tagged value or list in the dialect seam's form (the class doc), made by its constructor: its type is the
+     *  one the constructor computes from its candidates or channels, as when it was written. */
+    private static SqlExpr readSeamForm(Json.Obj o, SeamTag t) {
+        return switch (t) {
+            case tagged -> {
+                List<SqlExpr.Tagged.Candidate> candidates = new ArrayList<>();
+                for (Json.Node n : o.getArr("candidates").items()) {
+                    Json.Obj c = (Json.Obj) n;
+                    candidates.add(new SqlExpr.Tagged.Candidate(c.getString("kind"), readType(c.getObj("slot")),
+                            readExpr(c.getObj("value"), true)));
+                }
+                yield new SqlExpr.Tagged(readExpr(o.getObj("tag"), true), readExpr(o.getObj("comparable"), true),
+                        candidates);
+            }
+            case taggedList -> {
+                List<SqlExpr.TaggedList.Channel> channels = new ArrayList<>();
+                for (Json.Node n : o.getArr("channels").items()) {
+                    Json.Obj c = (Json.Obj) n;
+                    channels.add(new SqlExpr.TaggedList.Channel(c.getString("kind"), readType(c.getObj("slot")),
+                            readExpr(c.getObj("values"), true)));
+                }
+                Json.Obj rows = objOrNull(o, "rows");
+                yield new SqlExpr.TaggedList(readExpr(o.getObj("positions"), true), readExpr(o.getObj("tags"), true),
+                        readExpr(o.getObj("comparable"), true), channels, rows == null ? null : readExpr(rows, true),
+                        named(SqlExpr.TaggedList.Order.class, o.getString("order"), "tagged list order"),
+                        com.legend.sql.SqlTyping.UNKNOWN);
+            }
+        };
+    }
+
+    private static SqlAgg.Reducer readReducer(Json.Obj o, TypeFact type, boolean seam) {
         return new SqlAgg.Reducer(named(SqlAgg.Fn.class, o.getString("fn"), "aggregate"),
-                readExprs(o.getArr("args")), o.getBool("distinct"), readSortKeys(o.getArr("orderBy")), type);
+                readExprs(o.getArr("args"), seam), o.getBool("distinct"), readSortKeys(o.getArr("orderBy"), seam),
+                type);
     }
 
     public static SqlAgg readAgg(Json.Obj o) {
+        return readAgg(o, false);
+    }
+
+    private static SqlAgg readAgg(Json.Obj o, boolean seam) {
         return switch (tagOf(AggTag.class, o, "aggregate")) {
-            case reducer -> readReducer(o, readFact(o.getObj("type")));
+            case reducer -> readReducer(o, readFact(o.getObj("type")), seam);
             case rankingFn -> new SqlAgg.RankingFn(named(SqlAgg.Fn.class, o.getString("fn"), "aggregate"),
-                    readExprs(o.getArr("args")));
+                    readExprs(o.getArr("args"), seam));
             case valueFn -> new SqlAgg.ValueFn(named(SqlAgg.Fn.class, o.getString("fn"), "aggregate"),
-                    readExprs(o.getArr("args")));
+                    readExprs(o.getArr("args"), seam));
         };
     }
 
-    private static SqlExpr.WindowCall.Frame.Bound readBound(Json.Obj o) {
+    private static SqlExpr.WindowCall.Frame.Bound readBound(Json.Obj o, boolean seam) {
         return switch (tagOf(BoundTag.class, o, "window bound")) {
             case unboundedPreceding -> new SqlExpr.WindowCall.Frame.Bound.UnboundedPreceding();
             case preceding -> SqlExpr.WindowCall.Frame.Bound.Preceding.of(readNumber(o));
@@ -1249,9 +1420,9 @@ public final class MirJson {
             case intervalFollowing -> new SqlExpr.WindowCall.Frame.Bound.IntervalFollowing(o.getLong("n"),
                     o.getString("unit"));
             case computedPreceding -> new SqlExpr.WindowCall.Frame.Bound.ComputedPreceding(
-                    readExpr(o.getObj("offset")));
+                    readExpr(o.getObj("offset"), seam));
             case computedFollowing -> new SqlExpr.WindowCall.Frame.Bound.ComputedFollowing(
-                    readExpr(o.getObj("offset")));
+                    readExpr(o.getObj("offset"), seam));
         };
     }
 
@@ -1325,11 +1496,15 @@ public final class MirJson {
     }
 
     public static SqlDml readDml(Json.Obj o) {
+        return readDml(o, false);
+    }
+
+    private static SqlDml readDml(Json.Obj o, boolean seam) {
         return switch (tagOf(DmlTag.class, o, "DML statement")) {
             case insertValues -> {
                 List<List<SqlExpr>> rows = new ArrayList<>();
                 for (Json.Node n : o.getArr("rows").items()) {
-                    rows.add(readExprs((Json.Arr) n));
+                    rows.add(readExprs((Json.Arr) n, seam));
                 }
                 yield new SqlDml.InsertValues(o.getStringOr("schema", null), o.getString("table"),
                         readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o), rows);
@@ -1339,34 +1514,35 @@ public final class MirJson {
                     o.getString("source"));
             case deleteAll -> new SqlDml.DeleteAll(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")));
-            case createTempTableAs -> new SqlDml.CreateTempTableAs(o.getString("table"), readQuery(o.getObj("query")),
-                    strings(o.getArr("columns")), o.getBool("staged"));
+            case createTempTableAs -> new SqlDml.CreateTempTableAs(o.getString("table"),
+                    readQuery(o.getObj("query"), seam), strings(o.getArr("columns")), o.getBool("staged"));
             case createTableAs -> new SqlDml.CreateTableAs(o.getStringOr("schema", null), o.getString("table"),
-                    readQuery(o.getObj("query")));
+                    readQuery(o.getObj("query"), seam));
             case insertSelect -> new SqlDml.InsertSelect(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
-                    readQuery(o.getObj("query")));
+                    readQuery(o.getObj("query"), seam));
             case update -> {
                 List<SqlDml.Update.Assignment> assignments = new ArrayList<>();
                 for (Json.Node n : o.getArr("assignments").items()) {
                     Json.Obj a = (Json.Obj) n;
                     assignments.add(new SqlDml.Update.Assignment(a.getString("column"), a.getBool("quoted"),
-                            readExpr(a.getObj("value"))));
+                            readExpr(a.getObj("value"), seam)));
                 }
                 Json.Obj where = objOrNull(o, "where");
                 yield new SqlDml.Update(o.getStringOr("schema", null), o.getString("table"),
                         readQuoting(o.getObj("quoting")), o.getString("alias"),
-                        readStoredTypes(o.getObj("storedTypes")), assignments, where == null ? null : readExpr(where));
+                        readStoredTypes(o.getObj("storedTypes")), assignments,
+                        where == null ? null : readExpr(where, seam));
             }
             case deleteWhere -> {
                 Json.Obj where = objOrNull(o, "where");
                 yield new SqlDml.DeleteWhere(o.getStringOr("schema", null), o.getString("table"),
                         readQuoting(o.getObj("quoting")), o.getString("alias"),
-                        readStoredTypes(o.getObj("storedTypes")), where == null ? null : readExpr(where));
+                        readStoredTypes(o.getObj("storedTypes")), where == null ? null : readExpr(where, seam));
             }
             case merge -> new SqlDml.Merge(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")), strings(o.getArr("columns")), quotedColumns(o),
-                    strings(o.getArr("keys")), readQuery(o.getObj("query")), o.getString("alias"),
+                    strings(o.getArr("keys")), readQuery(o.getObj("query"), seam), o.getString("alias"),
                     o.getString("sourceAlias"));
             case loadCsv -> {
                 List<SqlDdl.ColumnType> types = new ArrayList<>();

@@ -372,6 +372,13 @@ fn unqualify(e: SqlExpr) -> SqlExpr {
             ..
         } => build::window_call(*r#fn, all(partition_by), order_by, frame),
         SqlExpr::Group { inner, .. } => build::group(unqualify(*inner)),
+        // main's `r.withChildren(...)`: a raise's text, its operands unqualified (main's at 8d6bc27c5)
+        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+            kind,
+            operands: all(operands),
+        },
+        // main's `tg.withChildren(...)` and `tl.withChildren(...)` (the seam's form of 2026-11-30)
+        e @ (SqlExpr::Tagged { .. } | SqlExpr::TaggedList { .. }) => build::tagged_mapped(e, unqualify),
         // subqueries own their aliases; lambdas bind their own params; leaves carry no qualifier
         other => other,
     }
@@ -571,6 +578,16 @@ fn unwrap_elem_refs(e: SqlExpr, elem: &str) -> SqlExpr {
             stated_size,
         ),
         SqlExpr::CompactList { list, .. } => build::compact_list(unwrap_elem_refs(*list, elem)),
+        // main's `r.withChildren(...)`: a raise's text, the element's references under its operands unwrapped (main's
+        // at 8d6bc27c5)
+        SqlExpr::RaiseText { kind, operands } => SqlExpr::RaiseText {
+            kind,
+            operands: all(operands),
+        },
+        // main's `tg.withChildren(...)` and `tl.withChildren(...)` (the seam's form of 2026-11-30)
+        e @ (SqlExpr::Tagged { .. } | SqlExpr::TaggedList { .. }) => {
+            build::tagged_mapped(e, |x| unwrap_elem_refs(x, elem))
+        }
         // leaves and structures that cannot hold the element's reference (a subquery's is a known hole in Java)
         other => other,
     }

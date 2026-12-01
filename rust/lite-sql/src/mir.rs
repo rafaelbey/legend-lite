@@ -7,12 +7,14 @@
 //!
 //! Where Java types a component narrowly -- `StoredRead.column` a `Column`, `FoldCall.lambda` a `Lambda`,
 //! `Pivot.Using.agg` a `Reducer`, `Values.payload` a `SourceUrl` -- the record is a struct of its own, which its
-//! variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` have no variant: they are resolved before a plan is
-//! written, and MirJson refuses them.
+//! variant wraps. `SqlExpr.Tagged` and `SqlExpr.TaggedList` are resolved before a PLAN is written, and MirJson's plan
+//! entries refuse them; they cross the dialect seam in its own form (MirJson's seam entries, the port's extension of
+//! 2026-11-30), where a dialect refuses them by name or a pass carries them, as main's do.
 
 use crate::names::{
     AggFn, CatalogGrid, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart, JoinKind,
     JsonKind, NullOrder, Origin, ParamValueType, Quantifier, RaiseKind, Reason, Scalar, SourceUrlForm, SqlFn,
+    TaggedOrder,
 };
 use crate::stmt::ColumnType;
 use lite_json::Error;
@@ -426,6 +428,30 @@ pub enum SqlExpr {
         kind: RaiseKind,
         operands: Vec<SqlExpr>,
     },
+    /// A MIXED SELECTION (Java's `SqlExpr.Tagged`; the dialect seam's form, 2026-11-30): a value whose Pure kind the
+    /// database decides among statically-kinded candidates -- `tag` the winner's 1-based position, `comparable` the
+    /// winner on the channel the candidates compare on, each candidate its kind, its slot and its value. No dialect
+    /// writes it (main's `AnsiSqlRenderer.tagged`); its type is the tagged type of its distinct (kind, slot) pairs,
+    /// nullable where any candidate's value is (`typing::tagged_type`).
+    Tagged {
+        tag: Box<SqlExpr>,
+        comparable: Box<SqlExpr>,
+        candidates: Vec<TaggedCandidate>,
+        r#type: TypeFact,
+    },
+    /// A MIXED LIST (Java's `SqlExpr.TaggedList`; the dialect seam's form, 2026-11-30): parallel arrays indexed by
+    /// position -- `positions` the list's own, `tags` each position's channel, `comparable` each element on the channel
+    /// the elements compare on, one channel per distinct (kind, slot) -- its cells' `rows` where it is aggregated from
+    /// them, and its `order`. No dialect writes it; its type is an array of the tagged type of its channels, never null.
+    TaggedList {
+        positions: Box<SqlExpr>,
+        tags: Box<SqlExpr>,
+        comparable: Box<SqlExpr>,
+        channels: Vec<TaggedChannel>,
+        rows: Option<Box<SqlExpr>>,
+        order: TaggedOrder,
+        r#type: TypeFact,
+    },
     JsonObject {
         kv: Vec<SqlExpr>,
         r#type: TypeFact,
@@ -517,6 +543,8 @@ impl SqlExpr {
             | SqlExpr::ScalarSubquery { r#type, .. }
             | SqlExpr::CheckedOne { r#type, .. }
             | SqlExpr::CompactList { r#type, .. }
+            | SqlExpr::Tagged { r#type, .. }
+            | SqlExpr::TaggedList { r#type, .. }
             | SqlExpr::JsonObject { r#type, .. }
             | SqlExpr::JsonArray { r#type, .. }
             | SqlExpr::JsonArrayAgg { r#type, .. }
@@ -774,6 +802,24 @@ pub struct StructField {
 pub struct TaggedSlot {
     pub kind: String,
     pub r#type: SqlType,
+}
+
+/// Java's `SqlExpr.Tagged.Candidate`: one candidate of a mixed selection -- its Pure kind, the SQL slot holding it
+/// exactly, its value (typed as the slot).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaggedCandidate {
+    pub kind: String,
+    pub slot: SqlType,
+    pub value: SqlExpr,
+}
+
+/// Java's `SqlExpr.TaggedList.Channel`: one channel of a mixed list -- the Pure kind it holds, the SQL slot holding it
+/// exactly, its values (`ARRAY<slot>`, one per position, NULL where the element is of another kind).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaggedChannel {
+    pub kind: String,
+    pub slot: SqlType,
+    pub values: SqlExpr,
 }
 
 /// Java's `TypeFact`: what an expression is known to produce.

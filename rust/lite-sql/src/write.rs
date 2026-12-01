@@ -392,6 +392,53 @@ pub fn write_expr(e: &SqlExpr) -> Node {
             o.insert("kind", s(kind.as_str()));
             o.insert("operands", exprs(operands));
         }
+        // the dialect seam's form (MirJson's `tagged` and `taggedList`, 2026-11-30)
+        SqlExpr::Tagged {
+            tag,
+            comparable,
+            candidates,
+            ..
+        } => {
+            o.insert("tag", write_expr(tag));
+            o.insert("comparable", write_expr(comparable));
+            let candidates = candidates
+                .iter()
+                .map(|c| {
+                    let mut co = Obj::new();
+                    co.insert("kind", s(&c.kind));
+                    co.insert("slot", write_type(&c.slot));
+                    co.insert("value", write_expr(&c.value));
+                    Node::Obj(co)
+                })
+                .collect();
+            o.insert("candidates", Node::Arr(candidates));
+        }
+        SqlExpr::TaggedList {
+            positions,
+            tags,
+            comparable,
+            channels,
+            rows,
+            order,
+            ..
+        } => {
+            o.insert("positions", write_expr(positions));
+            o.insert("tags", write_expr(tags));
+            o.insert("comparable", write_expr(comparable));
+            let channels = channels
+                .iter()
+                .map(|c| {
+                    let mut co = Obj::new();
+                    co.insert("kind", s(&c.kind));
+                    co.insert("slot", write_type(&c.slot));
+                    co.insert("values", write_expr(&c.values));
+                    Node::Obj(co)
+                })
+                .collect();
+            o.insert("channels", Node::Arr(channels));
+            o.insert("rows", rows.as_deref().map_or(Node::Null, write_expr));
+            o.insert("order", s(order.as_str()));
+        }
         SqlExpr::ArrayLit { elements, .. } | SqlExpr::JsonArray { elements, .. } => {
             o.insert("elements", exprs(elements))
         }
@@ -538,7 +585,7 @@ pub fn write_expr(e: &SqlExpr) -> Node {
     Node::Obj(o)
 }
 
-/// The expression's MirJson tag (`ExprTag`).
+/// The expression's MirJson tag (`ExprTag`, or the dialect seam's `SeamTag` for a tagged value or list).
 pub fn expr_tag(e: &SqlExpr) -> &'static str {
     match e {
         SqlExpr::RowOrder { .. } => "rowOrder",
@@ -587,6 +634,8 @@ pub fn expr_tag(e: &SqlExpr) -> &'static str {
         SqlExpr::FoldCall { .. } => "foldCall",
         SqlExpr::Reducer(_) => "reducer",
         SqlExpr::RaiseText { .. } => "raiseText",
+        SqlExpr::Tagged { .. } => "tagged",
+        SqlExpr::TaggedList { .. } => "taggedList",
     }
 }
 

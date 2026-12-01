@@ -601,6 +601,19 @@ java_enum! {
 }
 
 java_enum! {
+    /// Java's `SqlExpr.TaggedList.Order` (the dialect seam's form of a tagged list, 2026-11-30): the order a tagged
+    /// list's positions hold, which its root's rows are returned in.
+    TaggedOrder {
+        Position => "POSITION",
+        PositionDesc => "POSITION_DESC",
+        Comparable => "COMPARABLE",
+        ComparableDesc => "COMPARABLE_DESC",
+        ComparableThenType => "COMPARABLE_THEN_TYPE",
+        ComparableThenTypeDesc => "COMPARABLE_THEN_TYPE_DESC",
+    }
+}
+
+java_enum! {
     /// Java's `SqlExpr.FloatLit.Kind` (register S20, main's Phase 5b, merged 2026-11-30): how a target's database computes
     /// with a Float literal -- the double, or the DECIMAL of its digits. The kind rides in the literal's type fact.
     FloatLitKind {
