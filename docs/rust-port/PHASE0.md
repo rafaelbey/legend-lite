@@ -17,6 +17,14 @@ same two guards. The table above is kept as [`rust/BASELINE-cf73e6ef7.tsv`](../.
 measurements of phases 0 to 2 below and in PHASE1.md and PHASE2.md were made against it. PHASE2.md §4 has the move
 ("Browser modules re-frozen, baseline moved").
 
+**The baseline moved with stage B (2026-12-01).** Once `main` was merged at `8d6bc27c5` (PHASE3_SHIM_DESIGN.md §10,
+ruling 46, stage B, pinned by ruling 48), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel
+test //...` on pristine `main` at `8d6bc27c5` (macOS arm64, 2026-11-30): **697 test targets, 693 passed, 4 skipped**
+(`//tools/guards:classpath_test` and `:markdown_inputs_test`, `//core:ts_documents_clickhouse_test` and
+`:ts_replay_clickhouse_test`, each incompatible with the platform). The table of `4dfbb5b76` is kept as
+[`rust/BASELINE-4dfbb5b76.tsv`](../../rust/BASELINE-4dfbb5b76.tsv). PHASE3.md has the stage ("the merge of main at
+8d6bc27c5").
+
 **The baseline moved with stage A (2026-11-24).** Once `main` was merged at `4dfbb5b76` (PHASE3_SHIM_DESIGN.md §10,
 ruling 46, stage A), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on pristine
 `main` at `4dfbb5b76` (macOS arm64): **598 test targets, 594 passed, 4 skipped** (`//tools/guards:classpath_test` and
