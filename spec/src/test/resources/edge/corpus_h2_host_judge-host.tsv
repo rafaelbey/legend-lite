@@ -5245,7 +5245,7 @@ meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	1	meta::re
 meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	2	meta::pure::functions::asserts::assertSameElements	FAIL	AssertFailed: expected the elements ["Anthony|Allen|22|22.0", "David|Harris|35|35.0", "Fabrice|Roberts|34|34.0", "John|Hill|12|21.0", "John|Johnson|22|21.0", "Oliver|Hill|32|32.0", "Peter|Smith|23|23.0"] in any order, got ["Peter|Smith|23|23", "John|Johnson|22|21.0", "John|Hill|12|21.0", "Anthony|Allen|22|22", "Fabrice|Roberts|34|34", "Oliver|Hill|32|32", "David|Harris|35|35"]
 meta::relational::tests::typeInference::testDynaAndOrInference	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseInference	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "DECIMAL(4, 1)", actual: "DOUBLE"
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Integer	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Numeric	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaComplexInference1	0	meta::pure::functions::asserts::assertEquals	PASS

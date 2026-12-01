@@ -5538,7 +5538,7 @@ meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	7	meta::re
 meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	8	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::typeInference::testDynaAndOrInference	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseInference	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "DECIMAL(4, 1)", actual: "DOUBLE"
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Integer	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Numeric	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaComplexInference1	0	meta::pure::functions::asserts::assertEquals	PASS
