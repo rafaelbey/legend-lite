@@ -563,8 +563,9 @@ pub fn answer_form(door: &str, dialect: Dialect, text: &[u16]) -> Vec<u16> {
 }
 
 /// `PmcdParser.parseDocument(text, sourceInformation)`: a model text at the engine's dialect, its records emitted as
-/// legend-engine's PMCD JSON (`ProtocolEmitter.emit`), cut without its spans when `spans` is off
-/// (`SourceInformation.withoutSpans`): the JSON, or the parser's error, or the emitter's refusal of a model it parsed.
+/// legend-engine's PMCD JSON (`ProtocolEmitter.emit`), every span stripped when `spans` is off
+/// (`SourceInformation.stripAll`, main's J35, merged at `8d6bc27c5`: [`strip_all`](crate::source_information::strip_all)):
+/// the JSON, or the parser's error, or the emitter's refusal of a model it parsed, or `stripAll`'s refusal.
 /// The JSON is a Java string's UTF-16 units (a lone surrogate kept raw, as the emitter writes it). On the caller's
 /// thread, which needs a big stack ([`PARSE_STACK`]).
 pub fn document(text: &[u16], spans: bool) -> Answer<Vec<u16>> {
@@ -583,12 +584,15 @@ pub fn document_with_overlays(text: &[u16], spans: bool, overlays: &[OverlayGram
     Some(answer.parsed.and_then(|parsed| {
         let json = crate::emitter::emit(&parsed.model)
             .map_err(|e| emitter_refusal(e, || records(text, Dialect::LegendEngineJson, &[]).parsed.map(|_| ())))?;
-        Ok(if spans {
-            json
-        } else {
-            crate::source_information::without_spans(&json)
-        })
+        if spans { Ok(json) } else { stripped(&json) }
     }))
+}
+
+/// `SourceInformation.stripAll(json)` as a door answers it: the JSON without any span, or `Json.parse`'s refusal
+/// (`IllegalArgumentException`: a nesting past its 4096) as the door's error.
+fn stripped(json: &[u16]) -> Answer<Vec<u16>> {
+    crate::source_information::strip_all(json)
+        .map_err(|message| JavaError::of("java.lang.IllegalArgumentException", Some(&message)))
 }
 
 /// The emitter's refusal as an engine-JSON door answers it. A raw refusal the rulings place (11 and 12 of
@@ -605,7 +609,8 @@ fn emitter_refusal(e: JavaError, read_again: impl FnOnce() -> Answer<()>) -> Jav
 }
 
 /// `SpecParser.lambdaJson(text, sourceInformation)`: a lambda at the engine's dialect (`parseLambda`), emitted as
-/// legend-engine's lambda JSON (`ProtocolEmitter.emitLambda`), cut without its spans when `spans` is off. On the
+/// legend-engine's lambda JSON (`ProtocolEmitter.emitLambda`), every span stripped when `spans` is off
+/// (`SourceInformation.stripAll`, main's J35). On the
 /// caller's thread, which needs a big stack ([`PARSE_STACK`]).
 pub fn lambda_json(text: &[u16], spans: bool) -> Answer<Vec<u16>> {
     let lam = lambda(text)?;
@@ -616,16 +621,13 @@ pub fn lambda_json(text: &[u16], spans: bool) -> Answer<Vec<u16>> {
                 .map_err(JavaError::placed)
         })
     })?;
-    Ok(if spans {
-        json
-    } else {
-        crate::source_information::without_spans(&json)
-    })
+    if spans { Ok(json) } else { stripped(&json) }
 }
 
-/// An engine door's two canonical forms, as Java's `FrontEngineAnswers.forms` writes them: with its source information
-/// and without it (`A\t<json>`, or the error's form twice). `door` is `document` or `lambdaJson`. On a thread of
-/// [`PARSE_STACK`].
+/// An engine door's two canonical forms, as the front oracle asks them of the doors (`FrontEngineAnswers.shimForms`):
+/// with its source information and without it -- every span stripped (`SourceInformation.stripAll`, main's J35, since
+/// the merge of main at `8d6bc27c5`) -- (`A\t<json>`, or the error's form twice; a no-spans form `stripAll` refuses is
+/// its error's form). `door` is `document` or `lambdaJson`. On a thread of [`PARSE_STACK`].
 pub fn engine_forms(door: &str, text: &[u16]) -> (Vec<u16>, Vec<u16>) {
     let answer = on_parse_stack(|| match door {
         "document" => document(text, true),
@@ -634,8 +636,8 @@ pub fn engine_forms(door: &str, text: &[u16]) -> (Vec<u16>, Vec<u16>) {
     });
     match answer {
         Ok(json) => {
-            let bare = crate::source_information::without_spans(&json);
-            (canonical_units(Ok(json)), canonical_units(Ok(bare)))
+            let bare = stripped(&json);
+            (canonical_units(Ok(json)), canonical_units(bare))
         }
         Err(e) => {
             let form = canonical_units(Err(e));
