@@ -78,7 +78,9 @@ public final class RustDialect implements SqlDialect {
         } catch (LiteRefusal refusal) {
             throw rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
         }
-        return Json.parse(answer, new Json.Config(64));
+        // an answer is as deep as the query it answers (a statement's raise sites carry their operands as MIR, a
+        // wide sum's nesting: //core:iq_parity_test, stage B, 2026-12-01): read at the plan reader's depth
+        return Json.parse(answer, new Json.Config(com.legend.executionplan.PlanJson.MAX_DEPTH));
     }
 
     private Json.Node call(String op) {
