@@ -19,7 +19,8 @@ Measured by `tests/dialect_differential.rs` over `//rust/oracles:mir_dump` (`mir
 dialects left after the H2 family's switch), `//rust/oracles:sqlite_arms` (`mir/sqlite-arms.jsonl`, the SQLite arms no
 lane reaches, rendered by Java's own SQLite), `//rust/oracles:dialect_arms` (`mir/dialect-arms.jsonl`, the eight dialects
 left to port over inputs that reach every arm each decides, rendered by Java's own dialects) and
-`mir/tagged-engine.jsonl` (the one engine-text query holding a tagged value, as the shim sends it), an input more than one holds (the same dialect, op, configuration and MirJson; an
+`mir/tagged-engine.jsonl` (the one engine-text query holding a tagged value, as the shim sends it; deleted 2026-12-01 with
+the engine-text dialects), an input more than one holds (the same dialect, op, configuration and MirJson; an
 engine-text dialect's default configuration and the first dump's none are one) counted once:
 
 - `<dialect>_renders_as_java_does` (`duckdb_`, `h2_`, `h2modern_`, `enginestyleh2_`, `enginestyledb2_`,
@@ -40,7 +41,7 @@ engine-text dialect's default configuration and the first dump's none are one) c
 
 ```
 cd rust
-LITE_ORACLES="<mir-dump.jsonl> <h2-dump.jsonl> $PWD/oracles/mir/tagged-engine.jsonl <dialects-dump.jsonl> <sqlite-arms.jsonl> <dialect-arms.jsonl>" \
+LITE_ORACLES="<mir-dump.jsonl> <h2-dump.jsonl> <dialects-dump.jsonl> <sqlite-arms.jsonl> <dialect-arms.jsonl> ..." \
   cargo test --release -p lite-dialect --test dialect_differential -- --ignored --nocapture
 ```
 
@@ -70,6 +71,20 @@ corpus lanes' scan order, `:suite_enginetext`). Every dialect renders all of its
 DuckDb 69,929, H2 33,610, EngineStyleH2 3,564, EngineStyleDB2 1,464, EngineStyleComposite 1,431, Postgres 20,602,
 SQLite 5,220, Trino 4,566, Databricks 4,562, ClickHouse 4,572, BigQuery 4,563, Snowflake 4,572, MariaDb 4,553, MySql
 4,547, MongoDb 3,985.
+
+**Since `main`'s merge at `8d6bc27c5` (stage B, rulings 46 and 48, 2026-11-30; re-frozen 2026-12-01).** The 21 frozen
+files are `main`'s Java's answers in `main`'s form (`oracles/mir/ReAnswer.java`): every input `main`'s MirJson reads is
+written again in its form, and 6,682 answers moved, each a hunk of the B2 replay measured commit by commit
+(`oracles/mir/attribution-2026-11-30-stageB.tsv`); 86,903 lines `main` no longer reads or answers are gone (a Cast or
+Case with no reason above all; the engine-text dialects and ops, and with them `:suite_enginetext` and
+`mir/tagged-engine.jsonl`). New: the B2 replay's arms (`//rust/oracles:stageb_arms`, one file per helper and theme),
+`main`'s own suite's calls at `8d6bc27c5` (`:suite_8d6bc27c5`, `_upstream`, `_scan`, `_tagged` in the seam's form,
+`_raw`), Java's crashes (`:crashes`, compared with nothing: `dialect_crash_test` answers each without a panic) and the
+deliberate list (`oracles/mir/deliberate-differences.tsv`: register S1113's six SQLite statements, which `main` answers
+two ways; a listed statement is held to the list, never counted identical). Every dialect renders all of its distinct
+inputs as `main`'s Java does, SQLite's six listed aside: DuckDb 162,480, H2 109,626, Postgres 65,131, SQLite 37,812,
+Snowflake 34,977, ClickHouse 34,926, BigQuery 17,588, Databricks 17,577, MariaDb 17,521, MySql 17,515, Trino 17,504,
+MongoDb 15,148.
 
 # DuckDB
 

@@ -73,6 +73,8 @@ test_suite(
         # oracles
         "//rust/lite-dialect:lite_dialect_test",
         "//rust/lite-dialect:dialect_differential_test",
+        # every Rust dialect answers Java's crash inputs without a panic (2026-12-01, the merge of main at 8d6bc27c5)
+        "//rust/lite-dialect:dialect_crash_test",
         # the front end in Rust (docs/rust-port/PHASE2.md): the lexer, held to the Java lexer's every token stream over
         # the front oracle's texts
         "//rust/lite-front:lite_front_test",

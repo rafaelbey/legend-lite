@@ -8,4 +8,9 @@
 # into the port; ruling 46), the lines main no longer reads dropped, and stage A's arms and the suite's dump
 # (mir/stage-*-arms.jsonl.zst, mir/suite-*.jsonl.zst) added; measured 2026-11-24: all of them, every row that
 # moved a hunk of the replay (mir/attribution-2026-11-23-stageA.tsv).
-20602
+# 20602 -> 65131 (2026-11-30, measured 2026-12-01): the oracles re-frozen from main's Java at 8d6bc27c5 (stage B, the
+# merge of main into the port; ruling 46 pinned by ruling 48), the lines main no longer reads or answers dropped, its
+# JDK crashes moved to mir/crashes.jsonl.zst, and stage B's arms and main's own suite's dump
+# (mir/stageb-*-arms.jsonl.zst, mir/suite-8d6bc27c5*.jsonl.zst) added; measured: all of them, every row that moved a
+# hunk of the replay (mir/attribution-2026-11-30-stageB.tsv).
+65131

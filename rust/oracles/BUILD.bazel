@@ -8,9 +8,9 @@ exports_files(
         # Java's Character predicates over every code point (JavaCompatExtras.java): lite-javacompat's character
         # module is held to it
         "java-compat/extras/char-classes.tsv",
-        # the engine-text query holding a tagged value, as the shim sends it (mir/MANIFEST.tsv): the dialects'
-        # differential reads it
-        "mir/tagged-engine.jsonl",
+        # the MIR oracles' deliberate differences (mir/MANIFEST.tsv; 2026-12-01, the merge of main at 8d6bc27c5, part
+        # B3: register S1113's six SQLite statements): the dialects' differential reads them
+        "mir/deliberate-differences.tsv",
         # the records the parser's doors can return (front/MANIFEST.tsv): what the front end's codec covers
         "front/schema.json",
         # the type family's answers (types/MANIFEST.tsv; 2026-11-11, phase 3 slice 1a): lite-types' differential reads
@@ -156,11 +156,99 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
-zstd_decompress(
-    name = "suite_enginetext",
+# The merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01; mir/MANIFEST.tsv): main's own suite at 8d6bc27c5, every
+# call it made to a dialect that no frozen file holds (a probe of main's checkout, one run of its `bazel test //...`),
+# answered by main's Java (mir/ReAnswer.java) -- the product's dialects, the edge's upstream style (main's edge.PureText),
+# its DuckDB under the corpus lanes' scan order, the tagged values and lists in the dialect seam's form, the raw
+# statements -- for every dialect's differential and (but the raw statements, which hold no MirJson) the MIR's round
+# trip. (The engine texts read back as fromEngineText, :suite_enginetext, went with the engine-text dialects.)
+[zstd_decompress(
+    name = "suite_8d6bc27c5" + part.replace("-", "_"),
     testonly = True,
-    src = "mir/suite-enginetext.jsonl.zst",
-    out = "mir/suite-enginetext.jsonl",
+    src = "mir/suite-8d6bc27c5%s.jsonl.zst" % part,
+    out = "mir/suite-8d6bc27c5%s.jsonl" % part,
+    visibility = ["//rust:__subpackages__"],
+) for part in [
+    "",
+    "-upstream",
+    "-scan",
+    "-tagged",
+    "-raw",
+]]
+
+# Java's JDK crashes over the oracles' inputs (2026-12-01; mir/MANIFEST.tsv): main's answers that are an
+# IndexOutOfBounds, a ClassCast or a NullPointer of a malformed tree (MaySkipCensusTest's above all), moved out of the
+# files the differential compares by the stage B lead's rule -- compared with nothing, each answered by every Rust dialect
+# without a panic (//rust/lite-dialect:dialect_crash_test) -- and read back by the MIR's round trip.
+zstd_decompress(
+    name = "crashes",
+    testonly = True,
+    src = "mir/crashes.jsonl.zst",
+    out = "mir/crashes.jsonl",
+    visibility = ["//rust:__subpackages__"],
+)
+
+# The arms of stage B's replay (the merge of main at 8d6bc27c5, 2026-11-30; mir/MANIFEST.tsv): inputs main's
+# constructors make that no dumped input reaches, one file per helper and theme, each answered by main's dialects
+# (mir/ArmsA.java, ArmsB.java, ArmsStyle.java, TaggedArms.java): for every dialect's differential, as :stageb_arms, and
+# but the style's raw statements and facts (no MirJson) the MIR's round trip, as :stageb_mir_arms.
+_STAGEB_ARMS = [
+    "dialecta-doubles",
+    "dialecta-fns",
+    "dialecta-texts",
+    "dialectb-exists",
+    "dialectb-jsoncast",
+    "dialectb-lateral",
+    "dialectb-merge",
+    "dialectb-negation",
+    "dialectb-passed",
+    "dialectb-raw",
+    "dialectb-rows",
+    "style-facts",
+    "style-raw",
+    "style-scan",
+    "style-texts",
+    "tagged-tagged",
+    "tagged-upstream",
+    "tagged-raise",
+]
+
+# the ops that hold no MirJson: the style's raw statements and facts
+_STAGEB_NO_MIR = [
+    "style-facts",
+    "style-raw",
+]
+
+[zstd_decompress(
+    name = "stageb_%s_arms" % theme.replace("-", "_"),
+    testonly = True,
+    src = "mir/stageb-%s-arms.jsonl.zst" % theme,
+    out = "mir/stageb-%s-arms.jsonl" % theme,
+    visibility = ["//rust:__subpackages__"],
+) for theme in _STAGEB_ARMS]
+
+filegroup(
+    name = "stageb_arms",
+    testonly = True,
+    srcs = [":stageb_%s_arms" % theme.replace("-", "_") for theme in _STAGEB_ARMS],
+    visibility = ["//rust:__subpackages__"],
+)
+
+filegroup(
+    name = "stageb_mir_arms",
+    testonly = True,
+    srcs = [":stageb_%s_arms" % theme.replace("-", "_") for theme in _STAGEB_ARMS if theme not in _STAGEB_NO_MIR],
+    visibility = ["//rust:__subpackages__"],
+)
+
+# The MIR codec's constructed inputs at 8d6bc27c5 (stage B's SQL helper, 2026-11-30; mir/MirOracle.java): every node
+# kind and field main's SQL tree gained, written by main's MirJson, and the inputs main's reader normalizes (an "input"
+# before its "mir"), answered by no dialect: for the MIR's round trip.
+zstd_decompress(
+    name = "stageb_sql_constructed",
+    testonly = True,
+    src = "mir/stageb-sql-constructed.jsonl.zst",
+    out = "mir/stageb-sql-constructed.jsonl",
     visibility = ["//rust:__subpackages__"],
 )
 
