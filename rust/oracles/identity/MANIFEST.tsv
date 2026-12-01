@@ -376,3 +376,12 @@ attribution-2026-11-23-stageA-keys.tsv.zst	the merge of main at 4dfbb5b76 (stage
 attribution-2026-11-30-stageB.tsv	the merge of main at 8d6bc27c5 (stage B): the identity oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	a75da23801992dfc80c9617b19da67a6be9bce3d94403b924d0c4d525e96be8c
 attribution-2026-11-30-stageB-keys.tsv.zst	the merge of main at 8d6bc27c5 (stage B): every moved, dropped, added and left-out key of hits.tsv (and its mir-ids and plan-ids rows), its causes and main's answer (MAINP1): 319489 lines	2043b7f6d2c594897a851a99cca4282439fac6e5bc183478b1165cf02da95042
 # THE MERGE OF MAIN AT 8d6bc27c5, STAGE B (end)
+# 2026-12-01 (the lead's decisions on the stage B re-freeze): ANON-ID is accepted as a left-out rule named here -- a
+# PCT channel A expression whose text holds legend-pure's anonymous id ('@_...'), which moves from run to run (the
+# head '@_006t0t2', main '@_006t0v2', the front oracle '@_006sikp' and '@_006si49' of earlier runs): its keys are left
+# out, frozen or new (2 new at stage B). The PCT-LETS rule's counter fix is accepted: rule (a) reaches a list-valued
+# first let. Its reach elsewhere, for the carried item: the front oracle's texts that prepend two or more captured
+# object lets, 46 by stage A's counter, are 53 by the fixed one; the names and typed oracles' query pairs of that
+# construction, 42 after the stage B re-key (38 by stage A's counter): ObjectIdentityTest's own 4 literal texts and
+# PCT channel A expressions as main's new lanes lean_sql_baseline_test and cast_case_census_test read them from
+# captured files (their keys answered alike by main: the order is the file's, not the JVM's), outside rule (a).

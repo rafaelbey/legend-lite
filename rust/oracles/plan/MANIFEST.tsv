@@ -60,10 +60,10 @@ execution-plans.tsv.zst	id TAB E TAB PlanJson (v61), sorted by id: 45,216 lines,
 # --ids rust/oracles/plan/plan-ids.tsv.zst`: all 16,247 plans rebuilt, each hashing to its id; every value's rebuilt text
 # to its key; every frame its row of the frame table; the index every value's frame; the rebuilt archive's SHA-256 the
 # archive's (below); the plans' ids exactly the test plan ids the host judge's rows name in plan-ids.
-test-plans-host.tsv.zst	id TAB T TAB the plan's text outlined, sorted by id: 61,494 lines in 221 frames (17,024 in 89 before stage B); re-frozen 2026-11-13, 2026-11-14 twice and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (61,494 lines in 221 frames; below)	ef479b47f28259e8936e7b62604b966e38b16a250c26272f3840438e4e5840c4
-test-plan-values.tsv.zst	key TAB the value's text outlined, in the order the plans first reach them: 78,865 lines in 83 frames (30,477 in 42 before stage B); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines in 83 frames; below)	e5a83ca6aed5b6f73fc7380d2e317f0ab405697af7bc845f23925814e2ad8c00
-test-plan-values-index.tsv.zst	a value's key's first 16 hex digits TAB the values frame it is in, sorted: 78,865 lines (30,477 before stage B); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines; below)	6a7b3d96e211766fb3a7f4e91be50f2587fdd3ec1612e3c951971827224258e9
-test-plan-frames.tsv	store TAB frame TAB first key TAB byte offset TAB byte length TAB lines, the 304 frames of the two stores (131 before stage B) (plain text: its own SHA-256); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (the 304 frames of the two stores; below)	43718824238b65478addb681af8fbc36e72e20a4807576a497c0259bbf5a6f68
+test-plans-host.tsv.zst	id TAB T TAB the plan's text outlined, sorted by id: 61,494 lines in 20 frames (17,024 in 89 before stage B; 221 at stage B's defaults, below); re-frozen 2026-11-13, 2026-11-14 twice and 2026-11-23 (the typer slice's stage 1c); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (61,494 lines in 221 frames; below)	0a97ad92809d78b6de91ad0b47efbad3c651200795cd01beb64566434e44a989
+test-plan-values.tsv.zst	key TAB the value's text outlined, in the order the plans first reach them: 128,256 lines in 11 frames (30,477 in 42 before stage B; 78,865 at stage B's defaults, below); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines in 83 frames; below)	c5309ba480fcb78c82131470aa4fb01f336fb52630a1d2ef6d8c49173f0bf143
+test-plan-values-index.tsv.zst	a value's key's first 16 hex digits TAB the values frame it is in, sorted: 128,256 lines (30,477 before stage B); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (78,865 lines; below)	13904be883c9a597b65a2e8b1927eb2d45c8a58737d5f9e6fc812e54d06347a1
+test-plan-frames.tsv	store TAB frame TAB first key TAB byte offset TAB byte length TAB lines, the 31 frames of the two stores (131 before stage B) (plain text: its own SHA-256); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (the 304 frames of the two stores; below)	a5c28f433cea105ab1bdbc3062a77b1b205dea9b8fa049565d9a1412db3ed226
 # THE ARCHIVE THEY ARE MADE FROM (kept outside git): the same plans as one stream, id TAB T TAB the TestPlanJson (v11)
 # text, sorted by id: 16,247 lines, 30,212,521,643 characters (the stress suites' plans carry their test data's CSV
 # several times over, about 2.5 MB each, and compress about 900 to 1).
@@ -337,3 +337,22 @@ attribution-2026-11-23-stageA.tsv	the merge of main at 4dfbb5b76 (stage A): the 
 # cf40407ee5ccee4c0277e4bff5fe3b540bd9acca644f11f53761ab1250ca7956.
 attribution-2026-11-30-stageB.tsv	the merge of main at 8d6bc27c5 (stage B): the plan oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	595c5ff6187a3af47c64aa08a8141da7e99580330e9666300d7aa80002f91519
 # THE MERGE OF MAIN AT 8d6bc27c5, STAGE B (end)
+# 2026-12-01 (the lead's decision on the 10 MB rule; stage B, part B3, the probe helper): THE HOST STORE RE-MADE
+# WITHIN THE RULE, no plan dropped and no reader changed. The writer's own parameters measured on the stage B host
+# archive (b5869db7...; port-scratch/mergeB/helpers/probe/tools/store_sweep.sh and store_sweep2.sh, the four files'
+# bytes each): at the defaults (--min 8192 --frame 2097152) test-plans-host 15,829,687; --min 4096, 2,048, 1,024 or
+# 512 bring it to 13.1, 12.0, 11.7 and 11.4 MB while the values store grows (10.0, 12.5, 15.3, 17.7 MB); frames of 4,
+# 8 and 32 MiB at --min 8192 give 13.8, 12.1 and 10.6 MB; --min 2048 or 1024 with 16 MiB frames leave the values store
+# at 11.0 and 14.1 MB, --min 2048 with 32 MiB frames at 10.8. The one setting with every file under 10 MB: --min 4096
+# --frame 16777216 (16 MiB frames) -- test-plans-host.tsv.zst 9,738,054 bytes in 20 frames, test-plan-values.tsv.zst
+# 8,450,123 in 11, the index 1,040,955, the frame table 3,513. MADE by `python3 rust/tools/test-plan-texts.py write
+# <the stage B host archive> <dir> --min 4096 --frame 16777216`, twice, byte for byte the same, and CHECKED by `check
+# rust/oracles/plan --sha b5869db7... --ids rust/oracles/plan/plan-ids.tsv.zst`: all 61,494 plans rebuilt to their ids
+# (18,616,284,483 characters), every one of the 128,256 values to its key, the rebuilt archive's SHA-256 the
+# archive's, the store's ids exactly the host rows'; the reader: 151 ms a plan from a fresh reader (decompressing a
+# median 33.6 MB), 16 ms from one reader. The stage B block's sentence on the rule's exception is superseded; main's
+# equality_positions_pin_test still plans 50,483 of the 61,494. Previous SHA-256s (stage B's defaults):
+# test-plans-host.tsv ef479b47f28259e8936e7b62604b966e38b16a250c26272f3840438e4e5840c4, test-plan-values.tsv
+# e5a83ca6aed5b6f73fc7380d2e317f0ab405697af7bc845f23925814e2ad8c00, test-plan-values-index.tsv
+# 6a7b3d96e211766fb3a7f4e91be50f2587fdd3ec1612e3c951971827224258e9, test-plan-frames.tsv
+# 43718824238b65478addb681af8fbc36e72e20a4807576a497c0259bbf5a6f68.
