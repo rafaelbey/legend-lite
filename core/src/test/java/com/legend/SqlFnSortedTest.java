@@ -546,11 +546,14 @@ class SqlFnSortedTest {
      *  {@code AnsiSqlRenderer}, the one root of the product's dialects, MongoDb's too -- at its home, or an edge class
      *  implementing {@code SqlDialect} (the edge's own renderers). The review of 091b9bde36, 2026-11-18, MUST-FIX 3: any
      *  class implementing the interface in the dialects' package counted, so a helper nesting one two levels down
-     *  passed its reads off as a renderer's. */
+     *  passed its reads off as a renderer's. On the Rust port (2026-12-01, stage B's style replay) the renderer's root
+     *  is the Rust library's ({@link #RUST_PORTS}): no Java class is a renderer (the dialects are shims over the
+     *  library, naming no function), and the planted renderers stand on {@link #PLANTED_ROOT}, the root's stand-in --
+     *  a class implementing {@code SqlDialect} by itself is still none. */
     static boolean renderer(JavaClass c) {
         for (java.util.Optional<JavaClass> x = java.util.Optional.of(c); x.isPresent(); x = x.get().getEnclosingClass()) {
             String name = x.get().getName();
-            if ((x.get().isAssignableTo(ANSI) && rendererHome(name))
+            if (((x.get().isAssignableTo(ANSI) || x.get().isAssignableTo(PLANTED_ROOT)) && rendererHome(name))
                     || (name.startsWith("com.legend.edge.") && x.get().isAssignableTo(SqlDialect.class.getName()))) {
                 return true;
             }
@@ -559,6 +562,10 @@ class SqlFnSortedTest {
     }
 
     private static final String ANSI = "com.legend.sql.dialect.AnsiSqlRenderer";
+
+    /** The planted renderers' root on the Rust port, standing in for {@link #ANSI} (B1's fit of the planted dialects,
+     *  2026-11-30; read here since 2026-12-01): a test class, which no product or edge jar can extend. */
+    private static final String PLANTED_ROOT = "com.legend.sql.dialect.PlantedDialectBase";
 
     /** What a renderer's code may hand back without carrying a value out: nothing, a primitive, text, or the writer. */
     private static final Set<String> RENDERED = Set.of("void", "boolean", "byte", "char", "short", "int", "long",
@@ -726,11 +733,182 @@ class SqlFnSortedTest {
         return out.toString();
     }
 
+
+    // ---- the Rust port (stage B's style replay, 2026-12-01; the owner's ruling 48) ------------------------------------
+
+    /** THE RUST PORT'S CLASSES (rust/lite-dialect/PARITY.md): main's renderer root, its writer, and its dialect passes --
+     *  {@code com.legend.sql.dialect} classes that are no renderer -- are the Rust library's on the port, so the jars
+     *  hold none of these names and none of the passes' writes. Each, by main's class name, with the Rust sources that
+     *  port it (rust/lite-dialect; a directory is a module's files). The pins above keep main's names; a pinned write of
+     *  a ported pass is read from its sources ({@link #ported}); GuardNamesExistTest reads this map (each name absent on
+     *  purpose). A ported class found in the jars again fails ({@link #javaAgain}). */
+    static final Map<String, List<String>> RUST_PORTS = Map.ofEntries(
+            Map.entry("com.legend.sql.dialect.AnsiSqlRenderer", List.of("src/renderer.rs", "src/ansi.rs")),
+            Map.entry("com.legend.sql.dialect.SqlWriter", List.of("src/writer.rs")),
+            Map.entry("com.legend.sql.dialect.SqlWriter$Piece", List.of("src/writer.rs")),
+            Map.entry("com.legend.sql.dialect.AsOfAsPick", List.of("src/shared_passes.rs")),
+            Map.entry("com.legend.sql.dialect.CarrierStrategies", List.of("src/carrier.rs", "src/carrier")),
+            Map.entry("com.legend.sql.dialect.CellTexts", List.of("src/texts.rs")),
+            Map.entry("com.legend.sql.dialect.CheckedDefectsToLists", List.of("src/passes.rs")),
+            Map.entry("com.legend.sql.dialect.CommonSubexpressions",
+                    List.of("src/common_subexpressions.rs", "src/common_subexpressions")),
+            Map.entry("com.legend.sql.dialect.CorrelatedFiltersAsJoins", List.of("src/correlated_filters.rs")),
+            Map.entry("com.legend.sql.dialect.DateTimeCanonText", List.of("src/texts.rs")),
+            Map.entry("com.legend.sql.dialect.DateTimeText", List.of("src/texts.rs")),
+            Map.entry("com.legend.sql.dialect.ExplosionMarkers",
+                    List.of("src/explosion_markers.rs", "src/explosion_markers")),
+            Map.entry("com.legend.sql.dialect.FloatShortestText", List.of("src/passes.rs", "src/float_text.rs")),
+            Map.entry("com.legend.sql.dialect.FoldToListReduce", List.of("src/passes.rs")),
+            Map.entry("com.legend.sql.dialect.FoldsAsRecursiveCtes", List.of("src/bigquery/folds.rs")),
+            Map.entry("com.legend.sql.dialect.FrameGuard", List.of("src/ansi.rs")),
+            Map.entry("com.legend.sql.dialect.LateralExplodeToUnion", List.of("src/h2_passes.rs", "src/h2_passes")),
+            Map.entry("com.legend.sql.dialect.MongoDbPipeline", List.of("src/mongodb/pipeline.rs")),
+            Map.entry("com.legend.sql.dialect.OuterJoinResidualsAsMatches", List.of("src/clickhouse/passes_own.rs")),
+            Map.entry("com.legend.sql.dialect.OuterJoinSubqueryFilters", List.of("src/passes.rs")),
+            Map.entry("com.legend.sql.dialect.PivotAsGroupBy", List.of("src/shared_passes.rs")),
+            Map.entry("com.legend.sql.dialect.QuantileOrder", List.of("src/passes.rs")),
+            Map.entry("com.legend.sql.dialect.SameValuesForm", List.of("src/same_values.rs")),
+            Map.entry("com.legend.sql.dialect.SelectMerge", List.of("src/select_levels.rs", "src/select_levels")),
+            Map.entry("com.legend.sql.dialect.StoredReads", List.of("src/passes.rs")),
+            Map.entry("com.legend.sql.dialect.StringCountsAsInt", List.of("src/shared_passes.rs")),
+            Map.entry("com.legend.sql.dialect.WholePartitionOrderedSets",
+                    List.of("src/shared_passes.rs", "src/shared_passes")),
+            Map.entry("com.legend.sql.dialect.WindowAggregatesAsCorrelated", List.of("src/mariadb/passes_family.rs")));
+
+    /** The functions a ported pass alone writes on the product's side, measured on main at 8d6bc27c5 (no pin names
+     *  them: no edge class writes them): CONCAT_WS, CellTexts' join of a row's cells; FLOOR_RAW, FloatShortestText's
+     *  whole-number test. Read from the pass's sources ({@link #ported}). */
+    static final Map<String, Set<String>> PORTED_SOLE_WRITES = Map.of(
+            "CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"),
+            "FLOOR_RAW", Set.of("com.legend.sql.dialect.FloatShortestText"));
+
+    /** The nodes a ported pass alone writes on the product's side, with the Rust spelling of the node's making (the
+     *  library builds a node through its constructor helper): StoredRead, StoredReads' read of a column as stored. */
+    static final Map<String, Set<String>> PORTED_NODES = Map.of(
+            "com.legend.sql.SqlExpr$StoredRead", Set.of("com.legend.sql.dialect.StoredReads"));
+
+    /** The writes an EDGE class's ported pass makes on main, which the jars no longer show: legend-engine's scan order,
+     *  main's {@code edge.StableScanOrder} (the edge's since W6), is the Rust library's upstream style's on the port
+     *  (src/scan_order.rs, run by its DuckDB alone), the Java class keeping only its count. Read from that source as
+     *  {@link #ported} reads a product pass's ({@link #portedEdge}). */
+    static final Map<String, Set<String>> PORTED_EDGE_AGG = Map.of("LIST", Set.of("com.legend.edge.StableScanOrder"));
+
+    static final Map<String, List<String>> EDGE_PORTS = Map.of("com.legend.edge.StableScanOrder",
+            List.of("src/scan_order.rs"));
+
+    /** {@code writers} with each edge write of {@code pins} read from its Rust sources ({@link #EDGE_PORTS}), as
+     *  {@link #ported} reads a product pass's. */
+    static void portedEdge(Map<String, Set<String>> writers, Map<String, Set<String>> pins,
+            java.util.function.Function<String, java.util.regex.Pattern> spelling, Map<String, String> sources,
+            List<String> missing) {
+        new TreeMap<>(pins).forEach((name, classes) -> new TreeSet<>(classes).forEach(c -> {
+            StringBuilder text = new StringBuilder();
+            EDGE_PORTS.get(c).forEach(where -> text.append(sources.getOrDefault(where, "")));
+            if (spelling.apply(name).matcher(text).find()) {
+                writers.computeIfAbsent(name, k -> new TreeSet<>()).add("edge: " + c);
+            } else {
+                missing.add(name + " <- " + c + ": " + EDGE_PORTS.get(c) + " write it no more");
+            }
+        }));
+    }
+
+    static final Map<String, String> PORTED_NODE_SPELLINGS = Map.of(
+            "com.legend.sql.SqlExpr$StoredRead", "build::stored_read(");
+
+    /** The Rust library's dialect sources (the target's {@code core.lite_dialect_sources}), by their path from
+     *  rust/lite-dialect, each without its own test module (a source's last item, under {@code #[cfg(test)]}); the test
+     *  files left out. */
+    static Map<String, String> rustSources() {
+        Map<String, String> out = new TreeMap<>();
+        try {
+            for (java.nio.file.Path f : com.legend.testing.Runfile.listed("core.lite_dialect_sources")) {
+                String path = f.toString().replace('\\', '/');
+                int at = path.lastIndexOf("/rust/lite-dialect/");
+                String rel = at >= 0 ? path.substring(at + "/rust/lite-dialect/".length()) : path;
+                if (!rel.startsWith("src/") || rel.endsWith("tests.rs") || rel.contains("/tests/")) {
+                    continue;
+                }
+                String text = java.nio.file.Files.readString(f);
+                int tests = text.indexOf("#[cfg(test)]\nmod tests {");
+                out.put(rel, tests >= 0 ? text.substring(0, tests) : text);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        assertTrue(out.containsKey("src/passes.rs"), "the Rust library's sources are read: " + out.keySet());
+        return out;
+    }
+
+    /** The text of {@code ported}'s Rust sources: its files, and a directory's files under it. */
+    static String portText(Map<String, String> sources, String ported) {
+        StringBuilder out = new StringBuilder();
+        for (String where : RUST_PORTS.get(ported)) {
+            sources.forEach((path, text) -> {
+                if (path.equals(where) || path.startsWith(where + "/")) {
+                    out.append(text).append('\n');
+                }
+            });
+        }
+        return out.toString();
+    }
+
+    /** A constant's Rust name: main's {@code CONCAT_WS} is the library's {@code ConcatWs}. */
+    static String rustName(String constant) {
+        StringBuilder out = new StringBuilder();
+        for (String w : constant.split("_")) {
+            out.append(w.charAt(0)).append(w.substring(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        return out.toString();
+    }
+
+    /** {@code writers} with each pinned write of a ported class ({@code pins}: a name -> its writers, the ported among
+     *  them) read from the class's Rust sources: the sources name it ({@code spelling} of the name), and the class is
+     *  then a product writer of it. A pinned write its sources do not name is put to {@code missing}. A write no pin
+     *  names is not looked for: what a ported pass writes beyond main's pins stays unmeasured (the limit). */
+    static void ported(Map<String, Set<String>> writers, Map<String, Set<String>> pins,
+            java.util.function.Function<String, java.util.regex.Pattern> spelling, Map<String, String> sources,
+            List<String> missing) {
+        new TreeMap<>(pins).forEach((name, classes) -> new TreeSet<>(classes).forEach(c -> {
+            if (!RUST_PORTS.containsKey(c)) {
+                return;
+            }
+            if (spelling.apply(name).matcher(portText(sources, c)).find()) {
+                writers.computeIfAbsent(name, k -> new TreeSet<>()).add("product: " + c);
+            } else {
+                missing.add(name + " <- " + c + ": " + RUST_PORTS.get(c) + " write it no more");
+            }
+        }));
+    }
+
+    /** A function's spelling in the library (its alias {@code F} too). */
+    static java.util.regex.Pattern rustFn(String name) {
+        return java.util.regex.Pattern.compile("\\b(?:SqlFn|F)::" + rustName(name) + "\\b");
+    }
+
+    /** An aggregate function's spelling in the library. */
+    static java.util.regex.Pattern rustAgg(String name) {
+        return java.util.regex.Pattern.compile("\\bAggFn::" + rustName(name) + "\\b");
+    }
+
+    /** The ported classes ({@code ported}) found in {@code classes} again: a pass the port moved to the library,
+     *  written in Java again. */
+    static List<String> javaAgain(JavaClasses classes, Set<String> ported) {
+        return ported.stream().filter(classes::contain).sorted().toList();
+    }
+
     @Test
     void theSortIsMeasured() {
         JavaClasses classes = importJars("legend.product.jars", "legend.authored.jars", "legend.edge.jars");
         Map<String, Set<String>> writers = fnWriters(classes, SqlFnSortedTest::edgeSide);
         assertTrue(writers.size() > 150, "the functions' writers are read: " + writers.size());
+        // the Rust port (2026-12-01): a ported pass's pinned writes read from its sources, its class Java no more
+        assertEquals(List.of(), javaAgain(classes, RUST_PORTS.keySet()), "a pass the port moved to the Rust library is"
+                + " Java again");
+        Map<String, String> sources = rustSources();
+        List<String> missing = new ArrayList<>();
+        ported(writers, BOTH_WRITERS, SqlFnSortedTest::rustFn, sources, missing);
+        ported(writers, PORTED_SOLE_WRITES, SqlFnSortedTest::rustFn, sources, missing);
+        assertEquals(List.of(), missing, "a ported pass's pinned write is gone from its Rust sources");
         List<String> values = Arrays.stream(SqlFn.values()).map(Enum::name).toList();
         List<String> wrong = misSorted(sorted(), NO_WRITER, measured(writers, values));
         assertEquals(List.of(), wrong, "a function's sort and its writers differ (one the edge alone writes is"
@@ -799,6 +977,12 @@ class SqlFnSortedTest {
         JavaClasses classes = importJars("legend.product.jars", "legend.authored.jars", "legend.edge.jars");
         String owner = com.legend.sql.SqlAgg.Fn.class.getName();
         Map<String, Set<String>> writers = constantWriters(classes, SqlFnSortedTest::edgeSide, owner, FN_READERS.keySet());
+        // the Rust port (2026-12-01): a ported pass's pinned writes read from its sources
+        List<String> missing = new ArrayList<>();
+        Map<String, String> sources = rustSources();
+        ported(writers, BOTH_AGG, SqlFnSortedTest::rustAgg, sources, missing);
+        portedEdge(writers, PORTED_EDGE_AGG, SqlFnSortedTest::rustAgg, sources, missing);
+        assertEquals(List.of(), missing, "a ported pass's pinned write is gone from its Rust sources");
         List<String> values = Arrays.stream(com.legend.sql.SqlAgg.Fn.values()).map(Enum::name).toList();
         Set<String> product = new TreeSet<>(values);
         product.removeAll(EDGE_ONLY_AGG);
@@ -995,6 +1179,11 @@ class SqlFnSortedTest {
         Set<String> rebuilds = new TreeSet<>();
         Map<String, Set<String>> writers = nodeWriters(classes, nodes, SqlFnSortedTest::edgeSide,
                 SqlFnSortedTest::nodeRebuilder, rebuilds);
+        // the Rust port (2026-12-01): a node a ported pass alone writes read from its sources
+        List<String> missing = new ArrayList<>();
+        ported(writers, PORTED_NODES, n -> java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(
+                PORTED_NODE_SPELLINGS.get(n))), rustSources(), missing);
+        assertEquals(List.of(), missing, "a ported pass's node is gone from its Rust sources");
         Set<String> edgeWritten = new TreeSet<>(EDGE_ONLY_NODES);
         edgeWritten.addAll(OPEN_NODES.keySet());
         Map<String, Kind> sort = nodeSort(nodes, edgeWritten);
@@ -1008,6 +1197,25 @@ class SqlFnSortedTest {
         assertEquals(new TreeSet<>(REBUILDS_OF_NON_PRODUCT_NODES.keySet()), rebuildsOfNonProductNodes(rebuilds, sort,
                 NO_WRITER_NODES), "a construction of a node the product does not write, read as a rebuild: a rebuild is"
                 + " a row of REBUILDS_OF_NON_PRODUCT_NODES with its dated reason, a factory is a product writer");
+    }
+
+    /** Planted (the Rust port, 2026-12-01): a ported pass's pinned write its sources name no more, and one they name,
+     *  each read so; a ported class found in Java again is named. */
+    @Test
+    void thePortsReadingBites() {
+        Map<String, String> sources = Map.of("src/texts.rs", "call(SqlFn::ConcatWs, parts)", "src/passes.rs", "");
+        Map<String, Set<String>> writers = new TreeMap<>();
+        List<String> missing = new ArrayList<>();
+        ported(writers, Map.of("CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"), "FLOOR_RAW",
+                Set.of("com.legend.sql.dialect.FloatShortestText", "com.legend.lowering.Scalars")),
+                SqlFnSortedTest::rustFn, sources, missing);
+        assertEquals(Map.of("CONCAT_WS", Set.of("product: com.legend.sql.dialect.CellTexts")), writers);
+        assertEquals(List.of("FLOOR_RAW <- com.legend.sql.dialect.FloatShortestText: [src/passes.rs, src/float_text.rs]"
+                + " write it no more"), missing);
+        assertEquals("ConcatWs", rustName("CONCAT_WS"));
+        JavaClasses back = new ClassFileImporter().importClasses(com.legend.sql.dialect.PlantedDialectBase.class);
+        String planted = com.legend.sql.dialect.PlantedDialectBase.class.getName();
+        assertEquals(List.of(planted), javaAgain(back, Set.of(planted, "planted.Gone")), "a ported class in Java again");
     }
 
     /** Planted: a function added and one gone are each found. */
