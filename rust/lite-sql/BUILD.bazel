@@ -20,11 +20,12 @@ rust_test(
     visibility = ["//gates:__pkg__"],
 )
 
-# every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 28,841 lines since stage A's re-freeze, :h2_dump,
-# 23,900, and :dialects_dump, the ten dialects left after the H2 family, 13,863, :sqlite_arms, 371 SQLite inputs rendered
-# by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching every arm they decide;
-# :merge_arms, and stage A's arms and the suite's dump at main's 4dfbb5b76, 2026-11-23: :stage_arms, :suite_dump,
-# :suite_scan), read into the MIR
+# every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 18,116 lines since stage B's re-freeze of
+# 2026-12-01, :h2_dump, 11,168, and :dialects_dump, the ten dialects left after the H2 family, 6,063, :sqlite_arms, 208
+# SQLite inputs rendered by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching
+# every arm they decide; :merge_arms, and stage A's arms and the suite's dump at main's 4dfbb5b76: :stage_arms,
+# :suite_dump, :suite_scan; and stage B's at 8d6bc27c5: :stageb_mir_arms, :stageb_sql_constructed, :suite_8d6bc27c5 and
+# its _upstream, _scan and _tagged, :crashes -- every file in main's form), read into the MIR
 # and written back to the bytes Java wrote (tests/mir_round_trip.rs; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "mir_round_trip_test",
