@@ -50,9 +50,10 @@ pub const DIALECTS: &[&str] = &[
     "MongoDb",
 ];
 
-/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none), legend-engine's scan order
-/// (the edge's DuckDB's) and the style it spells in.
-pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "engineScanOrder", "style"];
+/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none) and the style it spells in.
+/// (`engineScanOrder`, legend-engine's scan order the edge's DuckDB read: gone with main's B9, `b014747715`, S446,
+/// merged 2026-12-02; the owner's ruling 52.)
+pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "style"];
 
 /// Every op the seam answers (`SEAM.md`, "Ops").
 pub const OPS: &[&str] = &[
@@ -86,7 +87,6 @@ pub const OPS: &[&str] = &[
     "duckdb.readsStored",
     "readsStored",
     "tableName",
-    "scanOrderFirings",
     "sharedRelationsInPlace",
     "passed",
 ];
@@ -108,12 +108,12 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
 }
 
-/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing, "engineScanOrder":
-/// bool}`), made fresh; a spec names no server version (`server` null or missing, since main's SqlDialect lost
-/// `forServer` on 2026-11-05; merged 2026-11-10). `style` chooses the edge's upstream style (main's `edge.PureText`
-/// dialect of the name; the owner's ruling 48), whose DuckDB alone reads `engineScanOrder` (true refused anywhere
-/// else). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone` among them:
-/// the dialects went 2026-11-30, as main's A2 deleted the Java printers).
+/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing}`), made fresh; a spec
+/// names no server version (`server` null or missing, since main's SqlDialect lost `forServer` on 2026-11-05; merged
+/// 2026-11-10). `style` chooses the edge's upstream style (main's `edge.PureText` dialect of the name; the owner's
+/// rulings 48 and 52). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone`
+/// among them: the dialects went 2026-11-30, as main's A2 deleted the Java printers; `engineScanOrder` since
+/// 2026-12-02, with main's B9).
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
     let spec = parse(spec).map_err(json)?;
     let Node::Obj(spec) = spec else {
@@ -133,15 +133,11 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             SPEC_FIELDS.join(", ")
         )));
     }
-    let engine_scan_order = match spec.get("engineScanOrder") {
-        None => false,
-        Some(_) => spec.bool("engineScanOrder").map_err(json)?,
-    };
-    // the style the dialect spells in (the owner's ruling 48): the product's, or the edge's upstream style (main's
-    // `edge.PureText` dialects), which alone reads legend-engine's scan order -- its DuckDB's (`scanOrderPasses`)
+    // the style the dialect spells in (the owner's rulings 48 and 52): the product's, or the edge's upstream style
+    // (main's `edge.PureText` dialects)
     let style = match spec.str_or_null("style").map_err(json)? {
         None => Style::Product,
-        Some(Style::UPSTREAM) => Style::Upstream { engine_scan_order },
+        Some(Style::UPSTREAM) => Style::Upstream,
         Some(other) => {
             return Err(Refusal::illegal_argument(format!(
                 "unknown style '{other}': a dialect spells in the product's (no style) or the edge's ('{}')",
@@ -149,17 +145,6 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             )));
         }
     };
-    if engine_scan_order && (style == Style::Product || name != "DuckDb") {
-        return Err(Refusal::illegal_argument(format!(
-            "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
-             upstream style (main's PureText.DuckDb alone reads it), not {name}'s{}",
-            if style == Style::Product {
-                ""
-            } else {
-                " in the upstream style"
-            }
-        )));
-    }
     let dialect: Box<dyn SqlDialect> = match name {
         "DuckDb" => Box::new(styled(DuckDb::new(), style)),
         "H2" => Box::new(styled(H2::new(), style)),
@@ -194,8 +179,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
     Ok(match op {
         "facts" => facts(d),
         "duckdb.tables" => duckdb_tables(),
-        // the process's StableScanOrder firings, every dialect's (Java's `StableScanOrder.firings()` adds them)
-        "scanOrderFirings" => number(crate::scan_order::firings() as i64),
         // every dialect's: each relation the query reads more than once written back where each read stands (Java's
         // `SharedRelationsInPlace.all().rewriteRoot(q)`, main's 4c3a2cfbe), which the database judge's side asks
         // (BodyDriver.planValue): the rewritten query's MirJson

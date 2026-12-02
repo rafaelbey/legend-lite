@@ -3068,7 +3068,7 @@ impl AnsiSqlRenderer for Postgres {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            F::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug

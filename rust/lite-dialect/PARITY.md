@@ -2071,3 +2071,11 @@ CSE ties).
   UTF-16 unit, a digit as Java's `Character.isDigit` says); MySQL's two-sided trim ends at the text's end alone
   (`, 1, 0, 'u'`, Java's `endAnchoredReplace`); DuckDB's Float text reads `-nan` as `NaN`; Snowflake's date-time text
   keeps nine digits (`FF9`).
+- The upstream style follows main's `PureText` (the owner's ruling 52): of ruling 48's seven hooks `src/upstream.rs`
+  keeps SQLite's `refuses_decimal_arithmetic` and H2's `h2_settings` (and `raw` until the tests' harness style); the
+  print forms (`spelling_passes`: PurePrintForms with PureDateTimePrint, TdsNullCells), `float_to_text` (each dialect's
+  `FLOAT_TO_TEXT` arm writes the product's text), MongoDB's `date_time_format` (the product's `...%L000Z` on both),
+  DuckDB's `engine_scan_order` with `scan_order.rs` (`StableScanOrder`, `ScanOrder`), the seam's `engineScanOrder`
+  field and its refusal and the op `scanOrderFirings` are gone (main's `27896bd5f9`, `3a77e88968`, `6c6fd266b4`,
+  `b014747715`, S446).
+

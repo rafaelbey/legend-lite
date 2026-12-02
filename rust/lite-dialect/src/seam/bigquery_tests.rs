@@ -35,7 +35,7 @@ fn facts_are_bigquerys() {
     );
     assert_eq!(
         refused(r#"{"dialect":"BigQuery","quoteIdentifiers":false}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style"
     );
 }
 

@@ -229,14 +229,13 @@ pub fn passed<D: AnsiSqlRenderer>(d: &D, query: SqlQuery) -> Result<SqlQuery, Re
     Ok(q)
 }
 
-/// What `render` runs (Java's `renderPasses`, main's at `8d6bc27c5`): the product's texts first -- a DateTime's text,
-/// the judges' canon of a timestamp, a joined cell's text and a lone cell's (the compatibility edge's spelling passes,
-/// before them, are no product dialect's) -- then lite's canonical text of a Float expanded unless the dialect spells
-/// it itself, then the dialect's `passes`, then the stored reads last.
+/// What `render` runs (Java's `renderPasses`, main's at `f9d7c7c530`): the texts first -- a DateTime's text, the
+/// judges' canon of a timestamp, a joined cell's text and a lone cell's -- then the dialect's `passes`, then the stored
+/// reads last.
 pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
-    // the compatibility edge's spellings, expanded before every other pass (Java's `spellingPasses()`: legend-pure's
-    // print forms, main's phase D D1.2); the product adds none
-    let mut ps: Vec<Box<dyn SqlRewriter>> = crate::upstream::spelling_passes(d);
+    // (the compatibility edge's spelling passes, Java's `spellingPasses()` hook run before every other: gone on main,
+    // `27896bd5f9`, merged 2026-12-02 -- no dialect rewrites the tree for an audience)
+    let mut ps: Vec<Box<dyn SqlRewriter>> = Vec::new();
     ps.extend::<[Box<dyn SqlRewriter>; 4]>([
         Box::new(crate::texts::DateTimeTextExpansion),
         Box::new(crate::texts::DateTimeCanonTextExpansion),

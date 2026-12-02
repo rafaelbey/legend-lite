@@ -8,9 +8,9 @@
 //! (its `sites`, main's raise sites at `8d6bc27c5`: an answer frozen before main's statements carried sites holds
 //! none, and is read as a statement of no site), a refusal by its class and message. An input both oracles hold (the
 //! same op, configuration and MirJson) is one statement, so a dialect's count is of its distinct inputs. A line's
-//! configuration is the seam spec's further fields: `{"style":"upstream"}` (with `"engineScanOrder":true` for the
-//! corpus's scan order) is the compatibility edge's dialect of that name, main's `edge.PureText` (the owner's ruling 48,
-//! 2026-11-30); null the product's. (The engine-text dialects, `EngineStyleH2`, `EngineStyleDB2` and
+//! configuration is the seam spec's further fields: `{"style":"upstream"}` is the compatibility edge's dialect of that
+//! name, main's `edge.PureText` (the owner's rulings 48 and 52); null the product's. (`"engineScanOrder":true`, the
+//! corpus's scan order, went 2026-12-02 with main's B9: a line that holds it names a field the seam refuses.) (The engine-text dialects, `EngineStyleH2`, `EngineStyleDB2` and
 //! `EngineStyleComposite`, and their own ops went 2026-11-30, as main's A2 deleted the Java printers.) Two ops the style's
 //! arms carry: `raw` (input `{"statement", "writtenFor"}`, answered by the dialect's `raw`) and `facts` (input `{}`,
 //! answered by the text of the facts a style may move, [`facts_text`]). Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
@@ -210,9 +210,6 @@ fn spec(dialect: &str, config: Option<&Obj>) -> String {
     let mut spec = Obj::new();
     spec.insert("dialect", Node::Str(dialect.to_owned()));
     spec.insert("server", Node::Null);
-    if dialect == "DuckDb" {
-        spec.insert("engineScanOrder", Node::Bool(false));
-    }
     if let Some(config) = config {
         for (k, v) in config.iter() {
             spec.insert(k, v.clone());

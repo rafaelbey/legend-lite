@@ -3,9 +3,9 @@
 
 //! The MIR passes the DuckDB dialect runs, each its Java class ported (`core/src/main/java/com/legend/sql/dialect/
 //! <Name>.java`), in the order [`crate::ansi::render_passes`] runs them (Java's `AnsiSqlRenderer.renderPasses`): the
-//! Float expansions, the dialect's `passes()` ([`duckdb_passes`]: Java's `DuckDb.passes`, line 675), then
-//! [`StoredReads`]. `CarrierStrategies` is [`crate::carrier`], `StableScanOrder` [`crate::scan_order`]; [`Stars`] is
-//! the helper `VariantEgress` and `StoredReads` spell a star with.
+//! texts' expansions, the dialect's `passes()` ([`duckdb_passes`]: Java's `DuckDb.passes`), then [`StoredReads`].
+//! `CarrierStrategies` is [`crate::carrier`]; [`Stars`] is the helper `VariantEgress` and `StoredReads` spell a star
+//! with. (`StableScanOrder`, `scan_order.rs`: gone with main's B9, merged 2026-12-02.)
 //!
 //! Each pass rebuilds through [`crate::build`], so the nodes it makes carry Java's type facts; where Java tests
 //! identity (`==`) the pass answers [`Rw::Same`] exactly where Java's would hand back its input.
@@ -24,7 +24,6 @@ use lite_sql::{
 use std::collections::{HashMap, HashSet};
 
 pub use crate::carrier::{Caps, CarrierStrategies};
-pub use crate::scan_order::StableScanOrder;
 
 /// Java's `List.get(i)` of a list of names, refused past the end in `ArrayList`'s words.
 fn name_at(names: &[String], i: usize) -> Result<&str, Refusal> {
@@ -1277,7 +1276,7 @@ impl SqlRewriter for StoredReads {
 
 /// DuckDB's `passes()` (Java's `DuckDb.passes`, line 675): carrier strategies first, then its structural rewrites,
 /// `VariantEgress` last of them (`StoredReads` follows, in `render_passes`).
-pub fn duckdb_passes(engine_scan_order: bool) -> Vec<Box<dyn SqlRewriter>> {
+pub fn duckdb_passes() -> Vec<Box<dyn SqlRewriter>> {
     let mut ps: Vec<Box<dyn SqlRewriter>> = vec![
         Box::new(CarrierStrategies::new(crate::duckdb::CAPS)),
         Box::new(QuantileOrder),
@@ -1295,9 +1294,8 @@ pub fn duckdb_passes(engine_scan_order: bool) -> Vec<Box<dyn SqlRewriter>> {
         Box::new(SelectMerge::new(BareLabel::AsWritten, Queried::InPlace)),
         Box::new(SelectLayers::new(BareLabel::AsWritten)),
     ];
-    if engine_scan_order {
-        ps.push(Box::new(StableScanOrder::new()));
-    }
+    // (legend-engine's scan order, StableScanOrder, after SelectLayers where the edge's DuckDB asked for it: gone with
+    // main's B9, `b014747715`, S446, merged 2026-12-02)
     // last of this dialect's passes, on the statement root only: a stored Variant leaving through a star read as JSON
     ps.push(Box::new(VariantEgress));
     ps

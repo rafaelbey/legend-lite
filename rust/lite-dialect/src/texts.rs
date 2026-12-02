@@ -106,10 +106,9 @@ pub fn canon_of(x: SqlExpr) -> SqlExpr {
     composed(x, "Z")
 }
 
-/// The composition Java's `DateTimeCanonText.of` and the edge's `PureDateTimePrint.of` share (the latter's moved from
-/// the product's `DateTimePrintText` unchanged, census B12): `x`'s ISO local text, `T`-separated, the fraction's digits
-/// with their trailing zeros trimmed (a point only where one is left), then `zone` (`Z`; legend-pure's `+0000`,
-/// [`crate::upstream::date_time_print`]).
+/// The composition Java's `DateTimeCanonText.of` writes (and the edge's `PureDateTimePrint.of` shared until main's step
+/// 8 deleted it, merged 2026-12-02): `x`'s ISO local text, `T`-separated, the fraction's digits with their trailing
+/// zeros trimmed (a point only where one is left), then `zone` (`Z`).
 pub(crate) fn composed(x: SqlExpr, zone: &str) -> SqlExpr {
     let digits = call(
         SqlFn::Rtrim,

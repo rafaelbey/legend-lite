@@ -9,7 +9,7 @@ use super::*;
 use crate::catalog_model::CatalogColumn;
 use crate::dialect::SqlDialect;
 
-const DUCKDB: &str = r#"{"dialect":"DuckDb","server":null,"engineScanOrder":false}"#;
+const DUCKDB: &str = r#"{"dialect":"DuckDb","server":null}"#;
 
 fn ok(op: &str, args: &str) -> String {
     dispatch(DUCKDB, op, args).unwrap_or_else(|r| panic!("{op} {args}: {r}"))
@@ -211,44 +211,39 @@ fn queries_render_as_text_inline_and_statements() {
 }
 
 #[test]
-fn the_spec_carries_the_engines_scan_order() {
+fn the_spec_carries_no_scan_order() {
     let join = r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"join","left":{"_type":"table","name":"A","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"right":{"_type":"table","name":"B","alias":"t1","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"kind":"INNER","on":{"_type":"call","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BOOLEAN"},"nullable":true},"fn":"EQUAL","args":[{"_type":"column","type":{"_type":"unknown"},"table":"t0","name":"K","origin":"PHYSICAL"},{"_type":"column","type":{"_type":"unknown"},"table":"t1","name":"K","origin":"PHYSICAL"}]},"outputs":[]},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":3,"offset":null,"outputs":[]}"#;
     let plain = ok("query.render", &wrap("query", join));
     assert!(!plain.contains("rowid"), "{plain}");
-    // the edge's DuckDB's (the upstream style: main's PureText.DuckDb alone reads legend.exec.engineScanOrder)
-    let spec = r#"{"dialect":"DuckDb","server":null,"style":"upstream","engineScanOrder":true}"#;
-    let fired = || ok("scanOrderFirings", "{}").parse::<u64>().unwrap();
-    let before = fired();
-    let ordered = dispatch(spec, "query.render", &wrap("query", join)).unwrap();
-    assert!(
-        ordered.contains("ORDER BY t0.rowid NULLS LAST, t1.rowid NULLS LAST"),
-        "{ordered}"
-    );
-    // the statement changed, so the process's count moved (other tests render beside this one: at least one)
-    assert!(fired() > before, "StableScanOrder's firings did not move");
-    // missing: off; a server: named by no spec since main's SqlDialect lost forServer (2026-11-05), refused
-    let bare = dispatch(r#"{"dialect":"DuckDb"}"#, "query.render", &wrap("query", join)).unwrap();
-    assert_eq!(bare, plain);
-    let unordered = dispatch(
-        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":false}"#,
+    // the edge's DuckDB orders nothing it was not asked to (main's B9, `b014747715`, S446, merged 2026-12-02: legend-
+    // engine's scan order and the corpus's legend.exec.engineScanOrder deleted; the owner's ruling 52)
+    let upstream = dispatch(
+        r#"{"dialect":"DuckDb","server":null,"style":"upstream"}"#,
         "query.render",
         &wrap("query", join),
     )
     .unwrap();
-    assert_eq!(unordered, plain);
-    // the product's DuckDB never reads it (main's at 8d6bc27c5): set there, refused by name, as on another dialect
+    assert_eq!(upstream, plain);
+    // missing: as written; the flag, on or off, anywhere: no field of a spec, refused by name; its count, no op
+    let bare = dispatch(r#"{"dialect":"DuckDb"}"#, "query.render", &wrap("query", join)).unwrap();
+    assert_eq!(bare, plain);
     for spec in [
+        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":true}"#,
+        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":false}"#,
         r#"{"dialect":"DuckDb","engineScanOrder":true}"#,
-        r#"{"dialect":"H2","style":"upstream","engineScanOrder":true}"#,
     ] {
         let r = dispatch(spec, "query.render", &wrap("query", join)).unwrap_err();
         assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
-        assert!(
-            r.message.starts_with("engineScanOrder (legend.exec.engineScanOrder"),
-            "{}",
-            r.message
+        assert_eq!(
+            r.message,
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style"
         );
     }
+    assert_eq!(
+        refused("scanOrderFirings", "{}").message,
+        "unknown dialect op 'scanOrderFirings'"
+    );
+    // a server: named by no spec since main's SqlDialect lost forServer (2026-11-05), refused
     let served = dispatch(
         r#"{"dialect":"DuckDb","server":"1.4.1"}"#,
         "query.render",
@@ -638,10 +633,10 @@ fn the_seam_refuses_what_it_cannot_read() {
         "missing field 'dialect'"
     );
     assert_eq!(
-        dispatch(r#"{"dialect":"DuckDb","engineScanOrder":"yes"}"#, "facts", "{}")
+        dispatch(r#"{"dialect":"DuckDb","style":7}"#, "facts", "{}")
             .unwrap_err()
             .message,
-        "field 'engineScanOrder' is a string, not a boolean"
+        "field 'style' is a number, not a string"
     );
     // the JSON reader's own words (Json.parse's IllegalArgumentException)
     let r = dispatch("{", "facts", "{}").unwrap_err();

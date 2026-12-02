@@ -1034,29 +1034,11 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "StoredReads",
         ]
     );
-    // the compatibility edge's DuckDB with the corpus's flag (the upstream style; the product's runs no scan order)
-    let scan = crate::upstream::styled(
-        DuckDb::new(),
-        crate::upstream::Style::Upstream {
-            engine_scan_order: true,
-        },
-    );
-    let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
-    // its spelling passes first (main's `spellingPasses()`, PurePrintForms with its TdsNullCells: 2026-11-30, the
-    // upstream style), then the product's list with the scan order after SelectLayers: [13..17] (one pass fewer before
-    // them since FLOAT_CANON's expansion went on main, `8a718b128`, four more since the texts' passes ran first, one
-    // fewer since FLOAT_SHORTEST_TEXT's went on main, `3a77e88968`, merged 2026-12-02)
-    assert_eq!(names[..2], ["PurePrintForms", "PurePrintForms.TdsNullCells"]);
-    assert_eq!(
-        names[13..17],
-        [
-            "OuterJoinSubqueryFilters",
-            "SelectMerge",
-            "SelectLayers",
-            "StableScanOrder"
-        ]
-    );
-    assert_eq!(names.len(), 19, "{names:?}");
+    // the compatibility edge's DuckDB runs the product's passes (main's PureText at `f9d7c7c530`, merged 2026-12-02:
+    // its spelling passes went with step 8, legend-engine's scan order with B9)
+    let up = crate::upstream::styled(DuckDb::new(), crate::upstream::Style::Upstream);
+    let styled: Vec<&str> = ansi::render_passes(&up).iter().map(|p| p.name()).collect();
+    assert_eq!(styled, names);
 }
 
 #[test]

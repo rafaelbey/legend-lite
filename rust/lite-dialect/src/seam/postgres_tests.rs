@@ -37,7 +37,7 @@ fn facts_are_postgres() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Postgres's
     assert_eq!(
         refused(r#"{"dialect":"Postgres","timeZone":null}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style"
     );
 }
 

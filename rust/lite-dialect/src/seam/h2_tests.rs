@@ -272,19 +272,17 @@ fn the_seam_opens_the_h2_family_and_names_every_dialect_it_answers() {
         "unknown dialect 'Oracle': Rust answers DuckDb, H2, Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, \
          Snowflake, MariaDb, MySql, MongoDb"
     );
-    // the engine's scan order is the edge's DuckDB's switch: off on H2 as anywhere (read as a boolean), on refused by
-    // name (main's PureText.DuckDb alone reads it; 2026-11-30, the upstream style)
-    assert_eq!(
-        dispatch(r#"{"dialect":"H2","engineScanOrder":false}"#, "facts", "{}").unwrap(),
-        ok(H2, "facts", "{}")
-    );
-    assert_eq!(
-        dispatch(r#"{"dialect":"H2","engineScanOrder":true}"#, "facts", "{}")
-            .unwrap_err()
-            .message,
-        "engineScanOrder (legend.exec.engineScanOrder, legend-engine's scan order) is the edge's DuckDB's, in the \
-         upstream style (main's PureText.DuckDb alone reads it), not H2's"
-    );
+    // the engine's scan order is no field of a spec since main's B9 deleted it (merged 2026-12-02, ruling 52): named,
+    // on or off, it is refused as any unknown field is
+    for spec in [
+        r#"{"dialect":"H2","engineScanOrder":false}"#,
+        r#"{"dialect":"H2","engineScanOrder":true}"#,
+    ] {
+        assert_eq!(
+            dispatch(spec, "facts", "{}").unwrap_err().message,
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style"
+        );
+    }
     for op in OPS {
         assert_eq!(dispatch(H2, op, "[]").unwrap_err().kind(), "ILLEGAL_ARGUMENT", "{op}");
     }

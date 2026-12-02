@@ -491,8 +491,9 @@ impl AnsiSqlRenderer for DuckDb {
     }
 
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
-        // legend-engine's scan order, the compatibility edge's alone (main's `scanOrderPasses`: none in the product)
-        duckdb_passes(crate::upstream::engine_scan_order(self))
+        // (a statement carries no order it did not ask for, on every road: legend-engine's scan order, the compatibility
+        // edge's `scanOrderPasses`, went with main's B9, `b014747715`, S446, merged 2026-12-02)
+        duckdb_passes()
     }
 
     /// An outer join's ON without the IS NOT NULL tests a comparison beside them already makes: DuckDB plans the bare
@@ -709,7 +710,7 @@ impl AnsiSqlRenderer for DuckDb {
                 Ok(())
             }
             // a Float's text (main's S311): this dialect's one format call
-            F::FloatToText => crate::upstream::float_to_text(self, w, arg(a, 0)?),
+            F::FloatToText => self.float_to_text(w, arg(a, 0)?),
             // a Float's full-precision text (toCSV's Float cell): the database's own
             F::FloatFullText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
             // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug

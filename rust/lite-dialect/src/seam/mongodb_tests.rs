@@ -33,7 +33,7 @@ fn facts_are_mongodbs() {
     let configured = MONGO.replace("\"server\":null", "\"timeZone\":\"UTC\"");
     assert_eq!(
         dispatch(&configured, "facts", "{}").unwrap_err().message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style"
     );
 }
 

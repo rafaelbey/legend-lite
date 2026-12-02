@@ -38,7 +38,7 @@ public final class RustDialectProvider implements RustDialects {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("dialect", name);
         s.put("server", null);
-        s.put("engineScanOrder", false);
+        // (engineScanOrder: no field of a spec since main's B9 deleted legend-engine's scan order, 2026-12-02)
         return Json.toCompact(s);
     }
 
@@ -112,7 +112,7 @@ public final class RustDialectProvider implements RustDialects {
         return ((Json.Str) Json.parse(answer)).value();
     }
 
-    /** The seam's {@code sharedRelationsInPlace} (every dialect's, asked of DuckDb's as {@code scanOrderFirings} is):
+    /** The seam's {@code sharedRelationsInPlace} (every dialect's, asked of DuckDb's):
      *  the query read back as the library writes it, nested as deep as a plan's MirJson is read. */
     @Override
     public com.legend.sql.SqlQuery sharedRelationsInPlace(com.legend.sql.SqlQuery query) {
@@ -133,16 +133,5 @@ public final class RustDialectProvider implements RustDialects {
     public com.legend.sql.SqlQuery passed(SqlDialect dialect, com.legend.sql.SqlQuery query) {
         return (dialect instanceof RustDialect r ? r : new RustDialect(dialect.getClass().getSimpleName()))
                 .passed(query);
-    }
-
-    @Override
-    public long scanOrderFirings() {
-        String answer;
-        try {
-            answer = Lite.shared().dialect(spec("DuckDb"), "scanOrderFirings", "{}");
-        } catch (LiteRefusal refusal) {
-            throw RustDialect.rethrown(refusal.kind(), String.valueOf(refusal.getMessage()));
-        }
-        return Long.parseLong(answer);
     }
 }

@@ -100,7 +100,7 @@ pub fn call(
             d.expr(w, &joined, parent_prec)
         }
         // a Float's text (main's S311): this dialect's one format call
-        SqlFn::FloatToText => crate::upstream::float_to_text(d, w, arg(a, 0)?),
+        SqlFn::FloatToText => d.float_to_text(w, arg(a, 0)?),
         // a Float's full-precision text (toCSV's Float cell): the database's own
         SqlFn::FloatFullText => op1(d, w, "$toString", arg(a, 0)?),
         // expanded by the base renderer's first passes (crate::texts): one reaching here is a renderer bug

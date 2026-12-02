@@ -41,8 +41,8 @@ public interface RustDialects {
     /** A table's name as the dialect writes a query's read of it. */
     String tableName(String name, String table, com.legend.sql.NameQuoting quoting);
 
-    /** The statements the library's {@link StableScanOrder} has changed in this process, every dialect's. */
-    long scanOrderFirings();
+    // (scanOrderFirings, the statements the library's StableScanOrder changed: gone 2026-12-02 with the pass, main's B9,
+    // b014747715, S446 -- its edge reader, StableScanOrder, went with it; the owner's ruling 52)
 
     /** {@code query} with each relation it reads more than once (the lowering's {@code WITH __let<n>},
      *  {@link com.legend.sql.SqlWith#SHARED_PREFIX}) written back where each read stands, a derived table whose aliases

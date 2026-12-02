@@ -21,7 +21,7 @@
 //!   placeholder lands, the per-key regions; [`RenderedStatement`] is what it hands back, every record's `Display`
 //!   Java's record `toString`.
 //! - Every Java `throw` is a [`Refusal`]: the class Java threw and its exact message.
-//! - The MIR passes ([`rewriter`], [`passes`], [`carrier`], [`scan_order`], [`h2_passes`], [`shared_passes`],
+//! - The MIR passes ([`rewriter`], [`passes`], [`carrier`], [`h2_passes`], [`shared_passes`],
 //!   [`explosion_markers`], [`common_subexpressions`], and a dialect's own module where only it installs one) run at
 //!   render entry in
 //!   Java's order, each its Java class ported; a node they build carries the type fact Java's constructor computes
@@ -71,7 +71,6 @@ pub mod refusal;
 pub mod renderer;
 pub mod rewriter;
 pub mod same_values;
-pub mod scan_order;
 pub mod seam;
 pub mod select_levels;
 pub mod shared_passes;

@@ -167,7 +167,7 @@ fn dialect_refusal(r: &lite_dialect::Refusal) -> Refusal {
 }
 
 /// One op of a dialect (`rust/lite-dialect/SEAM.md`): `spec` names the dialect (`{"dialect":"DuckDb","server":...,
-/// "engineScanOrder":...}`), `op` the method, `args` its arguments as JSON. Answers `OK\n<answer as JSON>`, or
+/// "style":...}`), `op` the method, `args` its arguments as JSON. Answers `OK\n<answer as JSON>`, or
 /// `ERR\n<kind>\n-\n-\n<message>`. Each call runs on the calling thread's worker, a thread with a big stack
 /// ([`on_big_stack`]), waited for before it returns; a panic there is an `INTERNAL` refusal.
 ///
@@ -920,7 +920,7 @@ mod tests {
 
     // ---- lite_dialect (rust/lite-dialect/SEAM.md)
 
-    const DUCKDB: &str = r#"{"dialect":"DuckDb","server":null,"engineScanOrder":false}"#;
+    const DUCKDB: &str = r#"{"dialect":"DuckDb","server":null}"#;
 
     /// A select over raw SQL, as the golden dump holds one.
     const RAW_SELECT: &str = r#"{"query":{"_type":"select","projections":[],"distinct":false,"from":{"_type":"rawSql","sql":"select 3 as V","alias":"_p","outputs":[],"writtenFor":"DuckDB"},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":0,"offset":null,"outputs":[]}}"#;

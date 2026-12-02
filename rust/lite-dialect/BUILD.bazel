@@ -1,14 +1,9 @@
 load("@rules_rust//rust:defs.bzl", "rust_library", "rust_test")
 load("//tools/guards:defs.bzl", "guards_package")
 
-# 2026-11-03: core's scan-order guard (TestLaneOrderGuardrailTest) reads where DuckDB's pass list installs StableScanOrder
-# (and, since 2026-11-30, where the upstream style switches it on); the parked-work ledger read the engine text's null
-# placement in src/engine_style.rs until the engine-text dialects went (2026-11-30, as main's A2 deleted the Java
-# printers)
-exports_files([
-    "src/passes.rs",
-    "src/upstream.rs",
-])
+# (exports_files of src/passes.rs and src/upstream.rs, read by core's scan-order guard TestLaneOrderGuardrailTest: gone
+# 2026-12-02 with the scan order, main's B9, b014747715, S446 -- the guard's switch test went with main's form at the
+# merge of main at f9d7c7c530, and the Rust StableScanOrder with the stage's replay, the owner's ruling 52)
 
 # legend-lite's SQL dialects, ported from core/'s com.legend.sql.dialect (src/lib.rs; docs/rust-port/PHASE1.md steps 3
 # to 6): the shared renderer (Java's AnsiSqlRenderer as a trait), the writer, the pass pipeline with every pass DuckDB,
@@ -16,9 +11,9 @@ exports_files([
 # the typing rules its constructors apply (Java's SqlTyping), DuckDB, H2 (H2Modern folded into it, main's 2026-11-05),
 # Postgres, SQLite, Trino, Databricks, ClickHouse, BigQuery, Snowflake, MariaDb, MySql and MongoDb (its aggregation
 # pipeline and JSON writer), each in the product's style or the compatibility edge's upstream one (src/upstream.rs:
-# main's edge.PureText dialects, the owner's ruling 48), rendering a lite_sql statement as the JVM does. (The engine-text
-# dialects -- EngineStyleH2, EngineStyleDB2, EngineStyleComposite -- and the JDK time-zone rules only they read,
-# src/java_time.rs over //rust/oracles/tzdb:tzdb.bin, went 2026-11-30, as main's A2 deleted the Java printers.)
+# main's edge.PureText dialects, the owner's rulings 48 and 52), rendering a lite_sql statement as the JVM does. (The
+# engine-text dialects -- EngineStyleH2, EngineStyleDB2, EngineStyleComposite -- and the JDK time-zone rules only they
+# read, src/java_time.rs over //rust/oracles/tzdb:tzdb.bin, went 2026-11-30, as main's A2 deleted the Java printers.)
 rust_library(
     name = "lite_dialect",
     srcs = glob(["src/**/*.rs"]),

@@ -36,7 +36,7 @@ fn facts_are_sqlites() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of SQLite's
     assert_eq!(
         refused(r#"{"dialect":"SQLite","quoteIdentifiers":false}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, engineScanOrder, style"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style"
     );
 }
 

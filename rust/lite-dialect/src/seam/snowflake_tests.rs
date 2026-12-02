@@ -37,7 +37,7 @@ fn facts_are_snowflakes() {
     );
     assert_eq!(
         refused(r#"{"dialect":"Snowflake","timeZone":"UTC"}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, engineScanOrder, style"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style"
     );
 }
 
