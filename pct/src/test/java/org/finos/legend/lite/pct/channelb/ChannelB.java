@@ -4,7 +4,7 @@
 package org.finos.legend.lite.pct.channelb;
 
 import com.legend.Compiler;
-import com.legend.TestExecution;
+import com.legend.testdoor.TestExecution;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.element.ModelContext;
 import com.legend.model.FunctionDefinition;
@@ -256,13 +256,20 @@ public final class ChannelB {
         }
         // the running test, by its function's full name: the diagnostics name the test they report from
         System.setProperty("legend.test.current", fqn);
+        BodyVisitor visitor = visitor();
+        if (visitor != null) {
+            // planning only (A10's proof, 2026-11-30): the body handed to the visitor, no database opened
+            ValueSpecification resolved;
+            try {
+                resolved = resolved(fd, body, module, ctx);
+            } catch (RuntimeException e) {
+                return new Outcome(fqn, Status.ERROR, e.getClass().getSimpleName() + ": " + first(words(e)));
+            }
+            visitor.visit(fqn, ctx, resolved);
+            return new Outcome(fqn, Status.PASS, "");
+        }
         try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect()) {
-            var lambda = new LambdaFunction(List.of(), body);
-            var imports = module.model().elementImports().get(com.legend.model.FunctionId.of(fd).qualified());
-            ValueSpecification resolved = imports == null
-                    ? NameResolver.resolveQuery(lambda)
-                    : NameResolver.resolveQueryIn(lambda, imports,
-                            ctx.resolutionUniverse());
+            ValueSpecification resolved = resolved(fd, body, module, ctx);
             // ONE universe with channel A (PctExecuteNative): the PCT runs
             // with no feature flag (A3, 2026-11-19; S130) — the flag is the lowering's, so channel
             // B's identity adapter carries it the same way
@@ -277,7 +284,7 @@ public final class ChannelB {
             if (measuresJudgeSql()) {
                 judgeSql(ctx, resolved);
             }
-            TestExecution.runProgram(typed(ctx, resolved, conn),
+            TestExecution.runProgram(typed(ctx, resolved),
                     com.legend.testbackend.StorelessRuntime.RUNTIME, com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), null, referee(),
                     OPTIONS);
             return new Outcome(fqn, Status.PASS, "");
@@ -292,6 +299,62 @@ public final class ChannelB {
                     e.getClass().getSimpleName() + ": " + first(words(e)),
                     e.getClass().getSimpleName() + ": " + flat(words(e)));
         }
+    }
+
+    /** {@code body}, the test's with its adapter eliminated, as one lambda resolved in the test's imports. */
+    private static ValueSpecification resolved(FunctionDefinition fd, List<ValueSpecification> body,
+            Compiler.ParsedModule module, ModelContext ctx) {
+        var lambda = new LambdaFunction(List.of(), body);
+        var imports = module.model().elementImports().get(com.legend.model.FunctionId.of(fd).qualified());
+        return imports == null
+                ? NameResolver.resolveQuery(lambda)
+                : NameResolver.resolveQueryIn(lambda, imports,
+                        ctx.resolutionUniverse());
+    }
+
+    /** A test body handed to a planning-only caller in place of its run (A10's proof, 2026-11-30): its test, the
+     *  model and the body resolved, as {@link #run} discovers them. */
+    @FunctionalInterface
+    interface BodyVisitor {
+        void visit(String fqn, ModelContext ctx, ValueSpecification resolved);
+    }
+
+    /** The visitor this thread's {@link #run} hands each body to in place of running it, or none. */
+    private static final ThreadLocal<BodyVisitor> VISITOR = new ThreadLocal<>();
+
+    private static @com.legend.base.Nullable BodyVisitor visitor() {
+        return VISITOR.get();
+    }
+
+    /** {@code suite} run with each body handed to {@code visitor}, planning only, no database opened. */
+    static List<Outcome> visiting(BodyVisitor visitor, java.util.concurrent.Callable<List<Outcome>> suite)
+            throws Exception {
+        VISITOR.set(visitor);
+        try {
+            return suite.call();
+        } finally {
+            VISITOR.remove();
+        }
+    }
+
+    /** {@code resolved} typed as the compatibility rules' run admits it (legend-pure's door, the print door), or
+     *  under lite's own setting with nothing read yet ({@code door} false): A10's two halves. */
+    static com.legend.TypedQuery typedAt(ModelContext ctx, ValueSpecification resolved, boolean door) {
+        com.legend.TypedQuery typed = com.legend.Compiler.queryResolved(ctx, resolved);
+        return door ? com.legend.compat.UpstreamPrints.marked(com.legend.compat.UpstreamTestBodies.admittedForPure(typed))
+                : typed;
+    }
+
+    /** Channel B's options under the compatibility rules (legend-pure's door) and the same with the product's style
+     *  and no edge (A10's product half): the host judge both. */
+    static com.legend.testdoor.ExecuteOptions doorOptions() {
+        return COMPAT_OPTIONS;
+    }
+
+    static com.legend.testdoor.ExecuteOptions productOptions() {
+        return com.legend.testdoor.ExecuteOptions.NONE
+                .withOptions(java.util.Set.of(com.legend.platform.PlanOption.DETERMINISTIC_AS_OF))
+                .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
     }
 
     /** E-5d, the PCT half (the design doc's §5.9; ruled with E-5, 2026-11-13): the suite's JUDGE statements -- each
@@ -404,36 +467,27 @@ public final class ChannelB {
     }
 
     /** {@code resolved} typed over {@code ctx}, as the run's audience reads a body: under the compatibility rules the
-     *  edge's test-body door admits it (upstream's reading, {@code edge.UpstreamTestBodies}: B3 step 2, 2026-11-24 --
-     *  until then the test planner asked the plan style's two-form); under lite's own rules the body itself. */
+     *  edge's test-body door admits it (upstream's reading, {@code compat.UpstreamTestBodies}: B3 step 2, 2026-11-24)
+     *  and takes each print off an assert's argument ({@code compat.UpstreamPrints.marked}: the print rule, 2026-11-28
+     *  -- until then each printed text was read on the connection before the body and pasted back); under lite's own
+     *  rules the body itself. */
     private static com.legend.TypedQuery typed(ModelContext ctx, ValueSpecification resolved) {
         com.legend.TypedQuery typed = com.legend.Compiler.queryResolved(ctx, resolved);
-        return lite() ? typed : com.legend.edge.UpstreamTestBodies.admittedForPure(typed);
-    }
-
-    /** {@link #typed(ModelContext, ValueSpecification)} with, under the compatibility rules, each relation's printed
-     *  text read on {@code conn} before the body and substituted (B3 step 2b, {@code edge.UpstreamPrints}): the read
-     *  planned and run through the public test door, as the body is. */
-    private static com.legend.TypedQuery typed(ModelContext ctx, ValueSpecification resolved, Connection conn) {
-        com.legend.TypedQuery typed = typed(ctx, resolved);
-        return lite() ? typed : com.legend.edge.UpstreamPrints.read(typed, TestExecution.facts(typed).effects(),
-                (query, answer) -> TestExecution.runProgram(
-                query, com.legend.testbackend.StorelessRuntime.RUNTIME,
-                com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), null, referee(),
-                OPTIONS, answer));
+        return lite() ? typed : com.legend.compat.UpstreamPrints.marked(
+                com.legend.compat.UpstreamTestBodies.admittedForPure(typed));
     }
 
     /** The run hook: the compatibility edge's appeals (COMPAT), or none -- lite's own runs hear no appeal (LITE). */
     private static com.legend.testexec.EdgeRun referee() {
-        return lite() ? com.legend.testexec.NoEdgeRun.NONE : com.legend.edge.AppealRun.with(null);
+        return lite() ? com.legend.testexec.NoEdgeRun.NONE : com.legend.compat.AppealRun.with(null);
     }
 
     /** Channel B's options under the compatibility rules: the corpus's runtime features, the judge
      *  {@code -Dpct.channelb.judge} names, compatibility mode and upstream's spellings. */
-    private static final com.legend.ExecuteOptions COMPAT_OPTIONS = com.legend.ExecuteOptions.recording(
+    private static final com.legend.testdoor.ExecuteOptions COMPAT_OPTIONS = com.legend.testdoor.ExecuteOptions.recording(
                     // the compatibility rules' runs carry the compatibility edge, which names its rules (census C1,
                     // the orchestrator's ruling of 2026-11-17), never the product's NoEdge with a style
-                    new com.legend.edge.CompatEdge(new com.legend.edge.RawLedger.Recorder(),
+                    new com.legend.compat.CompatEdge(new com.legend.compat.RawLedger.Recorder(),
                             com.legend.executionplan.DataStores.none()), com.legend.executionplan.DataStores.none())
             // no feature flag (A3 of the compatibility program, 2026-11-19: substring is Pure's by default, so the
             // 2026-09-12 deviation of setting CORRECT_SQL_SUBSTRING_INDEXING is reversed; register S130)
@@ -465,12 +519,12 @@ public final class ChannelB {
     /** Channel B's options under lite's own rules (the compatibility judges homework's prototype, H6-judges.md 5.1):
      *  the product's (no edge, the product's style and default features), as-of joins the same row on every database,
      *  and the judge {@code -Dpct.channelb.judge} names, BOTH by default. */
-    private static final com.legend.ExecuteOptions LITE_OPTIONS = com.legend.ExecuteOptions.NONE
+    private static final com.legend.testdoor.ExecuteOptions LITE_OPTIONS = com.legend.testdoor.ExecuteOptions.NONE
             .withOptions(java.util.Set.of(com.legend.platform.PlanOption.DETERMINISTIC_AS_OF))
             .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.valueOf(
                     System.getProperty("pct.channelb.judge", "BOTH")));
 
-    private static final com.legend.ExecuteOptions OPTIONS = lite() ? LITE_OPTIONS : COMPAT_OPTIONS;
+    private static final com.legend.testdoor.ExecuteOptions OPTIONS = lite() ? LITE_OPTIONS : COMPAT_OPTIONS;
 
     /**
      * G10'S GUARD FOR A TEST BODY (O5's term, the user's ruling of 2026-11-13: "a body planned and run twice answers the
@@ -491,7 +545,7 @@ public final class ChannelB {
      *  2026-11-24). */
     private static String plannedAsRun(ModelContext ctx, ValueSpecification resolved) {
         try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect()) {
-            return com.legend.testexecutionplan.TestPlanJson.write(TestExecution.planBody(typed(ctx, resolved, conn),
+            return com.legend.testexecutionplan.TestPlanJson.write(TestExecution.planBody(typed(ctx, resolved),
                     com.legend.testbackend.StorelessRuntime.RUNTIME, OPTIONS));
         } catch (java.sql.SQLException e) {
             throw new IllegalStateException("the twice guard could not open its lane's database", e);
@@ -525,7 +579,7 @@ public final class ChannelB {
         com.legend.testexecutionplan.AssertListener listener = (name, pass, detail) ->
                 told.add(name + (pass ? " pass" : " FAIL " + detail));
         try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect()) {
-            TestExecution.runProgram(typed(ctx, resolved, conn),
+            TestExecution.runProgram(typed(ctx, resolved),
                     com.legend.testbackend.StorelessRuntime.RUNTIME,
                     com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), listener, referee(),
                     OPTIONS);

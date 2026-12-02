@@ -1022,7 +1022,8 @@ meta::relational::tests::groupBy::testGroupByIsDistinct	1	meta::relational::func
 meta::relational::tests::groupBy::testGroupByOnRootLevelPrimitiveAttributeWithNoJoinAndFilter	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::groupBy::testGroupByOnRootLevelPrimitiveAttributeWithNoJoinAndFilter	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::groupBy::testGroupByOnRootLevelPrimitiveAttributeWithNoJoinAndFilter	2	meta::relational::functions::sqlQueryToString::h2::assertEqualsH2Compatible	PASS
-meta::relational::tests::groupBy::testGroupByPercentile	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: ["TDSNull|5.0|5.0|5.0", "Firm X|290.5|320.0|246.25", "Firm C|44.6|38.0|44.0", "Firm A|30.2|23.0|27.5"], actual: ["TDSNull|5.0|5.0|5.0", "Firm X|290.50|320.0|246.250", "Firm C|44.60|38.0|44.0", "Firm A|30.20|23.0|27.500"]
+meta::relational::tests::groupBy::testGroupByPercentile	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::groupBy::testGroupByPercentile	1	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::groupBy::testGroupByWithJoinH2	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::groupBy::testGroupByWithJoinH2	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::groupBy::testGroupByWithJoinH2	2	meta::relational::functions::asserts::assertSameSQL	PASS
@@ -2034,14 +2035,14 @@ meta::relational::tests::mapping::modelJoin::advanced::testMixedMappingEmployeeT
 meta::relational::tests::mapping::modelJoin::advanced::testMixedMappingFirmToEmployee	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testMixedMappingFirmToEmployee	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testNestedInFilter	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::modelJoin::advanced::testNestedInFilter	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::modelJoin::advanced::testNestedInFilter	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testNestedPropertyChain	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testNestedPropertyChain	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testQualifiedPropertyInQuery	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testRelationalDoubleNestedBothSides	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testRelationalDoubleNestedBothSides	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testRelationalNestedInFilter	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::modelJoin::advanced::testRelationalNestedInFilter	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::modelJoin::advanced::testRelationalNestedInFilter	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testRelationalNestedPropertyChain	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testRelationalNestedPropertyChain	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::modelJoin::advanced::testSubAggregation	0	meta::pure::functions::asserts::assertEquals	PASS
@@ -2251,7 +2252,6 @@ meta::relational::tests::mapping::relation::testMixedTemporalMappingWithAllVersi
 meta::relational::tests::mapping::relation::testMultipleEnumerationMappings	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::relation::testMultipleEnumerationMappingsWithFilter	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::relation::testNullableSalaryMapping	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::relation::testRelationStoreAccessorOnView	0	meta::pure::functions::asserts::assert	FAIL	AssertFailed: Assert failed
 meta::relational::tests::mapping::relation::testRfpmLiftMixedConcat	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::relation::testSimpleMappingQuery	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::relation::testSimpleMappingQueryWithFilterInProject	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "#TDS\\n   name1,name2\\n   David,null\\n   Fabrice,null\\n   John,John\\n   Oliver,Fabrice\\n   Oliver,Oliver\\n#", actual: "#TDS\\n   name1,name2\\n   David,null\\n   Fabrice,Oliver\\n   John,John\\n   Oliver,Oliver\\n#"
@@ -2655,20 +2655,20 @@ meta::relational::tests::mapping::union::partial::testSimpleQueryTo	0	meta::pure
 meta::relational::tests::mapping::union::partial::testSimpleQueryTo	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::partial::testSimpleQueryTo	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionOfRelationAndRelational_FilterAcrossSets	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::union::relation::testUnionOfRelationAndRelational_FilterWithStartsWith	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::union::relation::testUnionOfRelationAndRelational_FilterWithStartsWith	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionOfRelationAndRelational_SimpleProject	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionOfTwoRelationMappings_FilterAcrossSets	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_ConstantInMappingProject	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmFilter	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmFilter	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmFilter	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmFilter_Tds	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmFilter_Tds	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmProject	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EmbeddedFirmProject_Tds	0	meta::pure::functions::asserts::assertSameElements	PASS
-meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EnumFilter	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EnumFilter	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EnumFilter	0	meta::pure::functions::asserts::assertSameElements	PASS
+meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_EnumFilter	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_FilterInRelationFunc	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_FilterWithStartsWith	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_FilterWithStartsWith	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_FunctionInMappingProject	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_FunctionInMappingQuery	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::mapping::union::relation::testUnionTwoRelationMappings_ManyColumnProject	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "#TDS\\n   c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11\\n   Anand,null,Anand,null,Anand,null,Anand,null,Anand,null,Anand,null\\n   Roberts,null,Roberts,null,Roberts,null,Roberts,null,Roberts,null,Roberts,null\\n   Scott,null,Scott,null,Scott,null,Scott,null,Scott,null,Scott,null\\n   Taylor,null,Taylor,null,Taylor,null,Taylor,null,Taylor,null,Taylor,null\\n   Wright,null,Wright,null,Wright,null,Wright,null,Wright,null,Wright,null\\n#", actual: "#TDS\\n   c0,c1,c2,c3,c4,c5,c6,c7,c8,c9,c10,c11\\n   Anand,,Anand,,Anand,,Anand,,Anand,,Anand,\\n   Roberts,,Roberts,,Roberts,,Roberts,,Roberts,,Roberts,\\n   Scott,,Scott,,Scott,,Scott,,Scott,,Scott,\\n   Taylor,,Taylor,,Taylor,,Taylor,,Taylor,,Taylor,\\n   Wright,,Wright,,Wright,,Wright,,Wright,,Wright,\\n#"
@@ -3244,19 +3244,19 @@ meta::relational::tests::platform::operations::testIsEmptyForRelational_returnsT
 meta::relational::tests::platform::operations::testIsNotEmptyForRelational_returnsFalse	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::platform::operations::testIsNotEmptyForRelational_returnsTrue	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::postProcessor::cteExtraction::testComplexSubQueries	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testComplexSubQueries	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testComplexSubQueries	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testCorrelatedSubQueryIsolationStrategy	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testCorrelatedSubQueryIsolationStrategy	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testCorrelatedSubQueryIsolationStrategy	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testDeepSubQueries	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testDeepSubQueries	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testDeepSubQueries	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testMultipleSubQueries	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testMultipleSubQueries	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testMultipleSubQueries	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testNoSubQueries	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testNoSubQueries	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testNoSubQueries	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromOperations	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromOperations	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromOperations	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromView	0	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromView	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::postProcessor::cteExtraction::testSingleSubQueryFromView	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::postProcessor::filterPushDown::testPushFiltersDownIntoSubQuery	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::postProcessor::filterPushDown::testPushFiltersDownIntoSubQueryWithGroupByGroupingAndAggregateColumnsFilter	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::postProcessor::filterPushDown::testPushFiltersDownIntoSubQueryWithGroupByGroupingColumnsFilter	0	meta::relational::functions::asserts::assertSameSQL	PASS
@@ -3785,7 +3785,8 @@ meta::relational::tests::projection::take::testSimpleTake	1	meta::pure::function
 meta::relational::tests::projection::take::testSimpleTake	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::take::testSimpleTake	3	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::projection::union::testSimpleRelationalUnion	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::projection::view::testAssnToViewWithGroupBy	0	meta::pure::functions::asserts::assertSameElements	FAIL	AssertFailed: expected the elements ["Account 1,100.0", "Account 2,350.0"] in any order, got ["Account 1,1E+2", "Account 2,3.5E+2"]
+meta::relational::tests::projection::view::testAssnToViewWithGroupBy	0	meta::pure::functions::asserts::assertSameElements	PASS
+meta::relational::tests::projection::view::testAssnToViewWithGroupBy	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::view::testJoinThroughView	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::projection::view::testJoinThroughView	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::projection::view::testJoinThroughView	2	meta::pure::functions::asserts::assertEquals	PASS
@@ -3801,7 +3802,8 @@ meta::relational::tests::projection::view::testViewAllOneSimpleProperty	1	meta::
 meta::relational::tests::projection::view::testViewAllOneSimpleProperty	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::view::testViewOnView	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::projection::view::testViewOnView	1	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::projection::view::testViewWithGroupBy	0	meta::pure::functions::asserts::assertSameElements	FAIL	AssertFailed: expected the elements ["Account 1,100.0", "Account 2,350.0"] in any order, got ["Account 1,1E+2", "Account 2,3.5E+2"]
+meta::relational::tests::projection::view::testViewWithGroupBy	0	meta::pure::functions::asserts::assertSameElements	PASS
+meta::relational::tests::projection::view::testViewWithGroupBy	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::testGroupByWithWindowSubset	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::testGroupByWithWindowSubset	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::testGroupByWithWindowSubset	2	meta::pure::functions::asserts::assertEquals	PASS
@@ -3849,13 +3851,14 @@ meta::relational::tests::query::association::toOne::testTwoAssociationsToOneBran
 meta::relational::tests::query::association::toOne::testTwoAssociationsToOneDeep	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::association::toOne::testTwoAssociationsToOneDeep	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::association::toOne::testTwoAssociationsToOneDeep	2	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::query::drop::testDropWithVariables	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::drop::testSimpleDrop	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::drop::testSimpleDrop	1	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::drop::testSimpleDrop	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::drop::testSimpleDrop	3	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::enumPushDown::testPushDownProject	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::query::enumPushDown::testPushDownProject	1	meta::pure::functions::asserts::assertSize	PASS
-meta::relational::tests::query::enumPushDown::testPushDownProjectWithParameter	0	meta::pure::functions::asserts::assertEquals	FAIL	DataError: Invalid value "g" for parameter {1}; SQL statement: | SELECT CAST(CASE WHEN ((regexp_replace((SELECT CAST(concat('{"builder": ', CAST(JSON_OBJECT('_type': 'tdsBuilder', 'columns': JSON_ARRAY(JSON_OBJECT('name': 'syntype', 'type': 'ProductSynonymType'), JSON_OBJECT('name': 'name', 'type': 'String'))) AS VARCHAR), ', "activities": ', CAST(JSON_ARRAY(JSON_OBJECT('_type': 'relational', 'sql': 'SELECT "t0".TYPE AS "syntype", "t0".NAME AS "name" | FROM productSchema.synonymTable AS "t0" | WHERE "t0".TYPE = ''CUSIP''')) AS VARCHAR), ', "result" : {"columns" : ', CAST(JSON_ARRAY('syntype', 'name') AS VARCHAR), ', "rows" : [', coalesce(STRING_AGG(concat('{"values": ', CAST(JSON_ARRAY(CASE WHEN "t0".TYPE = 'CUSIP' THEN 'CUSIP' WHEN "t0".TYPE = 'ISIN' THEN 'ISIN' ELSE NULL END, "t0".NAME) AS VARCHAR), '}'), ','), ''), ']}}') AS VARCHAR) AS "value" FROM productSchema.synonymTable AS "t0" WHERE "t0".TYPE = 'CUSIP'), '\\}\\s*\\{', '},{', 'g') FORMAT JSON))."result" IS NULL THEN SIGNAL('45000', CHAR(31) || ('LG#1') || CHAR(31)) ELSE ((regexp_replace((SELECT CAST(concat('{"builder": ', CAST(JSON_OBJECT('_type': 'tdsBuilder', 'columns': JSON_ARRAY(JSON_OBJECT('name': 'syntype', 'type': 'ProductSynonymType'), JSON_OBJECT('name': 'name', 'type': 'String'))) AS VARCHAR), ', "activities": ', CAST(JSON_ARRAY(JSON_OBJECT('_type': 'relational', 'sql': 'SELECT "t0".TYPE AS "syntype", "t0".NAME AS "name" | FROM productSchema.synonymTable AS "t0" | WHERE "t0".TYPE = ''CUSIP''')) AS VARCHAR), ', "result" : {"columns" : ', CAST(JSON_ARRAY('syntype', 'name') AS VARCHAR), ', "rows" : [', coalesce(STRING_AGG(concat('{"values": ', CAST(JSON_ARRAY(CASE WHEN "t0".TYPE = 'CUSIP' THEN 'CUSIP' WHEN "t0".TYPE = 'ISIN' THEN 'ISIN' ELSE NULL END, "t0".NAME) AS VARCHAR), '}'), ','), ''), ']}}') AS VARCHAR) AS "value" FROM productSchema.synonymTable AS "t0" WHERE "t0".TYPE = 'CUSIP'), '\\}\\s*\\{', '},{', 'g') FORMAT JSON))."result" END AS VARCHAR) AS "value" [90008-252]
+meta::relational::tests::query::enumPushDown::testPushDownProjectWithParameter	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::enumeration::testAggregationFunctionWithEnum	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::enumeration::testInQueryWithEnum	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::enumeration::testInQueryWithEnum	1	meta::pure::functions::asserts::assertSameElements	PASS
@@ -4319,6 +4322,7 @@ meta::relational::tests::query::function::testFilterUsingToUpperFunction	1	meta:
 meta::relational::tests::query::function::testFilterUsingToUpperFunction	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::legacyNullUnsafeEquals::testDefaultProjectionIsNullSafe	0	meta::pure::functions::asserts::assert	FAIL	AssertFailed: expected null-safe comparison in plan, got: Relational | ( | type = TDS[(name, String, VARCHAR(200), ""), (match, Boolean, BIT, "")] | resultColumns = [("name", VARCHAR(200)), ("match", "")] | sql = SELECT "t0".FIRSTNAME AS "name", ("t0".AGE IS NOT DISTINCT FROM "t1".AGE) AS "match" | FROM personTable AS "t0" | LEFT OUTER JOIN personTable AS "t1" ON "t0".MANAGERID = "t1".ID | connection = TestDatabaseConnection(type = "H2") | )
 meta::relational::tests::query::legacyNullUnsafeEquals::testLegacyFlagProjectionEmitsPlainEquals	0	meta::pure::functions::asserts::assert	FAIL	AssertFailed: expected plain equals in plan, got: Relational | ( | type = TDS[(name, String, VARCHAR(200), ""), (match, Boolean, BIT, "")] | resultColumns = [("name", VARCHAR(200)), ("match", "")] | sql = SELECT "t0".FIRSTNAME AS "name", "t0".AGE = "t1".AGE AS "match" | FROM personTable AS "t0" | LEFT OUTER JOIN personTable AS "t1" ON "t0".MANAGERID = "t1".ID | connection = TestDatabaseConnection(type = "H2") | )
+meta::relational::tests::query::limit::testLimitWithVariables	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::limit::testSimpleLimit	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::limit::testSimpleLimit	1	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::limit::testSimpleLimit	2	meta::pure::functions::asserts::assertEquals	PASS
@@ -4484,6 +4488,9 @@ meta::relational::tests::query::slice::testSlice	4	meta::pure::functions::assert
 meta::relational::tests::query::slice::testSlice	5	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::slice::testSlice	6	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::slice::testSlice	7	meta::pure::functions::asserts::assertSize	PASS
+meta::relational::tests::query::slice::testSliceWithVariables	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::query::slice::testSliceWithVariables	1	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::query::slice::testSliceWithVariables	2	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::sort::testSortByLambdaAndGraphFetchDeep	0	meta::pure::functions::asserts::assertJsonStringsEqual	PASS
 meta::relational::tests::query::sort::testSortByLambdaColumnAddition	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::sort::testSortByLambdaColumnAddition	1	meta::pure::functions::asserts::assertEquals	PASS
@@ -4519,6 +4526,7 @@ meta::relational::tests::query::take::testSimpleTake	2	meta::pure::functions::as
 meta::relational::tests::query::take::testSimpleTake	3	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::query::take::testSliceByVendor	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::take::testTakeByVendor	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::query::take::testTakeWithVariables	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::view::testAllWithJoinToView	0	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::query::view::testAllWithJoinToView	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::query::view::testDistinctOnlyIncludesTopLevelColumns	0	meta::pure::functions::asserts::assertSameElements	PASS
@@ -4684,7 +4692,8 @@ meta::relational::tests::tds::groupBy::testTDSGroupByEmptyColsTerminalOperation	
 meta::relational::tests::tds::groupBy::testTDSGroupByEmptyColsTerminalOperation	1	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::tds::groupBy::testTDSGroupByIsDistinct	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::tds::groupBy::testTDSGroupByIsDistinct	1	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::tds::groupBy::testTDSGroupByPercentile	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: ["TDSNull|7.0|7.0|7.0", "Firm X|292.5|322.0|248.25", "Firm C|46.6|40.0|46.0", "Firm A|32.2|25.0|29.5"], actual: ["TDSNull|7.0|7.0|7.0", "Firm X|292.50|322.0|248.250", "Firm C|46.60|40.0|46.0", "Firm A|32.20|25.0|29.500"]
+meta::relational::tests::tds::groupBy::testTDSGroupByPercentile	0	meta::pure::functions::asserts::assertEquals	PASS
+meta::relational::tests::tds::groupBy::testTDSGroupByPercentile	1	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::tds::groupBy::testTableToTDSWithQuotedColumns	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::tds::groupBy::testTableToTDSWithQuotedColumns	1	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::tds::slice::testSimpleSlice	0	meta::pure::functions::asserts::assertEquals	PASS
@@ -5242,7 +5251,13 @@ meta::relational::tests::tds::tdsWindow::testDistinctBeforeWindowFunction	1	meta
 meta::relational::tests::tds::tdsWindow::testDistinctBeforeWindowFunction	2	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	1	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	2	meta::pure::functions::asserts::assertSameElements	FAIL	AssertFailed: expected the elements ["Anthony|Allen|22|22.0", "David|Harris|35|35.0", "Fabrice|Roberts|34|34.0", "John|Hill|12|21.0", "John|Johnson|22|21.0", "Oliver|Hill|32|32.0", "Peter|Smith|23|23.0"] in any order, got ["Peter|Smith|23|23", "John|Johnson|22|21.0", "John|Hill|12|21.0", "Anthony|Allen|22|22", "Fabrice|Roberts|34|34", "Oliver|Hill|32|32", "David|Harris|35|35"]
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	2	meta::pure::functions::asserts::assertSameElements	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	3	meta::pure::functions::asserts::assertSize	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	4	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	5	meta::pure::functions::asserts::assertSameElements	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	6	meta::pure::functions::asserts::assertSize	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	7	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	8	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::typeInference::testDynaAndOrInference	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseInference	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "DECIMAL(4, 1)", actual: "DOUBLE"

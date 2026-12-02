@@ -143,10 +143,21 @@ class ContextReadingRefusalsTest {
                 + " let re-bound to a value of its own name (let c = ...; let c = f($c)); rename one of them",
                 assertThrows(NotImplementedException.class,
                         // Compiler.programFacts went with main's e31b8a2bb (merged 2026-11-23): its one typing pass,
-                        // as main's Compiler.hasStatementEffects states it
+                        // as main's Compiler.hasStatementEffects states it. ProgramFacts is the test runner's since
+                        // main's step 9 (c013ece326; merged 2026-12-02 at f9d7c7c530), and a core test reaches no
+                        // test machinery: its CSV read, the one that chases the lets, asked here as main's
+                        // testplan.ProgramFacts asks it (fb4464092a) -- each statement through the execution
+                        // context's reader, its preceding lets bound (the owner's ruling 52)
                         () -> {
                             SpecCompiler specs = new SpecCompiler(CTX);
-                            com.legend.planner.ProgramFacts.of(specs.typeQueryBody(q.resolved()), specs);
+                            java.util.List<com.legend.compiler.spec.typed.TypedSpec> body =
+                                    specs.typeQueryBody(q.resolved());
+                            for (int i = 0; i < body.size(); i++) {
+                                java.util.List<com.legend.compiler.spec.typed.TypedSpec> preceding = body.subList(0, i);
+                                com.legend.compiler.spec.typed.ExecutionContext.reader()
+                                        .bind(v -> com.legend.compiler.spec.typed.Lets.bound(v, preceding))
+                                        .csvSetups(body.get(i));
+                            }
                         }).getMessage());
     }
 

@@ -277,7 +277,23 @@ class CatalogUpstreamDiffTest {
     // EXISTS by the same code. On the user's general words above ("As many functions as needed to make it correct and
     // exact is fine", "Catalog pins are fine"); past the count their closing note names, so FLAGGED in the slice's
     // report for their confirmation
-    private static final int NOT_UPSTREAM_MAX = 102;
+    // 102 -> 106 (2026-11-29, the edition program's step 8, "the print rule"; the user's word that day, on being
+    // told the four functions raise this count and asked "four markers or two": "Ah okay new functions make sense
+    // yes"): the compatibility doors' print markers, one overload each under four names of meta::legend::lite
+    // (printedText, printedLines, printedInteger, printedBoolean), lite-INTERNAL and the compiler's own
+    // (Pure.DOORS_PRINTS, NativeFn.DoorsPrint) -- where a door takes a print off an assert's side it leaves the
+    // print's operand under one of them, typed as what the side answers, so the test planner plans the operand as
+    // any side and the run's edge prints its typed rows; never lowered. Upstream has the prints (toString, toCSV)
+    // and no such name
+    // 106 -> 102 (2026-11-30, the edition program's step 8, part A, a shrink: the four markers are deleted -- a print a
+    // door takes off a side is a node of the typed tree, compiler.spec.typed.TypedPrinted, its record the edge's,
+    // which the user ruled the right fix for the text note the markers carried: "Have to fix this properly in A")
+    // 102 -> 103 (2026-11-30, the edition program's step 8, part B's B6; the user, 2026-11-29: "can we use our rewrite
+    // door mechanism to match pure and engine and lite all faithfully at the doors", ruled as one function per
+    // meaning through the doors): meta::legend::lite::sqlTrim, SQL's TRIM by name (the spaces), lite-INTERNAL, which
+    // the #SQL and #IQ islands write so that Pure's trim takes Pure's meaning -- as sqlSubstring and sqlPosition.
+    // Upstream has the meaning (the SQL language's trim) and no such name
+    private static final int NOT_UPSTREAM_MAX = 103;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

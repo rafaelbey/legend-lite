@@ -318,7 +318,7 @@ public final class RustDialect implements SqlDialect {
 
     /** main's 2026-11-19 fact (G10; merged 2026-11-30 at {@code 8d6bc27c5}). */
     @Override
-    public List<String> testSessionSetup() {
+    public List<String> repeatableSessionSetup() {
         return strings(facts().getArr("testSessionSetup"));
     }
 
@@ -367,22 +367,22 @@ public final class RustDialect implements SqlDialect {
     }
 
     @Override
-    public @Nullable VerdictSavepoint verdictSavepoint() {
+    public @Nullable Savepoint failureSavepoint() {
         Json.Node v = facts().getOr("verdictSavepoint", Json.Null.INSTANCE);
         if (v instanceof Json.Obj o) {
-            return new VerdictSavepoint(o.getString("set"), o.getString("rollbackTo"), o.getString("release"));
+            return new Savepoint(o.getString("set"), o.getString("rollbackTo"), o.getString("release"));
         }
         return null;
     }
 
     @Override
-    public int fusedStatementBudget() {
+    public int statementCharacterBudget() {
         return (int) ((Json.Num) facts().get("fusedStatementBudget")).longValue();
     }
 
     /** main's 2026-11-22 fact (item 3's S4; merged 2026-11-30 at {@code 8d6bc27c5}). */
     @Override
-    public int fusedMembers() {
+    public int unionMemberBudget() {
         return (int) ((Json.Num) facts().get("fusedMembers")).longValue();
     }
 

@@ -33,6 +33,38 @@ public interface ProgramKinds {
         return null;
     }
 
+    /** Whether the program's target is its OWN, a test body's (R17 C6): no setup and no product data on it -- the
+     *  program's own steps seed it, and any statement may read the process's catalog -- and its session answers the
+     *  same on every run (the dialect's repeatable session statements, G10: {@link Targets#repeatable}). False, the
+     *  query door's: the runtime's target with its declared setup, or the catalog's, the model's registration its
+     *  acquisition load. Asked where the planner read the program's door until step 9's S9 (2026-11-30). */
+    default boolean ownsItsTarget() {
+        return false;
+    }
+
+    /** Whether the program reads the corpus's PRELOADED catalog (2026-12-01,
+     *  docs/records/corpus-catalog-preload-2026-12-01.md): every catalog target it names is the one named for its
+     *  model ({@code SystemCatalog.preloaded}: no load), and it places no registration of the model's rows -- its steps
+     *  read them where the preload committed them. Where no preload made that catalog, or the process's catalog is
+     *  another, exec refuses the run by the catalog's name; nothing here is trusted. True for a test body whose runner
+     *  preloaded its model; false, the query door's and every other test body's: the model's rows are registered in the
+     *  run's turn and rolled back with it. */
+    default boolean catalogPreloaded() {
+        return false;
+    }
+
+    /** Whether the program's last statement ANSWERS AS A TEST BODY'S does (the test-is-the-product plan's M5): a value
+     *  it wrote with no value answers no row ({@link ProductStatements#asATestAnswers}); an orchestration handle
+     *  answers no value, where the query door refuses one as an answer; an {@code execute(...)} of a relation-rooted
+     *  query answers its frame's rows; and a statement the road prepares as an effect that no kind planned is refused
+     *  in the test door's words. False, the query door's. Asked where the planner read the program's door until step
+     *  9's S9 (2026-11-30). Its name keeps the word "test" on purpose (the audit of 2026-11-30's nit h): the rule it
+     *  asks is the test body's answer, M5's, which {@link ProductStatements#asATestAnswers} implements by that name;
+     *  the two are renamed or moved together with the test door's entries left in {@code PlanMaker} (S9's rest). */
+    default boolean answersAsATest() {
+        return false;
+    }
+
     /** The statements of the steps planned before the program, which the library places among its statements (a
      *  test's asserts, each planned by its judge first): the planner reads them ahead of the loop for what the program
      *  must hold before its first step -- the graph's system store's seed where one of them reads it (2026-11-05,

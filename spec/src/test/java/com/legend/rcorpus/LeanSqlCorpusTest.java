@@ -50,16 +50,21 @@ class LeanSqlCorpusTest {
         // planned under the host judge (A4 of the compatibility program, stage A ratified by the user 2026-11-19: the
         // corpus is a compatibility audience, and rule 4 of the rules of record judges it by the host alone); the measure
         // counts the body's product statements alone, which neither judge's verdict steps add to
-        com.legend.ExecuteOptions options = options(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
+        com.legend.testdoor.ExecuteOptions options = options(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
         for (com.legend.test.PureTests.TestCase t : corpus.tests()) {
             String family = t.pkg();
             List<String> productSql = new ArrayList<>();
             List<ExecutionPlan.Node> productNodes = new ArrayList<>();
             try {
                 var resolved = Compiler.resolveQuery(List.copyOf(t.fn().body()), t.imports(), corpus.context());
-                // admitted by the edge's test-body door, as the corpus's runner admits it (B3 step 2, 2026-11-24)
-                TestPlan plan = com.legend.TestExecution.planBody(com.legend.edge.UpstreamTestBodies.admitted(
-                        Compiler.queryResolved(corpus.context(), resolved)), MinimalCorpus.RUNTIME, options);
+                // admitted by the edge's test-body door, as the corpus's runner admits it (B3 step 2, 2026-11-24), and
+                // each print that is an assert's argument taken off by the print door, as the runner takes it off
+                // (step 8's G11, part B's B8, 2026-11-30: until then the measure planned the bodies without the print
+                // door, so it measured lite's own SQL for a print CI's run never sends, and counted a string entry the
+                // door rewrites as refused)
+                TestPlan plan = com.legend.testdoor.TestExecution.planBody(com.legend.compat.UpstreamPrints.marked(
+                        com.legend.compat.UpstreamTestBodies.admitted(Compiler.queryResolved(corpus.context(), resolved))),
+                        MinimalCorpus.RUNTIME, options);
                 steps(plan.steps(), productSql, productNodes);
             } catch (RuntimeException e) {
                 if (!com.legend.leansql.LeanSqlBaseline.isRefusal(e)) {
@@ -123,13 +128,13 @@ class LeanSqlCorpusTest {
     /** The measure's options under {@code mode}: the corpus's resource store, as its run has (MinimalCorpus's options), so
      *  a body that loads a CSV plans its load against the file's digest; lite's own rules and spelling (round 55f,
      *  2026-11-15: a DataError, "this run was given no store for it", had been counted as a refusal). */
-    private static com.legend.ExecuteOptions options(com.legend.testplan.PlanningOptions.JudgeMode mode) {
+    private static com.legend.testdoor.ExecuteOptions options(com.legend.testplan.PlanningOptions.JudgeMode mode) {
         // the edge's style, as the corpus lanes plan it (the orchestrator's (A), 2026-11-16): the corpus is upstream's
         // suite and CI runs it through the edge; on the product's ~300 bodies were refused by name and left the metric.
         // The product's own leanness is core's baseline (LeanSqlBaseline, the product's style)
-        return new com.legend.ExecuteOptions(com.legend.testexecutionplan.NoEdge.NONE,
+        return new com.legend.testdoor.ExecuteOptions(com.legend.testexecutionplan.NoEdge.NONE,
                 com.legend.executionplan.DataStores.resources(Corpus.RELATIONAL.getParent().getParent()),
-                java.util.Set.of()).withJudgeMode(mode).withStyle(com.legend.edge.PureText.ENGINE_TESTS);
+                java.util.Set.of()).withJudgeMode(mode).withStyle(com.legend.compat.HarnessText.ENGINE_TESTS);
     }
 
     @Test

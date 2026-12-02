@@ -44,7 +44,10 @@ Its limits, named:
 - A note is text: the check proves a dated note was written, not that it is true.
 - The head is a committed revision (--head, default HEAD) or, with --worktree, the working tree.
 - A watched file renamed in the change is compared with its old path's text at the merge-base (git's rename
-  detection, -M).
+  detection, -M). A watched file this script's list names at a path it has left in the change is read where git's
+  rename detection finds it (step 9's guard files that moved to compatibility/test-runner, 2026-12-01: before, the
+  merge-base's list named a path gone at the head and every move failed); with no rename found it is gone, and fails.
+  A pin of WATCHED or GROW_ONLY whose file is renamed in the change and listed at its new path is not dropped.
 - CI and //tools/guards:shrink_only_check run the merge-base's copy of this script, so a change's own script never
   judges it; a base without one runs the head's (the check's first landing). WHAT CHOOSES THE COPY IS THE CHANGE'S OWN
   (the review of the guard line, G, SHOULD 3 and NOTE 2, 2026-11-18): under //gates:local the wrapper and its target
@@ -62,10 +65,11 @@ have, and a job-level edit lay outside every step), or to the gate's lines namin
 comment block above it: G's SHOULD 4) carries a note in that file's changed part, new in the change and holding a
 YYYY-MM-DD, so a loosening is a reviewed, dated act. main() reads WATCHED and GROW_ONLY from this script's own text (its literals, never the module's globals), and
 the wrapper chooses the merge-base's copy by its fixed path with git alone, reading nothing from the head's module first.
-Remaining, named: what chooses the copy is the change's own (the limits above); a watched file renamed or a pin removed
-fails under the merge-base's copy whatever the head's lists say, so such a move takes two changes (the lists first, with
-their notes), and between the two landings every other change fails too ("a watched guard file is gone at the head":
-closed, never open; G's NOTE 3); git blame runs with -w -M -C (a whitespace edit, a line moved or copied keeps its
+Remaining, named: what chooses the copy is the change's own (the limits above); a pin removed fails under the
+merge-base's copy whatever the head's lists say, so such a move takes two changes (the lists first, with their notes),
+and between the two landings every other change fails too (closed, never open; G's NOTE 3); a watched file renamed is
+read at its new path since 2026-12-01 (above), and one git's rename detection does not find (a move that rewrites most
+of the file) still fails as gone at the head; git blame runs with -w -M -C (a whitespace edit, a line moved or copied keeps its
 origin), but a date typed by hand on a new line is a new note; inside a Java text block a line starting with // reads
 as a comment (latent: no watched pin is a text block).
 
@@ -87,9 +91,20 @@ SELF = "tools/guards/shrink_only.py"
 
 # THE WATCHED PINS: file -> the constants whose growth loosens a guard. A pin joins this list with a dated note; a pin
 # leaves it only with a dated note in this file naming it (WATCHED is read against the merge-base's own list).
+# 2026-11-30, step 9 (S6 count 8 and S11): twelve watched guard files moved, unchanged in name, from core/src/test to
+# compatibility/test-runner/src/test (they read compatibility's code); their pins and these lists move with them, a
+# path move, no pin dropped. The pins moved, by name, 2026-11-30:
+# EdgeSeparationTest's COMPAT_CLASSES, EDGE_ONLY_SQLFN, REFEREE, TEST_SIDE, CODE_OPEN, TEST_OPEN, HOOKS_RULED (2026-11-30)
+# EdgeSeparationTest's CSG_OPEN, OPEN_LINES, BUILD_OPEN; HookLambdasTest's LAMBDA_HOOKS, TWO_FORM_CALLERS (2026-11-30)
+# HookLambdasTest's CLASS_HOOKS; SqlFnSortedTest's BOTH_WRITERS, BOTH_AGG, EDGE_ONLY_NODES, NO_WRITER_NODES (2026-11-30)
+# SqlFnSortedTest's NODE_REBUILDERS; ServiceLoaderSitesTest's SITES, PROVIDERS, REFLECTIVE (2026-11-30)
+# PlanStyleSurfaceTest's TWO_FORM_EXCEPTIONS, OVERRIDERS; OpenClassMembersTest's MEMBERS (2026-11-30)
+# EdgeOnlyMembersTest's OPEN, READ_API, RULED_J21; HookRulingTest's HOOK_ENTRIES (2026-11-30)
+# ProductFormsUseTheirArgumentsTest's UNCALLED, RULED, STYLE_RECORDS; UpstreamBranchesTest's SITES (2026-11-30)
+# EdgeOnlyDataTest's OPEN, IN_MEANING, RULED_IN_MEANING; HookRulingsAgreeTest's RULED_NOT_HOOKS, RULED_UNCOUNTED (2026-11-30)
 WATCHED = {
     # the edge's ledger and the hook rulings (the census, 2026-11-17)
-    "core/src/test/java/com/legend/EdgeSeparationTest.java": [
+    "compatibility/test-runner/src/test/java/com/legend/EdgeSeparationTest.java": [
         "COMPAT_CLASSES", "EDGE_ONLY_SQLFN", "REFEREE", "TEST_SIDE", "CODE_OPEN", "TEST_OPEN", "HOOKS_RULED",
         "CSG_OPEN", "OPEN_LINES", "BUILD_OPEN"],
     # the compatibility spelling register: a row admits a spelling, its count how many
@@ -98,39 +113,46 @@ WATCHED = {
     "core/src/test/java/com/legend/JavaEvalLedgerTest.java": ["EVICT_SIZE"],
     # the GUARD stream's pins (section C, 2026-11-17)
     "core/src/test/java/com/legend/TerminalRowsFrozenTest.java": ["TERMINAL"],
-    "core/src/test/java/com/legend/HookLambdasTest.java": ["LAMBDA_HOOKS", "TWO_FORM_CALLERS", "CLASS_HOOKS"],
-    "core/src/test/java/com/legend/SqlFnSortedTest.java": [
+    "compatibility/test-runner/src/test/java/com/legend/HookLambdasTest.java": ["LAMBDA_HOOKS", "TWO_FORM_CALLERS", "CLASS_HOOKS"],
+    "compatibility/test-runner/src/test/java/com/legend/SqlFnSortedTest.java": [
         "BOTH_WRITERS", "BOTH_AGG", "EDGE_ONLY_NODES", "NO_WRITER_NODES", "NODE_REBUILDERS"],
-    "core/src/test/java/com/legend/ServiceLoaderSitesTest.java": ["SITES", "PROVIDERS", "REFLECTIVE"],
-    "core/src/test/java/com/legend/PlanStyleSurfaceTest.java": ["TWO_FORM_EXCEPTIONS", "OVERRIDERS"],
+    "compatibility/test-runner/src/test/java/com/legend/ServiceLoaderSitesTest.java": ["SITES", "PROVIDERS", "REFLECTIVE"],
+    "compatibility/test-runner/src/test/java/com/legend/PlanStyleSurfaceTest.java": ["TWO_FORM_EXCEPTIONS", "OVERRIDERS"],
     # (JudgingRulesReachTest.java's BEHAVIOUR_OPEN, REACHES_PINNED and NAMES_PINNED: deleted 2026-11-18 with the test and
     # the judging rules, E-Java's 070c4ea3e, train 18 -- its pins went with the type they guarded)
-    "core/src/test/java/com/legend/OpenClassMembersTest.java": ["MEMBERS"],
+    "compatibility/test-runner/src/test/java/com/legend/OpenClassMembersTest.java": ["MEMBERS"],
     "core/src/test/java/com/legend/EdgeAuditOpenTest.java": ["AUDIT_OPEN"],
     # the only-edge-callers guard (J40, 2026-11-18, the orchestrator's triage ruling): its census lines, its read
     # APIs, J21's ruled members and the hook entries move only with a dated note
-    "core/src/test/java/com/legend/EdgeOnlyMembersTest.java": ["OPEN", "READ_API", "RULED_J21"],
-    "core/src/test/java/com/legend/HookRulingTest.java": ["HOOK_ENTRIES"],
+    "compatibility/test-runner/src/test/java/com/legend/EdgeOnlyMembersTest.java": ["OPEN", "READ_API", "RULED_J21"],
+    "compatibility/test-runner/src/test/java/com/legend/HookRulingTest.java": ["HOOK_ENTRIES"],
     # the lens guards and K2's shipped-root check (2026-11-18, the GUARD stream, the orchestrator's 06:40 rulings): each
     # pin's growth admits a new finding, a new uncounted ruling or an edge-rooted artifact
     # STYLE_RECORDS: the records that ARE the style, outside the widening to records carrying functions (the GUARD
     # stream, 2026-11-18, train 18, on E-SQL's ExistsSites): a new one exempts a record from L-A
-    "core/src/test/java/com/legend/ProductFormsUseTheirArgumentsTest.java": ["UNCALLED", "RULED", "STYLE_RECORDS"],
-    "core/src/test/java/com/legend/UpstreamBranchesTest.java": ["SITES"],
+    "compatibility/test-runner/src/test/java/com/legend/ProductFormsUseTheirArgumentsTest.java": ["UNCALLED", "RULED", "STYLE_RECORDS"],
+    "compatibility/test-runner/src/test/java/com/legend/UpstreamBranchesTest.java": ["SITES"],
     # IN_MEANING: L-B's pieces edge-only in meaning, not in readers (the orchestrator's ruling of 2026-11-18, train 18)
     # RULED_IN_MEANING: pieces ruled the product's on the in-meaning check (the orchestrator, 2026-11-18, train 18: L13)
-    "core/src/test/java/com/legend/EdgeOnlyDataTest.java": ["OPEN", "IN_MEANING", "RULED_IN_MEANING"],
+    "compatibility/test-runner/src/test/java/com/legend/EdgeOnlyDataTest.java": ["OPEN", "IN_MEANING", "RULED_IN_MEANING"],
     "core/src/test/java/com/legend/ShippedArtifactRootsTest.java": ["REACH_OPEN", "ROOTS_OPEN"],
-    "core/src/test/java/com/legend/HookRulingsAgreeTest.java": ["RULED_NOT_HOOKS", "RULED_UNCOUNTED"],
+    "compatibility/test-runner/src/test/java/com/legend/HookRulingsAgreeTest.java": ["RULED_NOT_HOOKS", "RULED_UNCOUNTED"],
     "core/src/test/java/com/legend/EdgePackageBoundaryTest.java": ["EDGE_JARS_IN_THE_HOSTS_LIST"],
     "core/src/test/java/com/legend/ArchitectureTest.java": ["PLANNER_ENTRIES"],
+    # the rows of the core's watched pins that moved to the system's guards and the test runner's (step 9's S6, count 8),
+    # watched where they stand (2026-12-01, the final audit of step 9, M1: until then they could grow with no dated note)
+    "compatibility/test-runner/src/test/java/com/legend/SystemJavaEvalLedgerTest.java": ["EVICT_SIZE"],
+    "compatibility/test-runner/src/test/java/com/legend/SystemArchitectureTest.java": ["SYSTEM_PLANNER_ENTRIES"],
+    "compatibility/test-runner/src/test/java/com/legend/SystemTerminalRowsFrozenTest.java": ["TERMINAL"],
+    # (SystemCompatSpellingGuardTest.REGISTER is this list by name)
+    "test-runner/src/test/java/com/legend/TestRunnerSpellingRows.java": ["REGISTER"],
 }
 
 # THE GROW-ONLY PINS (the review of C.13-CI, S5, 2026-11-18): vocabularies EdgeSeparationTest.found() flags by
 # membership -- a class dropped from one is no longer flagged, so a removal loosens and needs the dated note; an
 # addition flags more and passes.
 GROW_ONLY = {
-    "core/src/test/java/com/legend/EdgeSeparationTest.java": ["COMPAT_CLASSES", "EDGE_ONLY_SQLFN", "REFEREE"],
+    "compatibility/test-runner/src/test/java/com/legend/EdgeSeparationTest.java": ["COMPAT_CLASSES", "EDGE_ONLY_SQLFN", "REFEREE"],
 }
 
 RULE = "added or raised without a dated note"
@@ -694,8 +716,10 @@ def watched_lists(script):
     return out
 
 
-def watched_shrinks(base_script, head_script, since, fresh=None):
-    """A pin dropped from WATCHED or GROW_ONLY since the merge-base, with no note in this script naming it."""
+def watched_shrinks(base_script, head_script, since, fresh=None, renamed=None):
+    """A pin dropped from WATCHED or GROW_ONLY since the merge-base, with no note in this script naming it. `renamed`
+    maps a merge-base path to the head path git's rename detection finds it moved to: a pin listed at its file's new
+    path is the same pin (2026-12-01, step 9's moved guard files)."""
     if base_script is None:
         return []        # this script is new at the head: its lists are the change's own
     failures = []
@@ -705,8 +729,11 @@ def watched_shrinks(base_script, head_script, since, fresh=None):
         return [f"{SELF}: its WATCHED or GROW_ONLY list cannot be read ({e})"]
     lines = head_script.split("\n")
     notes = [(n, ln) for n, ln in enumerate(lines, 1) if ln.strip().startswith("#") or " # " in ln]
+    moved = renamed or {}
     for listed in LISTS:
         for path, name in sorted(base.get(listed, set()) - head.get(listed, set())):
+            if path in moved and (moved[path], name) in head.get(listed, set()):
+                continue        # the same pin, listed where its file moved (2026-12-01)
             if not any(noted(lines, n, since, fresh) and names_it(ln, name) for n, ln in notes):
                 failures.append(f"{SELF}: {name} ({path}) dropped from {listed} -- a pin leaves the list only with a"
                                 f" note in this file naming it (new in this change, holding a YYYY-MM-DD)")
@@ -811,9 +838,13 @@ def own_files_moved(read_base, read_head, since, fresh):
     return failures
 
 
-def check(read_base, read_head, since, watched=None, grow_only=None, self_check=True, fresh=None):
+def check(read_base, read_head, since, watched=None, grow_only=None, self_check=True, fresh=None, renamed=None):
     """Every move without a note, as messages naming the entry and the rule. `fresh(path)` gives the head's lines new
-    in the change (git blame); None reads a note's date against `since` instead."""
+    in the change (git blame); None reads a note's date against `since` instead. `renamed` maps a merge-base path to
+    the head path git's rename detection finds it moved to: a watched file the list names at a path it left is read
+    there (2026-12-01, step 9's guard files moved to compatibility/test-runner); `read_base` reads a head path's old
+    text."""
+    renamed = renamed or {}
     failures = []
     new = (lambda path: fresh(path)) if fresh is not None else (lambda path: None)
     if self_check:
@@ -821,13 +852,18 @@ def check(read_base, read_head, since, watched=None, grow_only=None, self_check=
         if head_script is None:
             failures.append(f"{SELF}: this script is gone at the head")
         else:
-            failures += watched_shrinks(read_base(SELF), head_script, since, new(SELF))
+            failures += watched_shrinks(read_base(SELF), head_script, since, new(SELF), renamed)
         failures += own_files_moved(read_base, read_head, since, fresh)
     grow_only = GROW_ONLY if grow_only is None else grow_only
-    for path, names in (WATCHED if watched is None else watched).items():
-        head_source = read_head(path)
+    for listed, names in (WATCHED if watched is None else watched).items():
+        head_source = read_head(listed)
+        path = listed
+        if head_source is None and listed in renamed:
+            # the file moved in the change: read where git's rename detection finds it (2026-12-01)
+            path = renamed[listed]
+            head_source = read_head(path)
         if head_source is None:
-            failures.append(f"{path}: a watched guard file is gone at the head: move its pins and this list with a"
+            failures.append(f"{listed}: a watched guard file is gone at the head: move its pins and this list with a"
                             f" dated note ({SELF})")
             continue
         base_source = read_base(path)
@@ -853,7 +889,7 @@ def check(read_base, read_head, since, watched=None, grow_only=None, self_check=
             base = base_read[0]
             if head_new is None:
                 head_new = new(path)
-            if name in grow_only.get(path, ()):
+            if name in grow_only.get(listed, ()):
                 for fact in removed(base, head):
                     if not named(head_source, span, fact, since, head_new):
                         failures.append(f"{path}:{span[2]}: {name} entry \"{' / '.join(fact.path)}\" -- {REMOVED_RULE}"
@@ -963,7 +999,8 @@ def main(argv):
 
         watched, grow_only = own_lists()
         failures = check(read_base, read_worktree if args.worktree else reader(repo, head), since, watched=watched,
-                         grow_only=grow_only, fresh=blamed_new(repo, merge_base, head, args.worktree))
+                         grow_only=grow_only, fresh=blamed_new(repo, merge_base, head, args.worktree),
+                         renamed={old: new for new, old in moved.items()})
     except HistoryError as e:
         print(f"shrink_only: the history cannot be read ({e}): a full clone with {args.base} is needed",
               file=sys.stderr)

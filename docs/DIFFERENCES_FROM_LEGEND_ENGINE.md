@@ -548,6 +548,63 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   tables are equal there, where legend-pure says they are not.
 - Register row S430.
 
+### 30. A Float's text used further in a program is lite's own (the edition program's step 8, 2026-11-26)
+- **You write** a Float's `toString()`, or `format` with `%s`, `%f` or `%r`, or `toRepresentation()`, and go on
+  computing with the text (join it, put it in a list, compare it).
+- **legend-pure and legend-engine's own Java write** every digit of the double: `0.30000000000000004` for
+  `0.1 + 0.2`, `0.000000013421` for `1.3421e-8`.
+- **lite writes** its own text, computed by the database: six decimals, trailing zeros trimmed, a whole value
+  keeping one (`0.3`, `0.0`).
+- **Unchanged:**
+  - a `toString` that is the program's last step, or is followed only by `replace`, `length`, `trim`, `startsWith`,
+    `endsWith`, `contains`, `indexOf` or `split` with literal arguments, or by a `+` with literal texts, is
+    legend-pure's text at legend-pure's door (PCT, the corpus's test code), written in Java from the value. In a
+    test, the last step is an assert's own side (2026-11-29: where it stands, through the `let` it is bound to, or
+    under an `assert` of `==`), and each cell of a row's text a test writes for a table
+    (`$r.values->makeString(',')`) is printed the same way;
+  - not that: `format`'s `%s` and `%r` of a computed Float, even as a last step, is lite's text (the user's ruling
+    of 2026-11-29, "drop the format lift and record it");
+  - a `toString` inside a query sent to the database at legend-engine's door is the database's cast, as legend-engine
+    writes it, on every database legend-engine has.
+- **At legend-engine's door, also lite's text:**
+  - a Float's `toString` in code outside a query sent to the database (it is always used further there: that door
+    answers no scalar today);
+  - inside such a query, `format`'s `%s` and `%f` of a Float (legend-engine has no `format` there), and the
+    `toString` of a Float held in a Number or an Any, where legend-engine writes the database's cast (open: the
+    edition program's step 6).
+- **Ruled:** by the user on 2026-11-26: "yes that's right but remember we have a list of chained functions that are
+  okay after that you came up with"; "agreed on float/date text for engine".
+- **Measured:** no recorded PCT, corpus, pure/v1 or edge-case answer moves on DuckDB, H2 or SQLite
+  (`docs/records/edition-homework/step8/slice3-float-text-deletion.md`).
+- **Register:** S437.
+
+### 31. A date-time's text: the database's at legend-engine's door, lite's own in the middle of a program (the edition program's step 8, 2026-11-26)
+- **You write** a DateTime's `toString()`.
+- **Inside a query sent to the database, at legend-engine's door,** lite answers legend-engine's: the database's own
+  cast of the timestamp, `2014-01-01 10:20:30.25` on DuckDB and H2 (a space, the fraction the value holds, no zone),
+  a literal's too, on every database legend-engine has. legend-pure's text of the same value is
+  `2014-01-01T10:20:30.250+0000`; legend-engine itself fails PCT's three `toString` tests of a DateTime, and so does
+  lite at that door, since 2026-11-26.
+- **At legend-pure's door** (PCT, the corpus's test code):
+  - a literal's text is its written text and `+0000`, as legend-pure prints it;
+  - a computed DateTime's `toString` at a last step, where the door can read it as a computation (a built-in
+    function's call or a cast, directly or through a `let`), is written in Java: its seconds, the fraction without
+    its trailing zeros, `+0000`. legend-pure keeps the precision the value carries (`.250+0000` where lite writes
+    `.25+0000`): an instant from a database carries none;
+  - every other text of a computed DateTime is lite's own, ISO 8601 with nine fraction digits and `Z`
+    (`2014-01-01T10:20:30.250000000Z`): a `toString` the program goes on computing with, `format`'s `%s` and `%r`,
+    `toRepresentation`, a `joinStrings` or a table's text used further, and a last-step `toString` of a value the
+    door cannot read as a computation (your own function's result, a property).
+- **`format`'s `%s` and `%r` of a DateTime literal** keep its written text at both doors.
+- **Ruled:** by the user on 2026-11-26: "agreed on float/date text for engine"; "match engine for engine";
+  "datetime for engine should use engines database form, datetime for pure is there a cheap format in database we can
+  use or no? If there is a cheap standard format we can use maybe we should use everywhere for pure - if not go with
+  lite in the middle".
+- **Measured:** every recorded answer that depended on the edge's date-time text was a literal's
+  (`docs/records/edition-homework/step8/moves-if-date-text-is-lites.md`); run on DuckDB, H2 and SQLite. Not measured:
+  the cast's text on Postgres, Trino, Snowflake, ClickHouse, Databricks and BigQuery beside legend-engine's.
+- **Register:** S438.
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,
@@ -675,3 +732,63 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   primitives needs the same type and the same value, so `eq(1, 1D)` is false where `1 == 1D` is true.
 - **What to do:** use `==` where you mean "the same value"; nothing in lite answers "the same Pair instance".
 - Register S436.
+
+### 32. `trim` strips white space as Pure does (the edition program's step 8, B6, 2026-11-30)
+- **You write** `$p.name->trim()` over a text that begins or ends with a tab or a line break.
+- **legend-pure** (read in its sources) strips every character up to a space at both ends: Java's `String.trim`.
+- **legend-engine** sends the database's own `trim(%s)` inside a query sent to the database: spaces alone on most
+  databases, so the tab and the line break stay. Its own Java, outside such a query, answers as legend-pure does.
+- **Lite** strips the six white-space characters (a tab, the line breaks, a vertical tab, a form feed, a space) on
+  every database, on its own route and at legend-pure's door; a control character that is no white space stays
+  (register S443). At legend-engine's door, inside a query sent to the database, it sends the database's own trim, as
+  legend-engine does, on every database legend-engine has; on one it does not have, Pure's (register S445).
+- **The SQL front-ends** (Postgres and IQ) mean SQL's `trim`, the spaces: they call lite's `sqlTrim`, never Pure's.
+- **Not changed:** `ltrim` and `rtrim` are the database's own, spaces alone on most; legend-pure strips Java's white
+  space there (register S444).
+- **What to do:** nothing for text whose ends are spaces. Where a store's text ends with a tab or a line break, lite's
+  route trims it and legend-engine's database does not.
+
+### 33. A text joined over a group, in an order the query does not give (the edition program's step 8, B9, 2026-11-30)
+- **You write** `->groupBy(..., agg(x|$x.name, y|$y->joinStrings('*')), ...)` with no sort before the join.
+- **legend-engine** sends the database's `group_concat` with no order: on H2 the rows' insertion order, which upstream's
+  test goldens record.
+- **Lite** sends the same, with no order it was not asked for: the database's own. On DuckDB the pieces can come in
+  another order than H2's (`GS-Mod-S2*GS-Mod-S1` where the golden says `GS-Mod-S1*GS-Mod-S2`).
+- **What to do:** sort the group's values before joining them where the order matters. Register S446.
+
+### 34. One value, or a print at the end of a query, from `pure/v1`'s execute (the edition program's step 8, part B, items 8 and 9, 2026-11-30; ruled by the user 2026-11-30, register S447-S454)
+- **You send** `pure/v1/execution/execute` a query whose answer is one value or a list of values (`->size()`, a
+  comparison, a `toString()` of a number, a written date-time, a `map` over a relation), or a query that ends in a
+  relation's `toString()`. Until 2026-11-30 lite refused every such query by name ("a SCALAR result's serialization is
+  unprobed").
+- **legend-engine** (asked of 4.145.0 on H2 and DuckDB) answers a value its store query computes in its relational
+  result of a `dataTypeBuilder`: `{"builder":{"_type":"dataTypeBuilder","type":"Integer"},"activities":[...],"result":
+  {"columns":["COUNT(*)"],"rows":[{"values":[128]}]}}`, its column labelled by its own SQL (`COUNT(*)` on H2,
+  `count_star()` on DuckDB).
+- **Lite** answers the same frame, builder and values, its column labelled `value`, the name its own statement gives
+  it (register S447). Arrow still refuses a value by name.
+- **A String or a Boolean you wrote** (`'abc'->from(rt)`): legend-engine sends `select 'abc'` and answers the frame
+  above; lite sends nothing and answers the bare value, `"abc"`, as legend-engine itself answers a constant plan
+  (S449).
+- **A relation's `toString()` at the end**: legend-engine casts the relation's first column to text, one value a row,
+  on H2, and fails on DuckDB; lite prints the table as Pure does (`#TDS\n   year,region\n   2023,AMER\n ...#`), in
+  Java from the relation's rows, the `replace`s after it applied in Java too, and answers it as one String in the same
+  frame; generatePlan answers the relation's plan, what runs. A print lite does not print this way
+  (`toString(rel, true)`, a relation whose columns are not known when it is compiled, another call after the print
+  than `replace`) is refused by name (S448).
+- **A `map` over a relation**: legend-engine refuses it at compile ("Can't find property 'region' in class
+  'meta::pure::store::RelationStoreAccessor'"); lite answers the values (S450).
+- **A query with no store** (`|1 + 1`): legend-engine runs it in Java it generates and answers `2`; lite refuses it
+  by name, "no runtime" (S451).
+- **A Float division on H2**: legend-engine answers a DECFLOAT's digits (`42.666666666666666666667`); lite the double
+  (`42.666666666666664`), as legend-engine does on DuckDB (S452).
+- **A call to a function that does not exist** (`rel->toCSV()` over a relation): both refuse it when they compile it,
+  500 COMPILATION; the sentence is lite's own (S453).
+- **The relational type a TDS builder gives a computed column**: legend-engine says `VARCHAR(8192)` for a computed
+  String and `BIGINT` for a computed Integer; lite says `VARCHAR(1024)` and `INTEGER`, as for a stored one. The cells
+  are the same (S454).
+- **The trace comment**: legend-engine sends none on a statement that reads no table (`select TIMESTAMP'...'`); lite
+  sends it on every statement (S455).
+- **What to do:** read a value's answer by its rows, never by its column's label. A client that parses the relational
+  frame for a written String or Boolean under `->from` reads a bare value from lite.
+

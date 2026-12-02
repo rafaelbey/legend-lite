@@ -79,10 +79,23 @@ public final class PureText {
      *  ({@code legend_h2_extension_split_part}), which lite's H2 does not hold. */
     static final java.util.Set<DatabaseType> ENGINE_SPLIT_PART_READ = ON_DUCKDB;
 
-    /** The edge's dialect source: upstream's spellings over the product's dialect of each database. */
+    /** Where legend-engine's {@code toString} of a Float literal prints it as the database prints a double: H2, whose
+     *  literal processor writes a Float literal {@code CAST(%s AS FLOAT)} ({@code h2Extension2_1_214.pure}'s
+     *  {@code getLiteralProcessorsForH2}); every other database legend-engine has keeps the default processor, the
+     *  literal bare ({@code extensionDefaults.pure}'s {@code getDefaultLiteralProcessors}). Read in legend-engine
+     *  4.145.0; until 2026-11-26 the edge's SQL pass chose between the two ({@code PurePrintForms.FloatLiteral}). */
+    static final java.util.Set<DatabaseType> ENGINE_FLOAT_LITERAL_AS_DOUBLE = ON_H2;
+
+    /** Whether legend-engine 4.145.0 has {@code database} ({@link #ENGINE_DATABASES}): what a test that runs one of
+     *  the table's rows on its lane's database asks, so that it names no database. */
+    public static boolean legendEngineHas(DatabaseType database) {
+        return ENGINE_DATABASES.contains(database);
+    }
+
     /** Whether {@code style} is one of the edge's ({@link #UPSTREAM}, {@link #PURE_V1}, {@link #ENGINE_TESTS},
-     *  {@link #ENGINE_PCT}): a plan in legend-pure's words,
-     *  which only the edge's hook hears (TestRunner refuses a mixed run by them; train 17, 2026-11-18). */
+     *  {@link #ENGINE_PCT}): a plan in legend-pure's words, which only the edge's hook hears (train 17, 2026-11-18).
+     *  The tests' harness's styles wrap two of these and are known by its
+     *  own class (step 9's S11, 2026-11-30: they were this class's {@code Redialected} until then). */
     public static boolean isEdgeStyle(PlanStyle style) {
         return style == UPSTREAM || style == PURE_V1 || style == ENGINE_TESTS || style == ENGINE_PCT;
     }
@@ -95,22 +108,22 @@ public final class PureText {
 
 
 
-        /** The closed list's kinds ({@code testplan.PlanStyleFacets.KINDS}), each the edge's own; any other by name. */
+        /** The declared kinds ({@link PlanStyleFacets#KINDS}). The shipped edge judges no engine text (step 9's S3,
+         *  2026-11-30): the SQL-text assert's facet is the tests' harness's, whose styles answer it
+         *  ({@code compat.HarnessText}); under this style such an assert takes the ordinary path, where its upstream text
+         *  native is refused by name at lowering. */
         @Override
-        public boolean judgesEngineText() {
-            return true;
+        public boolean answers(Class<?> kind) {
+            return PlanStyleFacets.KINDS.contains(kind);
         }
 
         @Override
         public <F> F facet(Class<F> kind) {
             // the closed list first (the P2 checkpoint audit's S2, 2026-11-16): a kind outside it is refused by name
             // before any answer, so an answer added below without its declaration is unreachable
-            if (!com.legend.testplan.PlanStyleFacets.KINDS.contains(kind)) {
+            if (!PlanStyleFacets.KINDS.contains(kind)) {
                 throw new com.legend.error.NotImplementedException("the test-planning facet " + kind.getName()
-                        + " is none of the declared kinds (com.legend.testplan.PlanStyleFacets.KINDS)");
-            }
-            if (kind == com.legend.testplan.EngineTestText.class) {
-                return kind.cast(EdgeEngineTestText.INSTANCE);
+                        + " is none of the declared kinds (com.legend.edge.PlanStyleFacets.KINDS)");
             }
             if (kind == com.legend.planner.UpstreamPlans.class) {
                 return kind.cast(EnginePlans.FACET);
@@ -121,11 +134,10 @@ public final class PureText {
             if (kind == com.legend.lowering.PureOnlyTexts.class) {
                 return kind.cast(EdgePureOnlyTexts.INSTANCE);
             }
-            if (kind == com.legend.lowering.ResultEnvelopes.class) {
-                return kind.cast(EngineResultEnvelopes.INSTANCE);
-            }
+            // (lowering.ResultEnvelopes: gone 2026-11-30, part B's B8a -- legend-engine's result JSON is printed here,
+            // at the edge, where a test reads it: UpstreamPrints, JsonWalk)
             throw new com.legend.error.NotImplementedException("the test-planning facet " + kind.getName()
-                    + " is none of the declared kinds (com.legend.testplan.PlanStyleFacets.KINDS)");
+                    + " is none of the declared kinds (com.legend.edge.PlanStyleFacets.KINDS)");
         }
 
         @Override
@@ -153,10 +165,9 @@ public final class PureText {
             if (kind == com.legend.lowering.DateTimeTexts.class) {
                 return kind.cast(EdgeDateTimeTexts.INSTANCE);
             }
-            if (kind == com.legend.planner.ExecutedValues.class) {
-                // legend-engine's json-builder envelope around a serialized root's text (train 17 item 2)
-                return kind.cast(EngineExecutedValues.INSTANCE);
-            }
+            // (planner.ExecutedValues, legend-engine's json-builder envelope around a serialized root's text composed in
+            // SQL, train 17 item 2: gone 2026-11-30, part B's B8b -- printed here, at the edge, where a test reads it:
+            // UpstreamPrints, PrintedSides.jsonBuilder)
             if (kind == com.legend.testdatagen.TestDataPlanner.Printing.class) {
                 // a test-data generator's timestamp text as legend-engine's test-data CSV writes it (L9; census C1)
                 // (J7/K12 of the edge audit, 2026-11-17: the rest of the form the function's, lite's own)
@@ -180,7 +191,7 @@ public final class PureText {
                 return kind.cast(PureTable.DOOR);
             }
             throw new com.legend.error.NotImplementedException("the two-form kind " + kind.getName()
-                    + " is none of the declared kinds (com.legend.testplan.PlanStyleFacets.TWO_FORMS)");
+                    + " is none of the declared kinds (com.legend.edge.PlanStyleFacets.TWO_FORMS)");
         }
 
 
@@ -232,13 +243,19 @@ public final class PureText {
             return UPSTREAM.dialect(type);
         }
 
-        /** Refused by name (census C4, 2026-11-17, the orchestrator's ruling): the pure/v1 routes plan a query, never a
-         *  test body, so no judge asks this style whether it judges legend-engine's text; a judge that did is a bug. */
+        /** The declared kinds, as {@link #UPSTREAM}'s (census C4, 2026-11-17: the pure/v1 routes plan a query, never a
+         *  test body's asserts, so no judge asks this style; the SQL-text assert's facet is none of its). */
         @Override
-        public boolean judgesEngineText() {
-            throw new com.legend.error.NotImplementedException("judging legend-engine's text under the pure/v1 route's"
-                    + " style: the pure/v1 routes plan queries, never a test body's asserts (PCT and the corpus plan"
-                    + " under UPSTREAM)");
+        public boolean answers(Class<?> kind) {
+            if (!PlanStyleFacets.KINDS.contains(kind)) {
+                // a kind outside the edge's list -- the SQL-text assert's, the one a judge asks about -- is refused by
+                // name, as judgesEngineText was until step 9's S7 (its audit's finding 4: the refusal had become a quiet
+                // "no", and lowering refused the native later in other words)
+                throw new com.legend.error.NotImplementedException("judging legend-engine's text under the pure/v1"
+                        + " route's style: the pure/v1 routes plan queries, never a test body's asserts (PCT and the"
+                        + " corpus plan under UPSTREAM)");
+            }
+            return true;
         }
 
         @Override
@@ -335,8 +352,8 @@ public final class PureText {
             }
 
             @Override
-            public boolean judgesEngineText() {
-                return base.judgesEngineText();
+            public boolean answers(Class<?> kind) {
+                return base.answers(kind);
             }
 
             @Override
@@ -396,23 +413,27 @@ public final class PureText {
      *  dialects SUBCLASS its Java dialects and override their spelling arms (PurePrintForms with PureDateTimePrint,
      *  {@code floatToText}, SQLite's decimal arithmetic, MongoDB's date format, H2's settings, the engine text's raw
      *  translation and scan order). The port's dialects are the Rust library's, so the edge's spellings are the
-     *  library's "upstream" style (rust/lite-dialect/src/upstream.rs), chosen through the seam's spec as
-     *  {@code engineScanOrder} is: the dialect is the Rust library's of the product dialect's name in that style, its
-     *  spec's fields asked at each call ({@link #UPSTREAM_STYLE}). No Java dialect comes back. */
+     *  library's "upstream" style (rust/lite-dialect/src/upstream.rs), chosen through the seam's spec by name: the
+     *  dialect is the Rust library's of the product dialect's name in that style ({@link #UPSTREAM_STYLE}). No Java
+     *  dialect comes back. At main's {@code f9d7c7c530} (stage C, ruling 52) the style follows main's PureText: of its
+     *  hooks main keeps SQLite's decimal arithmetic and H2's settings; the print forms, {@code floatToText} and
+     *  MongoDB's date format went with step 8, DuckDB's scan order with part B's B9 ({@code b014747715}, S446: the
+     *  corpus's {@code legend.exec.engineScanOrder} deleted, so nothing here reads it), and {@code raw} moved to the
+     *  tests' harness ({@code compat.HarnessText}). */
     public static SqlDialect dialect(DatabaseType type) {
         return switch (type) {
-            case DuckDB -> upstream("DuckDb", true);
-            case H2 -> upstream("H2", false);
-            case Postgres -> upstream("Postgres", false);
-            case Databricks -> upstream("Databricks", false);
-            case Snowflake -> upstream("Snowflake", false);
-            case BigQuery -> upstream("BigQuery", false);
-            case SQLite -> upstream("SQLite", false);
-            case MariaDB -> upstream("MariaDb", false);
-            case MySQL -> upstream("MySql", false);
-            case Trino -> upstream("Trino", false);
-            case ClickHouse -> upstream("ClickHouse", false);
-            case MongoDB -> upstream("MongoDb", false);
+            case DuckDB -> upstream("DuckDb");
+            case H2 -> upstream("H2");
+            case Postgres -> upstream("Postgres");
+            case Databricks -> upstream("Databricks");
+            case Snowflake -> upstream("Snowflake");
+            case BigQuery -> upstream("BigQuery");
+            case SQLite -> upstream("SQLite");
+            case MariaDB -> upstream("MariaDb");
+            case MySQL -> upstream("MySql");
+            case Trino -> upstream("Trino");
+            case ClickHouse -> upstream("ClickHouse");
+            case MongoDB -> upstream("MongoDb");
             case DB2, MemSQL, Sybase, SybaseIQ, Composite, SqlServer, Hive, Presto, Redshift, Spanner, Athena, Oracle,
                  Aurora -> com.legend.database.Databases.dialect(type);
         };
@@ -421,13 +442,11 @@ public final class PureText {
     /** The seam's name of the edge's style (rust/lite-dialect/SEAM.md §2, {@code "style"}). */
     static final String UPSTREAM_STYLE = "upstream";
 
-    /** The Rust library's dialect {@code name} in the upstream style; {@code readsScanOrder} for DuckDB's, which alone
-     *  reads legend-engine's scan order (main's {@code PureText.DuckDb.scanOrderPasses}: {@link StableScanOrder}
-     *  behind the corpus lanes' {@code legend.exec.engineScanOrder}, read at each render -- here at each call). */
-    private static SqlDialect upstream(String name, boolean readsScanOrder) {
-        return com.legend.sql.dialect.RustDialects.provider().dialect(name, () -> readsScanOrder
-                ? java.util.Map.of("style", UPSTREAM_STYLE, "engineScanOrder",
-                        Boolean.getBoolean("legend.exec.engineScanOrder"))
-                : java.util.Map.of("style", UPSTREAM_STYLE));
+    /** The Rust library's dialect {@code name} in the upstream style. (Until stage C DuckDB's read legend-engine's scan
+     *  order behind {@code legend.exec.engineScanOrder}, main's {@code PureText.DuckDb.scanOrderPasses}: gone with
+     *  main's B9, {@code b014747715}, S446; the seam's field goes with the Rust replay.) */
+    private static SqlDialect upstream(String name) {
+        return com.legend.sql.dialect.RustDialects.provider()
+                .dialect(name, () -> java.util.Map.of("style", UPSTREAM_STYLE));
     }
 }

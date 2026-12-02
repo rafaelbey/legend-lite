@@ -54,42 +54,25 @@ class RawSqlLedgerTest {
     // for its target directly (Ddl.createTable duck flavor); only
     // corpus-AUTHORED text crosses the translator, which is the stated
     // contract, true at last.
-    private static final Map<String, Integer> LEDGER = Map.of(
-            // CsvSeed.adaptRaw: the raw-statement boundary, moved from StatementExecutor (BodyDriver since 2026-10-29)
-            // (2026-09-27) with the setup loop it serves (CsvSeed.run); the executor's
-            // raw effects call it -- one site still
-            // 2026-10-08: CsvSeed/Ddl/RowLoad text half moved exec -> setup, execution plan boundary step 2's opening
-            // piece; docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9: adaptRaw is in setup/CsvSeed.java now
-            // (CsvSeed.planned calls it; exec.SetupRunner did until the doors, 2026-10-29); same file name, one site
-            // 2026-10-13 (the dialect program's Phase 1c, decision D2): CsvSeed.adaptRaw and the RawSqlAdapt pass are
-            // gone. Raw text is translated only when its connection declares the engine's H2, and only through the
-            // dialect that runs it (SqlDialect.raw -> fromEngineText): DuckDB's is the one h2ToDuckDb call (Postgres's
-            // flavor is RawSqlBoundary.h2ToPostgres, inside the boundary)
-            // 2026-10-15 (the dialect program's owner guard, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md D9-D11):
-            // the boundary named DuckDB and Postgres to branch on them (h2ToDuckDb, h2ToPostgres). It is one
-            // translation now, RawSqlBoundary.translated, and each dialect passes what is its own (its column types,
-            // its folding of a bare name): DuckDB's call and Postgres's, the same two translations as before
-            // 2026-11-03 (docs/rust-port/PHASE1.md, the DuckDB switch; rust/RETIRED_TESTS.md): DuckDB's call left
-            // Java with its dialect -- the Rust library's one translation (rust/lite-dialect/src/raw_sql.rs) has the
-            // one caller, DuckDb's fromEngineText (rust/lite-dialect/src/duckdb.rs)
-            // 2026-11-03 (docs/rust-port/PHASE1.md, the Postgres switch; rust/RETIRED_TESTS.md): Postgres's call left
-            // Java too -- its fromEngineText is rust/lite-dialect/src/postgres.rs over raw_sql::translated. No Java
-            // caller is left: RawSqlBoundary's translation is the Rust library's
-            // 2026-11-30 (the merge of main at 8d6bc27c5): main's Phase 6 B4 (ii) (2026-11-17) runs a product raw
-            // statement as written and moves the two translations to the edge's DuckDB and Postgres dialects
-            // (edge.PureText.DuckDb, PureText.Postgres: main's "PureText.java", 2); on the port the edge's dialects are
-            // the Rust library's upstream style (the owner's ruling 48), so the two calls are raw_sql::translated there
-            // and still no Java caller is left
-            );
+    // (the one caller, the tests' harness's DuckDB and Postgres raw arms, HarnessText 2: compatibility's, with its
+    // history, SystemRawSqlLedgerTest since step 9's S6, count 8, 2026-11-30 -- no core source calls the translation)
+    private static final Map<String, Integer> LEDGER = Map.of();
 
     private static final Pattern SITE =
             Pattern.compile("RawSqlBoundary(\\.|::)translated");
 
+    /** {@code LEDGER}, as this run reads it: the core's (compatibility's guard target adds the test runner's and
+     *  compatibility's rows: step 9's S6, count 8, 2026-11-30). */
+    Map<String, Integer> ledger() {
+        return LEDGER;
+    }
+
     @Test
     void rawSqlTranslationCallersAreLedgered() throws IOException {
         Map<String, Integer> found = new TreeMap<>();
-        for (String root : new String[] {"core/src/main/java", "core/src/main/duckdb", "core/src/test/java"}) {
-            try (Stream<Path> files = SourceFiles.under(root).stream()) {
+        for (String root : new String[] {"core/src/main/java", "core/src/main/duckdb", "core/src/edge_harness/java",
+                "core/src/test/java"}) {
+            try (Stream<Path> files = SourceFiles.underWithMoved(root).stream()) {
                 for (Path f : files
                         .filter(p -> p.toString().endsWith(".java"))
                         .filter(p -> !p.getFileName().toString()
@@ -108,7 +91,7 @@ class RawSqlLedgerTest {
                 }
             }
         }
-        assertEquals(new TreeMap<>(LEDGER), found,
+        assertEquals(new TreeMap<>(ledger()), found,
                 "RawSqlBoundary.translated caller set moved — the R0"
                 + " contract admits corpus-AUTHORED text only; a new"
                 + " caller is a violation, a removed caller shrinks the"
@@ -143,7 +126,7 @@ class RawSqlLedgerTest {
         Pattern ctor = Pattern.compile("new SqlSource\\.RawSql\\(");
         Map<String, Integer> found = new TreeMap<>();
         for (String root : new String[] {"core/src/main/java", "core/src/main/duckdb", "core/src/test/java"}) {
-            try (Stream<Path> files = SourceFiles.under(root).stream()) {
+            try (Stream<Path> files = SourceFiles.underWithMoved(root).stream()) {
                 for (Path f : files
                         .filter(p -> p.toString().endsWith(".java"))
                         .filter(p -> !p.getFileName().toString()

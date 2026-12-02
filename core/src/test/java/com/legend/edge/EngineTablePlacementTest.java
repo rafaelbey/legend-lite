@@ -4,6 +4,7 @@
 package com.legend.edge;
 
 import com.legend.Compiler;
+import com.legend.TypedQuery;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.PlanStyle;
 import com.legend.error.NotImplementedException;
@@ -84,7 +85,18 @@ class EngineTablePlacementTest {
 
     /** The door's style with the product's edition in legend-engine's place: the door's own plan of a query as written,
      *  every call by its own rule. What a row's effect is read against. */
-    private static final PlanStyle AS_WRITTEN = new PlanStyle() {
+    /** {@code typed} as the side a row's effect is read against: its comparisons lite's own functions, and no
+     *  comparison across types checked ({@code CrossTypeRule.AS_WRITTEN}), so that code a compatibility door admits
+     *  ({@code max(3, 3.0)}) is admitted here too. The two sides of such a check then differ in their comparison
+     *  functions as well as in the row (the door's side calls the door's): it isolates the row only where a
+     *  comparison in the query is one both functions write alike, as the plain ones in these tests' queries are
+     *  (the second audit of slice 7, M-D). UpstreamTiesTest's until it left the core's tests for compatibility/test-runner
+     *  (step 9, 2026-11-30); the core's edge tests read it here. */
+    static TypedQuery asWrittenWithNoRow(TypedQuery typed) {
+        return typed.comparing(com.legend.compiler.spec.CrossTypeRule.AS_WRITTEN);
+    }
+
+    static final PlanStyle AS_WRITTEN = new PlanStyle() {
         @Override
         public SqlDialect dialect(DatabaseType type) {
             return PureText.PURE_V1.dialect(type);
@@ -117,8 +129,8 @@ class EngineTablePlacementTest {
         }
 
         @Override
-        public boolean judgesEngineText() {
-            return PureText.PURE_V1.judgesEngineText();
+        public boolean answers(Class<?> kind) {
+            return PureText.PURE_V1.answers(kind);
         }
 
         @Override
@@ -147,7 +159,7 @@ class EngineTablePlacementTest {
         // (its comparisons the product's own functions, none across types checked, as the style's edition is the
         // product's: a query typed under legend-engine's setting and planned with the product's edition is refused
         // since step 6B's slice 7)
-        return UpstreamTiesTest.asWrittenWithNoRow(Compiler.query(c, query)).plan(runtime, AS_WRITTEN).sql();
+        return asWrittenWithNoRow(Compiler.query(c, query)).plan(runtime, AS_WRITTEN).sql();
     }
 
     private static String asWritten(String query) {
@@ -169,6 +181,7 @@ class EngineTablePlacementTest {
         STORE_BOUND.put("a literal start of 0", cut("substring(0, 3)"));
         STORE_BOUND.put("a literal start of 0, two arguments", cut("substring(0)"));
         STORE_BOUND.put("a computed index", cut("substr(1, $r.NAME->toOne()->length() + 1)"));
+        STORE_BOUND.put("trim", cut("trim()"));
         STORE_BOUND.put("toOne of an operand that is always empty",
                 "|" + TABLE + "->limit(1)->extend(~o: r|[]->cast(@Integer)->toOne())->select(~[o])->from(t::RT)");
         STORE_BOUND.put("a literal inside the routed query",
@@ -228,6 +241,12 @@ class EngineTablePlacementTest {
         String toOne = engines(STORE_BOUND.get("toOne of an operand that is always empty"));
         assertFalse(toOne.contains("LG#"), toOne);
         assertTrue(asWritten(STORE_BOUND.get("toOne of an operand that is always empty")).contains("LG#"));
+        // trim (B6 of step 8, 2026-11-30): the database's own one-argument TRIM inside the store query, where the
+        // product's is Pure's, the six white-space characters given as the set
+        String trim = engines(cut("trim()"));
+        assertTrue(trim.contains("trim(\"t0\".NAME)"), trim);
+        String pures = asWritten(cut("trim()"));
+        assertTrue(pures.contains("trim(\"t0\".NAME, '\t\n\u000B\f\r ')"), pures);
         String graph = engines(STORE_BOUND.get("a graph fetch's qualified property"));
         assertTrue(graph.contains("substr(\"t0\".NAME, 1, 2)") && graph.contains("LOCATE('c', \"t0\".NAME)"), graph);
     }
@@ -246,6 +265,8 @@ class EngineTablePlacementTest {
                 "{|let x = 'abcdef'->substr(1, 3); " + TABLE + "->filter(r|$r.NAME == $x)->from(t::RT);}");
         AS_PURE.put("a host-side let's indexOf",
                 "{|let x = 'abc'->indexOf('b'); " + TABLE + "->filter(r|$r.ID == $x)->from(t::RT);}");
+        AS_PURE.put("a host-side let's trim",
+                "{|let x = ' abc\\t'->trim(); " + TABLE + "->filter(r|$r.NAME == $x)->from(t::RT);}");
         AS_PURE.put("a host-side let's toOne of empty",
                 "{|let x = []->cast(@Integer)->toOne(); " + TABLE + "->filter(r|$r.ID == $x)->from(t::RT);}");
         AS_PURE.put("a host-side let's call of a user function",
@@ -520,4 +541,29 @@ class EngineTablePlacementTest {
             find(n.children(), out);
         }
     }
+
+    /** NO DOOR'S TABLE NAMES A RULE FOR A FUNCTION LITE'S COLUMN-TYPE REFUSAL READS (moved from compatibility's
+     *  {@code UpstreamTiesTest} by step 9's S11, 2026-11-30, the user: "yes fix the real tests and add guard" -- the
+     *  doors' table {@link UpstreamTies} is the edge's own, package-private, and a test of compatibility's read it by
+     *  sharing the edge's package; the edge's own tests read it here). The refusal's functions are the lowering's private
+     *  {@code HeldKinds.READ}, read by reflection as that test reads them: a rule named for one of them would be taken in
+     *  place of the door's own function, and the product's refusal would then run for legend-pure's and legend-engine's
+     *  code. */
+    @Test
+    void noDoorsTableNamesARuleForAFunctionTheProductsRefusalReads() throws Exception {
+        java.lang.reflect.Field read = Class.forName("com.legend.lowering.HeldKinds").getDeclaredField("READ");
+        read.setAccessible(true);
+        Map<?, ?> functions = (Map<?, ?>) read.get(null);
+        assertTrue(functions.size() >= 8, "the refusal reads ==, eq, in, contains and the four orderings at least: "
+                + functions.keySet());
+        List<String> named = new java.util.ArrayList<>();
+        for (Object function : functions.keySet()) {
+            com.legend.model.FunctionId id = (com.legend.model.FunctionId) function;
+            if (UpstreamTies.rule(com.legend.builtin.Comparisons.asWritten(id)) != null) {
+                named.add(String.valueOf(function));
+            }
+        }
+        assertEquals(List.of(), named, "the doors' table names a rule for a function lite's column-type refusal reads");
+    }
+
 }

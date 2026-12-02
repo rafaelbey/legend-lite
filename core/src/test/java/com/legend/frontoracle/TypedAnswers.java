@@ -82,7 +82,9 @@ import java.util.TreeSet;
  *   I TAB [typed statements]       new UserCallInliner(specs).inlineBody(body), no splice hook (ruling 42, ASK 13)
  *   L TAB {name: typed}            its queryLets()
  *   K TAB ProgramFacts             ProgramFacts.of(specs.typeQueryBody(resolved), specs) (or R ...; until 2026-11-23
- *                                  Compiler.programFacts, the same pass, which main's e31b8a2bb removed)
+ *                                  Compiler.programFacts, the same pass, which main's e31b8a2bb removed; the test
+ *                                  runner's testplan.ProgramFacts since 2026-12-02, written by
+ *                                  //test-runner:typed_facts_line and asked by name, ruling 52)
  * </pre>
  * Each query ask is tagged island (the parsed query holds a {@code #SQL}, {@code #IQ} or {@code #Cypher} island: the
  * first met, pre-order) or island-free ({@code -}): the Rust differential marks the island asks "awaiting the islands"
@@ -422,11 +424,13 @@ public final class TypedAnswers {
         out.append("\nK\t");
         try {
             // Compiler.programFacts went with main's e31b8a2bb (C5-J's last round, A3; merged 2026-11-23): the same
-            // one typing pass, as main's Compiler.hasStatementEffects states it
+            // one typing pass, as main's Compiler.hasStatementEffects states it. ProgramFacts is the test runner's since
+            // main's step 9 (c013ece326, e94ded659f; merged 2026-12-02 at f9d7c7c530): the line is written by
+            // //test-runner:typed_facts_line (testplan.TypedFactsLine), asked by name -- a core test reaches no test
+            // machinery -- on a classpath that holds its jar (the owner's ruling 52)
             com.legend.compiler.spec.SpecCompiler specs = new com.legend.compiler.spec.SpecCompiler(ctx);
-            out.append(new TypedCodec(places).write(com.legend.planner.ProgramFacts.of(specs.typeQueryBody(
-                    tq.resolved()), specs),
-                    com.legend.planner.ProgramFacts.class));
+            out.append(new TypedCodec(places).write(factsOf(specs.typeQueryBody(tq.resolved()), specs),
+                    factsClass()));
         } catch (NoRule e) {
             throw e;
         } catch (RuntimeException | StackOverflowError e) {
@@ -1219,4 +1223,36 @@ public final class TypedAnswers {
         }
         return sb.toString();
     }
+
+    /** The test runner's facts line ({@code //test-runner:typed_facts_line}): a query's ProgramFacts, by name. */
+    private static Object factsOf(java.util.List<com.legend.compiler.spec.typed.TypedSpec> body,
+            com.legend.compiler.spec.SpecCompiler specs) {
+        try {
+            return Class.forName(FACTS_LINE).getMethod("of", java.util.List.class,
+                    com.legend.compiler.spec.SpecCompiler.class).invoke(null, body, specs);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) {
+                throw r;
+            }
+            if (e.getCause() instanceof Error r) {
+                throw r;
+            }
+            throw new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the K line is written by " + FACTS_LINE + " (//test-runner:"
+                    + "typed_facts_line), which is not on this run's classpath", e);
+        }
+    }
+
+    /** The record the K line writes: the test runner's {@code testplan.ProgramFacts}, by name. */
+    private static Class<?> factsClass() {
+        try {
+            return Class.forName("com.legend.testplan.ProgramFacts");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("the K line's record, com.legend.testplan.ProgramFacts (//test-runner:"
+                    + "testplan), is not on this run's classpath", e);
+        }
+    }
+
+    private static final String FACTS_LINE = "com.legend.testplan.TypedFactsLine";
 }

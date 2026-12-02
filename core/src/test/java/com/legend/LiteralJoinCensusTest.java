@@ -50,19 +50,11 @@ class LiteralJoinCensusTest {
 
     /** The pins, measured 2026-11-23 at item 3's S7 (a file absent holds none). */
     private static final Map<String, Integer> PINS = Map.ofEntries(
-            Map.entry("core/src/main/java/com/legend/testplan/TestKinds.java", 1),
-            Map.entry("core/src/main/java/com/legend/testplan/BodyClass.java", 2),
-            Map.entry("core/src/main/java/com/legend/testplan/Seeds.java", 4),
-            Map.entry("core/src/main/java/com/legend/testplan/BodyDriver.java", 2),
             Map.entry("core/src/main/java/com/legend/compiler/spec/GeneratorSplice.java", 2),
-            Map.entry("core/src/main/java/com/legend/testplan/DatabaseJudge.java", 1),
-            Map.entry("core/src/main/java/com/legend/testplan/HostJudge.java", 1),
-            Map.entry("core/src/main/java/com/legend/testplan/EngineTextPlanning.java", 4),
-            // (the audit of 8477c703, 2026-11-23) the edge's five calls of the fold doors (four with true, the edge's
-            // text sides; one passing the collector's flag on), and ContextReading's literal folds of a connection's
-            // URL and its test-data setup SQL and CSV -- seed and setup texts, Q-D's carve-outs (13: the two folds'
-            // definitions, their recursion and their calls)
-            Map.entry("core/src/main/java/com/legend/edge/SqlTextVerdicts.java", 5),
+            // (the audit of 8477c703, 2026-11-23) ContextReading's literal folds of a connection's URL and its test-data
+            // setup SQL and CSV -- seed and setup texts, Q-D's carve-outs (13: the two folds' definitions, their
+            // recursion and their calls); the edge's five calls of the fold doors beside them are compatibility's
+            // (SystemLiteralJoinCensusTest, step 9's S6, count 8, 2026-11-30)
             // 13 -> 17 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port, measured on the merged tree): the
             // port's context reader folds its literals at four more sites, its refusals by name of what does not fold
             // (the owner's ruling 42, ASK 12: a setup or url text, a connection's quoteIdentifiers) and the raw helper
@@ -111,10 +103,18 @@ class LiteralJoinCensusTest {
         return n;
     }
 
+    /** {@code PINS}, as this run reads it: the core's (compatibility's guard target adds the test runner's and
+     *  compatibility's rows: step 9's S6, count 8, 2026-11-30). */
+    Map<String, Integer> pins() {
+        return PINS;
+    }
+
     @Test
     void theLiteralJoinsServeTheCarveOutsAlone() throws IOException {
         Map<String, Integer> measured = new TreeMap<>();
-        for (Path f : SourceFiles.under("core/src/main/java")) {
+        // the product's sources and the tests' harness's (step 9's S3, 2026-11-30: SqlTextVerdicts left the edge's
+        // product sources for the harness, and its row went with it -- the scan reads where the row stands)
+        for (Path f : SourceFiles.underWithMoved("core/src/main/java", "core/src/edge_harness/java")) {
             if (!f.toString().endsWith(".java")) {
                 continue;
             }
@@ -123,7 +123,7 @@ class LiteralJoinCensusTest {
                 measured.put(SourceFiles.path(f), n);
             }
         }
-        assertEquals(new TreeMap<>(PINS), measured, "the literal joins' sites moved: a new one is a ruling first (the"
+        assertEquals(new TreeMap<>(pins()), measured, "the literal joins' sites moved: a new one is a ruling first (the"
                 + " user's Q-D: a compared constant is the database's to compute); one gone moves its pin down, dated");
     }
 

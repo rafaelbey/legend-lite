@@ -60,8 +60,8 @@ public final class DuckDb implements SqlDialect {
     }
 
     @Override
-    public List<String> testSessionSetup() {
-        return rust.testSessionSetup();
+    public List<String> repeatableSessionSetup() {
+        return rust.repeatableSessionSetup();
     }
 
     @Override
@@ -115,18 +115,18 @@ public final class DuckDb implements SqlDialect {
     }
 
     @Override
-    public @Nullable VerdictSavepoint verdictSavepoint() {
-        return rust.verdictSavepoint();
+    public @Nullable Savepoint failureSavepoint() {
+        return rust.failureSavepoint();
     }
 
     @Override
-    public int fusedStatementBudget() {
-        return rust.fusedStatementBudget();
+    public int statementCharacterBudget() {
+        return rust.statementCharacterBudget();
     }
 
     @Override
-    public int fusedMembers() {
-        return rust.fusedMembers();
+    public int unionMemberBudget() {
+        return rust.unionMemberBudget();
     }
 
     @Override

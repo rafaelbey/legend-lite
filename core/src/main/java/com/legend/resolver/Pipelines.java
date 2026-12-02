@@ -1192,7 +1192,6 @@ public final class Pipelines {
                                     rewriteRowReads(b, rowVar, prefixes, stripped, varRewrite))
                                     .toList(), l.info());
             case TypedCString ignored -> n;
-            case com.legend.compiler.spec.typed.TypedNullCell ignored -> n;
             case TypedCInteger ignored -> n;
             case TypedCFloat ignored -> n;
             case TypedCDecimal ignored -> n;
@@ -1317,7 +1316,6 @@ public final class Pipelines {
                             prefixColumns(c.source(), rowVar, colPrefix, varRewrite),
                             c.target(), c.info(), c.wire());
             case TypedCString ignored -> n;
-            case com.legend.compiler.spec.typed.TypedNullCell ignored -> n;
             case TypedCInteger ignored -> n;
             case TypedCFloat ignored -> n;
             case TypedCDecimal ignored -> n;
@@ -1400,6 +1398,28 @@ public final class Pipelines {
             }
         }
         return false;
+    }
+
+    /**
+     * EVERY alias of {@code aliases} read as {@code $varName.alias} beneath {@code n}, added to {@code into}: the
+     * aliases for which {@link #referencesAliasOn} answers true one at a time, found in ONE walk (the same scope:
+     * one variable, shadowing lambdas stop the walk). A reader that wants to know WHICH of a set a term reads asks
+     * here, never {@code referencesAliasOn} once per alias (a walk of the term for each: {@code SlotOrder}'s until
+     * 2026-11-29).
+     */
+    static void aliasesReadOn(TypedSpec n, String varName, Set<String> aliases, Set<String> into) {
+        if (n instanceof TypedPropertyAccess pa
+                && pa.source() instanceof TypedVariable v
+                && v.name().equals(varName)
+                && aliases.contains(pa.property())) {
+            into.add(pa.property());
+        }
+        if (n instanceof TypedLambda l && l.parameters().contains(varName)) {
+            return;
+        }
+        for (TypedSpec c : n.children()) {
+            aliasesReadOn(c, varName, aliases, into);
+        }
     }
 
     /**

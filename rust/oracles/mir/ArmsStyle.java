@@ -214,7 +214,7 @@ public final class ArmsStyle {
             b.append("], readBack=").append(s.readBack()).append('}');
         }
         b.append("; sessionSetup=").append(d.sessionSetup());
-        b.append("; testSessionSetup=").append(d.testSessionSetup());
+        b.append("; testSessionSetup=").append(d.repeatableSessionSetup());
         return b.toString();
     }
 

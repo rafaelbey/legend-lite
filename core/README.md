@@ -97,8 +97,8 @@ Folder = package, 1:1. Single prefix `com.legend.`. Each package below is one Ba
 core/src/main/java/com/legend/
 │
 ├── (the root)                         THE FIVE DOORS, and nothing else since D73: Compiler, TypedQuery, HeldModels
-│                                      (the plan side) and Execution, ExecuteOptions (the execution side); the
-│                                      product's API, the five classes named outside core. Execution.Source (D72):
+│                                      (the plan side) and Execution (the execution side); ExecuteOptions left
+│                                      with the test body's door for test-runner's com.legend.testdoor (step 9). Execution.Source (D72):
 │                                      where execution gets the session for the target the compiler decided.
 │                                      package-info.java: the module's pipeline and invariant summary
 │

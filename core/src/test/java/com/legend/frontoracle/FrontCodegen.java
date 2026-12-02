@@ -1342,7 +1342,9 @@ public final class FrontCodegen {
         List<Type> roots = new ArrayList<>();
         for (String n : List.of("com.legend.compiler.spec.typed.TypedSpec",
                 "com.legend.compiler.element.type.ExprType", "com.legend.planner.QueryParameters$Declared",
-                "com.legend.planner.ProgramFacts", "com.legend.frontoracle.ElementAnswers$FunctionView")) {
+                "com.legend.testplan.ProgramFacts", "com.legend.frontoracle.ElementAnswers$FunctionView")) {
+            // (testplan.ProgramFacts: the test runner's since main's step 9, c013ece326; planner.ProgramFacts until the
+            // merge of main at f9d7c7c530, 2026-12-02 -- a run of this mode holds //test-runner:testplan's jar)
             roots.add(Class.forName(n, false, FrontCodegen.class.getClassLoader()));
         }
         return """
