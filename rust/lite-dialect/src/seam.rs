@@ -133,18 +133,27 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             SPEC_FIELDS.join(", ")
         )));
     }
-    // the style the dialect spells in (the owner's rulings 48 and 52): the product's, or the edge's upstream style
-    // (main's `edge.PureText` dialects)
+    // the style the dialect spells in (the owner's rulings 48 and 52): the product's, the edge's upstream style (main's
+    // `edge.PureText` dialects), or the tests' harness style (main's `compat.HarnessText` DuckDb and Postgres)
     let style = match spec.str_or_null("style").map_err(json)? {
         None => Style::Product,
         Some(Style::UPSTREAM) => Style::Upstream,
+        Some(Style::HARNESS) => Style::Harness,
         Some(other) => {
             return Err(Refusal::illegal_argument(format!(
-                "unknown style '{other}': a dialect spells in the product's (no style) or the edge's ('{}')",
-                Style::UPSTREAM
+                "unknown style '{other}': a dialect spells in the product's (no style), the edge's ('{}') or the \
+                 tests' harness's ('{}')",
+                Style::UPSTREAM,
+                Style::HARNESS
             )));
         }
     };
+    if style == Style::Harness && !Style::HARNESSED.contains(&name) {
+        return Err(Refusal::illegal_argument(format!(
+            "the tests' harness style is {}'s alone (main's compat.HarnessText), not {name}'s",
+            Style::HARNESSED.join("'s and ")
+        )));
+    }
     let dialect: Box<dyn SqlDialect> = match name {
         "DuckDb" => Box::new(styled(DuckDb::new(), style)),
         "H2" => Box::new(styled(H2::new(), style)),

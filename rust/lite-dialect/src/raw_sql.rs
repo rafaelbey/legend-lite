@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Java's `RawSqlBoundary.translated`: one statement of the engine's H2 text in the flavour DuckDB and Postgres share,
-//! and the column-type rewrites Postgres's `fromEngineText` applies over it ([`double_precision`], [`replace_word`]).
+//! and the column-type rewrites the tests' harness's Postgres applies over it ([`double_precision`], [`replace_word`]):
+//! [`raw`], the harness style's hook (main's `compat.HarnessText`, `ce78537498`, merged 2026-12-02; the owner's ruling
+//! 52: the translation stays Rust, the JVM's `HarnessText` asks the library's dialect in that style).
 //! Its regular expressions are hand-written matchers here, each Java's pattern exactly as `java.util.regex` reads it
 //! on the JDK 25 the corpora ran on: `(?i)` folds ASCII only, `\w` is `[a-zA-Z_0-9]`, `\s` is `[ \t\n\x0B\f\r]`,
 //! and `\b` is the boundary between `\w` and the rest (ASCII since JDK 19).
@@ -14,6 +16,27 @@ pub const ENGINE_TEXT: &str = "H2";
 
 /// The H2 dialect level this boundary translates from (`SELECT H2VERSION()` answers it).
 pub const H2_DIALECT_VERSION: &str = "2.1.214";
+
+/// Java's `raw(statement, writtenFor)`: the product and the edge run a raw statement as written (main's Phase 6 B4
+/// (ii); the edge since step 9's slice 2); the tests' harness's DuckDB and Postgres (main's `compat.HarnessText.DuckDb`
+/// and `.Postgres`, the harness style) translate legend-engine's H2 text (`writtenFor` the engine's test database,
+/// [`ENGINE_TEXT`]): DuckDB's in the flavour the two share, Postgres's with its column types (`DOUBLE PRECISION`,
+/// `SMALLINT` for `TINYINT`) and a bare column name in lower case.
+pub fn raw<D: crate::renderer::AnsiSqlRenderer>(d: &D, statement: &str, written_for: Option<&str>) -> String {
+    if crate::upstream::style(d) != crate::upstream::Style::Harness || written_for != Some(ENGINE_TEXT) {
+        return statement.to_owned();
+    }
+    match d.simple_name() {
+        "DuckDb" => translated(statement, &|types| types, &|bare| bare.to_owned()),
+        "Postgres" => translated(
+            statement,
+            &|types| replace_word(&double_precision(&types), "TINYINT", "SMALLINT"),
+            // Java's `bare.toLowerCase(Locale.ROOT)`
+            &|bare| bare.to_lowercase(),
+        ),
+        _ => statement.to_owned(),
+    }
+}
 
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'

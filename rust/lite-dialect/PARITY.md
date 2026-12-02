@@ -2078,4 +2078,9 @@ CSE ties).
   DuckDB's `engine_scan_order` with `scan_order.rs` (`StableScanOrder`, `ScanOrder`), the seam's `engineScanOrder`
   field and its refusal and the op `scanOrderFirings` are gone (main's `27896bd5f9`, `3a77e88968`, `6c6fd266b4`,
   `b014747715`, S446).
+- `raw` stays Rust (ruling 52): the tests' harness style (`"style": "harness"`, `Style::Harness`; main's
+  `compat.HarnessText.DuckDb` and `.Postgres`, `ce78537498`) is the product's dialect with legend-engine's H2 text
+  translated (`raw_sql::raw`), DuckDB's and Postgres's alone (any other refused by name); the upstream style runs a raw
+  statement as written, as main's `PureText` does. The JVM's `HarnessText.HARNESS_STYLE` names it; the Java
+  `RawSqlBoundary.translated` is deleted (its constants kept).
 

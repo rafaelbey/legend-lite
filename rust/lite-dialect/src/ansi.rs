@@ -250,10 +250,11 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
 }
 
 /// Java's `raw`: a raw statement AS WRITTEN (main's Phase 6 B4 (ii), `21102e98f5`, merged 2026-11-30: the product runs
-/// executeInDb's text as written; legend-engine's H2 text is translated by the compatibility edge's dialects alone).
+/// executeInDb's text as written; legend-engine's H2 text is translated by the tests' harness's dialects alone, main's
+/// `compat.HarnessText` since `ce78537498`, merged 2026-12-02).
 pub fn raw<D: AnsiSqlRenderer>(d: &D, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
-    // the compatibility edge's DuckDB and Postgres translate legend-engine's H2 text here (the upstream style)
-    Ok(crate::upstream::raw(d, statement, written_for))
+    // the tests' harness's DuckDB and Postgres translate legend-engine's H2 text here (the harness style)
+    Ok(crate::raw_sql::raw(d, statement, written_for))
 }
 
 /// A HUGEINT-fact integer literal: bare.

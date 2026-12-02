@@ -1125,25 +1125,40 @@ fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
 fn the_spec_chooses_the_edges_upstream_style() {
     // the ruling 48 style: main's edge.PureText dialect of the name; any other style, or field, refused by name
     let up = |d: &str| format!(r#"{{"dialect":"{d}","style":"upstream"}}"#);
+    let harness = |d: &str| format!(r#"{{"dialect":"{d}","style":"harness"}}"#);
     let raw = r#"{"statement":"Create Table f(x FLOAT, order INT)","writtenFor":"H2"}"#;
     assert_eq!(ok("raw", raw), r#""Create Table f(x FLOAT, order INT)""#);
+    // legend-engine's H2 text is translated by the tests' harness's DuckDB and Postgres alone (main's
+    // compat.HarnessText, ce78537498, merged 2026-12-02; the owner's ruling 52): the edge runs it as written
     assert_eq!(
-        dispatch(&up("DuckDb"), "raw", raw).unwrap(),
+        dispatch(&harness("DuckDb"), "raw", raw).unwrap(),
         r#""Create Table f(\"x\" DOUBLE, \"order\" INT)""#
     );
     assert_eq!(
-        dispatch(&up("Postgres"), "raw", raw).unwrap(),
+        dispatch(&harness("Postgres"), "raw", raw).unwrap(),
         r#""Create Table f(\"x\" DOUBLE PRECISION, \"order\" INT)""#
     );
-    // text written for another database runs as written on the edge too, and every other edge dialect runs it so
+    for d in ["DuckDb", "Postgres", "H2"] {
+        assert_eq!(
+            dispatch(&up(d), "raw", raw).unwrap(),
+            r#""Create Table f(x FLOAT, order INT)""#
+        );
+    }
+    // text written for another database runs as written in the harness too
     let other = r#"{"statement":"Create Table f(x FLOAT)","writtenFor":"DuckDB"}"#;
     assert_eq!(
-        dispatch(&up("DuckDb"), "raw", other).unwrap(),
+        dispatch(&harness("DuckDb"), "raw", other).unwrap(),
         r#""Create Table f(x FLOAT)""#
     );
+    // the harness style is DuckDB's and Postgres's alone (main has no other harness class): refused by name elsewhere
     assert_eq!(
-        dispatch(&up("H2"), "raw", raw).unwrap(),
-        r#""Create Table f(x FLOAT, order INT)""#
+        dispatch(&harness("H2"), "raw", raw).unwrap_err().message,
+        "the tests' harness style is DuckDb's and Postgres's alone (main's compat.HarnessText), not H2's"
+    );
+    // the harness's other hooks are the product's: its facts are the product dialect's
+    assert_eq!(
+        dispatch(&harness("Postgres"), "facts", "{}").unwrap(),
+        dispatch(r#"{"dialect":"Postgres"}"#, "facts", "{}").unwrap()
     );
     // legend-engine's H2 settings on the edge's H2, the product's own on the product's
     let facts = |spec: &str| lite_json::parse(&dispatch(spec, "facts", "{}").unwrap()).unwrap();
@@ -1154,7 +1169,8 @@ fn the_spec_chooses_the_edges_upstream_style() {
         dispatch(r#"{"dialect":"DuckDb","style":"pure"}"#, "facts", "{}")
             .unwrap_err()
             .message,
-        "unknown style 'pure': a dialect spells in the product's (no style) or the edge's ('upstream')"
+        "unknown style 'pure': a dialect spells in the product's (no style), the edge's ('upstream') or the tests' \
+         harness's ('harness')"
     );
     // the engine-text dialects and their ops went 2026-11-30 (main's A2 deleted the Java printers): unknown by name
     for op in [

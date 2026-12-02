@@ -13,7 +13,8 @@ import com.legend.testplan.EngineTestText;
 /**
  * THE TESTS' RENDER TARGET (2026-11-26, the edition program's step 9, slice 2): the edge's styles as legend-engine's
  * own tests need them run on a database they were not written for. One hook is test machinery and no product's:
- * legend-engine's H2 text translated for DuckDB and Postgres ({@link RawSqlBoundary}: a test body's
+ * legend-engine's H2 text translated for DuckDB and Postgres ({@link RawSqlBoundary}, the Rust library's harness style on
+ * the port: a test body's
  * {@code executeInDb} text and its inline setup SQL, written for the H2 its connection declares, when the lane runs it
  * elsewhere). (The second, legend-engine's scan order made explicit for the corpus lanes, was deleted 2026-11-30: step
  * 8's part B's B9, carried by step 9, register row S446.) Until slice 2 the edge's own dialects carried both, in the
@@ -58,12 +59,12 @@ public final class HarnessText {
         return PureText.dialect(type);
     }
 
-    /** The seam's name of the harness's style (rust/lite-dialect/SEAM.md §2, {@code "style"}): legend-engine's H2 text
-     *  translated by {@code raw} for DuckDB and Postgres ({@link RawSqlBoundary#translated}'s rules, main's two
-     *  {@code raw} arms). STAGE-C-REPLAY (mergeC/TEMPORARIES.md): until the stage's Rust replay adds the harness style,
-     *  the library's upstream style stands in -- its {@code raw} is that translation (ruling 48's, measured against
-     *  main's PureText at {@code 8d6bc27c5}), and its other hooks are the ones the replay deletes (ruling 52). */
-    static final String HARNESS_STYLE = "upstream";
+    /** The seam's name of the harness's style (rust/lite-dialect/SEAM.md §2, {@code "style"}): the product's dialect of
+     *  the name with legend-engine's H2 text translated by {@code raw} for DuckDB and Postgres (the library's
+     *  {@code raw_sql::raw}: main's two {@code raw} arms over {@code RawSqlBoundary.translated}, whose Java the port
+     *  deleted once the library answered as main's two classes do, stage C, 2026-12-02; the owner's ruling 52). The
+     *  library refuses the style for any other dialect by name, as main has no other harness class. */
+    static final String HARNESS_STYLE = "harness";
 
     /** The Rust library's dialect {@code name} in the harness's style. */
     private static SqlDialect harness(String name) {
@@ -134,5 +135,6 @@ public final class HarnessText {
 
     // (DuckDb and Postgres, main's subclasses of the product's two dialects overriding raw -- legend-engine's H2 text
     // translated by RawSqlBoundary.translated, Postgres's with DOUBLE PRECISION, SMALLINT and a bare name in lower case
-    // -- are the Rust library's harness style on the port: dialect(type) above; the merge of main at f9d7c7c530.)
+    // -- are the Rust library's harness style on the port, rust/lite-dialect/src/raw_sql.rs: dialect(type) above; the
+    // merge of main at f9d7c7c530, stage C, 2026-12-02.)
 }

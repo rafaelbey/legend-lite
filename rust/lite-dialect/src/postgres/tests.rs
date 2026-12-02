@@ -1223,8 +1223,9 @@ fn a_nested_store_column_is_read_as_jsonb() {
 #[test]
 fn the_engines_h2_text_is_read_with_postgres_types_and_folded_bare_names() {
     let d = Postgres::new();
-    // the edge's Postgres's raw translation (main's PureText.Postgres.raw; the upstream style, 2026-11-30)
-    let up = crate::upstream::styled(Postgres::new(), crate::upstream::Style::Upstream);
+    // the tests' harness's Postgres's raw translation (main's compat.HarnessText.Postgres.raw, ce78537498; the harness
+    // style, merged 2026-12-02: the edge's until then, ruling 48's upstream style)
+    let up = crate::upstream::styled(Postgres::new(), crate::upstream::Style::Harness);
     let t = |s: &str| SqlDialect::raw(&up, s, Some("H2")).unwrap();
     assert_eq!(
         t("CREATE TABLE S.T (ID INT, Px DOUBLE, F FLOAT, B BIT, Tiny TINYINT, D DOUBLE PRECISION, \"Quoted\" DOUBLE)"),
