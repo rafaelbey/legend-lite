@@ -892,5 +892,34 @@ Each with my recommendation first.
     #141: one Rust replay and one re-freeze, each moved key attributed to its PR by measurement. Ruling 46's third
     step, a merge per PR as it lands, applies from the next PR after `f9d7c7c530`.
 
+52. **Stage C's questions** (2026-12-02; the read-only survey `port-scratch/mainsyncC/FINDINGS.md` at `f9d7c7c530`,
+    its §5; two owner answers, each asked alone, both as recommended, and three calls under the rulings standing):
+    - **Main's shrink-only pins (the owner):** a rise of one of main's shrink-only counts
+      (`tools/guards/shrink_only.py`'s 49 pins, CoreContractLedgerTest, CoreTestsReachNoTestMachineryTest's
+      `STILL_REACHED`, the DoorParity ledgers) that a ruled port change causes lands with a dated note naming its
+      ruling, and the merge's report lists each one; any other rise stops the merge for the owner. Rulings 34 and 37
+      (a) do the same for frozen answers.
+    - **Ruling 3 holds until main ships a user-test door (the owner).** main's #144 (step 9) makes asserts a product
+      feature and the test runner (`test-runner/`) "a product feature above the core that runs every Pure test (users'
+      own, PCT, the corpus)", leaving the user-test door "its own ruling"; none ships. testplan's slice keeps its
+      scope and comes last. main's AssertConditions (renamed from VerdictQueries, `4ddba31ff4`) is the typer's layer,
+      G's. If main ships a user-test door, the question comes back.
+    - **The upstream style follows main's PureText (ruling 48, the coordinator):** main kept two of the style's hooks
+      (SQLite's decimal arithmetic, H2's settings) and deleted the print forms, `floatToText`, MongoDB's date format
+      and DuckDB's scan order (`27896bd5f9`, `3a77e88968`, `6c6fd266b4`, `b014747715`, S446); the Rust hooks and the
+      seam's `engineScanOrder` go with them, with rows. `raw`, moved by main into the test harness's HarnessText over
+      subclasses of the DuckDb and Postgres dialects (`ce78537498`), stays Rust: a harness style chosen through the
+      seam by name, HarnessText fitted to ask RustDialects for it. The shims stay final; no Java dialect comes back.
+    - **ProgramFacts in the test runner (the coordinator):** main moved it to `test-runner/` (`c013ece326`,
+      `e94ded659f`) and its guard keeps core tests from reaching the runner. The typed oracle's facts line (`K`) is
+      written by a `//test-runner` target, so it stays frozen and compared; ContextReadingRefusalsTest reads the CSV
+      through `ExecutionContext.reader()` in core. No guard rises.
+    - **The print doors read typed bodies (carried, the coordinator):** main's edge and compatibility doors inline
+      user calls and build `TypedPrinted` nodes between the typer and the planner (UpstreamPrints, PrintedRelations,
+      JsonWalk: 1,164 main-source lines naming typed nodes at `f9d7c7c530`, 938 at `8d6bc27c5`). Ruling 7's premise,
+      "on `main`, zero staying production reads a typed node", no longer holds there. Nothing moves at stage C (G is
+      Java); how the print doors meet the Rust typer -- ported with G as ruling 42's islands are, a typed view at the
+      seam, or a Java typer kept for them -- is ruled before G, on G's census of them.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
