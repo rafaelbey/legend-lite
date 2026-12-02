@@ -657,13 +657,19 @@ impl H2 {
         }
         let is_digit = |u: u16| lite_javacompat::character::is_digit(u);
         if !global {
-            let (SqlExpr::StringLit { value: pattern, .. }, SqlExpr::StringLit { value: replacement, .. }) =
-                (arg(a, 1)?, arg(a, 2)?)
-            else {
-                return Err(Refusal::capability(
+            let no_literal = || {
+                Refusal::capability(
                     "a regexp_replace of the first match alone, its pattern or replacement no literal, reached H2, \
                      whose REGEXP_REPLACE replaces every match",
-                ));
+                )
+            };
+            // Java's `!(a.get(1) instanceof StringLit) || !(a.get(2) instanceof StringLit)`: the replacement is read
+            // only where the pattern is a literal
+            let SqlExpr::StringLit { value: pattern, .. } = arg(a, 1)? else {
+                return Err(no_literal());
+            };
+            let SqlExpr::StringLit { value: replacement, .. } = arg(a, 2)? else {
+                return Err(no_literal());
             };
             let p: Vec<u16> = pattern.encode_utf16().collect();
             let mut i = 0;
