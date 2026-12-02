@@ -444,7 +444,8 @@ public final class PureText {
 
     /** The Rust library's dialect {@code name} in the upstream style. (Until stage C DuckDB's read legend-engine's scan
      *  order behind {@code legend.exec.engineScanOrder}, main's {@code PureText.DuckDb.scanOrderPasses}: gone with
-     *  main's B9, {@code b014747715}, S446; the seam's field goes with the Rust replay.) */
+     *  main's B9, {@code b014747715}, S446; the seam's {@code engineScanOrder} field and the library's scan order went
+     *  with the stage's Rust replay, 2026-12-02, the owner's ruling 52.) */
     private static SqlDialect upstream(String name) {
         return com.legend.sql.dialect.RustDialects.provider()
                 .dialect(name, () -> java.util.Map.of("style", UPSTREAM_STYLE));
