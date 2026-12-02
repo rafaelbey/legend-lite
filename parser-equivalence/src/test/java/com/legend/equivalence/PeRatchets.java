@@ -231,7 +231,11 @@ public final class PeRatchets {
                     + " //parser-equivalence:update_ratchets on its merge of main ffe5acf7): CatalogPreloadTest's two"
                     + " classes (test::Person, test::Trade) and CrossStoreGuardTest's seven elements (five databases, two"
                     + " runtimes; the test of the planning fix carried from claude/system-store-once-wip, 05fe4153); a"
-                    + " floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)");
+                    + " floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3676/3385 -> 3697 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C"
+                    + " (the owner's ruling 51), measured by //parser-equivalence:update_ratchets on the merged tree:"
+                    + " both sides' models together -- the port's 3676 and main's own corpus since 8d6bc27c5 (its step"
+                    + " 8 part B and #146 tests' models) -- not the two moves added; UP)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

@@ -2352,7 +2352,10 @@ class SystemArchitectureTest {
                     java.util.Map.entry("com.legend.compiler.spec.TdsDesugars", 55),
                     java.util.Map.entry("com.legend.compiler.spec.TdsNullForms", 1),
                     java.util.Map.entry("com.legend.compiler.spec.TypeAnnotations", 1),
-                    java.util.Map.entry("com.legend.compiler.spec.Typer", 17),
+                    // 17 -> 16 (2026-11-17, the typer slice's stage 1c, typing each subtree once: a TDS row cell's
+                    // property read is built once and typed once, REPEAT-16, where it was built twice; the port's row,
+                    // carried here from ArchitectureTest at the merge of main at f9d7c7c530, 2026-12-02)
+                    java.util.Map.entry("com.legend.compiler.spec.Typer", 16),
                     // 2026-11-01 (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md M3): the #TS model's facts -- a word's
                     // overloads and parameters (TsToPure.Overload, Parameter), records of the model's signatures that
                     // TsToPure reads, no program: the protocol package holds the #TS translator they are the input of
@@ -2539,7 +2542,12 @@ class SystemArchitectureTest {
                     || pkg.equals("com.legend.protocol") || pkg.startsWith("com.legend.protocol.")
                     // the one builder of calls after the resolver (L7 "resolve once" step 3, 2026-10-10;
                     // callsAreBuiltOnlyByTheBuilder keeps every other constructor call of a call out)
-                    || c.getName().equals("com.legend.compiler.spec.Calls")) {
+                    || c.getName().equals("com.legend.compiler.spec.Calls")
+                    // the Rust parser's answer read into the records the Java parser builds: the parser's output,
+                    // read back, not a program spelled below it (the Rust port's phase 2 shim, generated;
+                    // docs/rust-port/PHASE2.md §3, 2026-11-05; carried here from ArchitectureTest at the merge of main
+                    // at f9d7c7c530, 2026-12-02)
+                    || c.getName().equals("com.legend.ffi.FrontRecords")) {
                 continue;
             }
             int n = 0;

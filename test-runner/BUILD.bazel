@@ -479,6 +479,7 @@ core_layer_queries(not_layers = {
     "runner_guards_lib": "the test runner's guards' library, not product code",
     "shadow_binding": "a test-lane ServiceLoader resource (the decision probe's binding)",
     "body_probe": "the test planner's measurement probe, a test's, not product code (step 9's S11, 2026-11-30)",
+    "typed_facts_line": "the typed oracle's K line, a test's, not product code (the Rust port, ruling 52, 2026-12-02)",
 })
 
 guards_package()

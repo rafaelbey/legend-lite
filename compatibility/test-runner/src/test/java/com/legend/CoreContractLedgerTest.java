@@ -77,7 +77,15 @@ class CoreContractLedgerTest {
      *  KeyBinding; 8). A rise of a shrink-only pin, moved on the user's word (2026-12-01: "You can move the contract
      *  count yes"): part B's reaches were written before the contract was pinned (step 9 landed first), and each goes
      *  through an entry of the core's named contract when it is made (the public-API proposal above). */
-    static final int CONTRACT_MEMBERS = 1361;
+    // 1361 -> 1360 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree; a
+    // shrink): six of main's members leave -- DuckDb#<init>() and Postgres#<init>() (main's tests' harness subclassed
+    // the product's two; the port's asks the Rust library for them by style name, the owner's ruling 52) and
+    // SharedRelationsInPlace#all() and #rewriteRoot (main's Java pass; the port's is the Rust library's) -- and five of
+    // the port's stand in: RustDialects#provider() and #dialect(String, Supplier) (the harness's style, ruling 52),
+    // RustDialects#sharedRelationsInPlace(SqlQuery) (testplan.BodyDriver's seam), and the port's own forms of two
+    // members main reaches too, the ExecutionContext constructor (quoteIdentifiers a Boolean, ruling 42's S1008) and
+    // RelationalDataType.Varchar(long)
+    static final int CONTRACT_MEMBERS = 1360;
 
     /** Count 5's public face: the core's test-only units the test runner and compatibility call directly. Measured
      *  2026-11-30, as above: 240 (of 442 test-only units in all: the count 5 research's 769, less the collector's and
@@ -92,7 +100,14 @@ class CoreContractLedgerTest {
      *  compiler.spec.typed.ExecutionContext$Reader#csvSetups, the inline-CSV read in one walk where testplan.ProgramFacts
      *  read a whole execution context (ten walks) -- one of the four planning fixes carried from
      *  claude/system-store-once-wip (012a8394). Count 9 is unchanged by the preload. */
-    static final int TEST_ONLY_DOORS = 240;
+    // 240 -> 238 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C, measured on the merged tree; a
+    // shrink): five error constructors and LegendCompileException.Phase#valueOf leave the test-only doors -- the port's
+    // core builds them itself, its FFI decoding an error record the Rust library raised (the owner's ruling 48) -- and
+    // three of the port's join: ExecutionContext#quoteIdentifiers() read by compat.SqlTextVerdicts (ruling 42's
+    // S1008 reader), RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver (the port's seam for the
+    // pass main runs in Java) and SqlDialect#csvLoad(LoadCsv) by testplan.EffectPlanner (the port's dialects are the
+    // seam's, so the load is asked of the interface); count 9 is 1,360 (above)
+    static final int TEST_ONLY_DOORS = 238;
 
     static final Set<String> MACHINERY_PACKAGES = Set.of("com.legend.testplan", "com.legend.testexec",
             "com.legend.testexecutionplan", "com.legend.test", "com.legend.testdoor", "com.legend.probe");

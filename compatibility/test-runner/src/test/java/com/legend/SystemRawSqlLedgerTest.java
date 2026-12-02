@@ -35,7 +35,11 @@ class SystemRawSqlLedgerTest extends RawSqlLedgerTest {
             // 2026-11-26 (the edition program's step 9, slice 2): the two raw arms moved to the tests' harness's DuckDB
             // and Postgres (HarnessText, core/src/edge_harness, read below since) -- the same two translations, one
             // file; the edge's own dialects run a raw statement as written, as the product's do
-            "HarnessText.java", 2);
+            // 2026-12-02 (the Rust port's merge of main at f9d7c7c530, stage C; the owner's ruling 52): no Java caller --
+            // the harness's DuckDB and Postgres are the Rust library's dialects in the harness's style, chosen by name,
+            // whose raw is the library's one translation (rust/lite-dialect, raw_sql::translated), as the port's core
+            // ledger has said since 2026-11-03; main's row ("HarnessText.java", 2) left, a shrink
+            );
 
     private static final String MOVED = "moved from the core's RawSqlLedgerTest by step 9's S6, count 8, 2026-11-30: a path move";
 

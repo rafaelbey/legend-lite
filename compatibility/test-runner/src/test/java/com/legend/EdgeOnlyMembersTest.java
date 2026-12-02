@@ -321,8 +321,10 @@ class EdgeOnlyMembersTest {
                     "2026-11-30: the context reader's read of a connection's quoteIdentifiers, refused by name where it does not fold (the owner's ruling 42, S1008); legend-engine's plan text, the edge's, its one reader"),
             Map.entry("com.legend.sql.dialect.RustDialects#dialect(java.lang.String, java.util.function.Supplier)",
                     "2026-11-30: the Rust library's dialect in a style the caller chooses (its spec's further fields), which the edge's PureText.dialect reads for the upstream style (the owner's ruling 48: the edge's dialects are the library's; stage B's style replay)"),
-            Map.entry("com.legend.sql.dialect.RustDialects#scanOrderFirings()",
-                    "2026-11-30: the Rust library's count of the engine scan order's pass (the port's seam since 2026-11-04), which the edge's StableScanOrder reads for the corpus runner"),
+            // (RustDialects#scanOrderFirings(), the Rust library's count of the engine scan order's pass, which the edge's
+            // StableScanOrder read for the corpus runner: out 2026-12-02, the merge of main at f9d7c7c530 -- main deleted
+            // StableScanOrder with part B's B9, so no edge class reads it; the count and the pass go in the stage's Rust
+            // replay, ruling 52; a shrink)
             Map.entry("com.legend.protocol.ProtocolEmitter#emitElement(com.legend.protocol.Protocol$Element)",
                     "2026-11-30: the protocol's writer of one element, lite's own vocabulary; its product caller was the Java parser, deleted on the Rust port (2026-11-06)"),
             Map.entry("com.legend.sql.ExistsJoins#rewrite(com.legend.sql.SqlSelect, java.util.function.Supplier, java.util.function.BiFunction, java.util.function.Predicate)",

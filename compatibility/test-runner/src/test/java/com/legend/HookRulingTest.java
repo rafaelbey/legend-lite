@@ -685,14 +685,16 @@ class HookRulingTest {
                 }
             }
         }
-        assertEquals(Map.of(
-                "com.legend.edge.PureText$DuckDb", "com.legend.sql.dialect.DuckDb in libedge.jar",
-                "com.legend.edge.PureText$Postgres", "com.legend.sql.dialect.Postgres in libedge.jar",
-                "com.legend.compat.HarnessText$DuckDb", "com.legend.sql.dialect.DuckDb in libtest_harness.jar",
-                "com.legend.compat.HarnessText$Postgres", "com.legend.sql.dialect.Postgres in libtest_harness.jar"),
-                subclasses, "a subclass of the product's DuckDB or Postgres outside the edge and the tests' harness");
-        for (String edge : List.of("com.legend.edge.PureText$DuckDb", "com.legend.edge.PureText$Postgres")) {
-            assertTrue(Modifier.isFinal(Class.forName(edge).getModifiers()), edge + " is final, as every edge dialect is");
+        // none on the Rust port (the merge of main at f9d7c7c530, stage C, 2026-12-02; the owner's rulings 48 and 52):
+        // the product's DuckDb and Postgres are final shims over the Rust library, the edge's dialects are the
+        // library's in the upstream style and the harness's in its own style, each chosen by name -- main's four rows
+        // (PureText$DuckDb and $Postgres in libedge.jar, HarnessText$DuckDb and $Postgres in libtest_harness.jar) left,
+        // with the check that the edge's two are final: the product's two are final, so nothing subclasses them
+        assertEquals(Map.of(), subclasses, "a subclass of the product's DuckDB or Postgres: on the Rust port there is"
+                + " none -- the edge's and the harness's dialects are the Rust library's styles, chosen by name");
+        for (String open : opened) {
+            assertTrue(Modifier.isFinal(Class.forName(open).getModifiers()), open + " is final, a shim over the Rust"
+                    + " library");
         }
     }
 

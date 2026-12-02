@@ -800,10 +800,13 @@ class SqlFnSortedTest {
      *  main's {@code edge.StableScanOrder} (the edge's since W6), is the Rust library's upstream style's on the port
      *  (src/scan_order.rs, run by its DuckDB alone), the Java class keeping only its count. Read from that source as
      *  {@link #ported} reads a product pass's ({@link #portedEdge}). */
-    static final Map<String, Set<String>> PORTED_EDGE_AGG = Map.of("LIST", Set.of("com.legend.edge.StableScanOrder"));
+    // (LIST <- com.legend.edge.StableScanOrder, read from src/scan_order.rs: gone 2026-12-02, the merge of main at
+    // f9d7c7c530 -- main deleted the scan-order imitation and its edge writer with part B's B9 (b014747715, S446), so
+    // the edge writes no LIST and LIST is the product's alone, as main's BOTH_AGG says; the Rust scan order, unreached
+    // since the merge, is deleted in the stage's Rust replay, ruling 52. A shrink: no edge write is read from Rust now)
+    static final Map<String, Set<String>> PORTED_EDGE_AGG = Map.of();
 
-    static final Map<String, List<String>> EDGE_PORTS = Map.of("com.legend.edge.StableScanOrder",
-            List.of("src/scan_order.rs"));
+    static final Map<String, List<String>> EDGE_PORTS = Map.of();
 
     /** {@code writers} with each edge write of {@code pins} read from its Rust sources ({@link #EDGE_PORTS}), as
      *  {@link #ported} reads a product pass's. */
