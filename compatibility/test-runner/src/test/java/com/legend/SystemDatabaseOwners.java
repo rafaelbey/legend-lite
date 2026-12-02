@@ -48,6 +48,15 @@ final class SystemDatabaseOwners {
     static final String REFEREE_BACKEND =
             "compatibility/test-harness/src/test/java/com/legend/testbackend/RefereeBackend.java";
 
+    /** The typed oracle's run, the test runner's entry (the Rust port, 2026-12-02: the owner's ruling 52 and the
+     *  coordinator's direction of that day -- //test-runner:typed_facts_line hands the core's frontoracle.TypedAnswers
+     *  the K line's facts writer, testplan.ProgramFacts::of, so it names TypedAnswers in code). It names no database:
+     *  its one counted line is its import of the core's front oracle package, com.legend.frontoracle, whose name holds
+     *  Oracle's letters (the core's table makes that package a vocabulary owner, TEST + "frontoracle/"). Held to that one
+     *  name, the narrowest owner both twins read (a test owner of Oracle alone: SystemDialectOwnerExclusivityTest still
+     *  fails it on any other database it names, in code or in a string; beyond the need, it may name Oracle). */
+    static final String TYPED_FACTS_LINE = "test-runner/src/test/java/com/legend/testplan/TypedFactsLine.java";
+
     /** Every database's tests here: the data delivery matrix, and the edge's spelling hook's test (the core's EVERY rows
      *  until step 9's S6, count 8, 2026-11-30; the hook's test sat at its core path in the row, compatibility's since
      *  step 9's S5). */
@@ -83,6 +92,11 @@ final class SystemDatabaseOwners {
         }
         if (rel.equals(REFEREE_COPY) || rel.equals(REFEREE_BACKEND)) {
             return new DatabaseOwners.Owner(DatabaseOwners.Kind.BACKEND, Set.of("H2"));
+        }
+        // the typed oracle's run (2026-12-02, the Rust port's ruling 52): Oracle's letters in the front oracle's package
+        // name, no database
+        if (rel.equals(TYPED_FACTS_LINE)) {
+            return new DatabaseOwners.Owner(DatabaseOwners.Kind.NAMED_TEST, Set.of("Oracle"));
         }
         return DatabaseOwners.of(rel, source);
     }

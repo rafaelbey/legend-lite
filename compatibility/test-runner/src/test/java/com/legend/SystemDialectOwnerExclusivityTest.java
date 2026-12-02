@@ -68,5 +68,10 @@ class SystemDialectOwnerExclusivityTest extends DialectOwnerExclusivityTest {
         DatabaseOwners.Owner refereeBackend = SystemDatabaseOwners.of(SystemDatabaseOwners.REFEREE_BACKEND, "");
         assertEquals(DatabaseOwners.Kind.BACKEND, refereeBackend.kind());
         assertEquals(Set.of("H2"), refereeBackend.databases());
+        // the typed oracle's run, the test runner's entry, owns Oracle's letters alone, its import of the core's front
+        // oracle package (2026-12-02, the Rust port's ruling 52): any other database it named would be a crossing
+        DatabaseOwners.Owner typedFactsLine = SystemDatabaseOwners.of(SystemDatabaseOwners.TYPED_FACTS_LINE, "");
+        assertEquals(DatabaseOwners.Kind.NAMED_TEST, typedFactsLine.kind());
+        assertEquals(Set.of("Oracle"), typedFactsLine.databases());
     }
 }

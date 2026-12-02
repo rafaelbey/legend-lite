@@ -81,10 +81,11 @@ import java.util.TreeSet;
  *   A TAB [Declared]               TypedQuery.parameters() (or R ...)
  *   I TAB [typed statements]       new UserCallInliner(specs).inlineBody(body), no splice hook (ruling 42, ASK 13)
  *   L TAB {name: typed}            its queryLets()
- *   K TAB ProgramFacts             ProgramFacts.of(specs.typeQueryBody(resolved), specs) (or R ...; until 2026-11-23
- *                                  Compiler.programFacts, the same pass, which main's e31b8a2bb removed; the test
- *                                  runner's testplan.ProgramFacts since 2026-12-02, written by
- *                                  //test-runner:typed_facts_line and asked by name, ruling 52)
+ *   K TAB facts                    the caller's facts writer over (specs.typeQueryBody(resolved), specs) (or R ...):
+ *                                  the test runner's testplan.ProgramFacts.of, which //test-runner:typed_facts_line
+ *                                  hands {@link #answer} with its record's class (ruling 52; injected 2026-12-02 --
+ *                                  until then asked by name; until 2026-11-23 Compiler.programFacts, the same pass,
+ *                                  which main's e31b8a2bb removed)
  * </pre>
  * Each query ask is tagged island (the parsed query holds a {@code #SQL}, {@code #IQ} or {@code #Cypher} island: the
  * first met, pre-order) or island-free ({@code -}): the Rust differential marks the island asks "awaiting the islands"
@@ -120,9 +121,13 @@ import java.util.TreeSet;
  * present only in a measurement copy of the jars, read by reflection; never committed).
  *
  * <pre>
- *   java ... TypedAnswers.java OUT QUESTIONS.jsonl HITS.tsv [CASES.jsonl ...] [--texts DIR] [--limit N]
- *       [--models-only | --queries-only] [--shard I/N] [--keys FILE] [--check-door]
+ *   java ... com.legend.testplan.TypedFactsLine answers OUT QUESTIONS.jsonl HITS.tsv [CASES.jsonl ...] [--texts DIR]
+ *       [--limit N] [--models-only | --queries-only] [--shard I/N] [--keys FILE] [--check-door]
  * </pre>
+ * The run's entry is the test runner's ({@code //test-runner:typed_facts_line}, {@code testplan.TypedFactsLine}): it
+ * hands {@link #answer} the K line's facts writer, {@code testplan.ProgramFacts::of}, and its record's class, so the
+ * dependency points from the test runner to the core's tests and the build graph sees it (the owner's ruling 52; the
+ * coordinator's direction of 2026-12-02). Its {@code schema OUT} writes the canonical text's schema ({@link #schema}).
  * {@code --check-door} also asks {@code Compiler.compileAllBodies} itself of every model run and tags whether its walls
  * are the replica's compileErrors list (a measurement: the replica's loop is the door's, line for line).
  * {@code --shard I/N} answers the model asks whose index is I mod N and the query asks whose model's SHA-256 falls in
@@ -425,12 +430,13 @@ public final class TypedAnswers {
         try {
             // Compiler.programFacts went with main's e31b8a2bb (C5-J's last round, A3; merged 2026-11-23): the same
             // one typing pass, as main's Compiler.hasStatementEffects states it. ProgramFacts is the test runner's since
-            // main's step 9 (c013ece326, e94ded659f; merged 2026-12-02 at f9d7c7c530): the line is written by
-            // //test-runner:typed_facts_line (testplan.TypedFactsLine), asked by name -- a core test reaches no test
-            // machinery -- on a classpath that holds its jar (the owner's ruling 52)
+            // main's step 9 (c013ece326, e94ded659f; merged 2026-12-02 at f9d7c7c530): the line is written by the
+            // facts writer the run's caller hands answer(), //test-runner:typed_facts_line's testplan.ProgramFacts::of
+            // (the owner's ruling 52; injected 2026-12-02, asked by name until then) -- a core test reaches no test
+            // machinery, and the test runner's dependency on this library is the build graph's
             com.legend.compiler.spec.SpecCompiler specs = new com.legend.compiler.spec.SpecCompiler(ctx);
-            out.append(new TypedCodec(places).write(factsOf(specs.typeQueryBody(tq.resolved()), specs),
-                    factsClass()));
+            out.append(new TypedCodec(places).write(FACTS.apply(specs.typeQueryBody(tq.resolved()), specs),
+                    FACTS_RECORD));
         } catch (NoRule e) {
             throw e;
         } catch (RuntimeException | StackOverflowError e) {
@@ -993,7 +999,24 @@ public final class TypedAnswers {
     // The run
     // =================================================================
 
-    public static void main(String[] args) throws Exception {
+    /** The K line's facts writer and its record's class, as {@link #answer}'s caller hands them (set once, before the
+     *  run's thread starts). */
+    private static java.util.function.BiFunction<List<TypedSpec>, SpecCompiler, ?> FACTS;
+    private static Class<?> FACTS_RECORD;
+
+    /**
+     * THE RUN (the class header's arguments): {@code facts} writes a query's K line from its typed body and its
+     * SpecCompiler, a record of class {@code factsRecord}, the declared type the codec writes it as. Its one caller is
+     * the test runner's {@code testplan.TypedFactsLine} ({@code //test-runner:typed_facts_line}), with
+     * {@code testplan.ProgramFacts::of} (2026-12-02: the facts are the test runner's since main's step 9, c013ece326,
+     * and a core test reaches no test machinery; the owner's ruling 52, the coordinator's direction of 2026-12-02 -- no
+     * class asked by name). The run's thread keeps the 1 GiB stack it always had: a StackOverflowError is an answer.
+     */
+    public static <R> void answer(String[] args,
+            java.util.function.BiFunction<List<TypedSpec>, SpecCompiler, R> facts, Class<R> factsRecord)
+            throws Exception {
+        FACTS = java.util.Objects.requireNonNull(facts, "the K line's facts writer");
+        FACTS_RECORD = java.util.Objects.requireNonNull(factsRecord, "the K line's record class");
         Throwable[] failed = new Throwable[1];
         Thread th = new Thread(null, () -> {
             try {
@@ -1009,6 +1032,12 @@ public final class TypedAnswers {
             failed[0].printStackTrace();
             System.exit(1);
         }
+    }
+
+    /** The canonical text's schema (FrontCodegen's typed mode, {@code rust/oracles/typed/schema.txt}), with the K
+     *  line's record class as the run's caller hands it ({@code //test-runner:typed_facts_line}'s {@code schema OUT}). */
+    public static String schema(Class<?> factsRecord) throws Exception {
+        return FrontCodegen.typed(java.util.Objects.requireNonNull(factsRecord, "the K line's record class"));
     }
 
     private static void run(String[] args) throws Exception {
@@ -1223,36 +1252,4 @@ public final class TypedAnswers {
         }
         return sb.toString();
     }
-
-    /** The test runner's facts line ({@code //test-runner:typed_facts_line}): a query's ProgramFacts, by name. */
-    private static Object factsOf(java.util.List<com.legend.compiler.spec.typed.TypedSpec> body,
-            com.legend.compiler.spec.SpecCompiler specs) {
-        try {
-            return Class.forName(FACTS_LINE).getMethod("of", java.util.List.class,
-                    com.legend.compiler.spec.SpecCompiler.class).invoke(null, body, specs);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) {
-                throw r;
-            }
-            if (e.getCause() instanceof Error r) {
-                throw r;
-            }
-            throw new IllegalStateException(e.getCause());
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("the K line is written by " + FACTS_LINE + " (//test-runner:"
-                    + "typed_facts_line), which is not on this run's classpath", e);
-        }
-    }
-
-    /** The record the K line writes: the test runner's {@code testplan.ProgramFacts}, by name. */
-    private static Class<?> factsClass() {
-        try {
-            return Class.forName("com.legend.testplan.ProgramFacts");
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("the K line's record, com.legend.testplan.ProgramFacts (//test-runner:"
-                    + "testplan), is not on this run's classpath", e);
-        }
-    }
-
-    private static final String FACTS_LINE = "com.legend.testplan.TypedFactsLine";
 }
