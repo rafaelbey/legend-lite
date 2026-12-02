@@ -884,5 +884,13 @@ Each with my recommendation first.
     - S1089's reach gains a dated line: from 2026-12-01 an OUTCOME, on a given session under the BOTH judge.
     - Any key of stage B's re-freeze this moves is attributed to ruling 50.
 
+51. **Stage C: one catch-up merge of main at `f9d7c7c530`, then each PR as it lands** (2026-12-02; the owner's answer,
+    "One catch-up merge", at stage B's end: `f2bbc8a763` verified and pushed, cmp moved 0, ledger 189 ok). While stage
+    B ran, main merged five PRs past its pin `8d6bc27c5`: #142 (the edition program's step 8, part A), #144 (step 9),
+    #145, #143 (step 8, part B, round 1) and #146 (the relational corpus's speed and planning fixes) -- 337 commits,
+    851 files, 46 paths conflicting with the port when asked. They are taken in one merge, as stage B took #118 to
+    #141: one Rust replay and one re-freeze, each moved key attributed to its PR by measurement. Ruling 46's third
+    step, a merge per PR as it lands, applies from the next PR after `f9d7c7c530`.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
