@@ -9,7 +9,7 @@
 # record suffixes taken off (--legacy), hashes to its committed hash moved by the records alone; every other moved key
 # is one the B2 lower-tier helper measured (its classify.py: each moved form with its cause undone hashes to the frozen
 # hash; helpers/lower/oracle/names/attribution-models.tsv, attribution-queries.tsv), and the run answers every committed
-# key byte for byte as the B2 error helper's re-ask at 5b745ceb7c did (helpers/error/oracle/names, whose --legacy run
+# key byte for byte as the B2 error helper's re-ask at 5b745ceb7c (the error helper's, rewritten as ae3bbff715) did (helpers/error/oracle/names, whose --legacy run
 # equals the lower helper's on all five files). Columns: item, commit, oracle file, keys, what moved, how measured,
 # examples.
 the error catalog's records on every error line (the owner's ruling 48; the B2 error replay)	the port's 8612f5965f..ae3bbff715 (ErrorRecord, CompileKind, the oracle tools' record suffix), main's ErrorRecord and catalog	names/models.tsv, stores.tsv, duplicates.tsv	models 68,416 of 74,311 keys by the records alone (and the 5,895 below with them: every model line holds a MISSING[type] record), stores 63, duplicates 123; 0 unattributed	a line gains its record's code and operands and nothing else	the new form's hash with the suffixes taken off is the committed hash	models: MISSING[type] 543,013 records over the run; DUPLICATE_ELEMENT 123; MISSING_TABLE 48

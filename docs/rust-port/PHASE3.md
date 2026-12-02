@@ -2177,7 +2177,8 @@ done, in the order of the design's §3.
      identity or plan key (typed-once off or the order swapped, measured).
    - *The baseline* (`42c5e6c357`): rust/BASELINE.tsv is main at `8d6bc27c5`, 697 targets, 693 passed, 4 skipped (the
      old table kept as rust/BASELINE-4dfbb5b76.tsv).
-   - *Noted*: the Mac slept on battery twice during runs (no result of a sleeping window counted); main's
+   - *Noted*: the Mac slept on battery three times during runs (2026-11-30 18:21-21:35, 2026-12-01 00:14-01:06 and
+     19:07-19:40); every run a sleep window touched was re-run on AC before it counted; main's
      TaggedComparables.java has no caller; the seam-only MirJson form threads a flag through main's MirJson, so the
      next merge of main's MirJson conflicts more often; the seam refuses `engineScanOrder` on a product dialect
      (main's product ignores it: the scan order is the edge's); H2's engine settings live in Java's

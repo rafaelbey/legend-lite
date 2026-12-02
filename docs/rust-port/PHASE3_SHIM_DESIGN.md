@@ -864,7 +864,7 @@ Each with my recommendation first.
     lite answered each with a raw `NumberFormatException` -- ruling 11's premise. This is a side effect of S20's IEEE
     ruling, not a decision about overflow. The Rust front keeps ruling 11's refusal, a `ParseException` `float literal
     out of range: '<text>'` at the number's token, at LEGEND_LITE and LEGEND_PLATFORM; what LEGEND_ENGINE reads is
-    unchanged (`858ab909bc`, the front helper's `7d6e2b59af`):
+    unchanged (`858ab909bc`):
     - Register row S1095, LITE-ONLY: a difference from main, and from the engine as ruling 11 already ruled; dated
       2026-11-30 lines on S1324 and S1326 (main now accepts them: S20, `62e87db69`; ruling 49 keeps the refusal).
     - Stage B's front re-freeze keeps the port's refusal on these keys, attributed to ruling 49 (48 `ruling49` rows of

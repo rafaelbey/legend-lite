@@ -118,7 +118,7 @@ attribution-2026-11-23-stageA-normalizer.tsv	the stage A re-freeze's moved asks,
 # suffix the B2 error replay's, ruling 48), on one jar snapshot (port-scratch/mergeB/helpers/refreeze/jars-head.sha256),
 # the build's JDK, the Rust parser from //rust/lite-ffi at the same commit, over the front oracle's stage B question set
 # and the cases: two runs (A, B with --texts) byte-identical on answers.tsv, its .tags and --legacy's file; every
-# committed key answered as the B2 error helper's re-ask at 5b745ceb7c answered it. 27,515 of 74,383 lines moved:
+# committed key answered as the B2 error helper's re-ask at 5b745ceb7c (the error helper's, rewritten as ae3bbff715) answered it. 27,515 of 74,383 lines moved:
 # 2,278 by ruling 48's records alone (with ErrorLines' suffixes taken off, the committed hash), 25,083 main's a5ed35a75c
 # (a synthesized function's relational language; 2,550 of them with the records), 78 main's 8a4d11fae
 # (DUPLICATE_CLASS_MAPPING_IDS) with it, 57 main's 2a05b904bc (sqlSubstring, sqlPosition) with it, 10 main's S20

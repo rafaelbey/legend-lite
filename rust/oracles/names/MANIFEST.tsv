@@ -266,7 +266,7 @@ attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by t
 # Rust parser from //rust/lite-ffi at the same commit, over the front oracle's stage B question set; the query pairs the
 # committed queries.tsv's (31,260: the identity oracle's re-key at stage B is the probe helper's, after this): two runs
 # (A with --live, B with --texts) byte-identical on all five files, run A's universes against the live compiled
-# models' 31,260 of 31,260 the same. Every committed key is answered as the B2 error helper's re-ask at 5b745ceb7c
+# models' 31,260 of 31,260 the same. Every committed key is answered as the B2 error helper's re-ask at 5b745ceb7c (the error helper's, rewritten as ae3bbff715)
 # answered it. models.tsv: all 74,311 committed lines moved -- 68,416 by ruling 48's records alone (the line gains its
 # MISSING[type] record's code and operands; with ErrorLines' suffixes taken off, the committed hash), 5,885 main's
 # a5ed35a75c (a synthesized function's relational language) and 10 main's S20 (62e87db69), each with the records; +36

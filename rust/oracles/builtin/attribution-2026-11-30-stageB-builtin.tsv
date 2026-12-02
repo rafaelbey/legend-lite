@@ -4,7 +4,7 @@
 # replay's oracle tool) that moved it -- MEASURED: BuiltinAnswers at the head d2fa16be42 (core's com.legend.builtin and
 # com.legend.platform as the merge of main at 8d6bc27c5, a2ec52423, and the B2 lower-tier replay left them) on one jar
 # snapshot (port-scratch/mergeB/helpers/refreeze/jars-head.sha256), two runs byte-identical and byte-identical to the
-# B2 lower-tier helper's run at 5098433133, whose measurement holds for these bytes: its builtin_attr.py takes main's
+# B2 lower-tier helper's run at 5098433133 (the lower helper's merge on its own branch; its commits here are edc2daa526 to dc336e5f7f), whose measurement holds for these bytes: its builtin_attr.py takes main's
 # 48 new natives (by constant, FQN, id and lite local name), the four new Verdict members and the replay's new tool
 # lines out of the new files and renumbers the shifted indices, and names every line left (helpers/lower/oracle/
 # builtin/attribution.md, platform_attr.txt; re-run over the head's run: refreeze/attr/builtin_attr.txt, the same

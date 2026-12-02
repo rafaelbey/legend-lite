@@ -2,7 +2,7 @@
 # PHASE3_SHIM_DESIGN.md section 10), THE TYPE ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-01, the refreeze helper of part
 # B3). Every line of type-facts.tsv that moved, by the commit of main (or the B2 replay's oracle tool) that moved it --
 # MEASURED: TypeOracle at the head d2fa16be42 (core's type layer as the merge of main at 8d6bc27c5 and the B2 replay left
-# it) on one jar snapshot, two runs byte-identical and byte-identical to the B2 lower-tier helper's run at 5098433133;
+# it) on one jar snapshot, two runs byte-identical and byte-identical to the B2 lower-tier helper's run at 5098433133 (the lower helper's merge on its own branch; its commits here are edc2daa526 to dc336e5f7f);
 # the lower helper's types_attr.py (re-run over the head's run: refreeze/attr/types_attr.txt) replaces every sample
 # type's index by its spelling, compares the old and new lines as multisets and classifies each difference -- a constant
 # main removed or added (its const line, its class sample's lines, its string's lines) or an op the replay's tool asks --

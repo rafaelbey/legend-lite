@@ -714,6 +714,15 @@ either: `//datacube:timeseries_sql_measure` and `:ts_examples_measure` (manual m
 guard fits close; no module is read). `wasm/frozen_module_differs.json`, regenerated as before, is byte for byte the
 file it replaces (66 inputs; engine corpus 9,134 inputs, 9,068 matched; showcase 123 of 123; lite projects 168 of 168).
 
+**How the next merge of `main` re-derives the three modules** (stage B's recipe, 2026-12-01; the port cannot build them:
+TeaVM cannot compile core's Rust-backed dialects): in a pristine checkout of the merged `main` commit, after `main`'s own
+suite has run there, snapshot `bazel-bin/{wasm/planner,wasm/engine_planner,sdlc-server/page}/{classes.wasm,
+wasm-gc-module-runtime.js}` before any other Bazel run in it, check each digest against that suite's build events (a
+cached rebuild must give the same bytes; never freeze a fresh compile, TeaVM's start function varies), check `main` added
+no other `teavm_wasm` target that reaches core (one that does is frozen as the engine module was), copy the files (mode
+644) into the port's three directories with their SHA-256s in the BUILD comments, regenerate
+`wasm/frozen_module_differs.json` with the round-trip test, and run the targets that read the modules.
+
 ## 6. CI, emulated locally (2026-11-04)
 
 The user ruled out a CI run on the branch: `tools/ci-local` runs `gates-run.yml`'s lanes here instead -- macOS

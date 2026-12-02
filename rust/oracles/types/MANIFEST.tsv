@@ -28,7 +28,7 @@
 # ruling 14; the tool as the replay extended it, 4351357afc (integrated as 592bc1e5e4)), on one jar snapshot of //core:compiler_element_type's
 # closure (port-scratch/mergeB/helpers/refreeze/jars-head.sha256), the build's JDK, the Rust parser from //rust/lite-ffi
 # at the same commit: two runs (A, B) byte-identical, and byte-identical to the B2 lower-tier replay's run at
-# 5098433133. 26,339 -> 34,889 lines: main removed eight PlatformTypes constants (TDS_NULL_CELL 7b0abf858b; the DDL
+# 5098433133 (the lower helper's merge on its own branch; its commits here are edc2daa526 to dc336e5f7f). 26,339 -> 34,889 lines: main removed eight PlatformTypes constants (TDS_NULL_CELL 7b0abf858b; the DDL
 # statements f6bf05bc42; toSQL's names b414c7bac1, 0f08c265bd, 9099e1d6d3: 8 samples, their 320 ops, 23 strings' 368
 # lines) and added two (SQL_NULL_FQN a012c7fd73, VARIANT_EQUALITY_REFUSED 581a93cb32: 2 samples, 80 ops, 6 strings'
 # 96 lines), and the replay's tool asks main's four new predicates and EqualityFacts of every sample (9 ops, 8,774
