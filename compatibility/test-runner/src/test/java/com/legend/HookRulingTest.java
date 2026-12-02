@@ -596,13 +596,16 @@ class HookRulingTest {
     // constant of its dialect)
 
     /** (c) for the spelling hooks: every override is the edge's. On main each hook is a {@code @SpellingArm} method of
-     *  the Java dialects, overridden by the edge's twelve subclasses ({@code edge.PureText}); on the Rust port (stage
-     *  B's style replay, 2026-11-30, the owner's ruling 48: main's hooks are the style's now) the dialects are the Rust
-     *  library's, each hook one function of the upstream style's module ({@code rust/lite-dialect/src/upstream.rs})
-     *  answering the product's own form outside the style, and the guard reads the library's sources: each hook is
-     *  that module's ({@link #RUST_SPELLING_HOOKS}), a product dialect calls it, and no other source reads the style --
-     *  the seam alone makes it from a spec. {@code raiseMessage} has no hook there: since K10 the edge raises as the
-     *  product ({@link #theEdgesDialectsRaiseAsTheProductSinceK10}). Until 2026-11-30 this read the jars for
+     *  the Java dialects, overridden by the edge's twelve subclasses ({@code edge.PureText}) and, since step 9's slice 2,
+     *  the tests' harness's two ({@code compat.HarnessText}: {@code raw}); on the Rust port (stage B's style replay,
+     *  2026-11-30, the owner's ruling 48: main's hooks are the style's now) the dialects are the Rust library's, each
+     *  hook one function of its style's module (since the merge of main at {@code f9d7c7c530}, 2026-12-02, ruling 52:
+     *  {@code raw} is the harness style's, {@code rust/lite-dialect/src/raw_sql.rs}; the upstream style's module,
+     *  {@code src/upstream.rs}, holds no spelling hook of main's list) answering the product's own form outside the
+     *  style, and the guard reads the library's sources: each hook is its module's ({@link #RUST_SPELLING_HOOKS}), a
+     *  product dialect calls it, and no other source reads a style -- the seam alone makes one from a spec.
+     *  {@code raiseMessage} has no hook there: since K10 the edge raises as the product
+     *  ({@link #theEdgesDialectsRaiseAsTheProductSinceK10}). Until 2026-11-30 this read the jars for
      *  {@code sql.dialect.SpellingArm} (deleted with this fit: the Java dialects are shims, and the port's edge has no
      *  Java dialect). */
     @Test
@@ -614,23 +617,30 @@ class HookRulingTest {
             sources.put(at >= 0 ? path.substring(at + "/rust/lite-dialect/".length()) : path,
                     java.nio.file.Files.readString(f));
         }
-        assertTrue(sources.containsKey("src/upstream.rs"), "the style's module is read: " + sources.keySet());
-        assertEquals(List.of(), spellingHookProblems(sources), "a spelling hook outside the upstream style");
-        // the guard bites: a product source reading the style, and a hook gone from the style's module
+        assertTrue(sources.containsKey("src/upstream.rs") && sources.containsKey("src/raw_sql.rs"),
+                "the styles' modules are read: " + sources.keySet());
+        assertEquals(List.of(), spellingHookProblems(sources), "a spelling hook outside its style");
+        // the guard bites: a product source reading a style, and a hook gone from its style's module
         Map<String, String> planted = new java.util.TreeMap<>(sources);
         planted.put("src/planted.rs", "fn x(d: &D) -> bool { matches!(d.ansi_state().style.get(), "
-                + "crate::upstream::Style::Upstream { .. }) }");
-        planted.put("src/upstream.rs", sources.get("src/upstream.rs").replace("pub fn date_time_format<",
-                "pub fn date_time_form<"));
+                + "crate::upstream::Style::Harness) }");
+        planted.put("src/raw_sql.rs", sources.get("src/raw_sql.rs").replace("pub fn raw<", "pub fn raw_text<"));
         assertEquals(2, spellingHookProblems(planted).size(), spellingHookProblems(planted).toString());
     }
 
-    /** Main's spelling hooks, by method, and the upstream style's function answering each on the Rust port. */
-    static final Map<String, String> RUST_SPELLING_HOOKS = Map.of("raw", "raw", "spellingPasses", "spelling_passes",
-            "scanOrderPasses", "engine_scan_order", "dateTimeFormat", "date_time_format");
+    /** Main's spelling hooks ({@link #SPELLING_HOOKS} less {@code raiseMessage}), by method, and the style module's
+     *  function answering each on the Rust port: {@code raw} the tests' harness style's (since 2026-12-02, ruling 52;
+     *  until then the upstream style's, with {@code spellingPasses}, {@code scanOrderPasses} and {@code dateTimeFormat},
+     *  which main's step 8 and B9 deleted -- shrinks). */
+    static final Map<String, List<String>> RUST_SPELLING_HOOKS = Map.of("raw", List.of("src/raw_sql.rs", "raw"));
 
-    /** What breaks the rule in the library's sources (path -> text; tests aside): a hook the style's module does not
-     *  declare or no product dialect calls, and a source other than the style's module and the seam reading the
+    /** The library's sources that may read a style: the two styles' modules and the seam, which makes a dialect in one
+     *  from its spec. */
+    static final java.util.Set<String> STYLE_READERS = java.util.Set.of("src/upstream.rs", "src/raw_sql.rs",
+            "src/seam.rs");
+
+    /** What breaks the rule in the library's sources (path -> text; tests aside): a hook its style's module does not
+     *  declare or no product dialect calls, and a source other than the styles' modules and the seam reading a
      *  style. */
     static List<String> spellingHookProblems(Map<String, String> sources) {
         List<String> out = new java.util.ArrayList<>();
@@ -642,21 +652,25 @@ class HookRulingTest {
                 product.put(path, tests >= 0 ? text.substring(0, tests) : text);
             }
         });
-        String style = product.getOrDefault("src/upstream.rs", "");
-        for (Map.Entry<String, String> h : new java.util.TreeMap<>(RUST_SPELLING_HOOKS).entrySet()) {
-            if (!java.util.regex.Pattern.compile("\\bpub fn " + h.getValue() + "<").matcher(style).find()) {
-                out.add(h.getKey() + ": src/upstream.rs declares no " + h.getValue());
+        for (Map.Entry<String, List<String>> h : new java.util.TreeMap<>(RUST_SPELLING_HOOKS).entrySet()) {
+            String module = h.getValue().get(0);
+            String fn = h.getValue().get(1);
+            String mod = module.substring("src/".length(), module.length() - ".rs".length());
+            String style = product.getOrDefault(module, "");
+            if (!java.util.regex.Pattern.compile("\\bpub fn " + fn + "<").matcher(style).find()) {
+                out.add(h.getKey() + ": " + module + " declares no " + fn);
             }
-            java.util.regex.Pattern call = java.util.regex.Pattern.compile("upstream::" + h.getValue() + "\\(");
-            if (product.entrySet().stream().noneMatch(e -> !e.getKey().equals("src/upstream.rs")
+            java.util.regex.Pattern call = java.util.regex.Pattern.compile(mod + "::" + fn + "\\(");
+            if (product.entrySet().stream().noneMatch(e -> !e.getKey().equals(module)
                     && call.matcher(e.getValue()).find())) {
-                out.add(h.getKey() + ": no product dialect calls upstream::" + h.getValue());
+                out.add(h.getKey() + ": no product dialect calls " + mod + "::" + fn);
             }
         }
-        java.util.regex.Pattern reads = java.util.regex.Pattern.compile("Style::Upstream|\\.style\\.get\\(\\)");
+        java.util.regex.Pattern reads = java.util.regex.Pattern.compile(
+                "Style::Upstream|Style::Harness|\\.style\\.get\\(\\)|upstream::style\\(");
         product.forEach((path, text) -> {
-            if (!path.equals("src/upstream.rs") && !path.equals("src/seam.rs") && reads.matcher(text).find()) {
-                out.add(path + " reads the upstream style outside src/upstream.rs");
+            if (!STYLE_READERS.contains(path) && reads.matcher(text).find()) {
+                out.add(path + " reads a style outside the styles' modules");
             }
         });
         return out;

@@ -766,7 +766,8 @@ class SqlFnSortedTest {
             Map.entry("com.legend.sql.dialect.DateTimeText", List.of("src/texts.rs")),
             Map.entry("com.legend.sql.dialect.ExplosionMarkers",
                     List.of("src/explosion_markers.rs", "src/explosion_markers")),
-            Map.entry("com.legend.sql.dialect.FloatShortestText", List.of("src/passes.rs", "src/float_text.rs")),
+            // (com.legend.sql.dialect.FloatShortestText -> src/passes.rs, src/float_text.rs: deleted on both sides,
+            // main's 3a77e88968 and the port's replay of it, the merge of main at f9d7c7c530, 2026-12-02; a shrink)
             Map.entry("com.legend.sql.dialect.FoldToListReduce", List.of("src/passes.rs")),
             Map.entry("com.legend.sql.dialect.FoldsAsRecursiveCtes", List.of("src/bigquery/folds.rs")),
             Map.entry("com.legend.sql.dialect.FrameGuard", List.of("src/ansi.rs")),
@@ -785,11 +786,11 @@ class SqlFnSortedTest {
             Map.entry("com.legend.sql.dialect.WindowAggregatesAsCorrelated", List.of("src/mariadb/passes_family.rs")));
 
     /** The functions a ported pass alone writes on the product's side, measured on main at 8d6bc27c5 (no pin names
-     *  them: no edge class writes them): CONCAT_WS, CellTexts' join of a row's cells; FLOOR_RAW, FloatShortestText's
-     *  whole-number test. Read from the pass's sources ({@link #ported}). */
+     *  them: no edge class writes them): CONCAT_WS, CellTexts' join of a row's cells. Read from the pass's sources
+     *  ({@link #ported}). (FLOOR_RAW, FloatShortestText's whole-number test: gone with both on main, 3a77e88968, merged
+     *  at f9d7c7c530, 2026-12-02; a shrink.) */
     static final Map<String, Set<String>> PORTED_SOLE_WRITES = Map.of(
-            "CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"),
-            "FLOOR_RAW", Set.of("com.legend.sql.dialect.FloatShortestText"));
+            "CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"));
 
     /** The nodes a ported pass alone writes on the product's side, with the Rust spelling of the node's making (the
      *  library builds a node through its constructor helper): StoredRead, StoredReads' read of a column as stored. */
@@ -1217,12 +1218,14 @@ class SqlFnSortedTest {
         Map<String, String> sources = Map.of("src/texts.rs", "call(SqlFn::ConcatWs, parts)", "src/passes.rs", "");
         Map<String, Set<String>> writers = new TreeMap<>();
         List<String> missing = new ArrayList<>();
-        ported(writers, Map.of("CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"), "FLOOR_RAW",
-                Set.of("com.legend.sql.dialect.FloatShortestText", "com.legend.lowering.Scalars")),
+        // (the gone write planted as QuantileOrder's FLOOR since 2026-12-02: FloatShortestText's FLOOR_RAW, planted
+        // until then, went with both on main, 3a77e88968, merged at f9d7c7c530)
+        ported(writers, Map.of("CONCAT_WS", Set.of("com.legend.sql.dialect.CellTexts"), "FLOOR",
+                Set.of("com.legend.sql.dialect.QuantileOrder", "com.legend.lowering.Scalars")),
                 SqlFnSortedTest::rustFn, sources, missing);
         assertEquals(Map.of("CONCAT_WS", Set.of("product: com.legend.sql.dialect.CellTexts")), writers);
-        assertEquals(List.of("FLOOR_RAW <- com.legend.sql.dialect.FloatShortestText: [src/passes.rs, src/float_text.rs]"
-                + " write it no more"), missing);
+        assertEquals(List.of("FLOOR <- com.legend.sql.dialect.QuantileOrder: [src/passes.rs] write it no more"),
+                missing);
         assertEquals("ConcatWs", rustName("CONCAT_WS"));
         JavaClasses back = new ClassFileImporter().importClasses(com.legend.sql.dialect.PlantedDialectBase.class);
         String planted = com.legend.sql.dialect.PlantedDialectBase.class.getName();
