@@ -1,0 +1,15 @@
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C, the owner's ruling 51; ruling 52 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE ELEMENT ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-02, the refreeze helper of
+# part C3). Every key that moved, by the commit that moved it -- MEASURED: ElementAnswers at the head 549fbde6af (core as
+# the merge of main at f9d7c7c530 and the C2 replays left it) on one jar snapshot (port-scratch/mergeC/helpers/refreeze/
+# jars-549fbde6af.sha256), over the front oracle's question set (707931bc, unchanged) and the cases (unchanged), two runs
+# byte-identical (A; B with --texts) and byte-identical to the C2 builtin helper's re-ask at 19e4976495
+# (helpers/builtin/oracle/elementA); run B's forms compared with the stage B freeze's archived forms
+# (oracle-archive/element-forms-java-2026-11-30-stageB.jsonl.zst) form by form (helpers/refreeze/tools/forms_attr.py,
+# runs/forms_attr.txt): every old form hashes to its committed line and every new form to its new line (74,473 and
+# 74,473); 74,437 forms differ in their U line alone -- the universe's size one more, the list of the model's own
+# names the same -- and 36 are the same (the forms with no U line: refused before F's universe is read). Columns:
+# item, commit, oracle file, keys, what moved, how measured, examples.
+main's sqlTrim, a new lite-internal native (meta::legend::lite::sqlTrim(String[1]):String[1]), one more id in F's boot universe (U 2507 -> 2508)	main's 5d8fec4ca6 (PR #143); the port's lite-builtin replay 9ca9af64e2 (merged by the lead at 570c3fc2dd)	element/answers.tsv	74,437 of 74,473 lines (every line whose form reads F's universe), 0 unattributed	the U line's size, nothing else	forms_attr.py: each moved form differs in its U line alone, its size +1, its list unchanged	U 2507 [...] -> U 2508 [...] (the same list)
+the same in the boot layer	main's 5d8fec4ca6 (PR #143); the port's 9ca9af64e2	element/boot.txt	1 of 1,338 lines: the U line, 2507 -> 2508, its list the old one with meta::legend::lite::sqlTrim_String_1__String_1_ added (the others in order)	the boot universe	the run's boot.txt against the committed one line by line	U 2508 [...,"meta::legend::lite::sqlTrim_String_1__String_1_",...]
+nothing else	-	element/answers.tsv, boot-normalized.tsv, cases.jsonl	36 answers lines the same (no U line: 34 ModelException at NORMALIZE, 2 IllegalArgumentException); boot-normalized.tsv byte for byte (not rewritten); cases.jsonl unchanged	-	runs A and B against the committed files	-
