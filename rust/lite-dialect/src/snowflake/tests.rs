@@ -662,3 +662,17 @@ fn a_window_of_rows_past_the_limit_is_a_range_over_the_rows_numbers() {
          COVAR_POP, VARIANCE, STDDEV])"
     );
 }
+
+#[test]
+fn a_date_times_text_keeps_its_nine_digits() {
+    // main's 11ef3e4f59 (merged 2026-12-02), main's answer on its jars: FF9, then the trailing zeros trimmed
+    let ts = col("ts", typed(Scalar::Timestamp));
+    assert_eq!(
+        render(&crate::build::cast_reason(
+            ts,
+            SqlType::Scalar(Scalar::Varchar),
+            lite_sql::Reason::User
+        )),
+        r#"REGEXP_REPLACE(TO_CHAR("t0"."ts", 'YYYY-MM-DD HH24:MI:SS.FF9'), '\\.?0+$', '')"#
+    );
+}

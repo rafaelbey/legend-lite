@@ -1198,3 +1198,19 @@ fn a_tagged_value_or_list_reaching_a_renderer_is_refused_by_name() {
             .starts_with("a tagged list reached the renderer: a mixed list is returned")
     );
 }
+
+#[test]
+fn a_floats_nan_is_nan_whatever_sign_printf_writes() {
+    // main's 2486d71a0e (G10, merged 2026-12-02), main's answer on its jars: `-nan` and `nan` are both `NaN`
+    let d = SqlExpr::Column(Column {
+        table: Some("t0".into()),
+        name: "d".into(),
+        r#type: typed(Scalar::Double),
+        origin: Some(Origin::Physical),
+    });
+    assert_eq!(
+        render(call(SqlFn::FloatToText, vec![d])),
+        "replace(regexp_replace(REPLACE(rtrim(REPLACE(REPLACE(printf('%.6f', t0.d), '-0.000000', '0.000000'), \
+         '.000000', '.#'), '0'), '#', '0'), '-?nan', 'NaN'), 'inf', 'Infinity')"
+    );
+}

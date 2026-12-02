@@ -899,12 +899,28 @@ impl MariaDb {
         };
         let literal = self.string_literal(&p);
         let x = arg(a, 0)?;
+        // (a trim's text is the user's, which may end in a line or paragraph separator; the one-sided forms here trim a
+        // value's own digits: main's 12ebf22e70, merged 2026-12-02)
+        let end = if f == SqlFn::Trim {
+            self.end_anchored_replace()
+        } else {
+            ""
+        };
         Ok(pc(move |w| {
             w.append("REGEXP_REPLACE(")
                 .expr(self, x, 0)?
-                .append(&format!(", {literal}, '')"));
+                .append(&format!(", {literal}, ''{end})"));
             Ok(())
         }))
+    }
+
+    /// Java's `endAnchoredReplace` (main's 12ebf22e70, merged 2026-12-02): what follows a trim's REGEXP_REPLACE's
+    /// replacement so that `$` is the text's end alone -- nothing for MariaDB, whose PCRE `$` also matches before a
+    /// final line feed, which every set to trim with it holds or which the class reads first; MySQL's (its override)
+    /// every match (`0`) from the first character (`1`) with only the line feed ending a line (`'u'`), since ICU's `$`
+    /// also matches before a final U+0085, U+2028 or U+2029.
+    fn end_anchored_replace(&self) -> &'static str {
+        if self.mysql { ", 1, 0, 'u'" } else { "" }
     }
 
     /// Java's `format`: printf -- MariaDB's through SFORMAT, MySQL's written out piece by piece.

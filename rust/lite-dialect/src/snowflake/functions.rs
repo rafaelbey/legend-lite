@@ -2372,10 +2372,12 @@ impl Snowflake {
         if target_is(Scalar::Varchar) && is_double(v) {
             return self.float_text(w, v);
         }
-        // DuckDB's timestamp text: the seconds' fraction to its last nonzero digit, none when zero
+        // DuckDB's timestamp text: the seconds' fraction to its last nonzero digit, none when zero. NINE digits asked
+        // for, then trimmed: a TIMESTAMP_NTZ holds nine and lite sends a literal's nine whole (S181), so six dropped
+        // digits seven to nine (main's 11ef3e4f59, merged 2026-12-02)
         if target_is(Scalar::Varchar) && is_timestamp(v) {
             w.append("REGEXP_REPLACE(TO_CHAR(").expr(self, v, 0)?;
-            w.append(r", 'YYYY-MM-DD HH24:MI:SS.FF6'), '\\.?0+$', '')");
+            w.append(r", 'YYYY-MM-DD HH24:MI:SS.FF9'), '\\.?0+$', '')");
             return Ok(());
         }
         ansi::variant_aware_cast(self, w, v, target, conform)

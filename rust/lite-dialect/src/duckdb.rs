@@ -441,15 +441,17 @@ impl AnsiSqlRenderer for DuckDb {
         Ok(())
     }
     /// A Float's text (Java's `floatToText`, main's S311): `printf`'s six decimals, trimmed; its `nan` and `inf` by Pure's
-    /// names.
+    /// names. A NaN has no sign in Pure, but `printf` writes the one its bits carry, and 0/0 sets it on x86 and not on
+    /// ARM: `-nan` and `nan` are both `NaN`, so the text is the same on every machine (main's 2486d71a0e, G10, merged
+    /// 2026-12-02).
     fn float_to_text(&self, w: &mut SqlWriter, x: &SqlExpr) -> Result<(), Refusal> {
         let d = ansi::as_double(x);
-        w.append("replace(replace(");
+        w.append("replace(regexp_replace(");
         ansi::trimmed_six(w, "rtrim", |w| {
             w.append("printf('%.6f', ").expr(self, &d, 0)?.append(")");
             Ok(())
         })?;
-        w.append(", 'nan', 'NaN'), 'inf', 'Infinity')");
+        w.append(", '-?nan', 'NaN'), 'inf', 'Infinity')");
         Ok(())
     }
     /// A `data:` payload bound as one parameter, split here (main's JSON pass, 2026-11-11): each element its `JSON`, a

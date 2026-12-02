@@ -1042,3 +1042,25 @@ fn the_regular_expressions_replace_as_each_database_names_a_group() {
     assert_eq!(super::functions::capture_groups("(a)(?:b)(?<n>c)[(]\\(d"), 2);
     assert_eq!(super::functions::icu_replacement("\\1\\x$\\"), "$1\\x\\$\\\\");
 }
+
+#[test]
+fn a_trims_end_is_the_texts_end_alone_on_mysql() {
+    // main's 12ebf22e70 (merged 2026-12-02), main's answers on its jars: MySQL's ICU `$` also matches before a final
+    // U+0085, U+2028 or U+2029, so its two-sided trim replaces every match from the first character with only the line
+    // feed ending a line; MariaDB's PCRE needs nothing, and the one-sided forms trim a value's own digits
+    let s = col("s", SqlType::Scalar(Scalar::Varchar));
+    let set = string_lit("\t\n\u{b}\u{c}\r ");
+    let trim = call(SqlFn::Trim, vec![s.clone(), set.clone()]);
+    assert_eq!(
+        expr_text(&MariaDb::mysql(), &trim),
+        "REGEXP_REPLACE(\"t0\".\"s\", '^[\t\n\u{b}\u{c}\r ]+|[\t\n\u{b}\u{c}\r ]+$', '', 1, 0, 'u')"
+    );
+    assert_eq!(
+        expr_text(&MariaDb::new(), &trim),
+        "REGEXP_REPLACE(\"t0\".\"s\", '^[\t\n\u{b}\u{c}\r ]+|[\t\n\u{b}\u{c}\r ]+$', '')"
+    );
+    assert_eq!(
+        expr_text(&MariaDb::mysql(), &call(SqlFn::Rtrim, vec![s, string_lit("0")])),
+        "REGEXP_REPLACE(\"t0\".\"s\", '[0]+$', '')"
+    );
+}

@@ -414,6 +414,59 @@ fn a_literal_format_template_is_a_concatenation() {
 }
 
 #[test]
+fn regexp_replace_reads_the_options_as_every_dialect_does() {
+    // main's ec5b7bc13d .. c9a3a1a4b4 (merged 2026-12-02), main's answers on its jars: 'g' every match, 'i' and 'c' the
+    // case as H2's own flags, the first match alone anchored after the shortest prefix with its groups moved by two
+    let s = col("S");
+    let rr = |args: Vec<SqlExpr>| call(SqlFn::RegexpReplace, args);
+    assert_eq!(
+        render(&rr(vec![s.clone(), string_lit("a(b)c"), string_lit("$1")])),
+        "REGEXP_REPLACE(\"t0\".S, '^([\\s\\S]*?)(a(b)c)', '$1$3')"
+    );
+    assert_eq!(
+        render(&rr(vec![
+            s.clone(),
+            string_lit("a(b)c"),
+            string_lit("$1"),
+            string_lit("gi")
+        ])),
+        "REGEXP_REPLACE(\"t0\".S, 'a(b)c', '$1', 'i')"
+    );
+    // a replacement that begins with a digit: escaped after $1
+    assert_eq!(
+        render(&rr(vec![s.clone(), string_lit("b"), string_lit("1abc")])),
+        "REGEXP_REPLACE(\"t0\".S, '^([\\s\\S]*?)(b)', '$1\\1abc')"
+    );
+    // each refusal by name: a back-reference in the pattern, a group past seven (a digit of another script reads
+    // past nine, as Java's `ch - '0'`), a named group, an option H2 does not read, options that are no literal
+    let first = |p: &str, r: &str| rr(vec![s.clone(), string_lit(p), string_lit(r)]);
+    assert_eq!(
+        refusal(&first("x\\1", "X")),
+        capability("a regexp_replace of the first match alone whose pattern holds a back-reference reached H2")
+    );
+    assert_eq!(
+        refusal(&first("b", "$8")),
+        capability("regexp_replace of group 8 (first match only) reached H2")
+    );
+    assert_eq!(
+        refusal(&first("b", "$\u{663}")),
+        capability("regexp_replace of group 1587 (first match only) reached H2")
+    );
+    assert_eq!(
+        refusal(&first("b", "x$")),
+        capability("regexp_replace's named group (first match only) reached H2")
+    );
+    assert_eq!(
+        refusal(&rr(vec![s.clone(), string_lit("b"), string_lit("X"), string_lit("m")])),
+        capability("regexp_replace option 'm' reached H2")
+    );
+    assert_eq!(
+        refusal(&rr(vec![s.clone(), string_lit("b"), string_lit("X"), s.clone()])),
+        capability("regexp_replace options that are no literal reached H2")
+    );
+}
+
+#[test]
 fn split_part_and_regexp_extract_are_spelled_with_h2s_regexes() {
     let s = col("S");
     assert_eq!(

@@ -2066,3 +2066,8 @@ CSE ties).
   `FloatShortestText.Expansion` pass and its composition (`float_text.rs`), BigQuery's `reads_long_text_once`,
   Snowflake's `spells_float_shortest_text` and its own `float_shortest_text`; a frozen plan's call of either is refused
   by name (`unknown function 'FLOOR_RAW'`), as FLOAT_CANON's is.
+- main's product changes: H2's `regexp_replace` reads the options as every dialect does (`'g'`, `'i'`, `'c'`; the
+  first match alone `^([\s\S]*?)(p)` with its groups moved by two, five refusals by name: `h2.rs` `regexp_replace`, by
+  UTF-16 unit, a digit as Java's `Character.isDigit` says); MySQL's two-sided trim ends at the text's end alone
+  (`, 1, 0, 'u'`, Java's `endAnchoredReplace`); DuckDB's Float text reads `-nan` as `NaN`; Snowflake's date-time text
+  keeps nine digits (`FF9`).

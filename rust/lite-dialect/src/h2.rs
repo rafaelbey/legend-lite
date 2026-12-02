@@ -622,6 +622,122 @@ impl H2 {
         Ok(())
     }
 
+    /// The `REGEXP_REPLACE` arm of the call switch (Java's `regexpReplace`, main's ec5b7bc13d, 2268ca7387, 820b1d8b7d and
+    /// c9a3a1a4b4, merged 2026-12-02): the call's options are DuckDB's, as every dialect reads them -- `'g'` every
+    /// match, `'i'` and `'c'` the case. H2's `REGEXP_REPLACE` is Java's `String.replaceAll` and takes the case as its own
+    /// flags (`'i'`, `'c'`). The first match alone is written as MariaDB's arm writes it: the pattern anchored after the
+    /// shortest prefix, `^([\s\S]*?)(pattern)`, replaced by the prefix (`$1`) and the replacement with its group
+    /// references moved by two, a digit that begins the replacement escaped so it joins no group number -- a literal
+    /// pattern and replacement; a group past 7, a named group in the replacement and a back-reference inside the
+    /// pattern refused by name. Read by UTF-16 unit, a digit as Java's `Character.isDigit` says.
+    fn regexp_replace(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
+        let mut options: Vec<u16> = Vec::new();
+        if a.len() > 3 {
+            let SqlExpr::StringLit { value, .. } = &a[3] else {
+                return Err(Refusal::capability(
+                    "regexp_replace options that are no literal reached H2",
+                ));
+            };
+            options = value.encode_utf16().collect();
+        }
+        let mut global = false;
+        let mut flags = "";
+        for o in options {
+            match o {
+                0x67 => global = true,
+                0x69 => flags = "i",
+                0x63 => flags = "c",
+                other => {
+                    return Err(Refusal::capability(format!(
+                        "regexp_replace option '{}' reached H2",
+                        String::from_utf16_lossy(&[other])
+                    )));
+                }
+            }
+        }
+        let is_digit = |u: u16| lite_javacompat::character::is_digit(u);
+        if !global {
+            let (SqlExpr::StringLit { value: pattern, .. }, SqlExpr::StringLit { value: replacement, .. }) =
+                (arg(a, 1)?, arg(a, 2)?)
+            else {
+                return Err(Refusal::capability(
+                    "a regexp_replace of the first match alone, its pattern or replacement no literal, reached H2, \
+                     whose REGEXP_REPLACE replaces every match",
+                ));
+            };
+            let p: Vec<u16> = pattern.encode_utf16().collect();
+            let mut i = 0;
+            while i + 1 < p.len() {
+                if p[i] == u16::from(b'\\') {
+                    if is_digit(p[i + 1]) {
+                        return Err(Refusal::capability(
+                            "a regexp_replace of the first match alone whose pattern holds a back-reference reached H2",
+                        ));
+                    }
+                    i += 1;
+                }
+                i += 1;
+            }
+            let r: Vec<u16> = replacement.encode_utf16().collect();
+            let mut moved: Vec<u16> = "$1".encode_utf16().collect();
+            if !r.is_empty() && is_digit(r[0]) {
+                // a digit right after $1 would read as part of its group number
+                moved.push(u16::from(b'\\'));
+            }
+            let mut i = 0;
+            while i < r.len() {
+                let ch = r[i];
+                if ch == u16::from(b'\\') && i + 1 < r.len() {
+                    i += 1;
+                    moved.push(ch);
+                    moved.push(r[i]);
+                } else if ch == u16::from(b'$') && i + 1 < r.len() && is_digit(r[i + 1]) {
+                    i += 1;
+                    // Java's `r.charAt(i) - '0'`: a digit of another script reads past nine
+                    let k = i32::from(r[i]) - i32::from(b'0');
+                    if k + 2 > 9 || (i + 1 < r.len() && is_digit(r[i + 1])) {
+                        return Err(Refusal::capability(format!(
+                            "regexp_replace of group {k} (first match only) reached H2"
+                        )));
+                    }
+                    moved.push(u16::from(b'$'));
+                    moved.extend(format!("{}", k + 2).encode_utf16());
+                } else if ch == u16::from(b'$') {
+                    return Err(Refusal::capability(
+                        "regexp_replace's named group (first match only) reached H2",
+                    ));
+                } else {
+                    moved.push(ch);
+                }
+                i += 1;
+            }
+            let anchored = crate::build::string_lit(&format!("^([\\s\\S]*?)({pattern})"));
+            let moved = crate::build::string_lit(&String::from_utf16_lossy(&moved));
+            w.append("REGEXP_REPLACE(")
+                .expr(self, arg(a, 0)?, 0)?
+                .append(", ")
+                .expr(self, &anchored, 0)?
+                .append(", ")
+                .expr(self, &moved, 0)?;
+            if !flags.is_empty() {
+                w.append(&format!(", '{flags}'"));
+            }
+            w.append(")");
+            return Ok(());
+        }
+        w.append("REGEXP_REPLACE(")
+            .expr(self, arg(a, 0)?, 0)?
+            .append(", ")
+            .expr(self, arg(a, 1)?, 0)?
+            .append(", ")
+            .expr(self, arg(a, 2)?, 0)?;
+        if !flags.is_empty() {
+            w.append(&format!(", '{flags}'"));
+        }
+        w.append(")");
+        Ok(())
+    }
+
     /// `JSON_TYPE`: H2 has no `json_type`; its kind read from the SQL standard's `IS JSON` predicates and the value's
     /// text (`CAST` to VARCHAR keeps the JSON spelling), named as [`AnsiSqlRenderer::json_kind_name`] names it -- probed
     /// on 2.5.252 over every kind. SQL's NULL answers NULL, as DuckDB's does (main's H2.jsonType, 2026-11-05).
@@ -1293,7 +1409,8 @@ impl AnsiSqlRenderer for H2 {
             F::Cosh => self.plain(w, "cosh", a),
             F::Tanh => self.plain(w, "tanh", a),
             F::RegexpExtractAll => self.plain(w, "regexp_extract_all", a),
-            F::RegexpReplace => self.plain(w, "regexp_replace", a),
+            // Java's `regexpReplace` (main's ec5b7bc13d .. c9a3a1a4b4, merged 2026-12-02): the options read as DuckDB's
+            F::RegexpReplace => self.regexp_replace(w, a),
             F::MapFromLists => self.plain(w, "map", a),
             F::MapFromEntries => self.plain(w, "map_from_entries", a),
             F::MapExtract => self.plain(w, "map_extract", a),
