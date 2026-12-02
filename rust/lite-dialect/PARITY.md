@@ -2055,3 +2055,14 @@ Postgres; `facts`; the print forms, the literal processors, the TDSNull joins, S
 MongoDB's date-time texts through `query.render`, `query.renderStatement` and `passed`; the scan order on the edge's
 and the product's DuckDB with the property set) 0 mismatches; the product oracles unchanged (0 but S1113's six SQLite
 CSE ties).
+
+# The merge of main at f9d7c7c530 (stage C, C2, 2026-12-02; the owner's rulings 51 and 52)
+
+- The codec: `Reason::DatabaseText` (`database_text`, main's `ee59e3e55c`), written by legend-engine's door's
+  FLOAT_TEXT_BY_CAST and DATE_TIME_TEXT_BY_CAST rows, is the plain `CAST(x AS <text type>)` on every dialect
+  (`ansi::database_text`, Java's final `databaseText`, after `judgesAsHeld`), MongoDB's refused by name (its
+  `refuseDatabaseText`, `b3c93f7b49`).
+- `FLOOR_RAW` and `FLOAT_SHORTEST_TEXT` are gone (main's `3a77e88968`): every dialect's arm of each, the
+  `FloatShortestText.Expansion` pass and its composition (`float_text.rs`), BigQuery's `reads_long_text_once`,
+  Snowflake's `spells_float_shortest_text` and its own `float_shortest_text`; a frozen plan's call of either is refused
+  by name (`unknown function 'FLOOR_RAW'`), as FLOAT_CANON's is.

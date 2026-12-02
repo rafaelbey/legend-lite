@@ -811,7 +811,6 @@ impl Databricks {
                 let unit = self.string_lit(trunc_unit(part(a0()?)?)?)?;
                 ansi::date_trunc_date_grained(self, w, a, &unit)
             }
-            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),
@@ -930,17 +929,6 @@ impl Databricks {
             }
             SqlFn::BitNot => {
                 w.append("(~ CAST(").expr(self, a0()?, 0)?.append(" AS BIGINT))");
-                Ok(())
-            }
-            // floor without the BIGINT conversion (Spark's floor of a double is a BIGINT: past 2^63 it overflows)
-            SqlFn::FloorRaw => {
-                w.append("(CASE WHEN abs(")
-                    .expr(self, a0()?, 0)?
-                    .append(") >= 4503599627370496 THEN ");
-                w.expr(self, a0()?, 0)?
-                    .append(" ELSE CAST(floor(")
-                    .expr(self, a0()?, 0)?
-                    .append(") AS DOUBLE) END)");
                 Ok(())
             }
 

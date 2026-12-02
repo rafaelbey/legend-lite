@@ -1249,11 +1249,6 @@ impl AnsiSqlRenderer for BigQuery {
         ansi::render_dml(self, dml)
     }
 
-    /// A Float's canonical text over the value and its text bound once (Java's `readsLongTextOnce`).
-    fn reads_long_text_once(&self) -> bool {
-        true
-    }
-
     /// The portable carrier strategies, a closed fold as a top-level recursive expression, the substring start clamp,
     /// the explosions as markers, averages delivered as DOUBLE, a constant GROUP BY or ORDER BY key as a typed
     /// expression, and a large repeated subexpression written once.

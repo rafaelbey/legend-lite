@@ -916,7 +916,6 @@ impl BigQuery {
             SqlFn::LcFirst => ansi::first_char_cased(self, w, "lower", a, parent_prec),
             SqlFn::DateTruncDay => ansi::cast_as(self, w, a0()?, "DATE"),
             SqlFn::Error => ansi::raise_envelope(self, w, a, "ERROR"),
-            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Hash => self.hash_signed(w, a),
             SqlFn::Round => self.round_half_even(w, a),
@@ -978,7 +977,6 @@ impl BigQuery {
             SqlFn::ReverseString => plain(w, "REVERSE"),
             SqlFn::RepeatStr => plain(w, "REPEAT"),
             SqlFn::Levenshtein => plain(w, "EDIT_DISTANCE"),
-            SqlFn::FloorRaw => plain(w, "FLOOR"),
             SqlFn::Matches => plain(w, "REGEXP_CONTAINS"),
             SqlFn::Substring => plain(w, "SUBSTR"),
             SqlFn::ListReverse => plain(w, "ARRAY_REVERSE"),

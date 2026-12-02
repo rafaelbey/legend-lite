@@ -329,7 +329,6 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
         | F::BoolToText
         // main's SqlTyping (a58084cd9, d8276418e): a Decimal's text and a text in its binary collation are texts
         | F::DecimalToText
-        | F::FloatShortestText
         | F::FloatToText
         | F::FloatFullText
         | F::DatetimeToText

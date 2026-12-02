@@ -408,14 +408,6 @@ impl Snowflake {
             SqlFn::Divide => ansi::divide_as_doubles(self, w, a),
             SqlFn::Mod => ansi::mod_floored(self, w, a),
             SqlFn::Rem => ansi::mod_truncated(self, w, a),
-            // a double from its digits; any other value through the database's own text of it
-            SqlFn::FloatShortestText => {
-                if is_double(a0()?) {
-                    self.float_shortest_text(w, a0()?)
-                } else {
-                    ansi::float_shortest_text_by_cast(self, w, a, parent_prec)
-                }
-            }
             // the hooks: this dialect's own
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),
@@ -462,7 +454,6 @@ impl Snowflake {
             SqlFn::Cot => plain(w, "cot"),
             SqlFn::Degrees => plain(w, "degrees"),
             SqlFn::Exp => plain(w, "exp"),
-            SqlFn::FloorRaw => plain(w, "floor"),
             SqlFn::Greatest => plain(w, "greatest_ignore_nulls"),
             SqlFn::Least => plain(w, "least_ignore_nulls"),
             SqlFn::Left => plain(w, "left"),

@@ -1374,11 +1374,8 @@ impl SqlRewriter for Triggers {
 
     fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
         match &e {
-            SqlExpr::Call {
-                r#fn: SqlFn::FloatShortestText,
-                ..
-            } => self.float_print = true,
-            // (FLOAT_CANON: gone on main, `8a718b128`, merged 2026-11-30 -- no input holds it)
+            // (FLOAT_CANON: gone on main, `8a718b128`, merged 2026-11-30, and FLOAT_SHORTEST_TEXT, `3a77e88968`, merged
+            // 2026-12-02 -- no input holds either)
             SqlExpr::Call {
                 r#fn: SqlFn::Substring, ..
             } => self.substring = true,

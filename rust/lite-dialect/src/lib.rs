@@ -54,7 +54,6 @@ pub mod duckdb;
 pub mod duckdb_spellings;
 pub mod exists_joins;
 pub mod explosion_markers;
-pub mod float_text;
 pub mod h2;
 pub mod h2_passes;
 pub mod host_ops;

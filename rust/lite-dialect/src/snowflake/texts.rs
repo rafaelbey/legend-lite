@@ -43,11 +43,6 @@ fn non_finite(x: &str) -> String {
     format!("{x} IN ('NaN'::FLOAT, 'inf'::FLOAT, '-inf'::FLOAT)")
 }
 
-/// Java's name of the non-finite double `x` (Java's `javaNonFinite`).
-fn java_non_finite(x: &str) -> String {
-    format!("CASE WHEN {x} = 'NaN'::FLOAT THEN 'NaN' WHEN {x} > 0 THEN 'Infinity' ELSE '-Infinity' END")
-}
-
 /// A Float's shortest digits as [`Snowflake::shortest_digits`] reads them (Java's `Digits`): the value, its sign, its
 /// significant digits and the exponent of the first.
 struct Digits {
@@ -115,37 +110,6 @@ impl Snowflake {
         w.append(", NULL, ")
             .expr(self, x, 0)?
             .append(") AS DECFLOAT) AS VARCHAR) END)");
-        Ok(())
-    }
-
-    /// Lite's canonical text of a Float (Java's `floatShortestText`, `FLOAT_SHORTEST_TEXT`, renamed from `floatPrint`
-    /// on main): the text where it is plain; past it, a whole value's exact digits under 10^38 with `.0`; a value from
-    /// 10^-17 below 10^-4 at eighteen places trimmed; else the text with its exponent. NaN and the infinities are
-    /// Java's names.
-    pub(super) fn float_shortest_text(&self, w: &mut SqlWriter, v: &SqlExpr) -> Result<(), Refusal> {
-        let p = self.shortest_digits(v, |d| {
-            let x = &d.value;
-            let fraction_free = format!("{x} = FLOOR({x}) AND ABS({x}) < 1e38");
-            let in_range = format!("ABS({x}) >= 1e-17 AND ABS({x}) < 9.007199254740992e15");
-            let fixed = format!("RTRIM(CAST(CAST(IFF({in_range}, {x}, NULL) AS NUMBER(38, 18)) AS VARCHAR), '0')");
-            format!(
-                "CASE WHEN {} THEN {} WHEN {x} = 0 THEN '0.0' WHEN {} BETWEEN -4 AND 15 THEN {} || {} WHEN \
-                 {fraction_free} THEN CAST(CAST(IFF({fraction_free}, {x}, NULL) AS NUMBER(38, 0)) AS VARCHAR) || \
-                 '.0' WHEN {in_range} THEN IFF(ENDSWITH({fixed}, '.'), {fixed} || '0', {fixed}) ELSE {} || LEFT({}, \
-                 1) || IFF(LENGTH({}) > 1, '.' || SUBSTR({}, 2), '') || 'e' || TO_VARCHAR({}) END",
-                non_finite(x),
-                java_non_finite(x),
-                d.exponent,
-                d.sign,
-                d.unfolded(),
-                d.sign,
-                d.digits,
-                d.digits,
-                d.digits,
-                d.exponent
-            )
-        });
-        w.piece(&*p)?;
         Ok(())
     }
 

@@ -238,12 +238,14 @@ java_enum! {
         RoundRaw => "ROUND_RAW",
         DecimalRaw => "DECIMAL_RAW",
         Error => "ERROR",
-        FloorRaw => "FLOOR_RAW",
+        // (FLOOR_RAW, the database's own floor of a double as a double: gone on main, `3a77e88968`, merged 2026-12-02 --
+        // its one writer was FLOAT_SHORTEST_TEXT's composition)
         ToVariant => "TO_VARIANT",
         BoolToText => "BOOL_TO_TEXT",
         DecimalToText => "DECIMAL_TO_TEXT",
-        // (FLOAT_CANON: gone on main, `8a718b128`; FLOAT_PRINT renamed FLOAT_SHORTEST_TEXT, census B9, 2026-11-17)
-        FloatShortestText => "FLOAT_SHORTEST_TEXT",
+        // (FLOAT_CANON: gone on main, `8a718b128`; FLOAT_PRINT renamed FLOAT_SHORTEST_TEXT, census B9, 2026-11-17, and
+        // FLOAT_SHORTEST_TEXT gone on main, `3a77e88968`, merged 2026-12-02: legend-pure's print of a Float is Java's at
+        // a last step, at the edge)
         // a Float's text (six decimals), its full-precision text as the database writes it, a DateTime's text, the
         // judges' canon of a timestamp, and an element's text in a makeString (main's, phase D and census C5)
         FloatToText => "FLOAT_TO_TEXT",
@@ -356,11 +358,9 @@ impl SqlFn {
         SqlFn::ParseDate,
         SqlFn::ListReverse,
         SqlFn::RoundHalfUp,
-        SqlFn::FloorRaw,
         SqlFn::ToVariant,
         SqlFn::BoolToText,
         SqlFn::DecimalToText,
-        SqlFn::FloatShortestText,
         SqlFn::FloatToText,
         SqlFn::FloatFullText,
         SqlFn::DatetimeToText,

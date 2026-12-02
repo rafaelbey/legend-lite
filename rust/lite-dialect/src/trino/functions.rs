@@ -921,7 +921,6 @@ impl Trino {
             }
             // Pure's divide is a Float division: both operands DOUBLE
             SqlFn::Divide => ansi::divide_as_doubles(self, w, a),
-            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),
@@ -1069,11 +1068,6 @@ impl Trino {
                 w.append("bitwise_not(CAST(")
                     .expr(self, a0()?, 0)?
                     .append(" AS BIGINT))");
-                Ok(())
-            }
-            // floor without the BIGINT conversion
-            SqlFn::FloorRaw => {
-                w.append("floor(").expr(self, a0()?, 0)?.append(")");
                 Ok(())
             }
             // the first character's code point (codepoint takes a VARCHAR(1), and refuses the empty one)

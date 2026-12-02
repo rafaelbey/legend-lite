@@ -1113,17 +1113,16 @@ fn the_passes_are_h2s_in_its_order() {
     let mut wrapped = pipeline.to_vec();
     wrapped.insert(1, "QualifyToSubselect");
     assert_eq!(names(h2_passes(false)), wrapped);
-    // render runs the texts' expansions first (main's DateTimeText, DateTimeCanonText, CellTexts, then
-    // FloatShortestText) and the stored reads last
+    // render runs the texts' expansions first (main's DateTimeText, DateTimeCanonText, CellTexts; FloatShortestText's
+    // went on main, `3a77e88968`, merged 2026-12-02) and the stored reads last
     let all = names(ansi::render_passes(&H2::new()));
     assert_eq!(
-        all[..5],
+        all[..4],
         [
             "DateTimeText.Expansion",
             "DateTimeCanonText.Expansion",
             "CellTexts.Expansion",
-            "CellTexts.Rest",
-            "FloatShortestText.Expansion"
+            "CellTexts.Rest"
         ]
     );
     assert_eq!(all.last(), Some(&"StoredReads"));

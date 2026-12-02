@@ -1224,11 +1224,6 @@ impl AnsiSqlRenderer for Snowflake {
         rendered
     }
 
-    /// Spelled here (`float_shortest_text`): the portable spelling reads this dialect's long double text nine times.
-    fn spells_float_shortest_text(&self) -> bool {
-        true
-    }
-
     /// Native lists; the pivot as filtered aggregates (Snowflake's own copy); the checked-defect envelopes as list
     /// lambdas; the substring start clamp; a select-list UNNEST as a lateral FLATTEN; a constant GROUP BY or ORDER BY
     /// key as a typed expression; the root's DECIMAL(p,s) and HUGEINT columns cast to their declared types.

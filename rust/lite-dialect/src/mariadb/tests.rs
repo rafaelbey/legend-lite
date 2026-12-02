@@ -575,9 +575,8 @@ fn the_pass_lists_are_javas_in_their_order() {
     let mut my = maria.clone();
     my.push("WindowsComputedBelow");
     assert_eq!(names(&MariaDb::mysql()), my);
-    // a Float's canonical text expanded before every pass (its literal spelling, FLOAT_CANON, gone on main)
-    let d = MariaDb::new();
-    assert!(!d.spells_float_shortest_text());
+    // (a Float's canonical text expanded before every pass: gone with FLOAT_SHORTEST_TEXT on main, `3a77e88968`,
+    // merged 2026-12-02)
 }
 
 // ---- the statement's root: its labels delivered, MySQL's JSON as text

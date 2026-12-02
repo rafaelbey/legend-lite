@@ -6,9 +6,8 @@
 //! base's `final` helpers a dialect's `call` arms name. Each function is Java's method of the same name, its text and
 //! its refusals Java's, in Java's order of evaluation.
 
-use crate::float_text;
 use crate::java::{big_decimal_plain, column_type_text, output_cols_text, plain, simple_name};
-use crate::passes::{FloatShortestTextExpansion, StoredReads};
+use crate::passes::StoredReads;
 use crate::refusal::{Refusal, arg, tail};
 use crate::renderer::{AnsiSqlRenderer, PlanParam};
 use crate::rewriter::SqlRewriter;
@@ -244,9 +243,8 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
         Box::new(crate::texts::CellTextsExpansion::default()),
         Box::new(crate::texts::CellTextsRest),
     ]);
-    if !d.spells_float_shortest_text() {
-        ps.push(Box::new(FloatShortestTextExpansion::new(d.reads_long_text_once())));
-    }
+    // (FloatShortestText.Expansion: gone on main, `3a77e88968`, merged 2026-12-02 -- legend-pure's print of a Float is
+    // Java's at a last step, at the edge; no SQL composes it)
     ps.extend(d.passes());
     ps.push(Box::new(StoredReads::new(D::reads_stored)));
     ps
@@ -1579,7 +1577,7 @@ pub fn already_whole(v: &SqlExpr) -> bool {
         SqlFn::Round | SqlFn::RoundHalfUp | SqlFn::RoundRaw => {
             args.len() == 1 || (args.len() == 2 && matches!(args[1], SqlExpr::IntLit { value: 0, .. }))
         }
-        SqlFn::Floor | SqlFn::Ceiling | SqlFn::FloorRaw => args.len() == 1,
+        SqlFn::Floor | SqlFn::Ceiling => args.len() == 1,
         _ => false,
     }
 }
@@ -1749,17 +1747,6 @@ pub fn part(e: &SqlExpr) -> Result<DatePart, Refusal> {
             crate::mongodb::java_text::expr(other)
         ))),
     }
-}
-
-/// Lite's canonical text of a Float (Java's `floatShortestTextByCast`, `args` a `FLOAT_SHORTEST_TEXT` call's): the
-/// portable decomposition over the double's text.
-pub fn float_shortest_text_by_cast<D: AnsiSqlRenderer>(
-    d: &D,
-    w: &mut SqlWriter,
-    args: &[SqlExpr],
-    parent_prec: i32,
-) -> Result<(), Refusal> {
-    d.expr(w, &float_text::print_of(arg(args, 0)?.clone()), parent_prec)
 }
 
 /// Java's `FLOAT_GRAMMAR`: legend-pure's parseFloat grammar as a POSIX pattern, anchored -- an optional sign, digits

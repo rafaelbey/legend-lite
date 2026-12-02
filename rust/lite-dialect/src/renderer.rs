@@ -158,17 +158,8 @@ pub trait AnsiSqlRenderer: Sized {
     /// This dialect's MIR passes, run at render entry (the carrier strategy pass first).
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>>;
 
-    /// Whether this dialect writes `FLOAT_SHORTEST_TEXT` itself (Java's `spellsFloatShortestText`); else it is expanded
-    /// before every other pass ([`crate::passes::FloatShortestTextExpansion`]) to the portable spelling.
-    fn spells_float_shortest_text(&self) -> bool {
-        false
-    }
-
-    /// Whether a composition that reads a value's text more than once reads the value and its text from a one-row
-    /// derived table, each written once (Java's `readsLongTextOnce`, renamed from `bindsFloatPrint` on main).
-    fn reads_long_text_once(&self) -> bool {
-        false
-    }
+    // (spells_float_shortest_text and reads_long_text_once, Java's `spellsFloatShortestText` and `readsLongTextOnce`:
+    // gone with FLOAT_SHORTEST_TEXT on main, `3a77e88968`, merged 2026-12-02)
 
     /// A Float's text (Java's abstract `floatToText`, `FLOAT_TO_TEXT`, main's S311): six decimals, the trailing zeros
     /// trimmed, a whole value keeping one; NaN and the infinities by name -- each dialect's one format call, which every

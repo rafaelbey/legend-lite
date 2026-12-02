@@ -8,8 +8,8 @@
 
 use crate::build::{self, call, cast, int_lit, string_lit};
 use crate::passes::{
-    CheckedDefectsToLists, ConstantKeysAsExpressions, FloatShortestTextExpansion, FoldToListReduce,
-    OuterJoinSubqueryFilters, QuantileOrder, StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
+    CheckedDefectsToLists, ConstantKeysAsExpressions, FoldToListReduce, OuterJoinSubqueryFilters, QuantileOrder,
+    StoredReads, SubstringClamp, UnqualifyPivotArgs, VariantEgress,
 };
 use crate::rewriter::{Identity, Rw, SqlRewriter, rewrite, rewrite_expr};
 use crate::typing::{self, scalar};
@@ -430,35 +430,8 @@ fn a_java_hash_map_iterates_by_bucket() {
 // (a_float_canon_is_expanded_in_place_or_bound_once_per_equal_call: FLOAT_CANON and its expansion gone on main,
 // `8a718b128`, merged 2026-11-30)
 
-#[test]
-fn a_float_print_binds_a_double_and_reads_any_other_value_in_place() {
-    let dbl = SqlExpr::Column(column(Some("t0"), "F", Scalar::Double, true));
-    let e = walk(
-        &mut FloatShortestTextExpansion::new(false),
-        call(SqlFn::FloatShortestText, vec![dbl.clone()]),
-    )
-    .into_inner();
-    assert_eq!(e, crate::float_text::print_of(dbl.clone()));
-    let mut bound = FloatShortestTextExpansion::new(true);
-    let e = walk(&mut bound, call(SqlFn::FloatShortestText, vec![dbl])).into_inner();
-    let SqlExpr::ScalarSubquery { subquery, .. } = &e else {
-        panic!("{e:?}")
-    };
-    let outer = select_of(subquery);
-    assert_eq!(outer.projections[0].alias.as_deref(), Some("p"));
-    let SqlSource::Subselect { alias, inner, .. } = &outer.from else {
-        panic!()
-    };
-    assert_eq!(alias, "__fp1");
-    let SqlSource::Subselect { alias, .. } = &select_of(inner).from else {
-        panic!()
-    };
-    assert_eq!(alias, "__fp0");
-    // a literal is the database's own cast: in place, even when binding
-    let lit = int_lit(3);
-    let e = walk(&mut bound, call(SqlFn::FloatShortestText, vec![lit.clone()])).into_inner();
-    assert_eq!(e, crate::float_text::print_of(lit));
-}
+// (a_float_print_binds_a_double_and_reads_any_other_value_in_place: FLOAT_SHORTEST_TEXT and its expansion gone on main,
+// `3a77e88968`, merged 2026-12-02)
 
 // ==================================================================
 // SubstringClamp

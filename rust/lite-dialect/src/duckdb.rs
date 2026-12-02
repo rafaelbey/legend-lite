@@ -823,7 +823,6 @@ impl AnsiSqlRenderer for DuckDb {
             F::RoundHalfUp => self.plain(w, "ROUND", a),
             F::Error => ansi::raise_envelope(self, w, a, "error"),
             F::BoolToText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
-            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // ---- the hooks
             F::ListFilter
             | F::ListTransform
@@ -964,7 +963,6 @@ impl AnsiSqlRenderer for DuckDb {
             F::ListLength => self.plain(w, "len", a),
             F::Strftime => self.strftime(w, a),
             F::Strptime => self.plain(w, "strptime", a),
-            F::FloorRaw => self.plain(w, "floor", a),
             F::JsonType => self.plain(w, "json_type", a),
             F::JsonArrayLength => self.plain(w, "json_array_length", a),
             F::JsonPretty => self.plain(w, "json_pretty", a),

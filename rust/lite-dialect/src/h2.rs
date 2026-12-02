@@ -1224,7 +1224,6 @@ impl AnsiSqlRenderer for H2 {
             F::ParseDate => ansi::cast_as(self, w, arg(a, 0)?, "TIMESTAMP"),
             // Pure's divide-with-scale is HALF_UP: plain ROUND
             F::RoundHalfUp => self.plain(w, "ROUND", a),
-            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // ---- the hooks: this dialect's own (or the base's refusal)
             F::ListFilter
             | F::ListTransform
@@ -1356,7 +1355,6 @@ impl AnsiSqlRenderer for H2 {
             F::ListLength => self.list_length(w, a),
             F::Strftime => self.plain(w, "formatdatetime", a),
             F::Strptime => self.plain(w, "parsedatetime", a),
-            F::FloorRaw => self.plain(w, "floor", a),
             F::JsonType => self.json_type(w, arg(a, 0)?),
             F::JsonArrayLength => self.plain(w, "json_array_length", a),
             F::JsonPretty => self.plain(w, "json_pretty", a),

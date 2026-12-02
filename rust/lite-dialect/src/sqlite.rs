@@ -1594,7 +1594,7 @@ pub(crate) const OPERANDS_IN_A_QUERY: &[&str] = &[
     "PARSE_DATE",
     "LIST_REVERSE",
     "DECIMAL_TO_TEXT",
-    "FLOAT_SHORTEST_TEXT",
+    // (FLOAT_SHORTEST_TEXT: gone on main, `3a77e88968`, merged 2026-12-02)
     // a lambda's operations and a map of entries, over json_each
     "LIST_FILTER",
     "LIST_TRANSFORM",

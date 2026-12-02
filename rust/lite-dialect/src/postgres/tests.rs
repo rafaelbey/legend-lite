@@ -437,10 +437,7 @@ fn the_scalar_calls_the_oracles_do_not_hold() {
         render(&call(SqlFn::ConcatJoin, vec![s.clone(), string_lit(",")])),
         "concat(\"t0\".s, ',')"
     );
-    assert_eq!(
-        render(&call(SqlFn::FloorRaw, vec![col("f", Scalar::Double)])),
-        "floor(\"t0\".f)"
-    );
+    // (FLOOR_RAW's floor: gone on main, `3a77e88968`, merged 2026-12-02)
     // the shared spellings: the null-safe comparison, the negation
     assert_eq!(
         render(&call(SqlFn::IsDistinctFrom, vec![s.clone(), string_lit("x")])),
@@ -1401,6 +1398,7 @@ fn the_passes_are_postgres_list() {
     );
     let all: Vec<&str> = ansi::render_passes(&Postgres::new()).iter().map(|p| p.name()).collect();
     assert_eq!(all.first(), Some(&"DateTimeText.Expansion"));
-    assert_eq!(all.get(4), Some(&"FloatShortestText.Expansion"));
+    // (FloatShortestText.Expansion, fifth: gone on main, `3a77e88968`, merged 2026-12-02)
+    assert_eq!(all.get(4), Some(&"CarrierStrategies"));
     assert_eq!(all.last(), Some(&"StoredReads"));
 }

@@ -148,7 +148,6 @@ fn the_passes_are_sqlites_in_javas_order() {
             "DateTimeCanonText.Expansion",
             "CellTexts.Expansion",
             "CellTexts.Rest",
-            "FloatShortestText.Expansion",
             "CarrierStrategies",
             "StarExceptToColumns",
             "SubstringClamp",
@@ -164,8 +163,8 @@ fn the_passes_are_sqlites_in_javas_order() {
             "StoredReads",
         ]
     );
-    // (binds_float_text, FLOAT_CANON's flag, gone with the function on main: `8a718b128`)
-    assert!(!Sqlite::new().reads_long_text_once());
+    // (binds_float_text, FLOAT_CANON's flag, gone with the function on main: `8a718b128`; FloatShortestText.Expansion
+    // and readsLongTextOnce gone with FLOAT_SHORTEST_TEXT on main, `3a77e88968`, merged 2026-12-02)
 }
 
 #[test]

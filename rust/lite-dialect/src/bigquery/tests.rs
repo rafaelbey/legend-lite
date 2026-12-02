@@ -386,8 +386,8 @@ fn the_passes_are_javas_in_javas_order() {
             "CommonSubexpressions",
         ]
     );
-    let d = BigQuery::new();
-    assert!(d.reads_long_text_once() && !d.spells_float_shortest_text());
+    // (BigQuery's readsLongTextOnce, the Float's canonical text bound once: gone with FLOAT_SHORTEST_TEXT on main,
+    // `3a77e88968`, merged 2026-12-02)
 }
 
 #[test]

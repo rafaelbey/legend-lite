@@ -1020,7 +1020,6 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "DateTimeCanonText.Expansion",
             "CellTexts.Expansion",
             "CellTexts.Rest",
-            "FloatShortestText.Expansion",
             "CarrierStrategies",
             "QuantileOrder",
             "UnqualifyPivotArgs",
@@ -1044,11 +1043,12 @@ fn the_pass_pipeline_runs_in_javas_order() {
     );
     let names: Vec<&str> = ansi::render_passes(&scan).iter().map(|p| p.name()).collect();
     // its spelling passes first (main's `spellingPasses()`, PurePrintForms with its TdsNullCells: 2026-11-30, the
-    // upstream style), then the product's list with the scan order after SelectLayers: [14..18] (one pass fewer before
-    // them since FLOAT_CANON's expansion went on main, `8a718b128`, four more since the texts' passes ran first)
+    // upstream style), then the product's list with the scan order after SelectLayers: [13..17] (one pass fewer before
+    // them since FLOAT_CANON's expansion went on main, `8a718b128`, four more since the texts' passes ran first, one
+    // fewer since FLOAT_SHORTEST_TEXT's went on main, `3a77e88968`, merged 2026-12-02)
     assert_eq!(names[..2], ["PurePrintForms", "PurePrintForms.TdsNullCells"]);
     assert_eq!(
-        names[14..18],
+        names[13..17],
         [
             "OuterJoinSubqueryFilters",
             "SelectMerge",
@@ -1056,7 +1056,7 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "StableScanOrder"
         ]
     );
-    assert_eq!(names.len(), 20, "{names:?}");
+    assert_eq!(names.len(), 19, "{names:?}");
 }
 
 #[test]

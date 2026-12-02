@@ -579,9 +579,8 @@ fn the_passes_are_javas_in_javas_order() {
         ]
     );
     let d = Snowflake::new();
-    assert!(d.spells_float_shortest_text() && !d.reads_long_text_once());
-    // the Float's expansion runs nowhere: the dialect spells a Float's canonical text itself (the texts' four passes,
-    // every dialect's, run first: main's at 8d6bc27c5)
+    // the texts' four passes, every dialect's, run first (main's at 8d6bc27c5); the Float's canonical text, which this
+    // dialect spelled itself, went with FLOAT_SHORTEST_TEXT on main (`3a77e88968`, merged 2026-12-02)
     let names: Vec<&str> = ansi::render_passes(&d).iter().map(|p| p.name()).collect();
     assert_eq!(names.get(4), Some(&"CarrierStrategies"));
     assert_eq!(names.last(), Some(&"StoredReads"));

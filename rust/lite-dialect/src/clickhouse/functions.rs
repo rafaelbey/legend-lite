@@ -1012,7 +1012,6 @@ impl ClickHouse {
             // Pure's divide is a Float division: both operands DOUBLE
             SqlFn::Divide => ansi::divide_as_doubles(self, w, a),
             SqlFn::Xor => ansi::xor_as_and_or(self, w, a, parent_prec),
-            SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own (or the base's refusal)
             SqlFn::Round => self.round_half_even(w, a),
             SqlFn::Hash => self.hash_signed(w, a),
@@ -1166,7 +1165,6 @@ impl ClickHouse {
             }
             SqlFn::BoolToText => self.wrap(w, "toString(", a0()?, ")"),
             SqlFn::BitNot => self.wrap(w, "bitNot(toInt64(", a0()?, "))"),
-            SqlFn::FloorRaw => self.wrap(w, "floor(", a0()?, ")"),
             SqlFn::Cot => self.wrap(w, "(1 / tan(", a0()?, "))"),
             SqlFn::RoundHalfUp => {
                 w.append("round(toDecimal128(").expr(self, a0()?, 0)?.append(", 18)");

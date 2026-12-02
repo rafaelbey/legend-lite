@@ -318,15 +318,8 @@ fn reduce_array_counts_by_size_where_array_reduction_takes_count_first() {
     );
 }
 
-#[test]
-fn the_float_forms_are_the_base_compositions() {
-    // expanded before every pass, so no oracle line reaches them: the base's portable decompositions, written here
-    let d = MongoDb::new();
-    let x = col("d", t(Scalar::Double));
-    // (FLOAT_CANON's composition: the function gone on main, `8a718b128`, merged 2026-11-30)
-    let print = call(SqlFn::FloatShortestText, vec![x.clone()]);
-    assert_eq!(expr_text(&d, &print), expr_text(&d, &crate::float_text::print_of(x)));
-}
+// (the_float_forms_are_the_base_compositions: FLOAT_SHORTEST_TEXT's portable composition gone on main, `3a77e88968`,
+// merged 2026-12-02; FLOAT_CANON's with `8a718b128`)
 
 #[test]
 fn a_window_over_a_grouped_aggregate_is_javas_class_cast() {
@@ -402,9 +395,10 @@ fn the_insert_holds_values_alone() {
         "{\"insert\": \"T\", \"documents\": [{\"c0\": \"x\", \"c1\": {\"$numberDouble\": \"2.5\"}, \"c2\": \
          {\"$numberDecimal\": \"100\"}, \"c3\": {\"$date\": \"2024-01-02T03:04:05.500Z\"}}]}"
     );
-    // a DML row is written with no pass, so a call in it is refused (FLOAT_SHORTEST_TEXT's: FLOAT_CANON's until it
-    // went on main, `8a718b128`, merged 2026-11-30)
-    let canon = call(SqlFn::FloatShortestText, vec![build::float_lit(1.0)]);
+    // a DML row is written with no pass, so a call in it is refused (FLOAT_TO_TEXT's: FLOAT_CANON's until it went on
+    // main, `8a718b128`, merged 2026-11-30; FLOAT_SHORTEST_TEXT's until it went on main, `3a77e88968`, merged
+    // 2026-12-02)
+    let canon = call(SqlFn::FloatToText, vec![build::float_lit(1.0)]);
     assert_eq!(
         refused(AnsiSqlRenderer::render_dml(&d, &insert(vec![canon]))),
         (
@@ -584,7 +578,6 @@ fn the_facts_and_the_pass_list_are_javas() {
             "DateTimeCanonText.Expansion",
             "CellTexts.Expansion",
             "CellTexts.Rest",
-            "FloatShortestText.Expansion",
             "SharedRelationsInPlace",
             "CarrierStrategies",
             "StoredReads"

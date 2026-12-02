@@ -3139,7 +3139,6 @@ impl AnsiSqlRenderer for Postgres {
             }
             F::DateTruncDay => ansi::cast_as(self, w, arg(a, 0)?, "DATE"),
             F::BoolToText => ansi::cast_as(self, w, arg(a, 0)?, "VARCHAR"),
-            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             F::CurrentUserFn => {
                 w.append("current_user");
                 Ok(())
@@ -3164,7 +3163,6 @@ impl AnsiSqlRenderer for Postgres {
             F::Cosh => plain(w, "cosh"),
             F::Cot => plain(w, "cot"),
             F::Degrees => plain(w, "degrees"),
-            F::FloorRaw => plain(w, "floor"),
             F::Greatest => plain(w, "greatest"),
             F::Least => plain(w, "least"),
             F::Left => plain(w, "left"),

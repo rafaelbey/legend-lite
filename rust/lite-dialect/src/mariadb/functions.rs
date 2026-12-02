@@ -115,7 +115,6 @@ impl MariaDb {
             F::Replace => function(self, w, "replace", a),
             F::Translate => Err(self.wall(f, &format!("{} has no translate function", self.product()))),
             F::ReverseString => function(self, w, "reverse", a),
-            F::FloorRaw => function(self, w, "floor", a),
             F::Strpos => function(self, w, "INSTR", a),
             F::ListLength | F::JsonArrayLength => function(self, w, "JSON_LENGTH", a),
             F::In => {
@@ -262,7 +261,6 @@ impl MariaDb {
                 w.piece(&*t)?;
                 Ok(())
             }
-            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // NULL-skipping, as DuckDB's
             F::Greatest => {
                 let p = self.null_skipping("GREATEST", a);

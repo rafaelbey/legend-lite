@@ -1173,8 +1173,9 @@ fn every_name_table_is_javas() {
     }
     // 181 -> 182 (2026-11-10): main's SqlFn.LIST_AT (2026-11-03), merged into the port; 182 -> 184 (2026-11-23):
     // main's BINARY_COLLATE (d8276418e) and DECIMAL_TO_TEXT (a58084cd9), merged at 4dfbb5b76; 184 -> 199 (2026-11-30):
-    // main's seventeen new functions, FLOAT_CANON gone and FLOAT_PRINT renamed, merged at 8d6bc27c5
-    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 199);
+    // main's seventeen new functions, FLOAT_CANON gone and FLOAT_PRINT renamed, merged at 8d6bc27c5; 199 -> 197
+    // (2026-12-02): FLOOR_RAW and FLOAT_SHORTEST_TEXT gone on main (`3a77e88968`), merged at f9d7c7c530
+    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 197);
     assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 40);
     assert_eq!(names(Scalar::ALL, Scalar::as_str, Scalar::from_name), 13);
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
@@ -1565,8 +1566,8 @@ const MAIN_SQL_FN: &str = "AND OR NOT EQUAL NOT_EQUAL LESS LESS_EQUAL GREATER GR
          LIST_MODE LIST_SORT LIST_SORT_DESC LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_REDUCE LIST_SLICE \
          REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR IS_DISTINCT_FROM ALL_DISTINCT NULL_SAFE_EQUAL \
          NULL_SAFE_NOT_EQUAL SAME_IN_ORDER SAME_IN_ANY_ORDER STRFTIME STRPTIME PARSE_DATE LIST_REVERSE TYPEOF \
-         ROUND_HALF_UP ROUND_RAW DECIMAL_RAW ERROR FLOOR_RAW TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
-         FLOAT_SHORTEST_TEXT FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT CELL_TEXT \
+         ROUND_HALF_UP ROUND_RAW DECIMAL_RAW ERROR TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
+         FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT CELL_TEXT \
          VARIANT_ELEMENTS VARIANT_GET JSON_TYPE JSON_ARRAY_LENGTH JSON_PRETTY";
 const MAIN_RAISING: &str = "PARSE_INT CAST_INT CAST_FLOAT ASIN ACOS ACOS_IN_DOMAIN ASIN_IN_DOMAIN GUID MAKE_DATE MAKE_TIMESTAMP \
          ADD_INTERVAL TIMEZONE ADD_INTERVAL_TEMPORAL STRPTIME PARSE_DATE DECIMAL_RAW ERROR";
@@ -1577,8 +1578,8 @@ const MAIN_MAY_SKIP: &str = "AND OR MOD REM COALESCE PARSE_INT CONCAT LENGTH CON
          ADD_INTERVAL_TEMPORAL EPOCH_SECONDS EPOCH_MS DAYNAME MONTHNAME INT_DIVIDE REPEAT_STR JARO_WINKLER \
          DECODE_BASE64 LIST_DISTINCT LIST_APPEND LIST_AVG LIST_MEDIAN LIST_MODE LIST_SORT LIST_SORT_DESC \
          LIST_TAIL LIST_INIT RANGE_FN LIST_PRODUCT LIST_SLICE REPEAT_VALUE LIST_BOOL_AND LIST_BOOL_OR \
-         PARSE_DATE LIST_REVERSE ROUND_HALF_UP FLOOR_RAW TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
-         FLOAT_SHORTEST_TEXT FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT \
+         PARSE_DATE LIST_REVERSE ROUND_HALF_UP TO_VARIANT BOOL_TO_TEXT DECIMAL_TO_TEXT \
+         FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT \
          VARIANT_ELEMENTS VARIANT_GET JSON_TYPE";
 const MAIN_RAISE_KIND: &str = "DIVIDE_BY_ZERO SHIFT_OUT_OF_RANGE DATE_PART_ABSENT INDEX_OUT_OF_BOUNDS INSERT_OUT_OF_BOUNDS \
          SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY SLICE_BOUNDS_INVERTED \
@@ -1590,7 +1591,7 @@ const MAIN_RAISE_KIND: &str = "DIVIDE_BY_ZERO SHIFT_OUT_OF_RANGE DATE_PART_ABSEN
          CSV_TOO_WIDE WINDOW_FRAME_INVERTED WINDOW_FRAME_OFFSET_INVALID SUBSTRING_OUT_OF_RANGE ASSERT_TRUE \
          ASSERT_FALSE ASSERT_NOT_EMPTY USER_FAIL";
 const MAIN_REASON: &str = "USER=user DECLARED=declared CONFORM=conform OPERATOR=operator CARRIER=carrier PRINT=print \
-         RAISE=raise DIALECT=dialect JUDGE=judge JUDGE_NANOS=judge_nanos SLOT=slot";
+         RAISE=raise DIALECT=dialect JUDGE=judge JUDGE_NANOS=judge_nanos DATABASE_TEXT=database_text SLOT=slot";
 
 fn spelled<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> String {
     all.iter().map(|c| name(*c)).collect::<Vec<_>>().join(" ")
@@ -1619,6 +1620,11 @@ fn the_functions_their_sets_and_the_raise_kinds_are_mains() {
     assert_eq!(refusal(&canon, read_expr), "unknown function 'FLOAT_CANON'");
     let print = e("call", &bigint(), &[("fn", &s("FLOAT_PRINT")), ("args", "[]")]);
     assert_eq!(refusal(&print, read_expr), "unknown function 'FLOAT_PRINT'");
+    // FLOOR_RAW and FLOAT_SHORTEST_TEXT are gone (main's `3a77e88968`, merged 2026-12-02): refused by name alike
+    for gone in ["FLOOR_RAW", "FLOAT_SHORTEST_TEXT"] {
+        let call = e("call", &bigint(), &[("fn", &s(gone)), ("args", "[]")]);
+        assert_eq!(refusal(&call, read_expr), format!("unknown function '{gone}'"));
+    }
     // RaiseKind's mark and a site's token (RaiseKind.token, siteNumber)
     assert_eq!(
         (RaiseKind::MARK, RaiseKind::token(7)),

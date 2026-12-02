@@ -234,7 +234,6 @@ pub fn call(
         SqlFn::Degrees => op1(d, w, "$radiansToDegrees", arg(a, 0)?),
         SqlFn::Ceiling => long_of(d, w, "$ceil", a),
         SqlFn::Floor => long_of(d, w, "$floor", a),
-        SqlFn::FloorRaw => op1(d, w, "$floor", arg(a, 0)?),
         SqlFn::Round => d.round_half_even(w, a),
         SqlFn::RoundHalfUp => round_half_up(d, w, a),
         SqlFn::Sign => guarded(
@@ -625,7 +624,6 @@ pub fn call(
             "a pretty-printed JSON text reached MongoDb, which has no JSON text operator",
         )),
         SqlFn::BoolToText => op1(d, w, "$toString", arg(a, 0)?),
-        SqlFn::FloatShortestText => ansi::float_shortest_text_by_cast(d, w, a, parent_prec),
         // ---- raising
         SqlFn::Error => raise(d, w, a),
     }

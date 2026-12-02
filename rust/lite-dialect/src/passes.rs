@@ -13,8 +13,7 @@
 //! [`rust/lite-dialect/PARITY.md`](../PARITY.md) measures the pipeline on the golden dump.
 
 use crate::build::{self, call, cast, int_lit, string_lit, when};
-use crate::float_text;
-use crate::refusal::{Refusal, arg};
+use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite, rewrite_expr};
 use crate::select_levels::{BareLabel, Queried, SelectLayers, SelectMerge};
 use crate::typing::{children, source_alias, source_outputs};
@@ -27,10 +26,6 @@ use std::collections::{HashMap, HashSet};
 pub use crate::carrier::{Caps, CarrierStrategies};
 pub use crate::scan_order::StableScanOrder;
 
-fn varchar() -> SqlType {
-    SqlType::Scalar(Scalar::Varchar)
-}
-
 /// Java's `List.get(i)` of a list of names, refused past the end in `ArrayList`'s words.
 fn name_at(names: &[String], i: usize) -> Result<&str, Refusal> {
     names.get(i).map(String::as_str).ok_or_else(|| Refusal {
@@ -39,104 +34,8 @@ fn name_at(names: &[String], i: usize) -> Result<&str, Refusal> {
     })
 }
 
-// ==================================================================
-// FloatShortestText.Expansion (main's at `8d6bc27c5`, renamed from FloatPrintText; FloatCanonText.Expansion gone with
-// FLOAT_CANON on main, `8a718b128`)
-// ==================================================================
-
-/// The first Float pass of a dialect that does not spell `FLOAT_SHORTEST_TEXT` itself (Java's
-/// `FloatShortestText.Expansion`): each call becomes [`float_text::print_of`], so every later pass sees the expanded
-/// tree.
-#[derive(Debug)]
-pub struct FloatShortestTextExpansion {
-    /// Java's `bind`: the value and its text read from a one-row derived table, each written once.
-    pub bind: bool,
-    /// Java's `fresh`: the derived tables' alias counter (`__fpN`), per pass object.
-    pub fresh: u32,
-    /// Java's `spelledCalls`: an equal call is the same spelling (a `HashMap` keyed by record equality).
-    spelled: Vec<(SqlExpr, SqlExpr)>,
-}
-
-impl FloatShortestTextExpansion {
-    pub fn new(bind: bool) -> FloatShortestTextExpansion {
-        FloatShortestTextExpansion {
-            bind,
-            fresh: 0,
-            spelled: Vec::new(),
-        }
-    }
-
-    fn bound(&mut self, x: SqlExpr) -> Result<SqlExpr, Refusal> {
-        let inner = format!("__fp{}", self.fresh);
-        let outer = format!("__fp{}", self.fresh + 1);
-        self.fresh += 2;
-        let double = || SqlType::Scalar(Scalar::Double);
-        let projection = |e: SqlExpr, name: &str, t: SqlType| {
-            build::projection(e, Some(name.to_owned()), Some(build::output_col(name, t, true)))
-        };
-        let column =
-            |alias: &str, name: &str, t: SqlType| build::typed_column(Some(alias), name, t, true, Origin::Derived);
-        let value = build::select_of(vec![projection(x, "v", double())?], SqlSource::Dual, Vec::new())?;
-        let v = column(&inner, "v", double());
-        let texted = build::select_of(
-            vec![
-                projection(v.clone(), "v", double())?,
-                projection(
-                    build::cast_reason(v, varchar(), lite_sql::Reason::Print),
-                    "t",
-                    varchar(),
-                )?,
-            ],
-            build::subselect(build::query(value), &inner, None),
-            Vec::new(),
-        )?;
-        let spelled = float_text::print(column(&outer, "v", double()), column(&outer, "t", varchar()));
-        let used = build::select_of(
-            vec![projection(spelled, "p", varchar())?],
-            build::subselect(build::query(texted), &outer, None),
-            Vec::new(),
-        )?;
-        Ok(build::scalar_subquery(build::query(used)))
-    }
-}
-
-fn is_double(x: &SqlExpr) -> bool {
-    matches!(
-        x.r#type(),
-        TypeFact::Typed {
-            r#type: SqlType::Scalar(Scalar::Double),
-            ..
-        }
-    )
-}
-
-impl SqlRewriter for FloatShortestTextExpansion {
-    fn name(&self) -> &'static str {
-        "FloatShortestText.Expansion"
-    }
-
-    fn expr(&mut self, e: SqlExpr) -> Result<Rw<SqlExpr>, Refusal> {
-        let SqlExpr::Call {
-            r#fn: SqlFn::FloatShortestText,
-            args,
-            ..
-        } = &e
-        else {
-            return Ok(Rw::Same(e));
-        };
-        // Java's `expr(c.args().get(0))`: this hook over the (already walked) argument
-        let x = self.expr(arg(args, 0)?.clone())?.into_inner();
-        if !(self.bind && is_double(&x)) {
-            return Ok(Rw::New(float_text::print_of(x)));
-        }
-        if let Some((_, known)) = self.spelled.iter().find(|(k, _)| *k == e) {
-            return Ok(Rw::New(known.clone()));
-        }
-        let spelled = self.bound(x)?;
-        self.spelled.push((e, spelled.clone()));
-        Ok(Rw::New(spelled))
-    }
-}
+// (FloatShortestText.Expansion, main's at `8d6bc27c5`: gone with FLOAT_SHORTEST_TEXT on main, `3a77e88968`, merged
+// 2026-12-02 -- legend-pure's print of a Float is Java's at a last step, at the edge; no SQL composes it)
 
 // ==================================================================
 // QuantileOrder

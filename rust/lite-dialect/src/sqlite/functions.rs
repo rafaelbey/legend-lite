@@ -210,7 +210,6 @@ impl Sqlite {
                 w.append("pi()");
                 Ok(())
             }
-            F::FloatShortestText => ansi::float_shortest_text_by_cast(self, w, a, parent_prec),
             // the hooks: this dialect's own
             F::Hash => self.hash_signed(w, a),
             F::Round => self.round_half_even(w, a),
@@ -251,7 +250,6 @@ impl Sqlite {
             F::Translate => Err(wall(f, "SQLite has no translate function")),
             F::ReverseString => self.plain(w, "reverse", a),
             F::Chr => self.plain(w, "char", a),
-            F::FloorRaw => self.plain(w, "floor", a),
             F::Substring => self.plain(w, "substr", a),
             F::Strpos => self.plain(w, "instr", a),
             F::ListLength | F::JsonArrayLength => self.plain(w, "json_array_length", a),
