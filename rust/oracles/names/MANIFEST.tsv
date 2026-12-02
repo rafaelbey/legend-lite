@@ -67,7 +67,7 @@ stores.tsv.zst	NameAnswers' stores: text sha TAB dialect TAB hash, 74,311 lines 
 # infixRunAmong 478, form 370, exact 58, carrier 2; every name the builder's 206 call sites build (read from them), at the
 # arities they use (0 to 5 where a site's arguments are another call's), the names a site computes from their tables,
 # and every bare name the platform's tables know at 0 to 8. None refused.
-calls.tsv.zst	NameAnswers' calls: builder TAB shape fields TAB hash, 14,454 lines; re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (14,684 lines; at the stage B section)	49efeb45c43dd19440b5fb8474230caaf7b14540aea24b1bf2b56eefbd864203
+calls.tsv.zst	NameAnswers' calls: builder TAB shape fields TAB hash, 14,454 lines; re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (14,684 lines; at the stage B section); re-frozen 2026-12-02 by the merge of main at f9d7c7c530, stage C (14,694 lines; at the stage C section)	9d2b777999b8deceab9c246fb2b2b6bbec4a88e200e33f54e82e78ec7983a8e7
 # Their texts (102,845,368 and 8,450,096 bytes of {"sha","dialect","form"} and {"shape","form"} lines) are archived beside
 # the others: oracle-archive/names-stores-texts-java.jsonl.zst (1,715,022 bytes) and names-calls-texts-java.jsonl.zst
 # (113,955 bytes), the SHA-256 of their uncompressed texts
@@ -297,3 +297,22 @@ attribution-2026-11-30-stageB-names.tsv	the stage B re-freeze's moved and added 
 # names-texts-java-2026-11-30-stageB-rekey.sha256; checked by decompressing it). Previous SHA-256 of queries.tsv:
 # 6453f710f9eaa65d17e80a6a76be869be0c383ffac459e7033b45dc0d4f87d8b.
 attribution-2026-11-30-stageB-rekey-names.tsv	the query pairs' re-key to the identity re-frozen at stage B: every dropped and added pair and its cause (plain text: its own SHA-256)	e0b041e13be31ccd2e5f1dec71038c7fedb9c81794e72fb00beb03beaf4c67d6
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C). RE-FROZEN 2026-12-02, the owner's ruling 51 (ruling 52 its answers),
+# stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): NameAnswers re-run at the head
+# 549fbde6af (the compiler's root package, the model, builtin and platform as the merge of main at f9d7c7c530,
+# a2b202be20, and the C2 replays left them: main's, ruling 14), on one jar snapshot of //core:planner's closure
+# (port-scratch/mergeC/helpers/refreeze/jars-549fbde6af.sha256), the build's JDK, the Rust parser from //rust/lite-ffi at
+# the same commit, over the front oracle's question set (707931bc, unchanged); the query pairs the committed
+# queries.tsv's (33,008: the identity oracle's stage C re-key is the probe helper's, after this): two runs (A with
+# --live, B with --texts) byte-identical on all five files, run A's universes against the live compiled models' 33,008
+# of 33,008 the same, and byte-identical to the C2 builtin helper's re-ask at 19e4976495. models.tsv, queries.tsv,
+# stores.tsv and duplicates.tsv: every line as committed (the files not rewritten). calls.tsv 14,684 -> 14,694: +10,
+# main's sqlTrim (5d8fec4ca6, PR #143: a new lite-internal native, meta::legend::lite::sqlTrim; the port's lite-builtin
+# replay 9ca9af64e2) in the call builder's bare sweep (platform at arities 0 to 8, infixRun at 2); the file minus
+# sqlTrim's rows is the committed one byte for byte: none moved, none gone. None unattributed
+# (attribution-2026-12-02-stageC-names.tsv). lite-names answers all five files as frozen
+# (//rust/lite-names:names_differential_test). Run B's calls texts archived beside the earlier freezes':
+# /Users/cocobey73/.local/legend-lite/oracle-archive/names-calls-texts-java-2026-12-02-stageC.jsonl.zst (116,166 bytes), `zstd -d --long=27`, the SHA-256 of
+# its uncompressed text in names-texts-java-2026-12-02-stageC.sha256 beside it (checked by decompressing it). Previous
+# SHA-256 of calls.tsv: 49efeb45c43dd19440b5fb8474230caaf7b14540aea24b1bf2b56eefbd864203.
+attribution-2026-12-02-stageC-names.tsv	the stage C re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e038f81fc77119be1e16b945b9ef066528634affd330ae4f098a0993e0eca14a
