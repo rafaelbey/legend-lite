@@ -224,6 +224,11 @@ pub mod lite {
     /// `indexOf` take Pure's meaning.
     pub const SQL_SUBSTRING: &str = lite!("sqlSubstring");
     pub const SQL_POSITION: &str = lite!("sqlPosition");
+    /// SQL's TRIM by name (B6 of main's edition program, step 8, 5d8fec4ca6 and bc4e4b844b; replayed at the merge of
+    /// main at f9d7c7c530, stage C, 2026-12-02): `sqlTrim(s)` is `s` without the SPACES at either end, the SQL
+    /// language's TRIM with its default characters, which the Postgres and IQ islands write wherever they mean it
+    /// (Pure's `trim` strips every white-space character).
+    pub const SQL_TRIM: &str = lite!("sqlTrim");
     pub const DATE_TIME_OF_TEXT: &str = lite!("dateTimeOfText");
     pub const TIME_OF_TEXT: &str = lite!("timeOfText");
     pub const TDS: &str = lite!("tds");
@@ -316,6 +321,7 @@ pub mod lite {
         ("QUOTIENT", QUOTIENT),
         ("SQL_SUBSTRING", SQL_SUBSTRING),
         ("SQL_POSITION", SQL_POSITION),
+        ("SQL_TRIM", SQL_TRIM),
         ("DATE_TIME_OF_TEXT", DATE_TIME_OF_TEXT),
         ("TIME_OF_TEXT", TIME_OF_TEXT),
         ("TDS", TDS),
@@ -510,6 +516,7 @@ pub const INTERNAL_DESUGAR: &[&str] = &[
     "quotient",
     "sqlSubstring",
     "sqlPosition",
+    "sqlTrim",
 ];
 
 /// `Pure.ENGINE_VOCAB_SHIMS`: the bare names of the engine-vocabulary typing shims, in order.
