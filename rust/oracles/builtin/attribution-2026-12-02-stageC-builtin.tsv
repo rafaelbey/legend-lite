@@ -1,0 +1,15 @@
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C, the owner's ruling 51; ruling 52 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE BUILTIN ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-02, the refreeze helper of
+# part C3). Every line of builtin-tables.tsv and platform-tables.tsv that moved, by the commit of main that moved it --
+# MEASURED: BuiltinAnswers at the head 549fbde6af (core's com.legend.builtin and com.legend.platform as the merge of main
+# at f9d7c7c530, a2b202be20, left them: main's, ruling 14) on one jar snapshot (port-scratch/mergeC/helpers/refreeze/
+# jars-549fbde6af.sha256), two runs byte-identical and byte-identical to the C2 builtin helper's re-dump at 19e4976495
+# (helpers/builtin/oracle/builtinA); bt_attr.py (helpers/refreeze/tools; run over this run: runs/bt_attr_*.txt) takes the
+# catalog's ordinal column off the lines that carry it and compares the rest as multisets: every residue line is
+# sqlTrim's own (its pure.native, group, lite, at, byId, comparisons, nativefn lines; the platform's coreFn lookups,
+# declaration, table and catalog rows) or a size or list line that grows by it, and every ordinal is the old one or one
+# more (the natives after sqlTrim's place). builtin-tables.tsv 10,548 -> 10,557 lines (760 old
+# lines not kept, 769 new), platform-tables.tsv 5,268 -> 5,274 (2,620 and
+# 2,626), 0 unattributed. Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's sqlTrim, a new lite-internal native: meta::legend::lite::sqlTrim(String[1]):String[1] (Pure.Lite.SQL_TRIM, SQL_TRIM__STRING_1 after SQL_POSITION__STRING_1__STRING_1, AT_LEGEND_LITE_SQL_TRIM, in INTERNAL_DESUGAR; not in COMPILER_OWN), the catalog 940 -> 941	main's 5d8fec4ca6 (PR #143; bc4e4b844b touched only Pure.java's comment); the port's lite-builtin replay 9ca9af64e2 (merged by the lead at 570c3fc2dd)	builtin/builtin-tables.tsv	9 lines of its own added (pure.native, group, lite, at, byId, comparisons.of and .name, nativefn.of and .byName); pure.internalDesugar and pure.liteInternalNatives gain its name, the others in order; 758 pure.native ordinals +1 (every native after it), 182 unchanged; 0 unattributed	the catalog grows by one native	bt_attr.py: nothing left but sqlTrim's lines and the two lists	pure.native 182 SQL_TRIM__STRING_1 meta::legend::lite::sqlTrim_String_1__String_1_ ...
+the same native in the platform's tables	main's 5d8fec4ca6 (PR #143); the port's 9ca9af64e2	builtin/platform-tables.tsv	6 lines of its own (coreFn.lookup x2, declarations.id, declarations.at, table.row, catalogTable.row); 4 size lines +1 (declarations 1,111 -> 1,112, table 1,111 -> 1,112, catalogTable 940 -> 941 x2); 2,616 ordinals +1, 546 unchanged; 0 unattributed	the declaration, implementation and catalog tables grow by one row	bt_attr.py	platform.table.row ... meta::legend::lite::sqlTrim_String_1__String_1_ false true Unimplemented
