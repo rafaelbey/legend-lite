@@ -701,7 +701,9 @@ impl RaiseKind {
 
 /// Java's `SqlExpr.Reason` (main's E-4, the cast-and-case rule, ruled 2026-11-12; merged 2026-11-30 at `8d6bc27c5`): WHY
 /// a `Cast` or a `Case` is in the SQL -- the user's own Pure call or a named product rule. MirJson spells it by its
-/// `code()`, never its `name()`, and refuses an unknown spelling with `Reason.of`'s own words.
+/// `code()`, never its `name()`, and refuses an unknown spelling with `Reason.of`'s own words. `DATABASE_TEXT`
+/// (`database_text`: a value's text as the database writes it, legend-engine's in-query cast) is main's, merged
+/// 2026-12-02 at `f9d7c7c530` (`3a77e88968`, `ee59e3e55c`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     User,
@@ -714,6 +716,7 @@ pub enum Reason {
     Dialect,
     Judge,
     JudgeNanos,
+    DatabaseText,
     Slot,
 }
 
@@ -730,6 +733,7 @@ impl Reason {
         Reason::Dialect,
         Reason::Judge,
         Reason::JudgeNanos,
+        Reason::DatabaseText,
         Reason::Slot,
     ];
 
@@ -746,6 +750,7 @@ impl Reason {
             Reason::Dialect => "DIALECT",
             Reason::Judge => "JUDGE",
             Reason::JudgeNanos => "JUDGE_NANOS",
+            Reason::DatabaseText => "DATABASE_TEXT",
             Reason::Slot => "SLOT",
         }
     }
@@ -763,6 +768,7 @@ impl Reason {
             Reason::Dialect => "dialect",
             Reason::Judge => "judge",
             Reason::JudgeNanos => "judge_nanos",
+            Reason::DatabaseText => "database_text",
             Reason::Slot => "slot",
         }
     }

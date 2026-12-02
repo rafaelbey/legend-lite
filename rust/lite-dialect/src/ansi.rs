@@ -1165,6 +1165,14 @@ pub fn expr<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, e: &SqlExpr, parent_pr
         } if d.judges_as_held(value, target, *reason) => {
             w.append("(").expr(d, value, 0)?.append(")");
         }
+        // a value's text as the database writes it (Reason.DATABASE_TEXT): the plain cast on every dialect (main's
+        // databaseText, merged 2026-12-02)
+        SqlExpr::Cast {
+            value,
+            target,
+            reason: Reason::DatabaseText,
+            ..
+        } => return database_text(d, w, value, target),
         // any other cast of the judge's reason: the dialect's judged arms first (Java's variantAwareCast)
         SqlExpr::Cast {
             value, target, reason, ..
@@ -2053,6 +2061,27 @@ pub fn trimmed_six_standard(
     w.append("REPLACE(TRIM(TRAILING '0' FROM REPLACE(");
     unsigned_zero(w, text)?;
     w.append(", '.000000', '.#')), '#', '0')");
+    Ok(())
+}
+
+/// Java's `databaseText` (main's `ee59e3e55c`, merged 2026-12-02 at `f9d7c7c530`): A VALUE'S TEXT AS THE DATABASE
+/// WRITES IT (`Reason.DATABASE_TEXT`), the plain cast to this database's text type, as legend-engine writes
+/// `cast(%s as varchar)` inside a store query. Final in Java: no dialect writes its own text here.
+pub fn database_text<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    value: &SqlExpr,
+    target: &SqlType,
+) -> Result<(), Refusal> {
+    if *target != SqlType::Scalar(Scalar::Varchar) {
+        return Err(Refusal::illegal_state(format!(
+            "a value's text as the database writes it is a cast to text, not to {}",
+            crate::java::sql_type_text(target)
+        )));
+    }
+    w.append("CAST(").expr(d, value, 0)?.append(" AS ");
+    let t = cast_type_name(d, target)?;
+    w.append(&t).append(")");
     Ok(())
 }
 

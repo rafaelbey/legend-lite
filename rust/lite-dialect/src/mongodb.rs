@@ -856,6 +856,13 @@ impl AnsiSqlRenderer for MongoDb {
             } => {
                 w.expr(self, value, parent_prec)?;
             }
+            // a value's text as the database writes it is legend-engine's door's, which MongoDB is not behind: refused
+            // by name rather than written as lite's own text (main's refuseDatabaseText, b3c93f7b49, merged 2026-12-02)
+            SqlExpr::Cast {
+                target,
+                reason: lite_sql::Reason::DatabaseText,
+                ..
+            } => return Err(refuse_database_text(target)),
             // a parseFloat: Java's variantAwareCast's first arm here (main's Phase 8)
             SqlExpr::Cast {
                 value, target, reason, ..
@@ -1490,5 +1497,18 @@ impl crate::dialect::SqlDialect for MongoDb {
     /// No column count bounds a document; its 16 MB bounds the answer, refused by the server when exceeded.
     fn result_column_limit(&self) -> Result<Option<i32>, Refusal> {
         Ok(None)
+    }
+}
+
+/// A value's text as the database writes it (`Reason.DATABASE_TEXT`): legend-engine's door's, which has no MongoDB;
+/// refused by name (main's `refuseDatabaseText`).
+fn refuse_database_text(target: &SqlType) -> Refusal {
+    Refusal {
+        class: Refusal::UNSUPPORTED_OPERATION,
+        message: format!(
+            "MongoDB writes no value's text as the database writes it (a cast of legend-engine's door, which has no \
+             MongoDB): {}",
+            crate::java::sql_type_text(target)
+        ),
     }
 }
