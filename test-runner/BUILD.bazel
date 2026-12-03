@@ -190,8 +190,11 @@ legend_java_library(
 
 # THE TYPED ORACLE'S FACTS LINE (the Rust port's merge of main at f9d7c7c530, stage C, 2026-12-02; the owner's ruling
 # 52): the K line of the core's frontoracle.TypedAnswers -- a query's ProgramFacts, the test runner's since step 9 --
-# written here, so the typed oracle's facts stay frozen and compared while no core test reaches the test runner.
-# TypedAnswers asks it by name on a classpath that holds this jar (the oracle's runs are tools, not targets).
+# written here, so the typed oracle's facts stay frozen and compared while no core test reaches the test runner. The
+# run's entry (testplan.TypedFactsLine answers|schema) hands TypedAnswers the facts writer, ProgramFacts::of, and its
+# record's class: the dependency points from the test runner to the core's tests' library, where the build graph sees
+# it (the coordinator's direction, 2026-12-02: TypedAnswers asked this class by name until then). The oracle's runs
+# are tools, not targets: a classpath that holds this jar and the libraries it stands on.
 legend_java_library(
     name = "typed_facts_line",
     nullaway = False,
@@ -199,6 +202,8 @@ legend_java_library(
     srcs = ["src/test/java/com/legend/testplan/TypedFactsLine.java"],
     deps = [
         "//core:compiler",
+        # TypedAnswers (the run) -- the core's tests' library, visible to the test machinery (//core:test_machinery)
+        "//core:core_tests_lib",
         ":testplan",
     ],
     visibility = ["//compatibility/test-runner:__pkg__"],

@@ -3,22 +3,46 @@
 
 package com.legend.testplan;
 
+import com.legend.frontoracle.TypedAnswers;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
 /**
- * THE TYPED ORACLE'S FACTS LINE, THE TEST RUNNER'S (the Rust port; the owner's ruling 52, 2026-12-02): a query's
- * {@link ProgramFacts}, which main's step 9 moved from the planner into the test runner ({@code c013ece326},
- * {@code e94ded659f}; merged into the port at {@code f9d7c7c530}), for the {@code K} line of the core's
- * {@code frontoracle.TypedAnswers} (rust/oracles/typed). A core test reaches no test machinery
- * ({@code //tools/deps:core_tests_reach_no_test_machinery_test}), so TypedAnswers asks this class by name, on a
- * classpath that holds this target's jar ({@code //test-runner:typed_facts_line}); the facts stay frozen and compared.
+ * THE TYPED ORACLE'S RUN, THE TEST RUNNER'S ENTRY (the Rust port; the owner's ruling 52, 2026-12-02): the core's
+ * {@code frontoracle.TypedAnswers} (rust/oracles/typed) run with its {@code K} line's facts writer,
+ * {@link ProgramFacts#of}, and its record's class handed in -- {@link ProgramFacts}, which main's step 9 moved from the
+ * planner into the test runner ({@code c013ece326}, {@code e94ded659f}; merged into the port at {@code f9d7c7c530}).
+ * A core test reaches no test machinery ({@code //tools/deps:core_tests_reach_no_test_machinery_test}), so the
+ * dependency points the other way: this target ({@code //test-runner:typed_facts_line}) depends on the core's test
+ * library, and the build graph sees it (the coordinator's direction of 2026-12-02; TypedAnswers asked this class by
+ * name until then). The facts stay frozen and compared.
+ * <pre>
+ *   java ... com.legend.testplan.TypedFactsLine answers OUT QUESTIONS.jsonl HITS.tsv [CASES.jsonl ...] [options]
+ *   java ... com.legend.testplan.TypedFactsLine schema OUT
+ * </pre>
+ * {@code answers}: TypedAnswers' run, its arguments as its header gives them; {@code schema}: the canonical text's
+ * schema (FrontCodegen's typed mode, rust/oracles/typed/schema.txt) with the K line's record.
  */
 public final class TypedFactsLine {
 
     private TypedFactsLine() {
     }
 
-    /** The facts of {@code body}, a query's statements as {@code specs} typed them: {@link ProgramFacts#of}. */
-    public static ProgramFacts of(java.util.List<com.legend.compiler.spec.typed.TypedSpec> body,
-            com.legend.compiler.spec.SpecCompiler specs) {
-        return ProgramFacts.of(body, specs);
+    public static void main(String[] args) throws Exception {
+        String mode = args.length == 0 ? "" : args[0];
+        switch (mode) {
+            case "answers" -> TypedAnswers.answer(Arrays.copyOfRange(args, 1, args.length), ProgramFacts::of,
+                    ProgramFacts.class);
+            case "schema" -> {
+                if (args.length != 2) {
+                    throw new IllegalArgumentException("schema OUT, not " + Arrays.toString(args));
+                }
+                Files.writeString(Path.of(args[1]), TypedAnswers.schema(ProgramFacts.class), StandardCharsets.UTF_8);
+            }
+            default -> throw new IllegalArgumentException("a mode is answers or schema, not '" + mode + "'");
+        }
     }
 }
