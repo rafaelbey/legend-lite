@@ -1681,8 +1681,10 @@ fn lit_text(v: &SqlExpr) -> String {
     }
 }
 
-/// A literal's record `toString` (`DateLit[iso=2020-01-01, type=Typed[type=DATE, nullable=false]]`); any other node
-/// as [`crate::java::expr_text`] names it.
+/// A literal's or a column's record `toString` (`DateLit[iso=2020-01-01, type=Typed[type=DATE, nullable=false]]`,
+/// `Column[table=_tds1, name=col, type=Typed[type=VARCHAR, nullable=true], origin=DERIVED]`); any other node as
+/// [`crate::java::expr_text`] names it. (The column's whole text since 2026-12-06, stage C: main's own suite reaches
+/// the FULL OUTER JOIN emulation's refusal of a sort key on H2, whose message Java writes with the key's record.)
 fn record_text(e: &SqlExpr) -> String {
     let fact = |t: &TypeFact| match t {
         TypeFact::Typed { r#type, nullable } => {
@@ -1711,6 +1713,15 @@ fn record_text(e: &SqlExpr) -> String {
         SqlExpr::TimestampLit { iso, r#type } => format!("TimestampLit[iso={iso}, type={}]", fact(r#type)),
         SqlExpr::TimeLit { iso, r#type } => format!("TimeLit[iso={iso}, type={}]", fact(r#type)),
         SqlExpr::NullLit { r#type } => format!("NullLit[type={}]", fact(r#type)),
+        // Java's record `Column(String table, String name, TypeFact type, OutputCol.Origin origin)`: a null component
+        // is `null`, a String bare
+        SqlExpr::Column(c) => format!(
+            "Column[table={}, name={}, type={}, origin={}]",
+            c.table.as_deref().unwrap_or("null"),
+            c.name,
+            fact(&c.r#type),
+            c.origin.map_or("null", |o| o.as_str())
+        ),
         other => crate::java::expr_text(other),
     }
 }

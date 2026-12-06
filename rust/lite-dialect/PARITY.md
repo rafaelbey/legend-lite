@@ -522,7 +522,9 @@ None of these reaches the oracles.
 - A refusal that embeds the call's argument list (`strftime format has no engine-H2 formatdatetime spelling yet: [...]`,
   the `strptime` one, DB2's `date_trunc unit`, `interval shape` and `strptime` ones) writes each argument's simple name
   (`[Column[...], FormatLit[...]]`) where Java writes `List.toString()` of the records' whole text; likewise the
-  unreachable `decode branch is not an equality: <node>`.
+  unreachable `decode branch is not an equality: <node>`. (2026-12-06, stage C: the FULL OUTER JOIN emulation's
+  refusal of a sort key no output names is NOT among them -- main's own suite reaches it on H2, and it writes the key's
+  `Column` record whole, as Java does: `carrier.rs`'s `record_text`.)
 - `toLowerCase(Locale.ROOT)` (an alias group, a temp table's alias, the keywords, a type name) and the engine column
   rule's reserved-word check are Rust's `to_lowercase`: the same casing, each from its own Unicode version.
 - `tagged` (Java's spelling of a `SqlExpr.Tagged` by its comparable) is not ported: the Rust MIR has no tagged node, and

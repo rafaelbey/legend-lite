@@ -865,12 +865,28 @@ fn a_full_outer_join_is_a_left_branch_and_an_anti_joined_right_branch() {
         "{text}"
     );
     // a key naming no output is refused
-    let bad = build::with_order_by(s, vec![build::sort_key(c("t", "zz", Scalar::Bigint), true, None, None)]).unwrap();
+    let bad = build::with_order_by(
+        s.clone(),
+        vec![build::sort_key(c("t", "zz", Scalar::Bigint), true, None, None)],
+    )
+    .unwrap();
     let err = rewrite(&mut CarrierStrategies::new(H2), build::query(bad)).unwrap_err();
     assert_eq!(err.class, Refusal::DIALECT_CAPABILITY);
-    assert!(
-        err.message
-            .starts_with("FULL OUTER JOIN emulation: sort key Column[...] is not one of the select's outputs [a, b]")
+    // the key's record whole, as Java's message writes it (2026-12-06, stage C: main's own suite reaches this refusal
+    // on H2 -- port-scratch/mergeC, suite-f9d7c7c530.upstream.jsonl:699; until then `Column[...]`)
+    assert_eq!(
+        err.message,
+        "FULL OUTER JOIN emulation: sort key Column[table=t, name=zz, type=Typed[type=BIGINT, nullable=false], \
+         origin=PHYSICAL] is not one of the select's outputs [a, b]"
+    );
+    // a derived, nullable key with no table: each null component `null`, as a Java record's toString writes it
+    let derived = typed_column(None, "zz", ty(Scalar::Varchar), true, Origin::Derived);
+    let bad = build::with_order_by(s, vec![build::sort_key(derived, true, None, None)]).unwrap();
+    let err = rewrite(&mut CarrierStrategies::new(H2), build::query(bad)).unwrap_err();
+    assert_eq!(
+        err.message,
+        "FULL OUTER JOIN emulation: sort key Column[table=null, name=zz, type=Typed[type=VARCHAR, nullable=true], \
+         origin=DERIVED] is not one of the select's outputs [a, b]"
     );
 }
 
