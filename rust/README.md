@@ -67,10 +67,12 @@ profile does not.
   Java and its frozen answers by `tests/element_differential.rs` (`rust/oracles/element`: 74,418 asks, every one
   equal), the boot layer composed as `Compiler.boot()` composes it.
 
-- `BASELINE.tsv`: every test target of `bazel test //...` on the pristine tree -- since 2026-12-01 upstream `main` at
-  `8d6bc27c5`, stage B's merge point (PHASE3_SHIM_DESIGN.md §10, rulings 46 and 48; macOS arm64): 697 targets, 693
-  passed, 4 skipped as incompatible with the platform. A phase lands only when every target that passed here still
-  passes, or is a row of `RETIRED_TESTS.md`. `BASELINE-4dfbb5b76.tsv` is `main` at `4dfbb5b76` (2026-11-24: 598
+- `BASELINE.tsv`: every test target of `bazel test //...` on the pristine tree -- since 2026-12-06 upstream `main` at
+  `f9d7c7c530`, stage C's merge point (PHASE3_SHIM_DESIGN.md §10, ruling 51; macOS arm64): 702 targets, 697 passed, 4
+  skipped as incompatible with the platform, 1 failed (`//spec:door_parity_corpus_h2`, main's own stale pin:
+  docs/rust-port/PHASE0.md §1). A phase lands only when every target that passed here still passes, or is a row of
+  `RETIRED_TESTS.md`. `BASELINE-8d6bc27c5.tsv` is `main` at `8d6bc27c5` (2026-11-30: 697 targets, 693 passed, 4
+  skipped), which judged the port from stage B to stage C; `BASELINE-4dfbb5b76.tsv` is `main` at `4dfbb5b76` (2026-11-24: 598
   targets, 594 passed, 4 skipped), which judged the port from stage A to stage B; `BASELINE-c4a39e06d.tsv` is `main` at
   `c4a39e06d` (2026-11-11: 552 targets, 550 passed, 2 skipped), which judged it from the first merge to stage A;
   `BASELINE-cf73e6ef7.tsv` is the first baseline, `main` at `cf73e6ef7` (2026-11-02): 508 passed, the same 2 skipped;

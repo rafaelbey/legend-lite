@@ -17,6 +17,17 @@ same two guards. The table above is kept as [`rust/BASELINE-cf73e6ef7.tsv`](../.
 measurements of phases 0 to 2 below and in PHASE1.md and PHASE2.md were made against it. PHASE2.md §4 has the move
 ("Browser modules re-frozen, baseline moved").
 
+**The baseline moved with stage C (2026-12-06).** Once `main` was merged at `f9d7c7c530` (PHASE3_SHIM_DESIGN.md §10,
+ruling 51, stage C), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on pristine
+`main` at `f9d7c7c530` (macOS arm64, 2026-12-02): **702 test targets, 697 passed, 4 skipped** (the same four, each
+incompatible with the platform) **and 1 failed**, `//spec:door_parity_corpus_h2`: main's own pin, stale at
+`f9d7c7c530` -- it fails there alone and uncached, and main re-measured it itself afterwards (`894cda8bbf`, then #152's
+`6a2f5b4c58`: seven engine-text bodies' attributions lose the activity-text form), neither merged in stage C. The port's
+run of it fails as main's does. main's step 9 moved lanes between packages, so a comparison with an older table goes
+through `port-tools/cmp_baseline.py --map` (14 renames). The table of `8d6bc27c5` is kept as
+[`rust/BASELINE-8d6bc27c5.tsv`](../../rust/BASELINE-8d6bc27c5.tsv). PHASE3.md has the stage ("the merge of main at
+f9d7c7c530").
+
 **The baseline moved with stage B (2026-12-01).** Once `main` was merged at `8d6bc27c5` (PHASE3_SHIM_DESIGN.md §10,
 ruling 46, stage B, pinned by ruling 48), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel
 test //...` on pristine `main` at `8d6bc27c5` (macOS arm64, 2026-11-30): **697 test targets, 693 passed, 4 skipped**
