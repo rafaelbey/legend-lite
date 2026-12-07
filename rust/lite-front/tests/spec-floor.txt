@@ -5,4 +5,6 @@
 # set gains stage A's supplement (rust/oracles/front/MANIFEST.tsv), 75 spec asks, 25 expression texts at three
 # dialects: #TS and a profile on every island language (main's e3aaf7f4b and 1082285b5); the oracle re-asked of main's
 # Java at 4dfbb5b76; measured: all 22,226.
+# Re-measured 2026-12-07: the merge of main at f9d7c7c530 (the owner's ruling 51, stage C, part C3): the oracle
+# re-asked of main's Java at f9d7c7c530, unchanged; measured: all 22,226 (22,221 identical, 5 listed); it stands.
 22226

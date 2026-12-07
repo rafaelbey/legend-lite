@@ -128,3 +128,14 @@ answers.tsv.zst	FrontAnswers over main's Java at 8d6bc27c5 (stage B; 4dfbb5b76 a
 engine.tsv.zst	the doors' engine JSON over main's Java at 8d6bc27c5 (stage B: FrontEngineAnswers.shimForms' calls, the bare form main's SourceInformation.stripAll; FrontEngineAnswers at 4dfbb5b76 at stage A and //core:front_engine_answers at 1245f88bb before, the bare form withoutSpans): [door, the form with source information's sha, the bare form's sha, A or E] per engine ask, 30,111 lines	8f104586f54b2c1f20edf86d5b5aa4cdf005d5a6cb123e5f9161940108a32a06
 attribution-2026-11-23-stageA-front.tsv	the stage A re-freeze's moved keys, by the commit of main that moved them, and stage A's supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	24a0a919d34fe25f3bc728a4f411ebcf53893ba46e06b63e9a41fb4edf7c70c1
 attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by the commit of main that moved them, and the stage B supplement's added keys: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	8e93b9d9109ee98a10f97ff4a7887c0df4c14156e9fb5951adf3a0a39a8b9e69
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
+# answers), stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): main's Java at
+# f9d7c7c530 (the inputs helper's MAINC JARS SNAPSHOT: mainC's jars with the head's MirJson.java overlaid, its JDK;
+# stage B's FrontTokens and FrontAnswers, the engine file by --engine --shim, the toy overlay registered) asked the
+# committed question set (707931bc, 52,261 texts, 156,935 asks, unchanged): two runs byte-identical, byte-identical to
+# the C2 builtin helper's run, and to the committed files: tokens.tsv 52,261 lines 365a2a90a905c684...; answers.tsv 156,935 lines eb64f7c0686faaad...; engine.tsv 30,111 lines 8f104586f54b2c1f.... SchemaDump on the same jars, twice:
+# schema.json byte for byte. Nothing moved; no file rewritten; deliberate-differences.tsv unchanged. The floors
+# (rust/lite-front/tests/*-floor.txt) re-measured over the committed files at 549fbde6af (lite-front's differentials,
+# cargo release; //rust/lite-front:all): block 80 (80 identical), spec 22,226 (22,221 + 5 listed), lambda 46,999
+# (46,938 + 61), pmcd 87,630 (87,083 + 547), document 29,210 (28,994 + 216), lambdaJson 901 (901), the lexer 52,261
+# texts: every floor stands (a dated line in each file).

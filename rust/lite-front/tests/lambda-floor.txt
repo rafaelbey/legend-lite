@@ -11,4 +11,6 @@
 # (rust/oracles/front/MANIFEST.tsv, stage B): 46,098 asks, every frozen text with a spec or lambda ask and 71
 # hand-written expression texts; the oracle re-asked of main's Java at 8d6bc27c5; measured: all 46,999 (46,938
 # identical, 61 listed).
+# Re-measured 2026-12-07: the merge of main at f9d7c7c530 (the owner's ruling 51, stage C, part C3): the oracle
+# re-asked of main's Java at f9d7c7c530, unchanged; measured: all 46,999 (46,938 identical, 61 listed); it stands.
 46999

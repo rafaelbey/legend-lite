@@ -8,3 +8,9 @@
 # Plain text, read by //rust/lite-error:catalog_differential_test. Regenerate only to re-freeze: Java's answers are the
 # oracle, never Rust's.
 catalog.tsv	37 compile kinds: name, ErrorCode.qualified, COMPILING|RUNNING, arity, template, sample sentence	d4aad2f571d0428fc7a357106033ec44b4aa0cc56f1db01ddfe87c416af6b1f1
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
+# answers), stage C, part C3 (the refreeze helper): ErrorCatalog re-run at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,
+# ruling 14; the tool unchanged since stage B), on one jar snapshot of the head (port-scratch/mergeC/helpers/refreeze/
+# jars-549fbde6af.sha256), the build's JDK, the Rust parser from //rust/lite-ffi at the same commit:
+# two runs byte-identical, byte-identical to the C2 builtin helper's re-ask at 19e4976495 (port-scratch/mergeC/helpers/builtin/oracle) and to
+# the committed catalog.tsv (37 compile kinds; SHA-256 d4aad2f571d0428fc7a357106033ec44b4aa0cc56f1db01ddfe87c416af6b1f1, unchanged). Nothing moved; not rewritten.
