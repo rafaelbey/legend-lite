@@ -379,11 +379,13 @@ attribution-2026-11-30-stageB.tsv	the merge of main at 8d6bc27c5 (stage B): the 
 # settings), twice, byte for byte the same, and CHECKED by `check <dir> --ids plan-ids.tsv.zst --sha 7392c25b...`: all
 # 60,213 plans rebuilt to their ids (12,253,141,402 characters), every one of the 125,062 values to its key, the
 # rebuilt archive's SHA-256 the archive's, the store's ids exactly the host rows'. Every file under the 10 MB rule
-# (test-plans-host.tsv.zst 9,416,916 bytes; the corpus's preloaded catalog left its plans no catalog rows, so the
-# archive is 12.3 G characters where stage B's was 18.6; main's equality_positions_pin_test, now //test-runner's,
-# plans most of them still). The new archives, outside git (plan-test-plans.sha256 beside them):
-# /Users/cocobey73/.local/legend-lite/oracle-archive/plan-test-plans-host-2026-12-07-stageC.tsv.zst (18,784,545
-# bytes), SHA-256 of its text 7392c25bed94b905ffa52d773010e5f254e1e6f3f125e5a0cfd269e3d4c5a8fe, and
+# (test-plans-host.tsv.zst 9,416,916 bytes). The archive is 12.25 G characters where stage B's was 18.62, measured
+# lane by lane (port-scratch/mergeC/helpers/probe3/tools/lane_bytes.py over stage B's SC1 and SD1): the corpus judge
+# lanes' host plans 6.55 G at stage B (2,639 on DuckDB, 2,492 on H2) and 0.31 G now (2,352, 2,213), their plans naming
+# the preloaded catalog (#146) where they carried its rows; main's equality_positions_pin_test, now //test-runner's,
+# plans 41,404 of the 60,213 (0.64 G), the stress suites 11.2 G. The new archives, outside git (plan-test-plans.sha256
+# beside them): /Users/cocobey73/.local/legend-lite/oracle-archive/plan-test-plans-host-2026-12-07-stageC.tsv.zst
+# (18,784,545 bytes), SHA-256 of its text 7392c25bed94b905ffa52d773010e5f254e1e6f3f125e5a0cfd269e3d4c5a8fe, and
 # plan-test-plans-database-judge-2026-12-07-stageC.tsv.zst (1,861,965 bytes, 10,868 plans: the ids only DATABASE or
 # BOTH rows name), b2094f11b750b545f521286bd4295e395435e5727a94f776d89692e637ea35ac; the earlier archives, kept.
 # Previous SHA-256s: plan-ids.tsv 32c47ef605a8c224006e89ee194bd3c3a4e675a4cedba436f16dfa061521ed82,

@@ -395,9 +395,9 @@ attribution-2026-11-30-stageB-keys.tsv.zst	the merge of main at 8d6bc27c5 (stage
 # catalogPreload@<runtime> (#146's TestPlanner.catalogPreload), prints (compat.UpstreamPrints.marked, the print door),
 # programFacts now testplan.ProgramFacts.statementEffects, testPlan@ gains ,preloaded
 # (PlanningOptions.catalogPreloaded); the rest stage B's. THE RUNS: two complete probe runs at 19fb36f469 (the
-# integrated C3 head: product sources as b8130f6547 but lite-dialect's carrier.rs, dbf670b480), SD1 and SD2, each its
-# own tagged copy, every hunk checked to apply first, on AC with no sleep (tools/heavy.sh voids a run a sleep or
-# battery touched): 176 targets, 174 executed, 172 passing each -- //core:guardrails_edge and
+# integrated C3 head: its product sources b8130f6547's but lite-dialect's carrier.rs and its tests, dbf670b480, by git
+# diff), SD1 and SD2, each its own tagged copy, every hunk checked to apply first, on AC with no sleep (tools/heavy.sh
+# voids a run a sleep or battery touched): 176 targets, 174 executed, 172 passing each -- //core:guardrails_edge and
 # //compatibility/test-runner:guardrails probe-caused (main with the probe fails the same two, MAINP1; both pass
 # without it at the head, run alone, and on main, stage C0's GUARDS0) -- agreeing on every key both answer, 320,038
 # keys each. MAINP1: main at f9d7c7c530 with the probe fitted and the head's MirJson placed (mainC, restored
@@ -412,30 +412,31 @@ attribution-2026-11-30-stageB-keys.tsv.zst	the merge of main at 8d6bc27c5 (stage
 # decision), ANON-ID (2 new: '@_006t0v2' on DuckDB, the head and main alike this time, and '@_006cgtf' on H2, main
 # '@_006cguv'), a key a run answers two ways (8 new, stage B's classes) and the Postgres lanes alone (57). MEASURED
 # AGAINST MAIN: no key answers as the frozen oracle where the head moved it (no PORT class), no moved key is a
-# question main has not (no UNASKED). Kept 293,121 keys, moved 179,714 counts (main's 179,625: ProgramFacts reads the
-# CSV alone, fb4464092a, 179,713; main's planning and typing, 2,540; a third way 89, the port's typing once,
-# 4cd35ead8f, measured by C8OFF2 -- the head with the check and the let's typing reuse off answers each as main), 377
-# MirJson (every one main's: sides batched, 03d6646116; trim's set, B6 with 9ca9af64e2; a printed side; the lineage
-# golden; B4's cells), 220 execution plans and 101,292 test plans (the plan oracle's block). Dropped 13,008, every one
-# a key main asks no more either: doors renamed 12,518 (#146's ffd793d97d reads a body's facts and plan off one query,
-# so two frozen keys meet one new key; main's print door first; the corpus's catalog preloaded), questions main's
-# tests ask no more 485 (444 the core tests' test plans: #144's fdbf5e01fe moved their asserts to the test runner's
-# own tests; inferred from the lanes and one test read), queries renamed 4 and a shared catalog's key answered two
-# ways 1 (main's own run too). Added 9,048: main asks 6,196 alike, 1,133 otherwise -- the port's typing once (673,
-# C8OFF2), its own seed (428: the corpus's preloaded catalog names the seed's load, the head's digest the frozen stage
-# B plans', main's its own), ASK 8 (b) (38, 1acbf3a134: stage 1c's record of each query's move), ruling 44's (g) (2,
-# X15G) -- and 1,719 main asks under its own model id (channel B, S1026: 1,718 every column alike, 1 its seed load).
-# STAGE B'S TWO INFERRED CAUSES, RE-MEASURED: the 907 frozen keys dropped as questions main's tests asked no more --
-# neither the head nor main at f9d7c7c530 asks any of them, main at 4dfbb5b76 asked 731 (stage A's own record), their
-# models asked still by both 868 (tools/u907b.py); the 7 execution plans of the port's own tests, asked of main's Java
-# at f9d7c7c530 directly: 3 identical, 3 differing in the one fragment a port test pins (S1384's join; the normalizer
-# batch's view column; names by place, c759ca718), 1 refused by main (ruling 44's arity read, 510fa8450f). Per key:
+# question main has not (no UNASKED). Kept 293,121 keys, moved 179,714 counts (main's 179,625, 46 of them table by
+# table -- ContextReading's tables moved in 179,713 keys: ProgramFacts reads the CSV alone, fb4464092a; main's
+# planning and typing in 2,540 -- and a third way 89, the port's typing once, 4cd35ead8f, measured by C8OFF2 -- the
+# head with the check and the let's typing reuse off answers each as main), 377 MirJson (every one main's: sides
+# batched, 03d6646116; trim's set, B6 with 9ca9af64e2; a printed side; the lineage golden; B4's cells), 220 execution
+# plans and 101,292 test plans (the plan oracle's block). Dropped 13,008, every one a key main asks no more either:
+# doors renamed 12,518 (#146's ffd793d97d reads a body's facts and plan off one query, so two frozen keys meet one new
+# key; main's print door first; the corpus's catalog preloaded), questions main's tests ask no more 485 (444 the core
+# tests' test plans: #144's fdbf5e01fe moved their asserts to the test runner's own tests; inferred from the lanes and
+# one test read), queries renamed 4 and a shared catalog's key answered two ways 1 (main's own run too). Added 9,048:
+# main asks 6,196 alike, 1,133 otherwise -- the port's typing once (673, C8OFF2), its own seed (428: the corpus's
+# preloaded catalog names the seed's load, the head's digest the frozen stage B plans', main's its own), ASK 8 (b)
+# (38, 1acbf3a134: stage 1c's record of each query's move), ruling 44's (g) (2, X15G) -- and 1,719 main asks under its
+# own model id (channel B, S1026: 1,718 every column alike, 1 its seed load). STAGE B'S TWO INFERRED CAUSES,
+# RE-MEASURED: the 907 frozen keys dropped as questions main's tests asked no more -- neither the head nor main at
+# f9d7c7c530 asks any of them, main at 4dfbb5b76 asked 731 (stage A's own record), their models asked still by both
+# 868 (tools/u907b.py); the 7 execution plans of the port's own tests, asked of main's Java at f9d7c7c530 directly: 3
+# identical, 3 differing in the one fragment a port test pins (S1384's join; the normalizer batch's view column; names
+# by place, c759ca718), 1 refused by main (ruling 44's arity read, 510fa8450f). Per key:
 # attribution-2026-12-07-stageC-keys.tsv.zst; by theme: attribution-2026-12-07-stageC.tsv. mir-store.tsv holds every
 # id mir-ids.tsv names, once (868 texts taken from SD1's identity-mir files, each hashed to its id; none holds a local
 # path). THE NAMES AND TYPED ORACLES' QUERY PAIRS: re-keyed to this file in their own commit. Every store here under
 # the 10 MB rule. Previous SHA-256s: hits.tsv e77d4b05ea963953daadce1dc76ec00ca676dbd58f5ec03541766309d65e7bc0,
 # mir-ids.tsv 161bc50bba64aa8483c759fd44a9dc73b32aff9f80299162c87d823131d700df, mir-store.tsv
 # 6c45f551f17d35e1d2f7a7528cee2e1dcd754f2879d183e9d7aaf426852d49e1.
-attribution-2026-12-07-stageC.tsv	the merge of main at f9d7c7c530 (stage C): the identity oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	f879146c63730284f87fe5bd81825dd68a9f15572e3ba46a8187e268a2517180
+attribution-2026-12-07-stageC.tsv	the merge of main at f9d7c7c530 (stage C): the identity oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	5df4a1fd02b772b91db435a4febf41e990dc779f8609f4c61175797dc40b5e2a
 attribution-2026-12-07-stageC-keys.tsv.zst	the merge of main at f9d7c7c530 (stage C): every moved, dropped, added and left-out key of hits.tsv (and its mir-ids and plan-ids rows), its causes and main's answer (MAINP1): 202142 lines	be6efe70d17f94d049ed74810092c69e7d1e8e9bf657d01c11765772d0b92150
 # THE MERGE OF MAIN AT f9d7c7c530, STAGE C (end)
