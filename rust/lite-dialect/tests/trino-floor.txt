@@ -14,4 +14,10 @@
 # JDK crashes moved to mir/crashes.jsonl.zst, and stage B's arms and main's own suite's dump
 # (mir/stageb-*-arms.jsonl.zst, mir/suite-8d6bc27c5*.jsonl.zst) added; measured: all of them, every row that moved a
 # hunk of the replay (mir/attribution-2026-11-30-stageB.tsv).
-17504
+# 17504 -> 34638 (2026-12-07): the oracles re-frozen from main's Java at f9d7c7c530 (stage C, the merge of main into the
+# port; ruling 51), the lines main no longer reads or answers dropped (its FLOOR_RAW and FLOAT_SHORTEST_TEXT calls, the
+# corpus lanes' scan order), its new JDK crashes moved to mir/crashes.jsonl.zst, the tests' harness's answers of the raw
+# statements added, and stage C's arms and main's own suite at f9d7c7c530 (mir/stagec-dialect-*-arms.jsonl.zst,
+# mir/suite-f9d7c7c530*.jsonl.zst) added; measured: all of them, every row that moved a hunk of the replay
+# (mir/attribution-2026-12-07-stageC.tsv).
+34638
