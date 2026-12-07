@@ -2229,16 +2229,20 @@ done, in the order of the design's §3.
      upstream as product, 3,883 raw as written, 725 H2 regexp/NaN/FF9/MySQL trim and 25 JDK crashes, 24 H2 regexp
      refusals, S1113's 6; 2,956 lines main's MirJson cannot read and 10,260 scan-order lines dropped; stage C's arms and
      main's suite dump committed, the suite's line 699 dbf670b480's case; every dialect's floor at all its statements);
-     identity and plan (`c9022266bb`, `cd2028d558`, merged
-     `150a97f3d1`): every moved key and plan asked of main at `f9d7c7c530` -- no port class, none unasked, none
-     disagreeing; the counts' 179,714 moves ProgramFacts reading the CSV alone (`fb4464092a`), the test plans' 101,292
-     the format v42 -> v43 (186,633 of 187,490 moved pairs the version alone; the rest the replay's texts), the
-     execution plans' 220 the replay's themes; 13,008 keys dropped, main asking none (12,518 the doors' renames,
-     `ffd793d97d`), 9,048 added; the names and typed query pairs re-keyed (`b16aa994e6`: 33,008 -> 33,252 and 33,241 ->
-     33,485, none dropped). Stage B's two inferred causes, measured: of the 907, none is asked by the head or by main
-     at `f9d7c7c530` (main at `4dfbb5b76` asked 731); of the 7 port-only plans, 3 are main's own and 4 differ by the
-     port's ruled rows alone (main refuses one, ruling 44's arity read; the other three differ in that one fragment:
-     S1384, the normalizer's batch 2 item 1, names by place).
+     identity and plan (`c9022266bb`, `cd2028d558`, merged `150a97f3d1`; the oracles' MANIFEST blocks): every moved
+     key and plan asked of main at `f9d7c7c530` -- no key left at its frozen answer where the head moved, none main
+     does not ask. Moved: 179,714 counts (ContextReading's tables in 179,713 keys, ProgramFacts reading the CSV alone,
+     `fb4464092a`): 179,625 as main, 89 a third way, the port's typing each subtree once (`4cd35ead8f`, ruling 44's
+     stage 1c), as main with it off (measured); 377 MirJson and 220 execution plans, main's; 101,292 test plans, the
+     format v42 -> v43 (186,633 of 187,490 moved pairs the version alone, the rest the replay's texts). Dropped 13,008,
+     main asking none (12,518 the doors' renames, `ffd793d97d`; 485 questions main's tests ask no more). Added 9,048:
+     6,196 as main, 1,719 main's under its own model id (S1026), 1,133 otherwise, each a ruled port difference -- the
+     typing once 673, the seed's load digest 428 (S1006), ASK 8 (b) 38, ruling 44's (g) 2. The names and typed query
+     pairs re-keyed (`b16aa994e6`: 33,008 -> 33,252 and 33,241 -> 33,485, none dropped). Stage B's two inferred
+     causes, measured: of the 907, none is asked by the head or by main at `f9d7c7c530` (main at `4dfbb5b76` asked
+     731); of the 7 port-only plans, 3 are main's own and 4 differ by the port's ruled rows alone (main refuses one,
+     ruling 44's arity read; the other three differ in that one fragment: S1384, the normalizer's batch 2 item 1,
+     names by place).
    - *The baseline* (`ae13d71fd3`): rust/BASELINE.tsv is main at `f9d7c7c530`, 702 targets, 697 passed, 4 skipped and 1
      failed -- //spec:door_parity_corpus_h2, main's own stale pin (re-measured by main itself after the pin:
      `894cda8bbf`, #152's `6a2f5b4c58`; not merged here) -- the old table kept as rust/BASELINE-8d6bc27c5.tsv;
@@ -2253,12 +2257,13 @@ done, in the order of the design's §3.
      main's shrink-only pins); main's shrink-only pins (49 in 23 files): 16 entries stand above main's, all carried
      from earlier stages, each with its dated note and, since `710990325a`, its ruling (the coordinator's direction 3;
      the dialects' seam cited to the owner's founding direction for the port, PHASE1.md §3 and §4 step 3), none added
-     or raised at this merge; the Mac slept on battery during runs (2026-12-02 from 18:00, 2026-12-03 from 23:16, AC
-     back 2026-12-07): every run a sleep touched was voided and re-run (heavy.sh voids such a run itself since
-     2026-12-06, in local time since 2026-12-07); S1113's six answers follow the program's directory
-     (rust/oracles/mir/MANIFEST.tsv); six stage B attribution files' SHA-256 lines, stale since `f2bbc8a763`,
-     re-measured; main moved past the pin (#148, #150-#153 to `e515db55f5`) during the stage, none merged (ruling
-     51).
+     or raised at this merge (STILL_REACHED and the three DoorParity ledgers main's byte for byte,
+     CoreContractLedgerTest's two counts down); the Mac slept on battery during runs (2026-12-02 from 18:00,
+     2026-12-03 from 23:16, AC back 2026-12-07): every run a sleep touched was voided and re-run (heavy.sh voids
+     such a run itself since 2026-12-06, in local time since 2026-12-07); S1113's six answers follow the program's
+     directory (rust/oracles/mir/MANIFEST.tsv); six stage B attribution files' SHA-256 lines, stale since
+     `f2bbc8a763`, re-measured; main moved past the pin (#148, #150-#153 to `e515db55f5`) during the stage, none
+     merged (ruling 51).
 
 ## Carried to the slices not yet begun
 
