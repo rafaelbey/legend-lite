@@ -27,7 +27,24 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The golden dumps re-answered by a later tree's Java dialects: at the merge of `main` at `c4a39e06d` (2026-11-10,
+ * STAGE C (the merge of main at f9d7c7c530, the owner's ruling 51; part C3, 2026-12-07): the stage C inputs helper's
+ * ReAnswerC.java (2026-12-02), the port head's ReAnswer.java at 19e4976495 adapted to main at f9d7c7c530, committed
+ * here as the re-freeze's program (its logic the helper's, byte for byte). Its changes: (1) the
+ * configurations: {@code null} the product's class, {@code {"style":"upstream"}} the edge's
+ * ({@code com.legend.edge.PureText$<D>}), {@code {"style":"harness"}} the tests' harness's
+ * ({@code com.legend.compat.HarnessText$<D>}: DuckDb and Postgres, whose raw translates legend-engine's H2 text), and
+ * any configuration naming the scan order ({@code engineScanOrder}) LISTED -- main deleted its class (step 8's B9,
+ * StableScanOrder; register S446); (2) every {"style":"upstream"} {@code raw} line of DuckDb or Postgres is answered
+ * a second time on main's HarnessText of its name and written as a {"style":"harness"} line to OUTPREFIX.harness.jsonl
+ * (main's PureText translates no more: the harness does); (3) the ops {@code passed} (main's test class
+ * {@code sql.dialect.PassedTrees}: a dialect's tree after its passes, its MirJson) and {@code facts} (the facts a style
+ * may move, in the text of the head's rust/oracles/mir/ArmsStyle.java, its labels kept: testSessionSetup= is main's
+ * {@code repeatableSessionSetup()}); (4) the MIR round trip's constructed lines ({@code "dialect":"(constructed)"},
+ * MirOracle.java's) are read and written again, answered by no dialect (their own line form kept, an "input" checked
+ * to read as its "mir"); (5) an answer that moved from the frozen one is also written to OUTPREFIX.moved.jsonl
+ * ({@code {"at","dialect","config","op","old","new"}}).
+ *
+ * <p>The golden dumps re-answered by a later tree's Java dialects: at the merge of `main` at `c4a39e06d` (2026-11-10,
  * docs/rust-port/PHASE2.md section 4), at `4dfbb5b76` (stage A, 2026-11-23) and at `8d6bc27c5` (stage B, part B3,
  * 2026-12-01: this version, the stage B inputs helper's ReAnswer8 adapted to main's API at `8d6bc27c5`, with the dialect
  * seam's form as an option). Each line {@code {"dialect","config","fresh","op","kind","mir","answer"}} of IN is:
@@ -68,13 +85,14 @@ import java.util.TreeMap;
  * this file (the source launcher compiles it in the same JVM first, which moves the stream). The committed answers are
  * this text's, two runs byte-identical.
  *
- * <p>Run from the tree's root on its built jars with the build's JDK (stage B: the throwaway checkout of main at
- * 8d6bc27c5, the head's MirJson.java in place, {@code //core:execution_plan} rebuilt, with main's other jars):
+ * <p>Run on main's built jars with the build's JDK (stage C: a throwaway checkout of main at f9d7c7c530, the head's
+ * MirJson.java in place, its library targets built, their runtime jars snapshot with {@code //core:execution_plan}
+ * first), one JVM per frozen file, each file whole and un-split:
  * <pre>
  *   $(bazel info output_base)/external/rules_java++toolchains+remotejdk25_&lt;os&gt;_&lt;arch&gt;/bin/java -Xss1g -Xmx12g \
- *     -cp bazel-bin/core/libexecution_plan.jar:&lt;main's other jars&gt; rust/oracles/mir/ReAnswer.java [--seam] IN OUTPREFIX
+ *     -cp &lt;execution_plan's jar, then main's other jars&gt; rust/oracles/mir/ReAnswer.java [--seam] IN OUTPREFIX
  * </pre>
- * (OUTPREFIX.jsonl, .unreadable.jsonl, .listed.jsonl, .counts.txt).
+ * (OUTPREFIX.jsonl, .unreadable.jsonl, .listed.jsonl, .harness.jsonl, .moved.jsonl, .counts.txt).
  */
 public final class ReAnswer {
 
@@ -86,17 +104,19 @@ public final class ReAnswer {
     static final String UPSTREAM = "{\"style\":\"upstream\"}";
     static final String UPSTREAM_SCAN = "{\"style\":\"upstream\",\"engineScanOrder\":true}";
     static final String OLD_SCAN = "{\"engineScanOrder\":true}";
+    static final String HARNESS = "{\"style\":\"harness\"}";
+    static final String CONSTRUCTED = "(constructed)";
 
     /** The ops whose input is MIR (or a payload holding MIR), read and written again. */
     static final Set<String> QUERY_OPS = Set.of("query.render", "query.renderInline", "query.renderStatement",
-            "sharedRelationsInPlace");
+            "sharedRelationsInPlace", "passed");
 
     /** Every op answered here. */
     static final Set<String> OPS = Set.of("query.render", "query.renderInline", "query.renderStatement", "ddl.render",
             "dml.render", "dml.renderStatement", "csvLoad", "deliver", "sharedRelationsInPlace", "physicalName",
             "storedName", "insertColumnName", "raw", "wireTypeName", "typingWireName", "deliversOwn", "script",
             "catalogType", "catalogColumnsQuery", "bareNameReaches", "copySelectList", "host.openDatabase",
-            "host.useDatabase", "host.closeDatabase", "readsStored", "tableName");
+            "host.useDatabase", "host.closeDatabase", "readsStored", "tableName", "passed", "facts");
 
     // ---- counts
     static final Map<String, Integer> COUNTS = new TreeMap<>();
@@ -123,7 +143,9 @@ public final class ReAnswer {
         try (BufferedReader r = Files.newBufferedReader(in, StandardCharsets.UTF_8);
              BufferedWriter w = Files.newBufferedWriter(Path.of(out + ".jsonl"), StandardCharsets.UTF_8);
              BufferedWriter unreadable = Files.newBufferedWriter(Path.of(out + ".unreadable.jsonl"), StandardCharsets.UTF_8);
-             BufferedWriter listed = Files.newBufferedWriter(Path.of(out + ".listed.jsonl"), StandardCharsets.UTF_8)) {
+             BufferedWriter listed = Files.newBufferedWriter(Path.of(out + ".listed.jsonl"), StandardCharsets.UTF_8);
+             BufferedWriter harness = Files.newBufferedWriter(Path.of(out + ".harness.jsonl"), StandardCharsets.UTF_8);
+             BufferedWriter moved = Files.newBufferedWriter(Path.of(out + ".moved.jsonl"), StandardCharsets.UTF_8)) {
             int n = 0;
             for (String line = r.readLine(); line != null; line = r.readLine()) {
                 if (line.isBlank()) {
@@ -137,6 +159,10 @@ public final class ReAnswer {
                 Json.Node configNode = o.getOr("config", Json.Null.INSTANCE);
                 String config = Json.toCompact(configNode);
                 Json.Node mir = o.get("mir");
+                if (dialect.equals(CONSTRUCTED)) {
+                    constructed(n, line, o, op, mir, w, unreadable);
+                    continue;
+                }
                 String why = listedWhy(dialect, config, op);
                 if (why != null) {
                     count(LISTED, why);
@@ -201,6 +227,26 @@ public final class ReAnswer {
                         t[2]++;
                     }
                     count(COUNTS, same ? "answer as frozen (a statement of no sites read as sites [])" : "answer moved");
+                    if (!same) {
+                        moved.write("{\"at\":" + n + ",\"dialect\":" + quote(dialect) + ",\"config\":" + config
+                                + ",\"op\":" + quote(op) + ",\"old\":" + Json.toCompact(old) + ",\"new\":" + answer + "}\n");
+                    }
+                }
+                if (op.equals("raw") && config.equals(UPSTREAM) && (dialect.equals("DuckDb") || dialect.equals("Postgres"))) {
+                    String h = answer(dialect, HARNESS, op, again);
+                    int[] th = PER.computeIfAbsent(dialect + " " + HARNESS + " " + op, k -> new int[3]);
+                    th[0]++;
+                    if (h.startsWith("{\"throws\":")) {
+                        th[1]++;
+                    }
+                    if (old instanceof Json.Obj && Json.parse(h, DEEP).equals(old)) {
+                        th[2]++;
+                    }
+                    count(COUNTS, "harness: an upstream raw line of DuckDb/Postgres answered on HarnessText too");
+                    count(COUNTS, old instanceof Json.Obj && Json.parse(h, DEEP).equals(old)
+                            ? "harness: answer == the frozen upstream answer" : "harness: answer != the frozen upstream answer");
+                    harness.write("{\"dialect\":" + quote(dialect) + ",\"config\":" + HARNESS + ",\"fresh\":true,\"op\":"
+                            + quote(op) + ",\"kind\":" + quote(kind) + ",\"mir\":" + text + ",\"answer\":" + h + "}\n");
                 }
                 w.write("{\"dialect\":" + quote(dialect) + ",\"config\":" + config + ",\"fresh\":true,\"op\":"
                         + quote(op) + ",\"kind\":" + quote(kind) + ",\"mir\":" + text + ",\"answer\":" + answer + "}\n");
@@ -235,11 +281,12 @@ public final class ReAnswer {
         if (!OPS.contains(op)) {
             return "an op this program does not answer (" + op + ")";
         }
-        if (!config.equals("null") && !config.equals(UPSTREAM) && !config.equals(UPSTREAM_SCAN) && !config.equals(OLD_SCAN)) {
-            return "a configuration main's dialects have no form of (" + config + ")";
+        if (config.contains("engineScanOrder")) {
+            return "the corpus lanes' scan order (" + config + "): no class of main's at f9d7c7c530 (step 8's B9 deleted "
+                    + "StableScanOrder and PureText.DuckDb's read of legend.exec.engineScanOrder; register S446)";
         }
-        if (config.equals(OLD_SCAN) && !dialect.equals("DuckDb")) {
-            return "the corpus lanes' scan order on " + dialect + " (main's PureText.DuckDb alone reads it)";
+        if (!config.equals("null") && !config.equals(UPSTREAM) && !config.equals(HARNESS)) {
+            return "a configuration main's dialects have no form of (" + config + ")";
         }
         if (dialectClass(dialect, config) == null) {
             return "no dialect class " + className(dialect, config) + " on main's jars";
@@ -248,7 +295,8 @@ public final class ReAnswer {
     }
 
     static String className(String dialect, String config) {
-        return config.equals("null") ? "com.legend.sql.dialect." + dialect : "com.legend.edge.PureText$" + dialect;
+        return config.equals("null") ? "com.legend.sql.dialect." + dialect
+                : config.equals(HARNESS) ? "com.legend.compat.HarnessText$" + dialect : "com.legend.edge.PureText$" + dialect;
     }
 
     static Class<?> dialectClass(String dialect, String config) {
@@ -292,6 +340,9 @@ public final class ReAnswer {
     static String kindOf(String op, Json.Node mir) {
         if (mir instanceof Json.Str) {
             return "String";
+        }
+        if (op.equals("facts")) {
+            return "facts";
         }
         if (QUERY_OPS.contains(op)) {
             return query(mir).getClass().getSimpleName();
@@ -348,6 +399,8 @@ public final class ReAnswer {
             case "dml.renderStatement" -> statement(d.renderStatement(MirJson.readDml((Json.Obj) mir)));
             case "deliver" -> quote(Json.toCompact(writeSource(d.deliver(payload(mir)))));
             case "csvLoad" -> quote(String.valueOf(d.csvLoad((SqlDml.LoadCsv) MirJson.readDml((Json.Obj) mir))));
+            case "passed" -> quote(Json.toCompact(writeQuery(com.legend.sql.dialect.PassedTrees.passed(d, query(mir)))));
+            case "facts" -> quote(factsText(d));
             case "sharedRelationsInPlace" -> quote(Json.toCompact(writeQuery(
                     com.legend.sql.dialect.SharedRelationsInPlace.all().rewriteRoot(query(mir)))));
             default -> side(d, op, mir);
@@ -446,6 +499,63 @@ public final class ReAnswer {
             out.add(((Json.Str) item).value());
         }
         return out;
+    }
+
+    /** A constructed line of the MIR's round trip (MirOracle.java's: {"dialect":"(constructed)","op","kind","at",
+     *  ["input",]"mir","answer":null}): its mir read and written again (a fixed point), an "input" read and written as
+     *  its mir; no dialect answers it. Written in its own form, the mir main's text. */
+    static void constructed(int n, String line, Json.Obj o, String op, Json.Node mir, BufferedWriter w,
+            BufferedWriter unreadable) throws java.io.IOException {
+        String text;
+        String inputText = null;
+        try {
+            text = written(op, mir);
+            if (o.getOr("input", null) != null) {
+                inputText = written(op, o.get("input"));
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            String reason = e.getClass().getSimpleName() + ": " + firstLine(e.getMessage());
+            count(UNREADABLE, reason.replaceAll("\\d+", "N"));
+            count(COUNTS, "unreadable");
+            unreadable.write("{\"at\":" + n + ",\"reason\":" + quote(reason) + ",\"line\":" + line + "}\n");
+            return;
+        }
+        count(COUNTS, "constructed (no dialect): re-written");
+        if (!written(op, Json.parse(text, DEEP)).equals(text)) {
+            count(COUNTS, "NOT A FIXED POINT");
+        }
+        String rawMir = line.substring(line.indexOf(",\"mir\":") + 7, line.lastIndexOf(",\"answer\":"));
+        count(COUNTS, text.equals(rawMir) ? "input same text" : "input re-written");
+        if (inputText != null) {
+            count(COUNTS, inputText.equals(text) ? "constructed: its input reads as its mir" : "constructed: its input reads OTHERWISE");
+        }
+        StringBuilder b = new StringBuilder("{\"dialect\":").append(quote(CONSTRUCTED)).append(",\"op\":").append(quote(op))
+                .append(",\"kind\":").append(quote(o.getString("kind"))).append(",\"at\":")
+                .append(Json.toCompact(o.get("at")));
+        if (o.getOr("input", null) != null) {
+            b.append(",\"input\":").append(Json.toCompact(o.get("input")));
+        }
+        b.append(",\"mir\":").append(text).append(",\"answer\":null}\n");
+        w.write(b.toString());
+    }
+
+    /** The facts a style may move, in rust/oracles/mir/ArmsStyle.java's text at 19e4976495 (its labels kept). */
+    static String factsText(SqlDialect d) {
+        StringBuilder b = new StringBuilder("databaseSettings=");
+        SqlDialect.DatabaseSettings s = d.databaseSettings();
+        if (s == null) {
+            b.append("null");
+        } else {
+            b.append("{required=[");
+            for (int k = 0; k < s.required().size(); k++) {
+                b.append(k > 0 ? ", " : "").append(s.required().get(k).name()).append('=')
+                        .append(s.required().get(k).value());
+            }
+            b.append("], readBack=").append(s.readBack()).append('}');
+        }
+        b.append("; sessionSetup=").append(d.sessionSetup());
+        b.append("; testSessionSetup=").append(d.repeatableSessionSetup());
+        return b.toString();
     }
 
     /** deliver's input, the seam's payload ({@code {"source", "elements", "boundBefore", "runValues"}}). */

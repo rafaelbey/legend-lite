@@ -38,6 +38,16 @@ import java.util.Set;
  * of the facts a style may move: {@link #factsText}).
  *
  * <p>Run on mainB's jars (arms.sh): {@code java -Xss64m -cp <cp> ArmsStyle.java <theme> <out> [inputs]}.
+ *
+ * <p>FITTED 2026-12-07 (stage C, the merge of main at f9d7c7c530, part C3) to main at f9d7c7c530, whose jars it now
+ * runs on (the stage C jar snapshot, the head's MirJson first): the scan theme asks no scan order (main's B9,
+ * b014747715, deleted StableScanOrder and the edge DuckDB's read of {@code legend.exec.engineScanOrder}; register
+ * S446): its lines are the product's and the edge's DuckDB; the raw theme also answers each edge DuckDB and Postgres
+ * line's input on main's {@code compat.HarnessText} of that name (config {@code {"style":"harness"}}: main's PureText
+ * translates legend-engine's H2 text no more, the tests' harness does, ce78537498), those lines written after the
+ * others, and a raw line's kind is "Args" -- so the raw and scan themes write, byte for byte, the stage C re-freeze of
+ * stageb-style-raw-arms.jsonl and stageb-style-scan-arms.jsonl (ReAnswer.java's lines, then its harness lines). The
+ * facts and texts themes are unchanged (their lines main's answers at f9d7c7c530, as the re-freeze's).
  */
 public final class ArmsStyle {
 
@@ -64,9 +74,11 @@ public final class ArmsStyle {
     static final List<String> DIALECTS = List.copyOf(TYPES.keySet());
 
     static final String UPSTREAM = "{\"style\":\"upstream\"}";
-    static final String UPSTREAM_SCAN = "{\"style\":\"upstream\",\"engineScanOrder\":true}";
+    static final String HARNESS = "{\"style\":\"harness\"}";
 
     private static final List<String> LINES = new ArrayList<>();
+    /** the harness's lines (the raw theme's), written after the others */
+    private static final List<String> HARNESS_LINES = new ArrayList<>();
     private static final Set<String> SEEN = new HashSet<>();
     private static final Map<String, Integer> PER = new LinkedHashMap<>();
     private static final Json.Config DEEP = new Json.Config(1 << 20);
@@ -158,12 +170,14 @@ public final class ArmsStyle {
             case "scan" -> scan();
             default -> throw new IllegalArgumentException(args[0]);
         }
-        Files.writeString(Path.of(args[1]), String.join("", LINES), StandardCharsets.UTF_8);
-        System.out.println(args[0] + ": " + LINES.size() + " lines " + PER + "; refused by a constructor "
-                + refusedByConstructor);
+        Files.writeString(Path.of(args[1]), String.join("", LINES) + String.join("", HARNESS_LINES),
+                StandardCharsets.UTF_8);
+        System.out.println(args[0] + ": " + (LINES.size() + HARNESS_LINES.size()) + " lines " + PER
+                + "; refused by a constructor " + refusedByConstructor);
     }
 
-    // ---- raw: legend-engine's H2 text, translated by the edge's DuckDB and Postgres (RawSqlBoundary.translated)
+    // ---- raw: legend-engine's H2 text, translated by the harness's DuckDB and Postgres (main's HarnessText; until
+    // 2026-12-07 the edge's, RawSqlBoundary.translated); the edge and the product run it as written
 
     static void raw(Path statements) throws IOException {
         Json.Arr all = (Json.Arr) Json.parse(Files.readString(statements), DEEP);
@@ -186,6 +200,7 @@ public final class ArmsStyle {
                 in.put("writtenFor", w);
                 add("raw", in, UPSTREAM, w != null && w.equals("H2") ? DIALECTS
                         : List.of("DuckDb", "Postgres", "H2"));
+                add("raw", in, HARNESS, List.of("DuckDb", "Postgres"));
                 add("raw", in, null, List.of("DuckDb", "Postgres"));
             }
         }
@@ -271,7 +286,8 @@ public final class ArmsStyle {
         e(() -> call(SqlFn.CELL_TEXT, c("ts")));
     }
 
-    // ---- scan: legend-engine's scan order, the edge's DuckDB's alone (the product's never: main's W6)
+    // ---- scan: legend-engine's scan order, the edge's DuckDB's alone (the product's never: main's W6); since main's B9
+    // (2026-12-07 here) no dialect's: the product's and the edge's DuckDB order nothing they were not asked to
 
     static void scan() {
         SqlSource joined = new SqlSource.Join(t(), u(), SqlSource.Join.Kind.INNER,
@@ -282,14 +298,7 @@ public final class ArmsStyle {
                 null, List.of());
         for (SqlSelect s : List.of(q, one)) {
             for (String op : List.of("query.render", "query.renderStatement")) {
-                // the property set: the edge's DuckDB orders, the product's does not (config null)
-                System.setProperty("legend.exec.engineScanOrder", "true");
-                try {
-                    add(op, s, UPSTREAM_SCAN, List.of("DuckDb"));
-                    add(op, s, null, List.of("DuckDb"));
-                } finally {
-                    System.clearProperty("legend.exec.engineScanOrder");
-                }
+                add(op, s, null, List.of("DuckDb"));
                 add(op, s, UPSTREAM, List.of("DuckDb"));
             }
         }
@@ -298,6 +307,13 @@ public final class ArmsStyle {
     // ---- the lines
 
     static SqlDialect fresh(String name, String config) {
+        if (HARNESS.equals(config)) {
+            SqlDialect d = com.legend.compat.HarnessText.dialect(TYPES.get(name));
+            if (!d.getClass().getName().startsWith("com.legend.compat.HarnessText$")) {
+                throw new IllegalStateException("no harness class for " + name + ": " + d.getClass());
+            }
+            return d;
+        }
         if (config != null) {
             return PureText.dialect(TYPES.get(name));
         }
@@ -317,7 +333,8 @@ public final class ArmsStyle {
             System.out.println("  refused by MirJson: " + op + " " + e);
             return;
         }
-        String kind = input instanceof Map<?, ?> ? op : input.getClass().getSimpleName();
+        // a raw line's kind: the re-freeze's label of a side op's arguments (ReAnswer.java's kindOf)
+        String kind = input instanceof Map<?, ?> ? ("raw".equals(op) ? "Args" : op) : input.getClass().getSimpleName();
         for (String name : dialects) {
             if (!SEEN.add(name + '\u0000' + config + '\u0000' + op + '\u0000' + mir)) {
                 continue;
@@ -333,9 +350,10 @@ public final class ArmsStyle {
                 System.out.println("  defect (no line): " + name + " " + op + ": " + out);
                 continue;
             }
-            LINES.add("{\"dialect\":" + quote(name) + ",\"config\":" + config + ",\"fresh\":true,\"op\":" + quote(op)
-                    + ",\"kind\":" + quote(kind) + ",\"mir\":" + mir + ",\"answer\":" + out + "}\n");
-            PER.merge(name + (config == null ? "" : "*"), 1, Integer::sum);
+            (HARNESS.equals(config) ? HARNESS_LINES : LINES).add("{\"dialect\":" + quote(name) + ",\"config\":" + config
+                    + ",\"fresh\":true,\"op\":" + quote(op) + ",\"kind\":" + quote(kind) + ",\"mir\":" + mir
+                    + ",\"answer\":" + out + "}\n");
+            PER.merge(name + (config == null ? "" : HARNESS.equals(config) ? "+" : "*"), 1, Integer::sum);
         }
     }
 

@@ -136,10 +136,11 @@ filegroup(
     visibility = ["//rust:__subpackages__"],
 )
 
-# The suite's own calls at the seam at stage A (the merge of main at 4dfbb5b76, 2026-11-23): every input the port's whole
-# suite sends lite-dialect that no frozen file or arm holds, answered by main's Java (mir/ReAnswer.java, mir/MANIFEST.tsv)
-# -- the dump, DuckDB's under the corpus lanes' scan order, and the engine texts read back -- for the MIR's round trip and
-# every dialect's differential.
+# The suite's own calls at the seam at stage A (the merge of main at 4dfbb5b76, 2026-11-23): every input the port's
+# whole suite sends lite-dialect that no frozen file or arm holds, answered by main's Java (mir/ReAnswer.java,
+# mir/MANIFEST.tsv) -- the dump, DuckDB's under the corpus lanes' scan order, and the engine texts read back -- for the
+# MIR's round trip and every dialect's differential. (The scan order's, :suite_scan, went 2026-12-07 at the merge of
+# main at f9d7c7c530: main's B9 deleted the scan order, so no Java of main's answers its lines.)
 zstd_decompress(
     name = "suite_dump",
     testonly = True,
@@ -148,20 +149,14 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
-zstd_decompress(
-    name = "suite_scan",
-    testonly = True,
-    src = "mir/suite-scan.jsonl.zst",
-    out = "mir/suite-scan.jsonl",
-    visibility = ["//rust:__subpackages__"],
-)
-
 # The merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01; mir/MANIFEST.tsv): main's own suite at 8d6bc27c5, every
 # call it made to a dialect that no frozen file holds (a probe of main's checkout, one run of its `bazel test //...`),
 # answered by main's Java (mir/ReAnswer.java) -- the product's dialects, the edge's upstream style (main's edge.PureText),
 # its DuckDB under the corpus lanes' scan order, the tagged values and lists in the dialect seam's form, the raw
 # statements -- for every dialect's differential and (but the raw statements, which hold no MirJson) the MIR's round
-# trip. (The engine texts read back as fromEngineText, :suite_enginetext, went with the engine-text dialects.)
+# trip. (The engine texts read back as fromEngineText, :suite_enginetext, went with the engine-text dialects; the DuckDB
+# under the scan order, :suite_8d6bc27c5_scan, went 2026-12-07 with main's B9.) Since 2026-12-07 (the merge of main at
+# f9d7c7c530, stage C, part C3) each holds main's answers at f9d7c7c530, the raw statements also the tests' harness's.
 [zstd_decompress(
     name = "suite_8d6bc27c5" + part.replace("-", "_"),
     testonly = True,
@@ -171,15 +166,33 @@ zstd_decompress(
 ) for part in [
     "",
     "-upstream",
-    "-scan",
     "-tagged",
+    "-raw",
+]]
+
+# The merge of main at f9d7c7c530 (stage C, part C3, 2026-12-07; mir/MANIFEST.tsv): main's own suite at f9d7c7c530,
+# every call it made to a dialect that no frozen file holds (a probe of main's checkout, one run of its `bazel test
+# //...`), answered by main's Java (mir/ReAnswer.java) -- the product's dialects, the edge's upstream style (main's
+# edge.PureText), the tests' harness style (main's compat.HarnessText: its DuckDB) and the raw statements -- for every
+# dialect's differential and (but the raw statements, which hold no MirJson) the MIR's round trip.
+[zstd_decompress(
+    name = "suite_f9d7c7c530" + part.replace("-", "_"),
+    testonly = True,
+    src = "mir/suite-f9d7c7c530%s.jsonl.zst" % part,
+    out = "mir/suite-f9d7c7c530%s.jsonl" % part,
+    visibility = ["//rust:__subpackages__"],
+) for part in [
+    "",
+    "-upstream",
+    "-harness",
     "-raw",
 ]]
 
 # Java's JDK crashes over the oracles' inputs (2026-12-01; mir/MANIFEST.tsv): main's answers that are an
 # IndexOutOfBounds, a ClassCast or a NullPointer of a malformed tree (MaySkipCensusTest's above all), moved out of the
-# files the differential compares by the stage B lead's rule -- compared with nothing, each answered by every Rust dialect
-# without a panic (//rust/lite-dialect:dialect_crash_test) -- and read back by the MIR's round trip.
+# files the differential compares by the stage B lead's rule -- compared with nothing, each answered by every Rust
+# dialect without a panic (//rust/lite-dialect:dialect_crash_test) -- and read back by the MIR's round trip. Since
+# 2026-12-07 (stage C, part C3) main's at f9d7c7c530, H2's regexp_replace short of its arguments among them.
 zstd_decompress(
     name = "crashes",
     testonly = True,
@@ -191,7 +204,9 @@ zstd_decompress(
 # The arms of stage B's replay (the merge of main at 8d6bc27c5, 2026-11-30; mir/MANIFEST.tsv): inputs main's
 # constructors make that no dumped input reaches, one file per helper and theme, each answered by main's dialects
 # (mir/ArmsA.java, ArmsB.java, ArmsStyle.java, TaggedArms.java): for every dialect's differential, as :stageb_arms, and
-# but the style's raw statements and facts (no MirJson) the MIR's round trip, as :stageb_mir_arms.
+# but the style's raw statements and facts (no MirJson) the MIR's round trip, as :stageb_mir_arms. Since 2026-12-07 (the
+# merge of main at f9d7c7c530, stage C, part C3) main's answers at f9d7c7c530 (mir/ReAnswer.java), the style's raw
+# statements also the tests' harness's and its scan theme without the scan order (ArmsStyle.java fitted).
 _STAGEB_ARMS = [
     "dialecta-doubles",
     "dialecta-fns",
@@ -238,6 +253,54 @@ filegroup(
     name = "stageb_mir_arms",
     testonly = True,
     srcs = [":stageb_%s_arms" % theme.replace("-", "_") for theme in _STAGEB_ARMS if theme not in _STAGEB_NO_MIR],
+    visibility = ["//rust:__subpackages__"],
+)
+
+# The arms of stage C's dialect replay (the merge of main at f9d7c7c530, 2026-12-07; mir/MANIFEST.tsv): inputs main's
+# constructors make that no dumped input reaches -- the database's own text, H2's regexp_replace and its arguments, the
+# trims, the texts, Snowflake's FF9, the decimals, the scan order gone, the facts, legend-engine's H2 texts as each
+# style runs them, a raw source inside a query -- one file per theme, each answered by main's dialects in the product's,
+# the upstream and the harness style (mir/ArmsC.java): for every dialect's differential, as :stagec_arms, and but the
+# raw statements and facts (no MirJson) the MIR's round trip, as :stagec_mir_arms.
+_STAGEC_ARMS = [
+    "dbtext",
+    "regexp",
+    "regexp2",
+    "rawsrc",
+    "trim",
+    "texts",
+    "ff9",
+    "decimal",
+    "scan",
+    "facts",
+    "raw",
+]
+
+# the ops that hold no MirJson: the raw statements and facts
+_STAGEC_NO_MIR = [
+    "facts",
+    "raw",
+]
+
+[zstd_decompress(
+    name = "stagec_dialect_%s_arms" % theme,
+    testonly = True,
+    src = "mir/stagec-dialect-%s-arms.jsonl.zst" % theme,
+    out = "mir/stagec-dialect-%s-arms.jsonl" % theme,
+    visibility = ["//rust:__subpackages__"],
+) for theme in _STAGEC_ARMS]
+
+filegroup(
+    name = "stagec_arms",
+    testonly = True,
+    srcs = [":stagec_dialect_%s_arms" % theme for theme in _STAGEC_ARMS],
+    visibility = ["//rust:__subpackages__"],
+)
+
+filegroup(
+    name = "stagec_mir_arms",
+    testonly = True,
+    srcs = [":stagec_dialect_%s_arms" % theme for theme in _STAGEC_ARMS if theme not in _STAGEC_NO_MIR],
     visibility = ["//rust:__subpackages__"],
 )
 

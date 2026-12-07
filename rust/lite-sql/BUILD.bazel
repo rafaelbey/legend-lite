@@ -21,11 +21,13 @@ rust_test(
 )
 
 # every MirJson text the golden oracles hold (//rust/oracles:mir_dump, 18,116 lines since stage B's re-freeze of
-# 2026-12-01, :h2_dump, 11,168, and :dialects_dump, the ten dialects left after the H2 family, 6,063, :sqlite_arms, 208
-# SQLite inputs rendered by Java's own SQLite, and :dialect_arms, the eight dialects left to port over inputs reaching
-# every arm they decide; :merge_arms, and stage A's arms and the suite's dump at main's 4dfbb5b76: :stage_arms,
-# :suite_dump, :suite_scan; and stage B's at 8d6bc27c5: :stageb_mir_arms, :stageb_sql_constructed, :suite_8d6bc27c5 and
-# its _upstream, _scan and _tagged, :crashes -- every file in main's form), read into the MIR
+# 2026-12-01, :h2_dump, 11,168, and :dialects_dump, the ten dialects left after the H2 family, 6,063, :sqlite_arms, 207
+# SQLite inputs rendered by Java's own SQLite since stage C's re-freeze of 2026-12-07, and :dialect_arms, the eight
+# dialects left to port over inputs reaching every arm they decide; :merge_arms, and stage A's arms and the suite's dump
+# at main's 4dfbb5b76: :stage_arms, :suite_dump; stage B's at 8d6bc27c5: :stageb_mir_arms, :stageb_sql_constructed,
+# :suite_8d6bc27c5 and its _upstream and _tagged, :crashes; and stage C's at f9d7c7c530: :stagec_mir_arms,
+# :suite_f9d7c7c530 and its _upstream and _harness -- every file in main's form; the scan order's :suite_scan and
+# :suite_8d6bc27c5_scan went 2026-12-07 with main's B9), read into the MIR
 # and written back to the bytes Java wrote (tests/mir_round_trip.rs; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "mir_round_trip_test",
@@ -40,17 +42,21 @@ rust_test(
         "//rust/oracles:sqlite_arms",
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
-        "//rust/oracles:suite_scan",
         # the merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01): main's own suite's calls (but its raw
         # statements), Java's crashes, the stage B arms (but the style's raw statements and facts) and the SQL helper's
         # constructed inputs
         "//rust/oracles:suite_8d6bc27c5",
         "//rust/oracles:suite_8d6bc27c5_upstream",
-        "//rust/oracles:suite_8d6bc27c5_scan",
         "//rust/oracles:suite_8d6bc27c5_tagged",
         "//rust/oracles:crashes",
         "//rust/oracles:stageb_mir_arms",
         "//rust/oracles:stageb_sql_constructed",
+        # the merge of main at f9d7c7c530 (stage C, part C3, 2026-12-07): main's own suite's calls (but its raw
+        # statements) and the stage C arms (but the raw statements and facts)
+        "//rust/oracles:suite_f9d7c7c530",
+        "//rust/oracles:suite_f9d7c7c530_upstream",
+        "//rust/oracles:suite_f9d7c7c530_harness",
+        "//rust/oracles:stagec_mir_arms",
     ],
     edition = "2024",
     env = {
@@ -63,14 +69,16 @@ rust_test(
             "$(rootpath //rust/oracles:merge_arms)",
             "$(rootpaths //rust/oracles:stage_arms)",
             "$(rootpath //rust/oracles:suite_dump)",
-            "$(rootpath //rust/oracles:suite_scan)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
-            "$(rootpath //rust/oracles:suite_8d6bc27c5_scan)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
             "$(rootpath //rust/oracles:crashes)",
             "$(rootpaths //rust/oracles:stageb_mir_arms)",
             "$(rootpath //rust/oracles:stageb_sql_constructed)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
+            "$(rootpaths //rust/oracles:stagec_mir_arms)",
         ]),
     },
     visibility = ["//gates:__pkg__"],

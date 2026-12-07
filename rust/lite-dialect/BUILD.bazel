@@ -36,12 +36,14 @@ rust_test(
 )
 
 # every statement of the golden oracles (//rust/oracles:mir_dump, :h2_dump, :dialects_dump, :sqlite_arms, :dialect_arms,
-# :merge_arms, stage A's arms and the suite's dump: :stage_arms, :suite_dump, :suite_scan; re-frozen from main's Java at
-# 8d6bc27c5, 2026-12-01; and stage B's arms and main's own suite's dump: :stageb_arms, :suite_8d6bc27c5 and its
-# _upstream, _scan, _tagged and _raw) of each dialect Rust answers -- DuckDb 162,480, H2 109,626, Postgres 65,131, SQLite
-# 37,812 and the six of the deliberate list (mir/deliberate-differences.tsv, register S1113), Snowflake 34,977,
-# ClickHouse 34,926, BigQuery 17,588, Databricks 17,577, MariaDb 17,521, MySql 17,515, Trino 17,504, MongoDb 15,148 (the
-# counts of 2026-12-01) -- rendered by a fresh
+# :merge_arms, stage A's arms and the suite's dump: :stage_arms, :suite_dump; stage B's arms and main's own suite's dump
+# at 8d6bc27c5: :stageb_arms, :suite_8d6bc27c5 and its _upstream, _tagged and _raw; each re-frozen from main's Java at
+# f9d7c7c530, 2026-12-07; and stage C's arms and main's own suite's dump at f9d7c7c530: :stagec_arms, :suite_f9d7c7c530
+# and its _upstream, _harness and _raw) of each dialect Rust answers -- DuckDb 202,097, H2 137,805, Postgres 91,309,
+# SQLite 55,782 and the six of the deliberate list (mir/deliberate-differences.tsv, register S1113), Snowflake 51,929,
+# ClickHouse 51,880, BigQuery 34,721, Databricks 34,711, MariaDb 34,650, MySql 34,644, Trino 34,638, MongoDb 32,266 (the
+# counts of 2026-12-07; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with main's B9) -- rendered by a
+# fresh
 # Rust dialect and
 # held to Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
@@ -74,16 +76,20 @@ rust_test(
         "//rust/oracles:sqlite_arms",
         "//rust/oracles:stage_arms",
         "//rust/oracles:suite_dump",
-        "//rust/oracles:suite_scan",
         # the merge of main at 8d6bc27c5 (stage B, part B3, 2026-12-01): main's own suite's calls, the stage B arms and
         # the deliberate list (register S1113)
         "//rust/oracles:suite_8d6bc27c5",
         "//rust/oracles:suite_8d6bc27c5_upstream",
-        "//rust/oracles:suite_8d6bc27c5_scan",
         "//rust/oracles:suite_8d6bc27c5_tagged",
         "//rust/oracles:suite_8d6bc27c5_raw",
         "//rust/oracles:stageb_arms",
         "//rust/oracles:mir/deliberate-differences.tsv",
+        # the merge of main at f9d7c7c530 (stage C, part C3, 2026-12-07): main's own suite's calls and the stage C arms
+        "//rust/oracles:suite_f9d7c7c530",
+        "//rust/oracles:suite_f9d7c7c530_upstream",
+        "//rust/oracles:suite_f9d7c7c530_harness",
+        "//rust/oracles:suite_f9d7c7c530_raw",
+        "//rust/oracles:stagec_arms",
     ],
     edition = "2024",
     env = {
@@ -111,13 +117,16 @@ rust_test(
             "$(rootpath //rust/oracles:merge_arms)",
             "$(rootpaths //rust/oracles:stage_arms)",
             "$(rootpath //rust/oracles:suite_dump)",
-            "$(rootpath //rust/oracles:suite_scan)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5_upstream)",
-            "$(rootpath //rust/oracles:suite_8d6bc27c5_scan)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5_tagged)",
             "$(rootpath //rust/oracles:suite_8d6bc27c5_raw)",
             "$(rootpaths //rust/oracles:stageb_arms)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
+            "$(rootpath //rust/oracles:suite_f9d7c7c530_raw)",
+            "$(rootpaths //rust/oracles:stagec_arms)",
         ]),
     },
     visibility = ["//gates:__pkg__"],
@@ -129,9 +138,10 @@ rust_test(
 )
 
 # Java's JDK crashes over the oracles' inputs (//rust/oracles:crashes; 2026-12-01, the merge of main at 8d6bc27c5, part
-# B3): by the stage B lead's rule their answers are compared with nothing; every Rust dialect answers each one without a
-# panic -- the differential's tests with LITE_DIALECT_JAVA_CRASHES set (no floor, no deliberate list), the seam's and
-# the typing's as over the other oracles (tests/dialect_differential.rs)
+# B3; main's at f9d7c7c530 since 2026-12-07, stage C's arms' among them): by the stage B lead's rule their answers are
+# compared with nothing; every Rust dialect answers each one without a panic -- the differential's tests with
+# LITE_DIALECT_JAVA_CRASHES set (no floor, no deliberate list), the seam's and the typing's as over the other oracles
+# (tests/dialect_differential.rs)
 rust_test(
     name = "dialect_crash_test",
     srcs = ["tests/dialect_differential.rs"],
