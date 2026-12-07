@@ -65,12 +65,12 @@ public final class PlanAllocations {
     // ruling "Okay we can delete the second PlanGen" -- no plan handle is answered; where to find it,
     // docs/records/engine-plan-generator-NOTE-2026-12-04.md)
 
-    /** The SQL an execute() call's RelationalActivity records: the
-     * engine-style render of the frame's OWN assembled chain (the caller's
-     * lets already folded, the mapping attached — the same chain the frame
-     * runs; the same pipeline as toSQLString(query, mapping, H2, ext)).
-     * Null when the call's mapping is not a literal reference or the chain
-     * does not render (the frame's own walls stand). */
+    /** The SQL an execute() call's RelationalActivity records: lite's own
+     * render of the frame's OWN assembled chain (the caller's lets already
+     * folded, the mapping attached — the same chain the frame runs, the SQL
+     * that runs: S310). Null when the call's mapping is not a literal
+     * reference; a chain its dialect cannot write is refused by name
+     * ({@link #activityOrRefused}). */
     public static @Nullable String activitySql(
             TypedNativeCall ec,
             TypedSpec chain,
@@ -87,7 +87,8 @@ public final class PlanAllocations {
     record Activity(String sql, @Nullable String routedTo) {
     }
 
-    /** {@link #activitySql}'s activity, with the set its query was routed to; null as {@link #activitySql} is. */
+    /** {@link #activitySql}'s activity, with the set its query was routed to; null, or refused, as
+     *  {@link #activitySql} is. */
     static @Nullable Activity activity(TypedNativeCall ec, TypedSpec chain, List<TypedSpec> letPrefix,
             SpecCompiler specs, PlanEnv env) {
         if (ec.args().size() < 2) {
@@ -103,31 +104,31 @@ public final class PlanAllocations {
         // one-edition program, 2026-12-03, the user: "yes the sql lite ran!"; until then legend-engine's doors reported
         // legend-engine's H2 text, the edge's form of a two-form hook); the one rule for an activity's SQL or none (C5-J
         // item 4 and the C5-J audit's nit, 2026-11-15; merged 2026-11-15, #106 into #104)
-        return activityOrNone(() -> activityLite(List.of(chain), mappingFqn, specs, env));
+        return activityOrRefused(() -> activityLite(List.of(chain), mappingFqn, specs, env));
     }
 
     /**
-     * An activity's SQL, or none: the ONE rule for both activities, an {@code execute()}'s ({@link #activitySql}) and
-     * an {@code executeLegendQuery}'s ({@code FramePlanner}) -- the C5-J audit's nit, 2026-11-15: one condition, one
-     * handling. The one condition an activity means (C5-J item 4, G7: until then any NotImplementedException,
-     * TypeInferenceException, MappingResolutionException, IllegalStateException or LegendCompileException): the
-     * engine-style render reaches a reduction its dialect cannot encode, so the activity records no SQL, and a read of
-     * it is a loud missing member. Anything else fails the body by name.
+     * An activity's SQL, or a refusal by name: the ONE rule for an {@code execute()}'s activity ({@link #activitySql}).
+     * Lite's render reaching a reduction its dialect cannot encode is refused by name, in these words and the
+     * dialect's own, still a {@link com.legend.sql.DialectCapability} (its readers key on the class) with the
+     * dialect's as its cause (census F10b, 2026-12-07; AGENTS.md invariant 4): until then the activity recorded no SQL,
+     * and a body that never read it passed. Measured before the change: it was reached zero times in both corpus
+     * lanes, PCT on DuckDB and every suite of the core, the test runner and compatibility
+     * ({@code docs/records/build-g1-fallbacks-2026-12-07}). Anything else fails the body by its own name, as before.
      */
-    static <T> @Nullable T activityOrNone(java.util.function.Supplier<T> render) {
+    static <T> T activityOrRefused(java.util.function.Supplier<T> render) {
         try {
             return render.get();
         } catch (com.legend.sql.DialectCapability e) {
-            // diagnostics (env-gated): the render's own wall, which the
-            // rows path downstream would otherwise mask
-            if (System.getenv("LL_TMP_DEBUG") != null) {
-                System.err.println("[render-debug] " + e.getClass().getSimpleName() + ": "
-                        + String.valueOf(e.getMessage()).replace('\n', ' ')
-                                .substring(0, Math.min(240, String.valueOf(e.getMessage()).length())));
-            }
-            return null;
+            com.legend.sql.DialectCapability refused = new com.legend.sql.DialectCapability(
+                    REFUSED_ACTIVITY + e.getMessage());
+            refused.initCause(e);
+            throw refused;
         }
     }
+
+    /** The words {@link #activityOrRefused} refuses an activity with, before the dialect's own. */
+    static final String REFUSED_ACTIVITY = "an execute()'s activity SQL the dialect cannot write, refused by name: ";
 
     // (activitySql's two forms, the ActivityTexts hook and its product form LITE_ACTIVITY: deleted 2026-12-03, C14 of the
     // one-edition program -- every door's activity reports lite's own SQL, activityLiteSql)
@@ -146,14 +147,25 @@ public final class PlanAllocations {
     private static Activity activityLite(List<TypedSpec> raw, @Nullable String mappingFqn, SpecCompiler specs,
             PlanEnv env) {
         com.legend.sql.dialect.SqlDialect dialect = env.dialect() != null ? env.dialect()
-                : env.style().dialect(com.legend.Compiler.executesOn(env.ctx(), env.runtimeFqn()).type());
+                : com.legend.database.Databases.dialect(com.legend.Compiler.executesOn(env.ctx(), env.runtimeFqn()));
         List<TypedSpec> body = new com.legend.compiler.spec.UserCallInliner(specs).inlineBody(raw);
         com.legend.resolver.StoreResolver resolver = BodyPlanner.resolver(specs, env,
                 com.legend.resolver.StampedCode.NONE);
         body = resolver.resolve(body, env.runtimeFqn(), mappingFqn, List.of());
         List<String> routed = resolver.routedSets();
-        return new Activity(dialect.render(BodyPlanner.lowerAndPrepare(body, env, env.ctx(), dialect, false)),
+        return new Activity(sent(BodyPlanner.lowerAndPrepare(body, env, env.ctx(), dialect, false), dialect),
                 routed.isEmpty() ? null : routed.get(0));
+    }
+
+    /** THE TEXT THE RUNNER SENDS for the query {@code q} (S461, the user, 2026-12-03, "yes the sql lite ran!"; the
+     *  orchestrator's audit of piece 2(b), item 3): the steps every product statement takes after lowering -- its enum
+     *  values' tables ({@code EnumValueTables}), its {@code data:} sources read as the database takes them
+     *  ({@link DataSources#read}) -- and the statement's own render ({@code renderStatement}), a bound parameter as the
+     *  {@code ?} the runner sends. Until then a second render ({@code render}) without those steps. Not applied: a shared
+     *  relation staged into a temporary table first ({@code PlanMaker.stagedShared}, ClickHouse alone), whose table's
+     *  name is the program's to number. */
+    static String sent(SqlQuery q, com.legend.sql.dialect.SqlDialect dialect) {
+        return dialect.renderStatement(DataSources.read(com.legend.sql.EnumValueTables.apply(q), dialect)).sql();
     }
 
     /** The mapping the chain itself carries (an in-query {@code from(m, r)}
@@ -275,7 +287,7 @@ public final class PlanAllocations {
             registerLineageRows(letName, pn, letPrefix, env);
         } else if (PlatformTypes.SCAN_COLUMNS
                 .equals(fqn)) {
-            registerColumnLineageRows(letName, pn, letPrefix, env);
+            registerColumnLineageRows(letName, pn, letPrefix, specs, env);
         }
     }
 
@@ -295,6 +307,7 @@ public final class PlanAllocations {
     private static void registerColumnLineageRows(String letName,
             TypedNativeCall pn,
             List<TypedSpec> letPrefix,
+            SpecCompiler specs,
             PlanEnv env) {
         String scope = PlanRows.scopeId(pn);
         if (env.planRows().containsKey(scope)) {
@@ -341,7 +354,8 @@ public final class PlanAllocations {
             return;
         }
         try {
-            SqlQuery plan = Compiler.lowerResolved(ql, env.ctx(),
+            // the nested query is the enclosing query's code: typed by its spec compiler, in its edition (B1a)
+            SqlQuery plan = Compiler.lowerResolved(ql, specs,
                     runtimeFqn, mr.fullPath());
             var rows = ColumnLineageRows.rows(scope, env.ctx(),
                     mr.fullPath(), ScanColumns.entries(plan));

@@ -34,6 +34,7 @@ COMPAT_TEST_SRCS = [
     "src/test/java/com/legend/compat/UpstreamPrintsTest.java",
     # legend-engine's deprecated toDDL texts at the door's input (build 3 of the one-edition program, its audit's F7, 2026-12-04)
     "src/test/java/com/legend/compat/UpstreamDdlTextsTest.java",
+    "src/test/java/com/legend/edge/FrameBoundaryTest.java",
     "src/test/java/com/legend/edge/UpstreamTiesTest.java",
     "src/test/java/com/legend/exec/ExecuteInDbDuckDbEdgeTest.java",
     "src/test/java/com/legend/exec/ExecutionTraceTest.java",
@@ -53,6 +54,7 @@ COMPAT_TEST_SRCS = [
     "src/test/java/com/legend/integration/EmbeddedDataKindsServiceTest.java",
     "src/test/java/com/legend/integration/RelationToOneGuardEdgeTest.java",
     "src/test/java/com/legend/integration/ServiceTestProvisionKeyTest.java",
+    "src/test/java/com/legend/integration/ServiceTestUnjudgedAssertionTest.java",
     # a service's test opens the database legend-engine's style declares (F09, the one-edition program's L4, 2026-12-03)
     "src/test/java/com/legend/integration/ServiceSessions.java",
     "src/test/java/com/legend/integration/StressServiceSuitesH2Test.java",
@@ -115,7 +117,6 @@ COMPAT_GUARD_SRCS = [
     "src/test/java/com/legend/HookRulingsAgreeTest.java",
     "src/test/java/com/legend/OpenClassMembersTest.java",
     "src/test/java/com/legend/OpenLineMarkedTest.java",
-    "src/test/java/com/legend/PlanStyleSurfaceTest.java",
     "src/test/java/com/legend/PlanTypesAreDataTest.java",
     "src/test/java/com/legend/PlannerSurfaceTest.java",
     "src/test/java/com/legend/ProductFormsUseTheirArgumentsTest.java",
@@ -174,10 +175,24 @@ COMPAT_GUARD_SRCS = [
     "src/test/java/com/legend/compat/PlantedSeamHookImpl.java",
     "src/test/java/com/legend/testexec/PlantedSeamCaller.java",
     "src/test/java/com/legend/testexec/PlantedSeamWrapperCaller.java",
+    # the planner's questions of a program, which the one-seam guard cannot see (piece 2(b), 2026-12-06): from the
+    # compiled classes, pinned exactly, and its bite's planted question
+    "src/test/java/com/legend/PlannerQuestionsLedgerTest.java",
+    "src/test/java/com/legend/planner/PlantedPlannerQuestion.java",
     # who makes connection data, and every door that reads legend-engine's admits first (build 4 of the one-edition
     # program, 2026-12-04, conditions 1a and 1b of spike A2's audit): the two rules' planted violators
     "src/test/java/com/legend/testexec/PlantedConnectionDataMaker.java",
     "src/test/java/com/legend/testexec/PlantedUnadmittedDoor.java",
+    # the one-seam scoreboard, the guard (the one-edition program's build 5, 2026-12-04; brought onto main and pinned at
+    # what it measures there, 2026-12-06, docs/records/build-guard-pin-2026-12-06/BUILD.md): the calls into a hook from
+    # outside its place, the ways into each point place, the flags, the function doors, the flag doors and the edge-only
+    # types checked outside the edge, from the compiled classes, pinned exactly; its bytecode reader, and its bites' plants
+    "src/test/java/com/legend/OneSeamScoreboardTest.java",
+    "src/test/java/com/legend/TypeCheckSites.java",
+    "src/test/java/com/legend/testplan/PlantedScoreboardSeam.java",
+    "src/test/java/com/legend/testplan/PlantedScoreboardGate.java",
+    "src/test/java/com/legend/compat/PlantedScoreboardEdge.java",
+    "src/test/java/com/legend/testexec/PlantedScoreboardOutsider.java",
 ]
 
 # The core's ArchitectureTest rules that hold of every class whatever its module: run again here, over every module's

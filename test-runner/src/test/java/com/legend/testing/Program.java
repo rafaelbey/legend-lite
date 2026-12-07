@@ -63,12 +63,13 @@ public final class Program {
         return ExecuteOptions.NONE.withJudgeMode(laneJudge());
     }
 
-    /** The lane's judge for a body whose test names none ({@code -Dlegend.test.judge=HOST|DATABASE|BOTH}; the host
-     *  with no property): core's tests of verdicts run under each judge alone and under both, as channel B's suites
+    /** The lane's judge for a body whose test names none ({@code -Dlegend.test.judge=HOST|DATABASE|BOTH}; both judges
+     *  with no property, the product's default since 2026-12-06 -- the user, "Flip / CI - okay": until then the host's,
+     *  and a judge matrix of lanes ran the packages again under DATABASE and BOTH): core's tests of verdicts run under each judge alone and under both, as channel B's suites
      *  do (the core parity program, 2026-11-03: the user's "100% parity on host+database on our core tests"). A test
      *  that passes its own options keeps its own judge. */
     public static com.legend.testplan.PlanningOptions.JudgeMode laneJudge() {
-        return com.legend.testplan.PlanningOptions.JudgeMode.valueOf(System.getProperty("legend.test.judge", "HOST"));
+        return com.legend.testplan.PlanningOptions.JudgeMode.valueOf(System.getProperty("legend.test.judge", "BOTH"));
     }
 
     /** The last statement's side of {@code body} run through the program entry, read through the twin's reader: for
@@ -147,17 +148,15 @@ public final class Program {
                 Compiler.resolveQuery(statements, new com.legend.model.ImportScope(List.of()), ctx))), runtime, options);
     }
 
-    /** Lite's own door for a run with no door of its own: the body typed in lite's edition, for {@code options} that
-     *  plan with the product's connection data. Options with another door's connection data are refused by name: that
-     *  door types the body, and its caller hands its admit ({@link #run(String, String, String, Connection,
+    /** Lite's own door for a run with no door of its own: the body typed in lite's edition, on the product's
+     *  connection data. Another door types its body and hands its connection data with it, and its caller hands that
+     *  admit ({@link #run(String, String, String, Connection,
      *  ExecuteOptions, com.legend.testexec.EdgeRun, java.util.function.UnaryOperator)}). Build 4, 2026-12-04: until
      *  then the edition was read off the options' style, through the planner's {@code Edition}, and the planner refused
      *  a body typed in another door's edition; the style is connection data now, which names no edition. */
     public static java.util.function.UnaryOperator<com.legend.TypedQuery> liteDoor(ExecuteOptions options) {
-        if (!options.planning().style().equals(com.legend.database.PlanStyle.PRODUCT)) {
-            throw new IllegalArgumentException("a run planned with another door's connection data is typed by that door:"
-                    + " hand its admit");
-        }
+        // (the options' style, checked to be the product's until 2026-12-06: the options carry no connection data since,
+        // a door hands its own with the body)
         return Lean.Door.LITE::typed;
     }
 

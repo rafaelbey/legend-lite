@@ -47,8 +47,10 @@ public final class TestPlanner {
         com.legend.testexecutionplan.BodyFacts facts = facts(typed);
         // none given: the one runtime the body's from()s name (A5, PlanMaker.runtimeOf)
         String runtimeFqn = com.legend.planner.PlanMaker.runtimeOf(typed, given);
-        SqlDialect dialect = options.style().dialect(com.legend.Compiler.executesOn(typed.context(),
-                runtimeFqn).type());
+        // the dialect of the body's connection, on the session settings its door's connection data declares (2026-12-06:
+        // the door hands them with the body's connections, TypedQuery.withConnectionData; a planning option until then)
+        SqlDialect dialect = com.legend.database.Databases.dialect(com.legend.Compiler.executesOn(typed.context(),
+                runtimeFqn));
         // (the run's plan text's check of the body, UpstreamPlans#check, which on lite's test door refused any plan handle
         // -- the plan an execute runs included -- and on the compatibility doors refused none: deleted 2026-12-04, the audit of build 3 of the one-edition program, its fix F1;
         // the planner's refusal, StepAfterInlining.checked, and the resolver refuse every handle the plan-execute
@@ -56,8 +58,7 @@ public final class TestPlanner {
         // a test-data generator the body binds planned first (B2d.2, 2026-11-11): its reads the values they are, so the
         // body is classed and planned as any other; its texts print a timestamp as its code's edition means (C13, the
         // one-edition program's L7, 2026-12-03: a fact on the generator's node; the style's two-form printing until then)
-        return plan(withUnreadLets(GeneratedTestData.planned(typed, dialect, runtimeFqn,
-                options.style())), runtimeFqn,
+        return plan(withUnreadLets(GeneratedTestData.planned(typed, dialect, runtimeFqn)), runtimeFqn,
                 dialect, options, facts);
     }
 
@@ -169,12 +170,18 @@ public final class TestPlanner {
                 // program's (M10c item 10)
                 BodyDriver.ExecEnv on = java.util.Objects.requireNonNull(env);
                 String runtime = java.util.Objects.requireNonNull(runtimeFqn);
-                // a frame program with no assert judges nothing (2026-11-04, the core program): its frames run and its
-                // last statement answers as the host's planner plans them, whatever the judge -- the database judge's
-                // planner composes frames into verdict statements and splices none into an answer (ExecuteFrameTest
-                // under the database judge alone)
-                boolean judgesNothing = bodyClass == BodyClass.FRAME_PROGRAM && !BodyClass.anAssert(typed, runtime);
-                switch (judgesNothing ? PlanningOptions.JudgeMode.HOST : mode) {
+                // a frame program with no assert judges nothing: under the database judge ALONE it is refused by name
+                // (census F2, 2026-12-06; AGENTS.md invariant 4) -- the database judge's planner composes frames into
+                // verdict statements and splices none into an answer, and until then the host's planner planned it in
+                // the database judge's place (2026-11-04, the core program). Under BOTH an assert-less body is the
+                // host's plan (planIsolated); under the host's, the host's
+                if (mode == PlanningOptions.JudgeMode.DATABASE && bodyClass == BodyClass.FRAME_PROGRAM
+                        && !BodyClass.anAssert(typed, runtime)) {
+                    throw new com.legend.error.NotImplementedException("a frame program with no assert under the"
+                            + " database judge alone: the database judge's planner splices no frame into an answer;"
+                            + " refused by name (run it under both judges or the host's)");
+                }
+                switch (mode) {
                     case HOST -> host = HostAsserts.plan(typed, runtime, on, systemRouted);
                     case DATABASE -> database = DatabaseAsserts.plan(typed, runtime, on, systemRouted);
                     // both judges are planned ISOLATED, each alone (planIsolated): the fused agreement is deleted
@@ -202,7 +209,7 @@ public final class TestPlanner {
             // the body as the test planner writes it for the product planner: the host judge's asserts as statements
             // whose answers their verdicts read (piece 2's spike)
             plan = TestDoor.planned(typed, runtimeFqn, options.features(), placed, systemRouted, options.stores(),
-                    options.edge(), options.style(), facts, options.catalogPreloaded());
+                    options.edge(), facts, options.catalogPreloaded());
         }
         // the caller's sink for an answer a statement sends is asked for before anything is sent, as the walk asks
         // for it before its last statement runs (M5f's audit S1: a caller may refuse the shape); a constant's when the

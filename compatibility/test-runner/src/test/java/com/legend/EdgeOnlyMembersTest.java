@@ -216,8 +216,8 @@ class EdgeOnlyMembersTest {
             Map.entry("com.legend.arrowipc.ZstdFrame#writer(java.io.OutputStream)",
                     "2026-12-07: the zstd frame written as its content is, legend-engine's streamed ARROW_IPC answer (the"
                             + " Arrow data path's P0 and the user's decision 7); legend-engine's format, the edge its one"
-                            + " user, as ZstdFrame#of -- pinned beside ZstdFrame#of's ruling by the author, the user's"
-                            + " own ruling asked (the P0 audit's SHOULD-FIX 3)"),
+                            + " user, as ZstdFrame#of; ruled a product API the edge reads by the user, 2026-12-07"
+                            + " (decision 8 of the plan, \"Accept both\")"),
             // (DataSize$TooLarge#characters() and #limitMegabytes(), the size limit's refusal's facts: the product reads
             // them since stage B's B1, 2026-11-20 -- a planned failure carries them, Failures.factOf -- so they are no
             // longer the edge's alone; a down move)
@@ -282,8 +282,8 @@ class EdgeOnlyMembersTest {
             // C35, the user's "Yes on run id"): the product's own record of its plan -- the statement whose rows are the
             // answer, its columns, whether the run writes -- told to every writer with the answer in place of the whole
             // plan (ResultSink.planned, deleted); legend-engine's writers read it (edge.EngineAnswers, PrintedRelations)
-            Map.entry("com.legend.result.Answer#stated()", "2026-12-03: what a plan states of its answer before it runs, the product's own record (census C35)"),
-            Map.entry("com.legend.result.Answer$Stated#columns()", "2026-12-03: what a plan states of its answer before it runs, the product's own record (census C35)"),
+            // (Answer#stated() and Answer$Stated#columns(): the product reads them again since piece 2(b), 2026-12-06 --
+            // lite's CSV writer refuses Pure's whole Result by its column, result.Output; unpinned)
             Map.entry("com.legend.result.Answer$Stated#sendsTheAnswer()", "2026-12-03: what a plan states of its answer before it runs, the product's own record (census C35)"),
             Map.entry("com.legend.result.Answer$Stated#statement()", "2026-12-03: what a plan states of its answer before it runs, the product's own record (census C35)"),
             Map.entry("com.legend.result.Answer$Stated#writes()", "2026-12-03: what a plan states of its answer before it runs, the product's own record (census C35)"),
@@ -448,10 +448,18 @@ class EdgeOnlyMembersTest {
             Map.entry("com.legend.compiler.spec.NativeDispatch$RoutineCall#<init>(java.lang.String, java.util.List,"
                     + " com.legend.compiler.element.type.ExprType)",
                     "2026-12-03: lite's native dispatch's routine call (a JAVA_ROUTINE's fqn and args)"),
-            Map.entry("com.legend.testdoor.ExecuteOptions#withStyle(com.legend.database.PlanStyle)",
-                    "2026-11-30: the test door's options in a plan style, the test runner's API an audience reads"),
-            Map.entry("com.legend.testplan.PlanningOptions#withStyle(com.legend.database.PlanStyle)",
-                    "2026-11-30: the test planner's options in a plan style, ExecuteOptions#withStyle's one step"));
+            // (ExecuteOptions#withStyle and PlanningOptions#withStyle, the test door's options in a plan style, 2026-11-30:
+            // deleted 2026-12-06 with PlanStyle; a down move)
+            // a door's connection data, handed with its query (2026-12-06, the user's "yes put settings on the connection",
+            // replacing PlanStyle and its two hook entries): only a door overlays its connections, so only the edge and
+            // the harness's doors call it; the product's queries keep their connections as declared
+            Map.entry("com.legend.TypedQuery#withConnectionData(com.legend.model.ConnectionData)",
+                    "2026-12-06: the door's connection data handed with its query (PlanStyle's two hook entries deleted)"),
+            // (ConnectionData$SessionSetting#<init>, a session setting of a door's connection data, added 2026-12-06:
+            // gone the same day -- the product's settings are named, ConnectionData.PRODUCT_SESSION_SETTINGS, so the
+            // product makes them too; a down move)
+            Map.entry("com.legend.compiler.element.ModelContext#withConnectionData(com.legend.model.ConnectionData)",
+                    "2026-12-06: the model's view a door's connection data makes, TypedQuery#withConnectionData's one step"));
             // (testplan.JudgePlans$PlannedSide#root(): the product reads it too since 2026-11-28, the edition program's
             // step 8 -- JudgePlans carries a side's root where it plans a side a door took a print off, "the print
             // rule" -- no longer the edge's alone, so its pin is deleted: a shrink)

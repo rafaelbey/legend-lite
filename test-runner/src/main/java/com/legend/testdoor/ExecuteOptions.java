@@ -24,13 +24,15 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
     /** Options with {@code edge} (the compatibility edge the run is handed, with the referee's raw-SQL ledger;
      *  {@code NoEdge.NONE}: none, lite's own rules -- an edge implies the compatibility rules, the plan-as-data design's step 8),
      *  {@code stores} (where a load's data reference resolves, for planning and for the run alike) and
-     *  {@code features}, judged on the host. */
+     *  {@code features}, judged by BOTH judges: the product's default (tenet 5 of the six, "two judges in the product";
+     *  the user, 2026-12-06, "Flip / CI - okay": until then the host's alone). Compatibility names the host judge where
+     *  its options are made ({@link #recording}). */
     public ExecuteOptions(
             com.legend.testexecutionplan.Edge edge,
             com.legend.executionplan.DataStores stores,
             java.util.Set<com.legend.platform.Feature> features) {
-        this(new PlanningOptions(edge, stores, features, PlanningOptions.JudgeMode.HOST,
-                java.util.Set.of(), com.legend.database.PlanStyle.PRODUCT),
+        this(new PlanningOptions(edge, stores, features, PlanningOptions.JudgeMode.BOTH,
+                java.util.Set.of()),
                 stores);
     }
 
@@ -67,13 +69,6 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
      *  on {@code DETERMINISTIC_AS_OF}. Planning's, as the features are. */
     public ExecuteOptions withOptions(java.util.Set<com.legend.platform.PlanOption> o) {
         return new ExecuteOptions(planning.withOptions(o), stores);
-    }
-
-    /** THE SPELLING HOOK (phase D's D1.0): the body's statements written in {@code spelling}'s dialects -- the
-     *  compatibility edge's ({@code com.legend.edge.PureText}) for a harness that compares against upstream's texts;
-     *  the product's own ({@code com.legend.database.PlanStyle.PRODUCT}) otherwise, which these options carry from their making. */
-    public ExecuteOptions withStyle(com.legend.database.PlanStyle style) {
-        return new ExecuteOptions(planning.withStyle(style), stores);
     }
 
     /** These options with the judges their door allows: options asking another judge are refused by name, wherever they
@@ -114,6 +109,8 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
      *  spec, never runtime): the caller owns both, the executor keeps neither. */
     public static ExecuteOptions recording(com.legend.testexecutionplan.Edge edge,
             com.legend.executionplan.DataStores stores) {
-        return new ExecuteOptions(edge, stores, java.util.Set.of());
+        // compatibility's: the host judge alone (tenet 5 of the six; rule 4 of the compatibility program's rules of
+        // record), named here since the product's default is both judges (2026-12-06)
+        return new ExecuteOptions(edge, stores, java.util.Set.of()).withJudgeMode(PlanningOptions.JudgeMode.HOST);
     }
 }

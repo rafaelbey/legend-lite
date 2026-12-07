@@ -67,7 +67,7 @@ class UpstreamPrintsTest {
     /** The compatibility edge's options, every statement the run sends recorded by {@code sent}. */
     private static com.legend.testdoor.ExecuteOptions options(RawLedger.Recorder sent) {
         return com.legend.testdoor.ExecuteOptions.recording(new CompatEdge(sent, com.legend.executionplan.DataStores.none()),
-                com.legend.executionplan.DataStores.none()).withStyle(PureText.EDGE_CONNECTION);
+                com.legend.executionplan.DataStores.none());
     }
 
     /** The statements a run of {@code body} sends; an assert that does not hold has sent its statements all the
@@ -586,7 +586,11 @@ class UpstreamPrintsTest {
                     com.legend.testbackend.StorelessRuntime.RUNTIME,
                     com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), null,
                     com.legend.testexec.NoEdgeRun.NONE, com.legend.testdoor.ExecuteOptions.NONE));
-            assertTrue(String.valueOf(e.getMessage()).contains("printed at the compatibility edge"), e.toString());
+            // refused by name under both judges (the product's default since 2026-12-06): the host's planner refuses the
+            // side printed at the edge, the database judge's planner where it would lower it -- each words it
+            String said = String.valueOf(e.getMessage());
+            assertTrue(said.contains("printed at the compatibility edge")
+                    || said.contains("a compatibility door took a print off"), e.toString());
             // and a printed node that stands where no judge's side stands (here a body's answer) is refused by name
             // where it would be lowered
             TypedSpec node = printedNodes(marked).get(0);
@@ -815,5 +819,53 @@ class UpstreamPrintsTest {
         // a helper whose inlined form holds no print the door marks is left as written
         com.legend.TypedQuery plain = typed(ctx, "|assertEquals(1, 1);");
         assertSame(plain, UpstreamPrints.marked(plain));
+    }
+
+    // ---- a helper the inliner refuses (census F11, 2026-12-07; docs/records/build-g1-fallbacks-2026-12-07/BUILD.md)
+
+    /** A test's helpers: one whose body lite's type-checker refuses; one that dispatches on its argument, its Float
+     *  branch an assert over a print and its other branch the refused helper. */
+    private static final String REFUSED_HELPER_MODEL = MODEL
+            + "function t::bad(n:Integer[1]):Boolean[1]\n{\n  $n->meta::pure::functions::string::substring(0, 1) == 'x'\n}\n"
+            + "function t::check(x:Number[1]):Boolean[1]\n{\n  if($x->instanceOf(Float), | assertEquals('1.5',"
+            + " $x->toString()), | t::bad($x->cast(@Integer)))\n}\n";
+
+    private static com.legend.compiler.element.ModelContext refusedHelperCtx() {
+        return com.legend.Compiler.compileModel(com.legend.testbackend.StorelessRuntime.with(REFUSED_HELPER_MODEL,
+                com.legend.database.Databases.PLATFORM));
+    }
+
+    @Test
+    @DisplayName("a statement whose helper the inliner refuses holds no print at the door, and the planner refuses the"
+            + " helper by name where it plans the body: the door's \"no print\" is no fallback (census F11)")
+    void aHelperTheInlinerRefusesIsRefusedByThePlanner() {
+        com.legend.TypedQuery typed = typed(refusedHelperCtx(), "|t::bad(1);");
+        RuntimeException inliners = assertThrows(RuntimeException.class,
+                () -> new com.legend.compiler.spec.UserCallInliner(typed.specs()).inlineBody(typed.body(), 0));
+        // the door marks nothing and refuses nothing: a later door may rewrite the statement, so a refusal here could
+        // name a function the plan never runs
+        com.legend.TypedQuery marked = UpstreamPrints.marked(typed);
+        assertSame(typed, marked);
+        // planned through the test door, the planner refuses the same helper by name
+        RuntimeException planners = assertThrows(RuntimeException.class,
+                () -> com.legend.testdoor.TestExecution.planBody(marked, com.legend.testbackend.StorelessRuntime.RUNTIME,
+                        options(new RawLedger.Recorder())));
+        assertSame(inliners.getClass(), planners.getClass(), planners.toString());
+        assertTrue(planners.getMessage().contains("in function 't::bad'"), planners.getMessage());
+    }
+
+    @Test
+    @DisplayName("a statement whose inlining is refused only read alone, in a branch the planner's form never reaches,"
+            + " is no refusal at the door: never one naming a function the body does not reach (census F11)")
+    void aHelperRefusedOnlyReadAloneIsNotRefusedAtTheDoor() {
+        com.legend.TypedQuery typed = typed(refusedHelperCtx(), "|let v = 1.5; t::check($v);");
+        // the planner's form, its let bound, inlines
+        new com.legend.compiler.spec.UserCallInliner(typed.specs()).inlineBody(typed.body(), 1);
+        // read alone, its argument free, the other branch's helper is inlined and refused
+        RuntimeException alone = assertThrows(RuntimeException.class, () -> new com.legend.compiler.spec
+                .UserCallInliner(typed.specs()).inlineBody(List.of(typed.body().get(1)), 1));
+        assertTrue(alone.getMessage().contains("t::bad"), alone.getMessage());
+        // the door refuses nothing: the body is planned as the planner reads it
+        assertSame(typed, UpstreamPrints.marked(typed));
     }
 }

@@ -217,9 +217,9 @@ numbers in `docs/GATES.md`, 2026-12-07).** Items 1-6 built; item 7 (the optional
     proxy speaking HTTP/1.0 upstream, nginx's default, would pass the part on as the whole). The server holds an
     HTTP/1.0 client's answer whole (`LegendHttpServer.Streamed.of`), as before P0.
   - SHOULD-FIX 2, fixed: the two platform-bound rows pinned at the plan's targets; the bite widened to eight copies.
-  - SHOULD-FIX 3, the user's: `LiteV1Api.Response` (the server's and the held answer's implementations) is a type whose
-    implementation differs by host, not by audience; and `ZstdFrame#writer` is pinned in `EdgeOnlyMembersTest`'s
-    `READ_API` beside `ZstdFrame#of`'s ruling, by the author.
+  - SHOULD-FIX 3, ruled by the user 2026-12-07 (decision 8, "Accept both"): `LiteV1Api.Response` (the server's and
+    the held answer's implementations) is the host's transport, not a hook; `ZstdFrame#writer` a product API the edge
+    reads, beside `ZstdFrame#of`.
   - SHOULD-FIX 4, fixed: the overlap and the edge's streaming each held by a test; the heap test through the server at
     10,000,000 rows.
   - SHOULD-FIX 5 and 6, open (below, items 1-4).
@@ -336,7 +336,7 @@ rules out); no float64 column for a decimal slot.
 | 5 | The timestamp unit | The slot's unit, us or ns (register S125 settled with it) | P3 |
 | 6 | The Arrow type of a Snowflake Integer column (`NUMBER(38,0)`) | Measured in S6, then put with the two answers | P4 |
 | 7 | legend-engine's `ARROW_IPC` frame header drops its content size (upstream's frame has none) | **RULED 2026-12-07** (the user chose "Yes, drop the size"): the IPC inside is unchanged, and the header then matches upstream's shape. As built it covers the hosts' Arrow answer too (`HostAnswers.arrowAnswer` through `ZstdFrame.of`); pyarrow reads the new frame (`//core:arrow_writer_test`'s judge), the browser's fzstd is not tested on it | P0 item 5 |
-| 8 | `LiteV1Api.Response`, the type a streamed route writes to: the server's response and the held answer implement it, so it varies by host, not by audience (by AGENTS.md's letter, an abstract class whose implementation differs could read as a hook; the guard counts only types the edge implements); and `ZstdFrame#writer` pinned in `EdgeOnlyMembersTest.READ_API` beside `ZstdFrame#of`'s ruling, by the author | Accept both as built | landing P0 |
+| 8 | `LiteV1Api.Response`, the type a streamed route writes to: the server's response and the held answer implement it, so it varies by host, not by audience (by AGENTS.md's letter, an abstract class whose implementation differs could read as a hook; the guard counts only types the edge implements); and `ZstdFrame#writer` pinned in `EdgeOnlyMembersTest.READ_API` beside `ZstdFrame#of`'s ruling | **RULED 2026-12-07** (the user chose "Accept both"): `Response` is the host's transport, not a hook; `ZstdFrame#writer` a product API the edge reads | landing P0 |
 | 9 | A kept (in-memory) database's lock held while its answer streams; no lock-wait or response timeouts; held JSON answers now concurrent (P0 as built, open items 1-4) | A response timeout now; lock-wait timeouts with the session work of P2 | landing P0 |
 
 ## 6. Guard edits this plan expects (each a dated row; who may move it)

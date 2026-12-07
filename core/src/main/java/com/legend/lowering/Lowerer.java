@@ -201,12 +201,14 @@ public final class Lowerer {
     }
 
     /** The connection an object reference names, its fifth segment: the door's connection data (census C12d, the
-     *  one-edition program's L7, 2026-12-03; {@code PlanStyle#objectReferenceConnection}), written as given -- the
+     *  one-edition program's L7, 2026-12-03; {@code ConnectionData#objectReferenceName}, the connection's own since 2026-12-06), written as given -- the
      *  product's the empty text (register S362), legend-engine's door its tests' declared connection. Null until a
      *  planner hands it: a reference then is refused by name (no default, G7). */
-    private @com.legend.base.Nullable String objectReferenceConnection;
+    private java.util.function.@com.legend.base.Nullable Supplier<String> objectReferenceConnection;
 
-    public Lowerer withObjectReferenceConnection(String connection) {
+    /** {@code connection} read where an object reference is lowered, and only there: the query's connection's name for
+     *  itself (a query with no reference never asks its runtime for it). */
+    public Lowerer withObjectReferenceConnection(java.util.function.Supplier<String> connection) {
         this.objectReferenceConnection = java.util.Objects.requireNonNull(connection, "an object reference's connection");
         return this;
     }
@@ -778,6 +780,17 @@ public final class Lowerer {
         return this;
     }
 
+    /** The plan parameter {@code name} this lowering binds ({@link #bindPlanParam}); refused by name where it binds
+     *  none (invariant 4). */
+    SqlExpr boundPlanParam(String name) {
+        SqlExpr bound = letBindings.get(name);
+        if (!(bound instanceof SqlExpr.PlanParam)) {
+            throw new IllegalStateException("the plan parameter '" + name + "' is not bound by this statement's"
+                    + " lowering (bindPlanParam)");
+        }
+        return bound;
+    }
+
     public Lowerer bindPlanParam(SqlExpr.PlanParam proto) {
         letBindings.put(proto.name(), proto);
         return this;
@@ -1123,6 +1136,10 @@ public final class Lowerer {
             // 2026-11-17: legend-engine's JsonBuilder fold written in SQL at the edge): that fold is a format, printed in
             // Java at the edge where a test's assert reads the values (the print rule; compat.PrintedSides)
             return conformJsonEgress(serializeGraph(g, streamingGraphRoot));
+        }
+        // Pure's whole Result of an execute(...) (piece 2(b), decision 2): one JSON object the database builds
+        if (spec instanceof com.legend.compiler.spec.typed.TypedResultValue rv) {
+            return JsonEmission.resultValue(this, rv);
         }
         // A terminal concatenate is a BARE set operation — no wrapping SELECT *.
         if (spec instanceof TypedConcatenate c) {
@@ -1910,7 +1927,7 @@ public final class Lowerer {
                     cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists);
         }
         if (g.objectRefPrefix() != null) {   // ASOR {objectReference, value}
-            String connection = objectReferenceConnection;
+            String connection = objectReferenceConnection == null ? null : objectReferenceConnection.get();
             if (connection == null) {
                 throw new IllegalStateException("an object reference names the connection its door hands the planner"
                         + " (PlanEnv.configure, or withObjectReferenceConnection): this Lowerer was handed none");
