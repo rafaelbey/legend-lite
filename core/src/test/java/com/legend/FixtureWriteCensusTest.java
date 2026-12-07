@@ -94,8 +94,10 @@ class FixtureWriteCensusTest {
      *  E's side's one (CatalogModelTest) and main's twenty-five, joined. 925, 947 -> 950 (2026-11-14, merged main
      *  3a217086a (#81) into the separation stream, measured by the census's run on the merged tree): both sides' moves
      *  together. 948/950 -> 951 (2026-11-15, merged main cf865632c (#101) into claude/total-wall-e, measured by the
-     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. */
-    private static final int CEILING = 951;
+     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. 951 -> 952 (2026-12-07, the Arrow
+     *  data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3): the Arrow scorecard's generated relation,
+     *  1,000,000 rows from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1). */
+    private static final int CEILING = 952;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -194,6 +196,9 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/resolver/StackRatchetWitnessTest.java", 18),
             Map.entry("core/src/test/java/com/legend/resolver/StackShapeWitnessTest.java", 14),
             Map.entry("core/src/test/java/com/legend/resolver/ValueMapPlacementTest.java", 2),
+            // 2026-12-07, the Arrow data path's P0 (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3): the scorecard's
+            // generated relation, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
+            Map.entry("core/src/test/java/com/legend/server/ArrowScorecardTest.java", 1),
             Map.entry("core/src/test/java/com/legend/server/CypherParityPostgresTest.java", 3),
             Map.entry("core/src/test/java/com/legend/server/IqParityPostgresTest.java", 2),
             // 2026-11-12, the B2d.3 audit's M4: a column's own collation on Postgres (the ceiling's note)
