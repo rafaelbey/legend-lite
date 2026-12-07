@@ -13,7 +13,10 @@
 # one of the two for each (the frozen one for five of them, the other for line 162549).
 # A statement is named by its dialect, op, configuration and MirJson text as Java wrote them, an answer by its text --
 # its kind and fields joined by NUL (statement, sql, binds, regions, sites) -- each by the 64-bit FNV-1a hash of its
-# UTF-8 bytes. Lines of mir/suite-8d6bc27c5.jsonl: 162549, 162552, 163115, 163118, 163121, 163122.
+# UTF-8 bytes. Lines of mir/suite-8d6bc27c5.jsonl: 162549, 162552, 163115, 163118, 163121, 163122; since its re-freeze
+# from main's Java at f9d7c7c530 (2026-12-07, stage C, part C3: its unreadable lines dropped, its crashes moved out)
+# 160949, 160952, 161515, 161518, 161521, 161522 -- main's answer there Rust's for the first and the other one for
+# the five others (all six moved), each still one of the two named here; the rows unchanged.
 # dialect	op	config	mir	register row	Rust's answer	main's two answers
 SQLite	query.renderStatement	null	f9b37508cf15e940	S1113	0436b39d40a9e643	8114c1c2e70f5813,0436b39d40a9e643
 SQLite	query.renderStatement	null	a887fa06e4dcc582	S1113	592de16a6cc51791	592de16a6cc51791,4bff34ea7f5a3c01

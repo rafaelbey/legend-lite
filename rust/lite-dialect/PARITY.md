@@ -86,6 +86,19 @@ inputs as `main`'s Java does, SQLite's six listed aside: DuckDb 162,480, H2 109,
 Snowflake 34,977, ClickHouse 34,926, BigQuery 17,588, Databricks 17,577, MariaDb 17,521, MySql 17,515, Trino 17,504,
 MongoDb 15,148.
 
+**Since `main`'s merge at `f9d7c7c530` (stage C, rulings 51 and 52, re-frozen 2026-12-07).** The 44 frozen files are
+`main`'s Java's answers at `f9d7c7c530` (`oracles/mir/ReAnswer.java`, `main`'s form unchanged): 7,459 answers moved,
+each a hunk of the C2 replay measured commit by commit (`oracles/mir/attribution-2026-12-07-stageC.tsv`: the upstream
+style answering as the product and its raw statements run as written, ruling 52; H2's regexp_replace, DuckDB's NaN,
+Snowflake's FF9, MySQL's trim; S1113's six); 13,216 lines `main` no longer reads or answers are gone (FLOOR_RAW and
+FLOAT_SHORTEST_TEXT calls; the corpus lanes' scan order, and with it `:suite_scan` and `:suite_8d6bc27c5_scan`); the
+upstream raw statements of DuckDB and Postgres are answered by the tests' harness style too (`{"style":"harness"}`,
+19,236 lines). New: the C2 replay's arms (`//rust/oracles:stagec_arms`, `oracles/mir/ArmsC.java`) and `main`'s own
+suite's calls at `f9d7c7c530` (`:suite_f9d7c7c530`, `_upstream`, `_harness`, `_raw`). Every dialect renders all of its
+distinct inputs as `main`'s Java does, SQLite's six listed aside: DuckDb 202,097, H2 137,805, Postgres 91,309, SQLite
+55,782, Snowflake 51,929, ClickHouse 51,880, BigQuery 34,721, Databricks 34,711, MariaDb 34,650, MySql 34,644, Trino
+34,638, MongoDb 32,266.
+
 # DuckDB
 
 ## The numbers
@@ -778,12 +791,14 @@ None of these reaches the oracles but the first, whose oracle answers main gives
 - **`CommonSubexpressions`' tie.** Of two repeated nodes of the same largest size, Java binds the first its
   `IdentityHashMap` iterates -- identity-hash order, the JVM's implementation's, not a rule; Rust binds the first met
   in a pre-order walk. The arms oracle holds no tie. The product oracle at 8d6bc27c5 holds six, all SQLite
-  (`suite-8d6bc27c5.jsonl` lines 162549, 162552, 163115, 163118, 163121, 163122: `__cse2` and `__cse3` bound to two
-  equal-size nodes in either order). Measured 2026-11-30 on main's jars at 8d6bc27c5: a fresh JVM in the default
-  identity-hash mode answers line 162549 as the oracle (six JVMs), `-XX:hashCode=2`, `3` or `4` the other way; within
-  one JVM the answer moves with the identity-hash stream (40 asks of each line, a fresh dialect over a fresh read of
-  the MIR each time and objects hashed between asks: the oracle's answer 14 to 29 times over two such runs, the other
-  the rest); Rust's answer is, for each line, one of main's two.
+  (`suite-8d6bc27c5.jsonl` lines 162549, 162552, 163115, 163118, 163121, 163122 -- since its re-freeze at f9d7c7c530,
+  2026-12-07, lines 160949, 160952, 161515, 161518, 161521, 161522 --: `__cse2` and `__cse3` bound to two equal-size
+  nodes in either order; that re-freeze's answer is Rust's for the first and main's other one for the five others, and
+  the same program run from another directory answered four of the six otherwise). Measured 2026-11-30 on main's jars at
+  8d6bc27c5: a fresh JVM in the default identity-hash mode answers line 162549 as the oracle (six JVMs),
+  `-XX:hashCode=2`, `3` or `4` the other way; within one JVM the answer moves with the identity-hash stream (40 asks of
+  each line, a fresh dialect over a fresh read of the MIR each time and objects hashed between asks: the oracle's answer
+  14 to 29 times over two such runs, the other the rest); Rust's answer is, for each line, one of main's two.
 - `CommonSubexpressions`' `canonical` rebuilds a parent whose child was re-pooled, through `withChildren` (its fact
   recomputed); Rust keeps the tree as it came, whose facts are the recomputed ones wherever the typing holds (0
   different over the oracles).
