@@ -926,5 +926,17 @@ Each with my recommendation first.
       Java); how the print doors meet the Rust typer -- ported with G as ruling 42's islands are, a typed view at the
       seam, or a Java typer kept for them -- is ruled before G, on G's census of them.
 
+53. **Stage D: one catch-up merge of main at `2a35b99442`, then a catch-up merge each week** (2026-12-07; the owner's
+    answer, "Catch up now, then weekly", at stage C's end: `c6a5acf406` verified and pushed, cmp moved 0, ledger 196
+    ok). While stage C ran, main merged thirteen PRs past its pin `f9d7c7c530`: #148 (the one-edition program's first
+    landing), #150 (lean SQL on DuckDB), #151 (honest verdicts, step 1), #152 (piece 2A, which re-pins
+    `//spec:door_parity_corpus_h2`), #153 (step 2B: a test's raw setup SQL written by each database's own dialect, the
+    harness's regex translation deleted), #155 to #160, #161 (PlanStyle deleted) and #162 (goal 1's last fallbacks
+    refused by name) -- 1,083 files changed, 376 of them main's product sources, and 54 paths conflicting with the
+    port when asked at `c6a5acf406`. They are taken in one merge, as stages B and C took theirs, after a read-only
+    survey whose questions are asked one at a time. Ruling 51's merge per PR as it lands is replaced: from then on,
+    one catch-up merge a week of whatever main has landed, each run as stage C was (one Rust replay, one re-freeze
+    with every moved key attributed, the full suite against main's baseline before a push).
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
