@@ -52,6 +52,10 @@ says, for each crate that exists, its layers and its exact dependencies, and `li
 `result`, `edge`, `execution`, `test_execution`, `test`, `server_lib`, `saved_queries`, `arrow_ipc`; `pure_v1` waits for
 phase 4; `ffi`, `rust_dialect` and `rust_parser` are Java's side of the FFI (`lite-ffi` is above every crate, where
 Java's `ffi` is below its providers); `spi` is the parser's, which `lite-front` is; `probe` is deleted.
+**2026-12-07 (stage C, main at `f9d7c7c530`):** main's step 9 moved the layers `test_plan`, `testplan`, `testexec`,
+`test_execution`, `test` and `probe` out of the core into `tools/deps/test-runner-layers.txt` (//test-runner), and
+folded `exec_program` into `exec` (step 9's S8, the user's ruling D6); `lite-test-plan` and `lite-testplan` above are
+the test runner's crates when they come (ruling 3 holds), and `diagnostics`, testplan's reader, stays the core's.
 
 **Open, not this map's:** `protocol`'s translators (`protocol/sql`, `iq`, `cypher`) sit in the `protocol` layer, the
 bottom; ROADMAP leaves whether the SQL→Pure translator moves in phase 3 to phase 3's decision (§5, item 4).

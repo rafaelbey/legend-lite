@@ -56,7 +56,10 @@ attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by t
 # door agrees on every ask: 87,630 of 87,630 (//rust/lite-builtin:model_differential_test).
 # Run B's texts archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-java-2026-11-30-stageB.jsonl.zst (42,061,444 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in model-texts-java-2026-11-30-stageB.sha256 beside them (checked by decompressing them). Previous SHA-256s: answers.tsv c4dacd33e91a52616c7b51d6444334290d4758827a97bbb05622a0d8d979aad0.
-attribution-2026-11-30-stageB-model.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e4ea2f3e9a48456e5625795c2af748e55c05f8c19c9a70af98732cb94aa68feb
+# 2026-12-07 (stage C; found by its probe3 helper): the SHA-256 of attribution-2026-11-30-stageB-model.tsv
+#   re-measured, stale since `f2bbc8a763` annotated its commit ids (stage B, B4): e4ea2f3e9a48... ->
+#   62c08f97c03a...; its rows unchanged
+attribution-2026-11-30-stageB-model.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	62c08f97c03aeaff33a5cbf1e9c30bd52d41290cfdb35597a1374508ab711142
 # THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
 # answers), stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run
 # at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,

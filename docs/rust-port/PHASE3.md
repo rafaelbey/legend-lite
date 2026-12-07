@@ -2184,6 +2184,82 @@ done, in the order of the design's §3.
      (main's product ignores it: the scan order is the edge's); H2's engine settings live in Java's
      EngineDatabaseSettings and Rust's `h2_settings`, a pair.
 
+   **The merge of main at `f9d7c7c530` (the owner's ruling 51, stage C; ruling 52; 2026-12-02 to 2026-12-07;**
+   [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** main's PRs #142 to #146 (the edition program's step 8,
+   part A; step 9, the test code out of the core; #145; step 8, part B, round 1; the relational corpus's catalog preload
+   and planning fixes), past stage B's `8d6bc27c5`. Every measurement and tool is in `port-scratch/mergeC/` (its
+   RESUME.md; each helper's in `helpers/<name>/`).
+
+   - *The merge* (C1, `a2b202be20`, parents `8732dce41a` and `f9d7c7c530`): 46 conflicted paths (38 content, 8
+     modify/delete), exactly merge-tree's list, resolved by class (its message): the port's deletions kept
+     (AnsiSqlRenderer, CellTexts, five docs), main's StableScanOrder deletion taken (B9), the twelve shims the port's
+     with main's four renamed SqlDialect members, Compiler with both sides, PureText the port's Rust style by name; the
+     clean breakers fitted -- SystemArchitectureTest (main's new home of ArchitectureTest's rules) with the port's fits,
+     HarnessText asking the Rust library by style name (ruling 52), DoorParityCanaryTest's planted dialects at the
+     seam. `19e4976495`: the guards main's step 9 moved met the port's Java (nine cases, each a fit with its row);
+     CoreContractLedgerTest's counts measured down (1,361 -> 1,360, 240 -> 238). Ratchets measured: parser-equivalence's
+     own corpus 3,697, the bare-name arms 205, the fixture writes 933; two coverage floors lowered by the port's 84
+     fewer core sources (OneEqualityGuard 1,016, CompatSpelling 916). S1002's sentences byte-identical. The codec
+     checkpoint (the stage brief's): at the codec commit alone every corpus lane passed unedited.
+   - *The replay* (C2), each zero-diff against main's Java at `f9d7c7c530` (asked of a jar snapshot of a throwaway
+     checkout, with the head's MirJson):
+     - lite-sql and lite-dialect (`8ede2008ea` to `fb00e61304`, `dbf670b480`): Cast reason DATABASE_TEXT and its plain
+       cast; FLOOR_RAW, FLOAT_SHORTEST_TEXT and float_text.rs gone; H2's regexp_replace, MySQL's end-anchored trim,
+       DuckDB's NaN text, Snowflake's FF9; the upstream style cut to main's PureText (SQLite's decimal arithmetic and
+       H2's settings kept; the print forms, float_to_text, MongoDB's date format, the scan order, scan_order.rs and the
+       seam's `engineScanOrder` and `scanOrderFirings` deleted: ruling 52); the harness style (`{"style":"harness"}`,
+       `raw` the Rust library's) with HarnessText naming it and RawSqlBoundary's Java translation deleted; the FULL
+       OUTER JOIN emulation's refusal writing its sort key's record as Java does. The frozen inputs re-answered
+       (566,448 lines; 7,459 moved, each by main's theme) and main's own suite's dialect calls (product 19,009 and 936
+       raw, style 5,953, harness 10,143): the product, style, harness and seam differentials, the typing pass (666,643
+       facts) and the MIR round trip at 0, S1113's six ties excepted. The harness's 146 `script` calls are a side op,
+       each Java's answer DuckDB's script form.
+     - lite-builtin (`9ca9af64e2`, `570c3fc2dd`): main's `sqlTrim`; its re-asks moved only sqlTrim's keys. The
+       others re-asked: nothing moved.
+     - The 21 targets failing after C1's fits: 20 green at the C2 end with no expected file edited, the 21st main's
+       own (below).
+   - *The re-freeze* (C3), every moved key attributed, two runs byte-identical each: the typed oracle through the test
+     runner's entry (`972ada8c2e`: TypedAnswers takes the facts writer, //test-runner:typed_facts_line supplies
+     testplan.ProgramFacts::of -- the coordinator's direction, in place of C1's reflection; `54cbc63e83`: 2 model and 5
+     query asks moved, by `3534526c38` and `5d8fec4ca6`; schema.txt re-made); the browser modules (`12c28edd5e`,
+     `f522c761b6`, ruling 16); builtin, platform, names' calls.tsv and element (`766afd806d`, `31a916cb49`,
+     `2df9b467bd`: sqlTrim's rows, element's U line), types (34,889), the error catalog (37), model (87,630),
+     normalizer (74,419) and front confirmed unchanged, the floors unmoved (`70dcc0d7c0`, merged `e40c009a87`); mir
+     (`789d6850c7` to `7bf1009827`: 7,459 moved answers, each measured at the replay commit that moves it -- 2,821
+     upstream as product, 3,883 raw as written, 725 H2 regexp/NaN/FF9/MySQL trim and 25 JDK crashes, 24 H2 regexp
+     refusals, S1113's 6; 2,956 lines main's MirJson cannot read and 10,260 scan-order lines dropped; stage C's arms and
+     main's suite dump committed, the suite's line 699 dbf670b480's case; every dialect's floor at all its statements);
+     identity and plan (`c9022266bb`, `cd2028d558`, merged
+     `150a97f3d1`): every moved key and plan asked of main at `f9d7c7c530` -- no port class, none unasked, none
+     disagreeing; the counts' 179,714 moves ProgramFacts reading the CSV alone (`fb4464092a`), the test plans' 101,292
+     the format v42 -> v43 (186,633 of 187,490 moved pairs the version alone; the rest the replay's texts), the
+     execution plans' 220 the replay's themes; 13,008 keys dropped, main asking none (12,518 the doors' renames,
+     `ffd793d97d`), 9,048 added; the names and typed query pairs re-keyed (`b16aa994e6`: 33,008 -> 33,252 and 33,241 ->
+     33,485, none dropped). Stage B's two inferred causes, measured: of the 907, none is asked by the head or by main
+     at `f9d7c7c530` (main at `4dfbb5b76` asked 731); of the 7 port-only plans, 3 are main's own and 4 differ by the
+     port's ruled rows alone (main refuses one, ruling 44's arity read; the other three differ in that one fragment:
+     S1384, the normalizer's batch 2 item 1, names by place).
+   - *The baseline* (`ae13d71fd3`): rust/BASELINE.tsv is main at `f9d7c7c530`, 702 targets, 697 passed, 4 skipped and 1
+     failed -- //spec:door_parity_corpus_h2, main's own stale pin (re-measured by main itself after the pin:
+     `894cda8bbf`, #152's `6a2f5b4c58`; not merged here) -- the old table kept as rust/BASELINE-8d6bc27c5.tsv;
+     port-tools/cmp_baseline.py takes a label map for step 9's 14 moved lanes.
+   - *The integrated head* (`602a1cc737`; the gate, on AC with no sleep in its window: `bazel build //...`, then the
+     C2 gate's 280 targets with every non-manual test of //rust/... and //tools/guards): 276 tests, 275 passed and 1
+     failed -- //spec:door_parity_corpus_h2, its log main's own failing run's but for the timings (the baseline
+     above); the test sources that differ from main's at `f9d7c7c530` each named in rust/RETIRED_TESTS.md
+     (port-tools/ledger_check.sh: 196 ok).
+   - *Noted*: SystemDatabaseOwners' row TYPED_FACTS_LINE (the typed oracle's entry names Oracle by the letters of its
+     package, `frontoracle`, held to Oracle alone in one file: ratified by the coordinator 2026-12-06; not one of
+     main's shrink-only pins); main's shrink-only pins (49 in 23 files): 16 entries stand above main's, all carried
+     from earlier stages, each with its dated note and, since `710990325a`, its ruling (the coordinator's direction 3;
+     the dialects' seam cited to the owner's founding direction for the port, PHASE1.md §3 and §4 step 3), none added
+     or raised at this merge; the Mac slept on battery during runs (2026-12-02 from 18:00, 2026-12-03 from 23:16, AC
+     back 2026-12-07): every run a sleep touched was voided and re-run (heavy.sh voids such a run itself since
+     2026-12-06, in local time since 2026-12-07); S1113's six answers follow the program's directory
+     (rust/oracles/mir/MANIFEST.tsv); six stage B attribution files' SHA-256 lines, stale since `f2bbc8a763`,
+     re-measured; main moved past the pin (#148, #150-#153 to `e515db55f5`) during the stage, none merged (ruling
+     51).
+
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
@@ -2335,6 +2411,10 @@ when that slice lands.
   fails 2,507 tests (its roster 274), DuckDB's 2,494 (109), the database judge lanes do not run (10,466 frozen keys
   unanswered) and 4,878 frozen keys' counts move (port-scratch/typer1c/runs/cr44.log, CR44F.*). The question: by
   the call's types, as the typed path, or as now.
+  **2026-12-07 (stage C, main at `f9d7c7c530`):** the site is gone from Compiler on both sides: main's ProgramFacts, now
+  the test runner's (`testplan.ProgramFacts`, `c013ece326`, `e94ded659f`), reads a body's CSV through the typed reader
+  (`ExecutionContext.Reader.csvSetups`, `fb4464092a`); the question is that reader's, asked again on its new site
+  before the re-plan; the measurement (`typer1c/runs/cr44.log`) predates stages B and C.
 - **The typer (G), in Rust: the grammar level in the typer's context** (the typer slice's stage 1c, 2026-11-23;
   register row S1026, the coordinator's ruling). Java's compiled context carries the grammar level its compile entry
   parsed the model at (`GrammarLevel`, `ModelContext.grammarLevel()`, `b8eb9a3e4`): ReceiverOwnedFunctions refuses a
@@ -2358,6 +2438,9 @@ when that slice lands.
   AssertMessages :123 pick by arity whatever the types (10-20 frozen keys: assertAsPredicate's not/abs and
   lessThanEqual); pinned as Java when testplan is re-expressed, or picked by type then with the plan oracle's
   re-freeze.
+  **2026-12-07 (stage C):** main renamed VerdictQueries to `compiler/spec/AssertConditions` (`4ddba31ff4`, step 9's S10;
+  the typer's layer, G's: ruling 52); the lines are AssertConditions :68/:657/:740/:746 at `f9d7c7c530` (the same
+  code, five lines lower); AssertMessages :123 unmoved.
 - **The front: ruling 18's two rules not yet written** (the owner's ruling 47, 2026-11-24; register rows S1088 and
   S1352; carried, not closed in stage A). A lone `\r` inside a quoted Relational name, and a raw line break in
   `~mainTable`'s quoted path, both still accepted at LEGEND_ENGINE where legend-engine 4.145.0's grammar refuses them
@@ -2388,6 +2471,11 @@ when that slice lands.
   planner and the lowering: the Rust typer and lowering slices carry it as main's Java does (lite's doors Pure's
   meaning, no flag; legend-engine's door the engine's SQL through the edition table, H2 and DuckDB, others refused by
   name).
+  **2026-12-07 (stage C, main at `f9d7c7c530`):** main's step 8 adds five NamedRule rows the lowering writes and
+  legend-engine's table names -- TRIM_AS_GIVEN, FLOAT_TEXT_BY_CAST, FLOAT_TEXT_BY_CAST_OF_A_DOUBLE,
+  DATE_TIME_TEXT_BY_CAST, EMPTY_CELL_TEXT_AS_TDS_NULL (edge/EngineTable's rows for `trim/1`, a Float's and a DateTime's
+  `toString`, an empty cell; EditionTable's `emptyCellWord`): the Rust lowering slice carries them as main's Java has
+  them. The dialects already write their SQL (the cast reason DATABASE_TEXT, the trims: stage C's replay).
 - **`#TS` with G (ruling 48).** Its translator (`protocol/ts`, TsIslands) stays Java and moves to Rust with G's
   translators and the `protocol/sql` it is built on (ruling 42's list).
 - **The typer (G): records on two of its errors' paths** (stage B's error replay, the lead's call). NO_MATCHING_FUNCTION
@@ -2402,3 +2490,14 @@ when that slice lands.
 - **S1094: an overlay grammar's section in a quoted grammar's payload** (stage B's front replay). The Rust expression
   doors read no registered overlay; only a test grammar is registered, so the product cannot reach it; the front
   oracle leaves out the two `###Toy` payload texts (4 asks). Closed when the Rust doors read overlays.
+- **testplan, ported last (stage C, 2026-12-07; ruling 3 holds, ruling 52).** main's TestPlanJson is v43 with a printed
+  side (`TestPlan.Side.Printed`, `b188b631eb`, `fc12c4cced`), the edge hook's printed members (`EdgeHearing`), and
+  every test body runs its plan read back from its JSON (`412ee94196`): the testplan slice ports them with the rest.
+- **The print doors read typed bodies (ruling 52; stage C, 2026-12-07).** main's edge and compatibility doors
+  (compat.UpstreamPrints, edge/PrintedRelations, edge/JsonWalk) inline user calls and build TypedPrinted between the
+  typer and the planner; ruling 7's premise no longer holds there. Ruled before G, on G's census: ported with G as
+  ruling 42's islands, a typed view at the seam, or a Java typer kept for them.
+- **The harness style after main's #153 (stage C, 2026-12-07).** main's #153 (after the pin; not merged in stage C,
+  ruling 51) deletes main's harness regex translation of legend-engine's H2 text -- what stage C moved to the Rust
+  library as the harness style's `raw` (ruling 52). The merge that takes #153 revisits the Rust harness style and
+  measures it against main then; nothing was changed for it in stage C.

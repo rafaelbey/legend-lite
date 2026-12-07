@@ -127,7 +127,10 @@ attribution-2026-11-23-stageA-normalizer.tsv	the stage A re-freeze's moved asks,
 # lite-normalizer answers all 74,419 as the new freeze (//rust/lite-normalizer:normalizer_differential_test).
 # Run B's forms and tags archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-forms-java-2026-11-30-stageB.jsonl.zst (36,753,578 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-tags-java-2026-11-30-stageB.tsv.zst (1,237,764 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in normalizer-texts-java-2026-11-30-stageB.sha256 beside them (checked by decompressing them). Previous SHA-256s: answers.tsv 5ccaba9bc507aa41f844c7b54182ae0fe6adcc2d40f94b89115d1af173d4b656.
-attribution-2026-11-30-stageB-normalizer.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	99c972267593364af2f8d9f80bdbcb2cd79ce8f71cef6ee455edeb167e55740d
+# 2026-12-07 (stage C; found by its probe3 helper): the SHA-256 of attribution-2026-11-30-stageB-normalizer.tsv
+#   re-measured, stale since `f2bbc8a763` annotated its commit ids (stage B, B4): 99c972267593... ->
+#   219e757229a5...; its rows unchanged
+attribution-2026-11-30-stageB-normalizer.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	219e757229a5c00bbe4223f88edf3da2c15026737683551593532bf4e4e05509
 # THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
 # answers), stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): NormalizerAnswers
 # re-run at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,

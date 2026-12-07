@@ -281,7 +281,10 @@ attribution-2026-11-23-stageA-names.tsv	the stage A re-freeze's moved keys, by t
 # Previous SHA-256s: models.tsv 43a43a6fca22d67df756de208724df2c912ef5755a5dd00ba9d54bd0d9baaa25, queries.tsv 1e4894e5620993a915a858db792133bdeb50e293ed502ae241fdfabbcc3fc406,
 # stores.tsv 4b8f492c08222d10285a33b44a5dcf1e82ac311266d5a36f21e9e0064b239f08, calls.tsv 3d84bb6622477d922402af9bf877041c66576273cf4eb086f982657f5dd0f984, duplicates.tsv
 # 454b928c7babc09c999f82c26aca2900ed393f6ad563b0237f861c17a6bc2390.
-attribution-2026-11-30-stageB-names.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	229eef34959401524cd57de1123373ef64e3b9d7eb4c61a294e607fcfe7988ac
+# 2026-12-07 (stage C; found by its probe3 helper): the SHA-256 of attribution-2026-11-30-stageB-names.tsv
+#   re-measured, stale since `f2bbc8a763` annotated its commit ids (stage B, B4): 229eef349594... ->
+#   cd67f7af7c65...; its rows unchanged
+attribution-2026-11-30-stageB-names.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	cd67f7af7c65aed76c5cbc650dadc88dd799a94837ae0e402883b392046c702c
 # THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE B (2026-12-01, the merge of main at 8d6bc27c5, part B3;
 # the probe helper, after the refreeze helper's names re-freeze committed): the identity oracle re-frozen at stage B
 # (rust/oracles/identity/hits.tsv e77d4b05ea963953..., ab2c1bdc24) names 33,008 pairs; NameAnswers re-run at the head

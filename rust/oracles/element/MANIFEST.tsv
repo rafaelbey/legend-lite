@@ -135,7 +135,10 @@ attribution-2026-11-23-stageA-element.tsv	the stage A re-freeze's moved lines, b
 # answers all 74,473, the case asks and the boot layer as the new freeze (//rust/lite-element:element_differential_test).
 # Run B's forms and tags archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/element-forms-java-2026-11-30-stageB.jsonl.zst (19,791,904 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/element-tags-java-2026-11-30-stageB.tsv.zst (1,350,886 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in element-texts-java-2026-11-30-stageB.sha256 beside them (checked by decompressing them). Previous SHA-256s: answers.tsv 6770439e31f3f57ad1e52fff0623e2162b2ed93637c3871a5acc97b312cfcfb8, boot.txt a1b35ec804339a498f86fa8a560278a99ce05b6a4a6de8e11b82e7b5cde64d38, boot-normalized.tsv 21e74e3b9d0587c82a4f4130a881af0b68d7bd47eaabf4b38787ae90b2b3afae.
-attribution-2026-11-30-stageB-element.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	3c42ec0f4f7ad571b43c72591132051c203924f5834b12b20facd2f15ebc9f7f
+# 2026-12-07 (stage C; found by its probe3 helper): the SHA-256 of attribution-2026-11-30-stageB-element.tsv
+#   re-measured, stale since `f2bbc8a763` annotated its commit ids (stage B, B4): 3c42ec0f4f7a... ->
+#   711c03135129...; its rows unchanged
+attribution-2026-11-30-stageB-element.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	711c03135129a50da5eba274ddf7aac9fb28e9d5af0d79b2702d2ee7431eedd6
 # THE MERGE OF MAIN AT f9d7c7c530 (stage C). RE-FROZEN 2026-12-02, the owner's ruling 51 (ruling 52 its answers),
 # stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ElementAnswers re-run at the
 # head 549fbde6af (core's compiler and the tiers below it as the merge of main at f9d7c7c530, a2b202be20, and the C2
