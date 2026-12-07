@@ -57,3 +57,12 @@ attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by t
 # Run B's texts archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-java-2026-11-30-stageB.jsonl.zst (42,061,444 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in model-texts-java-2026-11-30-stageB.sha256 beside them (checked by decompressing them). Previous SHA-256s: answers.tsv c4dacd33e91a52616c7b51d6444334290d4758827a97bbb05622a0d8d979aad0.
 attribution-2026-11-30-stageB-model.tsv	the stage B re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e4ea2f3e9a48456e5625795c2af748e55c05f8c19c9a70af98732cb94aa68feb
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
+# answers), stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run
+# at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,
+# ruling 14; the tool unchanged since stage B), on one jar snapshot of the head (port-scratch/mergeC/helpers/refreeze/
+# jars-549fbde6af.sha256), the build's JDK, the Rust parser from //rust/lite-ffi at the same commit,
+# over the front oracle's question set (707931bc, unchanged): two runs (A, B) byte-identical, byte-identical to
+# the C2 builtin helper's re-ask at 19e4976495 (port-scratch/mergeC/helpers/builtin/oracle) and, cut, to the committed
+# answers.tsv (87,630 asks: 74,347 answered, 13,283 errors; SHA-256 212db3f10b84adeb887a2b726dcfbfdf196af1373c3e71ce4108bc6e37ee6973, unchanged). Nothing moved; not rewritten.
+# Rust's door agrees on every ask (//rust/lite-builtin:model_differential_test).

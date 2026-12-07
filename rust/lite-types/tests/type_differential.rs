@@ -29,6 +29,7 @@ use lite_types::{
 /// oracle asks main's four new predicates and EqualityFacts of every sample (9 ops, 8,774 lines); measured by
 /// helpers/lower/tools/types_attr.py on the merged head's re-asked answers, no other line moved. Part B3 freezes them.
 /// Re-measured 2026-12-01 at that re-freeze (rust/oracles/types/MANIFEST.tsv, stage B): 34,889, the floor stands.
+/// Re-measured 2026-12-07 (stage C, the merge of main at f9d7c7c530): re-asked, unchanged: 34,889, it stands.
 const FLOOR: usize = 34_889;
 
 // ---- the oracle's text form, written

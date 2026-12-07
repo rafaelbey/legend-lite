@@ -11,4 +11,6 @@
 # error helpers' texts that reach an arm no frozen text reaches (the compiler's own natives refused by name,
 # hasSameElements, MAIN_TABLE_DATABASES_INCONSISTENT, four of the error catalog's kinds); the oracle re-asked of
 # main's Java at 8d6bc27c5; measured: all 87,630 (87,083 identical, 547 listed).
+# Re-measured 2026-12-07: the merge of main at f9d7c7c530 (the owner's ruling 51, stage C, part C3): the oracle
+# re-asked of main's Java at f9d7c7c530, unchanged; measured: all 87,630 (87,083 identical, 547 listed); it stands.
 87630

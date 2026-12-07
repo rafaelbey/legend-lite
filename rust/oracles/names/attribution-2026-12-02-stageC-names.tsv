@@ -1,0 +1,14 @@
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C, the owner's ruling 51; ruling 52 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NAMES ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-02, the refreeze helper of part
+# C3). Every key of the five files that moved, by the commit that moved it -- MEASURED: NameAnswers at the head
+# 549fbde6af (the compiler's root package, the model, builtin and platform as the merge of main at f9d7c7c530 and the C2
+# replays left them) on one jar snapshot (port-scratch/mergeC/helpers/refreeze/jars-549fbde6af.sha256), over the front
+# oracle's question set (707931bc, unchanged) and the committed queries.tsv's pairs (33,008, unchanged: the identity's
+# stage C re-key is the probe helper's, after this), two runs byte-identical on all five files (A with --live: 33,008
+# universes the same; B with --texts), and byte-identical to the C2 builtin helper's re-ask at 19e4976495
+# (helpers/builtin/oracle/namesA), compared with the committed files key by key (tools/cmp_keys.py): models, queries,
+# stores and duplicates byte-identical; calls.tsv's committed 14,684 lines kept, byte for byte and in order, and 10
+# added, each a shape of sqlTrim (tools/freeze_names.py asserts it). Columns: item, commit, oracle file, keys, what
+# moved, how measured, examples.
+main's sqlTrim, a new lite-internal native (meta::legend::lite::sqlTrim(String[1]):String[1], Pure.Lite.SQL_TRIM, LEGEND_LITE only), a lite local name the call builder's bare sweep now spells	main's 5d8fec4ca6 (PR #143); the port's lite-builtin replay 9ca9af64e2 (merged by the lead at 570c3fc2dd)	names/calls.tsv	+10 lines (platform at arities 0 to 8, infixRun at 2), 14,684 kept, 0 moved, 0 gone, 0 unattributed	new call shapes	the run's calls.tsv minus its sqlTrim rows is the committed file byte for byte; the C2 builtin helper's re-ask (19e4976495) the same bytes	platform sqlTrim 0, platform sqlTrim 1, platform sqlTrim 2, platform sqlTrim 3, platform sqlTrim 4, platform sqlTrim 5, platform sqlTrim 6, platform sqlTrim 7, platform sqlTrim 8, infixRun sqlTrim 2
+nothing else	-	names/models.tsv, queries.tsv, stores.tsv, duplicates.tsv	74,347, 33,008, 74,347, 74,347 lines, all kept byte for byte (the files not rewritten)	-	runs A and B against the committed files	-

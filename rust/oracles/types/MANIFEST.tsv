@@ -39,3 +39,12 @@
 type-facts.tsv	java rust/oracles/types/TypeOracle.java (TypeOracle's header)	d2fa16be42 (the merged head's type layer, main's at 8d6bc27c5), 25.0.4+7-LTS	8f9cdc133bb6a6d946060facee8ab36275fd4d40fed591cefe73652535f0522b
 attribution-2026-11-23-stageA-types.tsv	the stage A re-freeze's moved lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	653363c8b33d3b07e50d1d2c69fd38e854ae62daba7901eec9e3043a747f3cf4
 attribution-2026-11-30-stageB-types.tsv	the stage B re-freeze's moved lines, by the commit of main (or the replay's tool) that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	78bf6ef89795aae3340e525ec5746e35ca3d1c19875ca205fbec7ef2dd5b0d54
+# THE MERGE OF MAIN AT f9d7c7c530 (stage C). CONFIRMED 2026-12-07, unchanged, the owner's ruling 51 (ruling 52 its
+# answers), stage C, part C3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): TypeOracle re-run
+# at the head 549fbde6af (core as the merge of main at f9d7c7c530, a2b202be20, and the C2 replays left it: main's,
+# ruling 14; the tool unchanged since stage B), on one jar snapshot of the head (port-scratch/mergeC/helpers/refreeze/
+# jars-549fbde6af.sha256), the build's JDK, the Rust parser from //rust/lite-ffi at the same commit: two runs (A, B) byte-identical, byte-identical to the C2 builtin helper's re-ask at 19e4976495 (port-scratch/mergeC/helpers/builtin/oracle)
+# and to the committed type-facts.tsv (34,980 lines with its comments; SHA-256 8f9cdc133bb6a6d946060facee8ab36275fd4d40fed591cefe73652535f0522b, unchanged). Nothing moved: main's
+# PlatformTypes changed one comment line between 8d6bc27c5 and f9d7c7c530; the file is not rewritten. FLOOR
+# (rust/lite-types/tests/type_differential.rs) re-measured over the committed file: 34,889 lines, every one Java's answer
+# (lite-types' differential, cargo release): it stands (a dated line in its comment).

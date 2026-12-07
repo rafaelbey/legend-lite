@@ -11,4 +11,6 @@
 # set gains 12 model texts (rust/oracles/front/MANIFEST.tsv, stage B), 12 document asks; the oracle re-asked of main's
 # Java at 8d6bc27c5, the bare form main's door's (SourceInformation.stripAll, J35); measured: all 29,210 (28,994
 # identical, 216 listed).
+# Re-measured 2026-12-07: the merge of main at f9d7c7c530 (the owner's ruling 51, stage C, part C3): the oracle
+# re-asked of main's Java at f9d7c7c530, unchanged; measured: all 29,210 (28,994 identical, 216 listed); it stands.
 29210
