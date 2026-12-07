@@ -39,7 +39,7 @@ models.tsv.zst	NameAnswers' models: text sha TAB dialect TAB hash, 74,311 lines 
 # added, asked as PureModelContext.resolutionUniverse asks. M equals N on all 31,297; I differs from M on 183. Run A also
 # held M and I against the live compiled model's universe (Compiler.compileModel(text).resolutionUniverse()): 31,297 of
 # 31,297 the same, every model compiling (a measurement, not frozen).
-queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,260 lines since the re-key to the identity re-frozen at stage A (31,297 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end); re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (31,260 lines; at the stage B section); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,008 lines (below)	44109f520c088c14e6431c603342e5c6feb47c649726948f712efcce5111e6c1
+queries.tsv.zst	NameAnswers' queries: query sha TAB model sha TAB hash, 31,260 lines since the re-key to the identity re-frozen at stage A (31,297 before; re-frozen 2026-11-13 by the names landings, at the end; re-frozen 2026-11-23 by the merge of main at 4dfbb5b76, stage A, at the end); re-frozen 2026-12-01 by the merge of main at 8d6bc27c5, stage B (31,260 lines; at the stage B section); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,008 lines (below); RE-KEYED 2026-12-07 to the identity re-frozen at stage C: 33,252 lines (below)	e2c2f37cb44a883d97bb5a06c06dde9d70e4e44d0b3ccb8f0e8674ab6885629e
 # The full texts the hashes are of -- 4,325,762,099 characters of model forms, 51,301,278 bytes of query-form JSON lines
 # ({"sha","dialect","form"}, {"query","model","form"}) -- are archived outside git, for a mismatch to be read once Java is
 # gone: /Users/cocobey73/.local/legend-lite/oracle-archive/names-model-texts-java.jsonl.zst (53,377,759 bytes) and
@@ -316,3 +316,15 @@ attribution-2026-11-30-stageB-rekey-names.tsv	the query pairs' re-key to the ide
 # its uncompressed text in names-texts-java-2026-12-02-stageC.sha256 beside it (checked by decompressing it). Previous
 # SHA-256 of calls.tsv: 49efeb45c43dd19440b5fb8474230caaf7b14540aea24b1bf2b56eefbd864203.
 attribution-2026-12-02-stageC-names.tsv	the stage C re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e038f81fc77119be1e16b945b9ef066528634affd330ae4f098a0993e0eca14a
+# THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE C (2026-12-07, the merge of main at f9d7c7c530, part C3;
+# the probe helper, after the refreeze helper's names (31a916cb49) re-freeze committed): the identity oracle re-frozen
+# at stage C (rust/oracles/identity/hits.tsv f32ed76568a107d2..., c9022266bb) names 33,252 pairs; NameAnswers at the
+# head twice (A --live, B --texts), byte-identical, models, stores, calls and duplicates as committed byte for byte.
+# Kept 33,008 of the 33,008 committed, each line as committed and in the same relative order; dropped 0, each by the
+# identity's own rule for its keys (none: every committed pair is a question of the re-frozen identity still); added
+# 244, the identity's added keys of main's tests (main's core tests now ask their storeless models' questions through
+# the product's door alone (#144's fdbf5e01fe split the core's tests by door: core_tests_integration 80, _h2 80,
+# _sqlite 76, core_tests_exec 3, core_tests_compiler 2, core_edge_tests 1, 2 in all three integration lanes), every
+# one main asks alike). No floor pins the pair count (lite-names' differential reads every line; the typed pairs have
+# no reader yet). Previous SHA-256 of queries.tsv: 44109f520c088c14e6431c603342e5c6feb47c649726948f712efcce5111e6c1.
+attribution-2026-12-07-stageC-rekey-names.tsv	the query pairs' re-key to the identity re-frozen at stage C: every dropped and added pair and its cause (plain text: its own SHA-256)	deb9eba077c028fb716b2d2c93fe33427834222b03cf0644c47d4f252c6491d4
