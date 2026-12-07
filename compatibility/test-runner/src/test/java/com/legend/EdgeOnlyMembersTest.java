@@ -317,6 +317,12 @@ class EdgeOnlyMembersTest {
             // host operation's statement back (RustDialectJson); out 2026-11-30 at the merge of main at 8d6bc27c5)
             // the Rust port's members only the edge reads (pinned 2026-11-30, the merge of main at 8d6bc27c5, measured on
             // the merged tree)
+            // cited 2026-12-07 (stage C, the coordinator's direction 3): quoteIdentifiersRead, ruling 42
+            // (S1008); RustDialects#dialect, rulings 48 and 52 (the upstream and the harness style by name);
+            // ProtocolEmitter#emitElement, PHASE2.md §5 ruling 1 (the user, 2026-11-05: the Java parser, its
+            // product caller, deleted); ExistsJoins#rewrite, the owner's founding direction for the port (the
+            // Java to Rust through an FFI shim, no GraalVM; PHASE1.md §3 and §4 step 3: the dialects the Rust
+            // library's) and ruling 48
             Map.entry("com.legend.compiler.spec.typed.ExecutionContext#quoteIdentifiersRead()",
                     "2026-11-30: the context reader's read of a connection's quoteIdentifiers, refused by name where it does not fold (the owner's ruling 42, S1008); legend-engine's plan text, the edge's, its one reader"),
             Map.entry("com.legend.sql.dialect.RustDialects#dialect(java.lang.String, java.util.function.Supplier)",
@@ -414,6 +420,8 @@ class EdgeOnlyMembersTest {
             // door's; out 2026-11-30 at the merge of main at 8d6bc27c5)
             // the Rust port's legend-engine-level entries the edge alone reaches (2026-11-30, the merge of main at
             // 8d6bc27c5): the records door door.Parse.engineRecords calls, and the Rust library's lambda JSON
+            // cited 2026-12-07 (stage C, the coordinator's direction 3): main's J21 and, for the port's part,
+            // PHASE2.md §5 ruling 1 (the user, 2026-11-05: the parser's entry points the Rust library's)
             Map.entry("com.legend.parser.PmcdParser#parseModel(java.lang.String)",
                     "J21 (2026-11-18; the Rust port, 2026-11-30): one parser (G1), its legend-engine level reached by the edge alone (door.Parse.engineRecords)"),
             Map.entry("com.legend.parser.RustParsers#lambdaJson(java.lang.String, boolean)",

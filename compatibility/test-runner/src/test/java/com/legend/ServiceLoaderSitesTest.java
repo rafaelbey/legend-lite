@@ -47,11 +47,16 @@ class ServiceLoaderSitesTest {
                     "(loader reaches 2)")),
             // the parser's section grammars (#<clinit>() on the Rust port, whose registry loads its overlays once when
             // the class is made: the merge of main at 8d6bc27c5, 2026-11-30, main's #build())
+            // cited 2026-12-07 (stage C, the coordinator's direction 3): PHASE2.md §5 ruling 1 (the user,
+            // 2026-11-05: the parser's entry points switch to Rust over the record codec)
             Map.entry("com.legend.parser.SectionGrammarRegistry#<clinit>()", Set.of("com.legend.spi.SectionGrammar",
                     "(loader reaches 2)")),
             // the Rust port's two seams (2026-11-03 and 2026-11-05; pinned at the merge of main at 8d6bc27c5,
             // 2026-11-30): the SQL layer's dialects and the parser's doors find the Rust library's provider through
             // their META-INF/services (neither depends on ffi code), each once, when its holder class is made
+            // cited 2026-12-07 (stage C, the coordinator's direction 3): the parser's, PHASE2.md §5 ruling 1
+            // (the user, 2026-11-05); the dialects', the owner's founding direction for the port (the Java to
+            // Rust through an FFI shim, no GraalVM), carried out by PHASE1.md §3 (the FFI shape) and §4 step 3
             Map.entry("com.legend.parser.RustParsers$Found#<clinit>()", Set.of("com.legend.parser.RustParsers",
                     "(loader reaches 2)")),
             Map.entry("com.legend.sql.dialect.RustDialects$Found#<clinit>()",
@@ -86,6 +91,9 @@ class ServiceLoaderSitesTest {
                     Set.of("com.legend.exec.PostgresCells")),
             // the Rust port's two providers (pinned at the merge of main at 8d6bc27c5, 2026-11-30): the dialects and the
             // parser's doors the Rust library answers, each in its seam library's jar
+            // cited 2026-12-07 (stage C, the coordinator's direction 3): the parser's, PHASE2.md §5 ruling 1
+            // (the user, 2026-11-05); the dialects', the owner's founding direction for the port (the Java to
+            // Rust through an FFI shim, no GraalVM), carried out by PHASE1.md §3 (the FFI shape) and §4 step 3
             Map.entry("librust_dialect.jar!/META-INF/services/com.legend.sql.dialect.RustDialects",
                     Set.of("com.legend.ffi.RustDialectProvider")),
             Map.entry("librust_parser.jar!/META-INF/services/com.legend.parser.RustParsers",
