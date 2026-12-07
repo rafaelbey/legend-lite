@@ -288,7 +288,11 @@ public final class PeRatchets {
             "own_corpus.matched 3435 -> 3445 (2026-12-06, piece 2A stacked on the honest-verdicts build, measured by"
                     + " //parser-equivalence:update_ratchets): piece 2A's new tests' models (AnyCastAtPuresDoorH2Test's,"
                     + " PlanEnvelopeOrderH2Test's plan store, OrderedAssertsTest's classes with their navigation; its helper"
-                    + " taking a lambda is a resource, legend-pure's grammar); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)");
+                    + " taking a lambda is a resource, legend-pure's grammar); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3445 -> 3456 (2026-12-07, the Arrow data path's P0, measured by"
+                    + " //parser-equivalence:update_ratchets): the new tests' models (ArrowScorecardTest's bench relation and"
+                    + " its query, PureV1ApiTest's 2,500-row store and its query); a floor rising, the user's standing word"
+                    + " of 2026-11-24 (\"parser bumps are always okay\"); UP)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
