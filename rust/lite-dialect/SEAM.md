@@ -176,6 +176,11 @@ Each answer is one JSON value. "string" is a JSON string, `[string]` an array of
   `ROLLBACK TO SAVEPOINT legend_verdicts`, `RELEASE SAVEPOINT legend_verdicts`; null on every other dialect.
 - `fusedStatementBudget` (main's 2026-11-05): the most characters a fused verdict statement may have -- SQLite and
   BigQuery 500,000, ClickHouse 100,000, every other 2,147,483,647 (Java's `Integer.MAX_VALUE`).
+- `finestTimestampDigits` (main's #153, `49c17cc978`; since the merge of main at `2a35b99442`, 2026-12-08): the digits
+  of a second the database's finest date-time keeps (`SqlDdl.ColumnType.Kind.TIMESTAMP_FINEST`) -- 9 where it has a
+  nanosecond type (DuckDB, H2, SQLite, Trino, ClickHouse, Snowflake), 6 for Postgres, Databricks, BigQuery, MariaDB and
+  MySQL, 3 for MongoDB, as main's Java states each; a finer value is refused, never cut (S181). The JVM shim's
+  `finestTimestampDigits` reads it (`ffi.RustDialect`), as it reads `timestampColumnDigits`.
 - `keysSnapshot`: a `SqlDialect.KeysSnapshot` name (`TRANSACTION`, `REPEATABLE_READ`, `SERIALIZABLE`, `NONE`), or,
   where the dialect refuses it, `{"refused": {"kind": <kind>, "message": <message>}}` (§5's kind and message; the JVM
   throws it when `keysSnapshot()` is called, not when the facts are read).

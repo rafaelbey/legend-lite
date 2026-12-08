@@ -2173,12 +2173,12 @@ stage's re-freeze (D3, 2026-12-08) they are main's at `2a35b99442`, every such m
 `oracles/mir/attribution-2026-12-08-stageD.tsv`).
 
 **2026-12-08 (D3; the mir helper's runs, port-scratch/mergeD/helpers/mir/runs/bz2.testlogs).** Over the re-frozen
-oracles every dialect renders all of its distinct statements as main's Java does (the floors of the oracles'
-paragraph above, DuckDb 152,424 to MongoDb 23,365), SQLite's 44,989 less S1113's six, which answer as the deliberate
-list names them (6 met of 6); main's own suite at `2a35b99442` (`suite-2a35b99442`, 8,483 lines, and `-settings`,
-H2 with legend-engine's settings, 7,453) 0 mismatches; the typing pass 136,060 distinct statements, 8,797,843 facts;
-the crash pass over the re-keyed `crashes.jsonl` (7,082) no panic on any dialect; the MIR round trip 142,141 distinct
-texts read back.
+oracles every dialect renders all of its distinct statements as main's Java does (the floors of "Since `main`'s merge at
+`2a35b99442`" near this file's head, DuckDb 152,424 to MongoDb 23,365), SQLite's 44,989 less S1113's six, which answer
+as the deliberate list names them (6 met of 6); main's own suite at `2a35b99442` (`suite-2a35b99442`, 8,483 lines, and
+`-settings`, H2 with legend-engine's settings, 7,453) 0 mismatches; the typing pass 136,060 distinct statements,
+8,797,843 facts; the crash pass over the re-keyed `crashes.jsonl` (7,082) no panic on any dialect; the MIR round trip
+142,141 distinct texts read back.
 
 Register rows S181 and S367, which this file cites above, were amended on main within the stage, neither so that an
 answer here moves: S181 by edition (2026-12-05, #153, `dfa07c8a5a`: legend-engine's door sends an `executeInDb`'s text
