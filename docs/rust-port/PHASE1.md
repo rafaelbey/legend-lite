@@ -736,6 +736,28 @@ That file and both measures are byte-equal to `main`'s, and they failed the same
 against the new engine module, is byte for byte the file it replaces (66 inputs, none left, none joined, no answer moved;
 engine corpus 9,134 inputs, 9,068 matched; showcase 123 of 123; lite projects 168 of 168).
 
+**Re-frozen 2026-12-08** (the owner's rulings 16, 46 and 53, PHASE3_SHIM_DESIGN.md §10; stage D, the merge of `main` at
+`2a35b99442`, by the recipe below with one difference): `//wasm:planner`, `//wasm:engine_planner` and `//sdlc-server:page`
+are now TeaVM's build in `main`'s own suite at `2a35b99442` (mainD-base: 697 targets, 692 passed, 4 skipped, and
+`//pct:pct_channel_b_lite_postgres_standard` failed, `main`'s own). The difference: mainD-base's `bazel-bin` planner and
+engine module had been rebuilt by another helper's probe before the snapshot, so all three modules were taken from the
+disk cache by the digests that suite's build events name; each file's SHA-256 is its digest. `main` added no
+`teavm_wasm` target (the same seven at both merge points) and its PlanJson stays 61. Each module exports the same names
+as before (52, 20 and 22), so what moved is `main`'s Java they compile (#148 to #162). SHA-256: the planner's
+`classes.wasm` `c293510e2145fe8efedb9edc6de785e0b8e5d81d8c24bf5e9003d2b7af65f3e8` (9,264,637 bytes; was `6ae1bebf...`),
+the engine module's `03cb118f611b80d69034cdb5f3b30bb1f8b18d7aa211c517869febabfb2c3897` (9,401,180 bytes; was
+`7d6e26d8...`), the page's `787f72a4d666f6fca49797091e9522ac6c5eb66c7936bc520b6f6756867b9f3d` (5,292,790 bytes; was
+`2bafb4aa...`), the three runtimes `05a76aac...`, unchanged. The BUILD comments carry them. No rebuild or no-cache compile
+was made at `2a35b99442`, so the start-function notes above are the ones measured at `8d6bc27c5`. Of the 121 tests that
+read the three modules (stage C's 120 and `//tools/guards:inventory_test`, which reaches them as repository files; two
+guards incompatible, as in `main`'s suite), 117 of 119 pass without cached results, among them `//wasm:differential_test`
+(69 of 69: 55 planned, 14 refused identically). The two others are stage C's: `//datacube:timeseries_sql_measure` and
+`:ts_examples_measure`, manual measures with the "inRun, G4" refusal thrown by `engine-client/src/run-frame.ts`, which
+`main` has not changed since `8d6bc27c5`, where they failed the same way; `main`'s answer at `2a35b99442` is inferred, not
+run. `wasm/frozen_module_differs.json`, regenerated as before against the new engine module, is byte for byte the file it
+replaces (66 inputs, none left, none joined, no answer moved; engine corpus 9,134 inputs, 9,068 matched; showcase 123 of
+123; lite projects 168 of 168).
+
 **How the next merge of `main` re-derives the three modules** (stage B's recipe, 2026-12-01; the port cannot build them:
 TeaVM cannot compile core's Rust-backed dialects): in a pristine checkout of the merged `main` commit, after `main`'s own
 suite has run there, snapshot `bazel-bin/{wasm/planner,wasm/engine_planner,sdlc-server/page}/{classes.wasm,
