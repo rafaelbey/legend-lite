@@ -595,6 +595,12 @@ class JavaEvalLedgerTest {
                     // the result boundary program's phase 5; DatabaseConnector.decoding().nonFiniteJson): the typed
                     // reader's parse of such a cell, the token kept to be written back; nothing computed
                     "NonFiniteJson.java",
+                    // 2026-12-08, SPIKE S2 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md (measure only, branch
+                    // claude/arrow-p1-s2-s3; decision 1 PROPOSED, awaiting the owner's ruling): an Arrow-backed batch, a
+                    // source's Arrow buffers held as they are behind result.Batch's one accessor -- each cell read from
+                    // its buffer as the carrier the session would have handed (Long, Double, Boolean, String); nothing
+                    // computed or compared, any other kind refused by name
+                    "ArrowBackedBatch.java",
                     "Statements.java", "JdbcStatements.java",
                     // ExecutionResult.java renamed TypedSide.java 2026-10-29 (the result boundary program's track D: the
                     // judges' collected side, its old-door role gone); Executor.java left 2026-10-27: deleted (phase 5)
