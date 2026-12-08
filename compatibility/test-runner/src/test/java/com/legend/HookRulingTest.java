@@ -626,7 +626,10 @@ class HookRulingTest {
      *  {@code raiseMessage} has no hook there: since K10 the edge raises as the product
      *  ({@link #theEdgesDialectsRaiseAsTheProductSinceK10}). Until 2026-11-30 this read the jars for
      *  {@code sql.dialect.SpellingArm} (deleted with this fit: the Java dialects are shims, and the port's edge has no
-     *  Java dialect). */
+     *  Java dialect). Since the merge of main at {@code 2a35b99442} (stage D, 2026-12-08; the owner's ruling 54) the
+     *  library has no style: main took {@code raw} off its hooks and deleted its edge's and its tests' harness's
+     *  dialects (the setup-SQL build, #153), and the library deleted the styles' modules with them -- so the guard
+     *  asserts both modules gone and no source, the seam's included, reading a style; no hook is left to place. */
     @Test
     void onlyTheEdgeOverridesASpellingHook() throws java.io.IOException {
         Map<String, String> sources = new java.util.TreeMap<>();
@@ -636,15 +639,21 @@ class HookRulingTest {
             sources.put(at >= 0 ? path.substring(at + "/rust/lite-dialect/".length()) : path,
                     java.nio.file.Files.readString(f));
         }
-        assertTrue(sources.containsKey("src/upstream.rs") && sources.containsKey("src/raw_sql.rs"),
-                "the styles' modules are read: " + sources.keySet());
+        // the library's sources are read, and the styles' modules are gone (2026-12-08, ruling 54: until then both were
+        // asserted read, and a hook gone from its module planted)
+        assertTrue(sources.containsKey("src/seam.rs") && sources.containsKey("src/renderer.rs"),
+                "the library's sources are read: " + sources.keySet());
+        assertTrue(!sources.containsKey("src/upstream.rs") && !sources.containsKey("src/raw_sql.rs"),
+                "a style's module is back: " + sources.keySet());
         assertEquals(List.of(), spellingHookProblems(sources), "a spelling hook outside its style");
-        // the guard bites: a product source reading a style, and a hook gone from its style's module
+        // the guard bites: a product source reading a style, the seam too (no source reads one since 2026-12-08)
         Map<String, String> planted = new java.util.TreeMap<>(sources);
         planted.put("src/planted.rs", "fn x(d: &D) -> bool { matches!(d.ansi_state().style.get(), "
                 + "crate::upstream::Style::Harness) }");
-        planted.put("src/raw_sql.rs", sources.get("src/raw_sql.rs").replace("pub fn raw<", "pub fn raw_text<"));
-        assertEquals(2, spellingHookProblems(planted).size(), spellingHookProblems(planted).toString());
+        planted.put("src/seam.rs", sources.get("src/seam.rs")
+                + "\nfn y(d: &D) -> Style { crate::upstream::style(d) }\n");
+        assertEquals(List.of("src/planted.rs reads a style outside the styles' modules",
+                "src/seam.rs reads a style outside the styles' modules"), spellingHookProblems(planted));
     }
 
     /** Main's spelling hooks ({@link #SPELLING_HOOKS} less {@code raiseMessage}), by method, and the style module's
@@ -652,14 +661,17 @@ class HookRulingTest {
      *  until then the upstream style's, with {@code spellingPasses}, {@code scanOrderPasses} and {@code dateTimeFormat},
      *  which main's step 8 and B9 deleted -- shrinks). TEMPORARY at the merge of main at 2a35b99442 (stage D's D1,
      *  2026-12-08): main's setup-SQL build (2026-12-05) took {@code raw} off its list, the product's own DuckDB and
-     *  Postgres adapting legend-engine's H2 text; its row here leaves with {@code raw_sql.rs} and the seam op in D2's
-     *  lite-dialect deletions (the owner's ruling 54), which still stand until then. */
-    static final Map<String, List<String>> RUST_SPELLING_HOOKS = Map.of("raw", List.of("src/raw_sql.rs", "raw"));
+     *  Postgres adapting legend-engine's H2 text; its row here left with {@code raw_sql.rs} and the seam op in D2's
+     *  lite-dialect deletions (the owner's ruling 54; the dialect helper's theme 9, 2026-12-08): none is left. */
+    // ("raw" -> src/raw_sql.rs's raw: out 2026-12-08 at D2, the dialect helper's theme 9 -- main's SqlDialect.raw went
+    // with #153, 85546560c6, and the library's op, raw_sql.rs and its eleven arms with it; the owner's ruling 54. A
+    // shrink: no hook of main's is a style's, as main's SPELLING_HOOKS holds raiseMessage alone)
+    static final Map<String, List<String>> RUST_SPELLING_HOOKS = Map.of();
 
-    /** The library's sources that may read a style: the two styles' modules and the seam, which makes a dialect in one
-     *  from its spec. */
-    static final java.util.Set<String> STYLE_READERS = java.util.Set.of("src/upstream.rs", "src/raw_sql.rs",
-            "src/seam.rs");
+    /** The library's sources that may read a style: none since 2026-12-08 (D2's theme 9, ruling 54: the styles'
+     *  modules, src/upstream.rs and src/raw_sql.rs, deleted with main's edge and harness dialects, and the seam makes no
+     *  dialect in a style -- a spec naming one is refused by name). Until then the two modules and the seam. */
+    static final java.util.Set<String> STYLE_READERS = java.util.Set.of();
 
     /** What breaks the rule in the library's sources (path -> text; tests aside): a hook its style's module does not
      *  declare or no product dialect calls, and a source other than the styles' modules and the seam reading a
