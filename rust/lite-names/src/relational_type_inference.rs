@@ -147,9 +147,9 @@ fn infer_in<'a>(
                     Some(T::RelationalDataTypeBigInt(_)) => Some(big_int()),
                     Some(at @ (T::RelationalDataTypeDecimal(_) | T::RelationalDataTypeNumeric(_))) => Some(capped(&at)),
                     // a REAL too, as lite typed it until 2026-11-13 (2026-11-17, PR #102's 36cd4cd3c, its row S500)
-                    Some(T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_)) => {
-                        Some(double())
-                    }
+                    Some(
+                        T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_),
+                    ) => Some(double()),
                     _ => None,
                 },
                 // average and divide are DOUBLE whatever their arguments, which the engine's one rule each does not read
@@ -270,9 +270,9 @@ fn infer_in<'a>(
                     Some(T::RelationalDataTypeTinyInt(_) | T::RelationalDataTypeSmallInt(_)) => Some(integer()),
                     Some(T::RelationalDataTypeInteger_(_) | T::RelationalDataTypeBigInt(_)) => Some(big_int()),
                     Some(at @ (T::RelationalDataTypeDecimal(_) | T::RelationalDataTypeNumeric(_))) => Some(capped(&at)),
-                    Some(T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_)) => {
-                        Some(double())
-                    }
+                    Some(
+                        T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_),
+                    ) => Some(double()),
                     _ => None,
                 },
                 "plus" => operator(Arith::Plus, &f.args, db, ctx, expanding)?,
@@ -532,7 +532,10 @@ fn is_numeric(t: &T) -> bool {
 }
 
 fn approximate(t: &T) -> bool {
-    matches!(t, T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_))
+    matches!(
+        t,
+        T::RelationalDataTypeFloat_(_) | T::RelationalDataTypeDouble_(_) | T::RelationalDataTypeReal(_)
+    )
 }
 
 fn is_decimal_kind(t: &T) -> bool {
@@ -552,7 +555,11 @@ fn integer_width(t: &T) -> i32 {
 
 fn promote(a: &T, b: &T) -> T {
     if approximate(a) || approximate(b) {
-        return if std::mem::discriminant(a) == std::mem::discriminant(b) { a.clone() } else { double() };
+        return if std::mem::discriminant(a) == std::mem::discriminant(b) {
+            a.clone()
+        } else {
+            double()
+        };
     }
     let da = is_decimal_kind(a);
     let dbx = is_decimal_kind(b);
@@ -563,7 +570,11 @@ fn promote(a: &T, b: &T) -> T {
         let scale = scale(a).max(scale(b));
         return decimal(integer_digits(a).max(integer_digits(b)).wrapping_add(scale), scale);
     }
-    if integer_width(a) >= integer_width(b) { a.clone() } else { b.clone() }
+    if integer_width(a) >= integer_width(b) {
+        a.clone()
+    } else {
+        b.clone()
+    }
 }
 
 /// `textWidth(t)`: the widest text a database writes for a value of a kind of fixed width, or -1 (concat's non-string

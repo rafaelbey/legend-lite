@@ -1174,9 +1174,19 @@ fn the_type_inference_safe_type_and_rules_are_the_engines() {
         let varchar = |size| T::RelationalDataTypeVarchar(Arc::new(lite_model::RelationalDataTypeVarchar { size }));
         // a case over numeric branches is the database's promotion since 2026-11-17 (the owner's ruling on register row
         // S1006: PR #102's rules, its row S500)
-        let double = Some(T::RelationalDataTypeDouble_(Arc::new(lite_model::RelationalDataTypeDouble_ {})));
-        assert_eq!(infer(0), double.clone(), "case over a FLOAT and an INTEGER: DOUBLE (the engine's: FLOAT)");
-        assert_eq!(infer(1), double, "case over a BIGINT and a FLOAT: DOUBLE (the engine's: no type)");
+        let double = Some(T::RelationalDataTypeDouble_(Arc::new(
+            lite_model::RelationalDataTypeDouble_ {},
+        )));
+        assert_eq!(
+            infer(0),
+            double.clone(),
+            "case over a FLOAT and an INTEGER: DOUBLE (the engine's: FLOAT)"
+        );
+        assert_eq!(
+            infer(1),
+            double,
+            "case over a BIGINT and a FLOAT: DOUBLE (the engine's: no type)"
+        );
         assert_eq!(infer(2), Some(varchar(5)), "two CHARs: VARCHAR(5)");
         assert_eq!(infer(3), Some(varchar(4)), "CHAR(3), VARCHAR(4): VARCHAR(4)");
         assert_eq!(
@@ -1194,7 +1204,11 @@ fn the_type_inference_safe_type_and_rules_are_the_engines() {
         );
         assert_eq!(infer(6), Some(varchar(3)), "substring of a CHAR(3)");
         assert_eq!(infer(7), None, "substring of an INTEGER: no type");
-        assert_eq!(infer(8), Some(varchar(4)), "sub of two VARCHARs: their safe type (the engine's: the first's)");
+        assert_eq!(
+            infer(8),
+            Some(varchar(4)),
+            "sub of two VARCHARs: their safe type (the engine's: the first's)"
+        );
         assert_eq!(infer(9), None, "sub of a VARCHAR and an INTEGER: no rule");
         assert_eq!(infer(10), None, "group_concat: no rule");
     });
@@ -1261,8 +1275,16 @@ fn the_operators_and_aggregates_are_typed_by_the_engines_rules() {
         assert_eq!(infer(4), None, "plus of a VARCHAR: no rule");
         // since 2026-11-17 (the owner's ruling on register row S1006: PR #102's rules, its row S500): the numeric
         // operators over numerics are the database's promotion over every argument
-        assert_eq!(infer(5), double, "plus of an INTEGER and a FLOAT: DOUBLE (the engine's: the first's)");
-        assert_eq!(infer(6), double, "plus of a BIGINT and a FLOAT: DOUBLE (the engine's: no rule)");
+        assert_eq!(
+            infer(5),
+            double,
+            "plus of an INTEGER and a FLOAT: DOUBLE (the engine's: the first's)"
+        );
+        assert_eq!(
+            infer(6),
+            double,
+            "plus of a BIGINT and a FLOAT: DOUBLE (the engine's: no rule)"
+        );
         assert_eq!(
             infer(7),
             Some(T::RelationalDataTypeNumeric(Arc::new(
@@ -1270,13 +1292,21 @@ fn the_operators_and_aggregates_are_typed_by_the_engines_rules() {
             ))),
             "minus of a NUMERIC and an INTEGER: the first's"
         );
-        assert_eq!(infer(8), integer, "minus of one argument: its own (the engine's: no rule)");
+        assert_eq!(
+            infer(8),
+            integer,
+            "minus of one argument: its own (the engine's: no rule)"
+        );
         assert_eq!(
             infer(9),
             float,
             "times: the safe type of the first two, the third unread"
         );
-        assert_eq!(infer(10), integer, "times of one argument: its own (the engine's: no type)");
+        assert_eq!(
+            infer(10),
+            integer,
+            "times of one argument: its own (the engine's: no type)"
+        );
         assert_eq!(infer(11), double, "divide: DOUBLE");
         assert_eq!(infer(12), double, "average: DOUBLE");
         assert_eq!(infer(13), integer, "sum of a SMALLINT: INTEGER");
@@ -1286,7 +1316,11 @@ fn the_operators_and_aggregates_are_typed_by_the_engines_rules() {
         assert_eq!(infer(17), float, "float literals: FLOAT");
         assert_eq!(infer(18), None, "upper: no rule");
         assert_eq!(infer(19), None, "lower: no rule");
-        assert_eq!(infer(20), double, "sum of a REAL: DOUBLE, as of a FLOAT (the engine's: no rule)");
+        assert_eq!(
+            infer(20),
+            double,
+            "sum of a REAL: DOUBLE, as of a FLOAT (the engine's: no rule)"
+        );
         let arena = lite_base::QueryArena::new();
         let sig = view_signatures::of(&arena, &ix, &db, &v).unwrap();
         assert_eq!(
@@ -1295,7 +1329,11 @@ fn the_operators_and_aggregates_are_typed_by_the_engines_rules() {
             "a column no rule types: Any[0..1]"
         );
         assert_eq!(sig.columns()[17].to_string(), "L1:Float[0..1]");
-        assert_eq!(sig.columns()[5].to_string(), "P6:Float[0..1]", "plus of an INTEGER and a FLOAT: a Float column");
+        assert_eq!(
+            sig.columns()[5].to_string(),
+            "P6:Float[0..1]",
+            "plus of an INTEGER and a FLOAT: a Float column"
+        );
     });
 }
 
@@ -1335,20 +1373,40 @@ fn no_step_backwards_in_the_type_inference() {
             )
             .unwrap()
         };
-        let varchar = |size| Some(T::RelationalDataTypeVarchar(Arc::new(lite_model::RelationalDataTypeVarchar { size })));
-        let double = Some(T::RelationalDataTypeDouble_(Arc::new(lite_model::RelationalDataTypeDouble_ {})));
-        let float = Some(T::RelationalDataTypeFloat_(Arc::new(lite_model::RelationalDataTypeFloat_ {})));
-        let date = Some(T::RelationalDataTypeDate_(Arc::new(lite_model::RelationalDataTypeDate_ {})));
-        let timestamp = Some(T::RelationalDataTypeTimestamp(Arc::new(lite_model::RelationalDataTypeTimestamp {})));
-        let real = Some(T::RelationalDataTypeReal(Arc::new(lite_model::RelationalDataTypeReal {})));
-        let dec = Some(T::RelationalDataTypeDecimal(Arc::new(lite_model::RelationalDataTypeDecimal {
-            precision: 10,
-            scale: 2,
-        })));
+        let varchar = |size| {
+            Some(T::RelationalDataTypeVarchar(Arc::new(
+                lite_model::RelationalDataTypeVarchar { size },
+            )))
+        };
+        let double = Some(T::RelationalDataTypeDouble_(Arc::new(
+            lite_model::RelationalDataTypeDouble_ {},
+        )));
+        let float = Some(T::RelationalDataTypeFloat_(Arc::new(
+            lite_model::RelationalDataTypeFloat_ {},
+        )));
+        let date = Some(T::RelationalDataTypeDate_(Arc::new(
+            lite_model::RelationalDataTypeDate_ {},
+        )));
+        let timestamp = Some(T::RelationalDataTypeTimestamp(Arc::new(
+            lite_model::RelationalDataTypeTimestamp {},
+        )));
+        let real = Some(T::RelationalDataTypeReal(Arc::new(
+            lite_model::RelationalDataTypeReal {},
+        )));
+        let dec = Some(T::RelationalDataTypeDecimal(Arc::new(
+            lite_model::RelationalDataTypeDecimal {
+                precision: 10,
+                scale: 2,
+            },
+        )));
         for i in [0, 1, 2, 3, 4] {
             assert_eq!(infer(i), None, "an untyped argument leaves no type ({i})");
         }
-        assert_eq!(infer(5), varchar(20), "plus over VARCHAR(10) and VARCHAR(20): their safe type");
+        assert_eq!(
+            infer(5),
+            varchar(20),
+            "plus over VARCHAR(10) and VARCHAR(20): their safe type"
+        );
         assert_eq!(infer(6), date, "sub over DATEs");
         assert_eq!(infer(7), timestamp, "minus over TIMESTAMPs");
         assert_eq!(infer(8), date, "minus over DATEs");
@@ -1379,12 +1437,21 @@ fn no_step_backwards_in_the_type_inference() {
         assert_eq!(infer(33), None, "sum of a BIT");
         let arena = lite_base::QueryArena::new();
         let sig = view_signatures::of(&arena, &ix, &db, &v).unwrap();
-        assert_eq!(sig.columns()[0].to_string(), "MX:meta::pure::metamodel::type::Any[0..1]");
+        assert_eq!(
+            sig.columns()[0].to_string(),
+            "MX:meta::pure::metamodel::type::Any[0..1]"
+        );
         assert_eq!(sig.columns()[5].to_string(), "PV:String[0..1]");
         assert_eq!(sig.columns()[9].to_string(), "CB:Float[0..1]");
         assert_eq!(sig.columns()[20].to_string(), "XB:Float[0..1]");
-        assert_eq!(sig.columns()[32].to_string(), "SS:meta::pure::metamodel::type::Any[0..1]");
-        assert_eq!(sig.columns()[33].to_string(), "SB:meta::pure::metamodel::type::Any[0..1]");
+        assert_eq!(
+            sig.columns()[32].to_string(),
+            "SS:meta::pure::metamodel::type::Any[0..1]"
+        );
+        assert_eq!(
+            sig.columns()[33].to_string(),
+            "SB:meta::pure::metamodel::type::Any[0..1]"
+        );
     });
 }
 
