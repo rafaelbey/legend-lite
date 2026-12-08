@@ -289,7 +289,7 @@ branches it names), and the `docs/GATES.md` entry of 2026-12-08. Every spike pas
 
 | Spike | Verdict | What it found |
 |---|---|---|
-| S1 | PASS | `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. A 12-function FFM binding, resolved from the image the JDBC driver already loads, streams 10M x 5 to IPC bytes in 258 ms, against the 1.5 s bar and JDBC's 5,515 ms. pyarrow reads equal values. No leak by an exact release count, but Native Memory Tracking cannot see DuckDB's memory |
+| S1 | PASS | `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. A 12-function FFM binding, resolved from the image the JDBC driver already loads, streams 10M x 5 to IPC bytes in 258 ms (execution and the sort included, about 512 MB to an in-memory sink; 461 ms to a file), against the 1.5 s bar and the same run's JDBC read, 5,515 ms. pyarrow reads equal values. No leak by an exact release count, but Native Memory Tracking cannot see DuckDB's memory |
 | S2 | PASS | `Batch.Representation` in `//core:result` (`ByteBuffer`s, no FFM type); `exec.ArrowBackedBatch`; `//core:arrow_writer_test` green; `//wasm:planner` and `//native:compiler` build with no exec jar on their classpaths. `//wasm:engine_planner` grows 136 bytes (the writer's framing branch, no Arrow-backed class) |
 | S3 | PASS | The downcalls in `//adbc`, outside the judged jars; exec's glue in `com.legend.exec`. Both guardrail suites green after seven guard edits, one of them a loosened rule (`EXEC_MAY_REACH` + `com.legend.adbc`). No existing guard reads `//adbc` |
 | S4 | PASS | The JDK server's cost is its 4,096-byte chunked encoder, not the heap copies. Jetty 12 saves 0.33-0.39 s of server CPU per GB at 1 client and 1.6-2.1 s at 8. That is under 3% of today's 7 s answer and about a fifth of P2's |
@@ -300,7 +300,7 @@ What the spikes put to the owner: decisions 1 and 3 (their recommendations now c
 (the records' hazards): `:memory:NAME` through ADBC is a FILE in the working directory; one file opened by both
 routes is two diverging instances, with no refusal; DuckDB's export leaves the bytes under a null slot unspecified,
 so a byte pin of an answer (the scorecard's `arrow.same_answer`) must compare values or zero those slots; the driver's
-table has no `release`; and the new module needs guards of its own (P2 item 6), since none of today's reads it.
+table has no `release` of its own (its batches' releases all ran); and the new module needs guards of its own (P2 item 6), since none of today's reads it.
 
 ### P2. DuckDB over ADBC, end to end
 

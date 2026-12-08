@@ -2,7 +2,7 @@
 
 The plan is `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md`, section 4, P1. The spikes measure only, and nothing they built
 lands. Each spike ran in its own worktree on its own scratch branch, pushed only to the contributor's fork
-(`rafaelbey/legend-lite`). Each started from P0's `841c5bf3e4`. This branch carries the records and nothing else. The
+(`rafaelbey/legend-lite`). Each started from P0's `841c5bf3e4`. This branch carries no code: the records, the plan's P1 section and decision rows, and a `docs/GATES.md` entry. The
 spike code the records cite (`spikes/arrow-p1/...`, `//adbc`, `core/src/main/adbc`, the `Batch` accessor) lives on the
 spike branches, at the commits below.
 
@@ -22,6 +22,14 @@ spike branches, at the commits below.
 - **The timings in the three records are preliminary.** They were taken while other agents' Bazel builds ran on the
   same machine. Section "The quiet re-run" below holds the numbers re-measured one spike at a time. Where the two
   differ, the quiet re-run is the number of record.
+- **What S1's 258 ms covers.** The judged row runs from the statement's execution (DuckDB executes as a stream, so
+  the `ORDER BY`'s work lands in the first `get_next`) through every batch framed and read once by an in-memory sink,
+  about 512 MB (511,897,224 bytes). Written to a file instead it took 461 ms. It leaves out what a process pays once:
+  loading the 107 MB library, about 1.7 s, which the JDBC route pays too, and opening the database, 13 ms. Compare it
+  with the JDBC read of the same run (5,515 ms), not with `docs/GATES.md`'s 2026-11-01 numbers, which come from
+  another run and another route.
+- **DuckDB's driver table has no `release`.** That is the table's own teardown callback, not the release of a
+  batch: S1 counted every array, schema and stream released exactly once.
 - **The bytes under a null slot differ from run to run** in DuckDB's Arrow export (S1). A pin of an answer's bytes,
   such as the scorecard's `arrow.same_answer`, breaks on that route. P2 and P3 must compare values, or zero the null
   slots, before such a pin moves.

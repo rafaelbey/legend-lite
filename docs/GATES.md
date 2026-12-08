@@ -23043,10 +23043,15 @@ in the records' README and replaces them when it lands.
 
 - **S1 (DuckDB's ADBC driver through FFM), PASS.**
   - `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. It is an ADBC 1.1.0
-    driver when asked, with cancel; it fills 54 of its slots and no `release`.
+    driver when asked, with cancel; it fills 54 of its slots, and its table has no `release` (the table's own
+    teardown, not a batch's: every array, schema and stream was released exactly once).
   - A binding of 12 ADBC functions, resolved from the image the JDBC driver already loads, streams the scorecard's
     10M x 5 to IPC bytes in 258 ms (median of 7, the pre-registered row: headers from the buffers' lengths, DuckDB's
     buffers as they are). The repository's copying writer takes 363 ms; the raw JDBC read takes 5,515 ms.
+  - The 258 ms runs from the statement's execution (the sort lands in the first `get_next`) through about 512 MB
+    framed and read once by an in-memory sink; to a file it took 461 ms. It leaves out the library's load, about
+    1.7 s once a process, which JDBC pays too. Compare it with the same run's JDBC read, not with the 2026-11-01
+    numbers above, which come from another run and another route.
   - pyarrow reads values equal to JDBC's getters: 0 differences in 10M rows; DECIMAL compared by unscaled value and
     scale, TIMESTAMP by epoch microseconds.
   - 25 cycles leak nothing by an exact release count and the allocator's statistics. Native Memory Tracking cannot
