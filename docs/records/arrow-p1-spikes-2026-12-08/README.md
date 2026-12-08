@@ -76,6 +76,18 @@ seven reps lie within 4% of each other. These are the numbers of record:
   stayed flat, as in the record.
 - **S5's results** are the record's, row for row.
 
-**S4** is being re-run alone. A build started near the end of its first quiet run, and its 8-client rows spread
-widely (the JDK server's CPU: median 7.72 s, min 4.90 s). Its 1-client rows were tight. The re-run waits for five
-quiet minutes and samples the load every 5 seconds while it runs.
+**S4, 2026-12-08 14:27 EST**, `spikes/arrow-p1/s4/run-timings.sh` at 79960c3ac5, run alone after five quiet minutes
+(a build had started near the end of a first quiet attempt, whose 8-client rows spread from 4.90 s to 7.72 s of the
+JDK server's CPU). Raw output `S4-runs/run3-quiet.txt`; the table is `S4-jdk-vs-jetty.md` section 7a. The load
+sampled every 5 s read 393-672%, which matches the benchmark's own CPU at 8 clients (about 520%), and every row's
+seven reps are tight. These are the numbers of record:
+
+| Per 515 MB answer, server CPU (median) | 1 client | 8 clients at once (4.12 GB) |
+|---|---|---|
+| The JDK server, chunked as P0 streams | 0.21 s | 8.5 s at 1.8 GB/s |
+| The JDK server, the length stated | 0.08 s | 1.4 s at 3.9 GB/s |
+| Jetty 12, its three handlers | 0.05-0.06 s | 1.1-3.4 s at 3.0-6.0 GB/s |
+| Jetty's saving per GB | 0.28-0.31 s (preliminary 0.33-0.39) | 1.2-1.8 s (preliminary 1.6-2.1) |
+
+The cause and the verdict hold: the JDK's 4,096-byte chunked encoder is the cost, `WriteStall` costs nothing
+measurable, and the gap is smaller than the preliminary run's. Decision 2's evidence changes only in its numbers.

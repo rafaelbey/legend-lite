@@ -1,0 +1,175 @@
+# quiet after 264 min; load 123%  Tue Dec  8 14:27:45 EST 2026
+# machine: Apple M4 Max, 16 cores, 64 GB; macOS 26.7.3
+# java: openjdk version "25.0.4.1" 2026-08-18 LTS; commit 79960c3ac5
+# what else was running at the start (ps -Ao pcpu,comm -r | head):
+#    %CPU COMM
+#    99.5 ~/.local/graalvm/bazel-root/f028365a1b1f3f91434bf20ca240d6ce/external/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+#     6.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+#     5.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#     5.3 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+#     3.9 /usr/libexec/trustd
+#     3.7 /usr/libexec/syspolicyd
+#     1.8 /usr/libexec/amfid
+#     1.2 /usr/libexec/searchpartyd
+#     1.2 bash
+# server JVM flags: -Xms1g -Xmx1g -XX:+UseG1GC -XX:MaxDirectMemorySize=1g; client JVM flags: -Xms512m -Xmx512m -XX:+UseG1GC
+# checked jdk: 515000000 bytes, crc32c 336742965, chunked true, 125733 chunks
+# checked jdk-stall: 515000000 bytes, crc32c 336742965, chunked true, 125733 chunks
+# checked jdk-fixed: 515000000 bytes, crc32c 336742965, chunked false, 0 chunks
+# checked jetty: 515000000 bytes, crc32c 336742965, chunked true, 7859 chunks
+# checked jetty-1m: 515000000 bytes, crc32c 336742965, chunked true, 492 chunks
+# checked jetty-async: 515000000 bytes, crc32c 336742965, chunked true, 7859 chunks
+# warmed up
+#raw	server	clients	rep	wall_s	MB_per_s	server_cpu_s	server_sys_s	client_cpu_s	server_alloc_MB	server_gcs	chunks_per_download	chunked
+raw	jdk	1	0	0.204	2521	0.207	0.142	0.122	6.2	0	125733	true
+raw	jdk	8	0	2.268	1817	9.017	8.349	3.531	49.4	0	125733	true
+raw	jdk-stall	1	0	0.206	2501	0.207	0.144	0.125	6.5	0	125733	true
+raw	jdk-stall	8	0	2.242	1837	8.443	7.790	2.944	51.4	0	125733	true
+raw	jdk-fixed	1	0	0.080	6421	0.081	0.045	0.046	0.3	0	0	false
+raw	jdk-fixed	8	0	1.081	3813	1.465	1.172	1.344	2.0	0	0	false
+raw	jetty	1	0	0.062	8372	0.064	0.058	0.043	2.0	0	7859	true
+raw	jetty	8	0	1.321	3118	2.360	2.056	1.716	37.0	0	7859	true
+raw	jetty-1m	1	0	0.047	11059	0.049	0.046	0.033	0.1	0	492	true
+raw	jetty-1m	8	0	0.625	6591	0.999	0.913	0.861	9.8	0	492	true
+raw	jetty-async	1	0	0.060	8516	0.062	0.057	0.042	1.7	0	7859	true
+raw	jetty-async	8	0	1.348	3055	3.625	3.026	1.908	36.2	0	7859	true
+raw	jdk-stall	1	1	0.207	2487	0.208	0.142	0.123	6.5	0	125733	true
+raw	jdk-stall	8	1	2.236	1843	8.624	7.957	3.293	51.4	0	125733	true
+raw	jdk-fixed	1	1	0.078	6565	0.081	0.043	0.045	0.3	0	0	false
+raw	jdk-fixed	8	1	0.989	4165	1.425	1.137	1.208	2.0	0	0	false
+raw	jetty	1	1	0.061	8448	0.063	0.057	0.042	2.0	0	7859	true
+raw	jetty	8	1	1.394	2955	2.537	2.195	1.848	39.3	0	7859	true
+raw	jetty-1m	1	1	0.045	11362	0.046	0.045	0.033	0.1	0	492	true
+raw	jetty-1m	8	1	0.662	6220	1.054	0.951	0.965	11.3	0	492	true
+raw	jetty-async	1	1	0.061	8394	0.062	0.058	0.042	1.7	0	7859	true
+raw	jetty-async	8	1	1.240	3324	3.221	2.727	1.687	32.7	0	7859	true
+raw	jdk	1	1	0.203	2540	0.204	0.141	0.122	6.2	0	125733	true
+raw	jdk	8	1	2.291	1798	9.397	8.717	3.674	49.4	0	125733	true
+raw	jdk-fixed	1	2	0.080	6472	0.080	0.044	0.046	0.3	0	0	false
+raw	jdk-fixed	8	2	1.010	4080	1.402	1.113	1.223	2.0	0	0	false
+raw	jetty	1	2	0.060	8589	0.061	0.056	0.041	2.0	0	7859	true
+raw	jetty	8	2	1.376	2994	2.442	2.123	1.713	38.2	0	7859	true
+raw	jetty-1m	1	2	0.046	11151	0.048	0.046	0.033	0.1	0	492	true
+raw	jetty-1m	8	2	0.645	6391	1.035	0.934	0.892	10.3	0	492	true
+raw	jetty-async	1	2	0.062	8305	0.063	0.058	0.042	1.7	0	7859	true
+raw	jetty-async	8	2	1.265	3256	3.557	3.035	1.701	33.6	0	7859	true
+raw	jdk	1	2	0.205	2516	0.206	0.143	0.122	6.2	0	125733	true
+raw	jdk	8	2	2.254	1828	8.334	7.686	3.165	49.4	0	125733	true
+raw	jdk-stall	1	2	0.204	2520	0.205	0.142	0.126	6.5	0	125733	true
+raw	jdk-stall	8	2	2.319	1776	9.753	9.052	3.899	51.4	0	125733	true
+raw	jetty	1	3	0.061	8380	0.063	0.058	0.042	2.0	0	7859	true
+raw	jetty	8	3	1.574	2618	2.740	2.342	2.146	44.5	0	7859	true
+raw	jetty-1m	1	3	0.047	10997	0.048	0.046	0.034	0.1	0	492	true
+raw	jetty-1m	8	3	0.725	5684	1.141	1.010	1.130	14.1	0	492	true
+raw	jetty-async	1	3	0.061	8416	0.063	0.058	0.042	1.7	0	7859	true
+raw	jetty-async	8	3	1.257	3277	3.442	2.909	1.771	33.9	0	7859	true
+raw	jdk	1	3	0.206	2497	0.207	0.144	0.124	6.2	0	125733	true
+raw	jdk	8	3	2.219	1857	8.496	7.845	3.073	49.4	0	125733	true
+raw	jdk-stall	1	3	0.212	2428	0.213	0.149	0.127	6.5	0	125733	true
+raw	jdk-stall	8	3	2.210	1864	8.052	7.393	3.113	51.4	0	125733	true
+raw	jdk-fixed	1	3	0.080	6474	0.081	0.044	0.046	0.3	0	0	false
+raw	jdk-fixed	8	3	1.083	3803	1.478	1.193	1.353	2.0	0	0	false
+raw	jetty-1m	1	4	0.047	10991	0.048	0.046	0.034	0.1	0	492	true
+raw	jetty-1m	8	4	0.694	5938	1.074	0.964	1.025	12.7	0	492	true
+raw	jetty-async	1	4	0.062	8342	0.062	0.058	0.042	1.7	0	7859	true
+raw	jetty-async	8	4	1.192	3456	3.416	2.911	1.615	32.5	0	7859	true
+raw	jdk	1	4	0.205	2511	0.206	0.143	0.122	6.2	0	125733	true
+raw	jdk	8	4	2.226	1851	8.175	7.546	2.959	49.4	0	125733	true
+raw	jdk-stall	1	4	0.204	2523	0.205	0.143	0.123	6.5	0	125733	true
+raw	jdk-stall	8	4	2.200	1873	7.942	7.311	2.843	51.4	0	125733	true
+raw	jdk-fixed	1	4	0.078	6564	0.082	0.043	0.045	0.3	0	0	false
+raw	jdk-fixed	8	4	1.064	3870	1.472	1.187	1.318	2.0	0	0	false
+raw	jetty	1	4	0.061	8413	0.062	0.058	0.042	2.0	0	7859	true
+raw	jetty	8	4	1.320	3122	2.481	2.154	1.780	38.3	0	7859	true
+raw	jetty-async	1	5	0.060	8616	0.060	0.056	0.041	1.7	0	7859	true
+raw	jetty-async	8	5	1.255	3284	3.284	2.783	1.661	33.4	0	7859	true
+raw	jdk	1	5	0.204	2521	0.205	0.142	0.123	6.2	0	125733	true
+raw	jdk	8	5	2.247	1833	9.210	8.537	3.455	49.4	1	125733	true
+raw	jdk-stall	1	5	0.213	2422	0.214	0.141	0.127	6.5	0	125733	true
+raw	jdk-stall	8	5	2.273	1812	9.599	8.887	3.765	51.4	1	125733	true
+raw	jdk-fixed	1	5	0.082	6307	0.083	0.046	0.047	0.3	0	0	false
+raw	jdk-fixed	8	5	1.069	3854	1.443	1.158	1.308	2.0	0	0	false
+raw	jetty	1	5	0.060	8530	0.062	0.057	0.043	2.0	0	7859	true
+raw	jetty	8	5	1.438	2865	2.529	2.190	1.853	40.0	0	7859	true
+raw	jetty-1m	1	5	0.045	11517	0.046	0.044	0.033	0.1	0	492	true
+raw	jetty-1m	8	5	0.712	5790	1.081	0.970	1.111	13.6	0	492	true
+raw	jdk	1	6	0.208	2477	0.209	0.141	0.125	6.2	0	125733	true
+raw	jdk	8	6	2.197	1876	7.553	6.945	2.967	49.4	0	125733	true
+raw	jdk-stall	1	6	0.201	2568	0.201	0.139	0.121	6.5	0	125733	true
+raw	jdk-stall	8	6	2.253	1829	8.900	8.238	3.522	51.4	0	125733	true
+raw	jdk-fixed	1	6	0.078	6598	0.079	0.043	0.045	0.3	0	0	false
+raw	jdk-fixed	8	6	1.013	4069	1.399	1.112	1.190	2.0	0	0	false
+raw	jetty	1	6	0.064	8016	0.066	0.061	0.044	2.0	0	7859	true
+raw	jetty	8	6	1.645	2505	3.135	2.654	2.554	50.5	0	7859	true
+raw	jetty-1m	1	6	0.050	10359	0.052	0.049	0.036	0.1	0	492	true
+raw	jetty-1m	8	6	0.688	5985	1.091	0.980	0.951	11.6	0	492	true
+raw	jetty-async	1	6	0.061	8416	0.062	0.058	0.042	1.7	0	7859	true
+raw	jetty-async	8	6	1.304	3160	3.505	2.971	1.715	34.0	0	7859	true
+
+# SUMMARY: payload 515000000 bytes (515 MB decimal) per download; MB = 10^6 bytes; each cell median / min over 7 reps (MB/s: median / at the min wall)
+server	clients	wall_s	MB_per_s	server_cpu_s	server_sys_s	client_cpu_s	server_alloc_MB	server_cpu_s_per_GB	chunks_per_download	chunked
+jdk	1	0.205 s / 0.203 s	2516 / 2540 MB/s	0.206 s / 0.204 s	0.142 s / 0.141 s	0.122 s / 0.122 s	6.2 / 6.2 MB	0.400 / 0.397 s/GB	125733	true
+jdk	8	2.247 s / 2.197 s	1833 / 1876 MB/s	8.496 s / 7.553 s	7.845 s / 6.945 s	3.165 s / 2.959 s	49.4 / 49.4 MB	2.062 / 1.833 s/GB	125733	true
+jdk-stall	1	0.206 s / 0.201 s	2501 / 2568 MB/s	0.207 s / 0.201 s	0.142 s / 0.139 s	0.125 s / 0.121 s	6.5 / 6.5 MB	0.402 / 0.391 s/GB	125733	true
+jdk-stall	8	2.242 s / 2.200 s	1837 / 1873 MB/s	8.624 s / 7.942 s	7.957 s / 7.311 s	3.293 s / 2.843 s	51.4 / 51.4 MB	2.093 / 1.928 s/GB	125733	true
+jdk-fixed	1	0.080 s / 0.078 s	6474 / 6598 MB/s	0.081 s / 0.079 s	0.044 s / 0.043 s	0.046 s / 0.045 s	0.3 / 0.3 MB	0.157 / 0.153 s/GB	0	false
+jdk-fixed	8	1.064 s / 0.989 s	3870 / 4165 MB/s	1.443 s / 1.399 s	1.158 s / 1.112 s	1.308 s / 1.190 s	2.0 / 2.0 MB	0.350 / 0.340 s/GB	0	false
+jetty	1	0.061 s / 0.060 s	8413 / 8589 MB/s	0.063 s / 0.061 s	0.058 s / 0.056 s	0.042 s / 0.041 s	2.0 / 2.0 MB	0.121 / 0.119 s/GB	7859	true
+jetty	8	1.394 s / 1.320 s	2955 / 3122 MB/s	2.529 s / 2.360 s	2.190 s / 2.056 s	1.848 s / 1.713 s	39.3 / 37.0 MB	0.614 / 0.573 s/GB	7859	true
+jetty-1m	1	0.047 s / 0.045 s	11059 / 11517 MB/s	0.048 s / 0.046 s	0.046 s / 0.044 s	0.033 s / 0.033 s	0.1 / 0.1 MB	0.092 / 0.088 s/GB	492	true
+jetty-1m	8	0.688 s / 0.625 s	5985 / 6591 MB/s	1.074 s / 0.999 s	0.964 s / 0.913 s	0.965 s / 0.861 s	11.6 / 9.8 MB	0.261 / 0.242 s/GB	492	true
+jetty-async	1	0.061 s / 0.060 s	8416 / 8616 MB/s	0.062 s / 0.060 s	0.058 s / 0.056 s	0.042 s / 0.041 s	1.7 / 1.7 MB	0.121 / 0.117 s/GB	7859	true
+jetty-async	8	1.257 s / 1.192 s	3277 / 3456 MB/s	3.442 s / 3.221 s	2.911 s / 2.727 s	1.701 s / 1.615 s	33.6 / 32.5 MB	0.835 / 0.782 s/GB	7859	true
+
+# server CPU s saved per GB served, median (a minus b), each JDK mode against each Jetty mode
+jdk - jetty @ 1 clients: server CPU 0.278 s per GB (0.143 s per 515 MB); wall 0.144 s; client CPU 0.080 s
+jdk - jetty @ 8 clients: server CPU 1.448 s per GB (0.746 s per 515 MB); wall 0.853 s; client CPU 1.317 s
+jdk - jetty-1m @ 1 clients: server CPU 0.307 s per GB (0.158 s per 515 MB); wall 0.158 s; client CPU 0.089 s
+jdk - jetty-1m @ 8 clients: server CPU 1.802 s per GB (0.928 s per 515 MB); wall 1.559 s; client CPU 2.200 s
+jdk - jetty-async @ 1 clients: server CPU 0.279 s per GB (0.143 s per 515 MB); wall 0.144 s; client CPU 0.080 s
+jdk - jetty-async @ 8 clients: server CPU 1.227 s per GB (0.632 s per 515 MB); wall 0.990 s; client CPU 1.464 s
+jdk-stall - jetty @ 1 clients: server CPU 0.281 s per GB (0.145 s per 515 MB); wall 0.145 s; client CPU 0.082 s
+jdk-stall - jetty @ 8 clients: server CPU 1.479 s per GB (0.762 s per 515 MB); wall 0.848 s; client CPU 1.446 s
+jdk-stall - jetty-1m @ 1 clients: server CPU 0.310 s per GB (0.160 s per 515 MB); wall 0.159 s; client CPU 0.091 s
+jdk-stall - jetty-1m @ 8 clients: server CPU 1.833 s per GB (0.944 s per 515 MB); wall 1.554 s; client CPU 2.328 s
+jdk-stall - jetty-async @ 1 clients: server CPU 0.281 s per GB (0.145 s per 515 MB); wall 0.145 s; client CPU 0.083 s
+jdk-stall - jetty-async @ 8 clients: server CPU 1.258 s per GB (0.648 s per 515 MB); wall 0.985 s; client CPU 1.593 s
+jdk-fixed - jetty @ 1 clients: server CPU 0.035 s per GB (0.018 s per 515 MB); wall 0.018 s; client CPU 0.004 s
+jdk-fixed - jetty @ 8 clients: server CPU -0.264 s per GB (-0.136 s per 515 MB); wall -0.330 s; client CPU -0.540 s
+jdk-fixed - jetty-1m @ 1 clients: server CPU 0.064 s per GB (0.033 s per 515 MB); wall 0.033 s; client CPU 0.013 s
+jdk-fixed - jetty-1m @ 8 clients: server CPU 0.089 s per GB (0.046 s per 515 MB); wall 0.376 s; client CPU 0.343 s
+jdk-fixed - jetty-async @ 1 clients: server CPU 0.036 s per GB (0.018 s per 515 MB); wall 0.018 s; client CPU 0.004 s
+jdk-fixed - jetty-async @ 8 clients: server CPU -0.485 s per GB (-0.250 s per 515 MB); wall -0.193 s; client CPU -0.393 s
+# what else was running at the end (ps -Ao pcpu,comm -r | head):
+#    %CPU COMM
+#    99.4 ~/.local/graalvm/bazel-root/f028365a1b1f3f91434bf20ca240d6ce/external/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+#     6.6 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+#     5.1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+#     4.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#     1.0 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+#     0.8 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+#     0.6 /usr/libexec/airportd
+#     0.6 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+#     0.4 /usr/sbin/bluetoothd
+# S4 exit 0; load samples:       20, max 672%, over 300%:       19  Tue Dec  8 14:29:23 EST 2026
+# load samples (time, total %CPU of every process, every 5 s while S4 ran):
+#   14:27:45 123
+#   14:27:50 541
+#   14:27:55 456
+#   14:28:00 672
+#   14:28:05 496
+#   14:28:10 653
+#   14:28:15 549
+#   14:28:20 609
+#   14:28:25 393
+#   14:28:30 405
+#   14:28:35 398
+#   14:28:40 622
+#   14:28:45 420
+#   14:28:50 481
+#   14:28:55 524
+#   14:29:00 607
+#   14:29:05 641
+#   14:29:11 394
+#   14:29:16 441
+#   14:29:21 462

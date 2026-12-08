@@ -3,7 +3,9 @@
 Spike S4 of the Arrow data path plan (`docs/ARROW_DATA_PATH_PLAN_2026_12_06.md`, P1: measure only, nothing lands).
 Branch `claude/arrow-p1-s4`, cut from `claude/byte-stream-arrow-plan-643271` at 841c5bf3e4 (P0, draft PR #165).
 The benchmark is `spikes/arrow-p1/s4/` (commit 9b36519d82); the jar route's edits are their own commit (section 6).
-**Every timing here is PRELIMINARY:** other agents' Bazel test JVMs ran on the machine throughout (section 4).
+**Every timing in sections 2 to 7 is PRELIMINARY:** other agents' Bazel test JVMs ran on the machine throughout
+(section 4). The numbers of record are the quiet re-run's, section 7a (2026-12-08 14:27 EST); its conclusion is the
+same, with a smaller gap.
 
 ## 1. The question and the pass line (verbatim, the plan's P1 table)
 
@@ -294,11 +296,51 @@ Jetty in its own library outside
 a `Connection: close` or HTTP/1.0 client (section 3's framing check). P0's `WriteStall` has no measurable cost, so it
 is no reason to move.
 
+## 7a. The quiet re-run (the numbers of record)
+
+`spikes/arrow-p1/s4/run-timings.sh` at 79960c3ac5, run alone at 14:27 EST after five quiet minutes in a row (every
+process together under 150% of one core; the start's load 123%). Raw output: `S4-runs/run3-quiet.txt`, with the load
+sampled every 5 s while it ran. The samples read 393-672% (19 of 20 over 300%), which is the benchmark's own load:
+at 8 clients the JDK route's server and client spend (8.5 + 3.2) s of CPU in 2.25 s of wall, about 520%. Every row's
+seven reps are tight (the JDK's 8-client wall 2.20-2.32 s; its server CPU 7.55-9.75 s, where the first quiet attempt
+spread from 4.90 s).
+
+Each cell is the median of 7 reps (min after the slash) for one 515 MB answer per client:
+
+| Server | Clients | Wall (s) | Aggregate (MB/s) | Server CPU (s) | Of it, system (s) | Client CPU (s) |
+|---|---|---|---|---|---|---|
+| jdk (chunked, as P0) | 1 | 0.205 / 0.203 | 2,516 | 0.206 / 0.204 | 0.142 | 0.122 |
+| jdk | 8 | 2.247 / 2.197 | 1,833 | 8.496 / 7.553 | 7.845 | 3.165 |
+| jdk-stall (`WriteStall` on) | 1 | 0.206 / 0.201 | 2,501 | 0.207 / 0.201 | 0.142 | 0.125 |
+| jdk-stall | 8 | 2.242 / 2.200 | 1,837 | 8.624 / 7.942 | 7.957 | 3.293 |
+| jdk-fixed (the length stated) | 1 | 0.080 / 0.078 | 6,474 | 0.081 / 0.079 | 0.044 | 0.046 |
+| jdk-fixed | 8 | 1.064 / 0.989 | 3,870 | 1.443 / 1.399 | 1.158 | 1.308 |
+| jetty (64 KiB writes) | 1 | 0.061 / 0.060 | 8,413 | 0.063 / 0.061 | 0.058 | 0.042 |
+| jetty | 8 | 1.394 / 1.320 | 2,955 | 2.529 / 2.360 | 2.190 | 1.848 |
+| jetty-1m (1 MiB writes) | 1 | 0.047 / 0.045 | 11,059 | 0.048 / 0.046 | 0.046 | 0.033 |
+| jetty-1m | 8 | 0.688 / 0.625 | 5,985 | 1.074 / 0.999 | 0.964 | 0.965 |
+| jetty-async | 1 | 0.061 / 0.060 | 8,416 | 0.062 / 0.060 | 0.058 | 0.042 |
+| jetty-async | 8 | 1.257 / 1.192 | 3,277 | 3.442 / 3.221 | 2.911 | 1.701 |
+
+Against the preliminary numbers (sections 3 and 7):
+- **One client:** the JDK route costs 0.21 s of server CPU (preliminary 0.25-0.26), Jetty 0.05-0.06 s (0.06-0.08).
+  Jetty's three handlers save 0.28-0.31 s of server CPU per GB (preliminary 0.33-0.39), 0.14-0.16 s an answer.
+- **Eight clients (4.12 GB):** the JDK spends 8.5 s at 1.8 GB/s (preliminary 10.0-10.1 s at 1.7-1.8 GB/s); Jetty
+  1.1-3.4 s at 3.0-6.0 GB/s. Jetty saves 1.2-1.8 s of server CPU per GB (preliminary 1.6-2.1).
+- **The cause holds:** with the length stated (`jdk-fixed`) the JDK route costs 0.08 s at one client, about what Jetty
+  does, so the 4,096-byte chunked encoder (125,733 chunks an answer, 69-92% of its CPU in the kernel) is the cost, not
+  the heap copies. `WriteStall` still costs nothing measurable (0.207 s against 0.206 s).
+- **Section 7's recommendation, re-read:** today the JDK's serving cost is about 3% of the 7 s answer and Jetty would
+  save about 2%; after P2 (1.2-1.5 s) the JDK's 0.21 s would be 14-17% of the answer and Jetty's 0.05-0.06 s 3-5%. The
+  gap is real and smaller; the case for Jetty is still P2 at its target, or several large answers at once.
+
 ## 8. What was NOT verified
 
 - **Linux and CI.** macOS arm64 loopback only. Linux's loopback, socket buffers and syscall costs differ; the 8-client
   scaling result may not hold there. Windows not measured.
-- **A quiet machine.** Every timing was taken with 3-9 of 16 cores busy with other agents' builds (section 4).
+- **A quiet machine.** Sections 2 to 7 were taken with 3-9 of 16 cores busy with other agents' builds (section 4).
+  Section 7a re-measured every row alone; the load samples total every process, so they show no outside load only
+  by matching the benchmark's own CPU.
 - **lite's own route.** The spike serves a prepared off-heap buffer; it does not run P0's `LegendHttpServer.Streamed`
   (its 64 KiB hold), `LiteV1Api.Response`, `ArrowWriter` (an array per batch) or a plan. The JDK route measured is the
   floor of P0's copies.

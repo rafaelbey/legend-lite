@@ -23052,8 +23052,8 @@ Proposed by the contributor from them, 2026-12-08, each awaiting the owner's rul
 (S3's home, with exec's reach pinned to the glue's own classes) and decision 11 (P2 builds ADBC; a held database moves
 whole once DuckDB's lanes pass).
 Every spike started from P0's `841c5bf3e4` and was measured on macOS arm64 (M4 Max). The timings below are
-PRELIMINARY where so marked: other builds ran on the machine while they were taken. S1's are re-measured on a quiet
-machine (the records' README, "The quiet re-run"); S4's re-run is pending.
+PRELIMINARY where so marked: other builds ran on the machine while they were taken. S1's and S4's are re-measured on
+a quiet machine (the records' README, "The quiet re-run"; S4's at 14:27 EST).
 
 - **S1 (DuckDB's ADBC driver through FFM), PASS.**
   - `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. It is an ADBC 1.1.0
@@ -23089,9 +23089,11 @@ machine (the records' README, "The quiet re-run"); S4's re-run is pending.
   - On the judged jars, `REFLECTION_BANNED` fails only the binding's two `invokeExact` calls.
   - No ArchUnit rule or census scan reads `//adbc`, and no guard watches `--enable-native-access`.
 - **S4 (the JDK server against Jetty 12, 515 MB off-heap, loopback), PASS.**
-  - One client: the JDK server, chunked as P0 streams, spends 0.25-0.26 s of server CPU; Jetty 12.1.16 spends
-    0.06-0.08 s.
-  - Eight clients (4.12 GB): the JDK spends 10.0-10.1 s at 1.7-1.8 GB/s; Jetty spends 1.3-2.9 s at 3.3-6.4 GB/s.
+  - One client (quiet re-run, medians of 7): the JDK server, chunked as P0 streams, spends 0.21 s of server CPU per
+    515 MB answer; Jetty 12.1.16 spends 0.05-0.06 s (preliminary 0.25-0.26 and 0.06-0.08).
+  - Eight clients (4.12 GB): the JDK spends 8.5 s at 1.8 GB/s; Jetty spends 1.1-3.4 s at 3.0-6.0 GB/s (preliminary
+    10.0-10.1 s at 1.7-1.8 GB/s, and 1.3-2.9 s at 3.3-6.4 GB/s). Jetty saves 0.28-0.31 s of server CPU per GB at one
+    client and 1.2-1.8 s at eight.
   - The cost is the JDK's chunked encoder (4,096-byte chunks, 125,733 an answer), not the heap copies; with the
     length stated, the JDK costs about what Jetty does. `WriteStall` costs nothing measurable.
   - Five jars (2.38 MB) pass `CompileOnlyTest` and `//core:guardrails` with two edits (a `not_layers` line,
