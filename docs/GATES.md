@@ -23037,6 +23037,9 @@ chunk), 7 (legend-engine's ARROW_IPC zstd frame states no content size), 8 and 9
 The plan is `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md` (P1). The records are `docs/records/arrow-p1-spikes-2026-12-08/`;
 its README names each spike's branch on the contributor's fork and its commits, and each record holds its commands,
 raw numbers and what it did not verify. All five spikes passed. S6, Snowflake's ADBC driver, waits for credentials.
+Proposed by the contributor from them, 2026-12-08, each awaiting the owner's ruling: decision 1 (S2's shape), decision 3
+(S3's home, with exec's reach pinned to the glue's own classes) and decision 11 (P2 builds ADBC; a held database moves
+whole once DuckDB's lanes pass).
 Every spike started from P0's `841c5bf3e4` and was measured on macOS arm64 (M4 Max). The timings below are
 PRELIMINARY: other builds ran on the machine while they were taken. A quiet re-run, one spike at a time, is recorded
 in the records' README and replaces them when it lands.

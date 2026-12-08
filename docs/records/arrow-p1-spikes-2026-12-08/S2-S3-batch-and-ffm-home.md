@@ -209,7 +209,7 @@ S2's one edit (`JavaEvalLedgerTest.EXEC_CLASSES`, section 3.4) is the eighth. Bu
 
 ## 5. Draft decisions (the plan's section 5 style)
 
-**Decision 1, how Arrow buffers reach the writers: DRAFTED from the spike, not yet chosen by the contributor; the owner rules it
+**Decision 1, how Arrow buffers reach the writers: PROPOSED 2026-12-08 by the contributor ("Propose S2's shape"), awaiting the owner's ruling
 (2026-12-08, from spike S2).** `result.Batch` stays the one batch type, and final; what it holds is behind one
 accessor in `//core:result`, `Batch.Representation`, whose Arrow-backed form hands the writer `Batch.ArrowColumn`s:
 the writer's own kind, the field nodes and `ByteBuffer`s, no FFM type and no exec type. The Arrow-backed
@@ -225,7 +225,8 @@ whether the ruling's "never in the compiler" covers that branch is the owner's q
 implement it, so `OneSeamLedgerTest` counts no hook, and a guard that only `exec` and `result` implement it would hold
 that.
 
-**Decision 3, where FFM downcalls live: DRAFTED from the spike, not yet chosen by the contributor; the owner rules it (2026-12-08, from
+**Decision 3, where FFM downcalls live: PROPOSED 2026-12-08 by the contributor ("S3's home, narrowed": exec's reach into
+`//adbc` pinned to the glue's own classes, not `com.legend.adbc` opened to every exec class), awaiting the owner's ruling (2026-12-08, from
 spike S3).** The downcalls live in a module of their own, `//adbc` (package `com.legend.adbc`), outside every jar list
 the core's and the system's guards judge, so `REFLECTION_BANNED` stays as written, "no pardons", with no entry (S3
 measured the other home: on the judged jars the binding fails the rule on its two `invokeExact` calls). Exec's
@@ -261,8 +262,8 @@ manifest), which no guard watches today.
 ## 2026-12-08 — The Arrow data path's spikes S2 and S3: the batch's buffers behind an accessor, the FFM downcalls in a module of their own
 
 Branch `claude/arrow-p1-s2-s3` (measure only; nothing landed); the plan `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md`
-(P1); the record `docs/records/arrow-p1-spikes-2026-12-08/S2-S3-batch-and-ffm-home.md`. Drafted from the spikes
-2026-12-08, not yet chosen by the contributor, each the owner's to rule: decision 1 (an accessor on `Batch`, its Arrow-backed implementation
+(P1); the record `docs/records/arrow-p1-spikes-2026-12-08/S2-S3-batch-and-ffm-home.md`. Proposed by the contributor
+2026-12-08, each awaiting the owner's ruling: decision 1 (an accessor on `Batch`, its Arrow-backed implementation
 exec-side, no second sink) and decision 3 (the downcalls in `//adbc`, outside the judged jars; exec's glue in
 `com.legend.exec`).
 - **S2, PASS.** `result.Batch` holds a `Batch.Representation` (`ByteBuffer`s, the writer's kinds; no FFM or exec

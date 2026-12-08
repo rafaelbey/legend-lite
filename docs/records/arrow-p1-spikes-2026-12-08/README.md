@@ -13,6 +13,15 @@ spike branches, at the commits below.
 | S4 | `S4-jdk-vs-jetty.md`, `S4-runs/` | `claude/arrow-p1-s4` | 9b36519d82 (benchmark), 7e76e35c1e (jar route), b62d14d74b, 79960c3ac5 (record) | PASS |
 | S6 | not run | none | none | Waits for Snowflake credentials |
 
+## What the contributor proposed from them (2026-12-08; each awaits the owner's ruling)
+
+- **Decision 1:** "Propose S2's shape": the accessor, the exec-side Arrow batch, no second sink; a database's Arrow
+  route becomes its default once its lanes pass at JDBC's counts.
+- **Decision 3:** "S3's home, narrowed": `//adbc` outside the judged jars with guards of its own, and exec's reach
+  into it pinned to the glue's own classes, not `com.legend.adbc` opened to every exec class as S3 built it.
+- **Decision 11 (new):** "ADBC; held DBs move whole": P2 builds ADBC only; a held database stays all-JDBC until
+  DuckDB's lanes pass over ADBC, then moves whole to one kept ADBC database; the JDBC-export route is not built.
+
 ## Read across the records
 
 - **DuckDB's ADBC driver table.** S1 asked the entry for ADBC 1.1.0 and counted 54 of the struct's 58 slots filled,
