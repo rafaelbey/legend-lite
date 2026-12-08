@@ -17,7 +17,8 @@
 //!   ClickHouse, Snowflake, Trino);
 //! - [`PivotAsGroupBy`]: a static pivot as a grouped CASE aggregation, for a dialect with lists and no PIVOT (Trino,
 //!   Snowflake, ClickHouse);
-//! - [`AsOfAsPick`]: an as-of join as a LEFT JOIN whose rows a QUALIFY picks (Trino).
+//! - [`AsOfAsPick`]: an as-of join as a LEFT JOIN whose rows a QUALIFY picks (Trino);
+//! - [`CteReadsAsCtes`]: a table read that names a CTE of its own statement read as that CTE (Snowflake).
 //!
 //! `ConstantKeysAsExpressions` (both forms) and `SubstringClamp` are [`crate::passes`]', `CarrierStrategies`
 //! [`crate::carrier`]'s. Each pass rebuilds through [`crate::build`] (Java's constructors) and answers [`Rw::Same`]
@@ -27,13 +28,13 @@ use crate::build::{self, call, derived, query};
 use crate::carrier::{as_of_key, copy_with_alias, generated_slot, remap_alias, with_children};
 use crate::passes::Stars;
 use crate::refusal::Refusal;
-use crate::rewriter::{Rw, SqlRewriter, rewrite_expr};
+use crate::rewriter::{Rw, SqlRewriter, rewrite, rewrite_expr};
 use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
-    AggFn, JoinKind, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
-    SqlSource, SqlType,
+    AggFn, Cte, JoinKind, Origin, Projection, Reducer, Scalar, SortKey, SqlAgg, SqlExpr, SqlFn, SqlQuery, SqlSelect,
+    SqlSource, SqlType, SqlWith,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn same(s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
     Ok(Rw::Same(query(s)))
@@ -107,6 +108,75 @@ impl SqlRewriter for StarExceptToColumns {
             }
         }
         Ok(Rw::New(query(build::with_projections(s, ps)?)))
+    }
+}
+
+// ==================================================================
+// CteReadsAsCtes
+// ==================================================================
+
+/// A TABLE READ THAT NAMES A CTE OF ITS OWN STATEMENT, read as that CTE (Java's `CteReadsAsCtes`, main's setup-SQL
+/// build, 2026-12-05, merged at `2a35b99442`): the planners that read a CTE by its name as a table (`testplan.VerdictSql`,
+/// `lowering.SideEqualities`, `SameValuesForm`, `lowering.EqOverRows`) write a bare [`SqlSource::Table`], which a dialect
+/// that folds a store's bare names (Snowflake's, D8's shape) would spell as a store's table, while the CTE's head keeps
+/// the case it is written in (the user's ruling 3: a CTE name is never folded). Here each such table, bare and plain (no
+/// call, no stored types), named by a CTE of the WITH it stands in, becomes a [`SqlSource::Cte`], which the dialect
+/// spells as the head (`cte_name`): in the WITH's body every CTE's name, in a CTE's own query only the CTEs before it
+/// (all of them in a recursive WITH), as SQL scopes them. A name a nearer WITH declares again is that nearer one's: the
+/// walk is post-order, so the inner WITH is rewritten first.
+#[derive(Debug, Default)]
+pub struct CteReadsAsCtes;
+
+impl SqlRewriter for CteReadsAsCtes {
+    fn name(&self) -> &'static str {
+        "CteReadsAsCtes"
+    }
+
+    fn with(&mut self, w: SqlWith) -> Result<Rw<SqlQuery>, Refusal> {
+        let all: HashSet<String> = w.ctes.iter().map(|c| c.name.clone()).collect();
+        let mut changed = false;
+        let mut before = HashSet::new();
+        let mut ctes = Vec::with_capacity(w.ctes.len());
+        for c in w.ctes {
+            let seen = if w.recursive { all.clone() } else { before.clone() };
+            let q = rewrite(&mut CteReads { names: seen }, c.query)?.take(&mut changed);
+            before.insert(c.name.clone());
+            ctes.push(Cte { query: q, ..c });
+        }
+        let body = rewrite(&mut CteReads { names: all }, *w.body)?.take(&mut changed);
+        let out = SqlQuery::With(SqlWith {
+            ctes,
+            body: Box::new(body),
+            recursive: w.recursive,
+        });
+        Ok(if changed { Rw::New(out) } else { Rw::Same(out) })
+    }
+}
+
+/// Java's `CteReadsAsCtes.reads(names)`: the rewrite that reads a bare plain table named in `names` as that CTE.
+struct CteReads {
+    names: HashSet<String>,
+}
+
+impl SqlRewriter for CteReads {
+    fn name(&self) -> &'static str {
+        "CteReadsAsCtes"
+    }
+
+    fn source(&mut self, s: SqlSource) -> Result<Rw<SqlSource>, Refusal> {
+        match s {
+            SqlSource::Table {
+                name,
+                alias,
+                outputs,
+                call: false,
+                stored_types,
+                quoting,
+            } if self.names.contains(&name) && stored_types.is_empty() && !quoting.table => {
+                Ok(Rw::New(SqlSource::Cte { name, alias, outputs }))
+            }
+            other => Ok(Rw::Same(other)),
+        }
     }
 }
 

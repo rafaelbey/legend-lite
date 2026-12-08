@@ -75,10 +75,11 @@ const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"le
 
 #[test]
 fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
-    // the base's DDL in Snowflake's types; every identifier quoted
-    let create = r#""Create Table \"S\".\"Trades\"(\"ID\" TINYINT NOT NULL, \"Amt\" DECIMAL(40, 2) NULL, \"J\" VARIANT NULL, PRIMARY KEY(\"ID\"));""#;
+    // the base's DDL in Snowflake's types; every identifier quoted, a bare one folded to upper case (main's setup-SQL
+    // build, merged at 2a35b99442)
+    let create = r#""Create Table \"S\".\"TRADES\"(\"ID\" TINYINT NOT NULL, \"Amt\" DECIMAL(40, 2) NULL, \"J\" VARIANT NULL, PRIMARY KEY(\"ID\"));""#;
     assert_eq!(ok(SF, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
-    let insert = r#""INSERT INTO \"legend_rows\" (\"ID\") VALUES (1);""#;
+    let insert = r#""INSERT INTO \"LEGEND_ROWS\" (\"ID\") VALUES (1);""#;
     assert_eq!(ok(SF, "dml.render", &wrap("dml", INSERT_VALUES)), insert);
     let delete =
         r#"{"dml":{"_type":"deleteAll","schema":"default","table":"T","quoting":{"schema":false,"table":true}}}"#;
@@ -94,7 +95,15 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
 #[test]
 fn names_are_snowflakes() {
     let name = |op: &str, args: &str| ok(SF, op, args);
-    assert_eq!(name("physicalName", r#"{"name":"Trades"}"#), r#""\"Trades\"""#);
+    // a store's bare name folded to upper case, delimited (main's setup-SQL build, merged at 2a35b99442; main's answers
+    // on its jars, the stage's arms/names-main.tsv)
+    assert_eq!(name("physicalName", r#"{"name":"Trades"}"#), r#""\"TRADES\"""#);
+    assert_eq!(name("physicalName", r#"{"name":"été"}"#), r#""\"ÉTÉ\"""#);
+    assert_eq!(name("physicalName", r#"{"name":"ß"}"#), r#""\"SS\"""#);
+    assert_eq!(
+        name("storedName", r#"{"name":"Trades","declaredQuoted":true}"#),
+        r#""\"Trades\"""#
+    );
     // a quote-bearing declaration is already its own spelling
     assert_eq!(name("physicalName", r#"{"name":"\"date\""}"#), r#""\"date\"""#);
     assert_eq!(
@@ -103,7 +112,7 @@ fn names_are_snowflakes() {
     );
     assert_eq!(
         name("insertColumnName", r#"{"name":"x","declaredQuoted":false}"#),
-        r#""\"x\"""#
+        r#""\"X\"""#
     );
     assert_eq!(
         name("raw", r#"{"statement":"select 1","writtenFor":"Snowflake"}"#),
@@ -119,7 +128,14 @@ fn names_are_snowflakes() {
             "tableName",
             r#"{"name":"Sales.Orders","quoting":{"schema":false,"table":false}}"#
         ),
-        r#""\"Sales\".\"Orders\"""#
+        r#""\"SALES\".\"ORDERS\"""#
+    );
+    assert_eq!(
+        name(
+            "tableName",
+            r#"{"name":"Sales.Orders","quoting":{"schema":false,"table":true}}"#
+        ),
+        r#""\"SALES\".\"Orders\"""#
     );
 }
 
@@ -172,11 +188,10 @@ fn the_interface_answers_as_snowflake() {
             "the platform asks no catalog question of Snowflake"
         )
     );
-    let r = refused(SF, "bareNameReaches", r#"{"catalogName":"t"}"#);
-    assert_eq!(
-        r.message,
-        "reading this database's catalog names is not implemented for Snowflake"
-    );
+    // a catalog name a bare declaration reaches is its own fold, upper case (main's setup-SQL build)
+    assert_eq!(ok(SF, "bareNameReaches", r#"{"catalogName":"t"}"#), "false");
+    assert_eq!(ok(SF, "bareNameReaches", r#"{"catalogName":"ID"}"#), "true");
+    assert_eq!(ok(SF, "bareNameReaches", r#"{"catalogName":"ß"}"#), "false");
     let column =
         r#"{"column":{"name":"n","dataType":"NUMBER","logicalType":null,"precision":38,"scale":0,"notNull":false}}"#;
     let r = refused(SF, "catalogType", column);

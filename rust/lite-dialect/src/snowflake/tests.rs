@@ -124,7 +124,7 @@ fn a_list_lambda_that_is_no_lambda_is_javas_class_cast() {
     );
     assert_eq!(
         render(&call(SqlFn::ListTransform, vec![xs.clone(), pair])),
-        "TRANSFORM(ARRAY_GENERATE_RANGE(0, ARRAY_SIZE(\"t0\".\"xs\")), \"__i0\" INTEGER -> CAST(GET(\"t0\".\"xs\", \
+        "TRANSFORM(ARRAY_GENERATE_RANGE(0, ARRAY_SIZE(\"t0\".\"XS\")), \"__i0\" INTEGER -> CAST(GET(\"t0\".\"XS\", \
          \"__i0\") AS BIGINT) + (\"__i0\" + 1))"
     );
     let three = build::lambda(&["a", "b", "c"], int_lit(1));
@@ -146,7 +146,7 @@ fn a_lambda_reading_an_enclosing_lambdas_name_is_carried_or_refused() {
     let outer = build::lambda(&["y"], call(SqlFn::ListFilter, vec![xs.clone(), inner]));
     assert_eq!(
         render(&call(SqlFn::ListTransform, vec![xs.clone(), outer])),
-        "TRANSFORM(\"t0\".\"xs\", \"y\" BIGINT -> CAST(GET(REDUCE(\"t0\".\"xs\", \
+        "TRANSFORM(\"t0\".\"XS\", \"y\" BIGINT -> CAST(GET(REDUCE(\"t0\".\"XS\", \
          OBJECT_CONSTRUCT_KEEP_NULL('r', ARRAY_CONSTRUCT(), 'c0', \"y\"), (\"__s0\" OBJECT, \"x\" BIGINT) -> \
          OBJECT_CONSTRUCT_KEEP_NULL('r', IFF(\"x\" = CAST(GET(\"__s0\", 'c0') AS BIGINT), \
          ARRAY_APPEND(CAST(GET(\"__s0\", 'r') AS ARRAY), \"x\"), CAST(GET(\"__s0\", 'r') AS ARRAY)), 'c0', \
@@ -178,11 +178,11 @@ fn date_trunc_refuses_by_unit_before_its_own_wall() {
     let d = col("d", typed(Scalar::Date));
     assert_eq!(
         render(&call(SqlFn::DateTrunc, vec![part(DatePart::Week), d.clone()])),
-        "CAST(DATE_TRUNC('week', \"t0\".\"d\") AS DATE)"
+        "CAST(DATE_TRUNC('week', \"t0\".\"D\") AS DATE)"
     );
     assert_eq!(
         render(&call(SqlFn::DateTrunc, vec![part(DatePart::Hour), d])),
-        "DATE_TRUNC('hour', CAST(\"t0\".\"d\" AS TIMESTAMP_NTZ))"
+        "DATE_TRUNC('hour', CAST(\"t0\".\"D\" AS TIMESTAMP_NTZ))"
     );
 }
 
@@ -289,15 +289,15 @@ fn printf_is_unrolled_as_java_reads_its_directives() {
     };
     assert_eq!(
         render(&format("%05d|%.2f|%%|%s", vec![x.clone(), y.clone(), s.clone()])),
-        "((CASE WHEN \"t0\".\"x\" < 0 THEN '-' || LPAD(TO_VARCHAR(ABS(\"t0\".\"x\")), 4, '0') ELSE \
-         LPAD(TO_VARCHAR(ABS(\"t0\".\"x\")), 5, '0') END) || '|' || (CASE WHEN \"t0\".\"y\" < 0 AND \
-         CAST(\"t0\".\"y\" AS NUMBER(38, 2)) = 0 THEN '-' ELSE '' END || TO_VARCHAR(CAST(\"t0\".\"y\" AS \
-         NUMBER(38, 2)))) || '|%|' || \"t0\".\"s\")"
+        "((CASE WHEN \"t0\".\"X\" < 0 THEN '-' || LPAD(TO_VARCHAR(ABS(\"t0\".\"X\")), 4, '0') ELSE \
+         LPAD(TO_VARCHAR(ABS(\"t0\".\"X\")), 5, '0') END) || '|' || (CASE WHEN \"t0\".\"Y\" < 0 AND \
+         CAST(\"t0\".\"Y\" AS NUMBER(38, 2)) = 0 THEN '-' ELSE '' END || TO_VARCHAR(CAST(\"t0\".\"Y\" AS \
+         NUMBER(38, 2)))) || '|%|' || \"t0\".\"S\")"
     );
     // a width pads with blanks; a value's own text through TO_VARCHAR; a literal format with no directive is its text
     assert_eq!(
         render(&format("%3s", vec![x.clone()])),
-        "(LPAD(TO_VARCHAR(\"t0\".\"x\"), 3, ' '))"
+        "(LPAD(TO_VARCHAR(\"t0\".\"X\"), 3, ' '))"
     );
     assert_eq!(render(&format("", Vec::new())), "('')");
     // a directive other than s, d and f is text: refused where the '%' count says so
@@ -314,7 +314,7 @@ fn printf_is_unrolled_as_java_reads_its_directives() {
     // ... but taken as text where the count balances, an argument dropped (Java's check counts every '%')
     assert_eq!(
         render(&format("%e %s", vec![s.clone(), x.clone()])),
-        "('%e ' || \"t0\".\"s\")"
+        "('%e ' || \"t0\".\"S\")"
     );
     // Integer.parseInt of a width past an int
     let r = render_result(&format("%99999999999d", vec![x])).unwrap_err();
@@ -338,7 +338,7 @@ fn the_regular_expressions_read_as_java_reads_them() {
             SqlFn::RegexpFullMatch,
             vec![s.clone(), string_lit("(?is)a(?:b|c)\\d")]
         )),
-        "REGEXP_LIKE(\"t0\".\"s\", 'a(b|c)\\\\d', 'cis')"
+        "REGEXP_LIKE(\"t0\".\"S\", 'a(b|c)\\\\d', 'cis')"
     );
     // a non-capturing group before a read group renumbers it: refused
     let r = render_result(&call(
@@ -366,14 +366,14 @@ fn the_regular_expressions_read_as_java_reads_them() {
             SqlFn::RegexpExtract,
             vec![s.clone(), string_lit("^((?:.*?))(?:b+)"), int_lit(1)]
         )),
-        "COALESCE(LEFT(\"t0\".\"s\", NULLIF(REGEXP_INSTR(\"t0\".\"s\", 'b+', 1, 1, 0, 'c'), 0) - 1), '')"
+        "COALESCE(LEFT(\"t0\".\"S\", NULLIF(REGEXP_INSTR(\"t0\".\"S\", 'b+', 1, 1, 0, 'c'), 0) - 1), '')"
     );
     assert_eq!(
         render(&call(
             SqlFn::RegexpExtract,
             vec![s.clone(), string_lit("(?i)^((?:.*?)a)(b)"), int_lit(1)]
         )),
-        "COALESCE(LEFT(\"t0\".\"s\", NULLIF(REGEXP_INSTR(\"t0\".\"s\", 'a(b)', 1, 1, 0, 'ci', 1), 0) - 1), '')"
+        "COALESCE(LEFT(\"t0\".\"S\", NULLIF(REGEXP_INSTR(\"t0\".\"S\", 'a(b)', 1, 1, 0, 'ci', 1), 0) - 1), '')"
     );
     // a replacement reading no group reads none of the pattern's numbering; 'g' replaces every match
     assert_eq!(
@@ -381,7 +381,7 @@ fn the_regular_expressions_read_as_java_reads_them() {
             SqlFn::RegexpReplace,
             vec![s.clone(), string_lit("(?:a)(b)"), string_lit("x"), string_lit("gi")]
         )),
-        "REGEXP_REPLACE(\"t0\".\"s\", '(a)(b)', 'x', 1, 0, 'ci')"
+        "REGEXP_REPLACE(\"t0\".\"S\", '(a)(b)', 'x', 1, 0, 'ci')"
     );
     let r = render_result(&call(
         SqlFn::RegexpReplace,
@@ -564,7 +564,11 @@ fn the_passes_are_javas_in_javas_order() {
     assert_eq!(
         names,
         [
+            // main's setup-SQL build (merged at 2a35b99442): a CTE read as a table read as the CTE, first; a star's
+            // exclusion expanded after the carrier strategies
+            "CteReadsAsCtes",
             "CarrierStrategies",
+            "StarExceptToColumns",
             "Snowflake.PivotAsGroupBy",
             "CheckedDefectsToLists",
             "SubstringClamp",
@@ -582,7 +586,8 @@ fn the_passes_are_javas_in_javas_order() {
     // the texts' four passes, every dialect's, run first (main's at 8d6bc27c5); the Float's canonical text, which this
     // dialect spelled itself, went with FLOAT_SHORTEST_TEXT on main (`3a77e88968`, merged 2026-12-02)
     let names: Vec<&str> = ansi::render_passes(&d).iter().map(|p| p.name()).collect();
-    assert_eq!(names.get(4), Some(&"CarrierStrategies"));
+    assert_eq!(names.get(4), Some(&"CteReadsAsCtes"));
+    assert_eq!(names.get(5), Some(&"CarrierStrategies"));
     assert_eq!(names.last(), Some(&"StoredReads"));
 }
 
@@ -646,7 +651,7 @@ fn a_window_of_rows_past_the_limit_is_a_range_over_the_rows_numbers() {
     assert!(
         sql.contains("ORDER BY \"t0\".\"__rn0_0\" NULLS LAST RANGE BETWEEN 249999 PRECEDING AND CURRENT ROW")
             && sql.contains(
-                "ROW_NUMBER() OVER (PARTITION BY \"t0\".\"k\" ORDER BY \"t0\".\"o\" NULLS LAST) AS \"__rn0_0\""
+                "ROW_NUMBER() OVER (PARTITION BY \"t0\".\"K\" ORDER BY \"t0\".\"O\" NULLS LAST) AS \"__rn0_0\""
             ),
         "{sql}"
     );
@@ -673,6 +678,6 @@ fn a_date_times_text_keeps_its_nine_digits() {
             SqlType::Scalar(Scalar::Varchar),
             lite_sql::Reason::User
         )),
-        r#"REGEXP_REPLACE(TO_CHAR("t0"."ts", 'YYYY-MM-DD HH24:MI:SS.FF9'), '\\.?0+$', '')"#
+        r#"REGEXP_REPLACE(TO_CHAR("t0"."TS", 'YYYY-MM-DD HH24:MI:SS.FF9'), '\\.?0+$', '')"#
     );
 }

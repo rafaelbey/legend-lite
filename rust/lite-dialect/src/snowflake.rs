@@ -1229,19 +1229,25 @@ impl AnsiSqlRenderer for Snowflake {
     /// key as a typed expression; the root's DECIMAL(p,s) and HUGEINT columns cast to their declared types.
     fn passes(&self) -> Vec<Box<dyn SqlRewriter>> {
         vec![
+            // the fold (D8's shape, main's setup-SQL build, 2026-12-05): a table read that names a CTE of its own
+            // statement read as that CTE, whose name keeps its case, and a star's exclusion expanded into its columns,
+            // each spelled as the store declared it (as Postgres's, whose fold it mirrors)
+            Box::new(shared_passes::CteReadsAsCtes),
             Box::new(carrier::CarrierStrategies::new(CAPS)),
+            Box::new(shared_passes::StarExceptToColumns),
             Box::new(PivotAsGroupBy),
             Box::new(passes::CheckedDefectsToLists),
             Box::new(passes::SubstringClamp),
             Box::new(explosion_markers::LateralUnnestAsMarker),
             Box::new(explosion_markers::SelectListUnnestAsLateral::default()),
             Box::new(explosion_markers::StarOverExplosionUnwrapped),
-            // main's SelectMerge and SelectLayers (2026-11-06): every name quoted, labelled as written
+            // main's SelectMerge and SelectLayers (2026-11-06): a bare name labelled in upper case, as the fold spells a
+            // store's bare name (H2's, which folds the same way; main's setup-SQL build, 2026-12-05)
             Box::new(SelectMerge::new(
-                BareLabel::AsWritten,
+                BareLabel::Upper,
                 crate::select_levels::Queried::InPlace,
             )),
-            Box::new(SelectLayers::new(BareLabel::AsWritten)),
+            Box::new(SelectLayers::new(BareLabel::Upper)),
             // a window of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (main's
             // LongRowsFramesAsRanges, c77bb9948)
             Box::new(crate::long_rows::LongRowsFramesAsRanges::new(
@@ -1575,9 +1581,72 @@ impl AnsiSqlRenderer for Snowflake {
         self.delimited(name)
     }
 
-    /// A CTE's name quoted as every identifier is.
+    /// A CTE's name quoted as every identifier is: it keeps the case it is written in (the user's ruling 3, D8's exact
+    /// shape); a table read that names a CTE of its own statement is read as that CTE (`CteReadsAsCtes`), never folded
+    /// as a store's name.
     fn cte_name(&self, name: &str) -> String {
         self.ident(name)
+    }
+
+    /// Snowflake's CREATE SCHEMA also makes the new schema the session's current one, so a later unqualified table
+    /// would land in it, which no plan means (main's setup-SQL build, 2026-12-05: probed, no session parameter turns it
+    /// off): one block that puts the session back in the schema it began in, the name doubled where it holds a quote;
+    /// a name holding `$$` cannot stand in the block and is refused by name.
+    fn create_schema(&self, schema: &str, quoted: bool, if_not_exists: bool) -> Result<String, Refusal> {
+        let name = AnsiSqlRenderer::stored_name(self, schema, quoted);
+        if name.contains("$$") {
+            return Err(Refusal::capability(format!(
+                "a schema named {schema} reached Snowflake: its creation is written inside a $$ block, which such a \
+                 name would end"
+            )));
+        }
+        Ok(format!(
+            "EXECUTE IMMEDIATE $$ DECLARE s VARCHAR DEFAULT CURRENT_SCHEMA(); BEGIN CREATE SCHEMA {}{name}; IF (s IS \
+             NOT NULL) THEN EXECUTE IMMEDIATE 'USE SCHEMA \"' || REPLACE(:s, '\"', '\"\"') || '\"'; END IF; END; $$",
+            if if_not_exists { "IF NOT EXISTS " } else { "" }
+        ))
+    }
+
+    /// A STORE's name as Snowflake folds it (main's setup-SQL build, 2026-12-05, the user's "Yes on fold"; decision D8's
+    /// exact shape, Postgres's, here in upper case): a name a store declares bare is case-insensitive, and Snowflake
+    /// folds a bare name to upper case, so it is spelled in upper case, delimited as every name here is; a name the store
+    /// declared quoted keeps its case; a name the query writes (an alias, a CTE's name, a derived label) stays quoted as
+    /// written (`ident` is not changed).
+    fn physical_name(&self, name: &str) -> String {
+        if ansi::quoted_identifier(name, '"') {
+            return name.to_owned();
+        }
+        self.delimited(&name.to_uppercase())
+    }
+
+    /// A DDL column the store declared bare is a physical name (the queries' spelling of it).
+    fn ddl_identifier(&self, name: &str, declared_quoted: bool) -> String {
+        if declared_quoted {
+            self.delimited(name)
+        } else {
+            AnsiSqlRenderer::physical_name(self, name)
+        }
+    }
+
+    /// A stored table, each part a stored name: folded where the store declared it bare.
+    fn table_name(&self, name: &str, quoting: lite_sql::NameQuoting) -> String {
+        match name.find('.') {
+            Some(dot) if dot > 0 => format!(
+                "{}.{}",
+                AnsiSqlRenderer::stored_name(self, &name[..dot], quoting.schema),
+                AnsiSqlRenderer::stored_name(self, &name[dot + 1..], quoting.table)
+            ),
+            _ => AnsiSqlRenderer::stored_name(self, name, quoting.table),
+        }
+    }
+
+    /// A stored column the store declared bare is a physical name; a derived one and one declared quoted keep their
+    /// spelling.
+    fn column_name(&self, c: &lite_sql::Column) -> Result<String, Refusal> {
+        if c.origin == Some(Origin::Physical) {
+            return Ok(AnsiSqlRenderer::physical_name(self, &c.name));
+        }
+        Ok(ansi::column_name(self, c))
     }
 
     /// Alias-less projections label EXPLICITLY from the declared output.
@@ -2281,6 +2350,11 @@ impl crate::dialect::SqlDialect for Snowflake {
             return None;
         }
         Some(self.wire_type_name(driver_type_name))
+    }
+
+    /// A catalog name a bare declaration reaches: one that is its own fold (upper case).
+    fn bare_name_reaches(&self, catalog_name: &str) -> Result<bool, Refusal> {
+        Ok(catalog_name == catalog_name.to_uppercase())
     }
 
     /// Its own types: an integer as NUMBER(p,0), a struct or a map as OBJECT.
