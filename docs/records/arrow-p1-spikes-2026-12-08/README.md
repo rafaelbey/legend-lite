@@ -19,6 +19,10 @@ spike branches, at the commits below.
   route becomes its default once its lanes pass at JDBC's counts.
 - **Decision 3:** "S3's home, narrowed": `//adbc` outside the judged jars with guards of its own, and exec's reach
   into it pinned to the glue's own classes, not `com.legend.adbc` opened to every exec class as S3 built it.
+- **Switchable, 2026-12-08:** "we should only use adbc in a way we can switch things". One binding of ADBC's
+  standard C API serves every driver; a database's driver (library, entry point, options) and its route (JDBC or
+  ADBC) are connection data, so switching either changes data, not code. S3's `DuckDbAdbcDriver` class becomes data,
+  and no route that calls one driver's private functions is built.
 - **Decision 11 (new):** "ADBC; held DBs move whole": P2 builds ADBC only; a held database stays all-JDBC until
   DuckDB's lanes pass over ADBC, then moves whole to one kept ADBC database; the JDBC-export route is not built.
 
