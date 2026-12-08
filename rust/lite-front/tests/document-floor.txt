@@ -13,4 +13,6 @@
 # identical, 216 listed).
 # Re-measured 2026-12-07: the merge of main at f9d7c7c530 (the owner's ruling 51, stage C, part C3): the oracle
 # re-asked of main's Java at f9d7c7c530, unchanged; measured: all 29,210 (28,994 identical, 216 listed); it stands.
+# Re-measured 2026-12-08: the merge of main at 2a35b99442 (the owner's ruling 53, stage D, part D3): the oracle
+# re-asked of main's Java at 2a35b99442, unchanged; measured: all 29,210 (28,994 identical, 216 listed); it stands.
 29210

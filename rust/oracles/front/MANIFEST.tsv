@@ -139,3 +139,12 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # cargo release; //rust/lite-front:all): block 80 (80 identical), spec 22,226 (22,221 + 5 listed), lambda 46,999
 # (46,938 + 61), pmcd 87,630 (87,083 + 547), document 29,210 (28,994 + 216), lambdaJson 901 (901), the lexer 52,261
 # texts: every floor stands (a dated line in each file).
+# THE MERGE OF MAIN AT 2a35b99442 (stage D). CONFIRMED 2026-12-08, unchanged, the owner's ruling 53 (ruling 54 its
+# answers), stage D, part D3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): main's Java at
+# 2a35b99442 (the inputs helper's MAIND JARS SNAPSHOT: mainD's jars with COMMON's MirJson overlay, its JDK; stage B's
+# FrontTokens and FrontAnswers, the engine file by --engine --shim, the toy overlay registered) asked the committed
+# question set (707931bc, 52,261 texts, unchanged): two runs byte-identical, byte-identical to the D2 builtin helper's
+# run, and to the committed files: tokens.tsv 52,261 lines 365a2a90a905c684...; answers.tsv 156,935 lines eb64f7c0686faaad...; engine.tsv 30,111 lines 8f104586f54b2c1f.... SchemaDump on the same jars, twice: schema.json byte for byte.
+# Nothing moved; no file rewritten; deliberate-differences.tsv unchanged. The floors (rust/lite-front/tests/*-floor.txt)
+# re-measured over the committed files at e2f5614132 (lite-front's three differentials, cargo release): block 80 (80), spec 22,226 (22,221 + 5 listed), lambda 46,999 (46,938 + 61 listed), pmcd 87,630 (87,083 + 547 listed), document 29,210 (28,994 + 216 listed), lambdaJson 901 (901),
+# the lexer 52,261 texts: every floor stands (a dated line in each file).
