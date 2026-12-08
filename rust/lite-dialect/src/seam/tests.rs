@@ -240,7 +240,7 @@ fn the_spec_carries_no_scan_order() {
         assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
         assert_eq!(
             r.message,
-            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style"
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style, settings"
         );
     }
     assert_eq!(
@@ -1126,6 +1126,60 @@ fn deliver_answers_the_source_a_statement_reads_its_payload_from() {
     );
 }
 
+/// H2's settings travel as the spec's data (main's `new H2(List<Setting>)`, L6, merged at 2a35b99442; the owner's
+/// ruling 54): the facts' databaseSettings are main's `H2.settings(required)` of the list as given; none, the product's;
+/// an empty list refused as main's DatabaseSettings refuses it; any other dialect's settings, or a malformed list,
+/// refused by name.
+#[test]
+fn h2s_settings_are_the_specs_data() {
+    let facts = |spec: &str| lite_json::parse(&dispatch(spec, "facts", "{}").unwrap()).unwrap();
+    let settings = |spec: &str| lite_json::to_compact(facts(spec).as_obj().unwrap().get("databaseSettings").unwrap());
+    let engine = r#"{"dialect":"H2","settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}"#;
+    assert_eq!(
+        settings(engine),
+        r#"{"required":[{"name":"MODE","value":"LEGACY"},{"name":"DEFAULT_NULL_ORDERING","value":"HIGH"}],"readBack":"SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')) AS R(SETTING, REQUIRED) LEFT JOIN INFORMATION_SCHEMA.SETTINGS S ON S.SETTING_NAME = R.SETTING WHERE S.SETTING_VALUE IS NULL OR S.SETTING_VALUE <> R.REQUIRED ORDER BY R.SETTING"}"#
+    );
+    // the product's list as data is the product's H2; null is none
+    let product = r#"{"dialect":"H2","settings":[["MODE","REGULAR"],["DEFAULT_NULL_ORDERING","LOW"]]}"#;
+    assert_eq!(facts(product), facts(r#"{"dialect":"H2"}"#));
+    assert_eq!(
+        facts(r#"{"dialect":"H2","settings":null}"#),
+        facts(r#"{"dialect":"H2"}"#)
+    );
+    // only the facts move: a query renders as on the product's H2
+    let q = wrap("query", RAW_SELECT);
+    assert_eq!(
+        dispatch(engine, "query.renderStatement", &q).unwrap(),
+        dispatch(r#"{"dialect":"H2"}"#, "query.renderStatement", &q).unwrap()
+    );
+    let refused = |spec: &str| dispatch(spec, "facts", "{}").unwrap_err();
+    let r = refused(r#"{"dialect":"H2","settings":[]}"#);
+    assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT);
+    assert_eq!(r.message, "a database's settings name at least one setting");
+    for spec in [
+        r#"{"dialect":"H2","settings":"MODE=LEGACY"}"#,
+        r#"{"dialect":"H2","settings":[["MODE"]]}"#,
+        r#"{"dialect":"H2","settings":[["MODE","LEGACY","X"]]}"#,
+        r#"{"dialect":"H2","settings":[["MODE",1]]}"#,
+        r#"{"dialect":"H2","settings":[{"name":"MODE","value":"LEGACY"}]}"#,
+    ] {
+        let r = refused(spec);
+        assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
+        assert_eq!(
+            r.message, "a dialect's settings are a list of [name, value], each a string",
+            "{spec}"
+        );
+    }
+    for d in DIALECTS.iter().filter(|d| **d != "H2") {
+        let r = refused(&format!(r#"{{"dialect":"{d}","settings":[["MODE","LEGACY"]]}}"#));
+        assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{d}");
+        assert_eq!(
+            r.message,
+            format!("a dialect's spec holds settings for H2 alone (main's new H2(List<Setting>)), not for {d}")
+        );
+    }
+}
+
 #[test]
 fn the_spec_chooses_the_edges_upstream_style() {
     // the ruling 48 style: main's edge.PureText dialect of the name; any other style, or field, refused by name
@@ -1165,11 +1219,12 @@ fn the_spec_chooses_the_edges_upstream_style() {
         dispatch(&harness("Postgres"), "facts", "{}").unwrap(),
         dispatch(r#"{"dialect":"Postgres"}"#, "facts", "{}").unwrap()
     );
-    // legend-engine's H2 settings on the edge's H2, the product's own on the product's
+    // the product's own H2 settings on the product's H2, and on the edge's: since the merge of main at 2a35b99442 the
+    // settings are H2's data (the spec's `settings`, h2s_settings_are_the_specs_data), not the style's
     let facts = |spec: &str| lite_json::parse(&dispatch(spec, "facts", "{}").unwrap()).unwrap();
     let settings = |spec: &str| lite_json::to_compact(facts(spec).as_obj().unwrap().get("databaseSettings").unwrap());
     assert!(settings(r#"{"dialect":"H2"}"#).contains(r#"('MODE', 'REGULAR'), ('DEFAULT_NULL_ORDERING', 'LOW')"#));
-    assert!(settings(&up("H2")).contains(r#"('MODE', 'LEGACY'), ('DEFAULT_NULL_ORDERING', 'HIGH')"#));
+    assert_eq!(settings(&up("H2")), settings(r#"{"dialect":"H2"}"#));
     assert_eq!(
         dispatch(r#"{"dialect":"DuckDb","style":"pure"}"#, "facts", "{}")
             .unwrap_err()

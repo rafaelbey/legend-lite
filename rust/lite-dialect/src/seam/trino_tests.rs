@@ -36,7 +36,7 @@ fn facts_are_trinos() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Trino's
     assert_eq!(
         refused(r#"{"dialect":"Trino","timeZone":null}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style, settings"
     );
 }
 

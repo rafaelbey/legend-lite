@@ -56,7 +56,7 @@ fn facts_are_each_databases() {
         let configured = spec.replace("\"server\":null", "\"quoteIdentifiers\":true");
         assert_eq!(
             refused(&configured, "facts", "{}").message,
-            "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style"
+            "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style, settings"
         );
     }
 }

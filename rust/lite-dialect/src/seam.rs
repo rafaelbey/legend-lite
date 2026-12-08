@@ -50,10 +50,11 @@ pub const DIALECTS: &[&str] = &[
     "MongoDb",
 ];
 
-/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none) and the style it spells in.
+/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none), the style it spells in and
+/// H2's settings, its connection's data (since the merge of main at `2a35b99442`, the owner's ruling 54).
 /// (`engineScanOrder`, legend-engine's scan order the edge's DuckDB read: gone with main's B9, `b014747715`, S446,
 /// merged 2026-12-02; the owner's ruling 52.)
-pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "style"];
+pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "style", "settings"];
 
 /// Every op the seam answers (`SEAM.md`, "Ops").
 pub const OPS: &[&str] = &[
@@ -108,10 +109,12 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
 }
 
-/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing}`), made fresh; a spec
-/// names no server version (`server` null or missing, since main's SqlDialect lost `forServer` on 2026-11-05; merged
-/// 2026-11-10). `style` chooses the edge's upstream style (main's `edge.PureText` dialect of the name; the owner's
-/// rulings 48 and 52). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone`
+/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing, "settings": [[name,
+/// value], ...] or missing}`), made fresh; a spec names no server version (`server` null or missing, since main's
+/// SqlDialect lost `forServer` on 2026-11-05; merged 2026-11-10). `style` chooses the edge's upstream style (main's
+/// `edge.PureText` dialect of the name; the owner's rulings 48 and 52). `settings` are H2's alone, main's
+/// `new H2(List<Setting>)` (the merge of main at `2a35b99442`: legend-engine's door's H2 is made with legend-engine's;
+/// missing, the product's). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone`
 /// among them: the dialects went 2026-11-30, as main's A2 deleted the Java printers; `engineScanOrder` since
 /// 2026-12-02, with main's B9).
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
@@ -154,9 +157,23 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             Style::HARNESSED.join("'s and ")
         )));
     }
+    // H2's settings, its connection's data (main's `new H2(List<Setting>)`, L6, 2026-12-03; the owner's ruling 54): a
+    // list of [name, value]; missing, the product's H2
+    let settings = settings_of(&spec)?;
+    if settings.is_some() && name != "H2" && DIALECTS.contains(&name) {
+        return Err(Refusal::illegal_argument(format!(
+            "a dialect's spec holds settings for H2 alone (main's new H2(List<Setting>)), not for {name}"
+        )));
+    }
     let dialect: Box<dyn SqlDialect> = match name {
         "DuckDb" => Box::new(styled(DuckDb::new(), style)),
-        "H2" => Box::new(styled(H2::new(), style)),
+        "H2" => Box::new(styled(
+            match settings {
+                Some(s) => H2::with_settings(s)?,
+                None => H2::new(),
+            },
+            style,
+        )),
         "Postgres" => Box::new(styled(Postgres::new(), style)),
         "SQLite" => Box::new(styled(Sqlite::new(), style)),
         "Trino" => Box::new(styled(Trino::new(), style)),
@@ -175,6 +192,28 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
         }
     };
     Ok(dialect)
+}
+
+/// A spec's `settings` (H2's), each `[name, value]`: `None` where missing or null.
+fn settings_of(spec: &Obj) -> Result<Option<Vec<(String, String)>>, Refusal> {
+    let Some(node) = spec.get_or_null("settings") else {
+        return Ok(None);
+    };
+    let malformed = || Refusal::illegal_argument("a dialect's settings are a list of [name, value], each a string");
+    let Node::Arr(items) = node else {
+        return Err(malformed());
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Node::Arr(pair) => match pair.as_slice() {
+                [Node::Str(name), Node::Str(value)] => Ok((name.clone(), value.clone())),
+                _ => Err(malformed()),
+            },
+            _ => Err(malformed()),
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {

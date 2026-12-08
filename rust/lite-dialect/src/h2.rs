@@ -28,16 +28,47 @@ use lite_sql::{
 };
 use std::sync::LazyLock;
 
-/// The H2 dialect: one per render, as Java's `new H2()`.
-#[derive(Debug, Default)]
+/// The H2 dialect: one per render, as Java's `new H2()` or `new H2(settings)`.
+#[derive(Debug)]
 pub struct H2 {
     ansi: AnsiState,
+    /// The settings this H2 was made with, its connection's data (Java's `H2(List<Setting>)`, main's P8 and L6,
+    /// 2026-12-02/03, merged at `2a35b99442`, the owner's ruling 54): the product's ([`PRODUCT_SETTINGS`]) unless the
+    /// seam's spec states others (legend-engine's door states legend-engine's, `MODE=LEGACY` and
+    /// `DEFAULT_NULL_ORDERING=HIGH`).
+    settings: Vec<(String, String)>,
+}
+
+impl Default for H2 {
+    fn default() -> H2 {
+        H2 {
+            ansi: AnsiState::default(),
+            settings: PRODUCT_SETTINGS
+                .iter()
+                .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+                .collect(),
+        }
+    }
 }
 
 impl H2 {
-    /// Java's `new H2()`.
+    /// Java's `new H2()`: the product's H2 ([`PRODUCT_SETTINGS`]).
     pub fn new() -> H2 {
         H2::default()
+    }
+
+    /// Java's `new H2(settings)`: H2 on a database with `settings`, each a name and its value -- refused, as Java's
+    /// `DatabaseSettings` refuses it, where it names none.
+    pub fn with_settings(settings: Vec<(String, String)>) -> Result<H2, Refusal> {
+        if settings.is_empty() {
+            return Err(Refusal::illegal_argument(
+                "a database's settings name at least one setting",
+            ));
+        }
+        Ok(H2 {
+            settings,
+            ..H2::default()
+        })
     }
 }
 
@@ -545,16 +576,11 @@ impl H2 {
         let never_null = !r.order_by.is_empty() && matches!(value.r#type(), TypeFact::Typed { nullable: false, .. });
         w.append("JSON_ARRAYAGG(").expr(self, value, 0)?;
         if !r.order_by.is_empty() {
-            w.append(" ORDER BY ").join(&r.order_by, ", ", |w, k: &SortKey| {
-                w.expr(self, &k.expr, 0)?
-                    .append(if k.ascending { " ASC" } else { " DESC" });
-                w.append(match k.null_order {
-                    None => "",
-                    Some(NullOrder::NullsFirst) => " NULLS FIRST",
-                    Some(NullOrder::NullsLast) => " NULLS LAST",
-                });
-                Ok(())
-            })?;
+            // a key with no null order written explicitly, as every sort key is (`sort_key`: NULL the largest), never
+            // left to the session's default ordering, which differs by connection (main's #153, the second independent
+            // audit of 2026-12-03, F9: legend-engine's door's H2 sessions order NULL high, lite's low)
+            w.append(" ORDER BY ")
+                .join(&r.order_by, ", ", |w, k: &SortKey| self.sort_key(w, k))?;
         }
         w.append(if never_null { ")" } else { " NULL ON NULL)" });
         Ok(())
@@ -2106,14 +2132,12 @@ impl crate::dialect::SqlDialect for H2 {
         None
     }
 
-    /// The product's H2's settings: H2's own defaults, `MODE=REGULAR` and `DEFAULT_NULL_ORDERING=LOW` (main's
-    /// `ProductDatabaseSettings`, the audit's J22 RULED 2026-11-17; merged 2026-11-30 at `8d6bc27c5`).
+    /// The settings this H2 was made with, its connection's data (main's `H2.databaseSettings`, L6, 2026-12-03, merged
+    /// at `2a35b99442`): the product's H2's own defaults, `MODE=REGULAR` and `DEFAULT_NULL_ORDERING=LOW` (the audit's
+    /// J22 RULED 2026-11-17), or those the seam's spec states. (Until the merge a two-form kind, the edge's
+    /// legend-engine's settings read from the upstream style.)
     fn database_settings(&self) -> Option<crate::dialect::DatabaseSettings> {
-        // the plan style's settings (Java's two-form `DatabaseSettingsForm`): the edge's are legend-engine's
-        Some(crate::h2::database_settings(crate::upstream::h2_settings(
-            self,
-            PRODUCT_SETTINGS,
-        )))
+        Some(crate::h2::database_settings(&self.settings))
     }
 
     fn dialect_name(&self) -> &'static str {
@@ -2203,9 +2227,8 @@ impl crate::dialect::SqlDialect for H2 {
 /// written on every sort key, as on every other database.
 pub const PRODUCT_SETTINGS: &[(&str, &str)] = &[("MODE", "REGULAR"), ("DEFAULT_NULL_ORDERING", "LOW")];
 
-/// Legend-engine's H2 settings (the edge's form of the kind, `EngineDatabaseSettings`): `MODE=LEGACY` and
-/// `DEFAULT_NULL_ORDERING=HIGH`, the engine-text dialects' until the edge's replay deletes them.
-pub const ENGINE_SETTINGS: &[(&str, &str)] = &[("MODE", "LEGACY"), ("DEFAULT_NULL_ORDERING", "HIGH")];
+// (ENGINE_SETTINGS, legend-engine's H2 settings: the door's data since the merge of main at 2a35b99442 -- main's
+// edge.PureText.ENGINE_CONNECTION_DATA, made into `new H2(List<Setting>)` and sent as the seam spec's `settings`)
 
 /// The words H2 2.x reserves that legend-engine's own H2 session frees (Java's `H2.NON_KEYWORDS`: H2Manager's list,
 /// 4.145.0, main's J22), so a golden replayed here reads as it did in the engine's run.
@@ -2242,11 +2265,8 @@ fn freed_by_the_engine(name: &str) -> bool {
 /// Java's `H2.settings(required)`: `required` with the statement answering each of them the database does NOT have,
 /// as one text (`NAME=VALUE`, by name; `NAME=(not reported)` for one it does not report at all): none where it has them
 /// all.
-pub(crate) fn database_settings(required: &[(&str, &str)]) -> crate::dialect::DatabaseSettings {
-    let required: Vec<(String, String)> = required
-        .iter()
-        .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
-        .collect();
+pub(crate) fn database_settings(required: &[(String, String)]) -> crate::dialect::DatabaseSettings {
+    let required = required.to_vec();
     let mut sql = String::from("SELECT R.SETTING || '=' || COALESCE(S.SETTING_VALUE, '(not reported)') FROM (VALUES ");
     for (i, (name, value)) in required.iter().enumerate() {
         if i > 0 {

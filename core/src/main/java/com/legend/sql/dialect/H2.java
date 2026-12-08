@@ -30,11 +30,6 @@ public class H2 implements SqlDialect {
     public static final List<Setting> PRODUCT_SETTINGS = List.of(new Setting("MODE", "REGULAR"),
             new Setting("DEFAULT_NULL_ORDERING", "LOW"));
 
-    /** legend-engine's H2 settings, as main's {@code edge.PureText.ENGINE_CONNECTION_DATA} hands them
-     *  ({@code MODE=LEGACY}, {@code DEFAULT_NULL_ORDERING=HIGH}): read here only by the stage D bridge below. */
-    private static final List<Setting> ENGINE_SETTINGS = List.of(new Setting("MODE", "LEGACY"),
-            new Setting("DEFAULT_NULL_ORDERING", "HIGH"));
-
     private final SqlDialect rust;
 
     /** The product's H2 ({@link #PRODUCT_SETTINGS}). */
@@ -48,20 +43,18 @@ public class H2 implements SqlDialect {
         this.rust = rustFor(java.util.Objects.requireNonNull(settings, "settings"));
     }
 
-    // TEMPORARY (stage D's merge, D1, 2026-12-07; mergeD/TEMPORARIES.md): until the Rust replay (D2, lite-dialect) carries
-    // H2's settings as the seam spec's data (ruling 54), the two settings lists the product and legend-engine's door
-    // state are answered by the library's two H2s -- the product's, and the upstream style's (rust/lite-dialect
-    // src/upstream.rs h2_settings: exactly MODE=LEGACY, DEFAULT_NULL_ORDERING=HIGH, ruling 48); any other list is
-    // refused by name, never defaulted.
+    /** The library's H2 made with {@code settings}, which travel as the seam spec's data ({@code "settings"}, each
+     *  {@code [name, value]}: stage D's replay, D2, 2026-12-08, the owner's ruling 54 -- until then a bridge answered
+     *  the product's list and legend-engine's by the library's two H2s and refused any other). The product's own list is
+     *  the library's product H2, made with none, as the frozen answers key it (config null). The library makes its
+     *  {@code databaseSettings} of the list as main's {@code H2.settings(required)} does; an empty list it refuses with
+     *  main's sentence, at the first call. */
     private static SqlDialect rustFor(List<Setting> settings) {
         if (settings.equals(PRODUCT_SETTINGS)) {
             return RustDialects.provider().dialect("H2");
         }
-        if (settings.equals(ENGINE_SETTINGS)) {
-            return RustDialects.provider().dialect("H2", () -> java.util.Map.of("style", "upstream"));
-        }
-        throw new IllegalArgumentException("the Rust H2 dialect is made with the product's settings or legend-engine's"
-                + " until the seam carries settings as data (stage D's replay): " + settings);
+        List<List<String>> data = settings.stream().map(s -> List.of(s.name(), s.value())).toList();
+        return RustDialects.provider().dialect("H2", () -> java.util.Map.of("settings", data));
     }
 
     @Override

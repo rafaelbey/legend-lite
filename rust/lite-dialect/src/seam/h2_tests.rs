@@ -281,7 +281,7 @@ fn the_seam_opens_the_h2_family_and_names_every_dialect_it_answers() {
     ] {
         assert_eq!(
             dispatch(spec, "facts", "{}").unwrap_err().message,
-            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style"
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style, settings"
         );
     }
     for op in OPS {

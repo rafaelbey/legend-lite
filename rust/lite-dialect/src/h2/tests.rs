@@ -649,9 +649,11 @@ fn h2s_aggregates() {
             reducer(AggFn::List, vec![a.clone()], false, vec![]),
             "JSON_ARRAYAGG(\"t0\".A NULL ON NULL)",
         ),
+        // its key's null order written, as every sort key's (main's #153 at 2a35b99442, the audit of 2026-12-03, F9:
+        // never the session's default, which legend-engine's door's H2 sets high)
         (
             reducer(AggFn::List, vec![a.clone()], false, vec![key(col("B"), false, None)]),
-            "JSON_ARRAYAGG(\"t0\".A ORDER BY \"t0\".B DESC NULL ON NULL)",
+            "JSON_ARRAYAGG(\"t0\".A ORDER BY \"t0\".B DESC NULLS FIRST NULL ON NULL)",
         ),
         (
             reducer(AggFn::List, vec![a.clone()], true, vec![]),

@@ -8,11 +8,13 @@
 //!
 //! Every upstream spelling lives in this module; a product dialect holds only the call of its hook (each hook below
 //! answers the product's own form outside the style, so the product reads as before). At main's `f9d7c7c530` (merged
-//! 2026-12-02, ruling 52) `PureText` keeps two of the seven hooks ruling 48 replayed:
+//! 2026-12-02, ruling 52) `PureText` keeps two of the seven hooks ruling 48 replayed, one of them here since the merge
+//! of main at `2a35b99442` (stage D, the owner's ruling 54; the module itself goes with the style):
 //!
-//! - [`refuses_decimal_arithmetic`]: SQLite's decimal arithmetic, written as REAL arithmetic;
-//! - [`h2_settings`]: H2's database settings, legend-engine's (`MODE=LEGACY`, `DEFAULT_NULL_ORDERING=HIGH`: the edge's
-//!   `EngineDatabaseSettings`).
+//! - [`refuses_decimal_arithmetic`]: SQLite's decimal arithmetic, written as REAL arithmetic.
+//!
+//! (H2's database settings, legend-engine's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH`, the edge's
+//! `EngineDatabaseSettings`: H2's own data since main's L6, the seam spec's `settings`, `crate::h2::H2::with_settings`.)
 //!
 //! `raw`, DuckDB's and Postgres's translation of legend-engine's H2 text, main moved to the tests' harness
 //! (`compat.HarnessText`'s subclasses of the product's DuckDb and Postgres, `ce78537498`): the HARNESS style here
@@ -78,20 +80,6 @@ fn upstream<D: AnsiSqlRenderer>(d: &D) -> bool {
 /// the upstream style writes it as REAL arithmetic, as legend-engine would (the edge program's §6 row 22).
 pub fn refuses_decimal_arithmetic<D: AnsiSqlRenderer>(d: &D) -> bool {
     !upstream(d)
-}
-
-/// H2's database settings, the plan style's `DatabaseSettingsForm`: the product's `product` (H2's own defaults); the
-/// upstream style's legend-engine's (`EngineDatabaseSettings`: `MODE=LEGACY`, and `DEFAULT_NULL_ORDERING=HIGH`, its
-/// null placement).
-pub fn h2_settings<D: AnsiSqlRenderer>(
-    d: &D,
-    product: &'static [(&'static str, &'static str)],
-) -> &'static [(&'static str, &'static str)] {
-    if upstream(d) {
-        &[("MODE", "LEGACY"), ("DEFAULT_NULL_ORDERING", "HIGH")]
-    } else {
-        product
-    }
 }
 
 #[cfg(test)]
