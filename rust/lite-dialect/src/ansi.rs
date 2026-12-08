@@ -412,7 +412,8 @@ pub fn select<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlSelect, depth
     }
     if !s.order_by.is_empty() {
         d.nl(w, depth);
-        w.append("ORDER BY ").join(&s.order_by, ", ", |w, k| d.sort_key(w, k))?;
+        w.append("ORDER BY ");
+        d.order_by_keys(w, s)?;
     }
     if let Some(limit) = s.limit {
         d.nl(w, depth);
@@ -593,13 +594,23 @@ fn per_key(p: &Projection) -> bool {
     p.out.as_ref().is_some_and(|o| o.origin == Origin::PerKey)
 }
 
-/// A per-key name: delimited, the key's position written into it by the runner after its `_pk`, its body as the
-/// dialect's `delimited_body` escapes it.
+/// What every per-key name starts with ([`per_key_name`]); a dialect that asks whether a label could be one reads it
+/// here (Java's `PER_KEY_PREFIX`, main's #150: DuckDB's ORDER BY by name, the re-audit of lean SQL on DuckDB).
+pub const PER_KEY_PREFIX: &str = "_pk";
+
+/// A per-key name: delimited, the key's position written into it by the runner after its [`PER_KEY_PREFIX`], its body
+/// as the dialect's `delimited_body` escapes it.
 pub fn per_key_name<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, stem: &str) -> Result<(), Refusal> {
     let q = d.lexicon().quote_char().to_string();
-    w.append(&format!("{q}_pk")).counter()?;
+    w.append(&format!("{q}{PER_KEY_PREFIX}")).counter()?;
     let rest = d.delimited_body(&format!("_{stem}")) + &q;
     w.append(&rest);
+    Ok(())
+}
+
+/// `s`'s ORDER BY keys, written (Java's `orderByKeys`, main's #150): each its expression, by the dialect's `sort_key`.
+pub fn order_by_keys<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+    w.join(&s.order_by, ", ", |w, k| d.sort_key(w, k))?;
     Ok(())
 }
 
@@ -3083,22 +3094,29 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
                 ddl_qualified(d, schema.as_deref(), table, *quoting)
             )
         }
-        // main's CreateSchema.ifNotExists (94bae0851c): IF NOT EXISTS only where the statement says it
+        // main's two hooks (#153): a dialect whose database does more, or less, writes its own
         SqlDdl::CreateSchema {
             schema,
             quoted,
             if_not_exists,
-        } => {
-            format!(
-                "Create Schema {}{};",
-                if *if_not_exists { "if not exists " } else { "" },
-                d.stored_name(schema, *quoted)
-            )
-        }
-        SqlDdl::DropSchema { schema, quoted } => {
-            format!("Drop schema if exists {} cascade;", d.stored_name(schema, *quoted))
-        }
+        } => d.create_schema(schema, *quoted, *if_not_exists)?,
+        SqlDdl::DropSchema { schema, quoted } => d.drop_schema(schema, *quoted)?,
     })
+}
+
+/// A schema's creation (Java's `createSchema`, main's #153 `94bae0851c`): the ANSI statement, `IF NOT EXISTS` only where
+/// the statement says it.
+pub fn create_schema<D: AnsiSqlRenderer>(d: &D, schema: &str, quoted: bool, if_not_exists: bool) -> String {
+    format!(
+        "Create Schema {}{};",
+        if if_not_exists { "if not exists " } else { "" },
+        d.stored_name(schema, quoted)
+    )
+}
+
+/// A schema's drop with what it holds (Java's `dropSchema`, main's #153): the ANSI statement.
+pub fn drop_schema<D: AnsiSqlRenderer>(d: &D, schema: &str, quoted: bool) -> String {
+    format!("Drop schema if exists {} cascade;", d.stored_name(schema, quoted))
 }
 
 /// Java's `render(SqlDml)`: a text, its raises numbered as a statement's are and the sites dropped (`render`'s rule).

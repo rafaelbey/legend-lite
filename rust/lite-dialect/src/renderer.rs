@@ -265,6 +265,13 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::sort_key(self, w, k)
     }
 
+    /// `s`'s ORDER BY keys, written (Java's `orderByKeys`, main's #150, lean SQL on DuckDB, 2026-12-05): each its
+    /// expression here (a dialect whose database reads an ORDER BY name as one of its select's outputs writes a key its
+    /// select projects by that projection's name, DuckDB's; as `group_by_keys` is ClickHouse's).
+    fn order_by_keys(&self, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+        ansi::order_by_keys(self, w, s)
+    }
+
     // ---- sources
 
     fn source(&self, w: &mut SqlWriter, src: &SqlSource, depth: usize) -> Result<(), Refusal> {
@@ -849,6 +856,19 @@ pub trait AnsiSqlRenderer: Sized {
     fn ddl_table_options(&self, ct: &SqlDdl) -> String {
         let _ = ct;
         String::new()
+    }
+
+    /// A schema's creation (Java's `createSchema`, main's #153): the ANSI statement here, `IF NOT EXISTS` only where it
+    /// says it; a database whose creation does more than create writes its own (Snowflake's moves the session into the
+    /// new schema).
+    fn create_schema(&self, schema: &str, quoted: bool, if_not_exists: bool) -> Result<String, Refusal> {
+        Ok(ansi::create_schema(self, schema, quoted, if_not_exists))
+    }
+
+    /// A schema's drop with what it holds (Java's `dropSchema`, main's #153): the ANSI statement here; a database whose
+    /// schema is dropped whole without the word writes its own (MariaDB's, a schema being a database).
+    fn drop_schema(&self, schema: &str, quoted: bool) -> Result<String, Refusal> {
+        Ok(ansi::drop_schema(self, schema, quoted))
     }
 
     /// The words that drop a session's own table, before its name (Java's `dropTemporaryTable`): the plain drop here;

@@ -15,8 +15,8 @@ use crate::refusal::Refusal;
 use crate::rewriter::{Rw, SqlRewriter, rewrite};
 use crate::typing::{children, source_alias, source_outputs};
 use lite_sql::{
-    AggFn, Bound, Frame, FrameKind, Offset, OutputCol, Projection, Scalar, SortKey, SqlAgg, SqlExpr, SqlQuery,
-    SqlSelect, SqlSource, SqlType,
+    AggFn, Bound, Column, Frame, FrameKind, Offset, Origin, OutputCol, Projection, Scalar, SortKey, SqlAgg, SqlExpr,
+    SqlQuery, SqlSelect, SqlSource, SqlType,
 };
 
 /// Java's `LongRowsFramesAsRanges(database, limit, overNumbers)`.
@@ -126,6 +126,29 @@ fn fn_name(f: &SqlAgg) -> &'static str {
         SqlAgg::Reducer(r) => r.r#fn.as_str(),
         SqlAgg::RankingFn { r#fn, .. } | SqlAgg::ValueFn { r#fn, .. } => r#fn.as_str(),
     }
+}
+
+/// `e` read above the rows' subselect (Java's `above`, main's #153, the setup-SQL build's fold, 2026-12-05): a stored
+/// column of the FROM (`alias`) is there the subselect's own label, so it is DERIVED -- spelled as the label is, not as
+/// the store's name is (a dialect that folds a store's bare names, Snowflake's, spells the two apart). `None`: `e`.
+fn above(e: &SqlExpr, alias: &str) -> Result<Option<SqlExpr>, Refusal> {
+    if let SqlExpr::Column(c) = e
+        && c.table.as_deref() == Some(alias)
+        && c.origin == Some(Origin::Physical)
+    {
+        return Ok(Some(SqlExpr::Column(Column {
+            origin: Some(Origin::Derived),
+            ..c.clone()
+        })));
+    }
+    map_children(e, &mut |c| above(c, alias))
+}
+
+/// `above(substitute(e, replaced), alias)`, as Java composes them (`None`: `e` itself).
+fn substitute_above(e: &SqlExpr, replaced: &[(SqlExpr, SqlExpr)], alias: &str) -> Result<Option<SqlExpr>, Refusal> {
+    let substituted = substitute(e, replaced)?;
+    let lifted = above(substituted.as_ref().unwrap_or(e), alias)?;
+    Ok(lifted.or(substituted))
 }
 
 /// `e` with each window of `replaced` its replacement (`None`: `e` itself).
@@ -289,21 +312,21 @@ impl SqlRewriter for LongRowsFramesAsRanges {
                 }
                 continue;
             }
-            match substitute(&p.expr, &replaced)? {
+            match substitute_above(&p.expr, &replaced, &alias)? {
                 None => ps.push(p.clone()),
                 Some(x) => ps.push(build::projection(x, p.alias.clone(), p.out.clone())?),
             }
         }
         let mut order = Vec::new();
         for k in &s.order_by {
-            match substitute(&k.expr, &replaced)? {
+            match substitute_above(&k.expr, &replaced, &alias)? {
                 None => order.push(k.clone()),
                 Some(e) => order.push(build::sort_key(e, k.ascending, k.null_order, k.output_name.clone())),
             }
         }
         let qualify = match &s.qualify {
             None => None,
-            Some(q) => Some(substitute(q, &replaced)?.unwrap_or_else(|| q.clone())),
+            Some(q) => Some(substitute_above(q, &replaced, &alias)?.unwrap_or_else(|| q.clone())),
         };
         Ok(Rw::New(build::query(build::select(SqlSelect {
             projections: ps,
