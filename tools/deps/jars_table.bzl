@@ -159,6 +159,38 @@ JARS = {
         sha256 = "0f6aca2c3c4b3c63e0c1fea65147c51af02be5d8d940f298abb3dc0906ca1ba0",
         users = ["core", "testing"],
     ),
+    # SPIKE S4's JAR ROUTE (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, P1; measure only, on the spike branch alone, never
+    # landed; 2026-12-08): Jetty 12's server, jetty-server's required closure (its POM's compile dependencies:
+    # jetty-http, jetty-io, jetty-util and slf4j-api; jetty-jmx is optional and not fetched). Jetty 12.1.16 is the
+    # latest Jetty 12 on Maven Central that day; slf4j-api 2.0.20 is the version Jetty 12.1.16's parent POM names.
+    # Apache-2.0 or EPL-2.0 (Jetty), MIT (slf4j-api). Each checked against Maven Central's sha1 on 2026-12-08.
+    "jetty_server": struct(
+        coordinate = "org.eclipse.jetty:jetty-server:12.1.16",
+        sha256 = "3cd4768b25c1e7d764585e485ea1a5e6bfcb3140bb8751a6cf11bec4bdd6ccd9",
+        users = ["core"],
+    ),
+    "jetty_http": struct(
+        coordinate = "org.eclipse.jetty:jetty-http:12.1.16",
+        sha256 = "cf30fbee766db7c495bfdb6e3057a46be9704a3add47165ecb3eeb4a6b468613",
+        users = ["core"],
+    ),
+    "jetty_io": struct(
+        coordinate = "org.eclipse.jetty:jetty-io:12.1.16",
+        sha256 = "ade89a3ef354f37e04db012b22aaf611ee9abc8b7fa419c69e9913fd9d42e3c9",
+        users = ["core"],
+    ),
+    "jetty_util": struct(
+        coordinate = "org.eclipse.jetty:jetty-util:12.1.16",
+        sha256 = "6c9e18106ab47835af6c5ae51c10b8a2029b75abfe8e1d992508d8639b140fe7",
+        users = ["core"],
+    ),
+    "slf4j_api": struct(
+        # 2.0.12, not Jetty's 2.0.20: @maven_test holds 2.0.12 (ArchUnit's), and a test classpath carrying both fails
+        # ClasspathTest (G11); Jetty 12.1 asks for slf4j [2.0,3.0). Checked against Maven Central's sha1 on 2026-12-08.
+        coordinate = "org.slf4j:slf4j-api:2.0.12",
+        sha256 = "a79502b8abdfbd722846a27691226a4088682d6d35654f9b80e2a9ccacf7ed47",
+        users = ["core"],
+    ),
 }
 
 # The canonical repository name's marker: +product_jars+<name> (the extension's repositories).

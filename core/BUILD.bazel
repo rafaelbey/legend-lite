@@ -14,6 +14,7 @@ load("//tools/mongodb:defs.bzl", "EMBEDDED_MONGODB_COMPATIBLE")
 load("//tools/java_run:defs.bzl", "java_run")
 load("//tools/jars:defs.bzl", "file_list", "java_jars")
 load("//tools/guards:defs.bzl", "guards_package")
+load("//tools/guards:classpath.bzl", "classpath_report")  # spike S4 only
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("//tools/runfiles:defs.bzl", "executable_of")
 load("//tools/platforms:defs.bzl", "compatible_with")
@@ -490,6 +491,59 @@ legend_java_library(
     deps = ["//base", ":edge", ":edge_store_words", ":execution", ":lite_v1", ":saved_queries", ":server_lib"],
 )
 
+# SPIKE S4's JAR ROUTE (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, P1; measure only, on the spike branch alone, never
+# landed; 2026-12-08): the smallest library that uses a Jetty 12 core Handler, its own source set as MongoDB's
+# connector is, so core compiles against no Jetty jar; wired into :server so the guards see Jetty's jars there.
+legend_java_library(
+    name = "jetty_spike",
+    srcs = glob(["src/main/jetty/**/*.java"]),
+    deps = [
+        "@jetty_http//jar",
+        "@jetty_io//jar",
+        "@jetty_server//jar",
+        "@jetty_util//jar",
+    ],
+    runtime_deps = ["@slf4j_api//jar"],
+)
+
+# //tools/guards:classpath_test cannot run on macOS (its //core:guard_classpaths input reaches
+# //core:product_raise_probe, incompatible here), so the spike reads the same report for its own two targets
+classpath_report(
+    name = "jetty_spike_classpaths",
+    testonly = True,
+    targets = [":jetty_spike_beside_core_tests", ":jetty_spike_test", ":server"],
+)
+
+# where a test of the Jetty library would also carry core's test library (ArchUnit, so @maven_test's slf4j-api): its
+# classpath, for the report above only (spike S4)
+junit_test(
+    name = "jetty_spike_beside_core_tests",
+    memory_mb = 512,
+    size = "small",
+    srcs = glob(["src/test/jetty/**/*.java"]),
+    select = ["--select-class=com.legend.server.jetty.JettyAnswersTest"],
+    tags = ["manual"],
+    deps = [
+        ":core_tests_lib",
+        ":jetty_spike",
+        "@jetty_server//jar",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+junit_test(
+    name = "jetty_spike_test",
+    memory_mb = 512,
+    size = "small",
+    srcs = glob(["src/test/jetty/**/*.java"]),
+    select = ["--select-class=com.legend.server.jetty.JettyAnswersTest"],
+    deps = [
+        ":jetty_spike",
+        "@jetty_server//jar",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
 # MONGODB'S CONNECTOR (docs/MONGODB_PLAN_2026_10_16.md §5.2, D12; 2026-10-17): a session on a MongoDBConnection, and
 # the statements that run the pipelines the MongoDb dialect writes, behind core's DatabaseConnector seam, found by
 # ServiceLoader as the bulk loader is. The one source set that compiles against the MongoDB driver: core compiles
@@ -546,6 +600,8 @@ legend_java_binary(
         ":core",
         ":drivers",
         ":edge_server",
+        # SPIKE S4's jar route (measure only, never landed): Jetty's jars where a shipped server would carry them
+        ":jetty_spike",
     ],
     visibility = [
         "//:__pkg__",
@@ -2669,6 +2725,8 @@ junit_test(
         # :product_jars held them -- NoEagerTypeReferencesTest LOADS every class of its list -- left the same day, when
         # this target's list became :core_jars)
         ":duckdb_cells",
+        # spike S4: NoEagerTypeReferencesTest loads every class of :core_jars, Jetty's library now among them
+        ":jetty_spike",
         ":mongodb_connector",
         ":postgres_cells",
     ],
@@ -2790,7 +2848,7 @@ java_jars(
     # state guard holds its constants
     # (_TEST_RUNNER_TARGETS beside the core's from step 9's S1 until S6's count 8, 2026-11-30: the product's jars are
     # the product's -- the test runner's are //test-runner:jars, judged by the test runner's own guard target)
-    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":mongodb_connector", ":postgres_cells"],
+    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":jetty_spike", ":mongodb_connector", ":postgres_cells"],
 )
 
 # THE CORE'S OWN JARS (step 9's S6, 2026-11-30): the product's jars less the test runner's -- what the core is, which
@@ -2802,7 +2860,7 @@ java_jars(
     testonly = True,
     rlocation_paths = True,
     transitive = False,
-    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":mongodb_connector", ":postgres_cells"],
+    deps = _CORE_TARGETS + ["//arrow_ipc", ":duckdb_cells", ":jetty_spike", ":mongodb_connector", ":postgres_cells"],
     # the test runner's and compatibility's guard targets read the core's classes beside their own (step 9's S6, count
     # 8, 2026-11-30): a reachability rule follows a call into the core
     visibility = ["//compatibility/test-runner:__pkg__", "//test-runner:__pkg__"],
@@ -3682,6 +3740,8 @@ core_layer_queries(not_layers = {
     "duckdb_cells": "the drivers' DuckDB cell types, beside the layers",
     "lean_sql_baseline_lib": "the product-SQL size baseline's and the cast census's measuring library (E3, E-4), a test's, not product code",
     "mongodb_connector": "MongoDB's connector, beside the drivers (docs/MONGODB_PLAN_2026_10_16.md D12)",
+    # spike S4's jar route (measure only, never landed, 2026-12-08): CoreLayeringTest's objection, met as MongoDB's is
+    "jetty_spike": "Jetty's server, beside the layers (spike S4 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, measure only)",
     "plan_side": "the plan-only umbrella: it exports the planner's layers, none of execution (C2a)",
     "query_capture": "the lean-SQL sets' capture listener (E-1), a test harness's, not product code",
     "postgres_cells": "Postgres's JSON cells behind the DriverCells seam, beside the drivers (the plan path program's step 9, 2026-10-19)",
