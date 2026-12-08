@@ -40,14 +40,15 @@ rust_test(
 # at 8d6bc27c5: :stageb_arms, :suite_8d6bc27c5 and its _upstream and _tagged; each re-frozen from main's Java at
 # f9d7c7c530, 2026-12-07; and stage C's arms and main's own suite's dump at f9d7c7c530: :stagec_arms, :suite_f9d7c7c530
 # and its _upstream and _harness; the raw statements' files, _raw of both suites and the arms' style-raw and raw, went
-# 2026-12-08 with main's SqlDialect.raw, #153 85546560c6, the owner's ruling 54: every line of theirs a raw statement's)
-# of each dialect Rust answers -- DuckDb 202,097, H2 137,805, Postgres 91,309,
-# SQLite 55,782 and the six of the deliberate list (mir/deliberate-differences.tsv, register S1113), Snowflake 51,929,
-# ClickHouse 51,880, BigQuery 34,721, Databricks 34,711, MariaDb 34,650, MySql 34,644, Trino 34,638, MongoDb 32,266 (the
-# counts of 2026-12-07; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with main's B9) -- rendered by a
-# fresh
-# Rust dialect and
-# held to Java's answer, at
+# 2026-12-08 with main's SqlDialect.raw, #153 85546560c6, the owner's ruling 54: every line of theirs a raw statement's;
+# every file re-frozen from main's Java at 2a35b99442, 2026-12-08, the styles' lines re-keyed to the product, H2's
+# upstream ones to legend-engine's settings, their twins dropped; and stage D's arms and main's own suite's dump at
+# 2a35b99442: :staged_arms, :suite_2a35b99442 and its _settings) of each dialect Rust answers -- DuckDb 152,424, H2
+# 140,911, Postgres 58,152, SQLite 44,983 and the six of the deliberate list (mir/deliberate-differences.tsv, register
+# S1113), Snowflake 43,069, ClickHouse 43,016, BigQuery 25,857, Databricks 25,847, MariaDb 25,787, MySql 25,781, Trino
+# 25,774, MongoDb 23,365 (the counts of 2026-12-08; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with
+# main's B9) -- rendered by a fresh Rust dialect (H2 with the line's settings list where it names one) and held to
+# Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
 # recomputed and held to Java's;
 # and every op of each dialect's statements answered through the seam (SEAM.md) exactly as a direct call answers it
@@ -90,6 +91,10 @@ rust_test(
         "//rust/oracles:suite_f9d7c7c530_upstream",
         "//rust/oracles:suite_f9d7c7c530_harness",
         "//rust/oracles:stagec_arms",
+        # the merge of main at 2a35b99442 (stage D, part D3, 2026-12-08): main's own suite's calls and the stage D arms
+        "//rust/oracles:suite_2a35b99442",
+        "//rust/oracles:suite_2a35b99442_settings",
+        "//rust/oracles:staged_arms",
     ],
     edition = "2024",
     env = {
@@ -125,6 +130,9 @@ rust_test(
             "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
             "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
             "$(rootpaths //rust/oracles:stagec_arms)",
+            "$(rootpath //rust/oracles:suite_2a35b99442)",
+            "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
+            "$(rootpaths //rust/oracles:staged_arms)",
         ]),
     },
     visibility = ["//gates:__pkg__"],

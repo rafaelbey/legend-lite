@@ -10,14 +10,15 @@
 //! same op, configuration and MirJson) is one statement, so a dialect's count is of its distinct inputs. A line's
 //! configuration is the seam spec's further fields: H2's `{"settings":[[name, value], ...]}`, main's `new
 //! H2(List<Setting>)` (since the merge of main at `2a35b99442`, the owner's ruling 54); null the product's. A
-//! configuration the seam refuses -- a frozen `{"style":"upstream"}` or `{"style":"harness"}` line (the styles went
-//! 2026-12-08 with main's, ruling 54, until stage D's re-freeze re-keys them) or `"engineScanOrder":true` (main's B9,
-//! 2026-12-02) -- is answered by that refusal, as the JVM's shim would be. (The engine-text dialects, `EngineStyleH2`,
-//! `EngineStyleDB2` and `EngineStyleComposite`, and their own ops went 2026-11-30, as main's A2 deleted the Java
-//! printers.) One op the style arms carry: `facts` (input `{}`, answered by the text of the facts a dialect's settings
-//! may move, [`facts_text`]); a line whose op is `raw` (a raw statement's text, the dialect's `raw`) is no op since
-//! 2026-12-08 (main's SqlDialect.raw went, #153 `85546560c6`; the owner's ruling 54) and fails here, its lines deleted
-//! from the oracles. Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
+//! configuration the seam refuses -- a `{"style":"upstream"}` or `{"style":"harness"}` line (the styles went 2026-12-08
+//! with main's, ruling 54; the oracles' style lines re-keyed by stage D's re-freeze the same day, so none is left) or
+//! `"engineScanOrder":true` (main's B9, 2026-12-02) -- is answered by that refusal, as the JVM's shim would be. (The
+//! engine-text dialects, `EngineStyleH2`, `EngineStyleDB2` and `EngineStyleComposite`, and their own ops went
+//! 2026-11-30, as main's A2 deleted the Java printers.) One op the arms carry: `facts` (input `{}`, answered by the
+//! text of the facts a dialect's settings may move, [`facts_text`]); a line whose op is `raw` (a raw statement's text,
+//! the dialect's `raw`) is no op since 2026-12-08 (main's SqlDialect.raw went, #153 `85546560c6`; the owner's ruling
+//! 54) and fails here, its lines deleted from the oracles. Two ops of the dialect itself carry inputs of their own
+//! (main's at `4dfbb5b76`, the stage A arms): `deliver`,
 //! its input the seam's `payload` (`{"source", "elements", "boundBefore", "runValues"}`) and its answer the delivered
 //! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text; one is no
 //! dialect's but every dialect's (the provider asks DuckDb's), `sharedRelationsInPlace`, its input a MIR query and its
@@ -790,8 +791,10 @@ fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<Sq
     })
 }
 
-/// The facts a style may move, as the style arms' Java writes them (`ArmsStyle.factsText`): the database settings
-/// (`{required=[NAME=VALUE, ...], readBack=...}` or `null`), then each session setup as Java's `List.toString`.
+/// The facts a dialect's settings may move, as the arms' Java writes them (`rust/oracles/mir/ArmsD.java`'s `factsText`,
+/// stage D's; stage B's `ArmsStyle.java` and stage C's `ArmsC.java`, retired 2026-12-08, wrote the same text): the
+/// database settings (`{required=[NAME=VALUE, ...], readBack=...}` or `null`), then each session setup as Java's
+/// `List.toString`.
 fn facts_text(d: &dyn SqlDialect) -> String {
     let settings = match d.database_settings() {
         None => "null".to_owned(),

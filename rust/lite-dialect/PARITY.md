@@ -99,6 +99,23 @@ distinct inputs as `main`'s Java does, SQLite's six listed aside: DuckDb 202,097
 55,782, Snowflake 51,929, ClickHouse 51,880, BigQuery 34,721, Databricks 34,711, MariaDb 34,650, MySql 34,644, Trino
 34,638, MongoDb 32,266.
 
+**Since `main`'s merge at `2a35b99442` (stage D, ruling 54, re-frozen 2026-12-08).** The 55 frozen files are `main`'s
+Java's answers at `2a35b99442` (`oracles/mir/ReAnswer.java`, `main`'s form unchanged), the styles `main` deleted
+re-keyed to the product: a `{"style":"upstream"}` line of H2 to legend-engine's settings
+(`{"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}`, `main`'s `new H2(List<Setting>)`), of every other
+dialect and every `{"style":"harness"}` line to `null`; 126,756 re-keyed lines whose new key a product line already
+holds (the same answer, checked) are gone, the 39,821 twinless kept, and dialect-arms' 88 in-file duplicates are gone.
+38,989 answers moved, each a hunk of the D2 replay measured commit by commit
+(`oracles/mir/attribution-2026-12-08-stageD.tsv`: Snowflake's fold of a bare name, 91d4e42f4c; DuckDB's ORDER BY labels
+and variant check, cffd5133a4; H2's `JSON_ARRAYAGG` order, 2de300c185; SQLite's `CHECK` and drop, MariaDB's and MySQL's
+drop, 2ad1490490; 104 re-keyed lines the product answered already; S1113's 4). The 167,365 raw statements went in D2
+with their four files. New: the D2 replay's arms (`//rust/oracles:staged_arms`, `oracles/mir/ArmsD.java`;
+`ArmsStyle.java` and `ArmsC.java` retired) and `main`'s own suite's calls at `2a35b99442` (`:suite_2a35b99442`,
+`_settings`). Every dialect renders all of its distinct inputs as `main`'s Java does, SQLite's six listed aside: DuckDb
+152,424, H2 140,911, Postgres 58,152, SQLite 44,983, Snowflake 43,069, ClickHouse 43,016, BigQuery 25,857, Databricks
+25,847, MariaDb 25,787, MySql 25,781, Trino 25,774, MongoDb 23,365 (fewer than stage C's but H2's: the raw statements
+deleted and the style statements merged into their product twins).
+
 # DuckDB
 
 ## The numbers
@@ -2150,6 +2167,7 @@ dialect but S1113's six SQLite CSE ties, which answer as the deliberate list nam
 seam's dispatch of each 0); the crash pass (`crashes.jsonl`, 7,132) no panic on any dialect; the replay's arms
 (`arms/*.jsonl`, ArmsD.java on main's jars: the codec 4,290, DuckDB 6,031, H2 5,663, Postgres 5,760, Snowflake 14,436
 lines) 0 mismatches on every dialect (2,959 distinct statements each, H2's 3,631 with its settings). The committed
-oracles (main's answers at `f9d7c7c530`) differ where main moved since (DuckDB's ORDER BY labels, H2's `JSON_ARRAYAGG`
-null order, SQLite's drop and ISO `CHECK`, MariaDB's and MySQL's drop, Snowflake's fold): the stage's re-freeze (D3)
-takes main's.
+oracles were main's answers at `f9d7c7c530` and differed where main moved since (DuckDB's ORDER BY labels, H2's
+`JSON_ARRAYAGG` null order, SQLite's drop and ISO `CHECK`, MariaDB's and MySQL's drop, Snowflake's fold); since the
+stage's re-freeze (D3, 2026-12-08) they are main's at `2a35b99442`, every such move in them and attributed (above,
+`oracles/mir/attribution-2026-12-08-stageD.tsv`).

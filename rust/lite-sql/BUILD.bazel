@@ -26,8 +26,9 @@ rust_test(
 # dialects left to port over inputs reaching every arm they decide; :merge_arms, and stage A's arms and the suite's dump
 # at main's 4dfbb5b76: :stage_arms, :suite_dump; stage B's at 8d6bc27c5: :stageb_mir_arms, :stageb_sql_constructed,
 # :suite_8d6bc27c5 and its _upstream and _tagged, :crashes; and stage C's at f9d7c7c530: :stagec_mir_arms,
-# :suite_f9d7c7c530 and its _upstream and _harness -- every file in main's form; the scan order's :suite_scan and
-# :suite_8d6bc27c5_scan went 2026-12-07 with main's B9), read into the MIR
+# :suite_f9d7c7c530 and its _upstream and _harness; and stage D's at 2a35b99442: :staged_mir_arms, :suite_2a35b99442
+# and its _settings -- every file in main's form, re-frozen from main's Java at 2a35b99442 2026-12-08; the scan order's
+# :suite_scan and :suite_8d6bc27c5_scan went 2026-12-07 with main's B9), read into the MIR
 # and written back to the bytes Java wrote (tests/mir_round_trip.rs; cargo runs it with --ignored and LITE_ORACLES)
 rust_test(
     name = "mir_round_trip_test",
@@ -57,6 +58,11 @@ rust_test(
         "//rust/oracles:suite_f9d7c7c530_upstream",
         "//rust/oracles:suite_f9d7c7c530_harness",
         "//rust/oracles:stagec_mir_arms",
+        # the merge of main at 2a35b99442 (stage D, part D3, 2026-12-08): main's own suite's calls and the stage D arms
+        # (but the facts)
+        "//rust/oracles:suite_2a35b99442",
+        "//rust/oracles:suite_2a35b99442_settings",
+        "//rust/oracles:staged_mir_arms",
     ],
     edition = "2024",
     env = {
@@ -79,6 +85,9 @@ rust_test(
             "$(rootpath //rust/oracles:suite_f9d7c7c530_upstream)",
             "$(rootpath //rust/oracles:suite_f9d7c7c530_harness)",
             "$(rootpaths //rust/oracles:stagec_mir_arms)",
+            "$(rootpath //rust/oracles:suite_2a35b99442)",
+            "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
+            "$(rootpaths //rust/oracles:staged_mir_arms)",
         ]),
     },
     visibility = ["//gates:__pkg__"],
