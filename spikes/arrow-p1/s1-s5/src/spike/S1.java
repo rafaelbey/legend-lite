@@ -55,6 +55,13 @@ public final class S1 {
             case "file" -> file(Path.of(a[1]), Long.parseLong(a[2]), Path.of(a[3]), a[4]);
             case "hybrid" -> hybrid(Path.of(a[1]), Long.parseLong(a[2]), Integer.parseInt(a[3]), Long.parseLong(a[4]),
                     a[5], a.length > 6 && a[6].equals("stream"));
+            case "explain" -> {
+                try (Connection c = DriverManager.getConnection("jdbc:duckdb:" + a[1]); Statement s = c.createStatement();
+                        ResultSet rs = s.executeQuery("EXPLAIN " + SQL)) {
+                    while (rs.next()) System.out.println(rs.getString(2));
+                }
+            }
+            case "hfile" ->hybridFile(Path.of(a[1]), Long.parseLong(a[2]), Path.of(a[3]), Long.parseLong(a[4]));
             case "dump" -> dump(Path.of(a[1]), Long.parseLong(a[2]), Path.of(a[3]));
             case "leak" -> leak(Path.of(a[1]), Long.parseLong(a[2]), Integer.parseInt(a[3]), a[4]);
             default -> throw new IllegalArgumentException(a[0]);
@@ -303,6 +310,31 @@ public final class S1 {
                         + "_ms", t[k]);
             }
         }
+        System.out.println("RESULT counts " + Adbc.COUNTS + " balanced=" + Adbc.COUNTS.balanced());
+    }
+
+    /** The hybrid route's IPC stream written to {@code out} (lengths framer), for compare.py. */
+    static void hybridFile(Path db, long rows, Path out, long batch) throws Exception {
+        Native.duckdbThroughJdbcLoader();
+        long n = 0;
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:" + db); Statement s = c.createStatement();
+                ResultSet rs = s.executeQuery(SQL); Arena arena = Arena.ofConfined();
+                Frames.FileSink sink = new Frames.FileSink(out)) {
+            MemorySegment stream = jdbcArrowStream(rs, batch);
+            List<CData.Column> cols = CData.schema(stream, arena);
+            sink.bytes(Frames.schemaMessage(cols));
+            MemorySegment array = arena.allocate(CData.ARRAY_SIZE, 8);
+            for (long len; (len = CData.next(stream, array)) >= 0; ) {
+                n += len;
+                Frames.lengthsFramed(len, CData.columns(array, cols), sink);
+                CData.releaseArray(array);
+            }
+            sink.bytes(ArrowIpc.end());
+            CData.releaseOwnedStream(stream);
+            System.out.println("RESULT hfile " + out + " " + sink.count() + " bytes, " + n + " rows; formats "
+                    + cols.stream().map(CData.Column::format).toList());
+        }
+        if (n != rows) throw new IllegalStateException("read " + n + " of " + rows);
         System.out.println("RESULT counts " + Adbc.COUNTS + " balanced=" + Adbc.COUNTS.balanced());
     }
 
