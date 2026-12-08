@@ -6,6 +6,7 @@ package com.legend.result;
 import com.legend.executionplan.ExecutionPlan;
 
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,17 +23,80 @@ import java.util.List;
  * 2026-10-29): {@link #get} is the carrier, {@link #tag} the slot.
  *
  * <p>A batch is immutable once built ({@link Builder#build}).
+ *
+ * <p>HOW ITS CELLS ARE HELD is a {@link Representation} behind the accessor (spike S2 of
+ * docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, decision 1 PROPOSED, 2026-12-08: "an Arrow-backed batch implements the same
+ * accessor and no writer changes", RESULT_BOUNDARY §2 and §8 item 4, ruled 2026-10-26): this library's own is the
+ * typed arrays a {@link Builder} fills; an Arrow-backed one is exec's ({@code exec.ArrowBackedBatch}), made from a
+ * source's Arrow buffers and handed here through {@link #of}. This library names JDK types only (a buffer is a
+ * {@link ByteBuffer}, never a {@code java.lang.foreign} type): it compiles into the WebAssembly planner and the native
+ * compiler, and the ruling keeps an Arrow-backed batch out of both ("never in the compiler or the native image").
+ * The writers read every batch through {@link #get}, {@link #isNull} and {@link #tag}; the Arrow writer frames a
+ * batch's buffers as they are where it holds them ({@link #arrowColumns}).
  */
 public final class Batch {
 
     private final List<ExecutionPlan.Column> columns;
-    private final Vector[] vectors;
+    private final Representation held;
     private final int size;
 
-    private Batch(List<ExecutionPlan.Column> columns, Vector[] vectors, int size) {
+    private Batch(List<ExecutionPlan.Column> columns, Representation held, int size) {
         this.columns = columns;
-        this.vectors = vectors;
+        this.held = held;
         this.size = size;
+    }
+
+    /** A batch of {@code size} rows of {@code columns} whose cells {@code held} holds (an Arrow-backed batch: exec's).
+     *  Its columns are checked against the plan's here; what it holds, by its maker. */
+    public static Batch of(List<ExecutionPlan.Column> columns, int size, Representation held) {
+        if (size < 0) {
+            throw new IllegalArgumentException("a batch of " + size + " rows");
+        }
+        return new Batch(List.copyOf(columns), held, size);
+    }
+
+    /**
+     * How a batch's cells are held: the one accessor every writer reads ({@link Batch#get}, {@link Batch#isNull},
+     * {@link Batch#tag}), and the cells as Arrow buffers where they are held so. A row is checked by the batch before
+     * it is asked. The typed arrays are this library's; an Arrow-backed representation is exec's.
+     */
+    public interface Representation {
+        /** Whether row {@code row}'s cell of column {@code column} is null. */
+        boolean isNull(int row, int column);
+
+        /** Row {@code row}'s cell of column {@code column}: the session's carrier, or null. */
+        @com.legend.base.Nullable Object get(int row, int column);
+
+        /** Row {@code row}'s tag of tagged column {@code column} (its plan column {@code c}), or -1 for a null cell;
+         *  refused by name on a column that carries no tag. */
+        int tag(int row, int column, ExecutionPlan.Column c);
+
+        /** The columns as Arrow buffers, in column order, when they are held so; null when they are not (the typed
+         *  arrays). */
+        @com.legend.base.Nullable List<ArrowColumn> arrowColumns();
+    }
+
+    /**
+     * One column held as Arrow buffers: the {@link ArrowWriter.Kind} they are laid out as, its arrays' nodes (length,
+     * null count) depth first, and its buffers in Arrow's order (validity, then the type's own: offsets, values ...),
+     * each a {@link ByteBuffer} from its position to its limit, little-endian as Arrow's format is -- as
+     * {@code arrowipc.ArrowIpc.Layout} lists them. An empty validity buffer: no value is null.
+     */
+    public record ArrowColumn(ArrowWriter.Kind kind, List<Node> nodes, List<ByteBuffer> buffers) {
+        public ArrowColumn {
+            nodes = List.copyOf(nodes);
+            buffers = List.copyOf(buffers);
+        }
+
+        /** An array's node: how many values, and how many of them are null. */
+        public record Node(long length, long nullCount) {
+        }
+    }
+
+    /** This batch's columns as Arrow buffers, in column order, when it holds them so (an Arrow-backed batch); null for
+     *  a batch of typed arrays. */
+    public @com.legend.base.Nullable List<ArrowColumn> arrowColumns() {
+        return held.arrowColumns();
     }
 
     /** The columns, with their three type facts. */
@@ -47,34 +111,34 @@ public final class Batch {
 
     /** How many columns. */
     public int width() {
-        return vectors.length;
+        return columns.size();
     }
 
     /** Whether row {@code row}'s cell of column {@code column} is null. */
     public boolean isNull(int row, int column) {
         check(row);
-        return vectors[column].isNull(row);
+        return held.isNull(row, column);
     }
 
     /** Row {@code row}'s cell of column {@code column}: the session's carrier, or null. */
     public @com.legend.base.Nullable Object get(int row, int column) {
         check(row);
-        return vectors[column].get(row);
+        return held.get(row, column);
     }
 
     /** Row {@code row}'s tag of tagged column {@code column}: the slot index its cell is in ({@link TaggedCell}), or
      *  -1 for a null cell; refused by name on a column that carries no tag. */
     public int tag(int row, int column) {
         check(row);
-        return vectors[column].tag(row, columns.get(column));
+        return held.tag(row, column, columns.get(column));
     }
 
     /** Row {@code row}'s cells, in column order (a collector's and a test's convenience). */
     public List<Object> row(int row) {
         check(row);
-        List<Object> out = new ArrayList<>(vectors.length);
-        for (Vector v : vectors) {
-            out.add(v.get(row));
+        List<Object> out = new ArrayList<>(columns.size());
+        for (int c = 0; c < columns.size(); c++) {
+            out.add(held.get(row, c));
         }
         return Collections.unmodifiableList(out);
     }
@@ -141,7 +205,36 @@ public final class Batch {
                 throw new IllegalStateException("a batch is built once");
             }
             built = true;
-            return new Batch(columns, vectors, size);
+            return new Batch(columns, new Vectors(vectors), size);
+        }
+    }
+
+    /** This library's representation: one typed array per column with a null mask (R8). */
+    private static final class Vectors implements Representation {
+        private final Vector[] vectors;
+
+        Vectors(Vector[] vectors) {
+            this.vectors = vectors;
+        }
+
+        @Override
+        public boolean isNull(int row, int column) {
+            return vectors[column].isNull(row);
+        }
+
+        @Override
+        public @com.legend.base.Nullable Object get(int row, int column) {
+            return vectors[column].get(row);
+        }
+
+        @Override
+        public int tag(int row, int column, ExecutionPlan.Column c) {
+            return vectors[column].tag(row, c);
+        }
+
+        @Override
+        public @com.legend.base.Nullable List<ArrowColumn> arrowColumns() {
+            return null;
         }
     }
 

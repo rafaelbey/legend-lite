@@ -82,17 +82,58 @@ public final class ArrowWriter implements ResultSink {
     public void batch(Batch batch) throws IOException {
         ArrowIpc.Layout layout = new ArrowIpc.Layout();
         int n = batch.size();
-        for (int i = 0; i < encoders.size(); i++) {
-            int column = i;
-            Enc enc = encoders.get(i);
-            if (enc instanceof UnionOf u) {
-                u.layout(n, row -> batch.get(row, column), row -> batch.tag(row, column), layout);
-            } else {
-                enc.layout(n, row -> batch.get(row, column), layout);
+        List<Batch.ArrowColumn> held = batch.arrowColumns();
+        if (held != null) {
+            framed(batch, held, layout);
+        } else {
+            for (int i = 0; i < encoders.size(); i++) {
+                int column = i;
+                Enc enc = encoders.get(i);
+                if (enc instanceof UnionOf u) {
+                    u.layout(n, row -> batch.get(row, column), row -> batch.tag(row, column), layout);
+                } else {
+                    enc.layout(n, row -> batch.get(row, column), layout);
+                }
             }
         }
         out.write(ArrowIpc.recordBatch(n, layout, Map.of()));
         out.flush();
+    }
+
+    /** A batch held as Arrow buffers (an Arrow-backed batch, exec's: spike S2 of
+     *  docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, decision 1 PROPOSED): its nodes and buffers framed as they are, no cell
+     *  read. Each column's buffers must be laid out as the kind this writer's schema announced for that column
+     *  ({@link #kind}); any other is refused by name, never re-encoded. */
+    private void framed(Batch batch, List<Batch.ArrowColumn> held, ArrowIpc.Layout layout) {
+        if (held.size() != encoders.size()) {
+            throw new IllegalStateException("a batch holds " + held.size() + " columns as Arrow buffers; the schema"
+                    + " announced " + encoders.size());
+        }
+        for (int i = 0; i < held.size(); i++) {
+            ExecutionPlan.Column c = batch.columns().get(i);
+            Batch.ArrowColumn a = held.get(i);
+            Kind announced = kind(c);
+            if (a.kind() != announced) {
+                throw new IllegalStateException("column '" + c.name() + "' (" + c.type() + ", slot " + c.slot()
+                        + "): its batch holds " + a.kind() + " buffers and its schema announced " + announced
+                        + "; a batch's buffers are framed as they are, never converted");
+            }
+            for (Batch.ArrowColumn.Node node : a.nodes()) {
+                layout.node(node.length(), node.nullCount());
+            }
+            for (java.nio.ByteBuffer b : a.buffers()) {
+                layout.buffer(bytes(b));
+            }
+        }
+    }
+
+    /** A buffer's bytes, from its position to its limit (one copy: the framer takes byte arrays today; the plan's P2
+     *  item 4 frames the buffers themselves). */
+    private static byte[] bytes(java.nio.ByteBuffer b) {
+        java.nio.ByteBuffer d = b.duplicate();
+        byte[] out = new byte[d.remaining()];
+        d.get(out);
+        return out;
     }
 
     @Override

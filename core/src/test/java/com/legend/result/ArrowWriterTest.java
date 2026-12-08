@@ -290,6 +290,182 @@ class ArrowWriterTest {
         return out.toByteArray();
     }
 
+    // ---- an Arrow-backed batch (spike S2 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, 2026-12-08) ----------------------
+
+    private static final List<ExecutionPlan.Column> FLAT = List.of(
+            col("i", "Integer", "BIGINT", null),
+            col("f", "Float", "DOUBLE", null),
+            col("b", "Boolean", "BOOLEAN", null),
+            col("s", "String", "VARCHAR", null));
+
+    private static final List<List<Object>> FLAT_ROWS = List.of(
+            row(1L, 1.5, true, "héllo, \"quoted\""),
+            row(null, null, null, null),
+            row(Long.MIN_VALUE, -0.0, false, ""),
+            row(42L, 2.25, true, "x"));
+
+    /** The four columns as Arrow buffers made in Java, each copied into off-heap memory (a direct buffer, as a
+     *  native source's would be), in the byte order the JVM gives a new buffer (big-endian): the batch reads them as
+     *  Arrow's little-endian. */
+    private static List<Batch.ArrowColumn> flatBuffers() {
+        int n = FLAT_ROWS.size();
+        List<Batch.ArrowColumn> out = new ArrayList<>();
+        for (int c = 0; c < FLAT.size(); c++) {
+            int column = c;
+            java.util.function.IntFunction<Object> cell = r -> FLAT_ROWS.get(r).get(column);
+            int nulls = 0;
+            for (int r = 0; r < n; r++) {
+                nulls += cell.apply(r) == null ? 1 : 0;
+            }
+            byte[] validity = com.legend.arrowipc.ArrowIpc.validity(n, r -> cell.apply(r) == null);
+            List<java.nio.ByteBuffer> buffers = new ArrayList<>();
+            buffers.add(direct(validity));
+            ArrowWriter.Kind kind = ArrowWriter.kind(FLAT.get(c));
+            switch (kind) {
+                case INT64 -> {
+                    long[] v = new long[n];
+                    for (int r = 0; r < n; r++) {
+                        v[r] = cell.apply(r) instanceof Long l ? l : 0L;
+                    }
+                    buffers.add(direct(com.legend.arrowipc.ArrowIpc.int64s(v, n)));
+                }
+                case FLOAT64 -> {
+                    double[] v = new double[n];
+                    for (int r = 0; r < n; r++) {
+                        v[r] = cell.apply(r) instanceof Double d ? d : 0.0;
+                    }
+                    buffers.add(direct(com.legend.arrowipc.ArrowIpc.float64s(v, n)));
+                }
+                case BOOLS -> buffers.add(direct(com.legend.arrowipc.ArrowIpc.bits(n,
+                        r -> Boolean.TRUE.equals(cell.apply(r)))));
+                case TEXT -> {
+                    byte[][] v = new byte[n][];
+                    for (int r = 0; r < n; r++) {
+                        v[r] = cell.apply(r) instanceof String s ? s.getBytes(StandardCharsets.UTF_8) : null;
+                    }
+                    com.legend.arrowipc.ArrowIpc.Varying varying = com.legend.arrowipc.ArrowIpc.varying(v, n);
+                    buffers.add(direct(varying.offsets()));
+                    buffers.add(direct(varying.data()));
+                }
+                default -> throw new IllegalStateException("not a flat kind: " + kind);
+            }
+            out.add(new Batch.ArrowColumn(kind, List.of(new Batch.ArrowColumn.Node(n, nulls)), buffers));
+        }
+        return out;
+    }
+
+    private static java.nio.ByteBuffer direct(byte[] bytes) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocateDirect(bytes.length);
+        b.put(bytes).flip();
+        return b;
+    }
+
+    private static byte[] arrowOf(List<ExecutionPlan.Column> columns, Batch batch) throws java.io.IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ArrowWriter w = new ArrowWriter(out, Map.of("legend.test", "arrow-backed"));
+        w.columns(columns);
+        w.batch(batch);
+        w.end();
+        return out.toByteArray();
+    }
+
+    private static String textOf(List<ExecutionPlan.Column> columns, Batch batch, boolean csv) throws java.io.IOException {
+        StringWriter out = new StringWriter();
+        ResultSink w = csv ? new CsvWriter(out, ExecutionPlan.TdsResult.Shape.RELATION)
+                : new JsonRowsWriter(out, ExecutionPlan.TdsResult.Shape.RELATION);
+        w.columns(columns);
+        w.batch(batch);
+        w.end();
+        return out.toString();
+    }
+
+    @Test
+    @DisplayName("an Arrow-backed batch (exec's) is framed as its buffers and read as its cells: the same IPC bytes, JSON"
+            + " and CSV as the typed arrays' batch of the same rows, and pyarrow reads it as its JSON rows")
+    void anArrowBackedBatchIsFramedAsItsBuffersAndReadAsItsCells() throws Exception {
+        Batch arrays = batch(FLAT, FLAT_ROWS);
+        Batch backed = com.legend.exec.ArrowBackedBatch.of(FLAT, FLAT_ROWS.size(), flatBuffers());
+        assertTrue(arrays.arrowColumns() == null, "the typed arrays hold no Arrow buffers");
+        assertTrue(backed.arrowColumns() != null, "an Arrow-backed batch holds its buffers");
+        for (int r = 0; r < FLAT_ROWS.size(); r++) {
+            assertEquals(arrays.row(r), backed.row(r), "row " + r + " read through the accessor");
+        }
+        assertArrayEquals(arrowOf(FLAT, arrays), arrowOf(FLAT, backed), "the IPC stream, byte for byte");
+        assertEquals(textOf(FLAT, arrays, false), textOf(FLAT, backed, false), "the JSON rows");
+        assertEquals(textOf(FLAT, arrays, true), textOf(FLAT, backed, true), "the CSV");
+        matches(FLAT, List.of(backed));
+    }
+
+    @Test
+    @DisplayName("the Arrow writer frames a batch's buffers and reads none of its cells")
+    void theWriterFramesTheBuffersAndReadsNoCell() throws Exception {
+        List<Batch.ArrowColumn> buffers = flatBuffers();
+        Batch noCells = Batch.of(FLAT, FLAT_ROWS.size(), new Batch.Representation() {
+            @Override
+            public boolean isNull(int row, int column) {
+                throw new AssertionError("a cell's null read");
+            }
+
+            @Override
+            public Object get(int row, int column) {
+                throw new AssertionError("a cell read");
+            }
+
+            @Override
+            public int tag(int row, int column, ExecutionPlan.Column c) {
+                throw new AssertionError("a tag read");
+            }
+
+            @Override
+            public List<Batch.ArrowColumn> arrowColumns() {
+                return buffers;
+            }
+        });
+        assertArrayEquals(arrowOf(FLAT, batch(FLAT, FLAT_ROWS)), arrowOf(FLAT, noCells));
+    }
+
+    @Test
+    void buffersOfAnotherKindAreRefusedByName() {
+        // the writer: a BIGINT column whose batch holds float64 buffers is refused, never re-encoded
+        List<Batch.ArrowColumn> buffers = new ArrayList<>(flatBuffers());
+        Batch.ArrowColumn i = buffers.get(0);
+        buffers.set(0, new Batch.ArrowColumn(ArrowWriter.Kind.FLOAT64, i.nodes(), i.buffers()));
+        Batch wrongKind = Batch.of(FLAT, FLAT_ROWS.size(), new Batch.Representation() {
+            @Override
+            public boolean isNull(int row, int column) {
+                throw new AssertionError("a cell's null read");
+            }
+
+            @Override
+            public Object get(int row, int column) {
+                throw new AssertionError("a cell read");
+            }
+
+            @Override
+            public int tag(int row, int column, ExecutionPlan.Column c) {
+                throw new AssertionError("a tag read");
+            }
+
+            @Override
+            public List<Batch.ArrowColumn> arrowColumns() {
+                return buffers;
+            }
+        });
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> arrowOf(FLAT, wrongKind));
+        assertTrue(e.getMessage().contains("column 'i'") && e.getMessage().contains("never converted"), e.getMessage());
+        // the batch: a kind it does not hold yet, and a kind its slot is not written as, refused where it is made
+        List<ExecutionPlan.Column> day = List.of(col("day", "StrictDate", "DATE", ExecutionPlan.Precision.DAY));
+        IllegalArgumentException notYet = assertThrows(IllegalArgumentException.class,
+                () -> com.legend.exec.ArrowBackedBatch.of(day, 1, List.of(new Batch.ArrowColumn(ArrowWriter.Kind.DATE32,
+                        List.of(new Batch.ArrowColumn.Node(1, 0)), List.of(direct(new byte[0]), direct(new byte[4]))))));
+        assertTrue(notYet.getMessage().contains("column 'day'") && notYet.getMessage().contains("does not hold yet"),
+                notYet.getMessage());
+        IllegalArgumentException slot = assertThrows(IllegalArgumentException.class,
+                () -> com.legend.exec.ArrowBackedBatch.of(FLAT, FLAT_ROWS.size(), buffers));
+        assertTrue(slot.getMessage().contains("column 'i'") && slot.getMessage().contains("its slot is written as"),
+                slot.getMessage());
+    }
+
     private static Map<String, Object> structOf(Object x, Object y) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("x", x);
