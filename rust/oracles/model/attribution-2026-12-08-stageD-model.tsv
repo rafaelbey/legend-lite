@@ -1,0 +1,15 @@
+# THE MERGE OF MAIN AT 2a35b99442 (stage D, the owner's ruling 53; ruling 54 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE MODEL ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-08, the refreeze helper of part D3).
+# Every ask that moved, by the commit that moved it -- MEASURED: ModelAnswers at the head e2f5614132 (the D3 base: the
+# merge 6656ce87ac and the D2 replays; the model package and the text's door as main has them, ruling 14) on one jar
+# snapshot (port-scratch/mergeD/helpers/refreeze/jars-e2f5614132.sha256), over the front oracle's question set (707931bc,
+# unchanged), two runs (A; B with --texts) byte-identical and byte-identical to the D2 builtin helper's re-ask at
+# 6656ce87ac (port-scratch/mergeD/helpers/builtin/oracle/modelA); the same keys in the same order, 0 A/E flips. Its
+# model_attr.py (copied to port-scratch/mergeD/helpers/refreeze/tools), re-run over this head's run B texts: each moved
+# ask's canonical text, every ConnectionDefinition's ',"data":{...}' component taken off, hashes (SHA-256 of its
+# UTF-16LE units) to the committed answer. As printed:
+#   moved 11784 self-hash ok 11784
+#   {'#161 ConnectionData': 11784}
+#   data components by name kind {'path': 11994, 'runtime[store: id]': 242}
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's model.ConnectionData: every ConnectionDefinition carries its data (the product's session settings MODE=REGULAR, DEFAULT_NULL_ORDERING=LOW; its object reference name: the qualified name, or runtime[store: id] for a runtime's inline connection)	main's 808d54e617 (PR #161: 1fb3b456e8, b9344ab033, 15e395f926); the port's D2 replay, lite-model (ConnectionData, records.rs; dd502e7bd7, integrated as e2f5614132)	model/answers.tsv	11,784 of 87,630 asks (LEGEND_ENGINE 3,646, LEGEND_LITE 4,069, LEGEND_PLATFORM 4,069), every one A -> A; 0 A/E flips; 0 unattributed	the canonical text's hash	model_attr.py over run B's texts: the data components taken off -> the committed hash, 11,784 of 11,784	LEGEND_ENGINE 000b91b9... A
