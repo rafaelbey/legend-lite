@@ -96,7 +96,8 @@ class FixtureWriteCensusTest {
      *  together. 948/950 -> 951 (2026-11-15, merged main cf865632c (#101) into claude/total-wall-e, measured by the
      *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. 951 -> 952 (2026-12-07, the Arrow
      *  data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3): the Arrow scorecard's generated relation,
-     *  1,000,000 rows from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1). */
+     *  1,000,000 rows from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1). A ceiling raised:
+     *  proposed by the contributor, awaiting the owner's word. */
     private static final int CEILING = 952;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
