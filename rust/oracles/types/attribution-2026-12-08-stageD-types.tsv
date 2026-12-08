@@ -1,0 +1,18 @@
+# THE MERGE OF MAIN AT 2a35b99442 (stage D, the owner's ruling 53; ruling 54 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE TYPE ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-08, the refreeze helper of part D3).
+# Every line of type-facts.tsv that moved, by the commit of main that moved it -- MEASURED: TypeOracle at the head
+# e2f5614132 (the D3 base: the merge 6656ce87ac and the D2 replays; core's type layer as main has it, ruling 14; the tool
+# unchanged since stage B) on one jar snapshot (port-scratch/mergeD/helpers/refreeze/jars-e2f5614132.sha256), two runs
+# byte-identical and byte-identical to the D2 builtin helper's re-ask at 6656ce87ac (port-scratch/mergeD/helpers/
+# builtin/oracle/typesA); its types_attr.py (copied to port-scratch/mergeD/helpers/refreeze/tools, re-run here over the
+# committed file and this run) replaces every type index by the type it names, so an index shift is no move, counts the
+# lines naming the deleted constant apart and prints the residue: none. 34,889 -> 34,773 lines (the type samples
+# 349 -> 348). As printed:
+#   the deleted type's old index 124 ["C","meta::relational::testDataGeneration::executionPlan::planTestDataGeneration"]
+#   lines old 34889 new 34773; types old 349 new 348
+#   after index->type: gone 116 (naming planTestDataGeneration: 116), added 0 (naming it: 0)
+#   RESIDUE gone 0 added 0
+#   residue gone by op {}
+#   residue added by op {}
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's PlatformTypes.PLAN_TEST_DATA_GENERATION deleted (meta::relational::testDataGeneration::executionPlan::planTestDataGeneration)	main's 4bd7d5446d (#148 build 3); the port's D2 replay, lite-types (dc93ea7025; the FLOOR 34,889 -> 34,773 in e5419e8b52)	types/type-facts.tsv	116 lines gone (its const line, its type sample and its 66 ops, three strings' 48 lines), every one naming it; the later samples renumbered (index - 1) and its bit off the type.equals / type.castNeverFails vectors; 0 other line moved, 0 unattributed	a constant main removed	types_attr.py: gone 116 (naming planTestDataGeneration: 116), added 0; RESIDUE gone 0 added 0	type 124 ["C","meta::relational::testDataGeneration::executionPlan::planTestDataGeneration"] (old)
