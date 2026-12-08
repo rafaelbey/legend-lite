@@ -2101,3 +2101,55 @@ CSE ties).
   statement as written, as main's `PureText` does. The JVM's `HarnessText.HARNESS_STYLE` names it; the Java
   `RawSqlBoundary.translated` is deleted (its constants kept).
 
+# The merge of main at 2a35b99442 (stage D, D2, 2026-12-08; the owner's ruling 54)
+
+main's #150, #153 (the setup-SQL build), #160 and the one-edition program's L2, L4 and L6, replayed in ten themes, each
+held to main's Java's answers on the inputs helper's jar snapshot of `2a35b99442`:
+
+- The codec (theme 1): `ColumnKind::TimestampFinest` (main's `TIMESTAMP_FINEST`, by its enum name; each dialect's DDL
+  arm main's) and `CreateSchema.if_not_exists` (`"ifNotExists"`, written only when false and read absent as true, so
+  every frozen line keeps its text).
+- The facts (theme 2): `finest_timestamp_digits` (main's values: 9, 6 or MongoDB's 3) and the script's one `;` per
+  statement (`dialect::terminated_each`, main's `AnsiSqlRenderer.terminatedEach`: none added to a statement ending in its
+  own, none written for no statement).
+- The ANSI hooks (theme 3): `order_by_keys`, `create_schema` and `drop_schema`; `PER_KEY_PREFIX`; a stored column read
+  above LongRows' subselect is derived there.
+- DuckDB (theme 4, #150): a key that is one of its select's projections is ordered by that projection's label where the
+  label is written exactly once (DuckDB's case-blind match); the Variant elements' check written once for a value
+  holding a check of its own.
+- H2 (theme 5, L6): its settings are its connection's data (the seam spec's `settings`, `H2::with_settings`); an ordered
+  `JSON_ARRAYAGG` writes each key by `sort_key`, its null order included.
+- DDL (theme 6): SQLite's schema drop refused with main's sentence, its date and date-time columns' ISO `CHECK`, its
+  Decimal arithmetic refused at every door (L4); MariaDB's and MySQL's drop without `CASCADE`; BigQuery's `CREATE
+  SCHEMA` honours `IF NOT EXISTS` as written; `ExistsJoins` without `keys_where` (L2).
+- Postgres (theme 7, #160): the least or greatest instance an ordered `array_agg`'s first element (`x IS NULL`, then
+  its fields in declared order); a windowed extreme of a jsonb value refused by name; an empty collection under a list
+  slot cast to its element's carrier array.
+- Snowflake (theme 8): a store's bare name folded to upper case (`physical_name`, `table_name`, `column_name`,
+  `ddl_identifier`, `bare_name_reaches`); the schema's creation an `EXECUTE IMMEDIATE $$` block keeping the session's
+  schema (a name holding `$$` refused); `CteReadsAsCtes` (`src/shared_passes.rs`, main's new pass; the Java class
+  deleted) first of its passes, `StarExceptToColumns` after the carrier strategies, SelectMerge's and SelectLayers'
+  bare labels upper case.
+- The deletions (theme 9, ruling 54): the upstream style (`src/upstream.rs`, `Style`, `AnsiState.style`) and the tests'
+  harness style go with main's `edge.PureText` and `compat.HarnessText` dialects -- a spec naming `style` is refused by
+  name -- and the raw statement with main's `SqlDialect.raw` (#153, `85546560c6`): `src/raw_sql.rs`, `SqlDialect::raw`
+  and its eleven arms, `ansi::raw` and the seam op `raw`; a raw source inside a query is written as written on every
+  database. The oracles' 167,365 raw lines (every line of `stageb-style-raw-arms`, `stagec-dialect-raw-arms`,
+  `suite-8d6bc27c5-raw` and `suite-f9d7c7c530-raw`) are deleted with their files; the differential fails on a raw line
+  and answers a frozen style's line by the seam's refusal.
+- The guards (theme 10, each a commit of its own): EdgeOnlyDataTest's `RUST_READS` names `SqlSource$Table#quoting`
+  again (theme 8's `CteReadsAsCtes` reads it in the library, the Java deleted) and reads every product source (no style
+  module aside); HookRulingTest reads a library with no style (no hook, no style reader, the seam included).
+
+The numbers (the dialect helper's runs, port-scratch/mergeD/helpers/dialect/runs): FROZEN -- every frozen input of the
+58 product files answered again by main's Java at `2a35b99442` (the inputs helper's `frozen-2a35b99442`, the styles'
+lines re-keyed as the stage's contract writes them, the raw lines listed and never answered) -- 0 mismatches on every
+dialect but S1113's six SQLite CSE ties, which answer as the deliberate list names them (the distinct statements: DuckDB
+146,349, H2 127,675 with its settings, Postgres 52,426, SQLite 41,875, Snowflake 40,072, ClickHouse 40,023, BigQuery
+22,864, Databricks 22,854, MariaDB 22,791, MySQL 22,785, Trino 22,781, MongoDB 20,409; the typing's 1,780; and the
+seam's dispatch of each 0); the crash pass (`crashes.jsonl`, 7,132) no panic on any dialect; the replay's arms
+(`arms/*.jsonl`, ArmsD.java on main's jars: the codec 4,290, DuckDB 6,031, H2 5,663, Postgres 5,760, Snowflake 14,436
+lines) 0 mismatches on every dialect (2,959 distinct statements each, H2's 3,631 with its settings). The committed
+oracles (main's answers at `f9d7c7c530`) differ where main moved since (DuckDB's ORDER BY labels, H2's `JSON_ARRAYAGG`
+null order, SQLite's drop and ISO `CHECK`, MariaDB's and MySQL's drop, Snowflake's fold): the stage's re-freeze (D3)
+takes main's.
