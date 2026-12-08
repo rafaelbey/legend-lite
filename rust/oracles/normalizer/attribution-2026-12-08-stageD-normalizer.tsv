@@ -1,0 +1,21 @@
+# THE MERGE OF MAIN AT 2a35b99442 (stage D, the owner's ruling 53; ruling 54 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NORMALIZER ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-08, the refreeze helper of part
+# D3). Every ask that moved, by the commit that moved it -- MEASURED: NormalizerAnswers at the head e2f5614132 (the D3
+# base: the merge 6656ce87ac and the D2 replays; core's normalizer as main has it, ruling 14) on one jar snapshot
+# (port-scratch/mergeD/helpers/refreeze/jars-e2f5614132.sha256), over the front oracle's question set (707931bc) and the
+# cases, both unchanged, two runs (A; B with --texts) byte-identical on answers.tsv and its .tags, and byte-identical to
+# the D2 builtin helper's re-ask at 6656ce87ac (port-scratch/mergeD/helpers/builtin/oracle/normalizerA); the same keys in
+# the same order. Its formsD_attr.py (copied to port-scratch/mergeD/helpers/refreeze/tools), re-run over the stage B
+# freeze's archived forms (oracle-archive/normalizer-forms-java-2026-11-30-stageB.jsonl.zst, the forms of the committed
+# answers: the file unchanged since stage B) and this head's run B forms, in lockstep: every old form hashes (SHA-256 of
+# its UTF-16LE units) to its committed line and every new form to its new line; each moved form is classified by the
+# causes undone on the new form until it equals the old form exactly -- #161 (every ConnectionDefinition's ',"data":{...}'
+# component taken off) and #151 (the one-argument castAsDeclared/typeAsDeclared given back its @String target). As
+# printed:
+#   hash checks: {'old ok': 11835, 'new ok': 11835}
+#   {'same': 62584, '#161': 11760, '#161+#151': 24, '#151': 51}
+#   U shifts (delta, list same): {}
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's model.ConnectionData: every ConnectionDefinition carries its data	main's 808d54e617 (PR #161: 1fb3b456e8, b9344ab033, 15e395f926); the port's D2 replay, lite-model (dd502e7bd7, integrated as e2f5614132)	normalizer/answers.tsv	11,760 asks alone; 24 with #151 (below); 0 unattributed	the form's connection definitions gain their data component	formsD_attr.py transform #161: the data components taken off -> the old form exactly	11,760 keys (attribution by key in port-scratch/mergeD/helpers/refreeze/runs/normalizer_attr.tsv)
+main's DeclaredCoercions: a String property over a column of another kind is the one-argument castAsDeclared(read); through a join's terminal column typeAsDeclared(read) (register S484)	main's e727062576 (PR #151: 725e7a2c40, 43ddfe6394); the port's D2 replay, lite-normalizer declared_coercions.rs (dd502e7bd7, integrated as e2f5614132)	normalizer/answers.tsv	51 asks alone; 24 with #161 (75 asks in all); 0 unattributed	the second argument TypeAnnotation$Named(String) gone	formsD_attr.py transform #151: the @String target written back after the first argument -> the old form exactly	castAsDeclared($r) / typeAsDeclared($r)
+nothing else	-	normalizer/answers.tsv, cases.jsonl	62,584 of 74,419 asks the same; cases.jsonl unchanged (not rewritten)	-	runs A and B against the committed file	-
