@@ -85,6 +85,87 @@ pub const NATIVES: &[(&str, &str)] = &[
     ("LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1", "native function meta::legend::lite::lessThanEqualAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];"),
     ("GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1", "native function meta::legend::lite::greaterThanAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];"),
     ("GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1", "native function meta::legend::lite::greaterThanEqualAsWritten(left:meta::pure::metamodel::type::Any[0..1], right:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1];"),
+    ("SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1", "native function meta::legend::lite::substringOfTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::substringOfTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SORT_KEEPING_TIES__T_m", "native function meta::legend::lite::sortKeepingTies<T|m>(col:T[m]):T[m];"),
+    ("TRIM_OF_THE_DATABASE__STRING_1", "native function meta::legend::lite::trimOfTheDatabase(str:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("TRIM_AS_THE_DATABASE__STRING_1", "native function meta::legend::lite::trimAsTheDatabase(str:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1", "native function meta::legend::lite::substrAsTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::substrAsTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1", "native function meta::legend::lite::substrOfTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::substrOfTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("EQUAL_OF_THE_DATABASE__ANY_MANY__ANY_MANY", "native function meta::legend::lite::equalOfTheDatabase(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];"),
+    ("INDEX_OF_AS_THE_DATABASE__STRING_1__STRING_1", "native function meta::legend::lite::indexOfAsTheDatabase(str:meta::pure::metamodel::type::String[1], toFind:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("POSITION_OF_THE_DATABASE__STRING_1__STRING_1", "native function meta::legend::lite::positionOfTheDatabase(str:meta::pure::metamodel::type::String[1], toFind:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("ROUND_AS_THE_DATABASE__DECIMAL_1__INTEGER_1", "native function meta::legend::lite::roundAsTheDatabase(decimal:meta::pure::metamodel::type::Decimal[1], scale:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Decimal[1];"),
+    ("ROUND_AS_THE_DATABASE__FLOAT_1__INTEGER_1", "native function meta::legend::lite::roundAsTheDatabase(float:meta::pure::metamodel::type::Float[1], scale:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Float[1];"),
+    ("ROUND_AS_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::roundAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("ROUND_OF_THE_DATABASE__DECIMAL_1__INTEGER_1", "native function meta::legend::lite::roundOfTheDatabase(decimal:meta::pure::metamodel::type::Decimal[1], scale:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Decimal[1];"),
+    ("ROUND_OF_THE_DATABASE__FLOAT_1__INTEGER_1", "native function meta::legend::lite::roundOfTheDatabase(float:meta::pure::metamodel::type::Float[1], scale:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Float[1];"),
+    ("ROUND_OF_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::roundOfTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("IS_NUMERIC_AS_THE_DATABASE__STRING_0_1", "native function meta::legend::lite::isNumericAsTheDatabase(str:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[0..1];"),
+    ("TEXT_IS_PLAIN_DECIMAL__STRING_0_1", "native function meta::legend::lite::textIsPlainDecimal(str:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[0..1];"),
+    ("TEXT_HAS_NO_CASED_LETTER__STRING_0_1", "native function meta::legend::lite::textHasNoCasedLetter(str:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[0..1];"),
+    ("DATE_DIFF_AS_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1", "native function meta::legend::lite::dateDiffAsTheDatabase(d1:meta::pure::metamodel::type::Date[1], d2:meta::pure::metamodel::type::Date[1], du:meta::pure::functions::date::DurationUnit[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("DATE_DIFF_AS_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1", "native function meta::legend::lite::dateDiffAsTheDatabase(d1:meta::pure::metamodel::type::Date[0..1], d2:meta::pure::metamodel::type::Date[0..1], du:meta::pure::functions::date::DurationUnit[1]):meta::pure::metamodel::type::Integer[0..1];"),
+    ("DATE_DIFF_OF_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1", "native function meta::legend::lite::dateDiffOfTheDatabase(d1:meta::pure::metamodel::type::Date[1], d2:meta::pure::metamodel::type::Date[1], du:meta::pure::functions::date::DurationUnit[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("DATE_DIFF_OF_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1", "native function meta::legend::lite::dateDiffOfTheDatabase(d1:meta::pure::metamodel::type::Date[0..1], d2:meta::pure::metamodel::type::Date[0..1], du:meta::pure::functions::date::DurationUnit[1]):meta::pure::metamodel::type::Integer[0..1];"),
+    ("SPLIT_PART_AS_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1", "native function meta::legend::lite::splitPartAsTheDatabase(str:meta::pure::metamodel::type::String[0..1], token:meta::pure::metamodel::type::String[1], part:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[0..1];"),
+    ("SPLIT_PART_OF_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1", "native function meta::legend::lite::splitPartOfTheDatabase(str:meta::pure::metamodel::type::String[0..1], token:meta::pure::metamodel::type::String[1], part:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[0..1];"),
+    ("TO_DECIMAL_AS_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::toDecimalAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Decimal[1];"),
+    ("BARE_DECIMAL_OF_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::bareDecimalOfTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Decimal[1];"),
+    ("PARSE_INTEGER_AS_THE_DATABASE__STRING_1", "native function meta::legend::lite::parseIntegerAsTheDatabase(string:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("INTEGER_CAST_OF_THE_DATABASE__STRING_1", "native function meta::legend::lite::integerCastOfTheDatabase(string:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("PARSE_FLOAT_AS_THE_DATABASE__STRING_1", "native function meta::legend::lite::parseFloatAsTheDatabase(string:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Float[1];"),
+    ("FLOAT_CAST_OF_THE_DATABASE__STRING_1", "native function meta::legend::lite::floatCastOfTheDatabase(string:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Float[1];"),
+    ("TO_ONE_OF_EMPTY_AS_THE_DATABASE__T_MANY", "native function meta::legend::lite::toOneOfEmptyAsTheDatabase<T>(values:T[*]):T[1];"),
+    ("FLOAT_TEXT_AS_THE_DATABASE__FLOAT_1", "native function meta::legend::lite::floatTextAsTheDatabase(value:meta::pure::metamodel::type::Float[1]):meta::pure::metamodel::type::String[1];"),
+    ("FLOAT_TEXT_OF_THE_DATABASE__FLOAT_1", "native function meta::legend::lite::floatTextOfTheDatabase(value:meta::pure::metamodel::type::Float[1]):meta::pure::metamodel::type::String[1];"),
+    ("FLOAT_TEXT_OF_THE_DATABASES_DOUBLE__FLOAT_1", "native function meta::legend::lite::floatTextOfTheDatabasesDouble(value:meta::pure::metamodel::type::Float[1]):meta::pure::metamodel::type::String[1];"),
+    ("DATE_TIME_TEXT_AS_THE_DATABASE__DATE_TIME_1", "native function meta::legend::lite::dateTimeTextAsTheDatabase(value:meta::pure::metamodel::type::DateTime[1]):meta::pure::metamodel::type::String[1];"),
+    ("DATE_TIME_TEXT_OF_THE_DATABASE__DATE_TIME_1", "native function meta::legend::lite::dateTimeTextOfTheDatabase(value:meta::pure::metamodel::type::DateTime[1]):meta::pure::metamodel::type::String[1];"),
+    ("EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::executeInDbAsTheDatabaseHolds(sql:meta::pure::metamodel::type::String[1], databaseConnection:meta::external::store::relational::runtime::DatabaseConnection[1], timeOutInSeconds:meta::pure::metamodel::type::Integer[1], fetchSize:meta::pure::metamodel::type::Integer[1]):meta::relational::metamodel::execute::ResultSet[1];"),
+    ("EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1", "native function meta::legend::lite::executeInDbAsTheDatabaseHolds(sql:meta::pure::metamodel::type::String[1], databaseConnection:meta::external::store::relational::runtime::DatabaseConnection[1]):meta::relational::metamodel::execute::ResultSet[1];"),
+    ("EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1", "native function meta::legend::lite::executeInDbAsTheDatabaseHolds(sql:meta::pure::metamodel::type::String[1], connectionStore:meta::core::runtime::ConnectionStore[1]):meta::relational::metamodel::execute::ResultSet[1];"),
+    ("MAX_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1", "native function meta::legend::lite::maxOfTwoAsTheDatabase(left:meta::pure::metamodel::type::Number[1], right:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];"),
+    ("MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1", "native function meta::legend::lite::minOfTwoAsTheDatabase(left:meta::pure::metamodel::type::Number[1], right:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];"),
+    ("REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1", "native function meta::legend::lite::remAsTheDatabase(dividend:meta::pure::metamodel::type::Number[1], divisor:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];"),
+    ("QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1", "native function meta::legend::lite::quotientAsTheDatabase(dividend:meta::pure::metamodel::type::Integer[1], divisor:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("SQRT_AS_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::sqrtAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];"),
+    ("ASIN_AS_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::asinAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];"),
+    ("ACOS_AS_THE_DATABASE__NUMBER_1", "native function meta::legend::lite::acosAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];"),
+    ("BIT_SHIFT_LEFT_AS_THE_DATABASE__INTEGER_1__INTEGER_1", "native function meta::legend::lite::bitShiftLeftAsTheDatabase(arg:meta::pure::metamodel::type::Integer[1], n:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("BIT_SHIFT_RIGHT_AS_THE_DATABASE__INTEGER_1__INTEGER_1", "native function meta::legend::lite::bitShiftRightAsTheDatabase(arg:meta::pure::metamodel::type::Integer[1], n:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[1];"),
+    ("RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::rangeAsTheDatabase(start:meta::pure::metamodel::type::Integer[1], stop:meta::pure::metamodel::type::Integer[1], step:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[*];"),
+    ("TO_ONE_AS_THE_DATABASE__T_MANY", "native function meta::legend::lite::toOneAsTheDatabase<T>(values:T[*]):T[1];"),
+    ("TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1", "native function meta::legend::lite::toOneAsTheDatabase<T>(values:T[*], message:meta::pure::metamodel::type::String[1]):T[1];"),
+    ("SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1", "native function meta::legend::lite::sliceAsTheDatabase<T>(set:T[*], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):T[*];"),
+    ("MAX_KEEPING_TIES__T_MANY", "native function meta::legend::lite::maxKeepingTies<T>(values:T[*]):T[0..1];"),
+    ("MAX_KEEPING_TIES__T_1_MANY", "native function meta::legend::lite::maxKeepingTies<T>(values:T[1..*]):T[1];"),
+    ("MAX_KEEPING_TIES__T_1__T_1", "native function meta::legend::lite::maxKeepingTies<T>(left:T[1], right:T[1]):T[1];"),
+    ("MAX_KEEPING_TIES__T_1_MANY__FUNCTION_1", "native function meta::legend::lite::maxKeepingTies<T>(col:T[1..*], comp:meta::pure::metamodel::function::Function<{T[1],T[1]->meta::pure::metamodel::type::Integer[1]}>[1]):T[1];"),
+    ("MIN_AS_A_FOLD__T_MANY", "native function meta::legend::lite::minAsAFold<T>(values:T[*]):T[0..1];"),
+    ("MIN_AS_A_FOLD__T_1_MANY", "native function meta::legend::lite::minAsAFold<T>(values:T[1..*]):T[1];"),
+    ("MIN_AS_A_FOLD__T_1__T_1", "native function meta::legend::lite::minAsAFold<T>(left:T[1], right:T[1]):T[1];"),
+    ("MIN_AS_A_SORT__T_MANY", "native function meta::legend::lite::minAsASort<T>(values:T[*]):T[0..1];"),
+    ("MIN_AS_A_SORT__T_1_MANY", "native function meta::legend::lite::minAsASort<T>(values:T[1..*]):T[1];"),
+    ("MIN_AS_A_SORT__T_1_MANY__FUNCTION_1", "native function meta::legend::lite::minAsASort<T>(col:T[1..*], comp:meta::pure::metamodel::function::Function<{T[1],T[1]->meta::pure::metamodel::type::Integer[1]}>[1]):T[1];"),
+    ("GREATEST_KEEPING_TIES__T_MANY", "native function meta::legend::lite::greatestKeepingTies<T>(values:T[*]):T[0..1];"),
+    ("GREATEST_KEEPING_TIES__T_1_MANY", "native function meta::legend::lite::greatestKeepingTies<T>(values:T[1..*]):T[1];"),
+    ("LEAST_KEEPING_TIES__T_MANY", "native function meta::legend::lite::leastKeepingTies<T>(values:T[*]):T[0..1];"),
+    ("LEAST_KEEPING_TIES__T_1_MANY", "native function meta::legend::lite::leastKeepingTies<T>(values:T[1..*]):T[1];"),
+    ("CELL_TEXT_WRITING_EMPTY__STRING_0_1__STRING_1", "native function meta::legend::lite::cellTextWritingEmpty(text:meta::pure::metamodel::type::String[0..1], word:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("PARSE_JSON_LENIENTLY__STRING_1", "native function meta::legend::lite::parseJsonLeniently(string:meta::pure::metamodel::type::String[1]):meta::json::JSONElement[1];"),
+    ("DATE_TIME_TEXT_AS_PURE__DATE_TIME_1", "native function meta::legend::lite::dateTimeTextAsPure(value:meta::pure::metamodel::type::DateTime[1]):meta::pure::metamodel::type::String[1];"),
+    ("FORMAT_AS_PURE__STRING_1__ANY_MANY", "native function meta::legend::lite::formatAsPure(format:meta::pure::metamodel::type::String[1], args:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::String[1];"),
+    ("MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1", "native function meta::legend::lite::makeStringWritingEmpty(any:meta::pure::metamodel::type::Any[*], word:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1", "native function meta::legend::lite::makeStringWritingEmpty(any:meta::pure::metamodel::type::Any[*], separator:meta::pure::metamodel::type::String[1], word:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1__STRING_1__STRING_1", "native function meta::legend::lite::makeStringWritingEmpty(any:meta::pure::metamodel::type::Any[*], prefix:meta::pure::metamodel::type::String[1], separator:meta::pure::metamodel::type::String[1], suffix:meta::pure::metamodel::type::String[1], word:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];"),
+    ("CAST_AS_THE_DATABASE__ANY_MANY", "native function meta::legend::lite::castAsTheDatabase(source:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Any[*];"),
+    ("DIVIDE_AS_THE_DATABASE__NUMBER_1__NUMBER_1", "native function meta::legend::lite::divideAsTheDatabase(left:meta::pure::metamodel::type::Number[1], right:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];"),
+    ("DIVIDE_AS_THE_DATABASE__DECIMAL_1__DECIMAL_1__INTEGER_1", "native function meta::legend::lite::divideAsTheDatabase(left:meta::pure::metamodel::type::Decimal[1], right:meta::pure::metamodel::type::Decimal[1], scale:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Decimal[1];"),
+    ("SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1", "native function meta::legend::lite::substringAsTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
+    ("SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1", "native function meta::legend::lite::substringAsTheDatabase(str:meta::pure::metamodel::type::String[1], start:meta::pure::metamodel::type::Integer[1], end:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::String[1];"),
     ("INLINE_VIEW__RELATION_1", "native function meta::legend::lite::inlineView<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];"),
     ("RECURSE__RELATION_1__FUNCTION_1", "native function meta::legend::lite::recurse<T>(base:meta::pure::metamodel::relation::Relation<T>[1], step:meta::pure::metamodel::function::Function<{meta::pure::metamodel::relation::Relation<T>[1]->meta::pure::metamodel::relation::Relation<T>[1]}>[1]):meta::pure::metamodel::relation::Relation<T>[1];"),
     ("STAGE__RELATION_1", "native function meta::legend::lite::stage<T>(rows:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];"),
@@ -396,7 +477,9 @@ pub const NATIVES: &[(&str, &str)] = &[
     ("LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY", "native function meta::legend::lite::legacyNavigate<S,C,Z>(rel:meta::pure::metamodel::relation::Relation<S>[1], target:meta::pure::metamodel::relation::FuncColSpec<{->C[*]},Z>[1], routes:meta::pure::metamodel::type::Any[1..*]):meta::pure::metamodel::relation::Relation<S+Z>[1];"),
     ("ROUTE__C_MANY__RELATION_1__FUNCTION_1", "native function meta::legend::lite::route<S,C,T>(target:C[*], rows:meta::pure::metamodel::relation::Relation<T>[1], cond:meta::pure::metamodel::function::Function<{S[1],T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Any[1];"),
     ("TYPE_AS_DECLARED__ANY_01__T_1", "native function meta::legend::lite::typeAsDeclared<T>(value:meta::pure::metamodel::type::Any[0..1], type:T[1]):T[0..1];"),
+    ("TYPE_AS_DECLARED__ANY_01", "native function meta::legend::lite::typeAsDeclared(value:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::String[0..1];"),
     ("CAST_AS_DECLARED__ANY_01__T_1", "native function meta::legend::lite::castAsDeclared<T>(value:meta::pure::metamodel::type::Any[0..1], type:T[1]):T[0..1];"),
+    ("CAST_AS_DECLARED__ANY_01", "native function meta::legend::lite::castAsDeclared(value:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::String[0..1];"),
     ("ID__ANY_1", "native function meta::pure::functions::meta::id(instance:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::String[1];"),
     ("CORE_CURRENT_USER_ID__STRING_1", "native function meta::core::runtime::currentUserId():meta::pure::metamodel::type::String[1];"),
     ("PAGINATED__T_MANY__INTEGER_1__INTEGER_1", "native function meta::pure::functions::collection::paginated<T>(set:T[*], pageNumber:meta::pure::metamodel::type::Integer[1], pageSize:meta::pure::metamodel::type::Integer[1]):T[*];"),
@@ -951,6 +1034,7 @@ pub const NATIVES: &[(&str, &str)] = &[
     ("ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1", "native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::function::Function<{->meta::pure::metamodel::type::String[1]}>[1]):meta::pure::metamodel::type::Boolean[1];"),
     ("ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1", "native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1];"),
     ("ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY", "native function meta::pure::functions::asserts::assertNotSize(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], formatString:meta::pure::metamodel::type::String[1], formatArgs:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1];"),
+    ("IS__ANY_1__ANY_1", "native function meta::pure::functions::boolean::is(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1];"),
 ];
 
 // Each native constant, by its Java name: its index in NATIVES.
@@ -1029,872 +1113,956 @@ pub const LESS_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1: NativeId = NativeId(71);
 pub const LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1: NativeId = NativeId(72);
 pub const GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1: NativeId = NativeId(73);
 pub const GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1: NativeId = NativeId(74);
-pub const INLINE_VIEW__RELATION_1: NativeId = NativeId(75);
-pub const RECURSE__RELATION_1__FUNCTION_1: NativeId = NativeId(76);
-pub const STAGE__RELATION_1: NativeId = NativeId(77);
-pub const WRITE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(78);
-pub const MERGE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(79);
-pub const DELETE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(80);
-pub const LINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(81);
-pub const UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(82);
-pub const DELETE__ACCESSOR_1__FUNCTION_1: NativeId = NativeId(83);
-pub const UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(84);
-pub const MERGE__RELATION_1__ACCESSOR_1__COL_SPEC_ARRAY_1: NativeId = NativeId(85);
-pub const AGGREGATE__RELATION_1__AGG_COL_SPEC_1: NativeId = NativeId(86);
-pub const AGGREGATE__RELATION_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(87);
-pub const AND__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(88);
-pub const AND__BOOLEAN_MANY: NativeId = NativeId(89);
-pub const ASC__STRING_1: NativeId = NativeId(90);
-pub const DESC__STRING_1: NativeId = NativeId(91);
-pub const ASCENDING__COL_SPEC_1: NativeId = NativeId(92);
-pub const ASCII__STRING_1: NativeId = NativeId(93);
-pub const ASIN__NUMBER_1: NativeId = NativeId(94);
-pub const AS_OF_JOIN__RELATION_1__RELATION_1__FUNCTION_1: NativeId = NativeId(95);
-pub const AS_OF_JOIN__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(96);
-pub const AS_OF_JOIN_WITH_PREFIX__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1__STRING_1: NativeId = NativeId(97);
-pub const ATAN2__NUMBER_1__NUMBER_1: NativeId = NativeId(98);
-pub const ATAN__NUMBER_1: NativeId = NativeId(99);
-pub const AT__T_MANY__INTEGER_1: NativeId = NativeId(100);
-pub const AVERAGE__NUMBER_MANY: NativeId = NativeId(101);
-pub const AVERAGE__RELATION_1__WINDOW_1__T_1__COL_SPEC_1: NativeId = NativeId(102);
-pub const BETWEEN__NUMBER: NativeId = NativeId(103);
-pub const BETWEEN__STRING: NativeId = NativeId(104);
-pub const BETWEEN__DATE: NativeId = NativeId(105);
-pub const BIT_AND__INTEGER_1__INTEGER_1: NativeId = NativeId(106);
-pub const BIT_OR__INTEGER_1__INTEGER_1: NativeId = NativeId(107);
-pub const BIT_SHIFT_LEFT__INTEGER_1__INTEGER_1: NativeId = NativeId(108);
-pub const BIT_SHIFT_RIGHT__INTEGER_1__INTEGER_1: NativeId = NativeId(109);
-pub const BIT_XOR__INTEGER_1__INTEGER_1: NativeId = NativeId(110);
-pub const CAST__ANY_m__T_1: NativeId = NativeId(111);
-pub const SUB_TYPE__ANY_m__T_1: NativeId = NativeId(112);
-pub const CBRT__NUMBER_1: NativeId = NativeId(113);
-pub const CEILING__NUMBER_1: NativeId = NativeId(114);
-pub const CHAR__INTEGER_1: NativeId = NativeId(115);
-pub const COALESCE__T_0_1__T_1: NativeId = NativeId(116);
-pub const COALESCE__T_0_1__T_0_1__T_1: NativeId = NativeId(117);
-pub const COALESCE__T_0_1__T_0_1__T_0_1__T_1: NativeId = NativeId(118);
-pub const COALESCE__T_0_1__T_0_1: NativeId = NativeId(119);
-pub const COALESCE__T_0_1__T_0_1__T_0_1: NativeId = NativeId(120);
-pub const COALESCE__T_0_1__T_0_1__T_0_1__T_0_1: NativeId = NativeId(121);
-pub const COMPARE__T_1__T_1: NativeId = NativeId(122);
-pub const CONCATENATE__T_MANY__T_MANY: NativeId = NativeId(123);
-pub const CONCATENATE__RELATION_1__RELATION_1: NativeId = NativeId(124);
-pub const CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(125);
-pub const CONTAINS__STRING_1__STRING_1: NativeId = NativeId(126);
-pub const CONTAINS__Z_MANY__Z_1__FUNCTION_1: NativeId = NativeId(127);
-pub const CORR__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(128);
-pub const CORR__ROW_MAPPER_MANY: NativeId = NativeId(129);
-pub const COSH__NUMBER_1: NativeId = NativeId(130);
-pub const COS__NUMBER_1: NativeId = NativeId(131);
-pub const COT__NUMBER_1: NativeId = NativeId(132);
-pub const COUNT__ANY_MANY: NativeId = NativeId(133);
-pub const COVAR_POPULATION__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(134);
-pub const COVAR_POPULATION__ROW_MAPPER_MANY: NativeId = NativeId(135);
-pub const COVAR_SAMPLE__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(136);
-pub const COVAR_SAMPLE__ROW_MAPPER_MANY: NativeId = NativeId(137);
-pub const CUMULATIVE_DISTRIBUTION__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(138);
-pub const CURRENT_USER_ID: NativeId = NativeId(139);
-pub const DATE_DIFF__DATE_1__DATE_1__DURATION_UNIT_1: NativeId = NativeId(140);
-pub const YEAR__DATE_0_1: NativeId = NativeId(141);
-pub const MONTH_NUMBER__DATE_0_1: NativeId = NativeId(142);
-pub const WEEK_OF_YEAR__DATE_0_1: NativeId = NativeId(143);
-pub const DATE_PART__DATE_0_1: NativeId = NativeId(144);
-pub const DATE_DIFF__DATE_0_1__DATE_0_1: NativeId = NativeId(145);
-pub const DATE_PART__DATE_1: NativeId = NativeId(146);
-pub const DATE__INTEGER_1: NativeId = NativeId(147);
-pub const DATE__INTEGER_1__INTEGER_1: NativeId = NativeId(148);
-pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(149);
-pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(150);
-pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(151);
-pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__NUMBER_1: NativeId = NativeId(152);
-pub const DAY_OF_MONTH__DATE_1: NativeId = NativeId(153);
-pub const DAY_OF_WEEK_NUMBER__DATE_1: NativeId = NativeId(154);
-pub const DAY_OF_WEEK_NUMBER__DATE_1__DAY_OF_WEEK_1: NativeId = NativeId(155);
-pub const DAY_OF_WEEK__DATE_1: NativeId = NativeId(156);
-pub const MOST_RECENT_DAY_OF_WEEK__DAY_1: NativeId = NativeId(157);
-pub const MOST_RECENT_DAY_OF_WEEK__DATE_1__DAY_1: NativeId = NativeId(158);
-pub const PREVIOUS_DAY_OF_WEEK__DAY_1: NativeId = NativeId(159);
-pub const PREVIOUS_DAY_OF_WEEK__DATE_1__DAY_1: NativeId = NativeId(160);
-pub const FIRST_DAY_OF_WEEK__DATE_1: NativeId = NativeId(161);
-pub const DAY_OF_YEAR__DATE_1: NativeId = NativeId(162);
-pub const DECODE_BASE64__STRING_1: NativeId = NativeId(163);
-pub const DENSE_RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(164);
-pub const DESCENDING__COL_SPEC_1: NativeId = NativeId(165);
-pub const DISTINCT__RELATION_1: NativeId = NativeId(166);
-pub const DISTINCT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(167);
-pub const IS_NUMERIC__STRING_0_1: NativeId = NativeId(168);
-pub const ELEMENT_ID__ANY_0_1: NativeId = NativeId(169);
-pub const ELEMENT_ID__ANY_MANY: NativeId = NativeId(170);
-pub const IS_KIND__VARIANT_0_1__STRING_1: NativeId = NativeId(171);
-pub const LITE_MIN_BY__ROW_MAPPER_MANY: NativeId = NativeId(172);
-pub const LITE_MAX_BY__ROW_MAPPER_MANY: NativeId = NativeId(173);
-pub const TIME_OF__DATE_1: NativeId = NativeId(174);
-pub const AT_TIME__DATE_1__STRICT_TIME_1: NativeId = NativeId(175);
-pub const DATE_TIME_OF_TEXT__STRING_0_1: NativeId = NativeId(176);
-pub const TIME_OF_TEXT__STRING_0_1: NativeId = NativeId(177);
-pub const QUOTIENT__INTEGER_1__INTEGER_1: NativeId = NativeId(178);
-pub const SQL_SUBSTRING__STRING_1__INTEGER_1: NativeId = NativeId(179);
-pub const SQL_SUBSTRING__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(180);
-pub const SQL_POSITION__STRING_1__STRING_1: NativeId = NativeId(181);
-pub const SQL_TRIM__STRING_1: NativeId = NativeId(182);
-pub const INSTANT_IN__DATE_1__STRING_1: NativeId = NativeId(183);
-pub const LOCAL_IN__DATE_1__STRING_1: NativeId = NativeId(184);
-pub const CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1: NativeId = NativeId(185);
-pub const CONVERT_DATE_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(186);
-pub const CONVERT_DATE_TIME_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(187);
-pub const PARSE_DATE_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(188);
-pub const DIVIDE_ROUND__NUMBER_1__NUMBER_1__INTEGER_1: NativeId = NativeId(189);
-pub const DIVIDE__NUMBER_1__NUMBER_1: NativeId = NativeId(190);
-pub const DIVIDE__DECIMAL_1__DECIMAL_1__INTEGER_1: NativeId = NativeId(191);
-pub const DROP__RELATION_1__INTEGER_1: NativeId = NativeId(192);
-pub const DROP__T_MANY__INTEGER_1: NativeId = NativeId(193);
-pub const ENCODE_BASE64__STRING_1: NativeId = NativeId(194);
-pub const ENDS_WITH__STRING_1__STRING_1: NativeId = NativeId(195);
-pub const ENDS_WITH__STRING_0_1__STRING_1: NativeId = NativeId(196);
-pub const EQUAL__ANY_MANY__ANY_MANY: NativeId = NativeId(197);
-pub const EQ__ANY_1__ANY_1: NativeId = NativeId(198);
-pub const EVAL__FUNCTION_1: NativeId = NativeId(199);
-pub const EVAL__FUNCTION_1__T_n: NativeId = NativeId(200);
-pub const EVAL__FUNCTION_1__T_n__U_p: NativeId = NativeId(201);
-pub const EVAL__FUNCTION_1__T_n__U_p__W_q: NativeId = NativeId(202);
-pub const EVAL__FUNCTION_1__4: NativeId = NativeId(203);
-pub const EVAL__FUNCTION_1__5: NativeId = NativeId(204);
-pub const EVAL__FUNCTION_1__6: NativeId = NativeId(205);
-pub const EXISTS__T_MANY__FUNCTION_1: NativeId = NativeId(206);
-pub const EXP__NUMBER_1: NativeId = NativeId(207);
-pub const EXTEND__RELATION_1__AGG_COL_SPEC_1: NativeId = NativeId(208);
-pub const EXTEND__RELATION_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(209);
-pub const EXTEND__RELATION_1__FUNC_COL_SPEC_1: NativeId = NativeId(210);
-pub const EXTEND__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(211);
-pub const EXTEND__RELATION_1__WINDOW_1__AGG_COL_SPEC_1: NativeId = NativeId(212);
-pub const EXTEND__RELATION_1__WINDOW_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(213);
-pub const EXTEND__RELATION_1__WINDOW_1__FUNC_COL_SPEC_1: NativeId = NativeId(214);
-pub const EXTEND__RELATION_1__WINDOW_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(215);
-pub const FILTER__RELATION_1__FUNCTION_1: NativeId = NativeId(216);
-pub const TDS_FILTER__TDS_1__FUNCTION_1: NativeId = NativeId(217);
-pub const FILTER__T_MANY__FUNCTION_1: NativeId = NativeId(218);
-pub const FIND__T_MANY__FUNCTION_1: NativeId = NativeId(219);
-pub const FIRST_DAY_OF_MONTH__DATE_1: NativeId = NativeId(220);
-pub const FIRST_DAY_OF_QUARTER__DATE_1: NativeId = NativeId(221);
-pub const FIRST_DAY_OF_YEAR__DATE_1: NativeId = NativeId(222);
-pub const EXTRACT_ENUM_VALUE: NativeId = NativeId(223);
-pub const ENUM_VALUES: NativeId = NativeId(224);
-pub const FIRST_DAY_OF_THIS_YEAR: NativeId = NativeId(225);
-pub const FIRST_DAY_OF_THIS_MONTH: NativeId = NativeId(226);
-pub const FIRST_DAY_OF_THIS_QUARTER: NativeId = NativeId(227);
-pub const FIRST_HOUR_OF_DAY__DATE_1: NativeId = NativeId(228);
-pub const FIRST_MILLISECOND_OF_SECOND__DATE_1: NativeId = NativeId(229);
-pub const FIRST_MINUTE_OF_HOUR__DATE_1: NativeId = NativeId(230);
-pub const FIRST_SECOND_OF_MINUTE__DATE_1: NativeId = NativeId(231);
-pub const FIRST__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(232);
-pub const FIRST_NOT_NULL__T_MANY: NativeId = NativeId(233);
-pub const FIRST__T_MANY: NativeId = NativeId(234);
-pub const FLATTEN__T_MANY__COL_SPEC_1: NativeId = NativeId(235);
-pub const FLOOR__NUMBER_1: NativeId = NativeId(236);
-pub const FOLD__T_MANY__FUNCTION_1__V_m: NativeId = NativeId(237);
-pub const FORMAT__STRING_1__ANY_MANY: NativeId = NativeId(238);
-pub const FOR_ALL__T_MANY__FUNCTION_1: NativeId = NativeId(239);
-pub const FROM_EPOCH_VALUE__INTEGER_1: NativeId = NativeId(240);
-pub const FROM_EPOCH_VALUE__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(241);
-pub const FROM__T_m__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(242);
-pub const FROM__T_m__MAPPING_1__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(243);
-pub const WITH_CHAINED_MAPPINGS: NativeId = NativeId(244);
-pub const WITH_MAPPING: NativeId = NativeId(245);
-pub const GENERATE_GUID: NativeId = NativeId(246);
-pub const GENERIC_TYPE__ANY_MANY: NativeId = NativeId(247);
-pub const DEACTIVATE__ANY_MANY: NativeId = NativeId(248);
-pub const GET_ALL__CLASS_1: NativeId = NativeId(249);
-pub const GET_ALL__CLASS_1__DATE_1: NativeId = NativeId(250);
-pub const GET_ALL__CLASS_1__DATE_1__DATE_1: NativeId = NativeId(251);
-pub const GET_ALL_FOR_EACH_DATE__CLASS_1__DATE_MANY: NativeId = NativeId(252);
-pub const GET_ALL_VERSIONS__CLASS_1: NativeId = NativeId(253);
-pub const GET_ALL_VERSIONS_IN_RANGE__CLASS_1__DATE_1__DATE_1: NativeId = NativeId(254);
-pub const GET__VARIANT_0_1__STRING_1: NativeId = NativeId(255);
-pub const GET__VARIANT_0_1__INTEGER_1: NativeId = NativeId(256);
-pub const GRAPH_FETCH__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(257);
-pub const GRAPH_FETCH__T_MANY__ROOT_GRAPH_FETCH_TREE_1__INTEGER_1: NativeId = NativeId(258);
-pub const GRAPH_FETCH_CHECKED__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(259);
-pub const GRAPH_FETCH_CHECKED__T_MANY__ROOT_GRAPH_FETCH_TREE_1__INTEGER_1: NativeId = NativeId(260);
-pub const GREATER_THAN_EQUAL__DATE_0_1__DATE_0_1: NativeId = NativeId(261);
-pub const GREATER_THAN_EQUAL__DATE_0_1__DATE_1: NativeId = NativeId(262);
-pub const GREATER_THAN_EQUAL__DATE_1__DATE_0_1: NativeId = NativeId(263);
-pub const GREATER_THAN_EQUAL__DATE_1__DATE_1: NativeId = NativeId(264);
-pub const GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(265);
-pub const GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_1: NativeId = NativeId(266);
-pub const GREATER_THAN_EQUAL__NUMBER_1__NUMBER_0_1: NativeId = NativeId(267);
-pub const GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1: NativeId = NativeId(268);
-pub const GREATER_THAN_EQUAL__STRING_0_1__STRING_0_1: NativeId = NativeId(269);
-pub const GREATER_THAN_EQUAL__STRING_0_1__STRING_1: NativeId = NativeId(270);
-pub const GREATER_THAN_EQUAL__STRING_1__STRING_0_1: NativeId = NativeId(271);
-pub const GREATER_THAN_EQUAL__STRING_1__STRING_1: NativeId = NativeId(272);
-pub const GREATER_THAN__DATE_0_1__DATE_0_1: NativeId = NativeId(273);
-pub const GREATER_THAN__DATE_0_1__DATE_1: NativeId = NativeId(274);
-pub const GREATER_THAN__DATE_1__DATE_0_1: NativeId = NativeId(275);
-pub const GREATER_THAN__DATE_1__DATE_1: NativeId = NativeId(276);
-pub const GREATER_THAN__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(277);
-pub const GREATER_THAN__NUMBER_0_1__NUMBER_1: NativeId = NativeId(278);
-pub const GREATER_THAN__NUMBER_1__NUMBER_0_1: NativeId = NativeId(279);
-pub const GREATER_THAN__NUMBER_1__NUMBER_1: NativeId = NativeId(280);
-pub const GREATER_THAN__STRING_0_1__STRING_0_1: NativeId = NativeId(281);
-pub const GREATER_THAN__STRING_0_1__STRING_1: NativeId = NativeId(282);
-pub const GREATER_THAN__STRING_1__STRING_0_1: NativeId = NativeId(283);
-pub const GREATER_THAN__STRING_1__STRING_1: NativeId = NativeId(284);
-pub const GREATEST__X_MANY: NativeId = NativeId(285);
-pub const GREATEST__X_1_MANY: NativeId = NativeId(286);
-pub const GROUP_BY_WITH_WINDOW_SUBSET__K_MANY__FUNCTION_MANY__AGGREGATE_VALUE_MANY__STRING_MANY__STRING_MANY__STRING_MANY: NativeId = NativeId(287);
-pub const GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(288);
-pub const GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(289);
-pub const GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(290);
-pub const GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(291);
-pub const GROUP_BY__X_MANY__FUNCTION_1: NativeId = NativeId(292);
-pub const GROUP_BY__K_MANY__FUNCTION_MANY__AGGREGATE_VALUE_MANY__STRING_MANY: NativeId = NativeId(293);
-pub const GROUP_BY__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_1: NativeId = NativeId(294);
-pub const GROUP_BY__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(295);
-pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(296);
-pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(297);
-pub const HASH_CODE__ANY_MANY: NativeId = NativeId(298);
-pub const HASH__STRING_1__HASH_TYPE_1: NativeId = NativeId(299);
-pub const HAS_DAY__DATE_1: NativeId = NativeId(300);
-pub const HAS_HOUR__DATE_1: NativeId = NativeId(301);
-pub const HAS_MINUTE__DATE_1: NativeId = NativeId(302);
-pub const HAS_MONTH__DATE_1: NativeId = NativeId(303);
-pub const HAS_SECOND__DATE_1: NativeId = NativeId(304);
-pub const HAS_SUBSECOND_WITH_AT_LEAST_PRECISION__DATE_1__INTEGER_1: NativeId = NativeId(305);
-pub const HAS_SUBSECOND__DATE_1: NativeId = NativeId(306);
-pub const HEAD__T_MANY: NativeId = NativeId(307);
-pub const HOUR__DATE_1: NativeId = NativeId(308);
-pub const IF__BOOLEAN_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(309);
-pub const IF__PAIR_MANY__FUNCTION_1: NativeId = NativeId(310);
-pub const INDEX_OF__STRING_1__STRING_1: NativeId = NativeId(311);
-pub const INDEX_OF__STRING_1__STRING_1__INTEGER_1: NativeId = NativeId(312);
-pub const INDEX_OF__T_MANY__T_1: NativeId = NativeId(313);
-pub const INIT__T_MANY: NativeId = NativeId(314);
-pub const INSTANCE_OF__ANY_1__TYPE_1: NativeId = NativeId(315);
-pub const ELEMENT_TO_PATH__FUNCTION_1: NativeId = NativeId(316);
-pub const EXTRACT_ENUM_VALUE__OPTIONAL: NativeId = NativeId(317);
-pub const ELEMENT_TO_PATH__3: NativeId = NativeId(318);
-pub const DYNAMIC_NEW__CLASS_5: NativeId = NativeId(319);
-pub const DYNAMIC_NEW__CLASS_6: NativeId = NativeId(320);
-pub const DYNAMIC_NEW__GENERIC_5: NativeId = NativeId(321);
-pub const DYNAMIC_NEW__GENERIC_6: NativeId = NativeId(322);
-pub const ASSERT_ERROR__MATCHER: NativeId = NativeId(323);
-pub const PLUS__DECIMAL_MANY: NativeId = NativeId(324);
-pub const PLUS__FLOAT_MANY: NativeId = NativeId(325);
-pub const PLUS__NUMBER_MANY: NativeId = NativeId(326);
-pub const MINUS__INTEGER_MANY: NativeId = NativeId(327);
-pub const PLUS__INTEGER_MANY: NativeId = NativeId(328);
-pub const TIMES__INTEGER_MANY: NativeId = NativeId(329);
-pub const MINUS__DECIMAL_MANY: NativeId = NativeId(330);
-pub const MINUS__FLOAT_MANY: NativeId = NativeId(331);
-pub const MINUS__NUMBER_MANY: NativeId = NativeId(332);
-pub const TIMES__DECIMAL_MANY: NativeId = NativeId(333);
-pub const TIMES__FLOAT_MANY: NativeId = NativeId(334);
-pub const TIMES__NUMBER_MANY: NativeId = NativeId(335);
-pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1: NativeId = NativeId(336);
-pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1__BOOLEAN_1: NativeId = NativeId(337);
-pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1__STRING_1: NativeId = NativeId(338);
-pub const ELEMENT_TO_PATH__TYPE_1__STRING_1: NativeId = NativeId(339);
-pub const ELEMENT_TO_PATH__TYPE_1: NativeId = NativeId(340);
-pub const IN__ANY_1__ANY_MANY: NativeId = NativeId(341);
-pub const IN__ANY_0_1__ANY_MANY: NativeId = NativeId(342);
-pub const IS_AFTER_DAY__DATE_1__DATE_1: NativeId = NativeId(343);
-pub const IS_BEFORE_DAY__DATE_1__DATE_1: NativeId = NativeId(344);
-pub const UNIQUE_VALUE_ONLY__T_MANY: NativeId = NativeId(345);
-pub const UNIQUE_VALUE_ONLY__T_MANY__T_01: NativeId = NativeId(346);
-pub const IS_DISTINCT__T_MANY: NativeId = NativeId(347);
-pub const IS_DISTINCT_FROM__ANY_1__ANY_1: NativeId = NativeId(348);
-pub const TUPLE__ANY_1__ANY_1: NativeId = NativeId(349);
-pub const TUPLE__ANY_1__ANY_1__ANY_1: NativeId = NativeId(350);
-pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(351);
-pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(352);
-pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(353);
-pub const IS_EMPTY__T_MANY: NativeId = NativeId(354);
-pub const IS_NOT_EMPTY__ANY_MANY: NativeId = NativeId(355);
-pub const IS_ON_DAY__DATE_1__DATE_1: NativeId = NativeId(356);
-pub const IS_ON_OR_AFTER_DAY__DATE_1__DATE_1: NativeId = NativeId(357);
-pub const IS_ON_OR_BEFORE_DAY__DATE_1__DATE_1: NativeId = NativeId(358);
-pub const JARO_WINKLER_SIMILARITY__STRING_1__STRING_1: NativeId = NativeId(359);
-pub const MAKE_STRING__ANY_MANY: NativeId = NativeId(360);
-pub const MAKE_STRING__ANY_MANY__STRING_1: NativeId = NativeId(361);
-pub const MAKE_STRING__ANY_MANY__STRING_1__STRING_1__STRING_1: NativeId = NativeId(362);
-pub const JOIN_STRINGS__STRING_MANY: NativeId = NativeId(363);
-pub const JOIN_STRINGS__STRING_MANY__STRING_1: NativeId = NativeId(364);
-pub const JOIN_STRINGS__STRING_MANY__STRING_1__STRING_1__STRING_1: NativeId = NativeId(365);
-pub const JOIN__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1: NativeId = NativeId(366);
-pub const JOIN_SLOT__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(367);
-pub const JOIN_WITH_PREFIX__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1__STRING_1: NativeId = NativeId(368);
-pub const LAG__RELATION_1__T_1: NativeId = NativeId(369);
-pub const LAG__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(370);
-pub const LAST__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(371);
-pub const LAST__T_MANY: NativeId = NativeId(372);
-pub const LEAD__RELATION_1__T_1: NativeId = NativeId(373);
-pub const LEAD__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(374);
-pub const LEAST__X_MANY: NativeId = NativeId(375);
-pub const LEAST__X_1_MANY: NativeId = NativeId(376);
-pub const LEFT__STRING_1__INTEGER_1: NativeId = NativeId(377);
-pub const NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(378);
-pub const NAVIGATE__C_MANY__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(379);
-pub const NAVIGATE__T_MANY__FUNCTION_1: NativeId = NativeId(380);
-pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1: NativeId = NativeId(381);
-pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(382);
-pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY: NativeId = NativeId(383);
-pub const ROUTE__C_MANY__RELATION_1__FUNCTION_1: NativeId = NativeId(384);
-pub const TYPE_AS_DECLARED__ANY_01__T_1: NativeId = NativeId(385);
-pub const CAST_AS_DECLARED__ANY_01__T_1: NativeId = NativeId(386);
-pub const ID__ANY_1: NativeId = NativeId(387);
-pub const CORE_CURRENT_USER_ID__STRING_1: NativeId = NativeId(388);
-pub const PAGINATED__T_MANY__INTEGER_1__INTEGER_1: NativeId = NativeId(389);
-pub const UNION__T_MANY__T_MANY: NativeId = NativeId(390);
-pub const WHEN_SUB_TYPE__ANY_1__T_1: NativeId = NativeId(391);
-pub const WHEN_SUB_TYPE__ANY_01__T_1: NativeId = NativeId(392);
-pub const WHEN_SUB_TYPE__ANY_MANY__T_1: NativeId = NativeId(393);
-pub const STRING_PLUS__STRING_MANY: NativeId = NativeId(394);
-pub const EXTRACT_CTES: NativeId = NativeId(395);
-pub const RELATIONAL_MAPPER_PP: NativeId = NativeId(396);
-pub const REPLACE_TABLES: NativeId = NativeId(397);
-pub const NON_EXECUTABLE_PP: NativeId = NativeId(398);
-pub const EVALUATE_AND_DEACTIVATE__T_M: NativeId = NativeId(399);
-pub const EXECUTE_IN_DB__STRING_1__CONN_1__INTEGER_1__INTEGER_1: NativeId = NativeId(400);
-pub const LOAD_CSV_TO_DB_TABLE__STRING_1__TABLE_1__CONN_1: NativeId = NativeId(401);
-pub const CREATE_TEMP_TABLE__STRING_1__COLUMN_MANY__FUNCTION_1__CONN_1: NativeId = NativeId(402);
-pub const CREATE_TEMP_TABLE__STRING_1__COLUMN_MANY__FUNCTION_1__BOOLEAN_1__CONN_1: NativeId = NativeId(403);
-pub const DROP_TEMP_TABLE__STRING_1__CONN_1: NativeId = NativeId(404);
-pub const EXECUTE_IN_DB_TO_TDS__STRING_1__FN_1: NativeId = NativeId(405);
-pub const EXECUTE_IN_DB__STRING_1__CONN_1: NativeId = NativeId(406);
-pub const FETCH_DB_TABLES_META_DATA: NativeId = NativeId(407);
-pub const FETCH_DB_COLUMNS_META_DATA: NativeId = NativeId(408);
-pub const FETCH_DB_SCHEMAS_META_DATA: NativeId = NativeId(409);
-pub const FETCH_DB_PRIMARY_KEYS_META_DATA: NativeId = NativeId(410);
-pub const CONNECTION_BY_ELEMENT__RUNTIME_1__STORE_1: NativeId = NativeId(411);
-pub const EXECUTION_PLAN_EXECUTE__EXECUTION_PLAN_1__ANY_MANY__EXTENSION_MANY: NativeId = NativeId(412);
-pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(413);
-pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(414);
-pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(415);
-pub const EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXTENSION_MANY: NativeId = NativeId(416);
-pub const EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(417);
-pub const PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY: NativeId = NativeId(418);
-pub const PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(419);
-pub const CONCATENATE_TEMPORAL_TDS_QUERIES: NativeId = NativeId(420);
-pub const WITH_FEATURE_FLAGS__T_MANY__ENUM_MANY: NativeId = NativeId(421);
-pub const STEREOTYPE__PROFILE_1__STRING_1: NativeId = NativeId(422);
-pub const REPLACE_TREE_NODE__TREENODE_1__TREENODE_1__TREENODE_1: NativeId = NativeId(423);
-pub const EXECUTE_HTTP_RAW__URL_1__METHOD_1__STRING_01__STRING_01: NativeId = NativeId(424);
-pub const MUTATE_ADD__T_1__STRING_1__ANY_MANY: NativeId = NativeId(425);
-pub const ADD_COLUMNS__RELATIONTYPE_1__COLSPECARRAY_1: NativeId = NativeId(426);
-pub const TO_MULTIPLICITY__T_MANY__ANY_Z: NativeId = NativeId(427);
-pub const SET_UP_DATA_SQLS_V2__STRING_1__ANY_1__ANY_1: NativeId = NativeId(428);
-pub const SET_UP_DATA_SQLS__LIST_MANY__ANY_MANY__ANY_1: NativeId = NativeId(429);
-pub const SET_UP_DATA_SQLS__STRING_1__DATABASE_MANY: NativeId = NativeId(430);
-pub const SET_UP_DATA_SQLS__STRING_1__ANY_MANY__ANY_1: NativeId = NativeId(431);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(432);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__BOOLEAN_1__EXTENSION_MANY: NativeId = NativeId(433);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(434);
-pub const SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__EXTENSION_MANY: NativeId = NativeId(435);
-pub const SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(436);
-pub const SCAN_PROPERTIES__4: NativeId = NativeId(437);
-pub const BUILD_PROPERTY_TREE__LISTS: NativeId = NativeId(438);
-pub const SCAN_COLUMNS__2: NativeId = NativeId(439);
-pub const PLAN_TO_STRING__EXECUTION_PLAN_1__EXTENSION_MANY: NativeId = NativeId(440);
-pub const PLAN_TO_STRING_WITHOUT_FORMATTING__EXECUTION_PLAN_1__EXTENSION_MANY: NativeId = NativeId(441);
-pub const GET_RELATIONAL_CSV_DATA__FN_1__MAPPING_1: NativeId = NativeId(442);
-pub const GENERATE_TEST_DATA__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__TABLE_ROW_IDENTIFIERS_MANY__EXTENSION_MANY: NativeId = NativeId(443);
-pub const PLAN_TEST_DATA_GENERATION__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__TABLE_ROW_IDENTIFIERS_MANY__BOOLEAN_1__EXTENSION_MANY: NativeId = NativeId(444);
-pub const PLAN_TEST_DATA_GENERATION__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__TABLE_ROW_IDENTIFIERS_MANY__BOOLEAN_1__TEMPORAL_MILESTONING_DATES_0_1__EXTENSION_MANY: NativeId = NativeId(445);
-pub const GENERATE_SEED_DATA_STRING__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__ANY_MANY__EXTENSION_MANY: NativeId = NativeId(446);
-pub const MAY_EXECUTE_ALLOY_TEST: NativeId = NativeId(447);
-pub const MAY_EXECUTE_LEGEND_TEST: NativeId = NativeId(448);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__EXTENSION_MANY: NativeId = NativeId(449);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(450);
-pub const TO_SQL_STRING__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(451);
-pub const TO_SQL_STRING_PRETTY__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(452);
-pub const TO_NON_EXECUTABLE_SQL_STRING__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(453);
-pub const TO_SQL__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(454);
-pub const DDL_DROP_SCHEMA_STATEMENT__STRING_1: NativeId = NativeId(455);
-pub const DDL_CREATE_SCHEMA_STATEMENT__STRING_1: NativeId = NativeId(456);
-pub const DDL_CREATE_TABLE_STATEMENT__DB_1__STRING_1__STRING_1: NativeId = NativeId(457);
-pub const TO_STRING__RELATION: NativeId = NativeId(458);
-pub const TO_STRING__RELATION_BOOL: NativeId = NativeId(459);
-pub const TO_CSV__TDS: NativeId = NativeId(460);
-pub const TO_CSV__TDS_BOOL: NativeId = NativeId(461);
-pub const TO_CSV__TDS_FMT: NativeId = NativeId(462);
-pub const DDL_CREATE_TABLE_STATEMENT__DB_1__STRING_1: NativeId = NativeId(463);
-pub const DDL_DROP_TABLE_STATEMENT__DB_1__STRING_1: NativeId = NativeId(464);
-pub const DDL_DROP_TABLE_STATEMENT__DB_1__STRING_1__STRING_1: NativeId = NativeId(465);
-pub const DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__CONN_1: NativeId = NativeId(466);
-pub const DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__STRING_1__CONN_1: NativeId = NativeId(467);
-pub const DROP_AND_CREATE_SCHEMA_IN_DB__STRING_1__CONN_1: NativeId = NativeId(468);
-pub const PRINT__ANY_M__INTEGER_1: NativeId = NativeId(469);
-pub const PRINT__ANY_M: NativeId = NativeId(470);
-pub const PRINTLN__ANY_M__INTEGER_1: NativeId = NativeId(471);
-pub const PRINTLN__ANY_M: NativeId = NativeId(472);
-pub const DROP_AND_CREATE_SCHEMA_IN_DB__STRING_1__CONN_1__BOOLEAN_1: NativeId = NativeId(473);
-pub const LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1: NativeId = NativeId(474);
-pub const LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1: NativeId = NativeId(475);
-pub const LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1: NativeId = NativeId(476);
-pub const LENGTH__STRING_1: NativeId = NativeId(477);
-pub const LESS_THAN_EQUAL__DATE_0_1__DATE_0_1: NativeId = NativeId(478);
-pub const LESS_THAN_EQUAL__DATE_0_1__DATE_1: NativeId = NativeId(479);
-pub const LESS_THAN_EQUAL__DATE_1__DATE_0_1: NativeId = NativeId(480);
-pub const LESS_THAN_EQUAL__DATE_1__DATE_1: NativeId = NativeId(481);
-pub const LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(482);
-pub const LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_1: NativeId = NativeId(483);
-pub const LESS_THAN_EQUAL__NUMBER_1__NUMBER_0_1: NativeId = NativeId(484);
-pub const LESS_THAN_EQUAL__NUMBER_1__NUMBER_1: NativeId = NativeId(485);
-pub const LESS_THAN_EQUAL__STRING_0_1__STRING_0_1: NativeId = NativeId(486);
-pub const LESS_THAN_EQUAL__STRING_0_1__STRING_1: NativeId = NativeId(487);
-pub const LESS_THAN_EQUAL__STRING_1__STRING_0_1: NativeId = NativeId(488);
-pub const LESS_THAN_EQUAL__STRING_1__STRING_1: NativeId = NativeId(489);
-pub const LESS_THAN__DATE_0_1__DATE_0_1: NativeId = NativeId(490);
-pub const LESS_THAN__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(491);
-pub const LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(492);
-pub const GREATER_THAN__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(493);
-pub const GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(494);
-pub const LESS_THAN__DATE_0_1__DATE_1: NativeId = NativeId(495);
-pub const LESS_THAN__DATE_1__DATE_0_1: NativeId = NativeId(496);
-pub const LESS_THAN__DATE_1__DATE_1: NativeId = NativeId(497);
-pub const LESS_THAN__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(498);
-pub const LESS_THAN__NUMBER_0_1__NUMBER_1: NativeId = NativeId(499);
-pub const LESS_THAN__NUMBER_1__NUMBER_0_1: NativeId = NativeId(500);
-pub const LESS_THAN__NUMBER_1__NUMBER_1: NativeId = NativeId(501);
-pub const LESS_THAN__STRING_0_1__STRING_0_1: NativeId = NativeId(502);
-pub const LESS_THAN__STRING_0_1__STRING_1: NativeId = NativeId(503);
-pub const LESS_THAN__STRING_1__STRING_0_1: NativeId = NativeId(504);
-pub const LESS_THAN__STRING_1__STRING_1: NativeId = NativeId(505);
-pub const LET_FUNCTION__STRING_1__T_m: NativeId = NativeId(506);
-pub const LEVENSHTEIN_DISTANCE__STRING_1__STRING_1: NativeId = NativeId(507);
-pub const LIMIT__RELATION_1__INTEGER_1: NativeId = NativeId(508);
-pub const LIMIT__TDS_1__INTEGER_0_1: NativeId = NativeId(509);
-pub const LIMIT__T_MANY__INTEGER_1: NativeId = NativeId(510);
-pub const LIST__U_MANY: NativeId = NativeId(511);
-pub const LOG10__NUMBER_1: NativeId = NativeId(512);
-pub const LOG__NUMBER_1: NativeId = NativeId(513);
-pub const LPAD__STRING_1__INTEGER_1: NativeId = NativeId(514);
-pub const LPAD__STRING_1__INTEGER_1__STRING_1: NativeId = NativeId(515);
-pub const LTRIM__STRING_1: NativeId = NativeId(516);
-pub const MAP__RELATION_1__FUNCTION_1: NativeId = NativeId(517);
-pub const MAP__T_M__FUNCTION_1: NativeId = NativeId(518);
-pub const MAP__T_0_1__FUNCTION_1: NativeId = NativeId(519);
-pub const MAP__T_MANY__FUNCTION_1: NativeId = NativeId(520);
-pub const MATCHES__STRING_1__STRING_1: NativeId = NativeId(521);
-pub const REGEXP_LIKE__2: NativeId = NativeId(522);
-pub const REGEXP_LIKE__3: NativeId = NativeId(523);
-pub const REGEXP_COUNT__2: NativeId = NativeId(524);
-pub const REGEXP_COUNT__3: NativeId = NativeId(525);
-pub const REGEXP_EXTRACT__3: NativeId = NativeId(526);
-pub const REGEXP_EXTRACT__4: NativeId = NativeId(527);
-pub const REGEXP_EXTRACT__4P: NativeId = NativeId(528);
-pub const REGEXP_EXTRACT__5: NativeId = NativeId(529);
-pub const REGEXP_INDEX_OF__2: NativeId = NativeId(530);
-pub const REGEXP_INDEX_OF__3: NativeId = NativeId(531);
-pub const REGEXP_INDEX_OF__3P: NativeId = NativeId(532);
-pub const REGEXP_INDEX_OF__4: NativeId = NativeId(533);
-pub const REGEXP_REPLACE__4: NativeId = NativeId(534);
-pub const REGEXP_REPLACE__5: NativeId = NativeId(535);
-pub const BIT_NOT__INTEGER_1: NativeId = NativeId(536);
-pub const Z_SCORE__WINDOW: NativeId = NativeId(537);
-pub const FORMAT_DATE__STRICT_DATE: NativeId = NativeId(538);
-pub const FORMAT_DATE__DATE_TIME: NativeId = NativeId(539);
-pub const MATCH__ANY_MANY__FUNCTION_1_MANY: NativeId = NativeId(540);
-pub const MATCH__ANY_MANY__FUNCTION_1_MANY__P_o: NativeId = NativeId(541);
-pub const MAX_BY__ROW_MAPPER_MANY: NativeId = NativeId(542);
-pub const MAX_BY__T_MANY__NUMBER_MANY: NativeId = NativeId(543);
-pub const MAX_BY__T_MANY__NUMBER_MANY__INTEGER_1: NativeId = NativeId(544);
-pub const MAX__DATE_1__DATE_1: NativeId = NativeId(545);
-pub const MAX__DATE_MANY: NativeId = NativeId(546);
-pub const MAX__DATE_TIME_1__DATE_TIME_1: NativeId = NativeId(547);
-pub const MAX__DATE_TIME_MANY: NativeId = NativeId(548);
-pub const MAX__FLOAT_1__FLOAT_1: NativeId = NativeId(549);
-pub const MAX__FLOAT_MANY: NativeId = NativeId(550);
-pub const MAX__FLOAT_1_MANY: NativeId = NativeId(551);
-pub const MAX__INTEGER_1__INTEGER_1: NativeId = NativeId(552);
-pub const MAX__INTEGER_MANY: NativeId = NativeId(553);
-pub const MAX__INTEGER_1_MANY: NativeId = NativeId(554);
-pub const MAX__NUMBER_1__NUMBER_1: NativeId = NativeId(555);
-pub const MAX__NUMBER_MANY: NativeId = NativeId(556);
-pub const MAX__NUMBER_1_MANY: NativeId = NativeId(557);
-pub const MAX__STRICT_DATE_1__STRICT_DATE_1: NativeId = NativeId(558);
-pub const MAX__STRICT_DATE_MANY: NativeId = NativeId(559);
-pub const MEAN__NUMBER_MANY: NativeId = NativeId(560);
-pub const MEDIAN__NUMBER_MANY: NativeId = NativeId(561);
-pub const MINUTE__DATE_1: NativeId = NativeId(562);
-pub const MIN_BY__ROW_MAPPER_MANY: NativeId = NativeId(563);
-pub const MIN_BY__T_MANY__NUMBER_MANY: NativeId = NativeId(564);
-pub const MIN_BY__T_MANY__NUMBER_MANY__INTEGER_1: NativeId = NativeId(565);
-pub const MIN__DATE_1__DATE_1: NativeId = NativeId(566);
-pub const MIN__DATE_MANY: NativeId = NativeId(567);
-pub const MIN__DATE_TIME_1__DATE_TIME_1: NativeId = NativeId(568);
-pub const MIN__DATE_TIME_MANY: NativeId = NativeId(569);
-pub const MIN__FLOAT_1__FLOAT_1: NativeId = NativeId(570);
-pub const MIN__FLOAT_MANY: NativeId = NativeId(571);
-pub const MIN__FLOAT_1_MANY: NativeId = NativeId(572);
-pub const MIN__INTEGER_1__INTEGER_1: NativeId = NativeId(573);
-pub const MIN__INTEGER_MANY: NativeId = NativeId(574);
-pub const MIN__INTEGER_1_MANY: NativeId = NativeId(575);
-pub const MIN__NUMBER_1__NUMBER_1: NativeId = NativeId(576);
-pub const MIN__NUMBER_MANY: NativeId = NativeId(577);
-pub const MIN__NUMBER_1_MANY: NativeId = NativeId(578);
-pub const MIN__STRICT_DATE_1__STRICT_DATE_1: NativeId = NativeId(579);
-pub const MIN__STRICT_DATE_MANY: NativeId = NativeId(580);
-pub const MODE__INTEGER_MANY: NativeId = NativeId(581);
-pub const MODE__FLOAT_MANY: NativeId = NativeId(582);
-pub const MODE__NUMBER_MANY: NativeId = NativeId(583);
-pub const MOD__INTEGER_1__INTEGER_1: NativeId = NativeId(584);
-pub const MONTH_NUMBER__DATE_1: NativeId = NativeId(585);
-pub const MONTH__DATE_1: NativeId = NativeId(586);
-pub const NEW_TDS_RELATION_ACCESSOR__TDS_1: NativeId = NativeId(587);
-pub const NOT_EQUAL_ANSI__ANY_1__ANY_1: NativeId = NativeId(588);
-pub const LESS_THAN_ANY__ANY_1__ANY_1: NativeId = NativeId(589);
-pub const LESS_THAN_EQUAL_ANY__ANY_1__ANY_1: NativeId = NativeId(590);
-pub const GREATER_THAN_ANY__ANY_1__ANY_1: NativeId = NativeId(591);
-pub const GREATER_THAN_EQUAL_ANY__ANY_1__ANY_1: NativeId = NativeId(592);
-pub const NOT__BOOLEAN_1: NativeId = NativeId(593);
-pub const NOW: NativeId = NativeId(594);
-pub const NTH__RELATION_1__WINDOW_1__T_1__INTEGER_1: NativeId = NativeId(595);
-pub const NTILE__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(596);
-pub const OBJECT_REFERENCE_IN__ANY_1__STRING_MANY: NativeId = NativeId(597);
-pub const GENERATE_OBJECT_REFERENCES__6: NativeId = NativeId(598);
-pub const GENERATE_OBJECT_REFERENCES_FOR_GIVEN_SET_ID__7: NativeId = NativeId(599);
-pub const DECODE_OBJECT_REFERENCES__3: NativeId = NativeId(600);
-pub const ASOR_PK_VALUE__STRING_1__INTEGER_1: NativeId = NativeId(601);
-pub const ASOR_DECODE_PK_MAP__STRING_1__STRING_1: NativeId = NativeId(602);
-pub const OR__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(603);
-pub const OR__BOOLEAN_MANY: NativeId = NativeId(604);
-pub const OTHERWISE__T_1__T_0_1: NativeId = NativeId(605);
-pub const OVER__COL_SPEC_1: NativeId = NativeId(606);
-pub const OVER__COL_SPEC_1__SORT_INFO_MANY: NativeId = NativeId(607);
-pub const OVER__COL_SPEC_1__SORT_INFO_1__RANGE_1: NativeId = NativeId(608);
-pub const OVER__COL_SPEC_1__SORT_INFO_MANY__ROWS_1: NativeId = NativeId(609);
-pub const OVER__COL_SPEC_ARRAY_1: NativeId = NativeId(610);
-pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_MANY: NativeId = NativeId(611);
-pub const OVER__SORT_INFO_MANY: NativeId = NativeId(612);
-pub const OVER__SORT_INFO_1__RANGE_1: NativeId = NativeId(613);
-pub const OVER__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(614);
-pub const OVER__COL_SPEC_1__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(615);
-pub const MAX_GENERIC__X_MANY: NativeId = NativeId(616);
-pub const MAX_GENERIC__X_1_MANY: NativeId = NativeId(617);
-pub const MIN_GENERIC__X_MANY: NativeId = NativeId(618);
-pub const MIN_GENERIC__X_1_MANY: NativeId = NativeId(619);
-pub const MAX_CMP__T_1_MANY: NativeId = NativeId(620);
-pub const MIN_CMP__T_1_MANY: NativeId = NativeId(621);
-pub const PAIR__U_1__V_1: NativeId = NativeId(622);
-pub const NEW_MAP__PAIRS: NativeId = NativeId(623);
-pub const DEFAULT_IF_EMPTY__T_MANY__T_ONEMANY: NativeId = NativeId(624);
-pub const DYNAMIC_NEW__CLASS_1__KEYVALUE_MANY: NativeId = NativeId(625);
-pub const DYNAMIC_NEW__GENERICTYPE_1__KEYVALUE_MANY: NativeId = NativeId(626);
-pub const IS_TRUE__BOOLEAN_01: NativeId = NativeId(627);
-pub const KEY_VALUES__MAP_1: NativeId = NativeId(628);
-pub const MAP_GET__MAP_1__U_1: NativeId = NativeId(629);
-pub const MAP_PUT__MAP_1__U_1__V_1: NativeId = NativeId(630);
-pub const MAP_PUT_ALL__MAP_1__PAIRS: NativeId = NativeId(631);
-pub const MAP_PUT_ALL__MAP_1__MAP_1: NativeId = NativeId(632);
-pub const MAP_KEYS__MAP_1: NativeId = NativeId(633);
-pub const MAP_VALUES__MAP_1: NativeId = NativeId(634);
-pub const PARSE_BOOLEAN__STRING_1: NativeId = NativeId(635);
-pub const PARSE_DATE__STRING_1: NativeId = NativeId(636);
-pub const PARSE_DECIMAL__STRING_1: NativeId = NativeId(637);
-pub const PARSE_DECIMAL__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(638);
-pub const PARSE_FLOAT__STRING_1: NativeId = NativeId(639);
-pub const PARSE_INTEGER__STRING_1: NativeId = NativeId(640);
-pub const PERCENTILE__NUMBER_MANY__FLOAT_1: NativeId = NativeId(641);
-pub const PERCENTILE__NUMBER_MANY__FLOAT_1__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(642);
-pub const PERCENT_RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(643);
-pub const PI: NativeId = NativeId(644);
-pub const RANDOM: NativeId = NativeId(645);
-pub const PIVOT__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_1: NativeId = NativeId(646);
-pub const PIVOT__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(647);
-pub const PIVOT__RELATION_1__COL_SPEC_1__ANY_1_MANY__AGG_COL_SPEC_1: NativeId = NativeId(648);
-pub const PIVOT__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(649);
-pub const PIVOT__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(650);
-pub const POW__NUMBER_1__NUMBER_1: NativeId = NativeId(651);
-pub const PROJECT__C_MANY__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(652);
-pub const ASSERT__BOOLEAN_1: NativeId = NativeId(653);
-pub const ASSERT__BOOLEAN_1__STRING_1: NativeId = NativeId(654);
-pub const ASSERT__BOOLEAN_1__FN_1: NativeId = NativeId(655);
-pub const FAIL: NativeId = NativeId(656);
-pub const FAIL__STRING_1: NativeId = NativeId(657);
-pub const CHUNK__STRING_1__INTEGER_1: NativeId = NativeId(658);
-pub const TO_REPRESENTATION__ANY_1: NativeId = NativeId(659);
-pub const ASSERT_EQ_WITHIN_TOLERANCE__NUMBER_1__NUMBER_1__NUMBER_1: NativeId = NativeId(660);
-pub const ASSERT_ERROR__FN_1__STRING_1: NativeId = NativeId(661);
-pub const ASSERT_ERROR__FN_1__STRING_1__INTEGER_01__INTEGER_01: NativeId = NativeId(662);
-pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1: NativeId = NativeId(663);
-pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1: NativeId = NativeId(664);
-pub const ASSERT__BOOLEAN_1__STRING_1__ANY_MANY: NativeId = NativeId(665);
-pub const ASSERT_FALSE__BOOLEAN_1: NativeId = NativeId(666);
-pub const ASSERT_FALSE__BOOLEAN_1__STRING_1: NativeId = NativeId(667);
-pub const ASSERT_FALSE__BOOLEAN_1__STRING_1__ANY_MANY: NativeId = NativeId(668);
-pub const ASSERT_FALSE__BOOLEAN_1__FN_1: NativeId = NativeId(669);
-pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY: NativeId = NativeId(670);
-pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(671);
-pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(672);
-pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(673);
-pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY: NativeId = NativeId(674);
-pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(675);
-pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(676);
-pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(677);
-pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY: NativeId = NativeId(678);
-pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(679);
-pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(680);
-pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(681);
-pub const ASSERT_SIZE__ANY_MANY__INTEGER_1: NativeId = NativeId(682);
-pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1: NativeId = NativeId(683);
-pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY: NativeId = NativeId(684);
-pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__FN_1: NativeId = NativeId(685);
-pub const ASSERT_EQ__ANY_1__ANY_1: NativeId = NativeId(686);
-pub const ASSERT_EQ__ANY_1__ANY_1__STRING_1: NativeId = NativeId(687);
-pub const ASSERT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(688);
-pub const ASSERT_EQ__ANY_1__ANY_1__FN_1: NativeId = NativeId(689);
-pub const ASSERT_EMPTY__ANY_MANY: NativeId = NativeId(690);
-pub const ASSERT_EMPTY__ANY_MANY__STRING_1: NativeId = NativeId(691);
-pub const ASSERT_EMPTY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(692);
-pub const ASSERT_EMPTY__ANY_MANY__FN_1: NativeId = NativeId(693);
-pub const ASSERT_NOT_EMPTY__ANY_MANY: NativeId = NativeId(694);
-pub const ASSERT_NOT_EMPTY__ANY_MANY__STRING_1: NativeId = NativeId(695);
-pub const ASSERT_NOT_EMPTY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(696);
-pub const ASSERT_NOT_EMPTY__ANY_MANY__FN_1: NativeId = NativeId(697);
-pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1__ANY_MANY: NativeId = NativeId(698);
-pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__FN_1: NativeId = NativeId(699);
-pub const ASSERT_IS__ANY_1__ANY_1: NativeId = NativeId(700);
-pub const ASSERT_IS__ANY_1__ANY_1__STRING_1: NativeId = NativeId(701);
-pub const ASSERT_IS__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(702);
-pub const ASSERT_IS__ANY_1__ANY_1__FN_1: NativeId = NativeId(703);
-pub const ASSERT_CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(704);
-pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__STRING_1: NativeId = NativeId(705);
-pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(706);
-pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__FN_1: NativeId = NativeId(707);
-pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__STRING_1: NativeId = NativeId(708);
-pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__STRING_1__ANY_MANY: NativeId = NativeId(709);
-pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__FN_1: NativeId = NativeId(710);
-pub const ASSERT_JSON_STRINGS_EQUAL__STRING_1__STRING_1: NativeId = NativeId(711);
-pub const PARSE_JSON__STRING_1: NativeId = NativeId(712);
-pub const TO_JSON__ANY_M: NativeId = NativeId(713);
-pub const TDS_TO_JSON_KEY_VALUE_OBJECT_STRING__TDS_1: NativeId = NativeId(714);
-pub const TO_PRETTY_JSON_STRING: NativeId = NativeId(715);
-pub const GET_VALUE__JSON_OBJECT_1__STRING_1: NativeId = NativeId(716);
-pub const TO_COMPACT_JSON_STRING: NativeId = NativeId(717);
-pub const COLUMNS__REL_1: NativeId = NativeId(718);
-pub const ASSERT_TDS_EQUIVALENT__REL_1__REL_1__NUMBER_1: NativeId = NativeId(719);
-pub const ASSERT_TDS_EQUIVALENT__REL_1__REL_1__NUMBER_1__NUMBER_1: NativeId = NativeId(720);
-pub const TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1: NativeId = NativeId(721);
-pub const TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1: NativeId = NativeId(722);
-pub const PROJECT__K_MANY__FUNCTION_MANY__STRING_MANY: NativeId = NativeId(723);
-pub const PROJECT__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(724);
-pub const QUARTER_NUMBER__DATE_1: NativeId = NativeId(725);
-pub const QUARTER__DATE_1: NativeId = NativeId(726);
-pub const REPEAT__T_1__INTEGER_1: NativeId = NativeId(727);
-pub const RANGE__INTEGER_1: NativeId = NativeId(728);
-pub const RANGE__INTEGER_1__INTEGER_1: NativeId = NativeId(729);
-pub const RANGE__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(730);
-pub const RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(731);
-pub const REMOVE_DUPLICATES_BY__T_MANY__FUNCTION_1: NativeId = NativeId(732);
-pub const REMOVE_DUPLICATES__T_MANY: NativeId = NativeId(733);
-pub const DISTINCT__T_MANY: NativeId = NativeId(734);
-pub const REMOVE_DUPLICATES__T_MANY__FUNCTION_0_1__FUNCTION_0_1: NativeId = NativeId(735);
-pub const REMOVE_DUPLICATES__T_MANY__FUNCTION_1: NativeId = NativeId(736);
-pub const REM__NUMBER_1__NUMBER_1: NativeId = NativeId(737);
-pub const RENAME__RELATION_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(738);
-pub const REPEAT_STRING__STRING_0_1__INTEGER_1: NativeId = NativeId(739);
-pub const REPLACE__STRING_1__STRING_1__STRING_1: NativeId = NativeId(740);
-pub const REVERSE_STRING__STRING_1: NativeId = NativeId(741);
-pub const REVERSE__T_m: NativeId = NativeId(742);
-pub const RIGHT__STRING_1__INTEGER_1: NativeId = NativeId(743);
-pub const ROUND__DECIMAL_1__INTEGER_1: NativeId = NativeId(744);
-pub const ROUND__FLOAT_1__INTEGER_1: NativeId = NativeId(745);
-pub const ROUND__NUMBER_1: NativeId = NativeId(746);
-pub const ROWS__INTEGER_1__INTEGER_1: NativeId = NativeId(747);
-pub const OVER__COL_SPEC_1__ROWS_1: NativeId = NativeId(748);
-pub const OVER__COL_SPEC_ARRAY_1__ROWS_1: NativeId = NativeId(749);
-pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_MANY__ROWS_1: NativeId = NativeId(750);
-pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_1__RANGE_1: NativeId = NativeId(751);
-pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(752);
-pub const READ__T_1__COL_SPEC_1: NativeId = NativeId(753);
-pub const READ__T_1__COL_SPEC_ARRAY_1: NativeId = NativeId(754);
-pub const REDUCE__RELATION_1__WINDOW_1__T_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(755);
-pub const FROM_JSON__STRING_1: NativeId = NativeId(756);
-pub const LATERAL__RELATION_1__FUNCTION_1: NativeId = NativeId(757);
-pub const ROWS__UNBOUNDED_1__UNBOUNDED_1: NativeId = NativeId(758);
-pub const ROWS__UNBOUNDED_1__INTEGER_1: NativeId = NativeId(759);
-pub const ROWS__INTEGER_1__UNBOUNDED_1: NativeId = NativeId(760);
-pub const ROW_MAPPER__T_0_1__U_0_1: NativeId = NativeId(761);
-pub const ROW_NUMBER__RELATION_1__T_1: NativeId = NativeId(762);
-pub const RPAD__STRING_1__INTEGER_1: NativeId = NativeId(763);
-pub const RPAD__STRING_1__INTEGER_1__STRING_1: NativeId = NativeId(764);
-pub const RTRIM__STRING_1: NativeId = NativeId(765);
-pub const HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY: NativeId = NativeId(766);
-pub const SECOND__DATE_1: NativeId = NativeId(767);
-pub const SELECT__RELATION_1: NativeId = NativeId(768);
-pub const SELECT__RELATION_1__COL_SPEC_1: NativeId = NativeId(769);
-pub const SELECT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(770);
-pub const SERIALIZE__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(771);
-pub const SERIALIZE__T_MANY__ROOT_GRAPH_FETCH_TREE_1__CONFIG_1: NativeId = NativeId(772);
-pub const SIGN__NUMBER_1: NativeId = NativeId(773);
-pub const SINH__NUMBER_1: NativeId = NativeId(774);
-pub const SIN__NUMBER_1: NativeId = NativeId(775);
-pub const SIZE__RELATION_1: NativeId = NativeId(776);
-pub const SIZE__ANY_MANY: NativeId = NativeId(777);
-pub const SLICE__RELATION_1__INTEGER_1__INTEGER_1: NativeId = NativeId(778);
-pub const SLICE__T_MANY__INTEGER_1__INTEGER_1: NativeId = NativeId(779);
-pub const SORT_BY_REVERSED__T_m__FUNCTION_0_1: NativeId = NativeId(780);
-pub const SORT_BY__T_m__FUNCTION_0_1: NativeId = NativeId(781);
-pub const SORT__RELATION_1__SORT_INFO_MANY: NativeId = NativeId(782);
-pub const SORT__TDS_1__STRING_1__SORT_DIRECTION_1: NativeId = NativeId(783);
-pub const SORT__TDS_1__STRING_MANY: NativeId = NativeId(784);
-pub const SORT__T_m: NativeId = NativeId(785);
-pub const SORT__T_m__FUNCTION_0_1: NativeId = NativeId(786);
-pub const SORT__T_m__FUNCTION_0_1__FUNCTION_0_1: NativeId = NativeId(787);
-pub const SOURCE_URL__STRING_1: NativeId = NativeId(788);
-pub const SPLIT_PART__STRING_0_1__STRING_1__INTEGER_1: NativeId = NativeId(789);
-pub const SPLIT__STRING_1__STRING_1: NativeId = NativeId(790);
-pub const SQL_FALSE: NativeId = NativeId(791);
-pub const SQL_NULL: NativeId = NativeId(792);
-pub const SQL_TRUE: NativeId = NativeId(793);
-pub const SQRT__NUMBER_1: NativeId = NativeId(794);
-pub const STARTS_WITH__STRING_1__STRING_1: NativeId = NativeId(795);
-pub const STARTS_WITH__STRING_0_1__STRING_1: NativeId = NativeId(796);
-pub const STD_DEV_POPULATION__NUMBER_MANY: NativeId = NativeId(797);
-pub const STD_DEV_POPULATION__RELATION_1__WINDOW_1__T_1__COL_SPEC_1: NativeId = NativeId(798);
-pub const STD_DEV_SAMPLE__NUMBER_MANY: NativeId = NativeId(799);
-pub const SUBSTRING__STRING_1__INTEGER_1: NativeId = NativeId(800);
-pub const SUBSTRING__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(801);
-pub const SUM__FLOAT_MANY: NativeId = NativeId(802);
-pub const SUM__INTEGER_MANY: NativeId = NativeId(803);
-pub const SUM__NUMBER_MANY: NativeId = NativeId(804);
-pub const TABLE_REFERENCE__DATABASE_1__STRING_1__STRING_1: NativeId = NativeId(805);
-pub const TABLE_TO_TDS__TABLE_1: NativeId = NativeId(806);
-pub const TAIL__T_MANY: NativeId = NativeId(807);
-pub const TAKE__T_MANY__INTEGER_1: NativeId = NativeId(808);
-pub const TANH__NUMBER_1: NativeId = NativeId(809);
-pub const TAN__NUMBER_1: NativeId = NativeId(810);
-pub const TDS__STRING_1__STRING_1: NativeId = NativeId(811);
-pub const TIME_BUCKET__DATETIME_1__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(812);
-pub const TIME_BUCKET__STRICTDATE_1__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(813);
-pub const TODAY: NativeId = NativeId(814);
-pub const TO_DECIMAL__NUMBER_1: NativeId = NativeId(815);
-pub const TO_DEGREES__NUMBER_1: NativeId = NativeId(816);
-pub const TO_EPOCH_VALUE__DATE_1: NativeId = NativeId(817);
-pub const TO_EPOCH_VALUE__DATE_1__DURATION_UNIT_1: NativeId = NativeId(818);
-pub const TO_FLOAT__NUMBER_1: NativeId = NativeId(819);
-pub const TO_LOWER_FIRST_CHARACTER__STRING_1: NativeId = NativeId(820);
-pub const TO_LOWER__STRING_1: NativeId = NativeId(821);
-pub const TO_MANY__VARIANT_0_1__T_0_1: NativeId = NativeId(822);
-pub const TO_ONE_MANY__T_MANY: NativeId = NativeId(823);
-pub const TO_ONE_MANY__T_MANY__STRING_1: NativeId = NativeId(824);
-pub const TO_ONE__T_MANY: NativeId = NativeId(825);
-pub const TO_ONE__T_MANY__STRING_1: NativeId = NativeId(826);
-pub const TO_RADIANS__NUMBER_1: NativeId = NativeId(827);
-pub const TO_STRING__ANY_1: NativeId = NativeId(828);
-pub const TO_UPPER_FIRST_CHARACTER__STRING_1: NativeId = NativeId(829);
-pub const TO_UPPER__STRING_1: NativeId = NativeId(830);
-pub const TO_VARIANT__ANY_MANY: NativeId = NativeId(831);
-pub const TO__VARIANT_0_1__T_0_1: NativeId = NativeId(832);
-pub const TRIM__STRING_1: NativeId = NativeId(833);
-pub const TYPE__ANY_1: NativeId = NativeId(834);
-pub const UNBOUNDED: NativeId = NativeId(835);
-pub const VARIANCE_POPULATION__NUMBER_MANY: NativeId = NativeId(836);
-pub const VARIANCE_SAMPLE__NUMBER_MANY: NativeId = NativeId(837);
-pub const STD_DEV__NUMBER_1_MANY__BOOLEAN_1: NativeId = NativeId(838);
-pub const VARIANCE__NUMBER_MANY__BOOLEAN_1: NativeId = NativeId(839);
-pub const WAVG__ROW_MAPPER_MANY: NativeId = NativeId(840);
-pub const WAVG_ROW_MAPPER__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(841);
-pub const WEEK_OF_YEAR__DATE_1: NativeId = NativeId(842);
-pub const WITHOUT__RELATION_1__COL_SPEC_1: NativeId = NativeId(843);
-pub const WITHOUT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(844);
-pub const WRITE__RELATION_1__ACCESSOR_1: NativeId = NativeId(845);
-pub const XOR__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(846);
-pub const YEAR__DATE_1: NativeId = NativeId(847);
-pub const ZIP__T_MANY__U_MANY: NativeId = NativeId(848);
-pub const _RANGE__NUMBER_1__NUMBER_1: NativeId = NativeId(849);
-pub const _RANGE__UNBOUNDED_1__NUMBER_1: NativeId = NativeId(850);
-pub const _RANGE__NUMBER_1__UNBOUNDED_1: NativeId = NativeId(851);
-pub const _RANGE__INT_1__DU_1__INT_1__DU_1: NativeId = NativeId(852);
-pub const _RANGE__UNBOUNDED_1__INT_1__DU_1: NativeId = NativeId(853);
-pub const _RANGE__INT_1__DU_1__UNBOUNDED_1: NativeId = NativeId(854);
-pub const _RANGE__UNBOUNDED_1__UNBOUNDED_1: NativeId = NativeId(855);
-pub const IS_NOT_EMPTY__ANY_0_1: NativeId = NativeId(856);
-pub const ABS__INTEGER_1: NativeId = NativeId(857);
-pub const ABS__FLOAT_1: NativeId = NativeId(858);
-pub const ABS__DECIMAL_1: NativeId = NativeId(859);
-pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(860);
-pub const FROM__T_m__MAPPING_1__RUNTIME_1: NativeId = NativeId(861);
-pub const FROM__FN_1__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(862);
-pub const FROM__FN_1__RUNTIME_1: NativeId = NativeId(863);
-pub const FROM__T_m__RUNTIME_1: NativeId = NativeId(864);
-pub const TO_SQL_STRING_PRETTY__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(865);
-pub const OVER__STRING_MANY__SORT_INFO_MANY__FRAME_0_1: NativeId = NativeId(866);
-pub const EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(867);
-pub const EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(868);
-pub const EXISTS__RELATION_1__FUNCTION_1: NativeId = NativeId(869);
-pub const GREATER_THAN_ALL__U_0_1__RELATION_1: NativeId = NativeId(870);
-pub const GREATER_THAN_ANY__U_0_1__RELATION_1: NativeId = NativeId(871);
-pub const GREATER_THAN_EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(872);
-pub const GREATER_THAN_EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(873);
-pub const IN__U_0_1__RELATION_1: NativeId = NativeId(874);
-pub const LESS_THAN_ALL__U_0_1__RELATION_1: NativeId = NativeId(875);
-pub const LESS_THAN_ANY__U_0_1__RELATION_1: NativeId = NativeId(876);
-pub const LESS_THAN_EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(877);
-pub const LESS_THAN_EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(878);
-pub const ASCENDING__COL_SPEC_1__NULL_ORDER_1: NativeId = NativeId(879);
-pub const DESCENDING__COL_SPEC_1__NULL_ORDER_1: NativeId = NativeId(880);
-pub const EMPTY_FIRST__SORT_INFO_1: NativeId = NativeId(881);
-pub const EMPTY_LAST__SORT_INFO_1: NativeId = NativeId(882);
-pub const AGGREGATE__RELATION_1__FUNC_COL_SPEC_1: NativeId = NativeId(883);
-pub const AGGREGATE__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(884);
-pub const GROUP_BY__RELATION_1__COL_SPEC_1__FUNC_COL_SPEC_1: NativeId = NativeId(885);
-pub const GROUP_BY__RELATION_1__COL_SPEC_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(886);
-pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__FUNC_COL_SPEC_1: NativeId = NativeId(887);
-pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(888);
-pub const JOIN_STRINGS__RELATION_1__FUNCTION_1__STRING_1: NativeId = NativeId(889);
-pub const JOIN_STRINGS__RELATION_1__FUNCTION_1__STRING_1__SORT_INFO_MANY: NativeId = NativeId(890);
-pub const JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1: NativeId = NativeId(891);
-pub const JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1__SORT_INFO_MANY: NativeId = NativeId(892);
-pub const SUBSTR__STRING_1__INTEGER_1: NativeId = NativeId(893);
-pub const SUBSTR__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(894);
-pub const IS_DISTINCT__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(895);
-pub const IS_ALPHA_NUMERIC__STRING_1: NativeId = NativeId(896);
-pub const CONTAINS__STRING_0_1__STRING_1: NativeId = NativeId(897);
-pub const IS_EMPTY__ANY_0_1: NativeId = NativeId(898);
-pub const OR__BOOLEAN_1_MANY: NativeId = NativeId(899);
-pub const MAX__DATE_TIME_1_MANY: NativeId = NativeId(900);
-pub const MAX__DATE_1_MANY: NativeId = NativeId(901);
-pub const MAX__STRICT_DATE_1_MANY: NativeId = NativeId(902);
-pub const MIN__DATE_TIME_1_MANY: NativeId = NativeId(903);
-pub const MIN__DATE_1_MANY: NativeId = NativeId(904);
-pub const MIN__STRICT_DATE_1_MANY: NativeId = NativeId(905);
-pub const AVERAGE__FLOAT_MANY: NativeId = NativeId(906);
-pub const AVERAGE__INTEGER_MANY: NativeId = NativeId(907);
-pub const MEDIAN__FLOAT_MANY: NativeId = NativeId(908);
-pub const MEDIAN__INTEGER_MANY: NativeId = NativeId(909);
-pub const STD_DEV_POPULATION__NUMBER_1_MANY: NativeId = NativeId(910);
-pub const STD_DEV_SAMPLE__NUMBER_1_MANY: NativeId = NativeId(911);
-pub const GREATER_THAN__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(912);
-pub const GREATER_THAN__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(913);
-pub const GREATER_THAN__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(914);
-pub const GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(915);
-pub const GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(916);
-pub const GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(917);
-pub const LESS_THAN__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(918);
-pub const LESS_THAN__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(919);
-pub const LESS_THAN__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(920);
-pub const LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(921);
-pub const LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(922);
-pub const LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(923);
-pub const EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1: NativeId = NativeId(924);
-pub const ASSERT_IS_NOT__ANY_1__ANY_1: NativeId = NativeId(925);
-pub const ASSERT_IS_NOT__ANY_1__ANY_1__FN_1: NativeId = NativeId(926);
-pub const ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1: NativeId = NativeId(927);
-pub const ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(928);
-pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(929);
-pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1: NativeId = NativeId(930);
-pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1: NativeId = NativeId(931);
-pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(932);
-pub const ASSERT_NOT_EQ__ANY_1__ANY_1: NativeId = NativeId(933);
-pub const ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1: NativeId = NativeId(934);
-pub const ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1: NativeId = NativeId(935);
-pub const ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(936);
-pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1: NativeId = NativeId(937);
-pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1: NativeId = NativeId(938);
-pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1: NativeId = NativeId(939);
-pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY: NativeId = NativeId(940);
+pub const SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1: NativeId = NativeId(75);
+pub const SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(76);
+pub const SORT_KEEPING_TIES__T_m: NativeId = NativeId(77);
+pub const TRIM_OF_THE_DATABASE__STRING_1: NativeId = NativeId(78);
+pub const TRIM_AS_THE_DATABASE__STRING_1: NativeId = NativeId(79);
+pub const SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1: NativeId = NativeId(80);
+pub const SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(81);
+pub const SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1: NativeId = NativeId(82);
+pub const SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(83);
+pub const EQUAL_OF_THE_DATABASE__ANY_MANY__ANY_MANY: NativeId = NativeId(84);
+pub const INDEX_OF_AS_THE_DATABASE__STRING_1__STRING_1: NativeId = NativeId(85);
+pub const POSITION_OF_THE_DATABASE__STRING_1__STRING_1: NativeId = NativeId(86);
+pub const ROUND_AS_THE_DATABASE__DECIMAL_1__INTEGER_1: NativeId = NativeId(87);
+pub const ROUND_AS_THE_DATABASE__FLOAT_1__INTEGER_1: NativeId = NativeId(88);
+pub const ROUND_AS_THE_DATABASE__NUMBER_1: NativeId = NativeId(89);
+pub const ROUND_OF_THE_DATABASE__DECIMAL_1__INTEGER_1: NativeId = NativeId(90);
+pub const ROUND_OF_THE_DATABASE__FLOAT_1__INTEGER_1: NativeId = NativeId(91);
+pub const ROUND_OF_THE_DATABASE__NUMBER_1: NativeId = NativeId(92);
+pub const IS_NUMERIC_AS_THE_DATABASE__STRING_0_1: NativeId = NativeId(93);
+pub const TEXT_IS_PLAIN_DECIMAL__STRING_0_1: NativeId = NativeId(94);
+pub const TEXT_HAS_NO_CASED_LETTER__STRING_0_1: NativeId = NativeId(95);
+pub const DATE_DIFF_AS_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1: NativeId = NativeId(96);
+pub const DATE_DIFF_AS_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1: NativeId = NativeId(97);
+pub const DATE_DIFF_OF_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1: NativeId = NativeId(98);
+pub const DATE_DIFF_OF_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1: NativeId = NativeId(99);
+pub const SPLIT_PART_AS_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1: NativeId = NativeId(100);
+pub const SPLIT_PART_OF_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1: NativeId = NativeId(101);
+pub const TO_DECIMAL_AS_THE_DATABASE__NUMBER_1: NativeId = NativeId(102);
+pub const BARE_DECIMAL_OF_THE_DATABASE__NUMBER_1: NativeId = NativeId(103);
+pub const PARSE_INTEGER_AS_THE_DATABASE__STRING_1: NativeId = NativeId(104);
+pub const INTEGER_CAST_OF_THE_DATABASE__STRING_1: NativeId = NativeId(105);
+pub const PARSE_FLOAT_AS_THE_DATABASE__STRING_1: NativeId = NativeId(106);
+pub const FLOAT_CAST_OF_THE_DATABASE__STRING_1: NativeId = NativeId(107);
+pub const TO_ONE_OF_EMPTY_AS_THE_DATABASE__T_MANY: NativeId = NativeId(108);
+pub const FLOAT_TEXT_AS_THE_DATABASE__FLOAT_1: NativeId = NativeId(109);
+pub const FLOAT_TEXT_OF_THE_DATABASE__FLOAT_1: NativeId = NativeId(110);
+pub const FLOAT_TEXT_OF_THE_DATABASES_DOUBLE__FLOAT_1: NativeId = NativeId(111);
+pub const DATE_TIME_TEXT_AS_THE_DATABASE__DATE_TIME_1: NativeId = NativeId(112);
+pub const DATE_TIME_TEXT_OF_THE_DATABASE__DATE_TIME_1: NativeId = NativeId(113);
+pub const EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1: NativeId = NativeId(114);
+pub const EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1: NativeId = NativeId(115);
+pub const EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1: NativeId = NativeId(116);
+pub const MAX_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1: NativeId = NativeId(117);
+pub const MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1: NativeId = NativeId(118);
+pub const REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1: NativeId = NativeId(119);
+pub const QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1: NativeId = NativeId(120);
+pub const SQRT_AS_THE_DATABASE__NUMBER_1: NativeId = NativeId(121);
+pub const ASIN_AS_THE_DATABASE__NUMBER_1: NativeId = NativeId(122);
+pub const ACOS_AS_THE_DATABASE__NUMBER_1: NativeId = NativeId(123);
+pub const BIT_SHIFT_LEFT_AS_THE_DATABASE__INTEGER_1__INTEGER_1: NativeId = NativeId(124);
+pub const BIT_SHIFT_RIGHT_AS_THE_DATABASE__INTEGER_1__INTEGER_1: NativeId = NativeId(125);
+pub const RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(126);
+pub const TO_ONE_AS_THE_DATABASE__T_MANY: NativeId = NativeId(127);
+pub const TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1: NativeId = NativeId(128);
+pub const SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1: NativeId = NativeId(129);
+pub const MAX_KEEPING_TIES__T_MANY: NativeId = NativeId(130);
+pub const MAX_KEEPING_TIES__T_1_MANY: NativeId = NativeId(131);
+pub const MAX_KEEPING_TIES__T_1__T_1: NativeId = NativeId(132);
+pub const MAX_KEEPING_TIES__T_1_MANY__FUNCTION_1: NativeId = NativeId(133);
+pub const MIN_AS_A_FOLD__T_MANY: NativeId = NativeId(134);
+pub const MIN_AS_A_FOLD__T_1_MANY: NativeId = NativeId(135);
+pub const MIN_AS_A_FOLD__T_1__T_1: NativeId = NativeId(136);
+pub const MIN_AS_A_SORT__T_MANY: NativeId = NativeId(137);
+pub const MIN_AS_A_SORT__T_1_MANY: NativeId = NativeId(138);
+pub const MIN_AS_A_SORT__T_1_MANY__FUNCTION_1: NativeId = NativeId(139);
+pub const GREATEST_KEEPING_TIES__T_MANY: NativeId = NativeId(140);
+pub const GREATEST_KEEPING_TIES__T_1_MANY: NativeId = NativeId(141);
+pub const LEAST_KEEPING_TIES__T_MANY: NativeId = NativeId(142);
+pub const LEAST_KEEPING_TIES__T_1_MANY: NativeId = NativeId(143);
+pub const CELL_TEXT_WRITING_EMPTY__STRING_0_1__STRING_1: NativeId = NativeId(144);
+pub const PARSE_JSON_LENIENTLY__STRING_1: NativeId = NativeId(145);
+pub const DATE_TIME_TEXT_AS_PURE__DATE_TIME_1: NativeId = NativeId(146);
+pub const FORMAT_AS_PURE__STRING_1__ANY_MANY: NativeId = NativeId(147);
+pub const MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1: NativeId = NativeId(148);
+pub const MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1: NativeId = NativeId(149);
+pub const MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1__STRING_1__STRING_1: NativeId = NativeId(150);
+pub const CAST_AS_THE_DATABASE__ANY_MANY: NativeId = NativeId(151);
+pub const DIVIDE_AS_THE_DATABASE__NUMBER_1__NUMBER_1: NativeId = NativeId(152);
+pub const DIVIDE_AS_THE_DATABASE__DECIMAL_1__DECIMAL_1__INTEGER_1: NativeId = NativeId(153);
+pub const SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1: NativeId = NativeId(154);
+pub const SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(155);
+pub const INLINE_VIEW__RELATION_1: NativeId = NativeId(156);
+pub const RECURSE__RELATION_1__FUNCTION_1: NativeId = NativeId(157);
+pub const STAGE__RELATION_1: NativeId = NativeId(158);
+pub const WRITE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(159);
+pub const MERGE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(160);
+pub const DELETE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1: NativeId = NativeId(161);
+pub const LINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(162);
+pub const UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(163);
+pub const DELETE__ACCESSOR_1__FUNCTION_1: NativeId = NativeId(164);
+pub const UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(165);
+pub const MERGE__RELATION_1__ACCESSOR_1__COL_SPEC_ARRAY_1: NativeId = NativeId(166);
+pub const AGGREGATE__RELATION_1__AGG_COL_SPEC_1: NativeId = NativeId(167);
+pub const AGGREGATE__RELATION_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(168);
+pub const AND__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(169);
+pub const AND__BOOLEAN_MANY: NativeId = NativeId(170);
+pub const ASC__STRING_1: NativeId = NativeId(171);
+pub const DESC__STRING_1: NativeId = NativeId(172);
+pub const ASCENDING__COL_SPEC_1: NativeId = NativeId(173);
+pub const ASCII__STRING_1: NativeId = NativeId(174);
+pub const ASIN__NUMBER_1: NativeId = NativeId(175);
+pub const AS_OF_JOIN__RELATION_1__RELATION_1__FUNCTION_1: NativeId = NativeId(176);
+pub const AS_OF_JOIN__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(177);
+pub const AS_OF_JOIN_WITH_PREFIX__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1__STRING_1: NativeId = NativeId(178);
+pub const ATAN2__NUMBER_1__NUMBER_1: NativeId = NativeId(179);
+pub const ATAN__NUMBER_1: NativeId = NativeId(180);
+pub const AT__T_MANY__INTEGER_1: NativeId = NativeId(181);
+pub const AVERAGE__NUMBER_MANY: NativeId = NativeId(182);
+pub const AVERAGE__RELATION_1__WINDOW_1__T_1__COL_SPEC_1: NativeId = NativeId(183);
+pub const BETWEEN__NUMBER: NativeId = NativeId(184);
+pub const BETWEEN__STRING: NativeId = NativeId(185);
+pub const BETWEEN__DATE: NativeId = NativeId(186);
+pub const BIT_AND__INTEGER_1__INTEGER_1: NativeId = NativeId(187);
+pub const BIT_OR__INTEGER_1__INTEGER_1: NativeId = NativeId(188);
+pub const BIT_SHIFT_LEFT__INTEGER_1__INTEGER_1: NativeId = NativeId(189);
+pub const BIT_SHIFT_RIGHT__INTEGER_1__INTEGER_1: NativeId = NativeId(190);
+pub const BIT_XOR__INTEGER_1__INTEGER_1: NativeId = NativeId(191);
+pub const CAST__ANY_m__T_1: NativeId = NativeId(192);
+pub const SUB_TYPE__ANY_m__T_1: NativeId = NativeId(193);
+pub const CBRT__NUMBER_1: NativeId = NativeId(194);
+pub const CEILING__NUMBER_1: NativeId = NativeId(195);
+pub const CHAR__INTEGER_1: NativeId = NativeId(196);
+pub const COALESCE__T_0_1__T_1: NativeId = NativeId(197);
+pub const COALESCE__T_0_1__T_0_1__T_1: NativeId = NativeId(198);
+pub const COALESCE__T_0_1__T_0_1__T_0_1__T_1: NativeId = NativeId(199);
+pub const COALESCE__T_0_1__T_0_1: NativeId = NativeId(200);
+pub const COALESCE__T_0_1__T_0_1__T_0_1: NativeId = NativeId(201);
+pub const COALESCE__T_0_1__T_0_1__T_0_1__T_0_1: NativeId = NativeId(202);
+pub const COMPARE__T_1__T_1: NativeId = NativeId(203);
+pub const CONCATENATE__T_MANY__T_MANY: NativeId = NativeId(204);
+pub const CONCATENATE__RELATION_1__RELATION_1: NativeId = NativeId(205);
+pub const CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(206);
+pub const CONTAINS__STRING_1__STRING_1: NativeId = NativeId(207);
+pub const CONTAINS__Z_MANY__Z_1__FUNCTION_1: NativeId = NativeId(208);
+pub const CORR__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(209);
+pub const CORR__ROW_MAPPER_MANY: NativeId = NativeId(210);
+pub const COSH__NUMBER_1: NativeId = NativeId(211);
+pub const COS__NUMBER_1: NativeId = NativeId(212);
+pub const COT__NUMBER_1: NativeId = NativeId(213);
+pub const COUNT__ANY_MANY: NativeId = NativeId(214);
+pub const COVAR_POPULATION__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(215);
+pub const COVAR_POPULATION__ROW_MAPPER_MANY: NativeId = NativeId(216);
+pub const COVAR_SAMPLE__NUMBER_MANY__NUMBER_MANY: NativeId = NativeId(217);
+pub const COVAR_SAMPLE__ROW_MAPPER_MANY: NativeId = NativeId(218);
+pub const CUMULATIVE_DISTRIBUTION__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(219);
+pub const CURRENT_USER_ID: NativeId = NativeId(220);
+pub const DATE_DIFF__DATE_1__DATE_1__DURATION_UNIT_1: NativeId = NativeId(221);
+pub const YEAR__DATE_0_1: NativeId = NativeId(222);
+pub const MONTH_NUMBER__DATE_0_1: NativeId = NativeId(223);
+pub const WEEK_OF_YEAR__DATE_0_1: NativeId = NativeId(224);
+pub const DATE_PART__DATE_0_1: NativeId = NativeId(225);
+pub const DATE_DIFF__DATE_0_1__DATE_0_1: NativeId = NativeId(226);
+pub const DATE_PART__DATE_1: NativeId = NativeId(227);
+pub const DATE__INTEGER_1: NativeId = NativeId(228);
+pub const DATE__INTEGER_1__INTEGER_1: NativeId = NativeId(229);
+pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(230);
+pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(231);
+pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(232);
+pub const DATE__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__INTEGER_1__NUMBER_1: NativeId = NativeId(233);
+pub const DAY_OF_MONTH__DATE_1: NativeId = NativeId(234);
+pub const DAY_OF_WEEK_NUMBER__DATE_1: NativeId = NativeId(235);
+pub const DAY_OF_WEEK_NUMBER__DATE_1__DAY_OF_WEEK_1: NativeId = NativeId(236);
+pub const DAY_OF_WEEK__DATE_1: NativeId = NativeId(237);
+pub const MOST_RECENT_DAY_OF_WEEK__DAY_1: NativeId = NativeId(238);
+pub const MOST_RECENT_DAY_OF_WEEK__DATE_1__DAY_1: NativeId = NativeId(239);
+pub const PREVIOUS_DAY_OF_WEEK__DAY_1: NativeId = NativeId(240);
+pub const PREVIOUS_DAY_OF_WEEK__DATE_1__DAY_1: NativeId = NativeId(241);
+pub const FIRST_DAY_OF_WEEK__DATE_1: NativeId = NativeId(242);
+pub const DAY_OF_YEAR__DATE_1: NativeId = NativeId(243);
+pub const DECODE_BASE64__STRING_1: NativeId = NativeId(244);
+pub const DENSE_RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(245);
+pub const DESCENDING__COL_SPEC_1: NativeId = NativeId(246);
+pub const DISTINCT__RELATION_1: NativeId = NativeId(247);
+pub const DISTINCT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(248);
+pub const IS_NUMERIC__STRING_0_1: NativeId = NativeId(249);
+pub const ELEMENT_ID__ANY_0_1: NativeId = NativeId(250);
+pub const ELEMENT_ID__ANY_MANY: NativeId = NativeId(251);
+pub const IS_KIND__VARIANT_0_1__STRING_1: NativeId = NativeId(252);
+pub const LITE_MIN_BY__ROW_MAPPER_MANY: NativeId = NativeId(253);
+pub const LITE_MAX_BY__ROW_MAPPER_MANY: NativeId = NativeId(254);
+pub const TIME_OF__DATE_1: NativeId = NativeId(255);
+pub const AT_TIME__DATE_1__STRICT_TIME_1: NativeId = NativeId(256);
+pub const DATE_TIME_OF_TEXT__STRING_0_1: NativeId = NativeId(257);
+pub const TIME_OF_TEXT__STRING_0_1: NativeId = NativeId(258);
+pub const QUOTIENT__INTEGER_1__INTEGER_1: NativeId = NativeId(259);
+pub const SQL_SUBSTRING__STRING_1__INTEGER_1: NativeId = NativeId(260);
+pub const SQL_SUBSTRING__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(261);
+pub const SQL_POSITION__STRING_1__STRING_1: NativeId = NativeId(262);
+pub const SQL_TRIM__STRING_1: NativeId = NativeId(263);
+pub const INSTANT_IN__DATE_1__STRING_1: NativeId = NativeId(264);
+pub const LOCAL_IN__DATE_1__STRING_1: NativeId = NativeId(265);
+pub const CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1: NativeId = NativeId(266);
+pub const CONVERT_DATE_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(267);
+pub const CONVERT_DATE_TIME_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(268);
+pub const PARSE_DATE_FORMAT__STRING_0_1__STRING_1: NativeId = NativeId(269);
+pub const DIVIDE_ROUND__NUMBER_1__NUMBER_1__INTEGER_1: NativeId = NativeId(270);
+pub const DIVIDE__NUMBER_1__NUMBER_1: NativeId = NativeId(271);
+pub const DIVIDE__DECIMAL_1__DECIMAL_1__INTEGER_1: NativeId = NativeId(272);
+pub const DROP__RELATION_1__INTEGER_1: NativeId = NativeId(273);
+pub const DROP__T_MANY__INTEGER_1: NativeId = NativeId(274);
+pub const ENCODE_BASE64__STRING_1: NativeId = NativeId(275);
+pub const ENDS_WITH__STRING_1__STRING_1: NativeId = NativeId(276);
+pub const ENDS_WITH__STRING_0_1__STRING_1: NativeId = NativeId(277);
+pub const EQUAL__ANY_MANY__ANY_MANY: NativeId = NativeId(278);
+pub const EQ__ANY_1__ANY_1: NativeId = NativeId(279);
+pub const EVAL__FUNCTION_1: NativeId = NativeId(280);
+pub const EVAL__FUNCTION_1__T_n: NativeId = NativeId(281);
+pub const EVAL__FUNCTION_1__T_n__U_p: NativeId = NativeId(282);
+pub const EVAL__FUNCTION_1__T_n__U_p__W_q: NativeId = NativeId(283);
+pub const EVAL__FUNCTION_1__4: NativeId = NativeId(284);
+pub const EVAL__FUNCTION_1__5: NativeId = NativeId(285);
+pub const EVAL__FUNCTION_1__6: NativeId = NativeId(286);
+pub const EXISTS__T_MANY__FUNCTION_1: NativeId = NativeId(287);
+pub const EXP__NUMBER_1: NativeId = NativeId(288);
+pub const EXTEND__RELATION_1__AGG_COL_SPEC_1: NativeId = NativeId(289);
+pub const EXTEND__RELATION_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(290);
+pub const EXTEND__RELATION_1__FUNC_COL_SPEC_1: NativeId = NativeId(291);
+pub const EXTEND__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(292);
+pub const EXTEND__RELATION_1__WINDOW_1__AGG_COL_SPEC_1: NativeId = NativeId(293);
+pub const EXTEND__RELATION_1__WINDOW_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(294);
+pub const EXTEND__RELATION_1__WINDOW_1__FUNC_COL_SPEC_1: NativeId = NativeId(295);
+pub const EXTEND__RELATION_1__WINDOW_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(296);
+pub const FILTER__RELATION_1__FUNCTION_1: NativeId = NativeId(297);
+pub const TDS_FILTER__TDS_1__FUNCTION_1: NativeId = NativeId(298);
+pub const FILTER__T_MANY__FUNCTION_1: NativeId = NativeId(299);
+pub const FIND__T_MANY__FUNCTION_1: NativeId = NativeId(300);
+pub const FIRST_DAY_OF_MONTH__DATE_1: NativeId = NativeId(301);
+pub const FIRST_DAY_OF_QUARTER__DATE_1: NativeId = NativeId(302);
+pub const FIRST_DAY_OF_YEAR__DATE_1: NativeId = NativeId(303);
+pub const EXTRACT_ENUM_VALUE: NativeId = NativeId(304);
+pub const ENUM_VALUES: NativeId = NativeId(305);
+pub const FIRST_DAY_OF_THIS_YEAR: NativeId = NativeId(306);
+pub const FIRST_DAY_OF_THIS_MONTH: NativeId = NativeId(307);
+pub const FIRST_DAY_OF_THIS_QUARTER: NativeId = NativeId(308);
+pub const FIRST_HOUR_OF_DAY__DATE_1: NativeId = NativeId(309);
+pub const FIRST_MILLISECOND_OF_SECOND__DATE_1: NativeId = NativeId(310);
+pub const FIRST_MINUTE_OF_HOUR__DATE_1: NativeId = NativeId(311);
+pub const FIRST_SECOND_OF_MINUTE__DATE_1: NativeId = NativeId(312);
+pub const FIRST__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(313);
+pub const FIRST_NOT_NULL__T_MANY: NativeId = NativeId(314);
+pub const FIRST__T_MANY: NativeId = NativeId(315);
+pub const FLATTEN__T_MANY__COL_SPEC_1: NativeId = NativeId(316);
+pub const FLOOR__NUMBER_1: NativeId = NativeId(317);
+pub const FOLD__T_MANY__FUNCTION_1__V_m: NativeId = NativeId(318);
+pub const FORMAT__STRING_1__ANY_MANY: NativeId = NativeId(319);
+pub const FOR_ALL__T_MANY__FUNCTION_1: NativeId = NativeId(320);
+pub const FROM_EPOCH_VALUE__INTEGER_1: NativeId = NativeId(321);
+pub const FROM_EPOCH_VALUE__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(322);
+pub const FROM__T_m__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(323);
+pub const FROM__T_m__MAPPING_1__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(324);
+pub const WITH_CHAINED_MAPPINGS: NativeId = NativeId(325);
+pub const WITH_MAPPING: NativeId = NativeId(326);
+pub const GENERATE_GUID: NativeId = NativeId(327);
+pub const GENERIC_TYPE__ANY_MANY: NativeId = NativeId(328);
+pub const DEACTIVATE__ANY_MANY: NativeId = NativeId(329);
+pub const GET_ALL__CLASS_1: NativeId = NativeId(330);
+pub const GET_ALL__CLASS_1__DATE_1: NativeId = NativeId(331);
+pub const GET_ALL__CLASS_1__DATE_1__DATE_1: NativeId = NativeId(332);
+pub const GET_ALL_FOR_EACH_DATE__CLASS_1__DATE_MANY: NativeId = NativeId(333);
+pub const GET_ALL_VERSIONS__CLASS_1: NativeId = NativeId(334);
+pub const GET_ALL_VERSIONS_IN_RANGE__CLASS_1__DATE_1__DATE_1: NativeId = NativeId(335);
+pub const GET__VARIANT_0_1__STRING_1: NativeId = NativeId(336);
+pub const GET__VARIANT_0_1__INTEGER_1: NativeId = NativeId(337);
+pub const GRAPH_FETCH__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(338);
+pub const GRAPH_FETCH__T_MANY__ROOT_GRAPH_FETCH_TREE_1__INTEGER_1: NativeId = NativeId(339);
+pub const GRAPH_FETCH_CHECKED__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(340);
+pub const GRAPH_FETCH_CHECKED__T_MANY__ROOT_GRAPH_FETCH_TREE_1__INTEGER_1: NativeId = NativeId(341);
+pub const GREATER_THAN_EQUAL__DATE_0_1__DATE_0_1: NativeId = NativeId(342);
+pub const GREATER_THAN_EQUAL__DATE_0_1__DATE_1: NativeId = NativeId(343);
+pub const GREATER_THAN_EQUAL__DATE_1__DATE_0_1: NativeId = NativeId(344);
+pub const GREATER_THAN_EQUAL__DATE_1__DATE_1: NativeId = NativeId(345);
+pub const GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(346);
+pub const GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_1: NativeId = NativeId(347);
+pub const GREATER_THAN_EQUAL__NUMBER_1__NUMBER_0_1: NativeId = NativeId(348);
+pub const GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1: NativeId = NativeId(349);
+pub const GREATER_THAN_EQUAL__STRING_0_1__STRING_0_1: NativeId = NativeId(350);
+pub const GREATER_THAN_EQUAL__STRING_0_1__STRING_1: NativeId = NativeId(351);
+pub const GREATER_THAN_EQUAL__STRING_1__STRING_0_1: NativeId = NativeId(352);
+pub const GREATER_THAN_EQUAL__STRING_1__STRING_1: NativeId = NativeId(353);
+pub const GREATER_THAN__DATE_0_1__DATE_0_1: NativeId = NativeId(354);
+pub const GREATER_THAN__DATE_0_1__DATE_1: NativeId = NativeId(355);
+pub const GREATER_THAN__DATE_1__DATE_0_1: NativeId = NativeId(356);
+pub const GREATER_THAN__DATE_1__DATE_1: NativeId = NativeId(357);
+pub const GREATER_THAN__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(358);
+pub const GREATER_THAN__NUMBER_0_1__NUMBER_1: NativeId = NativeId(359);
+pub const GREATER_THAN__NUMBER_1__NUMBER_0_1: NativeId = NativeId(360);
+pub const GREATER_THAN__NUMBER_1__NUMBER_1: NativeId = NativeId(361);
+pub const GREATER_THAN__STRING_0_1__STRING_0_1: NativeId = NativeId(362);
+pub const GREATER_THAN__STRING_0_1__STRING_1: NativeId = NativeId(363);
+pub const GREATER_THAN__STRING_1__STRING_0_1: NativeId = NativeId(364);
+pub const GREATER_THAN__STRING_1__STRING_1: NativeId = NativeId(365);
+pub const GREATEST__X_MANY: NativeId = NativeId(366);
+pub const GREATEST__X_1_MANY: NativeId = NativeId(367);
+pub const GROUP_BY_WITH_WINDOW_SUBSET__K_MANY__FUNCTION_MANY__AGGREGATE_VALUE_MANY__STRING_MANY__STRING_MANY__STRING_MANY: NativeId = NativeId(368);
+pub const GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(369);
+pub const GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(370);
+pub const GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(371);
+pub const GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(372);
+pub const GROUP_BY__X_MANY__FUNCTION_1: NativeId = NativeId(373);
+pub const GROUP_BY__K_MANY__FUNCTION_MANY__AGGREGATE_VALUE_MANY__STRING_MANY: NativeId = NativeId(374);
+pub const GROUP_BY__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_1: NativeId = NativeId(375);
+pub const GROUP_BY__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(376);
+pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(377);
+pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(378);
+pub const HASH_CODE__ANY_MANY: NativeId = NativeId(379);
+pub const HASH__STRING_1__HASH_TYPE_1: NativeId = NativeId(380);
+pub const HAS_DAY__DATE_1: NativeId = NativeId(381);
+pub const HAS_HOUR__DATE_1: NativeId = NativeId(382);
+pub const HAS_MINUTE__DATE_1: NativeId = NativeId(383);
+pub const HAS_MONTH__DATE_1: NativeId = NativeId(384);
+pub const HAS_SECOND__DATE_1: NativeId = NativeId(385);
+pub const HAS_SUBSECOND_WITH_AT_LEAST_PRECISION__DATE_1__INTEGER_1: NativeId = NativeId(386);
+pub const HAS_SUBSECOND__DATE_1: NativeId = NativeId(387);
+pub const HEAD__T_MANY: NativeId = NativeId(388);
+pub const HOUR__DATE_1: NativeId = NativeId(389);
+pub const IF__BOOLEAN_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(390);
+pub const IF__PAIR_MANY__FUNCTION_1: NativeId = NativeId(391);
+pub const INDEX_OF__STRING_1__STRING_1: NativeId = NativeId(392);
+pub const INDEX_OF__STRING_1__STRING_1__INTEGER_1: NativeId = NativeId(393);
+pub const INDEX_OF__T_MANY__T_1: NativeId = NativeId(394);
+pub const INIT__T_MANY: NativeId = NativeId(395);
+pub const INSTANCE_OF__ANY_1__TYPE_1: NativeId = NativeId(396);
+pub const ELEMENT_TO_PATH__FUNCTION_1: NativeId = NativeId(397);
+pub const EXTRACT_ENUM_VALUE__OPTIONAL: NativeId = NativeId(398);
+pub const ELEMENT_TO_PATH__3: NativeId = NativeId(399);
+pub const DYNAMIC_NEW__CLASS_5: NativeId = NativeId(400);
+pub const DYNAMIC_NEW__CLASS_6: NativeId = NativeId(401);
+pub const DYNAMIC_NEW__GENERIC_5: NativeId = NativeId(402);
+pub const DYNAMIC_NEW__GENERIC_6: NativeId = NativeId(403);
+pub const ASSERT_ERROR__MATCHER: NativeId = NativeId(404);
+pub const PLUS__DECIMAL_MANY: NativeId = NativeId(405);
+pub const PLUS__FLOAT_MANY: NativeId = NativeId(406);
+pub const PLUS__NUMBER_MANY: NativeId = NativeId(407);
+pub const MINUS__INTEGER_MANY: NativeId = NativeId(408);
+pub const PLUS__INTEGER_MANY: NativeId = NativeId(409);
+pub const TIMES__INTEGER_MANY: NativeId = NativeId(410);
+pub const MINUS__DECIMAL_MANY: NativeId = NativeId(411);
+pub const MINUS__FLOAT_MANY: NativeId = NativeId(412);
+pub const MINUS__NUMBER_MANY: NativeId = NativeId(413);
+pub const TIMES__DECIMAL_MANY: NativeId = NativeId(414);
+pub const TIMES__FLOAT_MANY: NativeId = NativeId(415);
+pub const TIMES__NUMBER_MANY: NativeId = NativeId(416);
+pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1: NativeId = NativeId(417);
+pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1__BOOLEAN_1: NativeId = NativeId(418);
+pub const ELEMENT_TO_PATH__PACKAGEABLEELEMENT_1__STRING_1: NativeId = NativeId(419);
+pub const ELEMENT_TO_PATH__TYPE_1__STRING_1: NativeId = NativeId(420);
+pub const ELEMENT_TO_PATH__TYPE_1: NativeId = NativeId(421);
+pub const IN__ANY_1__ANY_MANY: NativeId = NativeId(422);
+pub const IN__ANY_0_1__ANY_MANY: NativeId = NativeId(423);
+pub const IS_AFTER_DAY__DATE_1__DATE_1: NativeId = NativeId(424);
+pub const IS_BEFORE_DAY__DATE_1__DATE_1: NativeId = NativeId(425);
+pub const UNIQUE_VALUE_ONLY__T_MANY: NativeId = NativeId(426);
+pub const UNIQUE_VALUE_ONLY__T_MANY__T_01: NativeId = NativeId(427);
+pub const IS_DISTINCT__T_MANY: NativeId = NativeId(428);
+pub const IS_DISTINCT_FROM__ANY_1__ANY_1: NativeId = NativeId(429);
+pub const TUPLE__ANY_1__ANY_1: NativeId = NativeId(430);
+pub const TUPLE__ANY_1__ANY_1__ANY_1: NativeId = NativeId(431);
+pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(432);
+pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(433);
+pub const TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1: NativeId = NativeId(434);
+pub const IS_EMPTY__T_MANY: NativeId = NativeId(435);
+pub const IS_NOT_EMPTY__ANY_MANY: NativeId = NativeId(436);
+pub const IS_ON_DAY__DATE_1__DATE_1: NativeId = NativeId(437);
+pub const IS_ON_OR_AFTER_DAY__DATE_1__DATE_1: NativeId = NativeId(438);
+pub const IS_ON_OR_BEFORE_DAY__DATE_1__DATE_1: NativeId = NativeId(439);
+pub const JARO_WINKLER_SIMILARITY__STRING_1__STRING_1: NativeId = NativeId(440);
+pub const MAKE_STRING__ANY_MANY: NativeId = NativeId(441);
+pub const MAKE_STRING__ANY_MANY__STRING_1: NativeId = NativeId(442);
+pub const MAKE_STRING__ANY_MANY__STRING_1__STRING_1__STRING_1: NativeId = NativeId(443);
+pub const JOIN_STRINGS__STRING_MANY: NativeId = NativeId(444);
+pub const JOIN_STRINGS__STRING_MANY__STRING_1: NativeId = NativeId(445);
+pub const JOIN_STRINGS__STRING_MANY__STRING_1__STRING_1__STRING_1: NativeId = NativeId(446);
+pub const JOIN__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1: NativeId = NativeId(447);
+pub const JOIN_SLOT__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(448);
+pub const JOIN_WITH_PREFIX__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1__STRING_1: NativeId = NativeId(449);
+pub const LAG__RELATION_1__T_1: NativeId = NativeId(450);
+pub const LAG__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(451);
+pub const LAST__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(452);
+pub const LAST__T_MANY: NativeId = NativeId(453);
+pub const LEAD__RELATION_1__T_1: NativeId = NativeId(454);
+pub const LEAD__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(455);
+pub const LEAST__X_MANY: NativeId = NativeId(456);
+pub const LEAST__X_1_MANY: NativeId = NativeId(457);
+pub const LEFT__STRING_1__INTEGER_1: NativeId = NativeId(458);
+pub const NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(459);
+pub const NAVIGATE__C_MANY__FUNC_COL_SPEC_1__FUNCTION_1: NativeId = NativeId(460);
+pub const NAVIGATE__T_MANY__FUNCTION_1: NativeId = NativeId(461);
+pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1: NativeId = NativeId(462);
+pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(463);
+pub const LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY: NativeId = NativeId(464);
+pub const ROUTE__C_MANY__RELATION_1__FUNCTION_1: NativeId = NativeId(465);
+pub const TYPE_AS_DECLARED__ANY_01__T_1: NativeId = NativeId(466);
+pub const TYPE_AS_DECLARED__ANY_01: NativeId = NativeId(467);
+pub const CAST_AS_DECLARED__ANY_01__T_1: NativeId = NativeId(468);
+pub const CAST_AS_DECLARED__ANY_01: NativeId = NativeId(469);
+pub const ID__ANY_1: NativeId = NativeId(470);
+pub const CORE_CURRENT_USER_ID__STRING_1: NativeId = NativeId(471);
+pub const PAGINATED__T_MANY__INTEGER_1__INTEGER_1: NativeId = NativeId(472);
+pub const UNION__T_MANY__T_MANY: NativeId = NativeId(473);
+pub const WHEN_SUB_TYPE__ANY_1__T_1: NativeId = NativeId(474);
+pub const WHEN_SUB_TYPE__ANY_01__T_1: NativeId = NativeId(475);
+pub const WHEN_SUB_TYPE__ANY_MANY__T_1: NativeId = NativeId(476);
+pub const STRING_PLUS__STRING_MANY: NativeId = NativeId(477);
+pub const EXTRACT_CTES: NativeId = NativeId(478);
+pub const RELATIONAL_MAPPER_PP: NativeId = NativeId(479);
+pub const REPLACE_TABLES: NativeId = NativeId(480);
+pub const NON_EXECUTABLE_PP: NativeId = NativeId(481);
+pub const EVALUATE_AND_DEACTIVATE__T_M: NativeId = NativeId(482);
+pub const EXECUTE_IN_DB__STRING_1__CONN_1__INTEGER_1__INTEGER_1: NativeId = NativeId(483);
+pub const LOAD_CSV_TO_DB_TABLE__STRING_1__TABLE_1__CONN_1: NativeId = NativeId(484);
+pub const CREATE_TEMP_TABLE__STRING_1__COLUMN_MANY__FUNCTION_1__CONN_1: NativeId = NativeId(485);
+pub const CREATE_TEMP_TABLE__STRING_1__COLUMN_MANY__FUNCTION_1__BOOLEAN_1__CONN_1: NativeId = NativeId(486);
+pub const DROP_TEMP_TABLE__STRING_1__CONN_1: NativeId = NativeId(487);
+pub const EXECUTE_IN_DB_TO_TDS__STRING_1__FN_1: NativeId = NativeId(488);
+pub const EXECUTE_IN_DB__STRING_1__CONN_1: NativeId = NativeId(489);
+pub const FETCH_DB_TABLES_META_DATA: NativeId = NativeId(490);
+pub const FETCH_DB_COLUMNS_META_DATA: NativeId = NativeId(491);
+pub const FETCH_DB_SCHEMAS_META_DATA: NativeId = NativeId(492);
+pub const FETCH_DB_PRIMARY_KEYS_META_DATA: NativeId = NativeId(493);
+pub const CONNECTION_BY_ELEMENT__RUNTIME_1__STORE_1: NativeId = NativeId(494);
+pub const EXECUTION_PLAN_EXECUTE__EXECUTION_PLAN_1__ANY_MANY__EXTENSION_MANY: NativeId = NativeId(495);
+pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(496);
+pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(497);
+pub const ROUTER_EXECUTE__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(498);
+pub const EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXTENSION_MANY: NativeId = NativeId(499);
+pub const EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(500);
+pub const PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY: NativeId = NativeId(501);
+pub const PREVAL__FUNCTION_DEFINITION_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(502);
+pub const CONCATENATE_TEMPORAL_TDS_QUERIES: NativeId = NativeId(503);
+pub const WITH_FEATURE_FLAGS__T_MANY__ENUM_MANY: NativeId = NativeId(504);
+pub const STEREOTYPE__PROFILE_1__STRING_1: NativeId = NativeId(505);
+pub const REPLACE_TREE_NODE__TREENODE_1__TREENODE_1__TREENODE_1: NativeId = NativeId(506);
+pub const EXECUTE_HTTP_RAW__URL_1__METHOD_1__STRING_01__STRING_01: NativeId = NativeId(507);
+pub const MUTATE_ADD__T_1__STRING_1__ANY_MANY: NativeId = NativeId(508);
+pub const ADD_COLUMNS__RELATIONTYPE_1__COLSPECARRAY_1: NativeId = NativeId(509);
+pub const TO_MULTIPLICITY__T_MANY__ANY_Z: NativeId = NativeId(510);
+pub const SET_UP_DATA_SQLS_V2__STRING_1__ANY_1__ANY_1: NativeId = NativeId(511);
+pub const SET_UP_DATA_SQLS__LIST_MANY__ANY_MANY__ANY_1: NativeId = NativeId(512);
+pub const SET_UP_DATA_SQLS__STRING_1__DATABASE_MANY: NativeId = NativeId(513);
+pub const SET_UP_DATA_SQLS__STRING_1__ANY_MANY__ANY_1: NativeId = NativeId(514);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(515);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__BOOLEAN_1__EXTENSION_MANY: NativeId = NativeId(516);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY__DEBUG_CONTEXT_1: NativeId = NativeId(517);
+pub const SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__EXTENSION_MANY: NativeId = NativeId(518);
+pub const SCAN_RELATIONS__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(519);
+pub const SCAN_PROPERTIES__4: NativeId = NativeId(520);
+pub const BUILD_PROPERTY_TREE__LISTS: NativeId = NativeId(521);
+pub const SCAN_COLUMNS__2: NativeId = NativeId(522);
+pub const PLAN_TO_STRING__EXECUTION_PLAN_1__EXTENSION_MANY: NativeId = NativeId(523);
+pub const PLAN_TO_STRING_WITHOUT_FORMATTING__EXECUTION_PLAN_1__EXTENSION_MANY: NativeId = NativeId(524);
+pub const GET_RELATIONAL_CSV_DATA__FN_1__MAPPING_1: NativeId = NativeId(525);
+pub const GENERATE_TEST_DATA__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__TABLE_ROW_IDENTIFIERS_MANY__EXTENSION_MANY: NativeId = NativeId(526);
+pub const PLAN_TEST_DATA_GENERATION__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__TABLE_ROW_IDENTIFIERS_MANY__BOOLEAN_1__EXTENSION_MANY: NativeId = NativeId(527);
+pub const PLAN_TEST_DATA_GENERATION__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__TABLE_ROW_IDENTIFIERS_MANY__BOOLEAN_1__TEMPORAL_MILESTONING_DATES_0_1__EXTENSION_MANY: NativeId = NativeId(528);
+pub const GENERATE_SEED_DATA_STRING__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__ANY_MANY__EXTENSION_MANY: NativeId = NativeId(529);
+pub const MAY_EXECUTE_ALLOY_TEST: NativeId = NativeId(530);
+pub const MAY_EXECUTE_LEGEND_TEST: NativeId = NativeId(531);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__EXTENSION_MANY: NativeId = NativeId(532);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(533);
+pub const TO_SQL_STRING__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(534);
+pub const TO_SQL_STRING_PRETTY__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(535);
+pub const TO_NON_EXECUTABLE_SQL_STRING__FN_1__MAPPING_1__DATABASE_TYPE_1__EXTENSION_MANY: NativeId = NativeId(536);
+pub const TO_SQL__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(537);
+pub const DDL_DROP_SCHEMA_STATEMENT__STRING_1: NativeId = NativeId(538);
+pub const DDL_CREATE_SCHEMA_STATEMENT__STRING_1: NativeId = NativeId(539);
+pub const DDL_CREATE_TABLE_STATEMENT__DB_1__STRING_1__STRING_1: NativeId = NativeId(540);
+pub const TO_STRING__RELATION: NativeId = NativeId(541);
+pub const TO_STRING__RELATION_BOOL: NativeId = NativeId(542);
+pub const TO_CSV__TDS: NativeId = NativeId(543);
+pub const TO_CSV__TDS_BOOL: NativeId = NativeId(544);
+pub const TO_CSV__TDS_FMT: NativeId = NativeId(545);
+pub const DDL_CREATE_TABLE_STATEMENT__DB_1__STRING_1: NativeId = NativeId(546);
+pub const DDL_DROP_TABLE_STATEMENT__DB_1__STRING_1: NativeId = NativeId(547);
+pub const DDL_DROP_TABLE_STATEMENT__DB_1__STRING_1__STRING_1: NativeId = NativeId(548);
+pub const DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__CONN_1: NativeId = NativeId(549);
+pub const DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__STRING_1__CONN_1: NativeId = NativeId(550);
+pub const DROP_AND_CREATE_SCHEMA_IN_DB__STRING_1__CONN_1: NativeId = NativeId(551);
+pub const PRINT__ANY_M__INTEGER_1: NativeId = NativeId(552);
+pub const PRINT__ANY_M: NativeId = NativeId(553);
+pub const PRINTLN__ANY_M__INTEGER_1: NativeId = NativeId(554);
+pub const PRINTLN__ANY_M: NativeId = NativeId(555);
+pub const DROP_AND_CREATE_SCHEMA_IN_DB__STRING_1__CONN_1__BOOLEAN_1: NativeId = NativeId(556);
+pub const LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1: NativeId = NativeId(557);
+pub const LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1: NativeId = NativeId(558);
+pub const LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1: NativeId = NativeId(559);
+pub const LENGTH__STRING_1: NativeId = NativeId(560);
+pub const LESS_THAN_EQUAL__DATE_0_1__DATE_0_1: NativeId = NativeId(561);
+pub const LESS_THAN_EQUAL__DATE_0_1__DATE_1: NativeId = NativeId(562);
+pub const LESS_THAN_EQUAL__DATE_1__DATE_0_1: NativeId = NativeId(563);
+pub const LESS_THAN_EQUAL__DATE_1__DATE_1: NativeId = NativeId(564);
+pub const LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(565);
+pub const LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_1: NativeId = NativeId(566);
+pub const LESS_THAN_EQUAL__NUMBER_1__NUMBER_0_1: NativeId = NativeId(567);
+pub const LESS_THAN_EQUAL__NUMBER_1__NUMBER_1: NativeId = NativeId(568);
+pub const LESS_THAN_EQUAL__STRING_0_1__STRING_0_1: NativeId = NativeId(569);
+pub const LESS_THAN_EQUAL__STRING_0_1__STRING_1: NativeId = NativeId(570);
+pub const LESS_THAN_EQUAL__STRING_1__STRING_0_1: NativeId = NativeId(571);
+pub const LESS_THAN_EQUAL__STRING_1__STRING_1: NativeId = NativeId(572);
+pub const LESS_THAN__DATE_0_1__DATE_0_1: NativeId = NativeId(573);
+pub const LESS_THAN__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(574);
+pub const LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(575);
+pub const GREATER_THAN__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(576);
+pub const GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1: NativeId = NativeId(577);
+pub const LESS_THAN__DATE_0_1__DATE_1: NativeId = NativeId(578);
+pub const LESS_THAN__DATE_1__DATE_0_1: NativeId = NativeId(579);
+pub const LESS_THAN__DATE_1__DATE_1: NativeId = NativeId(580);
+pub const LESS_THAN__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(581);
+pub const LESS_THAN__NUMBER_0_1__NUMBER_1: NativeId = NativeId(582);
+pub const LESS_THAN__NUMBER_1__NUMBER_0_1: NativeId = NativeId(583);
+pub const LESS_THAN__NUMBER_1__NUMBER_1: NativeId = NativeId(584);
+pub const LESS_THAN__STRING_0_1__STRING_0_1: NativeId = NativeId(585);
+pub const LESS_THAN__STRING_0_1__STRING_1: NativeId = NativeId(586);
+pub const LESS_THAN__STRING_1__STRING_0_1: NativeId = NativeId(587);
+pub const LESS_THAN__STRING_1__STRING_1: NativeId = NativeId(588);
+pub const LET_FUNCTION__STRING_1__T_m: NativeId = NativeId(589);
+pub const LEVENSHTEIN_DISTANCE__STRING_1__STRING_1: NativeId = NativeId(590);
+pub const LIMIT__RELATION_1__INTEGER_1: NativeId = NativeId(591);
+pub const LIMIT__TDS_1__INTEGER_0_1: NativeId = NativeId(592);
+pub const LIMIT__T_MANY__INTEGER_1: NativeId = NativeId(593);
+pub const LIST__U_MANY: NativeId = NativeId(594);
+pub const LOG10__NUMBER_1: NativeId = NativeId(595);
+pub const LOG__NUMBER_1: NativeId = NativeId(596);
+pub const LPAD__STRING_1__INTEGER_1: NativeId = NativeId(597);
+pub const LPAD__STRING_1__INTEGER_1__STRING_1: NativeId = NativeId(598);
+pub const LTRIM__STRING_1: NativeId = NativeId(599);
+pub const MAP__RELATION_1__FUNCTION_1: NativeId = NativeId(600);
+pub const MAP__T_M__FUNCTION_1: NativeId = NativeId(601);
+pub const MAP__T_0_1__FUNCTION_1: NativeId = NativeId(602);
+pub const MAP__T_MANY__FUNCTION_1: NativeId = NativeId(603);
+pub const MATCHES__STRING_1__STRING_1: NativeId = NativeId(604);
+pub const REGEXP_LIKE__2: NativeId = NativeId(605);
+pub const REGEXP_LIKE__3: NativeId = NativeId(606);
+pub const REGEXP_COUNT__2: NativeId = NativeId(607);
+pub const REGEXP_COUNT__3: NativeId = NativeId(608);
+pub const REGEXP_EXTRACT__3: NativeId = NativeId(609);
+pub const REGEXP_EXTRACT__4: NativeId = NativeId(610);
+pub const REGEXP_EXTRACT__4P: NativeId = NativeId(611);
+pub const REGEXP_EXTRACT__5: NativeId = NativeId(612);
+pub const REGEXP_INDEX_OF__2: NativeId = NativeId(613);
+pub const REGEXP_INDEX_OF__3: NativeId = NativeId(614);
+pub const REGEXP_INDEX_OF__3P: NativeId = NativeId(615);
+pub const REGEXP_INDEX_OF__4: NativeId = NativeId(616);
+pub const REGEXP_REPLACE__4: NativeId = NativeId(617);
+pub const REGEXP_REPLACE__5: NativeId = NativeId(618);
+pub const BIT_NOT__INTEGER_1: NativeId = NativeId(619);
+pub const Z_SCORE__WINDOW: NativeId = NativeId(620);
+pub const FORMAT_DATE__STRICT_DATE: NativeId = NativeId(621);
+pub const FORMAT_DATE__DATE_TIME: NativeId = NativeId(622);
+pub const MATCH__ANY_MANY__FUNCTION_1_MANY: NativeId = NativeId(623);
+pub const MATCH__ANY_MANY__FUNCTION_1_MANY__P_o: NativeId = NativeId(624);
+pub const MAX_BY__ROW_MAPPER_MANY: NativeId = NativeId(625);
+pub const MAX_BY__T_MANY__NUMBER_MANY: NativeId = NativeId(626);
+pub const MAX_BY__T_MANY__NUMBER_MANY__INTEGER_1: NativeId = NativeId(627);
+pub const MAX__DATE_1__DATE_1: NativeId = NativeId(628);
+pub const MAX__DATE_MANY: NativeId = NativeId(629);
+pub const MAX__DATE_TIME_1__DATE_TIME_1: NativeId = NativeId(630);
+pub const MAX__DATE_TIME_MANY: NativeId = NativeId(631);
+pub const MAX__FLOAT_1__FLOAT_1: NativeId = NativeId(632);
+pub const MAX__FLOAT_MANY: NativeId = NativeId(633);
+pub const MAX__FLOAT_1_MANY: NativeId = NativeId(634);
+pub const MAX__INTEGER_1__INTEGER_1: NativeId = NativeId(635);
+pub const MAX__INTEGER_MANY: NativeId = NativeId(636);
+pub const MAX__INTEGER_1_MANY: NativeId = NativeId(637);
+pub const MAX__NUMBER_1__NUMBER_1: NativeId = NativeId(638);
+pub const MAX__NUMBER_MANY: NativeId = NativeId(639);
+pub const MAX__NUMBER_1_MANY: NativeId = NativeId(640);
+pub const MAX__STRICT_DATE_1__STRICT_DATE_1: NativeId = NativeId(641);
+pub const MAX__STRICT_DATE_MANY: NativeId = NativeId(642);
+pub const MEAN__NUMBER_MANY: NativeId = NativeId(643);
+pub const MEDIAN__NUMBER_MANY: NativeId = NativeId(644);
+pub const MINUTE__DATE_1: NativeId = NativeId(645);
+pub const MIN_BY__ROW_MAPPER_MANY: NativeId = NativeId(646);
+pub const MIN_BY__T_MANY__NUMBER_MANY: NativeId = NativeId(647);
+pub const MIN_BY__T_MANY__NUMBER_MANY__INTEGER_1: NativeId = NativeId(648);
+pub const MIN__DATE_1__DATE_1: NativeId = NativeId(649);
+pub const MIN__DATE_MANY: NativeId = NativeId(650);
+pub const MIN__DATE_TIME_1__DATE_TIME_1: NativeId = NativeId(651);
+pub const MIN__DATE_TIME_MANY: NativeId = NativeId(652);
+pub const MIN__FLOAT_1__FLOAT_1: NativeId = NativeId(653);
+pub const MIN__FLOAT_MANY: NativeId = NativeId(654);
+pub const MIN__FLOAT_1_MANY: NativeId = NativeId(655);
+pub const MIN__INTEGER_1__INTEGER_1: NativeId = NativeId(656);
+pub const MIN__INTEGER_MANY: NativeId = NativeId(657);
+pub const MIN__INTEGER_1_MANY: NativeId = NativeId(658);
+pub const MIN__NUMBER_1__NUMBER_1: NativeId = NativeId(659);
+pub const MIN__NUMBER_MANY: NativeId = NativeId(660);
+pub const MIN__NUMBER_1_MANY: NativeId = NativeId(661);
+pub const MIN__STRICT_DATE_1__STRICT_DATE_1: NativeId = NativeId(662);
+pub const MIN__STRICT_DATE_MANY: NativeId = NativeId(663);
+pub const MODE__INTEGER_MANY: NativeId = NativeId(664);
+pub const MODE__FLOAT_MANY: NativeId = NativeId(665);
+pub const MODE__NUMBER_MANY: NativeId = NativeId(666);
+pub const MOD__INTEGER_1__INTEGER_1: NativeId = NativeId(667);
+pub const MONTH_NUMBER__DATE_1: NativeId = NativeId(668);
+pub const MONTH__DATE_1: NativeId = NativeId(669);
+pub const NEW_TDS_RELATION_ACCESSOR__TDS_1: NativeId = NativeId(670);
+pub const NOT_EQUAL_ANSI__ANY_1__ANY_1: NativeId = NativeId(671);
+pub const LESS_THAN_ANY__ANY_1__ANY_1: NativeId = NativeId(672);
+pub const LESS_THAN_EQUAL_ANY__ANY_1__ANY_1: NativeId = NativeId(673);
+pub const GREATER_THAN_ANY__ANY_1__ANY_1: NativeId = NativeId(674);
+pub const GREATER_THAN_EQUAL_ANY__ANY_1__ANY_1: NativeId = NativeId(675);
+pub const NOT__BOOLEAN_1: NativeId = NativeId(676);
+pub const NOW: NativeId = NativeId(677);
+pub const NTH__RELATION_1__WINDOW_1__T_1__INTEGER_1: NativeId = NativeId(678);
+pub const NTILE__RELATION_1__T_1__INTEGER_1: NativeId = NativeId(679);
+pub const OBJECT_REFERENCE_IN__ANY_1__STRING_MANY: NativeId = NativeId(680);
+pub const GENERATE_OBJECT_REFERENCES__6: NativeId = NativeId(681);
+pub const GENERATE_OBJECT_REFERENCES_FOR_GIVEN_SET_ID__7: NativeId = NativeId(682);
+pub const DECODE_OBJECT_REFERENCES__3: NativeId = NativeId(683);
+pub const ASOR_PK_VALUE__STRING_1__INTEGER_1: NativeId = NativeId(684);
+pub const ASOR_DECODE_PK_MAP__STRING_1__STRING_1: NativeId = NativeId(685);
+pub const OR__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(686);
+pub const OR__BOOLEAN_MANY: NativeId = NativeId(687);
+pub const OTHERWISE__T_1__T_0_1: NativeId = NativeId(688);
+pub const OVER__COL_SPEC_1: NativeId = NativeId(689);
+pub const OVER__COL_SPEC_1__SORT_INFO_MANY: NativeId = NativeId(690);
+pub const OVER__COL_SPEC_1__SORT_INFO_1__RANGE_1: NativeId = NativeId(691);
+pub const OVER__COL_SPEC_1__SORT_INFO_MANY__ROWS_1: NativeId = NativeId(692);
+pub const OVER__COL_SPEC_ARRAY_1: NativeId = NativeId(693);
+pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_MANY: NativeId = NativeId(694);
+pub const OVER__SORT_INFO_MANY: NativeId = NativeId(695);
+pub const OVER__SORT_INFO_1__RANGE_1: NativeId = NativeId(696);
+pub const OVER__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(697);
+pub const OVER__COL_SPEC_1__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(698);
+pub const MAX_GENERIC__X_MANY: NativeId = NativeId(699);
+pub const MAX_GENERIC__X_1_MANY: NativeId = NativeId(700);
+pub const MIN_GENERIC__X_MANY: NativeId = NativeId(701);
+pub const MIN_GENERIC__X_1_MANY: NativeId = NativeId(702);
+pub const MAX_CMP__T_1_MANY: NativeId = NativeId(703);
+pub const MIN_CMP__T_1_MANY: NativeId = NativeId(704);
+pub const PAIR__U_1__V_1: NativeId = NativeId(705);
+pub const NEW_MAP__PAIRS: NativeId = NativeId(706);
+pub const DEFAULT_IF_EMPTY__T_MANY__T_ONEMANY: NativeId = NativeId(707);
+pub const DYNAMIC_NEW__CLASS_1__KEYVALUE_MANY: NativeId = NativeId(708);
+pub const DYNAMIC_NEW__GENERICTYPE_1__KEYVALUE_MANY: NativeId = NativeId(709);
+pub const IS_TRUE__BOOLEAN_01: NativeId = NativeId(710);
+pub const KEY_VALUES__MAP_1: NativeId = NativeId(711);
+pub const MAP_GET__MAP_1__U_1: NativeId = NativeId(712);
+pub const MAP_PUT__MAP_1__U_1__V_1: NativeId = NativeId(713);
+pub const MAP_PUT_ALL__MAP_1__PAIRS: NativeId = NativeId(714);
+pub const MAP_PUT_ALL__MAP_1__MAP_1: NativeId = NativeId(715);
+pub const MAP_KEYS__MAP_1: NativeId = NativeId(716);
+pub const MAP_VALUES__MAP_1: NativeId = NativeId(717);
+pub const PARSE_BOOLEAN__STRING_1: NativeId = NativeId(718);
+pub const PARSE_DATE__STRING_1: NativeId = NativeId(719);
+pub const PARSE_DECIMAL__STRING_1: NativeId = NativeId(720);
+pub const PARSE_DECIMAL__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(721);
+pub const PARSE_FLOAT__STRING_1: NativeId = NativeId(722);
+pub const PARSE_INTEGER__STRING_1: NativeId = NativeId(723);
+pub const PERCENTILE__NUMBER_MANY__FLOAT_1: NativeId = NativeId(724);
+pub const PERCENTILE__NUMBER_MANY__FLOAT_1__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(725);
+pub const PERCENT_RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(726);
+pub const PI: NativeId = NativeId(727);
+pub const RANDOM: NativeId = NativeId(728);
+pub const PIVOT__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_1: NativeId = NativeId(729);
+pub const PIVOT__RELATION_1__COL_SPEC_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(730);
+pub const PIVOT__RELATION_1__COL_SPEC_1__ANY_1_MANY__AGG_COL_SPEC_1: NativeId = NativeId(731);
+pub const PIVOT__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_1: NativeId = NativeId(732);
+pub const PIVOT__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1: NativeId = NativeId(733);
+pub const POW__NUMBER_1__NUMBER_1: NativeId = NativeId(734);
+pub const PROJECT__C_MANY__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(735);
+pub const ASSERT__BOOLEAN_1: NativeId = NativeId(736);
+pub const ASSERT__BOOLEAN_1__STRING_1: NativeId = NativeId(737);
+pub const ASSERT__BOOLEAN_1__FN_1: NativeId = NativeId(738);
+pub const FAIL: NativeId = NativeId(739);
+pub const FAIL__STRING_1: NativeId = NativeId(740);
+pub const CHUNK__STRING_1__INTEGER_1: NativeId = NativeId(741);
+pub const TO_REPRESENTATION__ANY_1: NativeId = NativeId(742);
+pub const ASSERT_EQ_WITHIN_TOLERANCE__NUMBER_1__NUMBER_1__NUMBER_1: NativeId = NativeId(743);
+pub const ASSERT_ERROR__FN_1__STRING_1: NativeId = NativeId(744);
+pub const ASSERT_ERROR__FN_1__STRING_1__INTEGER_01__INTEGER_01: NativeId = NativeId(745);
+pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1: NativeId = NativeId(746);
+pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1: NativeId = NativeId(747);
+pub const ASSERT__BOOLEAN_1__STRING_1__ANY_MANY: NativeId = NativeId(748);
+pub const ASSERT_FALSE__BOOLEAN_1: NativeId = NativeId(749);
+pub const ASSERT_FALSE__BOOLEAN_1__STRING_1: NativeId = NativeId(750);
+pub const ASSERT_FALSE__BOOLEAN_1__STRING_1__ANY_MANY: NativeId = NativeId(751);
+pub const ASSERT_FALSE__BOOLEAN_1__FN_1: NativeId = NativeId(752);
+pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY: NativeId = NativeId(753);
+pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(754);
+pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(755);
+pub const ASSERT_EQUALS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(756);
+pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY: NativeId = NativeId(757);
+pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(758);
+pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(759);
+pub const ASSERT_NOT_EQUALS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(760);
+pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY: NativeId = NativeId(761);
+pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1: NativeId = NativeId(762);
+pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(763);
+pub const ASSERT_SAME_ELEMENTS__ANY_MANY__ANY_MANY__FN_1: NativeId = NativeId(764);
+pub const ASSERT_SIZE__ANY_MANY__INTEGER_1: NativeId = NativeId(765);
+pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1: NativeId = NativeId(766);
+pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY: NativeId = NativeId(767);
+pub const ASSERT_SIZE__ANY_MANY__INTEGER_1__FN_1: NativeId = NativeId(768);
+pub const ASSERT_EQ__ANY_1__ANY_1: NativeId = NativeId(769);
+pub const ASSERT_EQ__ANY_1__ANY_1__STRING_1: NativeId = NativeId(770);
+pub const ASSERT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(771);
+pub const ASSERT_EQ__ANY_1__ANY_1__FN_1: NativeId = NativeId(772);
+pub const ASSERT_EMPTY__ANY_MANY: NativeId = NativeId(773);
+pub const ASSERT_EMPTY__ANY_MANY__STRING_1: NativeId = NativeId(774);
+pub const ASSERT_EMPTY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(775);
+pub const ASSERT_EMPTY__ANY_MANY__FN_1: NativeId = NativeId(776);
+pub const ASSERT_NOT_EMPTY__ANY_MANY: NativeId = NativeId(777);
+pub const ASSERT_NOT_EMPTY__ANY_MANY__STRING_1: NativeId = NativeId(778);
+pub const ASSERT_NOT_EMPTY__ANY_MANY__STRING_1__ANY_MANY: NativeId = NativeId(779);
+pub const ASSERT_NOT_EMPTY__ANY_MANY__FN_1: NativeId = NativeId(780);
+pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__STRING_1__ANY_MANY: NativeId = NativeId(781);
+pub const ASSERT_INSTANCE_OF__ANY_1__TYPE_1__FN_1: NativeId = NativeId(782);
+pub const ASSERT_IS__ANY_1__ANY_1: NativeId = NativeId(783);
+pub const ASSERT_IS__ANY_1__ANY_1__STRING_1: NativeId = NativeId(784);
+pub const ASSERT_IS__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(785);
+pub const ASSERT_IS__ANY_1__ANY_1__FN_1: NativeId = NativeId(786);
+pub const ASSERT_CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(787);
+pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__STRING_1: NativeId = NativeId(788);
+pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(789);
+pub const ASSERT_CONTAINS__ANY_MANY__ANY_1__FN_1: NativeId = NativeId(790);
+pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__STRING_1: NativeId = NativeId(791);
+pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__STRING_1__ANY_MANY: NativeId = NativeId(792);
+pub const ASSERT_EQ_WITHIN_TOLERANCE__N_1__N_1__N_1__FN_1: NativeId = NativeId(793);
+pub const ASSERT_JSON_STRINGS_EQUAL__STRING_1__STRING_1: NativeId = NativeId(794);
+pub const PARSE_JSON__STRING_1: NativeId = NativeId(795);
+pub const TO_JSON__ANY_M: NativeId = NativeId(796);
+pub const TDS_TO_JSON_KEY_VALUE_OBJECT_STRING__TDS_1: NativeId = NativeId(797);
+pub const TO_PRETTY_JSON_STRING: NativeId = NativeId(798);
+pub const GET_VALUE__JSON_OBJECT_1__STRING_1: NativeId = NativeId(799);
+pub const TO_COMPACT_JSON_STRING: NativeId = NativeId(800);
+pub const COLUMNS__REL_1: NativeId = NativeId(801);
+pub const ASSERT_TDS_EQUIVALENT__REL_1__REL_1__NUMBER_1: NativeId = NativeId(802);
+pub const ASSERT_TDS_EQUIVALENT__REL_1__REL_1__NUMBER_1__NUMBER_1: NativeId = NativeId(803);
+pub const TDS_CONTAINS__T_1__FUNCTION_MANY__TDS_1: NativeId = NativeId(804);
+pub const TDS_CONTAINS__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1: NativeId = NativeId(805);
+pub const PROJECT__K_MANY__FUNCTION_MANY__STRING_MANY: NativeId = NativeId(806);
+pub const PROJECT__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(807);
+pub const QUARTER_NUMBER__DATE_1: NativeId = NativeId(808);
+pub const QUARTER__DATE_1: NativeId = NativeId(809);
+pub const REPEAT__T_1__INTEGER_1: NativeId = NativeId(810);
+pub const RANGE__INTEGER_1: NativeId = NativeId(811);
+pub const RANGE__INTEGER_1__INTEGER_1: NativeId = NativeId(812);
+pub const RANGE__INTEGER_1__INTEGER_1__INTEGER_1: NativeId = NativeId(813);
+pub const RANK__RELATION_1__WINDOW_1__T_1: NativeId = NativeId(814);
+pub const REMOVE_DUPLICATES_BY__T_MANY__FUNCTION_1: NativeId = NativeId(815);
+pub const REMOVE_DUPLICATES__T_MANY: NativeId = NativeId(816);
+pub const DISTINCT__T_MANY: NativeId = NativeId(817);
+pub const REMOVE_DUPLICATES__T_MANY__FUNCTION_0_1__FUNCTION_0_1: NativeId = NativeId(818);
+pub const REMOVE_DUPLICATES__T_MANY__FUNCTION_1: NativeId = NativeId(819);
+pub const REM__NUMBER_1__NUMBER_1: NativeId = NativeId(820);
+pub const RENAME__RELATION_1__COL_SPEC_1__COL_SPEC_1: NativeId = NativeId(821);
+pub const REPEAT_STRING__STRING_0_1__INTEGER_1: NativeId = NativeId(822);
+pub const REPLACE__STRING_1__STRING_1__STRING_1: NativeId = NativeId(823);
+pub const REVERSE_STRING__STRING_1: NativeId = NativeId(824);
+pub const REVERSE__T_m: NativeId = NativeId(825);
+pub const RIGHT__STRING_1__INTEGER_1: NativeId = NativeId(826);
+pub const ROUND__DECIMAL_1__INTEGER_1: NativeId = NativeId(827);
+pub const ROUND__FLOAT_1__INTEGER_1: NativeId = NativeId(828);
+pub const ROUND__NUMBER_1: NativeId = NativeId(829);
+pub const ROWS__INTEGER_1__INTEGER_1: NativeId = NativeId(830);
+pub const OVER__COL_SPEC_1__ROWS_1: NativeId = NativeId(831);
+pub const OVER__COL_SPEC_ARRAY_1__ROWS_1: NativeId = NativeId(832);
+pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_MANY__ROWS_1: NativeId = NativeId(833);
+pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_1__RANGE_1: NativeId = NativeId(834);
+pub const OVER__COL_SPEC_ARRAY_1__SORT_INFO_1__RANGE_INTERVAL_1: NativeId = NativeId(835);
+pub const READ__T_1__COL_SPEC_1: NativeId = NativeId(836);
+pub const READ__T_1__COL_SPEC_ARRAY_1: NativeId = NativeId(837);
+pub const REDUCE__RELATION_1__WINDOW_1__T_1__FUNCTION_1__FUNCTION_1: NativeId = NativeId(838);
+pub const FROM_JSON__STRING_1: NativeId = NativeId(839);
+pub const LATERAL__RELATION_1__FUNCTION_1: NativeId = NativeId(840);
+pub const ROWS__UNBOUNDED_1__UNBOUNDED_1: NativeId = NativeId(841);
+pub const ROWS__UNBOUNDED_1__INTEGER_1: NativeId = NativeId(842);
+pub const ROWS__INTEGER_1__UNBOUNDED_1: NativeId = NativeId(843);
+pub const ROW_MAPPER__T_0_1__U_0_1: NativeId = NativeId(844);
+pub const ROW_NUMBER__RELATION_1__T_1: NativeId = NativeId(845);
+pub const RPAD__STRING_1__INTEGER_1: NativeId = NativeId(846);
+pub const RPAD__STRING_1__INTEGER_1__STRING_1: NativeId = NativeId(847);
+pub const RTRIM__STRING_1: NativeId = NativeId(848);
+pub const HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY: NativeId = NativeId(849);
+pub const SECOND__DATE_1: NativeId = NativeId(850);
+pub const SELECT__RELATION_1: NativeId = NativeId(851);
+pub const SELECT__RELATION_1__COL_SPEC_1: NativeId = NativeId(852);
+pub const SELECT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(853);
+pub const SERIALIZE__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(854);
+pub const SERIALIZE__T_MANY__ROOT_GRAPH_FETCH_TREE_1__CONFIG_1: NativeId = NativeId(855);
+pub const SIGN__NUMBER_1: NativeId = NativeId(856);
+pub const SINH__NUMBER_1: NativeId = NativeId(857);
+pub const SIN__NUMBER_1: NativeId = NativeId(858);
+pub const SIZE__RELATION_1: NativeId = NativeId(859);
+pub const SIZE__ANY_MANY: NativeId = NativeId(860);
+pub const SLICE__RELATION_1__INTEGER_1__INTEGER_1: NativeId = NativeId(861);
+pub const SLICE__T_MANY__INTEGER_1__INTEGER_1: NativeId = NativeId(862);
+pub const SORT_BY_REVERSED__T_m__FUNCTION_0_1: NativeId = NativeId(863);
+pub const SORT_BY__T_m__FUNCTION_0_1: NativeId = NativeId(864);
+pub const SORT__RELATION_1__SORT_INFO_MANY: NativeId = NativeId(865);
+pub const SORT__TDS_1__STRING_1__SORT_DIRECTION_1: NativeId = NativeId(866);
+pub const SORT__TDS_1__STRING_MANY: NativeId = NativeId(867);
+pub const SORT__T_m: NativeId = NativeId(868);
+pub const SORT__T_m__FUNCTION_0_1: NativeId = NativeId(869);
+pub const SORT__T_m__FUNCTION_0_1__FUNCTION_0_1: NativeId = NativeId(870);
+pub const SOURCE_URL__STRING_1: NativeId = NativeId(871);
+pub const SPLIT_PART__STRING_0_1__STRING_1__INTEGER_1: NativeId = NativeId(872);
+pub const SPLIT__STRING_1__STRING_1: NativeId = NativeId(873);
+pub const SQL_FALSE: NativeId = NativeId(874);
+pub const SQL_NULL: NativeId = NativeId(875);
+pub const SQL_TRUE: NativeId = NativeId(876);
+pub const SQRT__NUMBER_1: NativeId = NativeId(877);
+pub const STARTS_WITH__STRING_1__STRING_1: NativeId = NativeId(878);
+pub const STARTS_WITH__STRING_0_1__STRING_1: NativeId = NativeId(879);
+pub const STD_DEV_POPULATION__NUMBER_MANY: NativeId = NativeId(880);
+pub const STD_DEV_POPULATION__RELATION_1__WINDOW_1__T_1__COL_SPEC_1: NativeId = NativeId(881);
+pub const STD_DEV_SAMPLE__NUMBER_MANY: NativeId = NativeId(882);
+pub const SUBSTRING__STRING_1__INTEGER_1: NativeId = NativeId(883);
+pub const SUBSTRING__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(884);
+pub const SUM__FLOAT_MANY: NativeId = NativeId(885);
+pub const SUM__INTEGER_MANY: NativeId = NativeId(886);
+pub const SUM__NUMBER_MANY: NativeId = NativeId(887);
+pub const TABLE_REFERENCE__DATABASE_1__STRING_1__STRING_1: NativeId = NativeId(888);
+pub const TABLE_TO_TDS__TABLE_1: NativeId = NativeId(889);
+pub const TAIL__T_MANY: NativeId = NativeId(890);
+pub const TAKE__T_MANY__INTEGER_1: NativeId = NativeId(891);
+pub const TANH__NUMBER_1: NativeId = NativeId(892);
+pub const TAN__NUMBER_1: NativeId = NativeId(893);
+pub const TDS__STRING_1__STRING_1: NativeId = NativeId(894);
+pub const TIME_BUCKET__DATETIME_1__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(895);
+pub const TIME_BUCKET__STRICTDATE_1__INTEGER_1__DURATION_UNIT_1: NativeId = NativeId(896);
+pub const TODAY: NativeId = NativeId(897);
+pub const TO_DECIMAL__NUMBER_1: NativeId = NativeId(898);
+pub const TO_DEGREES__NUMBER_1: NativeId = NativeId(899);
+pub const TO_EPOCH_VALUE__DATE_1: NativeId = NativeId(900);
+pub const TO_EPOCH_VALUE__DATE_1__DURATION_UNIT_1: NativeId = NativeId(901);
+pub const TO_FLOAT__NUMBER_1: NativeId = NativeId(902);
+pub const TO_LOWER_FIRST_CHARACTER__STRING_1: NativeId = NativeId(903);
+pub const TO_LOWER__STRING_1: NativeId = NativeId(904);
+pub const TO_MANY__VARIANT_0_1__T_0_1: NativeId = NativeId(905);
+pub const TO_ONE_MANY__T_MANY: NativeId = NativeId(906);
+pub const TO_ONE_MANY__T_MANY__STRING_1: NativeId = NativeId(907);
+pub const TO_ONE__T_MANY: NativeId = NativeId(908);
+pub const TO_ONE__T_MANY__STRING_1: NativeId = NativeId(909);
+pub const TO_RADIANS__NUMBER_1: NativeId = NativeId(910);
+pub const TO_STRING__ANY_1: NativeId = NativeId(911);
+pub const TO_UPPER_FIRST_CHARACTER__STRING_1: NativeId = NativeId(912);
+pub const TO_UPPER__STRING_1: NativeId = NativeId(913);
+pub const TO_VARIANT__ANY_MANY: NativeId = NativeId(914);
+pub const TO__VARIANT_0_1__T_0_1: NativeId = NativeId(915);
+pub const TRIM__STRING_1: NativeId = NativeId(916);
+pub const TYPE__ANY_1: NativeId = NativeId(917);
+pub const UNBOUNDED: NativeId = NativeId(918);
+pub const VARIANCE_POPULATION__NUMBER_MANY: NativeId = NativeId(919);
+pub const VARIANCE_SAMPLE__NUMBER_MANY: NativeId = NativeId(920);
+pub const STD_DEV__NUMBER_1_MANY__BOOLEAN_1: NativeId = NativeId(921);
+pub const VARIANCE__NUMBER_MANY__BOOLEAN_1: NativeId = NativeId(922);
+pub const WAVG__ROW_MAPPER_MANY: NativeId = NativeId(923);
+pub const WAVG_ROW_MAPPER__NUMBER_0_1__NUMBER_0_1: NativeId = NativeId(924);
+pub const WEEK_OF_YEAR__DATE_1: NativeId = NativeId(925);
+pub const WITHOUT__RELATION_1__COL_SPEC_1: NativeId = NativeId(926);
+pub const WITHOUT__RELATION_1__COL_SPEC_ARRAY_1: NativeId = NativeId(927);
+pub const WRITE__RELATION_1__ACCESSOR_1: NativeId = NativeId(928);
+pub const XOR__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(929);
+pub const YEAR__DATE_1: NativeId = NativeId(930);
+pub const ZIP__T_MANY__U_MANY: NativeId = NativeId(931);
+pub const _RANGE__NUMBER_1__NUMBER_1: NativeId = NativeId(932);
+pub const _RANGE__UNBOUNDED_1__NUMBER_1: NativeId = NativeId(933);
+pub const _RANGE__NUMBER_1__UNBOUNDED_1: NativeId = NativeId(934);
+pub const _RANGE__INT_1__DU_1__INT_1__DU_1: NativeId = NativeId(935);
+pub const _RANGE__UNBOUNDED_1__INT_1__DU_1: NativeId = NativeId(936);
+pub const _RANGE__INT_1__DU_1__UNBOUNDED_1: NativeId = NativeId(937);
+pub const _RANGE__UNBOUNDED_1__UNBOUNDED_1: NativeId = NativeId(938);
+pub const IS_NOT_EMPTY__ANY_0_1: NativeId = NativeId(939);
+pub const ABS__INTEGER_1: NativeId = NativeId(940);
+pub const ABS__FLOAT_1: NativeId = NativeId(941);
+pub const ABS__DECIMAL_1: NativeId = NativeId(942);
+pub const EXECUTION_PLAN__FUNCTION_DEFINITION_1__MAPPING_1__RUNTIME_1__EXECUTION_CONTEXT_1__EXTENSION_MANY: NativeId = NativeId(943);
+pub const FROM__T_m__MAPPING_1__RUNTIME_1: NativeId = NativeId(944);
+pub const FROM__FN_1__PACKAGEABLE_RUNTIME_1: NativeId = NativeId(945);
+pub const FROM__FN_1__RUNTIME_1: NativeId = NativeId(946);
+pub const FROM__T_m__RUNTIME_1: NativeId = NativeId(947);
+pub const TO_SQL_STRING_PRETTY__FN_1__MAPPING_1__RUNTIME_1__EXTENSION_MANY: NativeId = NativeId(948);
+pub const OVER__STRING_MANY__SORT_INFO_MANY__FRAME_0_1: NativeId = NativeId(949);
+pub const EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(950);
+pub const EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(951);
+pub const EXISTS__RELATION_1__FUNCTION_1: NativeId = NativeId(952);
+pub const GREATER_THAN_ALL__U_0_1__RELATION_1: NativeId = NativeId(953);
+pub const GREATER_THAN_ANY__U_0_1__RELATION_1: NativeId = NativeId(954);
+pub const GREATER_THAN_EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(955);
+pub const GREATER_THAN_EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(956);
+pub const IN__U_0_1__RELATION_1: NativeId = NativeId(957);
+pub const LESS_THAN_ALL__U_0_1__RELATION_1: NativeId = NativeId(958);
+pub const LESS_THAN_ANY__U_0_1__RELATION_1: NativeId = NativeId(959);
+pub const LESS_THAN_EQUAL_ALL__U_0_1__RELATION_1: NativeId = NativeId(960);
+pub const LESS_THAN_EQUAL_ANY__U_0_1__RELATION_1: NativeId = NativeId(961);
+pub const ASCENDING__COL_SPEC_1__NULL_ORDER_1: NativeId = NativeId(962);
+pub const DESCENDING__COL_SPEC_1__NULL_ORDER_1: NativeId = NativeId(963);
+pub const EMPTY_FIRST__SORT_INFO_1: NativeId = NativeId(964);
+pub const EMPTY_LAST__SORT_INFO_1: NativeId = NativeId(965);
+pub const AGGREGATE__RELATION_1__FUNC_COL_SPEC_1: NativeId = NativeId(966);
+pub const AGGREGATE__RELATION_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(967);
+pub const GROUP_BY__RELATION_1__COL_SPEC_1__FUNC_COL_SPEC_1: NativeId = NativeId(968);
+pub const GROUP_BY__RELATION_1__COL_SPEC_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(969);
+pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__FUNC_COL_SPEC_1: NativeId = NativeId(970);
+pub const GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__FUNC_COL_SPEC_ARRAY_1: NativeId = NativeId(971);
+pub const JOIN_STRINGS__RELATION_1__FUNCTION_1__STRING_1: NativeId = NativeId(972);
+pub const JOIN_STRINGS__RELATION_1__FUNCTION_1__STRING_1__SORT_INFO_MANY: NativeId = NativeId(973);
+pub const JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1: NativeId = NativeId(974);
+pub const JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1__SORT_INFO_MANY: NativeId = NativeId(975);
+pub const SUBSTR__STRING_1__INTEGER_1: NativeId = NativeId(976);
+pub const SUBSTR__STRING_1__INTEGER_1__INTEGER_1: NativeId = NativeId(977);
+pub const IS_DISTINCT__T_MANY__ROOT_GRAPH_FETCH_TREE_1: NativeId = NativeId(978);
+pub const IS_ALPHA_NUMERIC__STRING_1: NativeId = NativeId(979);
+pub const CONTAINS__STRING_0_1__STRING_1: NativeId = NativeId(980);
+pub const IS_EMPTY__ANY_0_1: NativeId = NativeId(981);
+pub const OR__BOOLEAN_1_MANY: NativeId = NativeId(982);
+pub const MAX__DATE_TIME_1_MANY: NativeId = NativeId(983);
+pub const MAX__DATE_1_MANY: NativeId = NativeId(984);
+pub const MAX__STRICT_DATE_1_MANY: NativeId = NativeId(985);
+pub const MIN__DATE_TIME_1_MANY: NativeId = NativeId(986);
+pub const MIN__DATE_1_MANY: NativeId = NativeId(987);
+pub const MIN__STRICT_DATE_1_MANY: NativeId = NativeId(988);
+pub const AVERAGE__FLOAT_MANY: NativeId = NativeId(989);
+pub const AVERAGE__INTEGER_MANY: NativeId = NativeId(990);
+pub const MEDIAN__FLOAT_MANY: NativeId = NativeId(991);
+pub const MEDIAN__INTEGER_MANY: NativeId = NativeId(992);
+pub const STD_DEV_POPULATION__NUMBER_1_MANY: NativeId = NativeId(993);
+pub const STD_DEV_SAMPLE__NUMBER_1_MANY: NativeId = NativeId(994);
+pub const GREATER_THAN__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(995);
+pub const GREATER_THAN__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(996);
+pub const GREATER_THAN__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(997);
+pub const GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(998);
+pub const GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(999);
+pub const GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(1000);
+pub const LESS_THAN__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(1001);
+pub const LESS_THAN__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(1002);
+pub const LESS_THAN__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(1003);
+pub const LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1: NativeId = NativeId(1004);
+pub const LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1: NativeId = NativeId(1005);
+pub const LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1: NativeId = NativeId(1006);
+pub const EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1: NativeId = NativeId(1007);
+pub const ASSERT_IS_NOT__ANY_1__ANY_1: NativeId = NativeId(1008);
+pub const ASSERT_IS_NOT__ANY_1__ANY_1__FN_1: NativeId = NativeId(1009);
+pub const ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1: NativeId = NativeId(1010);
+pub const ASSERT_IS_NOT__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(1011);
+pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1: NativeId = NativeId(1012);
+pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__FN_1: NativeId = NativeId(1013);
+pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1: NativeId = NativeId(1014);
+pub const ASSERT_NOT_CONTAINS__ANY_MANY__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(1015);
+pub const ASSERT_NOT_EQ__ANY_1__ANY_1: NativeId = NativeId(1016);
+pub const ASSERT_NOT_EQ__ANY_1__ANY_1__FN_1: NativeId = NativeId(1017);
+pub const ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1: NativeId = NativeId(1018);
+pub const ASSERT_NOT_EQ__ANY_1__ANY_1__STRING_1__ANY_MANY: NativeId = NativeId(1019);
+pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1: NativeId = NativeId(1020);
+pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__FN_1: NativeId = NativeId(1021);
+pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1: NativeId = NativeId(1022);
+pub const ASSERT_NOT_SIZE__ANY_MANY__INTEGER_1__STRING_1__ANY_MANY: NativeId = NativeId(1023);
+pub const IS__ANY_1__ANY_1: NativeId = NativeId(1024);
 
 // Each overload group: the constants declared at one FQN, in constant order.
 pub const AT_ALLOY_OBJECT_REFERENCE_DECODE_OBJECT_REFERENCES_AND_GET_PK_MAP: &[NativeId] = &[DECODE_OBJECT_REFERENCES__3];
@@ -1912,31 +2080,52 @@ pub const AT_JSON_TO_COMPACT_JSONSTRING: &[NativeId] = &[TO_COMPACT_JSON_STRING]
 pub const AT_JSON_TO_JSON: &[NativeId] = &[TO_JSON__ANY_M];
 pub const AT_JSON_TO_PRETTY_JSONSTRING: &[NativeId] = &[TO_PRETTY_JSON_STRING];
 pub const AT_LEGEND_EXECUTE_LEGEND_QUERY: &[NativeId] = &[EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXTENSION_MANY, EXECUTE_LEGEND_QUERY__FN_1__PAIR_MANY__EXECUTION_CONTEXT_1__EXTENSION_MANY];
+pub const AT_LEGEND_LITE_ACOS_AS_THE_DATABASE: &[NativeId] = &[ACOS_AS_THE_DATABASE__NUMBER_1];
 pub const AT_LEGEND_LITE_ADJUST_TEMPORAL: &[NativeId] = &[ADJUST_TEMPORAL__DATE_1__INTEGER_1__DURATION_UNIT_1];
 pub const AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX: &[NativeId] = &[AS_OF_JOIN_WITH_PREFIX__RELATION_1__RELATION_1__FUNCTION_1__FUNCTION_1__STRING_1];
+pub const AT_LEGEND_LITE_ASIN_AS_THE_DATABASE: &[NativeId] = &[ASIN_AS_THE_DATABASE__NUMBER_1];
 pub const AT_LEGEND_LITE_ASOR_DECODE_PK_MAP: &[NativeId] = &[ASOR_DECODE_PK_MAP__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_ASOR_PK_VALUE: &[NativeId] = &[ASOR_PK_VALUE__STRING_1__INTEGER_1];
 pub const AT_LEGEND_LITE_ASSERT_RAISE: &[NativeId] = &[ASSERT_RAISE__STRING_1];
 pub const AT_LEGEND_LITE_AT_TIME: &[NativeId] = &[AT_TIME__DATE_1__STRICT_TIME_1];
-pub const AT_LEGEND_LITE_CAST_AS_DECLARED: &[NativeId] = &[CAST_AS_DECLARED__ANY_01__T_1];
+pub const AT_LEGEND_LITE_BARE_DECIMAL_OF_THE_DATABASE: &[NativeId] = &[BARE_DECIMAL_OF_THE_DATABASE__NUMBER_1];
+pub const AT_LEGEND_LITE_BIT_SHIFT_LEFT_AS_THE_DATABASE: &[NativeId] = &[BIT_SHIFT_LEFT_AS_THE_DATABASE__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_BIT_SHIFT_RIGHT_AS_THE_DATABASE: &[NativeId] = &[BIT_SHIFT_RIGHT_AS_THE_DATABASE__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_CAST_AS_DECLARED: &[NativeId] = &[CAST_AS_DECLARED__ANY_01__T_1, CAST_AS_DECLARED__ANY_01];
+pub const AT_LEGEND_LITE_CAST_AS_THE_DATABASE: &[NativeId] = &[CAST_AS_THE_DATABASE__ANY_MANY];
 pub const AT_LEGEND_LITE_CELL_TEXT: &[NativeId] = &[CELL_TEXT__STRING_0_1];
+pub const AT_LEGEND_LITE_CELL_TEXT_WRITING_EMPTY: &[NativeId] = &[CELL_TEXT_WRITING_EMPTY__STRING_0_1__STRING_1];
 pub const AT_LEGEND_LITE_CONTAINS_AS_WRITTEN: &[NativeId] = &[CONTAINS_AS_WRITTEN__ANY_MANY__ANY_1, CONTAINS_AS_WRITTEN__Z_MANY__Z_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_CONTAINS_AS_WRITTEN_IN_PLACE: &[NativeId] = &[CONTAINS_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_1, CONTAINS_AS_WRITTEN_IN_PLACE__Z_MANY__Z_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_CONVERT_DATE_FORMAT: &[NativeId] = &[CONVERT_DATE_FORMAT__STRING_0_1__STRING_1];
 pub const AT_LEGEND_LITE_CONVERT_DATE_TIME_FORMAT: &[NativeId] = &[CONVERT_DATE_TIME_FORMAT__STRING_0_1__STRING_1];
 pub const AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT: &[NativeId] = &[CONVERT_TIME_ZONE_FORMAT__DATE_0_1__STRING_1__STRING_1];
+pub const AT_LEGEND_LITE_DATE_DIFF_AS_THE_DATABASE: &[NativeId] = &[DATE_DIFF_AS_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1, DATE_DIFF_AS_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1];
+pub const AT_LEGEND_LITE_DATE_DIFF_OF_THE_DATABASE: &[NativeId] = &[DATE_DIFF_OF_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1, DATE_DIFF_OF_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1];
 pub const AT_LEGEND_LITE_DATE_TIME_OF_TEXT: &[NativeId] = &[DATE_TIME_OF_TEXT__STRING_0_1];
+pub const AT_LEGEND_LITE_DATE_TIME_TEXT_AS_PURE: &[NativeId] = &[DATE_TIME_TEXT_AS_PURE__DATE_TIME_1];
+pub const AT_LEGEND_LITE_DATE_TIME_TEXT_AS_THE_DATABASE: &[NativeId] = &[DATE_TIME_TEXT_AS_THE_DATABASE__DATE_TIME_1];
+pub const AT_LEGEND_LITE_DATE_TIME_TEXT_OF_THE_DATABASE: &[NativeId] = &[DATE_TIME_TEXT_OF_THE_DATABASE__DATE_TIME_1];
 pub const AT_LEGEND_LITE_DELETE: &[NativeId] = &[DELETE__ACCESSOR_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_DELETE_INSTANCES: &[NativeId] = &[DELETE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1];
+pub const AT_LEGEND_LITE_DIVIDE_AS_THE_DATABASE: &[NativeId] = &[DIVIDE_AS_THE_DATABASE__NUMBER_1__NUMBER_1, DIVIDE_AS_THE_DATABASE__DECIMAL_1__DECIMAL_1__INTEGER_1];
 pub const AT_LEGEND_LITE_DIVIDE_ROUND: &[NativeId] = &[DIVIDE_ROUND__NUMBER_1__NUMBER_1__INTEGER_1];
 pub const AT_LEGEND_LITE_ELEMENT_ID: &[NativeId] = &[ELEMENT_ID__ANY_0_1, ELEMENT_ID__ANY_MANY];
 pub const AT_LEGEND_LITE_EQ_AS_WRITTEN: &[NativeId] = &[EQ_AS_WRITTEN__ANY_1__ANY_1];
 pub const AT_LEGEND_LITE_EQUAL_AS_WRITTEN: &[NativeId] = &[EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY];
 pub const AT_LEGEND_LITE_EQUAL_AS_WRITTEN_IN_PLACE: &[NativeId] = &[EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY];
+pub const AT_LEGEND_LITE_EQUAL_OF_THE_DATABASE: &[NativeId] = &[EQUAL_OF_THE_DATABASE__ANY_MANY__ANY_MANY];
+pub const AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS: &[NativeId] = &[EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1, EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1, EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1];
+pub const AT_LEGEND_LITE_FLOAT_CAST_OF_THE_DATABASE: &[NativeId] = &[FLOAT_CAST_OF_THE_DATABASE__STRING_1];
+pub const AT_LEGEND_LITE_FLOAT_TEXT_AS_THE_DATABASE: &[NativeId] = &[FLOAT_TEXT_AS_THE_DATABASE__FLOAT_1];
+pub const AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASE: &[NativeId] = &[FLOAT_TEXT_OF_THE_DATABASE__FLOAT_1];
+pub const AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASES_DOUBLE: &[NativeId] = &[FLOAT_TEXT_OF_THE_DATABASES_DOUBLE__FLOAT_1];
+pub const AT_LEGEND_LITE_FORMAT_AS_PURE: &[NativeId] = &[FORMAT_AS_PURE__STRING_1__ANY_MANY];
 pub const AT_LEGEND_LITE_GREATER_THAN: &[NativeId] = &[GREATER_THAN_ANY__ANY_1__ANY_1];
 pub const AT_LEGEND_LITE_GREATER_THAN_AS_WRITTEN: &[NativeId] = &[GREATER_THAN_AS_WRITTEN__ANY_0_1__ANY_0_1];
 pub const AT_LEGEND_LITE_GREATER_THAN_EQUAL: &[NativeId] = &[GREATER_THAN_EQUAL_ANY__ANY_1__ANY_1];
 pub const AT_LEGEND_LITE_GREATER_THAN_EQUAL_AS_WRITTEN: &[NativeId] = &[GREATER_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1];
+pub const AT_LEGEND_LITE_GREATEST_KEEPING_TIES: &[NativeId] = &[GREATEST_KEEPING_TIES__T_MANY, GREATEST_KEEPING_TIES__T_1_MANY];
 pub const AT_LEGEND_LITE_GROUP_BY_COMPUTED_KEYS: &[NativeId] = &[GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_COMPUTED_KEYS__RELATION_1__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1];
 pub const AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES: &[NativeId] = &[GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_1, GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1];
 pub const AT_LEGEND_LITE_HAS_SAME_ELEMENTS: &[NativeId] = &[HAS_SAME_ELEMENTS__ANY_MANY__ANY_MANY];
@@ -1944,14 +2133,18 @@ pub const AT_LEGEND_LITE_IN_AS_WRITTEN: &[NativeId] = &[IN_AS_WRITTEN__ANY_1__AN
 pub const AT_LEGEND_LITE_IN_AS_WRITTEN_IN_PLACE: &[NativeId] = &[IN_AS_WRITTEN_IN_PLACE__ANY_1__ANY_MANY, IN_AS_WRITTEN_IN_PLACE__ANY_0_1__ANY_MANY];
 pub const AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN: &[NativeId] = &[IN_RELATION_AS_WRITTEN__U_0_1__RELATION_1];
 pub const AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN_IN_PLACE: &[NativeId] = &[IN_RELATION_AS_WRITTEN_IN_PLACE__U_0_1__RELATION_1];
+pub const AT_LEGEND_LITE_INDEX_OF_AS_THE_DATABASE: &[NativeId] = &[INDEX_OF_AS_THE_DATABASE__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_INDEX_OF_AS_WRITTEN: &[NativeId] = &[INDEX_OF_AS_WRITTEN__T_MANY__T_1];
 pub const AT_LEGEND_LITE_INLINE_VIEW: &[NativeId] = &[INLINE_VIEW__RELATION_1];
 pub const AT_LEGEND_LITE_INSTANT_IN: &[NativeId] = &[INSTANT_IN__DATE_1__STRING_1];
+pub const AT_LEGEND_LITE_INTEGER_CAST_OF_THE_DATABASE: &[NativeId] = &[INTEGER_CAST_OF_THE_DATABASE__STRING_1];
 pub const AT_LEGEND_LITE_IS_DISTINCT_FROM: &[NativeId] = &[IS_DISTINCT_FROM__ANY_1__ANY_1];
 pub const AT_LEGEND_LITE_IS_KIND: &[NativeId] = &[IS_KIND__VARIANT_0_1__STRING_1];
 pub const AT_LEGEND_LITE_IS_NUMERIC: &[NativeId] = &[IS_NUMERIC__STRING_0_1];
+pub const AT_LEGEND_LITE_IS_NUMERIC_AS_THE_DATABASE: &[NativeId] = &[IS_NUMERIC_AS_THE_DATABASE__STRING_0_1];
 pub const AT_LEGEND_LITE_JOIN_SLOT: &[NativeId] = &[JOIN_SLOT__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_JOIN_WITH_PREFIX: &[NativeId] = &[JOIN_WITH_PREFIX__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1__STRING_1];
+pub const AT_LEGEND_LITE_LEAST_KEEPING_TIES: &[NativeId] = &[LEAST_KEEPING_TIES__T_MANY, LEAST_KEEPING_TIES__T_1_MANY];
 pub const AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE: &[NativeId] = &[LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1, LEGACY_ASSOC_PREDICATE__A_1__B_1__STRING_1__STRING_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_LEGACY_LOCAL_PROPERTY: &[NativeId] = &[LEGACY_LOCAL_PROPERTY__ANY_1__STRING_1];
 pub const AT_LEGEND_LITE_LEGACY_NAVIGATE: &[NativeId] = &[LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__RELATION_1__FUNCTION_1__FUNCTION_1, LEGACY_NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__ANY_MANY];
@@ -1961,32 +2154,63 @@ pub const AT_LEGEND_LITE_LESS_THAN_EQUAL: &[NativeId] = &[LESS_THAN_EQUAL_ANY__A
 pub const AT_LEGEND_LITE_LESS_THAN_EQUAL_AS_WRITTEN: &[NativeId] = &[LESS_THAN_EQUAL_AS_WRITTEN__ANY_0_1__ANY_0_1];
 pub const AT_LEGEND_LITE_LINK: &[NativeId] = &[LINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1];
 pub const AT_LEGEND_LITE_LOCAL_IN: &[NativeId] = &[LOCAL_IN__DATE_1__STRING_1];
+pub const AT_LEGEND_LITE_MAKE_STRING_WRITING_EMPTY: &[NativeId] = &[MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1, MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1, MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_MAX_BY: &[NativeId] = &[LITE_MAX_BY__ROW_MAPPER_MANY];
+pub const AT_LEGEND_LITE_MAX_KEEPING_TIES: &[NativeId] = &[MAX_KEEPING_TIES__T_MANY, MAX_KEEPING_TIES__T_1_MANY, MAX_KEEPING_TIES__T_1__T_1, MAX_KEEPING_TIES__T_1_MANY__FUNCTION_1];
+pub const AT_LEGEND_LITE_MAX_OF_TWO_AS_THE_DATABASE: &[NativeId] = &[MAX_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1];
 pub const AT_LEGEND_LITE_MERGE: &[NativeId] = &[MERGE__RELATION_1__ACCESSOR_1__COL_SPEC_ARRAY_1];
 pub const AT_LEGEND_LITE_MERGE_INSTANCES: &[NativeId] = &[MERGE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1];
+pub const AT_LEGEND_LITE_MIN_AS_AFOLD: &[NativeId] = &[MIN_AS_A_FOLD__T_MANY, MIN_AS_A_FOLD__T_1_MANY, MIN_AS_A_FOLD__T_1__T_1];
+pub const AT_LEGEND_LITE_MIN_AS_ASORT: &[NativeId] = &[MIN_AS_A_SORT__T_MANY, MIN_AS_A_SORT__T_1_MANY, MIN_AS_A_SORT__T_1_MANY__FUNCTION_1];
 pub const AT_LEGEND_LITE_MIN_BY: &[NativeId] = &[LITE_MIN_BY__ROW_MAPPER_MANY];
+pub const AT_LEGEND_LITE_MIN_OF_TWO_AS_THE_DATABASE: &[NativeId] = &[MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1];
 pub const AT_LEGEND_LITE_NAVIGATE: &[NativeId] = &[NAVIGATE__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1, NAVIGATE__C_MANY__FUNC_COL_SPEC_1__FUNCTION_1, NAVIGATE__T_MANY__FUNCTION_1];
 pub const AT_LEGEND_LITE_NOT_EQUAL_ANSI: &[NativeId] = &[NOT_EQUAL_ANSI__ANY_1__ANY_1];
 pub const AT_LEGEND_LITE_OTHERWISE: &[NativeId] = &[OTHERWISE__T_1__T_0_1];
 pub const AT_LEGEND_LITE_PARSE_DATE_FORMAT: &[NativeId] = &[PARSE_DATE_FORMAT__STRING_0_1__STRING_1];
+pub const AT_LEGEND_LITE_PARSE_FLOAT_AS_THE_DATABASE: &[NativeId] = &[PARSE_FLOAT_AS_THE_DATABASE__STRING_1];
+pub const AT_LEGEND_LITE_PARSE_INTEGER_AS_THE_DATABASE: &[NativeId] = &[PARSE_INTEGER_AS_THE_DATABASE__STRING_1];
+pub const AT_LEGEND_LITE_PARSE_JSON_LENIENTLY: &[NativeId] = &[PARSE_JSON_LENIENTLY__STRING_1];
+pub const AT_LEGEND_LITE_POSITION_OF_THE_DATABASE: &[NativeId] = &[POSITION_OF_THE_DATABASE__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_QUOTIENT: &[NativeId] = &[QUOTIENT__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE: &[NativeId] = &[QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_RANGE_AS_THE_DATABASE: &[NativeId] = &[RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1];
 pub const AT_LEGEND_LITE_READ: &[NativeId] = &[READ__T_1__COL_SPEC_1, READ__T_1__COL_SPEC_ARRAY_1];
 pub const AT_LEGEND_LITE_RECURSE: &[NativeId] = &[RECURSE__RELATION_1__FUNCTION_1];
+pub const AT_LEGEND_LITE_REM_AS_THE_DATABASE: &[NativeId] = &[REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1];
 pub const AT_LEGEND_LITE_REMOVE_DUPLICATES_AS_WRITTEN: &[NativeId] = &[REMOVE_DUPLICATES_AS_WRITTEN__T_MANY, REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_0_1__FUNCTION_0_1, REMOVE_DUPLICATES_AS_WRITTEN__T_MANY__FUNCTION_1];
+pub const AT_LEGEND_LITE_ROUND_AS_THE_DATABASE: &[NativeId] = &[ROUND_AS_THE_DATABASE__DECIMAL_1__INTEGER_1, ROUND_AS_THE_DATABASE__FLOAT_1__INTEGER_1, ROUND_AS_THE_DATABASE__NUMBER_1];
+pub const AT_LEGEND_LITE_ROUND_OF_THE_DATABASE: &[NativeId] = &[ROUND_OF_THE_DATABASE__DECIMAL_1__INTEGER_1, ROUND_OF_THE_DATABASE__FLOAT_1__INTEGER_1, ROUND_OF_THE_DATABASE__NUMBER_1];
 pub const AT_LEGEND_LITE_ROUTE: &[NativeId] = &[ROUTE__C_MANY__RELATION_1__FUNCTION_1];
+pub const AT_LEGEND_LITE_SLICE_AS_THE_DATABASE: &[NativeId] = &[SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_SORT_KEEPING_TIES: &[NativeId] = &[SORT_KEEPING_TIES__T_m];
 pub const AT_LEGEND_LITE_SOURCE_URL: &[NativeId] = &[SOURCE_URL__STRING_1];
+pub const AT_LEGEND_LITE_SPLIT_PART_AS_THE_DATABASE: &[NativeId] = &[SPLIT_PART_AS_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1];
+pub const AT_LEGEND_LITE_SPLIT_PART_OF_THE_DATABASE: &[NativeId] = &[SPLIT_PART_OF_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1];
 pub const AT_LEGEND_LITE_SQL_POSITION: &[NativeId] = &[SQL_POSITION__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_SQL_SUBSTRING: &[NativeId] = &[SQL_SUBSTRING__STRING_1__INTEGER_1, SQL_SUBSTRING__STRING_1__INTEGER_1__INTEGER_1];
 pub const AT_LEGEND_LITE_SQL_TRIM: &[NativeId] = &[SQL_TRIM__STRING_1];
+pub const AT_LEGEND_LITE_SQRT_AS_THE_DATABASE: &[NativeId] = &[SQRT_AS_THE_DATABASE__NUMBER_1];
 pub const AT_LEGEND_LITE_STAGE: &[NativeId] = &[STAGE__RELATION_1];
+pub const AT_LEGEND_LITE_SUBSTR_AS_THE_DATABASE: &[NativeId] = &[SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1, SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_SUBSTR_OF_THE_DATABASE: &[NativeId] = &[SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1, SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_SUBSTRING_AS_THE_DATABASE: &[NativeId] = &[SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1, SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1];
+pub const AT_LEGEND_LITE_SUBSTRING_OF_THE_DATABASE: &[NativeId] = &[SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1, SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1];
 pub const AT_LEGEND_LITE_TDS: &[NativeId] = &[TDS__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN: &[NativeId] = &[TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1];
 pub const AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN_IN_PLACE: &[NativeId] = &[TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1];
+pub const AT_LEGEND_LITE_TEXT_HAS_NO_CASED_LETTER: &[NativeId] = &[TEXT_HAS_NO_CASED_LETTER__STRING_0_1];
+pub const AT_LEGEND_LITE_TEXT_IS_PLAIN_DECIMAL: &[NativeId] = &[TEXT_IS_PLAIN_DECIMAL__STRING_0_1];
 pub const AT_LEGEND_LITE_TIME_OF: &[NativeId] = &[TIME_OF__DATE_1];
 pub const AT_LEGEND_LITE_TIME_OF_TEXT: &[NativeId] = &[TIME_OF_TEXT__STRING_0_1];
+pub const AT_LEGEND_LITE_TO_DECIMAL_AS_THE_DATABASE: &[NativeId] = &[TO_DECIMAL_AS_THE_DATABASE__NUMBER_1];
+pub const AT_LEGEND_LITE_TO_ONE_AS_THE_DATABASE: &[NativeId] = &[TO_ONE_AS_THE_DATABASE__T_MANY, TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1];
+pub const AT_LEGEND_LITE_TO_ONE_OF_EMPTY_AS_THE_DATABASE: &[NativeId] = &[TO_ONE_OF_EMPTY_AS_THE_DATABASE__T_MANY];
+pub const AT_LEGEND_LITE_TRIM_AS_THE_DATABASE: &[NativeId] = &[TRIM_AS_THE_DATABASE__STRING_1];
+pub const AT_LEGEND_LITE_TRIM_OF_THE_DATABASE: &[NativeId] = &[TRIM_OF_THE_DATABASE__STRING_1];
 pub const AT_LEGEND_LITE_TRUST_ONE: &[NativeId] = &[TRUST_ONE__T_MANY];
 pub const AT_LEGEND_LITE_TUPLE: &[NativeId] = &[TUPLE__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1, TUPLE__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1__ANY_1];
-pub const AT_LEGEND_LITE_TYPE_AS_DECLARED: &[NativeId] = &[TYPE_AS_DECLARED__ANY_01__T_1];
+pub const AT_LEGEND_LITE_TYPE_AS_DECLARED: &[NativeId] = &[TYPE_AS_DECLARED__ANY_01__T_1, TYPE_AS_DECLARED__ANY_01];
 pub const AT_LEGEND_LITE_TYPE_RAISE: &[NativeId] = &[TYPE_RAISE__STRING_1__STRING_1__STRING_1];
 pub const AT_LEGEND_LITE_UNLINK: &[NativeId] = &[UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1];
 pub const AT_LEGEND_LITE_UPDATE: &[NativeId] = &[UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1];
@@ -2025,6 +2249,7 @@ pub const AT_BOOLEAN_EQ: &[NativeId] = &[EQ__ANY_1__ANY_1];
 pub const AT_BOOLEAN_EQUAL: &[NativeId] = &[EQUAL__ANY_MANY__ANY_MANY];
 pub const AT_BOOLEAN_GREATER_THAN: &[NativeId] = &[GREATER_THAN__DATE_0_1__DATE_0_1, GREATER_THAN__DATE_0_1__DATE_1, GREATER_THAN__DATE_1__DATE_0_1, GREATER_THAN__DATE_1__DATE_1, GREATER_THAN__NUMBER_0_1__NUMBER_0_1, GREATER_THAN__NUMBER_0_1__NUMBER_1, GREATER_THAN__NUMBER_1__NUMBER_0_1, GREATER_THAN__NUMBER_1__NUMBER_1, GREATER_THAN__STRING_0_1__STRING_0_1, GREATER_THAN__STRING_0_1__STRING_1, GREATER_THAN__STRING_1__STRING_0_1, GREATER_THAN__STRING_1__STRING_1, GREATER_THAN__BOOLEAN_0_1__BOOLEAN_0_1, GREATER_THAN__BOOLEAN_0_1__BOOLEAN_1, GREATER_THAN__BOOLEAN_1__BOOLEAN_0_1, GREATER_THAN__BOOLEAN_1__BOOLEAN_1];
 pub const AT_BOOLEAN_GREATER_THAN_EQUAL: &[NativeId] = &[GREATER_THAN_EQUAL__DATE_0_1__DATE_0_1, GREATER_THAN_EQUAL__DATE_0_1__DATE_1, GREATER_THAN_EQUAL__DATE_1__DATE_0_1, GREATER_THAN_EQUAL__DATE_1__DATE_1, GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1, GREATER_THAN_EQUAL__NUMBER_0_1__NUMBER_1, GREATER_THAN_EQUAL__NUMBER_1__NUMBER_0_1, GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1, GREATER_THAN_EQUAL__STRING_0_1__STRING_0_1, GREATER_THAN_EQUAL__STRING_0_1__STRING_1, GREATER_THAN_EQUAL__STRING_1__STRING_0_1, GREATER_THAN_EQUAL__STRING_1__STRING_1, GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1, GREATER_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1, GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1, GREATER_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1];
+pub const AT_BOOLEAN_IS: &[NativeId] = &[IS__ANY_1__ANY_1];
 pub const AT_BOOLEAN_IS_TRUE: &[NativeId] = &[IS_TRUE__BOOLEAN_01];
 pub const AT_BOOLEAN_LESS_THAN: &[NativeId] = &[LESS_THAN__DATE_0_1__DATE_0_1, LESS_THAN__BOOLEAN_0_1__BOOLEAN_0_1, LESS_THAN__DATE_0_1__DATE_1, LESS_THAN__DATE_1__DATE_0_1, LESS_THAN__DATE_1__DATE_1, LESS_THAN__NUMBER_0_1__NUMBER_0_1, LESS_THAN__NUMBER_0_1__NUMBER_1, LESS_THAN__NUMBER_1__NUMBER_0_1, LESS_THAN__NUMBER_1__NUMBER_1, LESS_THAN__STRING_0_1__STRING_0_1, LESS_THAN__STRING_0_1__STRING_1, LESS_THAN__STRING_1__STRING_0_1, LESS_THAN__STRING_1__STRING_1, LESS_THAN__BOOLEAN_0_1__BOOLEAN_1, LESS_THAN__BOOLEAN_1__BOOLEAN_0_1, LESS_THAN__BOOLEAN_1__BOOLEAN_1];
 pub const AT_BOOLEAN_LESS_THAN_EQUAL: &[NativeId] = &[LESS_THAN_EQUAL__DATE_0_1__DATE_0_1, LESS_THAN_EQUAL__DATE_0_1__DATE_1, LESS_THAN_EQUAL__DATE_1__DATE_0_1, LESS_THAN_EQUAL__DATE_1__DATE_1, LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_0_1, LESS_THAN_EQUAL__NUMBER_0_1__NUMBER_1, LESS_THAN_EQUAL__NUMBER_1__NUMBER_0_1, LESS_THAN_EQUAL__NUMBER_1__NUMBER_1, LESS_THAN_EQUAL__STRING_0_1__STRING_0_1, LESS_THAN_EQUAL__STRING_0_1__STRING_1, LESS_THAN_EQUAL__STRING_1__STRING_0_1, LESS_THAN_EQUAL__STRING_1__STRING_1, LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_0_1, LESS_THAN_EQUAL__BOOLEAN_0_1__BOOLEAN_1, LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_0_1, LESS_THAN_EQUAL__BOOLEAN_1__BOOLEAN_1];
@@ -2456,31 +2681,52 @@ pub const OVERLOAD_GROUPS: &[(&str, &[NativeId])] = &[
     ("AT_JSON_TO_JSON", AT_JSON_TO_JSON),
     ("AT_JSON_TO_PRETTY_JSONSTRING", AT_JSON_TO_PRETTY_JSONSTRING),
     ("AT_LEGEND_EXECUTE_LEGEND_QUERY", AT_LEGEND_EXECUTE_LEGEND_QUERY),
+    ("AT_LEGEND_LITE_ACOS_AS_THE_DATABASE", AT_LEGEND_LITE_ACOS_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_ADJUST_TEMPORAL", AT_LEGEND_LITE_ADJUST_TEMPORAL),
     ("AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX", AT_LEGEND_LITE_AS_OF_JOIN_WITH_PREFIX),
+    ("AT_LEGEND_LITE_ASIN_AS_THE_DATABASE", AT_LEGEND_LITE_ASIN_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_ASOR_DECODE_PK_MAP", AT_LEGEND_LITE_ASOR_DECODE_PK_MAP),
     ("AT_LEGEND_LITE_ASOR_PK_VALUE", AT_LEGEND_LITE_ASOR_PK_VALUE),
     ("AT_LEGEND_LITE_ASSERT_RAISE", AT_LEGEND_LITE_ASSERT_RAISE),
     ("AT_LEGEND_LITE_AT_TIME", AT_LEGEND_LITE_AT_TIME),
+    ("AT_LEGEND_LITE_BARE_DECIMAL_OF_THE_DATABASE", AT_LEGEND_LITE_BARE_DECIMAL_OF_THE_DATABASE),
+    ("AT_LEGEND_LITE_BIT_SHIFT_LEFT_AS_THE_DATABASE", AT_LEGEND_LITE_BIT_SHIFT_LEFT_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_BIT_SHIFT_RIGHT_AS_THE_DATABASE", AT_LEGEND_LITE_BIT_SHIFT_RIGHT_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_CAST_AS_DECLARED", AT_LEGEND_LITE_CAST_AS_DECLARED),
+    ("AT_LEGEND_LITE_CAST_AS_THE_DATABASE", AT_LEGEND_LITE_CAST_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_CELL_TEXT", AT_LEGEND_LITE_CELL_TEXT),
+    ("AT_LEGEND_LITE_CELL_TEXT_WRITING_EMPTY", AT_LEGEND_LITE_CELL_TEXT_WRITING_EMPTY),
     ("AT_LEGEND_LITE_CONTAINS_AS_WRITTEN", AT_LEGEND_LITE_CONTAINS_AS_WRITTEN),
     ("AT_LEGEND_LITE_CONTAINS_AS_WRITTEN_IN_PLACE", AT_LEGEND_LITE_CONTAINS_AS_WRITTEN_IN_PLACE),
     ("AT_LEGEND_LITE_CONVERT_DATE_FORMAT", AT_LEGEND_LITE_CONVERT_DATE_FORMAT),
     ("AT_LEGEND_LITE_CONVERT_DATE_TIME_FORMAT", AT_LEGEND_LITE_CONVERT_DATE_TIME_FORMAT),
     ("AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT", AT_LEGEND_LITE_CONVERT_TIME_ZONE_FORMAT),
+    ("AT_LEGEND_LITE_DATE_DIFF_AS_THE_DATABASE", AT_LEGEND_LITE_DATE_DIFF_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_DATE_DIFF_OF_THE_DATABASE", AT_LEGEND_LITE_DATE_DIFF_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_DATE_TIME_OF_TEXT", AT_LEGEND_LITE_DATE_TIME_OF_TEXT),
+    ("AT_LEGEND_LITE_DATE_TIME_TEXT_AS_PURE", AT_LEGEND_LITE_DATE_TIME_TEXT_AS_PURE),
+    ("AT_LEGEND_LITE_DATE_TIME_TEXT_AS_THE_DATABASE", AT_LEGEND_LITE_DATE_TIME_TEXT_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_DATE_TIME_TEXT_OF_THE_DATABASE", AT_LEGEND_LITE_DATE_TIME_TEXT_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_DELETE", AT_LEGEND_LITE_DELETE),
     ("AT_LEGEND_LITE_DELETE_INSTANCES", AT_LEGEND_LITE_DELETE_INSTANCES),
+    ("AT_LEGEND_LITE_DIVIDE_AS_THE_DATABASE", AT_LEGEND_LITE_DIVIDE_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_DIVIDE_ROUND", AT_LEGEND_LITE_DIVIDE_ROUND),
     ("AT_LEGEND_LITE_ELEMENT_ID", AT_LEGEND_LITE_ELEMENT_ID),
     ("AT_LEGEND_LITE_EQ_AS_WRITTEN", AT_LEGEND_LITE_EQ_AS_WRITTEN),
     ("AT_LEGEND_LITE_EQUAL_AS_WRITTEN", AT_LEGEND_LITE_EQUAL_AS_WRITTEN),
     ("AT_LEGEND_LITE_EQUAL_AS_WRITTEN_IN_PLACE", AT_LEGEND_LITE_EQUAL_AS_WRITTEN_IN_PLACE),
+    ("AT_LEGEND_LITE_EQUAL_OF_THE_DATABASE", AT_LEGEND_LITE_EQUAL_OF_THE_DATABASE),
+    ("AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS", AT_LEGEND_LITE_EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS),
+    ("AT_LEGEND_LITE_FLOAT_CAST_OF_THE_DATABASE", AT_LEGEND_LITE_FLOAT_CAST_OF_THE_DATABASE),
+    ("AT_LEGEND_LITE_FLOAT_TEXT_AS_THE_DATABASE", AT_LEGEND_LITE_FLOAT_TEXT_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASE", AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASE),
+    ("AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASES_DOUBLE", AT_LEGEND_LITE_FLOAT_TEXT_OF_THE_DATABASES_DOUBLE),
+    ("AT_LEGEND_LITE_FORMAT_AS_PURE", AT_LEGEND_LITE_FORMAT_AS_PURE),
     ("AT_LEGEND_LITE_GREATER_THAN", AT_LEGEND_LITE_GREATER_THAN),
     ("AT_LEGEND_LITE_GREATER_THAN_AS_WRITTEN", AT_LEGEND_LITE_GREATER_THAN_AS_WRITTEN),
     ("AT_LEGEND_LITE_GREATER_THAN_EQUAL", AT_LEGEND_LITE_GREATER_THAN_EQUAL),
     ("AT_LEGEND_LITE_GREATER_THAN_EQUAL_AS_WRITTEN", AT_LEGEND_LITE_GREATER_THAN_EQUAL_AS_WRITTEN),
+    ("AT_LEGEND_LITE_GREATEST_KEEPING_TIES", AT_LEGEND_LITE_GREATEST_KEEPING_TIES),
     ("AT_LEGEND_LITE_GROUP_BY_COMPUTED_KEYS", AT_LEGEND_LITE_GROUP_BY_COMPUTED_KEYS),
     ("AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES", AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES),
     ("AT_LEGEND_LITE_HAS_SAME_ELEMENTS", AT_LEGEND_LITE_HAS_SAME_ELEMENTS),
@@ -2488,14 +2734,18 @@ pub const OVERLOAD_GROUPS: &[(&str, &[NativeId])] = &[
     ("AT_LEGEND_LITE_IN_AS_WRITTEN_IN_PLACE", AT_LEGEND_LITE_IN_AS_WRITTEN_IN_PLACE),
     ("AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN", AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN),
     ("AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN_IN_PLACE", AT_LEGEND_LITE_IN_RELATION_AS_WRITTEN_IN_PLACE),
+    ("AT_LEGEND_LITE_INDEX_OF_AS_THE_DATABASE", AT_LEGEND_LITE_INDEX_OF_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_INDEX_OF_AS_WRITTEN", AT_LEGEND_LITE_INDEX_OF_AS_WRITTEN),
     ("AT_LEGEND_LITE_INLINE_VIEW", AT_LEGEND_LITE_INLINE_VIEW),
     ("AT_LEGEND_LITE_INSTANT_IN", AT_LEGEND_LITE_INSTANT_IN),
+    ("AT_LEGEND_LITE_INTEGER_CAST_OF_THE_DATABASE", AT_LEGEND_LITE_INTEGER_CAST_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_IS_DISTINCT_FROM", AT_LEGEND_LITE_IS_DISTINCT_FROM),
     ("AT_LEGEND_LITE_IS_KIND", AT_LEGEND_LITE_IS_KIND),
     ("AT_LEGEND_LITE_IS_NUMERIC", AT_LEGEND_LITE_IS_NUMERIC),
+    ("AT_LEGEND_LITE_IS_NUMERIC_AS_THE_DATABASE", AT_LEGEND_LITE_IS_NUMERIC_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_JOIN_SLOT", AT_LEGEND_LITE_JOIN_SLOT),
     ("AT_LEGEND_LITE_JOIN_WITH_PREFIX", AT_LEGEND_LITE_JOIN_WITH_PREFIX),
+    ("AT_LEGEND_LITE_LEAST_KEEPING_TIES", AT_LEGEND_LITE_LEAST_KEEPING_TIES),
     ("AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE", AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE),
     ("AT_LEGEND_LITE_LEGACY_LOCAL_PROPERTY", AT_LEGEND_LITE_LEGACY_LOCAL_PROPERTY),
     ("AT_LEGEND_LITE_LEGACY_NAVIGATE", AT_LEGEND_LITE_LEGACY_NAVIGATE),
@@ -2505,29 +2755,60 @@ pub const OVERLOAD_GROUPS: &[(&str, &[NativeId])] = &[
     ("AT_LEGEND_LITE_LESS_THAN_EQUAL_AS_WRITTEN", AT_LEGEND_LITE_LESS_THAN_EQUAL_AS_WRITTEN),
     ("AT_LEGEND_LITE_LINK", AT_LEGEND_LITE_LINK),
     ("AT_LEGEND_LITE_LOCAL_IN", AT_LEGEND_LITE_LOCAL_IN),
+    ("AT_LEGEND_LITE_MAKE_STRING_WRITING_EMPTY", AT_LEGEND_LITE_MAKE_STRING_WRITING_EMPTY),
     ("AT_LEGEND_LITE_MAX_BY", AT_LEGEND_LITE_MAX_BY),
+    ("AT_LEGEND_LITE_MAX_KEEPING_TIES", AT_LEGEND_LITE_MAX_KEEPING_TIES),
+    ("AT_LEGEND_LITE_MAX_OF_TWO_AS_THE_DATABASE", AT_LEGEND_LITE_MAX_OF_TWO_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_MERGE", AT_LEGEND_LITE_MERGE),
     ("AT_LEGEND_LITE_MERGE_INSTANCES", AT_LEGEND_LITE_MERGE_INSTANCES),
+    ("AT_LEGEND_LITE_MIN_AS_AFOLD", AT_LEGEND_LITE_MIN_AS_AFOLD),
+    ("AT_LEGEND_LITE_MIN_AS_ASORT", AT_LEGEND_LITE_MIN_AS_ASORT),
     ("AT_LEGEND_LITE_MIN_BY", AT_LEGEND_LITE_MIN_BY),
+    ("AT_LEGEND_LITE_MIN_OF_TWO_AS_THE_DATABASE", AT_LEGEND_LITE_MIN_OF_TWO_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_NAVIGATE", AT_LEGEND_LITE_NAVIGATE),
     ("AT_LEGEND_LITE_NOT_EQUAL_ANSI", AT_LEGEND_LITE_NOT_EQUAL_ANSI),
     ("AT_LEGEND_LITE_OTHERWISE", AT_LEGEND_LITE_OTHERWISE),
     ("AT_LEGEND_LITE_PARSE_DATE_FORMAT", AT_LEGEND_LITE_PARSE_DATE_FORMAT),
+    ("AT_LEGEND_LITE_PARSE_FLOAT_AS_THE_DATABASE", AT_LEGEND_LITE_PARSE_FLOAT_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_PARSE_INTEGER_AS_THE_DATABASE", AT_LEGEND_LITE_PARSE_INTEGER_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_PARSE_JSON_LENIENTLY", AT_LEGEND_LITE_PARSE_JSON_LENIENTLY),
+    ("AT_LEGEND_LITE_POSITION_OF_THE_DATABASE", AT_LEGEND_LITE_POSITION_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_QUOTIENT", AT_LEGEND_LITE_QUOTIENT),
+    ("AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE", AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_RANGE_AS_THE_DATABASE", AT_LEGEND_LITE_RANGE_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_READ", AT_LEGEND_LITE_READ),
     ("AT_LEGEND_LITE_RECURSE", AT_LEGEND_LITE_RECURSE),
+    ("AT_LEGEND_LITE_REM_AS_THE_DATABASE", AT_LEGEND_LITE_REM_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_REMOVE_DUPLICATES_AS_WRITTEN", AT_LEGEND_LITE_REMOVE_DUPLICATES_AS_WRITTEN),
+    ("AT_LEGEND_LITE_ROUND_AS_THE_DATABASE", AT_LEGEND_LITE_ROUND_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_ROUND_OF_THE_DATABASE", AT_LEGEND_LITE_ROUND_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_ROUTE", AT_LEGEND_LITE_ROUTE),
+    ("AT_LEGEND_LITE_SLICE_AS_THE_DATABASE", AT_LEGEND_LITE_SLICE_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_SORT_KEEPING_TIES", AT_LEGEND_LITE_SORT_KEEPING_TIES),
     ("AT_LEGEND_LITE_SOURCE_URL", AT_LEGEND_LITE_SOURCE_URL),
+    ("AT_LEGEND_LITE_SPLIT_PART_AS_THE_DATABASE", AT_LEGEND_LITE_SPLIT_PART_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_SPLIT_PART_OF_THE_DATABASE", AT_LEGEND_LITE_SPLIT_PART_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_SQL_POSITION", AT_LEGEND_LITE_SQL_POSITION),
     ("AT_LEGEND_LITE_SQL_SUBSTRING", AT_LEGEND_LITE_SQL_SUBSTRING),
     ("AT_LEGEND_LITE_SQL_TRIM", AT_LEGEND_LITE_SQL_TRIM),
+    ("AT_LEGEND_LITE_SQRT_AS_THE_DATABASE", AT_LEGEND_LITE_SQRT_AS_THE_DATABASE),
     ("AT_LEGEND_LITE_STAGE", AT_LEGEND_LITE_STAGE),
+    ("AT_LEGEND_LITE_SUBSTR_AS_THE_DATABASE", AT_LEGEND_LITE_SUBSTR_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_SUBSTR_OF_THE_DATABASE", AT_LEGEND_LITE_SUBSTR_OF_THE_DATABASE),
+    ("AT_LEGEND_LITE_SUBSTRING_AS_THE_DATABASE", AT_LEGEND_LITE_SUBSTRING_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_SUBSTRING_OF_THE_DATABASE", AT_LEGEND_LITE_SUBSTRING_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_TDS", AT_LEGEND_LITE_TDS),
     ("AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN", AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN),
     ("AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN_IN_PLACE", AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN_IN_PLACE),
+    ("AT_LEGEND_LITE_TEXT_HAS_NO_CASED_LETTER", AT_LEGEND_LITE_TEXT_HAS_NO_CASED_LETTER),
+    ("AT_LEGEND_LITE_TEXT_IS_PLAIN_DECIMAL", AT_LEGEND_LITE_TEXT_IS_PLAIN_DECIMAL),
     ("AT_LEGEND_LITE_TIME_OF", AT_LEGEND_LITE_TIME_OF),
     ("AT_LEGEND_LITE_TIME_OF_TEXT", AT_LEGEND_LITE_TIME_OF_TEXT),
+    ("AT_LEGEND_LITE_TO_DECIMAL_AS_THE_DATABASE", AT_LEGEND_LITE_TO_DECIMAL_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_TO_ONE_AS_THE_DATABASE", AT_LEGEND_LITE_TO_ONE_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_TO_ONE_OF_EMPTY_AS_THE_DATABASE", AT_LEGEND_LITE_TO_ONE_OF_EMPTY_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_TRIM_AS_THE_DATABASE", AT_LEGEND_LITE_TRIM_AS_THE_DATABASE),
+    ("AT_LEGEND_LITE_TRIM_OF_THE_DATABASE", AT_LEGEND_LITE_TRIM_OF_THE_DATABASE),
     ("AT_LEGEND_LITE_TRUST_ONE", AT_LEGEND_LITE_TRUST_ONE),
     ("AT_LEGEND_LITE_TUPLE", AT_LEGEND_LITE_TUPLE),
     ("AT_LEGEND_LITE_TYPE_AS_DECLARED", AT_LEGEND_LITE_TYPE_AS_DECLARED),
@@ -2569,6 +2850,7 @@ pub const OVERLOAD_GROUPS: &[(&str, &[NativeId])] = &[
     ("AT_BOOLEAN_EQUAL", AT_BOOLEAN_EQUAL),
     ("AT_BOOLEAN_GREATER_THAN", AT_BOOLEAN_GREATER_THAN),
     ("AT_BOOLEAN_GREATER_THAN_EQUAL", AT_BOOLEAN_GREATER_THAN_EQUAL),
+    ("AT_BOOLEAN_IS", AT_BOOLEAN_IS),
     ("AT_BOOLEAN_IS_TRUE", AT_BOOLEAN_IS_TRUE),
     ("AT_BOOLEAN_LESS_THAN", AT_BOOLEAN_LESS_THAN),
     ("AT_BOOLEAN_LESS_THAN_EQUAL", AT_BOOLEAN_LESS_THAN_EQUAL),

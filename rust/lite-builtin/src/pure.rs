@@ -294,6 +294,163 @@ pub mod lite {
     pub const LESS_THAN_EQUAL_AS_WRITTEN: &str = lite!("lessThanEqualAsWritten");
     pub const GREATER_THAN_AS_WRITTEN: &str = lite!("greaterThanAsWritten");
     pub const GREATER_THAN_EQUAL_AS_WRITTEN: &str = lite!("greaterThanEqualAsWritten");
+    // THE ONE-EDITION PROGRAM'S FUNCTIONS (main's #148, P1-P5 and L4, 2026-12-01 to -03, and #153's ruling 7,
+    // 2026-12-05; replayed at the merge of main at 2a35b99442, stage D, 2026-12-08): the functions the type-checker
+    // writes for an edition's meaning and the plain ones the planner settles them into, the compiler's own
+    /// P1 of the one-edition program (2026-12-01; L3, 2026-12-02): legend-engine's `substring`, which the type-checker
+    /// writes in the engine edition -- the database's SUBSTRING where the call runs inside a store query, Pure's
+    /// outside one (placed by the planner from the program's shape, `compiler.spec.edition.OutsideAStoreQuery`; settled
+    /// per database, `OfTheDatabase`).
+    pub const SUBSTRING_AS_THE_DATABASE: &str = lite!("substringAsTheDatabase");
+    /// P1 (2026-12-01): legend-engine's `divide`: the database's own answer for a zero divisor inside a store query (no
+    /// check written), Pure's raise outside one.
+    pub const DIVIDE_AS_THE_DATABASE: &str = lite!("divideAsTheDatabase");
+    /// P1 (2026-12-01): legend-engine's cast that can never succeed: the value itself inside a store query (its
+    /// processCast of a scalar is a no-op), Pure's raise outside one. The node's own type is the target's.
+    pub const CAST_AS_THE_DATABASE: &str = lite!("castAsTheDatabase");
+    /// P1 (2026-12-01): legend-engine's `trim`: the database's TRIM inside a store query on the databases legend-engine
+    /// writes it so, Pure's elsewhere and outside a store query.
+    pub const TRIM_AS_THE_DATABASE: &str = lite!("trimAsTheDatabase");
+    /// P2: the database's own SUBSTRING over the arguments as given, and its own one-argument TRIM: the plain functions
+    /// the planner settles the two above into, for a statement's database.
+    pub const SUBSTRING_OF_THE_DATABASE: &str = lite!("substringOfTheDatabase");
+    pub const TRIM_OF_THE_DATABASE: &str = lite!("trimOfTheDatabase");
+    /// P5 (the one-edition program's proof, 2026-12-02): a plain sort whose equal numbers of different types keep the
+    /// order they were written in (`[3.0, 3, 1]` sorts to `[1, 3.0, 3]`), legend-pure's and legend-engine's sort: a
+    /// lasting function, the same on every database and wherever it runs.
+    pub const SORT_KEEPING_TIES: &str = lite!("sortKeepingTies");
+    /// L4: legend-engine's `substr`: the database's SUBSTRING over `start + 1` and `end - start` inside a store query,
+    /// Pure's outside one.
+    pub const SUBSTR_AS_THE_DATABASE: &str = lite!("substrAsTheDatabase");
+    /// L4: The database's own SUBSTRING over Pure's indexes as `start + 1` and `end - start`, with no range check.
+    pub const SUBSTR_OF_THE_DATABASE: &str = lite!("substrOfTheDatabase");
+    /// L4's flags (2026-12-03): the database's plain `=` of the two values, NULL never equal to NULL -- the equality
+    /// legend-engine writes inside a store query under its LEGACY_SQL_NULL_UNSAFE_EQUALS flag.
+    pub const EQUAL_OF_THE_DATABASE: &str = lite!("equalOfTheDatabase");
+    /// L4: legend-engine's two-argument String `indexOf`: the database's position inside a store query, Pure's outside
+    /// one.
+    pub const INDEX_OF_AS_THE_DATABASE: &str = lite!("indexOfAsTheDatabase");
+    /// L4: SQL's POSITION: where the second text first occurs in the first, 1-based, 0 when it does not (the database's
+    /// STRPOS).
+    pub const POSITION_OF_THE_DATABASE: &str = lite!("positionOfTheDatabase");
+    /// L4: legend-engine's `round`: the database's own ROUND inside a store query (a half away from zero on DuckDB and
+    /// H2), Pure's outside one.
+    pub const ROUND_AS_THE_DATABASE: &str = lite!("roundAsTheDatabase");
+    /// L4: The database's own ROUND over the arguments as given.
+    pub const ROUND_OF_THE_DATABASE: &str = lite!("roundOfTheDatabase");
+    /// L4: legend-engine's relational `isNumeric`: its own form on each database inside a store query, lite's outside
+    /// one.
+    pub const IS_NUMERIC_AS_THE_DATABASE: &str = lite!("isNumericAsTheDatabase");
+    /// L4: Whether a text is a plain decimal number: an optional minus sign, digits, and optionally a point and digits,
+    /// the whole text; NULL of NULL.
+    pub const TEXT_IS_PLAIN_DECIMAL: &str = lite!("textIsPlainDecimal");
+    /// L4: Whether a text has no cased letter (`LOWER(s) = UPPER(s)`); NULL of NULL.
+    pub const TEXT_HAS_NO_CASED_LETTER: &str = lite!("textHasNoCasedLetter");
+    /// L4: legend-engine's `dateDiff`: the database's own date difference for every unit inside a store query, Pure's
+    /// outside one.
+    pub const DATE_DIFF_AS_THE_DATABASE: &str = lite!("dateDiffAsTheDatabase");
+    /// L4: The database's own date difference, for every unit.
+    pub const DATE_DIFF_OF_THE_DATABASE: &str = lite!("dateDiffOfTheDatabase");
+    /// L4: legend-engine's `splitPart`: the database's own split_part where legend-engine writes it, inside a store
+    /// query; Pure's elsewhere.
+    pub const SPLIT_PART_AS_THE_DATABASE: &str = lite!("splitPartAsTheDatabase");
+    /// L4: The database's own split_part, its index made 1-based and nothing else.
+    pub const SPLIT_PART_OF_THE_DATABASE: &str = lite!("splitPartOfTheDatabase");
+    /// L4: legend-engine's `toDecimal`: the database's DECIMAL with no precision written where its answer was read,
+    /// inside a store query; Pure's elsewhere.
+    pub const TO_DECIMAL_AS_THE_DATABASE: &str = lite!("toDecimalAsTheDatabase");
+    /// L4: A value read as the database's DECIMAL with no precision written: the database's own default precision and
+    /// scale.
+    pub const BARE_DECIMAL_OF_THE_DATABASE: &str = lite!("bareDecimalOfTheDatabase");
+    /// L4: legend-engine's `parseInteger`: the database's own cast of the text inside a store query, on the databases
+    /// legend-engine has; Pure's elsewhere.
+    pub const PARSE_INTEGER_AS_THE_DATABASE: &str = lite!("parseIntegerAsTheDatabase");
+    /// L4: A text read as an Integer by the database's own cast, its refusal the database's own conversion error.
+    pub const INTEGER_CAST_OF_THE_DATABASE: &str = lite!("integerCastOfTheDatabase");
+    /// L4: legend-engine's `parseFloat`: the database's own cast of the text inside a store query, on the databases
+    /// legend-engine has; Pure's elsewhere.
+    pub const PARSE_FLOAT_AS_THE_DATABASE: &str = lite!("parseFloatAsTheDatabase");
+    /// L4: A text read as a Float by the database's own cast, its refusal the database's own conversion error.
+    pub const FLOAT_CAST_OF_THE_DATABASE: &str = lite!("floatCastOfTheDatabase");
+    /// L4: legend-engine's `toOne` of an operand that is always empty: the operand's SQL null inside a store query (no
+    /// check), Pure's raise outside one.
+    pub const TO_ONE_OF_EMPTY_AS_THE_DATABASE: &str = lite!("toOneOfEmptyAsTheDatabase");
+    /// L4: legend-engine's `toString` of a Float: the database's own cast to text inside a store query, on the
+    /// databases legend-engine has; Pure's elsewhere.
+    pub const FLOAT_TEXT_AS_THE_DATABASE: &str = lite!("floatTextAsTheDatabase");
+    /// L4: A Float's text as the database's own cast to text writes it, a Float literal written as the exact numeric of
+    /// its shortest digits.
+    pub const FLOAT_TEXT_OF_THE_DATABASE: &str = lite!("floatTextOfTheDatabase");
+    /// L4: A Float's text as the database's own cast to text writes it, a Float literal read as the database's double
+    /// first.
+    pub const FLOAT_TEXT_OF_THE_DATABASES_DOUBLE: &str = lite!("floatTextOfTheDatabasesDouble");
+    /// L4: legend-engine's `toString` of a DateTime: the database's own cast to text inside a store query, on the
+    /// databases legend-engine has; Pure's elsewhere.
+    pub const DATE_TIME_TEXT_AS_THE_DATABASE: &str = lite!("dateTimeTextAsTheDatabase");
+    /// L4: A DateTime's text as the database's own cast to text writes it.
+    pub const DATE_TIME_TEXT_OF_THE_DATABASE: &str = lite!("dateTimeTextOfTheDatabase");
+    /// L4: legend-engine's `max` of two numbers: inside a store query the database's own CASE over the two (an Integer
+    /// and a Float answer a Float), outside one Pure's, keeping a tie's first argument.
+    pub const MAX_OF_TWO_AS_THE_DATABASE: &str = lite!("maxOfTwoAsTheDatabase");
+    /// Ruling 7 (the user, 2026-12-05: "the upstream compatibility editions can cut if that's what pure/engine do, we
+    /// should not cut timestamps in lite though"): legend-engine's `executeInDb`, which sends its text's values whole
+    /// and lets the database hold each as it does -- a date-time column H2 declares finer than the target keeps is the
+    /// target's finest, and a value of more digits is the database's to round or cut. Lite's and legend-pure's keep
+    /// `executeInDb`, whose reading refuses what the target cannot hold (S181).
+    pub const EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS: &str = lite!("executeInDbAsTheDatabaseHolds");
+    /// L4: legend-engine's `min` of two numbers: inside a store query the database's own CASE over the two, outside one
+    /// Pure's.
+    pub const MIN_OF_TWO_AS_THE_DATABASE: &str = lite!("minOfTwoAsTheDatabase");
+    /// L4: legend-engine's `rem`: no zero check inside a store query, Pure's raise outside one.
+    pub const REM_AS_THE_DATABASE: &str = lite!("remAsTheDatabase");
+    /// L4: lite's `quotient` at legend-engine's meaning: no zero check inside a store query.
+    pub const QUOTIENT_AS_THE_DATABASE: &str = lite!("quotientAsTheDatabase");
+    /// L4: legend-engine's `sqrt`: the database's own answer for a negative number inside a store query, Pure's raise
+    /// outside one.
+    pub const SQRT_AS_THE_DATABASE: &str = lite!("sqrtAsTheDatabase");
+    /// L4: legend-engine's `asin`: the database's own answer outside the domain inside a store query.
+    pub const ASIN_AS_THE_DATABASE: &str = lite!("asinAsTheDatabase");
+    /// L4: legend-engine's `acos`: the database's own answer outside the domain inside a store query.
+    pub const ACOS_AS_THE_DATABASE: &str = lite!("acosAsTheDatabase");
+    /// L4: legend-engine's `bitShiftLeft`: the database's own shift inside a store query, Pure's bound outside one.
+    pub const BIT_SHIFT_LEFT_AS_THE_DATABASE: &str = lite!("bitShiftLeftAsTheDatabase");
+    /// L4: legend-engine's `bitShiftRight`: the database's own shift inside a store query, Pure's bound outside one.
+    pub const BIT_SHIFT_RIGHT_AS_THE_DATABASE: &str = lite!("bitShiftRightAsTheDatabase");
+    /// L4: legend-engine's three-argument `range`: no zero-step check inside a store query.
+    pub const RANGE_AS_THE_DATABASE: &str = lite!("rangeAsTheDatabase");
+    /// L4: legend-engine's `toOne` of a value that may be empty: no check inside a store query, Pure's raise outside
+    /// one.
+    pub const TO_ONE_AS_THE_DATABASE: &str = lite!("toOneAsTheDatabase");
+    /// L4: legend-engine's `slice` of a list: the database's own slice of inverted bounds inside a store query, Pure's
+    /// raise outside one.
+    pub const SLICE_AS_THE_DATABASE: &str = lite!("sliceAsTheDatabase");
+    /// L4: `max` keeping the element its Pure body keeps of a tie of value: the last written of a list, the first of
+    /// two arguments.
+    pub const MAX_KEEPING_TIES: &str = lite!("maxKeepingTies");
+    /// L4: A number's `min` as its Pure body's left fold: the last written of a tie of value in a list, the first of
+    /// two arguments.
+    pub const MIN_AS_A_FOLD: &str = lite!("minAsAFold");
+    /// L4: The generic `min` as an end of its stable sort: the first written of a tie of value.
+    pub const MIN_AS_A_SORT: &str = lite!("minAsASort");
+    /// L4: `greatest` as an end of a stable sort: the last written of a tie of value.
+    pub const GREATEST_KEEPING_TIES: &str = lite!("greatestKeepingTies");
+    /// L4: `least` as an end of a stable sort: the first written of a tie of value.
+    pub const LEAST_KEEPING_TIES: &str = lite!("leastKeepingTies");
+    /// L4: A TDS cell's text, `word` where the cell is empty.
+    pub const CELL_TEXT_WRITING_EMPTY: &str = lite!("cellTextWritingEmpty");
+    /// L4: `makeString` with an empty element's text written as `word`, so that the join skips none.
+    pub const MAKE_STRING_WRITING_EMPTY: &str = lite!("makeStringWritingEmpty");
+    /// L4: `parseJSON` as legend-pure's parser reads a text (json-simple 1.1.1): two objects with no comma between
+    /// them, ``{}, read as two elements, ``,{}.
+    pub const PARSE_JSON_LENIENTLY: &str = lite!("parseJsonLeniently");
+    /// The one-edition program's census C11 (2026-12-03): a DateTime's text as legend-pure prints it, which
+    /// legend-pure's edition, and legend-engine's outside a store query, write for `toString` of a DateTime: a written
+    /// DateTime its written text and `+0000` (legend-pure keeps a literal's written precision, which no timestamp
+    /// carries), any other lite's own text (the user's "go with lite in the middle", 2026-11-26).
+    pub const DATE_TIME_TEXT_AS_PURE: &str = lite!("dateTimeTextAsPure");
+    /// C11: `format` as legend-pure prints a written DateTime in a `%s` or bare `%t` slot ([`DATE_TIME_TEXT_AS_PURE`]'s
+    /// text), which legend-pure's and legend-engine's editions write for `format`.
+    pub const FORMAT_AS_PURE: &str = lite!("formatAsPure");
 
     /// Every constant of `Pure.Lite` by its Java name, in declaration order.
     pub const ALL: &[(&str, &str)] = &[
@@ -378,6 +535,65 @@ pub mod lite {
         ("LESS_THAN_EQUAL_AS_WRITTEN", LESS_THAN_EQUAL_AS_WRITTEN),
         ("GREATER_THAN_AS_WRITTEN", GREATER_THAN_AS_WRITTEN),
         ("GREATER_THAN_EQUAL_AS_WRITTEN", GREATER_THAN_EQUAL_AS_WRITTEN),
+        ("SUBSTRING_AS_THE_DATABASE", SUBSTRING_AS_THE_DATABASE),
+        ("DIVIDE_AS_THE_DATABASE", DIVIDE_AS_THE_DATABASE),
+        ("CAST_AS_THE_DATABASE", CAST_AS_THE_DATABASE),
+        ("TRIM_AS_THE_DATABASE", TRIM_AS_THE_DATABASE),
+        ("SUBSTRING_OF_THE_DATABASE", SUBSTRING_OF_THE_DATABASE),
+        ("TRIM_OF_THE_DATABASE", TRIM_OF_THE_DATABASE),
+        ("SORT_KEEPING_TIES", SORT_KEEPING_TIES),
+        ("SUBSTR_AS_THE_DATABASE", SUBSTR_AS_THE_DATABASE),
+        ("SUBSTR_OF_THE_DATABASE", SUBSTR_OF_THE_DATABASE),
+        ("EQUAL_OF_THE_DATABASE", EQUAL_OF_THE_DATABASE),
+        ("INDEX_OF_AS_THE_DATABASE", INDEX_OF_AS_THE_DATABASE),
+        ("POSITION_OF_THE_DATABASE", POSITION_OF_THE_DATABASE),
+        ("ROUND_AS_THE_DATABASE", ROUND_AS_THE_DATABASE),
+        ("ROUND_OF_THE_DATABASE", ROUND_OF_THE_DATABASE),
+        ("IS_NUMERIC_AS_THE_DATABASE", IS_NUMERIC_AS_THE_DATABASE),
+        ("TEXT_IS_PLAIN_DECIMAL", TEXT_IS_PLAIN_DECIMAL),
+        ("TEXT_HAS_NO_CASED_LETTER", TEXT_HAS_NO_CASED_LETTER),
+        ("DATE_DIFF_AS_THE_DATABASE", DATE_DIFF_AS_THE_DATABASE),
+        ("DATE_DIFF_OF_THE_DATABASE", DATE_DIFF_OF_THE_DATABASE),
+        ("SPLIT_PART_AS_THE_DATABASE", SPLIT_PART_AS_THE_DATABASE),
+        ("SPLIT_PART_OF_THE_DATABASE", SPLIT_PART_OF_THE_DATABASE),
+        ("TO_DECIMAL_AS_THE_DATABASE", TO_DECIMAL_AS_THE_DATABASE),
+        ("BARE_DECIMAL_OF_THE_DATABASE", BARE_DECIMAL_OF_THE_DATABASE),
+        ("PARSE_INTEGER_AS_THE_DATABASE", PARSE_INTEGER_AS_THE_DATABASE),
+        ("INTEGER_CAST_OF_THE_DATABASE", INTEGER_CAST_OF_THE_DATABASE),
+        ("PARSE_FLOAT_AS_THE_DATABASE", PARSE_FLOAT_AS_THE_DATABASE),
+        ("FLOAT_CAST_OF_THE_DATABASE", FLOAT_CAST_OF_THE_DATABASE),
+        ("TO_ONE_OF_EMPTY_AS_THE_DATABASE", TO_ONE_OF_EMPTY_AS_THE_DATABASE),
+        ("FLOAT_TEXT_AS_THE_DATABASE", FLOAT_TEXT_AS_THE_DATABASE),
+        ("FLOAT_TEXT_OF_THE_DATABASE", FLOAT_TEXT_OF_THE_DATABASE),
+        ("FLOAT_TEXT_OF_THE_DATABASES_DOUBLE", FLOAT_TEXT_OF_THE_DATABASES_DOUBLE),
+        ("DATE_TIME_TEXT_AS_THE_DATABASE", DATE_TIME_TEXT_AS_THE_DATABASE),
+        ("DATE_TIME_TEXT_OF_THE_DATABASE", DATE_TIME_TEXT_OF_THE_DATABASE),
+        ("MAX_OF_TWO_AS_THE_DATABASE", MAX_OF_TWO_AS_THE_DATABASE),
+        (
+            "EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS",
+            EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS,
+        ),
+        ("MIN_OF_TWO_AS_THE_DATABASE", MIN_OF_TWO_AS_THE_DATABASE),
+        ("REM_AS_THE_DATABASE", REM_AS_THE_DATABASE),
+        ("QUOTIENT_AS_THE_DATABASE", QUOTIENT_AS_THE_DATABASE),
+        ("SQRT_AS_THE_DATABASE", SQRT_AS_THE_DATABASE),
+        ("ASIN_AS_THE_DATABASE", ASIN_AS_THE_DATABASE),
+        ("ACOS_AS_THE_DATABASE", ACOS_AS_THE_DATABASE),
+        ("BIT_SHIFT_LEFT_AS_THE_DATABASE", BIT_SHIFT_LEFT_AS_THE_DATABASE),
+        ("BIT_SHIFT_RIGHT_AS_THE_DATABASE", BIT_SHIFT_RIGHT_AS_THE_DATABASE),
+        ("RANGE_AS_THE_DATABASE", RANGE_AS_THE_DATABASE),
+        ("TO_ONE_AS_THE_DATABASE", TO_ONE_AS_THE_DATABASE),
+        ("SLICE_AS_THE_DATABASE", SLICE_AS_THE_DATABASE),
+        ("MAX_KEEPING_TIES", MAX_KEEPING_TIES),
+        ("MIN_AS_A_FOLD", MIN_AS_A_FOLD),
+        ("MIN_AS_A_SORT", MIN_AS_A_SORT),
+        ("GREATEST_KEEPING_TIES", GREATEST_KEEPING_TIES),
+        ("LEAST_KEEPING_TIES", LEAST_KEEPING_TIES),
+        ("CELL_TEXT_WRITING_EMPTY", CELL_TEXT_WRITING_EMPTY),
+        ("MAKE_STRING_WRITING_EMPTY", MAKE_STRING_WRITING_EMPTY),
+        ("PARSE_JSON_LENIENTLY", PARSE_JSON_LENIENTLY),
+        ("DATE_TIME_TEXT_AS_PURE", DATE_TIME_TEXT_AS_PURE),
+        ("FORMAT_AS_PURE", FORMAT_AS_PURE),
     ];
 
     /// An FQN of the package, as its bare name (`liteLocalName`).
@@ -408,14 +624,155 @@ pub const DOORS_COMPARISONS: &[&str] = &[
     lite::GREATER_THAN_EQUAL_AS_WRITTEN,
 ];
 
+/// `Pure.EDITIONS_FUNCTIONS`: the one-edition program's functions (main's #148, 2026-12-02): the core's functions the
+/// type-checker writes for an edition's meaning and the plain ones the planner settles them into; the compiler's own,
+/// never a user's call (a `Set.of`, asked for membership: declaration order here).
+pub const EDITIONS_FUNCTIONS: &[&str] = &[
+    lite::SUBSTRING_AS_THE_DATABASE,
+    lite::DIVIDE_AS_THE_DATABASE,
+    lite::CAST_AS_THE_DATABASE,
+    lite::TRIM_AS_THE_DATABASE,
+    lite::SUBSTRING_OF_THE_DATABASE,
+    lite::TRIM_OF_THE_DATABASE,
+    lite::SORT_KEEPING_TIES,
+    lite::SUBSTR_AS_THE_DATABASE,
+    lite::SUBSTR_OF_THE_DATABASE,
+    lite::EQUAL_OF_THE_DATABASE,
+    lite::INDEX_OF_AS_THE_DATABASE,
+    lite::POSITION_OF_THE_DATABASE,
+    lite::ROUND_AS_THE_DATABASE,
+    lite::ROUND_OF_THE_DATABASE,
+    lite::IS_NUMERIC_AS_THE_DATABASE,
+    lite::TEXT_IS_PLAIN_DECIMAL,
+    lite::TEXT_HAS_NO_CASED_LETTER,
+    lite::DATE_DIFF_AS_THE_DATABASE,
+    lite::DATE_DIFF_OF_THE_DATABASE,
+    lite::SPLIT_PART_AS_THE_DATABASE,
+    lite::SPLIT_PART_OF_THE_DATABASE,
+    lite::TO_DECIMAL_AS_THE_DATABASE,
+    lite::BARE_DECIMAL_OF_THE_DATABASE,
+    lite::PARSE_INTEGER_AS_THE_DATABASE,
+    lite::INTEGER_CAST_OF_THE_DATABASE,
+    lite::PARSE_FLOAT_AS_THE_DATABASE,
+    lite::FLOAT_CAST_OF_THE_DATABASE,
+    lite::TO_ONE_OF_EMPTY_AS_THE_DATABASE,
+    lite::FLOAT_TEXT_AS_THE_DATABASE,
+    lite::FLOAT_TEXT_OF_THE_DATABASE,
+    lite::FLOAT_TEXT_OF_THE_DATABASES_DOUBLE,
+    lite::DATE_TIME_TEXT_AS_THE_DATABASE,
+    lite::DATE_TIME_TEXT_OF_THE_DATABASE,
+    lite::MAX_OF_TWO_AS_THE_DATABASE,
+    lite::MIN_OF_TWO_AS_THE_DATABASE,
+    lite::EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS,
+    lite::REM_AS_THE_DATABASE,
+    lite::QUOTIENT_AS_THE_DATABASE,
+    lite::SQRT_AS_THE_DATABASE,
+    lite::ASIN_AS_THE_DATABASE,
+    lite::ACOS_AS_THE_DATABASE,
+    lite::BIT_SHIFT_LEFT_AS_THE_DATABASE,
+    lite::BIT_SHIFT_RIGHT_AS_THE_DATABASE,
+    lite::RANGE_AS_THE_DATABASE,
+    lite::TO_ONE_AS_THE_DATABASE,
+    lite::SLICE_AS_THE_DATABASE,
+    lite::MAX_KEEPING_TIES,
+    lite::MIN_AS_A_FOLD,
+    lite::MIN_AS_A_SORT,
+    lite::GREATEST_KEEPING_TIES,
+    lite::LEAST_KEEPING_TIES,
+    lite::CELL_TEXT_WRITING_EMPTY,
+    lite::MAKE_STRING_WRITING_EMPTY,
+    lite::PARSE_JSON_LENIENTLY,
+    lite::DATE_TIME_TEXT_AS_PURE,
+    lite::FORMAT_AS_PURE,
+];
+
+/// `Pure.WRITTEN_IN_PLACE_OF_A_CALL`: the functions the type-checker alone writes, and only in place of a call the code
+/// wrote (an edition's function for it), whose readers recognise the call by what its code wrote (main's #148,
+/// 2026-12-03; a `Set.of`, asked for membership: declaration order here).
+pub const WRITTEN_IN_PLACE_OF_A_CALL: &[&str] = &[
+    lite::CELL_TEXT_WRITING_EMPTY,
+    lite::MAKE_STRING_WRITING_EMPTY,
+    lite::FLOAT_TEXT_AS_THE_DATABASE,
+    lite::DATE_TIME_TEXT_AS_THE_DATABASE,
+    lite::TO_ONE_OF_EMPTY_AS_THE_DATABASE,
+    lite::TO_ONE_AS_THE_DATABASE,
+    lite::MAX_OF_TWO_AS_THE_DATABASE,
+    lite::MIN_OF_TWO_AS_THE_DATABASE,
+    lite::PARSE_JSON_LENIENTLY,
+    lite::DATE_TIME_TEXT_AS_PURE,
+    lite::FORMAT_AS_PURE,
+];
 /// `Pure.COMPILER_OWN`: the compiler's own natives, which only the compiler writes (main's PR #118 fix round, N1): the
-/// type raise, the cell text and the assert raise, then [`DOORS_COMPARISONS`]. Java's is a `LinkedHashSet` over a
+/// type raise, the cell text and the assert raise, then [`DOORS_COMPARISONS`], then the one-edition program's functions
+/// (main's #148 and #153; the merge of main at 2a35b99442, stage D, 2026-12-08). Java's is a `LinkedHashSet` over a
 /// `Set.of` (its tail in the JVM's hash order): asked for membership.
 pub fn compiler_own() -> impl Iterator<Item = &'static str> {
     [lite::TYPE_RAISE, lite::CELL_TEXT, lite::ASSERT_RAISE]
         .into_iter()
         .chain(DOORS_COMPARISONS.iter().copied())
+        .chain(COMPILER_OWN_EDITIONS.iter().copied())
 }
+
+/// The one-edition program's functions `Pure.compilerOwn()` adds after [`DOORS_COMPARISONS`], in its order (main's
+/// #148, 2026-12-02, and #153's `executeInDbAsTheDatabaseHolds`, 2026-12-05).
+const COMPILER_OWN_EDITIONS: &[&str] = &[
+    lite::SUBSTRING_AS_THE_DATABASE,
+    lite::DIVIDE_AS_THE_DATABASE,
+    lite::CAST_AS_THE_DATABASE,
+    lite::TRIM_AS_THE_DATABASE,
+    lite::SUBSTRING_OF_THE_DATABASE,
+    lite::TRIM_OF_THE_DATABASE,
+    lite::SORT_KEEPING_TIES,
+    lite::SUBSTR_AS_THE_DATABASE,
+    lite::SUBSTR_OF_THE_DATABASE,
+    lite::EQUAL_OF_THE_DATABASE,
+    lite::INDEX_OF_AS_THE_DATABASE,
+    lite::POSITION_OF_THE_DATABASE,
+    lite::ROUND_AS_THE_DATABASE,
+    lite::ROUND_OF_THE_DATABASE,
+    lite::IS_NUMERIC_AS_THE_DATABASE,
+    lite::TEXT_IS_PLAIN_DECIMAL,
+    lite::TEXT_HAS_NO_CASED_LETTER,
+    lite::DATE_DIFF_AS_THE_DATABASE,
+    lite::DATE_DIFF_OF_THE_DATABASE,
+    lite::SPLIT_PART_AS_THE_DATABASE,
+    lite::SPLIT_PART_OF_THE_DATABASE,
+    lite::TO_DECIMAL_AS_THE_DATABASE,
+    lite::BARE_DECIMAL_OF_THE_DATABASE,
+    lite::PARSE_INTEGER_AS_THE_DATABASE,
+    lite::INTEGER_CAST_OF_THE_DATABASE,
+    lite::PARSE_FLOAT_AS_THE_DATABASE,
+    lite::FLOAT_CAST_OF_THE_DATABASE,
+    lite::TO_ONE_OF_EMPTY_AS_THE_DATABASE,
+    lite::FLOAT_TEXT_AS_THE_DATABASE,
+    lite::FLOAT_TEXT_OF_THE_DATABASE,
+    lite::FLOAT_TEXT_OF_THE_DATABASES_DOUBLE,
+    lite::DATE_TIME_TEXT_AS_THE_DATABASE,
+    lite::DATE_TIME_TEXT_OF_THE_DATABASE,
+    lite::MAX_OF_TWO_AS_THE_DATABASE,
+    lite::EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS,
+    lite::MIN_OF_TWO_AS_THE_DATABASE,
+    lite::REM_AS_THE_DATABASE,
+    lite::QUOTIENT_AS_THE_DATABASE,
+    lite::SQRT_AS_THE_DATABASE,
+    lite::ASIN_AS_THE_DATABASE,
+    lite::ACOS_AS_THE_DATABASE,
+    lite::BIT_SHIFT_LEFT_AS_THE_DATABASE,
+    lite::BIT_SHIFT_RIGHT_AS_THE_DATABASE,
+    lite::RANGE_AS_THE_DATABASE,
+    lite::TO_ONE_AS_THE_DATABASE,
+    lite::SLICE_AS_THE_DATABASE,
+    lite::MAX_KEEPING_TIES,
+    lite::MIN_AS_A_FOLD,
+    lite::MIN_AS_A_SORT,
+    lite::GREATEST_KEEPING_TIES,
+    lite::LEAST_KEEPING_TIES,
+    lite::CELL_TEXT_WRITING_EMPTY,
+    lite::MAKE_STRING_WRITING_EMPTY,
+    lite::PARSE_JSON_LENIENTLY,
+    lite::DATE_TIME_TEXT_AS_PURE,
+    lite::FORMAT_AS_PURE,
+];
 
 /// Whether `name` is one of [`compiler_own`]'s FQNs.
 pub fn is_compiler_own(name: &str) -> bool {
@@ -430,6 +787,87 @@ pub fn compiler_own_ids() -> &'static [(JStr, JStr)] {
             natives::TYPE_RAISE__STRING_1__STRING_1__STRING_1,
             natives::CELL_TEXT__STRING_0_1,
             natives::ASSERT_RAISE__STRING_1,
+            natives::SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1,
+            natives::SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1,
+            natives::DIVIDE_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
+            natives::DIVIDE_AS_THE_DATABASE__DECIMAL_1__DECIMAL_1__INTEGER_1,
+            natives::CAST_AS_THE_DATABASE__ANY_MANY,
+            natives::TRIM_AS_THE_DATABASE__STRING_1,
+            natives::SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1,
+            natives::SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1,
+            natives::TRIM_OF_THE_DATABASE__STRING_1,
+            natives::SORT_KEEPING_TIES__T_m,
+            natives::SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1,
+            natives::SUBSTR_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1,
+            natives::SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1,
+            natives::SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1,
+            natives::EQUAL_OF_THE_DATABASE__ANY_MANY__ANY_MANY,
+            natives::INDEX_OF_AS_THE_DATABASE__STRING_1__STRING_1,
+            natives::POSITION_OF_THE_DATABASE__STRING_1__STRING_1,
+            natives::ROUND_AS_THE_DATABASE__DECIMAL_1__INTEGER_1,
+            natives::ROUND_AS_THE_DATABASE__FLOAT_1__INTEGER_1,
+            natives::ROUND_AS_THE_DATABASE__NUMBER_1,
+            natives::ROUND_OF_THE_DATABASE__DECIMAL_1__INTEGER_1,
+            natives::ROUND_OF_THE_DATABASE__FLOAT_1__INTEGER_1,
+            natives::ROUND_OF_THE_DATABASE__NUMBER_1,
+            natives::IS_NUMERIC_AS_THE_DATABASE__STRING_0_1,
+            natives::TEXT_IS_PLAIN_DECIMAL__STRING_0_1,
+            natives::TEXT_HAS_NO_CASED_LETTER__STRING_0_1,
+            natives::DATE_DIFF_AS_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1,
+            natives::DATE_DIFF_AS_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1,
+            natives::DATE_DIFF_OF_THE_DATABASE__DATE_1__DATE_1__DURATION_UNIT_1,
+            natives::DATE_DIFF_OF_THE_DATABASE__DATE_0_1__DATE_0_1__DURATION_UNIT_1,
+            natives::SPLIT_PART_AS_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1,
+            natives::SPLIT_PART_OF_THE_DATABASE__STRING_0_1__STRING_1__INTEGER_1,
+            natives::TO_DECIMAL_AS_THE_DATABASE__NUMBER_1,
+            natives::BARE_DECIMAL_OF_THE_DATABASE__NUMBER_1,
+            natives::PARSE_INTEGER_AS_THE_DATABASE__STRING_1,
+            natives::INTEGER_CAST_OF_THE_DATABASE__STRING_1,
+            natives::PARSE_FLOAT_AS_THE_DATABASE__STRING_1,
+            natives::FLOAT_CAST_OF_THE_DATABASE__STRING_1,
+            natives::TO_ONE_OF_EMPTY_AS_THE_DATABASE__T_MANY,
+            natives::FLOAT_TEXT_AS_THE_DATABASE__FLOAT_1,
+            natives::FLOAT_TEXT_OF_THE_DATABASE__FLOAT_1,
+            natives::FLOAT_TEXT_OF_THE_DATABASES_DOUBLE__FLOAT_1,
+            natives::DATE_TIME_TEXT_AS_THE_DATABASE__DATE_TIME_1,
+            natives::DATE_TIME_TEXT_OF_THE_DATABASE__DATE_TIME_1,
+            natives::MAX_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
+            natives::MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
+            natives::EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1,
+            natives::EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1,
+            natives::EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1,
+            natives::REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
+            natives::QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
+            natives::SQRT_AS_THE_DATABASE__NUMBER_1,
+            natives::ASIN_AS_THE_DATABASE__NUMBER_1,
+            natives::ACOS_AS_THE_DATABASE__NUMBER_1,
+            natives::BIT_SHIFT_LEFT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
+            natives::BIT_SHIFT_RIGHT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
+            natives::RANGE_AS_THE_DATABASE__INTEGER_1__INTEGER_1__INTEGER_1,
+            natives::TO_ONE_AS_THE_DATABASE__T_MANY,
+            natives::TO_ONE_AS_THE_DATABASE__T_MANY__STRING_1,
+            natives::SLICE_AS_THE_DATABASE__T_MANY__INTEGER_1__INTEGER_1,
+            natives::MAX_KEEPING_TIES__T_MANY,
+            natives::MAX_KEEPING_TIES__T_1_MANY,
+            natives::MAX_KEEPING_TIES__T_1__T_1,
+            natives::MAX_KEEPING_TIES__T_1_MANY__FUNCTION_1,
+            natives::MIN_AS_A_FOLD__T_MANY,
+            natives::MIN_AS_A_FOLD__T_1_MANY,
+            natives::MIN_AS_A_FOLD__T_1__T_1,
+            natives::MIN_AS_A_SORT__T_MANY,
+            natives::MIN_AS_A_SORT__T_1_MANY,
+            natives::MIN_AS_A_SORT__T_1_MANY__FUNCTION_1,
+            natives::GREATEST_KEEPING_TIES__T_MANY,
+            natives::GREATEST_KEEPING_TIES__T_1_MANY,
+            natives::LEAST_KEEPING_TIES__T_MANY,
+            natives::LEAST_KEEPING_TIES__T_1_MANY,
+            natives::CELL_TEXT_WRITING_EMPTY__STRING_0_1__STRING_1,
+            natives::MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1,
+            natives::MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1,
+            natives::MAKE_STRING_WRITING_EMPTY__ANY_MANY__STRING_1__STRING_1__STRING_1__STRING_1,
+            natives::PARSE_JSON_LENIENTLY__STRING_1,
+            natives::DATE_TIME_TEXT_AS_PURE__DATE_TIME_1,
+            natives::FORMAT_AS_PURE__STRING_1__ANY_MANY,
             natives::EQUAL_AS_WRITTEN__ANY_MANY__ANY_MANY,
             natives::EQUAL_AS_WRITTEN_IN_PLACE__ANY_MANY__ANY_MANY,
             natives::EQ_AS_WRITTEN__ANY_1__ANY_1,
@@ -566,9 +1004,14 @@ pub fn lite_surface_functions() -> Vec<(&'static str, &'static [NativeId])> {
     ]
 }
 
-/// `Pure.isToOneCall`: user `toOne` and the lite `trustOne`, by exact FQN.
+/// `Pure.isToOneCall`: user `toOne`, the lite `trustOne` and an edition's toOne (main's #148, L4, 2026-12-02:
+/// legend-engine's `toOne` of a value that may be empty, or always is, which writes no check inside a store query -- a
+/// toOne still), by exact FQN.
 pub fn is_to_one_call(qualified_name: &str) -> bool {
-    qualified_name == "meta::pure::functions::multiplicity::toOne" || qualified_name == lite::TRUST_ONE
+    qualified_name == "meta::pure::functions::multiplicity::toOne"
+        || qualified_name == lite::TRUST_ONE
+        || qualified_name == lite::TO_ONE_AS_THE_DATABASE
+        || qualified_name == lite::TO_ONE_OF_EMPTY_AS_THE_DATABASE
 }
 
 /// `Pure.WALLED_NATIVES`: the natives refused by decision, each with why (a map; declaration order here).

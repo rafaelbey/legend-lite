@@ -9,9 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lite_builtin::native_fn::{
     Calendar, Carrier, ContextOption, ContextOwner, DdlStatement, EXECUTE_ROW_OWNER, Effect, Family, FetchDbGrid,
-    Frame, GroupAggregate, Handle, JavaRoutine, LiteDesugar, LiteralForm, LowererForm, Member, ObjectReference,
-    OperatorRun, PlanWrapper, RelationQuantifier, ResolverForm, RowGetter, SubtypeForm, TDS_ROW_OWNER, TyperForm,
-    Verdict, claims, index, index_by_id,
+    Frame, GroupAggregate, Handle, JavaRoutine, LiteDesugar, LiteralForm, LowererForm, Member, NOT_A_USERS_TO_CALL,
+    ObjectReference, OperatorRun, PLAN_NOT_A_VALUE, PlanWrapper, RelationQuantifier, ResolverForm, RowGetter,
+    SubtypeForm, TDS_ROW_OWNER, TyperForm, Verdict, claims, index, index_by_id,
 };
 use lite_builtin::pure::{NativeId, catalog};
 use lite_model::{FunctionId, JStr};
@@ -170,9 +170,10 @@ fn by_id(out: &mut Out, section: &str, key: String, id: Option<&FunctionId>) {
     }
     fields.push(b(Handle::is_execute(id)));
     fields.push(b(Handle::runs_a_frame(id)));
-    // main's handsEngineAQuery (d69cd2a05d), after runsAFrame as Handle declares it (the merge of main at 8d6bc27c5)
-    fields.push(b(Handle::hands_engine_a_query(id)));
-    fields.push(b(Handle::forces_at_value_position(id)));
+    // main's handsEngineAQuery (d69cd2a05d), after runsAFrame as Handle declares it (the merge of main at 8d6bc27c5);
+    // handsAQuery since main's #157 (3c16c2596c), and forcesAtValuePosition deleted by #148's build 3 (4bd7d5446d): its
+    // column goes, as NativeFnTables writes it (the merge of main at 2a35b99442, stage D, 2026-12-08)
+    fields.push(b(Handle::hands_a_query(id)));
     for n in 0..=4 {
         fields.push(Handle::orchestration_argument(id, n).to_string());
     }
@@ -302,6 +303,15 @@ pub fn dump(out: &mut Out) {
     out.line(
         "nativefn.string",
         &["EXECUTE_ROW_OWNER".to_owned(), EXECUTE_ROW_OWNER.to_owned()],
+    );
+    // main's two refusal sentences (#148's build 3 and piece 1, 2026-12-04; the merge of main at 2a35b99442, stage D)
+    out.line(
+        "nativefn.string",
+        &["NOT_A_USERS_TO_CALL".to_owned(), NOT_A_USERS_TO_CALL.to_owned()],
+    );
+    out.line(
+        "nativefn.string",
+        &["PLAN_NOT_A_VALUE".to_owned(), PLAN_NOT_A_VALUE.to_owned()],
     );
     out.line(
         "nativefn.string",

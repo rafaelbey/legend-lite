@@ -571,15 +571,27 @@ impl Handle {
         )
     }
 
-    /// `handsEngineAQuery(id)`: a call that hands legend-engine a QUERY, written as its first argument: to run
-    /// ([`Handle::runs_a_frame`]), or to give its SQL text or its plan (`toSQL`, `executionPlan`, and `toSQLString`
-    /// with its forms, [`JavaRoutine`]). In a test of legend-engine's the query is legend-engine's code and everything
-    /// around the call is the test's own (main's edition program, step 3, 2026-11-26).
-    pub fn hands_engine_a_query(id: Option<&FunctionId>) -> bool {
+    /// `handsAQuery(id)`: a call that hands a QUERY over, written as its first argument: to run
+    /// ([`Handle::runs_a_frame`]), to give its SQL text or its plan (`toSQL`, `executionPlan`, and `toSQLString` with
+    /// its forms, [`JavaRoutine`]), or to scan its lineage (`scanRelations`, `scanProperties`, `scanColumns`). None
+    /// runs the query in Pure, so the code around the call is outside any store query: a boundary of the inliner's
+    /// placement, for every program (main's edition program, step 3, 2026-11-26; `handsEngineAQuery` until main's
+    /// piece 2(b), #157 3c16c2596c, 2026-12-06, the user's ruling 1b (iii), which named it so and added the lineage
+    /// scans; the merge of main at 2a35b99442, stage D, 2026-12-08).
+    pub fn hands_a_query(id: Option<&FunctionId>) -> bool {
         if Handle::runs_a_frame(id) {
             return true;
         }
-        if matches!(Handle::of(id), Some(Handle::TO_SQL | Handle::EXECUTION_PLAN)) {
+        if matches!(
+            Handle::of(id),
+            Some(
+                Handle::TO_SQL
+                    | Handle::EXECUTION_PLAN
+                    | Handle::SCAN_RELATIONS
+                    | Handle::SCAN_PROPERTIES
+                    | Handle::SCAN_COLUMNS
+            )
+        ) {
             return true;
         }
         matches!(
@@ -603,11 +615,8 @@ impl Handle {
         }
     }
 
-    /// `forcesAtValuePosition(id)`: which handle forces eagerly when consumed at a statement's value position:
-    /// execute's frame run is the value; plan handles stay symbolic.
-    pub fn forces_at_value_position(id: Option<&FunctionId>) -> bool {
-        matches!(Handle::of(id), Some(Handle::EXECUTE | Handle::EXECUTE_LEGEND_QUERY))
-    }
+    // (`forcesAtValuePosition`: deleted by main's #148, build 3, 4bd7d5446d -- the merge of main at 2a35b99442,
+    // stage D)
 }
 
 family! {
@@ -615,9 +624,14 @@ family! {
     /// reaches the call (never staged).
     Effect {
         /// The ConnectionStore version (relationalExtension.pure's adapter) joins: the arm reads the SQL only.
+        /// Ruling 7 (2026-12-05; main's #153, 49c17cc978): legend-engine's `executeInDb`, the same effect, its text
+        /// read as the database holds each value (the type-checker writes it in legend-engine's edition), joins too.
         EXECUTE_IN_DB("meta::relational::metamodel::execute::executeInDb",
             EXECUTE_IN_DB__STRING_1__CONN_1__INTEGER_1__INTEGER_1, EXECUTE_IN_DB__STRING_1__CONN_1,
-            EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1),
+            EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1,
+            EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1,
+            EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1,
+            EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1),
         DROP_AND_CREATE_TABLE_IN_DB("meta::relational::functions::toDDL::dropAndCreateTableInDb",
             DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__CONN_1, DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__STRING_1__CONN_1),
         DROP_AND_CREATE_SCHEMA_IN_DB("meta::relational::functions::toDDL::dropAndCreateSchemaInDb",
@@ -874,6 +888,20 @@ family! {
 }
 by_id!(DdlStatement);
 
+/// `NativeFn.NOT_A_USERS_TO_CALL`: the refusal's sentence for the functions whose value the core does not compute:
+/// legend-engine's plan and SQL texts and its DDL text generators (register S427; main's #148 build 3 and piece 1, A1,
+/// 0af33a58cb, 2026-12-04; the merge of main at 2a35b99442, stage D, 2026-12-08). Thrown by the planner and the
+/// type-checker, neither ported yet: a sentence of the catalog's, held here as Java holds it.
+pub const NOT_A_USERS_TO_CALL: &str = "legend-engine's plan-text functions (toSQLString, toSQLStringPretty, \
+    toNonExecutableSQLString, planToString, planToStringWithoutFormatting, executionPlan and the DDL text \
+    generators) are not a user's to call: legend-engine refuses a query or a model that calls one when it compiles \
+    it (\"Function does not exist\"), and lite refuses this call";
+/// `NativeFn.PLAN_NOT_A_VALUE`: what lite says of a plan it meets after typing (main's build 3 follow-ups, F-3, and
+/// piece 1, f6ec9fd850, 2026-12-04, worded by the user; the merge of main at 2a35b99442, stage D, 2026-12-08). Thrown
+/// by the planner and the resolver, neither ported yet.
+pub const PLAN_NOT_A_VALUE: &str = "an execution plan is not a value lite computes: lite never reads, compares or \
+    navigates one; in legend-engine's and legend-pure's code it runs meta::pure::executionPlan::execute of a plan \
+    meta::pure::executionPlan::executionPlan builds, with no parameter values, as that plan's query";
 /// `NativeFn.TDS_ROW_OWNER`: the spelling of TDSRow (PlatformTypes.TDS_ROW reads it).
 pub const TDS_ROW_OWNER: &str = "meta::pure::tds::TDSRow";
 /// `NativeFn.EXECUTE_ROW_OWNER`: the ResultSet Row (execute.pure).
