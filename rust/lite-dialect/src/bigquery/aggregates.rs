@@ -620,7 +620,7 @@ impl BigQuery {
                     self.qualified(schema.as_deref(), table, *quoting)
                 )
             }
-            SqlDdl::CreateSchema { schema, quoted } => {
+            SqlDdl::CreateSchema { schema, quoted, .. } => {
                 format!(
                     "CREATE SCHEMA IF NOT EXISTS {};",
                     AnsiSqlRenderer::stored_name(self, schema, *quoted)
@@ -648,7 +648,8 @@ pub(super) fn ddl_type(t: &ColumnType) -> Result<String, Refusal> {
             ColumnKind::Bigint | ColumnKind::Smallint | ColumnKind::Tinyint | ColumnKind::Integer => "INT64",
             ColumnKind::Float | ColumnKind::Double | ColumnKind::Real => "FLOAT64",
             ColumnKind::Bit => "BOOL",
-            ColumnKind::Timestamp => "DATETIME",
+            // the finest (ruling 7): its date-time, microseconds
+            ColumnKind::Timestamp | ColumnKind::TimestampFinest => "DATETIME",
             ColumnKind::Date => "DATE",
             ColumnKind::Time => "TIME",
             ColumnKind::Json => "JSON",

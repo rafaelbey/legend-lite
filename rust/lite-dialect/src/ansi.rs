@@ -3083,8 +3083,17 @@ pub fn render_ddl<D: AnsiSqlRenderer>(d: &D, ddl: &SqlDdl) -> Result<String, Ref
                 ddl_qualified(d, schema.as_deref(), table, *quoting)
             )
         }
-        SqlDdl::CreateSchema { schema, quoted } => {
-            format!("Create Schema if not exists {};", d.stored_name(schema, *quoted))
+        // main's CreateSchema.ifNotExists (94bae0851c): IF NOT EXISTS only where the statement says it
+        SqlDdl::CreateSchema {
+            schema,
+            quoted,
+            if_not_exists,
+        } => {
+            format!(
+                "Create Schema {}{};",
+                if *if_not_exists { "if not exists " } else { "" },
+                d.stored_name(schema, *quoted)
+            )
         }
         SqlDdl::DropSchema { schema, quoted } => {
             format!("Drop schema if exists {} cascade;", d.stored_name(schema, *quoted))

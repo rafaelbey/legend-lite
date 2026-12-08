@@ -995,7 +995,7 @@ pub(super) fn ddl_type(t: &ColumnType) -> Result<String, Refusal> {
             ColumnKind::Real => "REAL",
             ColumnKind::Bit => "Bool",
             ColumnKind::Timestamp => "TIMESTAMP",
-            ColumnKind::TimestampNs => "DateTime64(9)",
+            ColumnKind::TimestampNs | ColumnKind::TimestampFinest => "DateTime64(9)",
             ColumnKind::Date => "DATE",
             ColumnKind::Json => "JSON",
             ColumnKind::Varchar => "VARCHAR",

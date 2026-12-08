@@ -896,6 +896,11 @@ public final class MirJson {
                 o.put("_type", DdlTag.createSchema.name());
                 o.put("schema", s.schema());
                 o.put("quoted", s.quoted());
+                if (!s.ifNotExists()) {
+                    // main's CreateSchema.ifNotExists (94bae0851c, a test's raw SQL read, stage D): written only when
+                    // false, so the platform's own creation keeps its id
+                    o.put("ifNotExists", false);
+                }
             }
             case SqlDdl.DropSchema s -> {
                 o.put("_type", DdlTag.dropSchema.name());
@@ -1490,7 +1495,8 @@ public final class MirJson {
             }
             case dropTable -> new SqlDdl.DropTable(o.getStringOr("schema", null), o.getString("table"),
                     readQuoting(o.getObj("quoting")), o.getBoolOr("temporary", false));
-            case createSchema -> new SqlDdl.CreateSchema(o.getString("schema"), o.getBool("quoted"));
+            case createSchema -> new SqlDdl.CreateSchema(o.getString("schema"), o.getBool("quoted"),
+                    o.getBoolOr("ifNotExists", true));
             case dropSchema -> new SqlDdl.DropSchema(o.getString("schema"), o.getBool("quoted"));
         };
     }

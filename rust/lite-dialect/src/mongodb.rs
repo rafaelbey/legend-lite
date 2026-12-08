@@ -1286,7 +1286,8 @@ impl AnsiSqlRenderer for MongoDb {
                 ColumnKind::Bigint | ColumnKind::Integer | ColumnKind::Smallint | ColumnKind::Tinyint => "long",
                 ColumnKind::Float | ColumnKind::Double | ColumnKind::Real => "double",
                 ColumnKind::Bit => "bool",
-                ColumnKind::Timestamp | ColumnKind::Date => "date",
+                // the finest (ruling 7): its date, milliseconds
+                ColumnKind::Timestamp | ColumnKind::Date | ColumnKind::TimestampFinest => "date",
                 ColumnKind::Time => {
                     return Err(Refusal::capability("a TIME column: MongoDB has no time-of-day type"));
                 }

@@ -1415,7 +1415,8 @@ impl AnsiSqlRenderer for Databricks {
                 ColumnKind::Double => "DOUBLE",
                 ColumnKind::Real => "REAL",
                 ColumnKind::Bit => "BOOLEAN",
-                ColumnKind::Timestamp => "TIMESTAMP",
+                // the finest (ruling 7): its timestamp, microseconds
+                ColumnKind::Timestamp | ColumnKind::TimestampFinest => "TIMESTAMP",
                 ColumnKind::Date => "DATE",
                 ColumnKind::Json => "JSON",
                 ColumnKind::Varchar => "STRING",

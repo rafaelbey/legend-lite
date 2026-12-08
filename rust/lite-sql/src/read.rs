@@ -863,9 +863,14 @@ pub fn read_ddl(o: &Obj) -> Result<SqlDdl, Error> {
                 Some(_) => o.bool("temporary")?,
             },
         },
+        // main's CreateSchema.ifNotExists (94bae0851c): Java's `getBoolOr("ifNotExists", true)`, written only when false
         "createSchema" => SqlDdl::CreateSchema {
             schema: string(o, "schema")?,
             quoted: o.bool("quoted")?,
+            if_not_exists: match o.get_or_null("ifNotExists") {
+                None => true,
+                Some(_) => o.bool("ifNotExists")?,
+            },
         },
         "dropSchema" => SqlDdl::DropSchema {
             schema: string(o, "schema")?,

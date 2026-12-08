@@ -892,12 +892,23 @@ pub fn write_ddl(d: &SqlDdl) -> Node {
             }
             o
         }
-        SqlDdl::CreateSchema { schema, quoted } | SqlDdl::DropSchema { schema, quoted } => {
-            let mut o = tagged(if matches!(d, SqlDdl::CreateSchema { .. }) {
-                "createSchema"
-            } else {
-                "dropSchema"
-            });
+        // main's CreateSchema.ifNotExists (94bae0851c): written only when false, so the platform's own creation keeps
+        // its text, as the merged MirJson writes it
+        SqlDdl::CreateSchema {
+            schema,
+            quoted,
+            if_not_exists,
+        } => {
+            let mut o = tagged("createSchema");
+            o.insert("schema", s(schema));
+            o.insert("quoted", Node::Bool(*quoted));
+            if !*if_not_exists {
+                o.insert("ifNotExists", Node::Bool(false));
+            }
+            o
+        }
+        SqlDdl::DropSchema { schema, quoted } => {
+            let mut o = tagged("dropSchema");
             o.insert("schema", s(schema));
             o.insert("quoted", Node::Bool(*quoted));
             o

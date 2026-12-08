@@ -812,6 +812,10 @@ java_enum! {
         Date => "DATE",
         Time => "TIME",
         TimestampNs => "TIMESTAMP_NS",
+        // main's #153 (`49c17cc978`, the setup-SQL build's part 8, merged at `2a35b99442`): the database's finest
+        // date-time, the column legend-engine's executeInDb declares where its text declares one finer than a
+        // microsecond (ruling 7); read and written by its name, as every kind
+        TimestampFinest => "TIMESTAMP_FINEST",
         Json => "JSON",
         Varchar => "VARCHAR",
         Other => "OTHER",

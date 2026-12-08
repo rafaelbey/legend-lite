@@ -661,7 +661,7 @@ impl AnsiSqlRenderer for DuckDb {
                 ColumnKind::Timestamp => "TIMESTAMP",
                 ColumnKind::Date => "DATE",
                 ColumnKind::Time => "TIME",
-                ColumnKind::TimestampNs => "TIMESTAMP_NS",
+                ColumnKind::TimestampNs | ColumnKind::TimestampFinest => "TIMESTAMP_NS",
                 ColumnKind::Json => "JSON",
                 ColumnKind::Varchar => "VARCHAR",
                 ColumnKind::Other | ColumnKind::Distinct | ColumnKind::Array | ColumnKind::Object => {

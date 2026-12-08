@@ -43,9 +43,13 @@ pub enum SqlDdl {
         quoting: NameQuoting,
         temporary: bool,
     },
+    /// `if_not_exists` (main's `94bae0851c`, the setup-SQL build's part 1, merged at `2a35b99442`): a schema already
+    /// there is no error -- the platform's own creation always, a statement read from a test's setup text as it was
+    /// written. MirJson writes it only when false; a read without it is true (Java's two-argument constructor).
     CreateSchema {
         schema: String,
         quoted: bool,
+        if_not_exists: bool,
     },
     DropSchema {
         schema: String,

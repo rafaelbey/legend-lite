@@ -2836,6 +2836,7 @@ impl AnsiSqlRenderer for Sqlite {
                 | ColumnKind::Date
                 | ColumnKind::Time
                 | ColumnKind::TimestampNs
+                | ColumnKind::TimestampFinest
                 | ColumnKind::Json
                 | ColumnKind::Varchar
                 | ColumnKind::Other

@@ -1080,7 +1080,7 @@ impl AnsiSqlRenderer for H2 {
                 ColumnKind::Date => "DATE",
                 // a fraction of a second kept, as the cast's
                 ColumnKind::Time => "TIME(9)",
-                ColumnKind::TimestampNs => "TIMESTAMP(9)",
+                ColumnKind::TimestampNs | ColumnKind::TimestampFinest => "TIMESTAMP(9)",
                 ColumnKind::Json => "JSON",
                 ColumnKind::Varchar => "VARCHAR",
                 ColumnKind::Other | ColumnKind::Distinct | ColumnKind::Array | ColumnKind::Object => {

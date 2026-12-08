@@ -1696,7 +1696,7 @@ impl AnsiSqlRenderer for Snowflake {
                 ColumnKind::Timestamp => "TIMESTAMP_NTZ",
                 ColumnKind::Date => "DATE",
                 ColumnKind::Time => "TIME",
-                ColumnKind::TimestampNs => "TIMESTAMP_NTZ(9)",
+                ColumnKind::TimestampNs | ColumnKind::TimestampFinest => "TIMESTAMP_NTZ(9)",
                 ColumnKind::Json => "VARIANT",
                 ColumnKind::Varchar => "VARCHAR",
                 ColumnKind::Other | ColumnKind::Distinct => {

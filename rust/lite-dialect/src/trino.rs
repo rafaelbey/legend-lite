@@ -1333,7 +1333,7 @@ impl AnsiSqlRenderer for Trino {
                 ColumnKind::Timestamp => "TIMESTAMP(6)",
                 ColumnKind::Date => "DATE",
                 ColumnKind::Time => "TIME(6)",
-                ColumnKind::TimestampNs => "TIMESTAMP(9)",
+                ColumnKind::TimestampNs | ColumnKind::TimestampFinest => "TIMESTAMP(9)",
                 ColumnKind::Json => "JSON",
                 ColumnKind::Varchar => "VARCHAR",
                 ColumnKind::Other | ColumnKind::Distinct | ColumnKind::Array | ColumnKind::Object => {

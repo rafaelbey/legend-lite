@@ -630,6 +630,7 @@ fn jsonb_read(t: &ColumnType) -> JsonbRead {
             | ColumnKind::Date
             | ColumnKind::Time
             | ColumnKind::TimestampNs
+            | ColumnKind::TimestampFinest
             | ColumnKind::Varchar
             | ColumnKind::Other
             | ColumnKind::Distinct => JsonbRead::None,
@@ -3980,7 +3981,8 @@ impl AnsiSqlRenderer for Postgres {
                 ColumnKind::Float | ColumnKind::Double => "DOUBLE PRECISION",
                 ColumnKind::Real => "REAL",
                 ColumnKind::Bit => "BOOLEAN",
-                ColumnKind::Timestamp => "TIMESTAMP",
+                // the finest (ruling 7): its timestamp, microseconds; a finer value is rounded by the database
+                ColumnKind::Timestamp | ColumnKind::TimestampFinest => "TIMESTAMP",
                 ColumnKind::Date => "DATE",
                 ColumnKind::Time => "TIME",
                 // a nanosecond timestamp column: Postgres's timestamps keep microseconds

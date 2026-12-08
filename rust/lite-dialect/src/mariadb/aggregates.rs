@@ -990,7 +990,8 @@ pub(super) fn ddl_type(t: &ColumnType) -> Result<String, Refusal> {
             ColumnKind::Integer => "INT",
             ColumnKind::Bit => "BOOLEAN",
             ColumnKind::Float | ColumnKind::Double | ColumnKind::Real => "DOUBLE",
-            ColumnKind::Timestamp => "DATETIME(6)",
+            // the finest (ruling 7): its date-time, microseconds; a finer value is cut by the database
+            ColumnKind::Timestamp | ColumnKind::TimestampFinest => "DATETIME(6)",
             ColumnKind::Date => "DATE",
             ColumnKind::Time => "TIME(6)",
             // a nanosecond timestamp column: MariaDB's DATETIME keeps microseconds
