@@ -66,6 +66,9 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 specification: cd.specification.clone(),
                 authentication: cd.authentication.clone(),
                 row_mappers: cd.row_mappers.clone(),
+                // its data kept: the name an object reference gives it is where it was declared (main's #161,
+                // 2026-12-06; the merge of main at 2a35b99442, stage D, 2026-12-08)
+                data: cd.data.clone(),
             }))
         }),
         E::DataSpaceDefinition(ds) => data_space(ds, scope)?.map(E::DataSpaceDefinition),

@@ -69,6 +69,9 @@ pub fn to_connection(qualified_name: JStr, c: &p::PMongoDbConnection) -> Result<
         )));
     };
     Ok(ConnectionDefinition {
+        // the five-component constructor's data: the connection as the model declares it, named by its path (main's
+        // #161; the merge of main at 2a35b99442, stage D, 2026-12-08)
+        data: std::sync::Arc::new(crate::records::ConnectionData::declared(qualified_name.clone())),
         qualified_name,
         store_name: c.element.clone(),
         database_type,

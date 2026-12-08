@@ -871,6 +871,44 @@ impl Codec for CleanSheetMappingDefinitionClassBinding {
     }
 }
 
+/// `com.legend.model.ConnectionData`
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ConnectionData {
+    pub session_settings: Arc<[Arc<ConnectionDataSessionSetting>]>,
+    pub object_reference_name: Option<JStr>,
+}
+
+impl Codec for ConnectionData {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"model.ConnectionData\""); w.raw(","); }
+        w.raw("\"sessionSettings\":");
+        { let v = &self.session_settings; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } x.write(w, true); } w.raw("]"); } }
+        w.raw(",\"objectReferenceName\":");
+        match &self.object_reference_name { None => w.raw("null"), Some(v) => { w.string(v); } }
+        w.raw("}");
+    }
+}
+
+/// `com.legend.model.ConnectionData$SessionSetting`
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ConnectionDataSessionSetting {
+    pub name: JStr,
+    pub value: JStr,
+}
+
+impl Codec for ConnectionDataSessionSetting {
+    fn write(&self, w: &mut Writer, exact: bool) {
+        w.raw("{");
+        if !exact { w.raw("\"@\":"); w.raw("\"model.ConnectionData$SessionSetting\""); w.raw(","); }
+        w.raw("\"name\":");
+        { let v = &self.name; w.string(v); }
+        w.raw(",\"value\":");
+        { let v = &self.value; w.string(v); }
+        w.raw("}");
+    }
+}
+
 /// `com.legend.model.ConnectionDefinition`
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ConnectionDefinition {
@@ -880,6 +918,7 @@ pub struct ConnectionDefinition {
     pub specification: ConnectionSpecification,
     pub authentication: AuthenticationSpec,
     pub row_mappers: Arc<[JStr]>,
+    pub data: Arc<ConnectionData>,
 }
 
 impl Codec for ConnectionDefinition {
@@ -898,6 +937,8 @@ impl Codec for ConnectionDefinition {
         { let v = &self.authentication; v.write(w, true); }
         w.raw(",\"rowMappers\":");
         { let v = &self.row_mappers; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
+        w.raw(",\"data\":");
+        { let v = &self.data; v.write(w, true); }
         w.raw("}");
     }
 }

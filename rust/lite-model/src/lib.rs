@@ -35,6 +35,10 @@
 //!   schema are `ModelBuilder`'s in Java, so lite-names' `ModelIndex` has them; the record has none of its own but
 //!   the default-schema tables and views (`database.rs`).
 //!
+//! - A connection's data (main's #161, the merge of main at 2a35b99442, stage D, 2026-12-08):
+//!   `ConnectionData.declared` and the product's session settings, `ConnectionDefinition.inRuntime` and `withData`
+//!   ([`connection`]).
+//!
 //! What `com.legend.model` holds that is not here yet, for the slice that first calls it: the lookups on
 //! `MappingDefinition`'s bindings (`ClassBindings`, `AssociationBindings`: the resolver's; `position` re-expressed as a
 //! binding's index), `ClassMapping`'s witness-column names and the `RuntimeDefinition` helpers.
@@ -42,6 +46,7 @@
 #![forbid(unsafe_code)]
 
 pub mod class_mapping;
+pub mod connection;
 pub mod element_methods;
 pub mod elements;
 pub mod error;

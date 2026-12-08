@@ -624,6 +624,11 @@ pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> 
                         cd.store_name = Some(store.clone());
                         cd.row_mappers = list(Vec::new());
                     }
+                    // named in an object reference where the runtime writes it (main's #161, 2026-12-06, register
+                    // S362; the merge of main at 2a35b99442, stage D, 2026-12-08)
+                    let cd = cd.with_data(ConnectionData::declared(ConnectionDefinition::in_runtime(
+                        &qn_, &store, &ic.id,
+                    )));
                     inline.push(PackageableElement::ConnectionDefinition(Arc::new(cd)));
                     bindings.get_or_insert_with(store.clone(), Vec::new).push(s);
                 }
@@ -650,7 +655,9 @@ pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> 
                 p::PConnectionValue::PMongoDbConnection(mcv) => {
                     let s = synth();
                     inline.push(PackageableElement::ConnectionDefinition(Arc::new(
-                        crate::mongo_declarations::to_connection(s.clone(), mcv)?,
+                        crate::mongo_declarations::to_connection(s.clone(), mcv)?.with_data(ConnectionData::declared(
+                            ConnectionDefinition::in_runtime(&qn_, &store, &ic.id),
+                        )),
                     )));
                     bindings.get_or_insert_with(store.clone(), Vec::new).push(s);
                 }
@@ -1095,6 +1102,9 @@ fn to_relational_connection(
         }
     }
     Ok(ConnectionDefinition {
+        // the six-component constructor's data: the connection as the model declares it, named by its path (main's
+        // #161; the merge of main at 2a35b99442, stage D, 2026-12-08)
+        data: Arc::new(ConnectionData::declared(qualified_name.clone())),
         qualified_name,
         store_name: r.element.clone(),
         database_type,

@@ -83,9 +83,13 @@ pub fn declared_platform_kind(
     Ok(None)
 }
 
-/// `DeclaredCoercions.declaredAssertion` (:99, its `ledger` dropped): a join-terminal column's read asserted as its
-/// declared type (`typeAsDeclared`, no SQL) when the terminal column's physical kind differs. The column is a TABLE's
-/// (`knowledge().column`, no view): the asymmetry with [`coerce_column_to_declared`] is Java's (module note).
+/// `DeclaredCoercions.declaredAssertion` (:99; :105 at main's 2a35b99442; its `ledger` dropped): a join-terminal
+/// column's read asserted as its declared type (`typeAsDeclared(read, @Declared)`, no SQL) when the terminal column's
+/// physical kind differs, for every declared kind but String; a String property over a join's column of another kind
+/// is `typeAsDeclared(read)`, its String target's own overload, which the code's edition gives its function (main's
+/// #151, the confirming audit's S4, register S484; the merge of main at 2a35b99442, stage D, 2026-12-08). The
+/// normalizer reads no edition. The column is a TABLE's (`knowledge().column`, no view): the asymmetry with
+/// [`coerce_column_to_declared`] is Java's (module note).
 pub fn declared_assertion(
     read: &p::ValueSpecification,
     jtc: &PropertyMappingJoinTerminalColumn,
@@ -102,6 +106,9 @@ pub fn declared_assertion(
     // normalizer batch, item 2, ASK 13)
     let col_kind = model.knowledge().column_kind(db, &cr.table, &cr.column)?;
     match col_kind {
+        // a String property over a join's column of another kind: typeAsDeclared(read), its String target (main's
+        // #151; the confirming audit's S4, RULINGS item 17)
+        Some(k) if declared != k && declared == "String" => Ok(exact(lite::TYPE_AS_DECLARED, vec![read.clone()])),
         Some(k) if declared != k => Ok(exact(
             lite::TYPE_AS_DECLARED,
             vec![read.clone(), type_named_j(declared)],
@@ -110,10 +117,12 @@ pub fn declared_assertion(
     }
 }
 
-/// `DeclaredCoercions.coerceColumnToDeclared` (:133, its `ledger` dropped): a column's read conformed to its declared
-/// type (through a view's column to its physical one) -- a wire cast for String/Boolean, `cast` for DateTime over
-/// StrictDate, the type-only assertion for numeric over numeric, a parse for numeric over String; anything else
-/// bare (the type checker stays the loud arbiter).
+/// `DeclaredCoercions.coerceColumnToDeclared` (:133; :157 at main's 2a35b99442; its `ledger` dropped): a column's
+/// read conformed to its declared type (through a view's column to its physical one) -- `castAsDeclared(read)` for
+/// String (its String target's own function, which the code's edition gives its cast: main's #151, the
+/// honest-verdicts build, 2026-12-05, register S484; the merge of main at 2a35b99442, stage D, 2026-12-08), a wire
+/// cast for Boolean, `cast` for DateTime over StrictDate, the type-only assertion for numeric over numeric, a parse for
+/// numeric over String; anything else bare (the type checker stays the loud arbiter).
 pub fn coerce_column_to_declared(
     read: &p::ValueSpecification,
     col: &PropertyMappingColumn,
@@ -130,9 +139,14 @@ pub fn coerce_column_to_declared(
     if declared == col_kind {
         return Ok(read.clone());
     }
-    // String/Boolean-declared over a mismatched column is a WIRE coercion -- castAsDeclared casts at execution, the
-    // engine-text funnel reads it bare
-    if declared == "String" || declared == "Boolean" {
+    // String-declared over a mismatched column is castAsDeclared(value), the String target's own function, which the
+    // code's edition gives its cast (`asDeclaredText`: the text by a cast in lite's and legend-pure's editions, the
+    // WIRE coercion in legend-engine's); Boolean-declared is the generic castAsDeclared, the WIRE coercion in every
+    // edition (the runtime converts on the wire)
+    if declared == "String" {
+        return Ok(exact(lite::CAST_AS_DECLARED, vec![read.clone()]));
+    }
+    if declared == "Boolean" {
         return Ok(exact(
             lite::CAST_AS_DECLARED,
             vec![read.clone(), type_named_j(declared)],
@@ -310,11 +324,9 @@ Database a::db
         assert_eq!(coerce("i", "T", "ID"), "$r");
         assert_eq!(coerce("s", "T", "NOPE"), "$r");
         assert_eq!(coerce("q", "T", "ID"), "$r");
-        // String/Boolean: the wire cast
-        assert_eq!(
-            coerce("s", "T", "ID"),
-            "meta::legend::lite::castAsDeclared($r, @String)"
-        );
+        // String: castAsDeclared's String target, one argument (main's #151, register S484; the merge of main at
+        // 2a35b99442, stage D, 2026-12-08); Boolean: the wire cast
+        assert_eq!(coerce("s", "T", "ID"), "meta::legend::lite::castAsDeclared($r)");
         assert_eq!(
             coerce("b", "T", "NAME"),
             "meta::legend::lite::castAsDeclared($r, @Boolean)"
@@ -345,10 +357,7 @@ Database a::db
         // numeric over Boolean: bare
         assert_eq!(coerce("i", "T", "FLAG"), "$r");
         // through a view's column to its physical one
-        assert_eq!(
-            coerce("s", "V", "VID"),
-            "meta::legend::lite::castAsDeclared($r, @String)"
-        );
+        assert_eq!(coerce("s", "V", "VID"), "meta::legend::lite::castAsDeclared($r)");
         assert_eq!(
             coerce("i", "V", "VNAME"),
             "parseInteger(meta::legend::lite::trustOne($r))"
@@ -362,9 +371,15 @@ Database a::db
         let assert_of = |prop: &str, t: RelationalOperation| {
             show(&declared_assertion(&read(), &terminal(prop, t), &j("a::P"), &idx).unwrap())
         };
+        // a String property: typeAsDeclared's String target, one argument (main's #151, the confirming audit's S4; the
+        // merge of main at 2a35b99442, stage D, 2026-12-08); every other declared kind: the two-argument assertion
         assert_eq!(
             assert_of("s", col_ref("T", "ID")),
-            "meta::legend::lite::typeAsDeclared($r, @String)"
+            "meta::legend::lite::typeAsDeclared($r)"
+        );
+        assert_eq!(
+            assert_of("f", col_ref("T", "ID")),
+            "meta::legend::lite::typeAsDeclared($r, @Float)"
         );
         assert_eq!(assert_of("i", col_ref("T", "ID")), "$r");
         assert_eq!(assert_of("q", col_ref("T", "ID")), "$r");
@@ -373,7 +388,7 @@ Database a::db
         // census ASK 13: it was not, the asymmetry ASK 12 named)
         assert_eq!(
             assert_of("s", col_ref("V", "VID")),
-            "meta::legend::lite::typeAsDeclared($r, @String)"
+            "meta::legend::lite::typeAsDeclared($r)"
         );
         // a terminal that is not a column reference
         let lit = RelationalOperation::RelationalOperationLiteral(Arc::new(RelationalOperationLiteral {
