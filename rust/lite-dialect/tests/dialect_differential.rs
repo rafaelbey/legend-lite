@@ -8,12 +8,16 @@
 //! (its `sites`, main's raise sites at `8d6bc27c5`: an answer frozen before main's statements carried sites holds
 //! none, and is read as a statement of no site), a refusal by its class and message. An input both oracles hold (the
 //! same op, configuration and MirJson) is one statement, so a dialect's count is of its distinct inputs. A line's
-//! configuration is the seam spec's further fields: `{"style":"upstream"}` is the compatibility edge's dialect of that
-//! name, main's `edge.PureText` (the owner's rulings 48 and 52); null the product's. (`"engineScanOrder":true`, the
-//! corpus's scan order, went 2026-12-02 with main's B9: a line that holds it names a field the seam refuses.) (The engine-text dialects, `EngineStyleH2`, `EngineStyleDB2` and
-//! `EngineStyleComposite`, and their own ops went 2026-11-30, as main's A2 deleted the Java printers.) Two ops the style's
-//! arms carry: `raw` (input `{"statement", "writtenFor"}`, answered by the dialect's `raw`) and `facts` (input `{}`,
-//! answered by the text of the facts a style may move, [`facts_text`]). Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
+//! configuration is the seam spec's further fields: H2's `{"settings":[[name, value], ...]}`, main's `new
+//! H2(List<Setting>)` (since the merge of main at `2a35b99442`, the owner's ruling 54); null the product's. A
+//! configuration the seam refuses -- a frozen `{"style":"upstream"}` or `{"style":"harness"}` line (the styles went
+//! 2026-12-08 with main's, ruling 54, until stage D's re-freeze re-keys them) or `"engineScanOrder":true` (main's B9,
+//! 2026-12-02) -- is answered by that refusal, as the JVM's shim would be. (The engine-text dialects, `EngineStyleH2`,
+//! `EngineStyleDB2` and `EngineStyleComposite`, and their own ops went 2026-11-30, as main's A2 deleted the Java
+//! printers.) One op the style arms carry: `facts` (input `{}`, answered by the text of the facts a dialect's settings
+//! may move, [`facts_text`]); a line whose op is `raw` (a raw statement's text, the dialect's `raw`) is no op since
+//! 2026-12-08 (main's SqlDialect.raw went, #153 `85546560c6`; the owner's ruling 54) and fails here, its lines deleted
+//! from the oracles. Two ops of the dialect itself carry inputs of their own (main's at `4dfbb5b76`, the stage A arms): `deliver`,
 //! its input the seam's `payload` (`{"source", "elements", "boundBefore", "runValues"}`) and its answer the delivered
 //! source's compact MirJson, and `csvLoad`, its input a MIR loadCsv and its answer `CsvLoad`'s record text; one is no
 //! dialect's but every dialect's (the provider asks DuckDb's), `sharedRelationsInPlace`, its input a MIR query and its
@@ -218,9 +222,10 @@ fn spec(dialect: &str, config: Option<&Obj>) -> String {
     to_compact(&Node::Obj(spec))
 }
 
-/// A fresh dialect, made as the seam makes it.
-fn fresh(dialect: &str, config: Option<&Obj>) -> Box<dyn SqlDialect> {
-    open(&spec(dialect, config)).unwrap_or_else(|r| panic!("the seam does not open {dialect}: {r}"))
+/// A fresh dialect, made as the seam makes it, or the seam's refusal of its spec (a configuration no field of a spec
+/// carries since the merge of main at `2a35b99442`: a frozen style, ruling 54).
+fn fresh(dialect: &str, config: Option<&Obj>) -> Result<Box<dyn SqlDialect>, Refusal> {
+    open(&spec(dialect, config))
 }
 
 // ==================================================================
@@ -652,9 +657,11 @@ fn compare(dialect: &str, e: &Entry, deliberate: &Deliberate, tally: &mut Tally)
             .entry(class.rsplit('.').next().unwrap_or(class).to_owned())
             .or_default() += 1;
     }
-    let d = fresh(dialect, config);
-    let (rust, query) =
-        answer(d.as_ref(), &op, mir).unwrap_or_else(|e| panic!("{at}: {op} {kind}: unreadable MIR: {e}"));
+    // a configuration the seam refuses is answered by that refusal, as the JVM's shim would be
+    let (rust, query) = match fresh(dialect, config) {
+        Ok(d) => answer(d.as_ref(), &op, mir).unwrap_or_else(|e| panic!("{at}: {op} {kind}: unreadable MIR: {e}")),
+        Err(refusal) => (text(Err(refusal)), None),
+    };
     tally.statements += 1;
     // a statement the deliberate list names: held to the list, never counted identical (2026-12-01)
     if let Some(listed) = deliberate.get(dialect, &e.line) {
@@ -745,10 +752,9 @@ fn java_answer(a: &Obj) -> Answer {
 fn answer(d: &dyn SqlDialect, op: &str, mir: &Node) -> Result<(Answer, Option<SqlQuery>), lite_sql::Error> {
     let mir = mir.as_obj()?;
     Ok(match op {
-        // a raw statement as the session runs it (`raw(statement, writtenFor)`): the edge's DuckDB and Postgres
-        // translate legend-engine's H2 text (the upstream style, 2026-11-30), every other as written
-        "raw" => (text(d.raw(mir.str("statement")?, mir.str_or_null("writtenFor")?)), None),
-        // the facts a style may move ([`facts_text`])
+        // (`raw`, a raw statement as the session ran it: gone 2026-12-08 with main's SqlDialect.raw, #153
+        // `85546560c6`, the owner's ruling 54 -- a line that holds it is unknown below)
+        // the facts a dialect's settings may move ([`facts_text`])
         "facts" => (Answer::Text(facts_text(d)), None),
         "query.render" => {
             let q = read_query(mir)?;
@@ -1516,42 +1522,12 @@ fn input_key_of(op: &str) -> &'static str {
 /// answer, to hold a statement's record text to.
 fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&Answer>, tally: &mut SeamTally) {
     let (mir, raw) = input;
-    // a raw statement's args are its input's own fields (`{"statement", "writtenFor"}`)
-    let args = if op == "raw" {
-        raw.to_owned()
-    } else {
-        format!("{{\"{}\":{raw}}}", input_key_of(op))
-    };
+    let args = format!("{{\"{}\":{raw}}}", input_key_of(op));
     let seam = dispatch(spec, op, &args);
-    let d = open(spec).unwrap();
-    let obj = || mir.as_obj().unwrap();
-    let direct: Result<Direct, Refusal> = match op {
-        "query.render" => d.render(read_query(obj()).unwrap()).map(Direct::Text),
-        "query.renderInline" => d.render_inline(read_query(obj()).unwrap()).map(Direct::Text),
-        "query.renderStatement" => d.render_statement(read_query(obj()).unwrap()).map(Direct::Statement),
-        "ddl.render" => d.render_ddl(&read_ddl(obj()).unwrap()).map(Direct::Text),
-        "dml.render" => d.render_dml(&read_dml(obj()).unwrap()).map(Direct::Text),
-        "dml.renderStatement" => d.render_dml_statement(&read_dml(obj()).unwrap()).map(Direct::Statement),
-        "raw" => d
-            .raw(
-                obj().str("statement").unwrap(),
-                obj().str_or_null("writtenFor").unwrap(),
-            )
-            .map(Direct::Text),
-        "deliver" => delivered(d.as_ref(), obj()).unwrap().map(Direct::Json),
-        "sharedRelationsInPlace" => in_place(read_query(obj()).unwrap()).map(Direct::Json),
-        "passed" => d
-            .passed(read_query(obj()).unwrap())
-            .map(|p| Direct::Json(to_compact(&write_query(&p)))),
-        "csvLoad" => d.csv_load(&read_dml(obj()).unwrap()).map(|l| {
-            let texts = |v: &[String]| Node::Arr(v.iter().cloned().map(Node::Str).collect());
-            let mut o = Obj::new();
-            o.insert("statements", texts(&l.statements));
-            o.insert("after", texts(&l.after));
-            o.insert("sites", sites_json(&l.sites));
-            Direct::Json(to_compact(&Node::Obj(o)))
-        }),
-        other => panic!("unknown op {other}"),
+    // a spec the seam refuses (a frozen style, ruling 54): the direct path is refused by the same words
+    let direct: Result<Direct, Refusal> = match open(spec) {
+        Err(refusal) => Err(refusal),
+        Ok(d) => direct(d.as_ref(), op, mir.as_obj().unwrap()),
     };
     let differs = match (&seam, &direct) {
         (Err(s), Err(r)) => {
@@ -1600,6 +1576,32 @@ fn seam_one(at: &str, spec: &str, op: &str, input: (&Node, &str), java: Option<&
     match differs {
         None => tally.same += 1,
         Some(d) => tally.different.push(format!("{at} {op}: {d}")),
+    }
+}
+
+/// One op answered by a fresh dialect called directly, its input the MirJson read.
+fn direct(d: &dyn SqlDialect, op: &str, mir: &Obj) -> Result<Direct, Refusal> {
+    match op {
+        "query.render" => d.render(read_query(mir).unwrap()).map(Direct::Text),
+        "query.renderInline" => d.render_inline(read_query(mir).unwrap()).map(Direct::Text),
+        "query.renderStatement" => d.render_statement(read_query(mir).unwrap()).map(Direct::Statement),
+        "ddl.render" => d.render_ddl(&read_ddl(mir).unwrap()).map(Direct::Text),
+        "dml.render" => d.render_dml(&read_dml(mir).unwrap()).map(Direct::Text),
+        "dml.renderStatement" => d.render_dml_statement(&read_dml(mir).unwrap()).map(Direct::Statement),
+        "deliver" => delivered(d, mir).unwrap().map(Direct::Json),
+        "sharedRelationsInPlace" => in_place(read_query(mir).unwrap()).map(Direct::Json),
+        "passed" => d
+            .passed(read_query(mir).unwrap())
+            .map(|p| Direct::Json(to_compact(&write_query(&p)))),
+        "csvLoad" => d.csv_load(&read_dml(mir).unwrap()).map(|l| {
+            let texts = |v: &[String]| Node::Arr(v.iter().cloned().map(Node::Str).collect());
+            let mut o = Obj::new();
+            o.insert("statements", texts(&l.statements));
+            o.insert("after", texts(&l.after));
+            o.insert("sites", sites_json(&l.sites));
+            Direct::Json(to_compact(&Node::Obj(o)))
+        }),
+        other => panic!("unknown op {other}"),
     }
 }
 

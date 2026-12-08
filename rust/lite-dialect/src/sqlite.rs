@@ -3076,10 +3076,6 @@ impl crate::dialect::SqlDialect for Sqlite {
         AnsiSqlRenderer::csv_load(self, load)
     }
 
-    fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
-        ansi::raw(self, statement, written_for)
-    }
-
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String {
         AnsiSqlRenderer::stored_name(self, name, declared_quoted)
     }

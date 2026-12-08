@@ -249,13 +249,8 @@ pub fn render_passes<D: AnsiSqlRenderer>(d: &D) -> Vec<Box<dyn SqlRewriter>> {
     ps
 }
 
-/// Java's `raw`: a raw statement AS WRITTEN (main's Phase 6 B4 (ii), `21102e98f5`, merged 2026-11-30: the product runs
-/// executeInDb's text as written; legend-engine's H2 text is translated by the tests' harness's dialects alone, main's
-/// `compat.HarnessText` since `ce78537498`, merged 2026-12-02).
-pub fn raw<D: AnsiSqlRenderer>(d: &D, statement: &str, written_for: Option<&str>) -> Result<String, Refusal> {
-    // the tests' harness's DuckDB and Postgres translate legend-engine's H2 text here (the harness style)
-    Ok(crate::raw_sql::raw(d, statement, written_for))
-}
+// (`raw`, a raw statement as written, the tests' harness's DuckDB and Postgres translating legend-engine's H2 text:
+// gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, and src/raw_sql.rs; the owner's ruling 54)
 
 /// A HUGEINT-fact integer literal: bare.
 pub fn huge_int_literal(v: &BigDecimal) -> String {
@@ -688,15 +683,12 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             outputs,
             ..
         } => d.values_source(w, rows, columns, alias, outputs),
-        SqlSource::RawSql {
-            sql,
-            alias,
-            written_for,
-            ..
-        } => {
-            let text = raw(d, sql, Some(written_for))?;
+        // a raw read as written, on every database (main's Phase 6 B4 (ii); since the merge of main at 2a35b99442 no
+        // dialect translates the text it was written for: main's SqlDialect.raw and the tests' harness's DuckDB and
+        // Postgres went, #153 `85546560c6`, the owner's ruling 54)
+        SqlSource::RawSql { sql, alias, .. } => {
             let a = d.alias_ident(alias);
-            w.append("(").append(&text).append(") AS ").append(&a);
+            w.append("(").append(sql).append(") AS ").append(&a);
             Ok(())
         }
         // a raw grid's report (main's S3c, 2026-10-30): where it is written is the dialect's

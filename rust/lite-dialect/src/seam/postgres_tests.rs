@@ -37,7 +37,7 @@ fn facts_are_postgres() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Postgres's
     assert_eq!(
         refused(r#"{"dialect":"Postgres","timeZone":null}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, settings"
     );
 }
 
@@ -135,19 +135,8 @@ fn names_are_postgres() {
         name("insertColumnName", r#"{"name":"Amt","declaredQuoted":true}"#),
         r#""\"Amt\"""#
     );
-    // the engine's H2 text translated; any other text as written
-    // a raw statement as written, the engine's H2 text too (main's 21102e98f5)
-    assert_eq!(
-        name(
-            "raw",
-            r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
-        ),
-        r#""insert into T (A) values (1)""#
-    );
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":null}"#),
-        r#""select 1""#
-    );
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
     // a same-package test's question: a stored table's name as a query reads it (TempTableAsTest)
     assert_eq!(
         name(

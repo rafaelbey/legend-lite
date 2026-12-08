@@ -35,7 +35,7 @@ fn facts_are_databricks() {
     );
     assert_eq!(
         refused(r#"{"dialect":"Databricks","quoteIdentifiers":true}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, settings"
     );
 }
 
@@ -100,10 +100,8 @@ fn names_are_databricks() {
         name("insertColumnName", r#"{"name":"a`b","declaredQuoted":false}"#),
         r#""`a``b`""#
     );
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":"Databricks"}"#),
-        r#""select 1""#
-    );
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
     assert_eq!(
         name(
             "tableName",

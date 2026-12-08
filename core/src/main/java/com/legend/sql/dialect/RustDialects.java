@@ -21,9 +21,10 @@ public interface RustDialects {
     SqlDialect dialect(String name);
 
     /** The dialect the Rust library answers for {@code name} with its spec's further fields {@code spec}'s, asked at
-     *  each call (rust/lite-dialect/SEAM.md §2): the style it spells in and what that style reads -- the compatibility
-     *  edge's ({@code edge.PureText.dialect}: main's edge dialects, the owner's ruling 48), whose fields only it
-     *  names. */
+     *  each call (rust/lite-dialect/SEAM.md §2): H2's settings, its connection's data (main's {@code new
+     *  H2(List<Setting>)}, L6; the merge of main at 2a35b99442, 2026-12-08). (Until then also the style the
+     *  compatibility edge's dialects spelled in, main's {@code edge.PureText}, the owner's ruling 48: deleted with them,
+     *  ruling 54.) */
     SqlDialect dialect(String name, java.util.function.Supplier<Map<String, Object>> spec);
 
     /** The dialect's quote character and reserved words. */

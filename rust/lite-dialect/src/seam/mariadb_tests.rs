@@ -56,7 +56,7 @@ fn facts_are_each_databases() {
         let configured = spec.replace("\"server\":null", "\"quoteIdentifiers\":true");
         assert_eq!(
             refused(&configured, "facts", "{}").message,
-            "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style, settings"
+            "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, settings"
         );
     }
 }
@@ -129,7 +129,7 @@ fn ddl_and_dml_render_and_a_session_table_is_a_temporary_table() {
 
 #[test]
 fn names_are_each_databases() {
-    for (spec, name) in BOTH {
+    for (spec, _) in BOTH {
         let answer = |op: &str, args: &str| ok(spec, op, args);
         assert_eq!(answer("physicalName", r#"{"name":"Trades"}"#), r#""\"Trades\"""#);
         // a quote-bearing declaration is already its own spelling
@@ -146,20 +146,8 @@ fn names_are_each_databases() {
             answer("insertColumnName", r#"{"name":"x","declaredQuoted":false}"#),
             r#""\"x\"""#
         );
-        // the engine's H2 text: no translation (the refusal names MariaDB on MySQL too, as Java's)
-        assert_eq!(
-            answer("raw", &format!(r#"{{"statement":"select 1","writtenFor":"{name}"}}"#)),
-            r#""select 1""#
-        );
-        assert_eq!(
-            answer("raw", r#"{"statement":"select 1","writtenFor":null}"#),
-            r#""select 1""#
-        );
-        // the engine's H2 text too, as written: the product runs a raw statement as written (main's 21102e98f5)
-        assert_eq!(
-            answer("raw", r#"{"statement":"select 1","writtenFor":"H2"}"#),
-            r#""select 1""#
-        );
+        // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+        // ruling 54 -- unknown on every dialect, seam/tests.rs)
         assert_eq!(
             answer(
                 "tableName",

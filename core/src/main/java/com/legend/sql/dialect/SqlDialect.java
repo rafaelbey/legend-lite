@@ -14,10 +14,10 @@ import com.legend.sql.SqlQuery;
 public interface SqlDialect {
 
     /** This dialect's simple name, as a refusal names it and as knowledge derived per dialect is keyed: its class's.
-     *  On the Rust port the compatibility edge's dialects (main's {@code edge.PureText.<Dialect>}, each keeping its
-     *  product dialect's simple name) are the Rust library's dialects in the upstream style, one Java class for every
-     *  database, which answer the name the library knows them by (the owner's ruling 48; the merge of main at
-     *  {@code 8d6bc27c5}, 2026-11-30). */
+     *  On the Rust port a dialect may be the Rust library's own, one Java class for every database
+     *  ({@code ffi.RustDialect}), which answers the name the library knows it by (the owner's ruling 48; the merge of
+     *  main at {@code 8d6bc27c5}, 2026-11-30: then the compatibility edge's dialects, in the upstream style deleted with
+     *  them at the merge of main at {@code 2a35b99442}, ruling 54). */
     default String dialectName() {
         return getClass().getSimpleName();
     }

@@ -33,7 +33,7 @@ fn facts_are_mongodbs() {
     let configured = MONGO.replace("\"server\":null", "\"timeZone\":\"UTC\"");
     assert_eq!(
         dispatch(&configured, "facts", "{}").unwrap_err().message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, settings"
     );
 }
 
@@ -134,13 +134,8 @@ fn names_are_json_strings() {
         ),
         r#""Order""#
     );
-    assert_eq!(
-        ok("raw", r#"{"statement":"{\"find\": 1}","writtenFor":null}"#),
-        r#""{\"find\": 1}""#
-    );
-    assert_eq!(ok("raw", r#"{"statement":"x","writtenFor":"MongoDb"}"#), r#""x""#);
-    // the engine's H2 text too, as written: the product runs a raw statement as written (main's 21102e98f5)
-    assert_eq!(ok("raw", r#"{"statement":"x","writtenFor":"H2"}"#), r#""x""#);
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
 }
 
 #[test]

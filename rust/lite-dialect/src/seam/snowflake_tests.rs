@@ -37,7 +37,7 @@ fn facts_are_snowflakes() {
     );
     assert_eq!(
         refused(r#"{"dialect":"Snowflake","timeZone":"UTC"}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, settings"
     );
 }
 
@@ -114,15 +114,8 @@ fn names_are_snowflakes() {
         name("insertColumnName", r#"{"name":"x","declaredQuoted":false}"#),
         r#""\"X\"""#
     );
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":"Snowflake"}"#),
-        r#""select 1""#
-    );
-    // the engine's H2 text too, as written (main's 21102e98f5)
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":"H2"}"#),
-        r#""select 1""#
-    );
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
     assert_eq!(
         name(
             "tableName",

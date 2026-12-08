@@ -67,10 +67,8 @@ pub struct AnsiState {
     /// (`ansi::site`), numbered as written, or none outside a statement's render. One render at a time per dialect
     /// object, as the inline mode is; the outermost render collects (`ansi::collecting_sites`).
     pub(crate) raise_sites: RefCell<Option<Vec<RaiseSite>>>,
-    /// The style the dialect spells in (the seam's spec, `"style"`; the owner's ruling 48): the product's, or the
-    /// edge's upstream style, main's `edge.PureText` dialect of this database ([`crate::upstream`]). Set once, when the
-    /// seam makes the dialect.
-    pub(crate) style: Cell<crate::upstream::Style>,
+    // (`style`, the style the dialect spelled in -- the product's, the edge's upstream style or the tests' harness's,
+    // chosen by the seam's spec: gone 2026-12-08 with `upstream.rs`, the owner's ruling 54)
 }
 
 /// A plan parameter (`SqlExpr::PlanParam`), its fields borrowed: what the placeholder hooks take.

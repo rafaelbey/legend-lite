@@ -13,10 +13,12 @@
 //!   `SQLite`), [`Trino`], [`Databricks`],
 //!   [`ClickHouse`], [`BigQuery`], [`Snowflake`], [`MariaDb`] (MySQL's is its `mysql` profile) and [`MongoDb`] (whose
 //!   text is an aggregation pipeline: [`mongodb::pipeline`] and [`mongodb::json`] are its own machinery) are structs
-//!   implementing it. Each spells in the product's style or the compatibility edge's upstream one ([`upstream`]: main's
-//!   `edge.PureText` dialects, the owner's ruling 48), chosen by the seam's spec. (The engine-text dialects --
-//!   `EngineStyleH2`, `EngineStyleDB2`, `EngineStyleComposite`, legend-engine's own text -- were deleted 2026-11-30, as
-//!   main's A2 deleted the Java printers.)
+//!   implementing it. Each spells in the product's style alone: the compatibility edge's upstream style (main's
+//!   `edge.PureText` dialects, the owner's ruling 48) and the tests' harness's (`compat.HarnessText`, ruling 52) went
+//!   2026-12-08 at the merge of main at `2a35b99442` (the owner's ruling 54: main deleted both; H2's settings are its
+//!   connection's data, the seam spec's `settings`). (The engine-text dialects -- `EngineStyleH2`, `EngineStyleDB2`,
+//!   `EngineStyleComposite`, legend-engine's own text -- were deleted 2026-11-30, as main's A2 deleted the Java
+//!   printers.)
 //! - [`SqlWriter`] is Java's one place SQL is written: text in order, each bound parameter recorded where its
 //!   placeholder lands, the per-key regions; [`RenderedStatement`] is what it hands back, every record's `Display`
 //!   Java's record `toString`.
@@ -66,7 +68,6 @@ pub mod passes;
 pub mod pieces;
 pub mod postgres;
 pub mod query_blocks;
-pub mod raw_sql;
 pub mod refusal;
 pub mod renderer;
 pub mod rewriter;
@@ -81,7 +82,6 @@ pub mod statement;
 pub mod texts;
 pub mod trino;
 pub mod typing;
-pub mod upstream;
 pub mod wire_names;
 pub mod writer;
 

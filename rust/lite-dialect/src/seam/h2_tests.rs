@@ -146,22 +146,8 @@ fn names_are_spelled_by_h2s_rules() {
     }
 }
 
-#[test]
-fn the_engines_h2_text_is_h2s_own() {
-    {
-        // a raw statement as written on the product's H2, the engine's text too (the engine-text dialects' own entry,
-        // fromEngineText, went 2026-11-30)
-        let spec = H2;
-        assert_eq!(
-            ok(spec, "raw", r#"{"statement":"create schema S","writtenFor":"H2"}"#),
-            r#""create schema S""#
-        );
-        assert_eq!(
-            ok(spec, "raw", r#"{"statement":"create schema S","writtenFor":null}"#),
-            r#""create schema S""#
-        );
-    }
-}
+// (the_engines_h2_text_is_h2s_own, a raw statement as written on the product's H2: gone 2026-12-08 with the op "raw",
+// main's SqlDialect.raw, #153 `85546560c6`; the owner's ruling 54 -- unknown on every dialect, seam/tests.rs)
 
 #[test]
 fn wire_names_and_scripts_are_the_interfaces_defaults() {
@@ -281,7 +267,7 @@ fn the_seam_opens_the_h2_family_and_names_every_dialect_it_answers() {
     ] {
         assert_eq!(
             dispatch(spec, "facts", "{}").unwrap_err().message,
-            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style, settings"
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, settings"
         );
     }
     for op in OPS {

@@ -286,8 +286,9 @@ pub trait SqlDialect {
     /// `payload` from on this database -- one bound parameter the database splits ([`DataPayload::bound`]) or the
     /// statement's own rows ([`inline_rows`]). Each dialect answers its own, no default.
     fn deliver(&self, payload: &DataPayload) -> Result<SqlSource, Refusal>;
-    /// Java's `raw(statement, writtenFor)`: authored raw SQL in this session's language.
-    fn raw(&self, statement: &str, written_for: Option<&str>) -> Result<String, Refusal>;
+    // (`raw(statement, writtenFor)`, authored raw SQL in the session's language: gone 2026-12-08 with main's
+    // SqlDialect.raw, #153 `85546560c6` -- a test's text written for H2 is read into the product's tree by the test
+    // planner, main's setup-SQL build; the owner's ruling 54)
     /// Java's `storedName(name, declaredQuoted)`.
     fn stored_name(&self, name: &str, declared_quoted: bool) -> String;
     /// Java's `physicalName(name)`.

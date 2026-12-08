@@ -27,7 +27,6 @@ use crate::snowflake::Snowflake;
 use crate::sqlite::Sqlite;
 use crate::statement::{AsText, Bind, Binding, RaiseSite, Region, RenderedStatement};
 use crate::trino::Trino;
-use crate::upstream::{Style, styled};
 use lite_json::{Node, Num, Obj, parse, parse_with_depth, to_compact};
 use lite_sql::{
     MAX_DEPTH, RaiseKind, SqlQuery, SqlSource, read_ddl, read_dml, read_expr, read_query, read_source, read_type,
@@ -50,11 +49,12 @@ pub const DIALECTS: &[&str] = &[
     "MongoDb",
 ];
 
-/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none), the style it spells in and
-/// H2's settings, its connection's data (since the merge of main at `2a35b99442`, the owner's ruling 54).
-/// (`engineScanOrder`, legend-engine's scan order the edge's DuckDB read: gone with main's B9, `b014747715`, S446,
-/// merged 2026-12-02; the owner's ruling 52.)
-pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "style", "settings"];
+/// The fields a dialect's spec may hold (`SEAM.md` §2): its name, a server version (none) and H2's settings, its
+/// connection's data (since the merge of main at `2a35b99442`, the owner's ruling 54). (`engineScanOrder`,
+/// legend-engine's scan order the edge's DuckDB read: gone with main's B9, `b014747715`, S446, merged 2026-12-02; the
+/// owner's ruling 52. `style`, the edge's upstream style and the tests' harness's: gone 2026-12-08 with main's
+/// `edge.PureText` dialects and `compat.HarnessText`, the owner's ruling 54 -- a spec naming one is refused by name.)
+pub const SPEC_FIELDS: &[&str] = &["dialect", "server", "settings"];
 
 /// Every op the seam answers (`SEAM.md`, "Ops").
 pub const OPS: &[&str] = &[
@@ -70,7 +70,6 @@ pub const OPS: &[&str] = &[
     "physicalName",
     "storedName",
     "insertColumnName",
-    "raw",
     "wireTypeName",
     "typingWireName",
     "deliversOwn",
@@ -109,14 +108,14 @@ pub fn dispatch(spec: &str, op: &str, args: &str) -> Result<String, Refusal> {
     Ok(to_compact(&answer(dialect.as_ref(), op, &args)?))
 }
 
-/// The dialect a spec names (`{"dialect": name, "server": null, "style": "upstream" or missing, "settings": [[name,
-/// value], ...] or missing}`), made fresh; a spec names no server version (`server` null or missing, since main's
-/// SqlDialect lost `forServer` on 2026-11-05; merged 2026-11-10). `style` chooses the edge's upstream style (main's
-/// `edge.PureText` dialect of the name; the owner's rulings 48 and 52). `settings` are H2's alone, main's
-/// `new H2(List<Setting>)` (the merge of main at `2a35b99442`: legend-engine's door's H2 is made with legend-engine's;
-/// missing, the product's). Any other field is refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone`
-/// among them: the dialects went 2026-11-30, as main's A2 deleted the Java printers; `engineScanOrder` since
-/// 2026-12-02, with main's B9).
+/// The dialect a spec names (`{"dialect": name, "server": null, "settings": [[name, value], ...] or missing}`), made
+/// fresh; a spec names no server version (`server` null or missing, since main's SqlDialect lost `forServer` on
+/// 2026-11-05; merged 2026-11-10). `settings` are H2's alone, main's `new H2(List<Setting>)` (the merge of main at
+/// `2a35b99442`: legend-engine's door's H2 is made with legend-engine's; missing, the product's). Any other field is
+/// refused by name (the engine-text dialects' `quoteIdentifiers` and `timeZone` among them: the dialects went
+/// 2026-11-30, as main's A2 deleted the Java printers; `engineScanOrder` since 2026-12-02, with main's B9; `style` since
+/// 2026-12-08, the owner's ruling 54: main deleted the edge's and the tests' harness's dialects, so the product's is
+/// every dialect's one style).
 pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
     let spec = parse(spec).map_err(json)?;
     let Node::Obj(spec) = spec else {
@@ -136,27 +135,6 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
             SPEC_FIELDS.join(", ")
         )));
     }
-    // the style the dialect spells in (the owner's rulings 48 and 52): the product's, the edge's upstream style (main's
-    // `edge.PureText` dialects), or the tests' harness style (main's `compat.HarnessText` DuckDb and Postgres)
-    let style = match spec.str_or_null("style").map_err(json)? {
-        None => Style::Product,
-        Some(Style::UPSTREAM) => Style::Upstream,
-        Some(Style::HARNESS) => Style::Harness,
-        Some(other) => {
-            return Err(Refusal::illegal_argument(format!(
-                "unknown style '{other}': a dialect spells in the product's (no style), the edge's ('{}') or the \
-                 tests' harness's ('{}')",
-                Style::UPSTREAM,
-                Style::HARNESS
-            )));
-        }
-    };
-    if style == Style::Harness && !Style::HARNESSED.contains(&name) {
-        return Err(Refusal::illegal_argument(format!(
-            "the tests' harness style is {}'s alone (main's compat.HarnessText), not {name}'s",
-            Style::HARNESSED.join("'s and ")
-        )));
-    }
     // H2's settings, its connection's data (main's `new H2(List<Setting>)`, L6, 2026-12-03; the owner's ruling 54): a
     // list of [name, value]; missing, the product's H2
     let settings = settings_of(&spec)?;
@@ -166,24 +144,21 @@ pub fn open(spec: &str) -> Result<Box<dyn SqlDialect>, Refusal> {
         )));
     }
     let dialect: Box<dyn SqlDialect> = match name {
-        "DuckDb" => Box::new(styled(DuckDb::new(), style)),
-        "H2" => Box::new(styled(
-            match settings {
-                Some(s) => H2::with_settings(s)?,
-                None => H2::new(),
-            },
-            style,
-        )),
-        "Postgres" => Box::new(styled(Postgres::new(), style)),
-        "SQLite" => Box::new(styled(Sqlite::new(), style)),
-        "Trino" => Box::new(styled(Trino::new(), style)),
-        "Databricks" => Box::new(styled(Databricks::new(), style)),
-        "ClickHouse" => Box::new(styled(ClickHouse::new(), style)),
-        "BigQuery" => Box::new(styled(BigQuery::new(), style)),
-        "Snowflake" => Box::new(styled(Snowflake::new(), style)),
-        "MariaDb" => Box::new(styled(MariaDb::new(), style)),
-        "MySql" => Box::new(styled(MariaDb::mysql(), style)),
-        "MongoDb" => Box::new(styled(MongoDb::new(), style)),
+        "DuckDb" => Box::new(DuckDb::new()),
+        "H2" => Box::new(match settings {
+            Some(s) => H2::with_settings(s)?,
+            None => H2::new(),
+        }),
+        "Postgres" => Box::new(Postgres::new()),
+        "SQLite" => Box::new(Sqlite::new()),
+        "Trino" => Box::new(Trino::new()),
+        "Databricks" => Box::new(Databricks::new()),
+        "ClickHouse" => Box::new(ClickHouse::new()),
+        "BigQuery" => Box::new(BigQuery::new()),
+        "Snowflake" => Box::new(Snowflake::new()),
+        "MariaDb" => Box::new(MariaDb::new()),
+        "MySql" => Box::new(MariaDb::mysql()),
+        "MongoDb" => Box::new(MongoDb::new()),
         other => {
             return Err(Refusal::illegal_argument(format!(
                 "unknown dialect '{other}': Rust answers {}",
@@ -298,7 +273,6 @@ fn answer(d: &dyn SqlDialect, op: &str, a: &Obj) -> Result<Node, Refusal> {
         "physicalName" => text(d.physical_name(string(a, "name")?)),
         "storedName" => text(d.stored_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
         "insertColumnName" => text(d.insert_column_name(string(a, "name")?, boolean(a, "declaredQuoted")?)),
-        "raw" => text(d.raw(string(a, "statement")?, string_or_null(a, "writtenFor")?)?),
         "wireTypeName" => text(d.wire_type_name(string_or_null(a, "driverTypeName")?)),
         "typingWireName" => d
             .typing_wire_name(string_or_null(a, "driverTypeName")?)

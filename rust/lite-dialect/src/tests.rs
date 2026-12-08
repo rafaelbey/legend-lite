@@ -6,8 +6,7 @@
 //! The golden dump holds the rest (`tests/dialect_differential.rs`).
 
 use crate::build::{call, int_lit, string_lit};
-use crate::java::{big_decimal_plain, plain_float, split, strip};
-use crate::raw_sql::translated;
+use crate::java::{big_decimal_plain, plain_float, strip};
 use crate::statement::{AsText, Bind, Binding, Region, RenderedStatement, list_text};
 use crate::{AnsiSqlRenderer, DuckDb, Refusal, SqlDialect, SqlWriter, ansi};
 use lite_sql::{
@@ -443,11 +442,8 @@ fn a_decimal_unit_is_bigdecimals_text() {
 }
 
 #[test]
-fn javas_split_and_strip() {
-    assert_eq!(split("a,b,,", ','), vec!["a", "b"]);
-    assert_eq!(split("", ','), vec![""]);
-    assert_eq!(split(",", ','), Vec::<&str>::new());
-    assert_eq!(split(",a", ','), vec!["", "a"]);
+fn javas_strip() {
+    // (Java's one-character split: gone 2026-12-08 with src/raw_sql.rs, its one reader; the owner's ruling 54)
     // Java's isWhitespace takes the separators U+001C..U+001F but not the no-break space
     assert_eq!(strip("\u{1F} a\u{A0}"), "a\u{A0}");
 }
@@ -855,45 +851,8 @@ fn ddl_and_dml_spell_the_stores_names() {
     );
 }
 
-#[test]
-fn the_engines_h2_text_is_translated_for_duckdb() {
-    let same = |s: String| s;
-    let bare = |s: &str| s.to_owned();
-    assert_eq!(
-        translated("select count(*) from (select 1 as x)", &same, &bare),
-        "select count(*) AS \"COUNT(*)\" from (select 1 as x)"
-    );
-    assert_eq!(translated("select 1 as A", &same, &bare), "select 1 as A");
-    assert_eq!(
-        translated(
-            "create table T(id INT, float FLOAT, b BIT, PRIMARY KEY(id))",
-            &same,
-            &bare
-        ),
-        "create table T(\"id\" INT, \"float\" DOUBLE, \"b\" BOOLEAN, PRIMARY KEY(id))"
-    );
-    assert_eq!(
-        translated(
-            "insert into T (id, \"x\", name) values (1, 2, CURRENT_TIMESTAMP())",
-            &same,
-            &bare
-        ),
-        "insert into T (\"id\", \"x\", \"name\") values (1, 2, CURRENT_TIMESTAMP)"
-    );
-    assert_eq!(
-        translated("Drop schema S if exists cascade", &same, &bare),
-        "Drop schema if exists S cascade"
-    );
-    assert_eq!(
-        translated("create schema S", &same, &bare),
-        "Create schema if not exists S"
-    );
-    assert_eq!(
-        translated("create schema if not exists S", &same, &bare),
-        "create schema if not exists S"
-    );
-    assert_eq!(translated("SELECT H2VERSION( )", &same, &bare), "SELECT '2.1.214'");
-}
+// (the_engines_h2_text_is_translated_for_duckdb, src/raw_sql.rs's translation of legend-engine's H2 text: gone
+// 2026-12-08 with it, main's RawSqlBoundary and compat.HarnessText deleted by #153 `85546560c6`; the owner's ruling 54)
 
 #[test]
 fn a_bound_payload_is_split_by_its_database_and_a_file_url_is_a_bound_pointer() {
@@ -1034,11 +993,8 @@ fn the_pass_pipeline_runs_in_javas_order() {
             "StoredReads",
         ]
     );
-    // the compatibility edge's DuckDB runs the product's passes (main's PureText at `f9d7c7c530`, merged 2026-12-02:
-    // its spelling passes went with step 8, legend-engine's scan order with B9)
-    let up = crate::upstream::styled(DuckDb::new(), crate::upstream::Style::Upstream);
-    let styled: Vec<&str> = ansi::render_passes(&up).iter().map(|p| p.name()).collect();
-    assert_eq!(styled, names);
+    // (the compatibility edge's DuckDB, the upstream style's, running the same passes: gone 2026-12-08 with the
+    // style, the owner's ruling 54)
 }
 
 #[test]

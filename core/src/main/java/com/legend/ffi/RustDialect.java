@@ -37,9 +37,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class RustDialect implements SqlDialect {
 
     private final String name;
-    /** The spec's further fields, asked at each call (SEAM.md §2): none for the product's dialects; the style a caller
-     *  chooses, and what it reads, for the compatibility edge's ({@link RustDialects#dialect(String,
-     *  java.util.function.Supplier)}). */
+    /** The spec's further fields, asked at each call (SEAM.md §2): none for the product's dialects; H2's settings, its
+     *  connection's data, for an H2 made with settings not the product's ({@link RustDialects#dialect(String,
+     *  java.util.function.Supplier)}; the merge of main at 2a35b99442: until then also the compatibility edge's
+     *  style, deleted with main's edge dialects, the owner's ruling 54). */
     private final java.util.function.Supplier<Map<String, Object>> fields;
 
     /** The facts, read once by this dialect object. */
@@ -64,8 +65,7 @@ public final class RustDialect implements SqlDialect {
     private String spec() {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("dialect", name);
-        // asked at each call: what a style reads may change between calls, as main's edge dialects read it at each
-        // render
+        // asked at each call, as main's dialects read their fields at each render
         s.putAll(fields.get());
         return Json.toCompact(s);
     }
@@ -548,7 +548,7 @@ public final class RustDialect implements SqlDialect {
         };
     }
 
-    /** {@inheritDoc} The name the library knows it by (Java's simple class name), whatever its style. */
+    /** {@inheritDoc} The name the library knows it by (Java's simple class name). */
     @Override
     public String dialectName() {
         return name;

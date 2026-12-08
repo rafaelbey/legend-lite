@@ -98,9 +98,6 @@ impl SqlDialect for Plain {
         let _ = load;
         unreachable!()
     }
-    fn raw(&self, s: &str, _: Option<&str>) -> Result<String, Refusal> {
-        Ok(s.into())
-    }
     fn stored_name(&self, n: &str, _: bool) -> String {
         n.into()
     }
@@ -219,28 +216,21 @@ fn the_spec_carries_no_scan_order() {
     let join = r#"{"_type":"select","projections":[],"distinct":false,"from":{"_type":"join","left":{"_type":"table","name":"A","alias":"t0","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"right":{"_type":"table","name":"B","alias":"t1","outputs":[],"call":false,"storedTypes":{},"quoting":{"schema":false,"table":false}},"kind":"INNER","on":{"_type":"call","type":{"_type":"typed","sqlType":{"_type":"scalar","name":"BOOLEAN"},"nullable":true},"fn":"EQUAL","args":[{"_type":"column","type":{"_type":"unknown"},"table":"t0","name":"K","origin":"PHYSICAL"},{"_type":"column","type":{"_type":"unknown"},"table":"t1","name":"K","origin":"PHYSICAL"}]},"outputs":[]},"where":null,"groupBy":[],"having":null,"qualify":null,"orderBy":[],"limit":3,"offset":null,"outputs":[]}"#;
     let plain = ok("query.render", &wrap("query", join));
     assert!(!plain.contains("rowid"), "{plain}");
-    // the edge's DuckDB orders nothing it was not asked to (main's B9, `b014747715`, S446, merged 2026-12-02: legend-
-    // engine's scan order and the corpus's legend.exec.engineScanOrder deleted; the owner's ruling 52)
-    let upstream = dispatch(
-        r#"{"dialect":"DuckDb","server":null,"style":"upstream"}"#,
-        "query.render",
-        &wrap("query", join),
-    )
-    .unwrap();
-    assert_eq!(upstream, plain);
+    // (the edge's DuckDB, the upstream style's, ordering nothing it was not asked to -- main's B9, `b014747715`, S446,
+    // merged 2026-12-02: gone 2026-12-08 with the style, the owner's ruling 54)
     // missing: as written; the flag, on or off, anywhere: no field of a spec, refused by name; its count, no op
     let bare = dispatch(r#"{"dialect":"DuckDb"}"#, "query.render", &wrap("query", join)).unwrap();
     assert_eq!(bare, plain);
     for spec in [
-        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":true}"#,
-        r#"{"dialect":"DuckDb","style":"upstream","engineScanOrder":false}"#,
+        r#"{"dialect":"DuckDb","server":null,"engineScanOrder":true}"#,
+        r#"{"dialect":"DuckDb","engineScanOrder":false}"#,
         r#"{"dialect":"DuckDb","engineScanOrder":true}"#,
     ] {
         let r = dispatch(spec, "query.render", &wrap("query", join)).unwrap_err();
         assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
         assert_eq!(
             r.message,
-            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, style, settings"
+            "a dialect's spec holds no field 'engineScanOrder': its fields are dialect, server, settings"
         );
     }
     assert_eq!(
@@ -312,24 +302,8 @@ fn names_are_spelled_by_duckdbs_rules() {
     );
 }
 
-#[test]
-fn raw_text_is_run_as_written_and_only_the_engines_text_op_translates() {
-    // the product runs a raw statement as written, the engine's H2 text too (main's 21102e98f5): the translation is
-    // the compatibility edge's
-    assert_eq!(
-        ok("raw", r#"{"statement":"create schema S","writtenFor":"H2"}"#),
-        r#""create schema S""#
-    );
-    assert_eq!(
-        ok("raw", r#"{"statement":"create schema S","writtenFor":"DuckDB"}"#),
-        r#""create schema S""#
-    );
-    assert_eq!(
-        ok("raw", r#"{"statement":"create schema S","writtenFor":null}"#),
-        r#""create schema S""#
-    );
-    assert_eq!(ok("raw", r#"{"statement":"create schema S"}"#), r#""create schema S""#);
-}
+// (raw_text_is_run_as_written_and_only_the_engines_text_op_translates: gone 2026-12-08 with the op "raw", main's
+// SqlDialect.raw, #153 `85546560c6`; the owner's ruling 54 -- the_spec_holds_no_style_and_the_seam_no_raw_op)
 
 #[test]
 fn wire_names_fold_and_nothing_is_delivered_by_a_convention() {
@@ -638,10 +612,10 @@ fn the_seam_refuses_what_it_cannot_read() {
         "missing field 'dialect'"
     );
     assert_eq!(
-        dispatch(r#"{"dialect":"DuckDb","style":7}"#, "facts", "{}")
+        dispatch(r#"{"dialect":"DuckDb","settings":7}"#, "facts", "{}")
             .unwrap_err()
             .message,
-        "field 'style' is a number, not a string"
+        "a dialect's settings are a list of [name, value], each a string"
     );
     // the JSON reader's own words (Json.parse's IllegalArgumentException)
     let r = dispatch("{", "facts", "{}").unwrap_err();
@@ -1181,57 +1155,43 @@ fn h2s_settings_are_the_specs_data() {
 }
 
 #[test]
-fn the_spec_chooses_the_edges_upstream_style() {
-    // the ruling 48 style: main's edge.PureText dialect of the name; any other style, or field, refused by name
-    let up = |d: &str| format!(r#"{{"dialect":"{d}","style":"upstream"}}"#);
-    let harness = |d: &str| format!(r#"{{"dialect":"{d}","style":"harness"}}"#);
-    let raw = r#"{"statement":"Create Table f(x FLOAT, order INT)","writtenFor":"H2"}"#;
-    assert_eq!(ok("raw", raw), r#""Create Table f(x FLOAT, order INT)""#);
-    // legend-engine's H2 text is translated by the tests' harness's DuckDB and Postgres alone (main's
-    // compat.HarnessText, ce78537498, merged 2026-12-02; the owner's ruling 52): the edge runs it as written
-    assert_eq!(
-        dispatch(&harness("DuckDb"), "raw", raw).unwrap(),
-        r#""Create Table f(\"x\" DOUBLE, \"order\" INT)""#
-    );
-    assert_eq!(
-        dispatch(&harness("Postgres"), "raw", raw).unwrap(),
-        r#""Create Table f(\"x\" DOUBLE PRECISION, \"order\" INT)""#
-    );
-    for d in ["DuckDb", "Postgres", "H2"] {
+fn the_spec_holds_no_style_and_the_seam_no_raw_op() {
+    // (the_spec_chooses_the_edges_upstream_style, rulings 48 and 52's styles -- main's edge.PureText dialects and the
+    // tests' harness's compat.HarnessText DuckDb and Postgres: gone 2026-12-08 with main's, the owner's ruling 54)
+    // a style, any, is no field of a spec: refused by name, whatever its value, on every dialect
+    for d in DIALECTS {
+        for style in [r#""upstream""#, r#""harness""#, r#""pure""#, "7", "null"] {
+            let spec = format!(r#"{{"dialect":"{d}","style":{style}}}"#);
+            let r = dispatch(&spec, "facts", "{}").unwrap_err();
+            assert_eq!(r.class, Refusal::ILLEGAL_ARGUMENT, "{spec}");
+            assert_eq!(
+                r.message, "a dialect's spec holds no field 'style': its fields are dialect, server, settings",
+                "{spec}"
+            );
+        }
+        // the raw statement's op went with main's SqlDialect.raw (#153, `85546560c6`): unknown by name
+        let spec = format!(r#"{{"dialect":"{d}"}}"#);
+        let r = dispatch(&spec, "raw", r#"{"statement":"select 1","writtenFor":"H2"}"#).unwrap_err();
         assert_eq!(
-            dispatch(&up(d), "raw", raw).unwrap(),
-            r#""Create Table f(x FLOAT, order INT)""#
+            (r.class, r.message.as_str()),
+            (Refusal::ILLEGAL_ARGUMENT, "unknown dialect op 'raw'"),
+            "{d}"
         );
     }
-    // text written for another database runs as written in the harness too
-    let other = r#"{"statement":"Create Table f(x FLOAT)","writtenFor":"DuckDB"}"#;
-    assert_eq!(
-        dispatch(&harness("DuckDb"), "raw", other).unwrap(),
-        r#""Create Table f(x FLOAT)""#
-    );
-    // the harness style is DuckDB's and Postgres's alone (main has no other harness class): refused by name elsewhere
-    assert_eq!(
-        dispatch(&harness("H2"), "raw", raw).unwrap_err().message,
-        "the tests' harness style is DuckDb's and Postgres's alone (main's compat.HarnessText), not H2's"
-    );
-    // the harness's other hooks are the product's: its facts are the product dialect's
-    assert_eq!(
-        dispatch(&harness("Postgres"), "facts", "{}").unwrap(),
-        dispatch(r#"{"dialect":"Postgres"}"#, "facts", "{}").unwrap()
-    );
-    // the product's own H2 settings on the product's H2, and on the edge's: since the merge of main at 2a35b99442 the
-    // settings are H2's data (the spec's `settings`, h2s_settings_are_the_specs_data), not the style's
-    let facts = |spec: &str| lite_json::parse(&dispatch(spec, "facts", "{}").unwrap()).unwrap();
-    let settings = |spec: &str| lite_json::to_compact(facts(spec).as_obj().unwrap().get("databaseSettings").unwrap());
-    assert!(settings(r#"{"dialect":"H2"}"#).contains(r#"('MODE', 'REGULAR'), ('DEFAULT_NULL_ORDERING', 'LOW')"#));
-    assert_eq!(settings(&up("H2")), settings(r#"{"dialect":"H2"}"#));
-    assert_eq!(
-        dispatch(r#"{"dialect":"DuckDb","style":"pure"}"#, "facts", "{}")
-            .unwrap_err()
-            .message,
-        "unknown style 'pure': a dialect spells in the product's (no style), the edge's ('upstream') or the tests' \
-         harness's ('harness')"
-    );
+    // a raw source inside a query is written as written, legend-engine's H2 text too, on DuckDB and Postgres as on
+    // every other (main's AnsiSqlRenderer: no dialect translates it since the setup-SQL build, 2026-12-05)
+    let raw_h2 = RAW_SELECT
+        .replace(r#""sql":"select 3 as V""#, r#""sql":"select 3 as V from dual""#)
+        .replace(r#""writtenFor":"DuckDB""#, r#""writtenFor":"H2""#);
+    for d in ["DuckDb", "Postgres", "H2"] {
+        let text = dispatch(
+            &format!(r#"{{"dialect":"{d}"}}"#),
+            "query.render",
+            &wrap("query", &raw_h2),
+        )
+        .unwrap();
+        assert!(text.contains("(select 3 as V from dual) AS "), "{d}: {text}");
+    }
     // the engine-text dialects and their ops went 2026-11-30 (main's A2 deleted the Java printers): unknown by name
     for op in [
         "fromEngineText",

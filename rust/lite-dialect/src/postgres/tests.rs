@@ -1277,43 +1277,9 @@ fn a_nested_store_column_is_read_as_jsonb() {
 }
 
 // ---- the engine's text
-
-#[test]
-fn the_engines_h2_text_is_read_with_postgres_types_and_folded_bare_names() {
-    let d = Postgres::new();
-    // the tests' harness's Postgres's raw translation (main's compat.HarnessText.Postgres.raw, ce78537498; the harness
-    // style, merged 2026-12-02: the edge's until then, ruling 48's upstream style)
-    let up = crate::upstream::styled(Postgres::new(), crate::upstream::Style::Harness);
-    let t = |s: &str| SqlDialect::raw(&up, s, Some("H2")).unwrap();
-    assert_eq!(
-        t("CREATE TABLE S.T (ID INT, Px DOUBLE, F FLOAT, B BIT, Tiny TINYINT, D DOUBLE PRECISION, \"Quoted\" DOUBLE)"),
-        "CREATE TABLE S.T (\"id\" INT, \"px\" DOUBLE PRECISION, \"f\" DOUBLE PRECISION, \"b\" BOOLEAN, \"tiny\" \
-         SMALLINT, \"d\" DOUBLE PRECISION, \"Quoted\" DOUBLE PRECISION)"
-    );
-    // (?i): any case; a word that only starts DOUBLE or TINYINT is left
-    assert_eq!(
-        t("create table t (a double  precision, b doubles, c tinyint2, d Double)"),
-        "create table t (\"a\" double  precision, \"b\" doubles, \"c\" tinyint2, \"d\" DOUBLE PRECISION)"
-    );
-    assert_eq!(
-        t("insert into T (ID, \"Name\") values (1, 'x')"),
-        "insert into T (\"id\", \"Name\") values (1, 'x')"
-    );
-    assert_eq!(
-        t("select CURRENT_TIMESTAMP() from dual"),
-        "select CURRENT_TIMESTAMP from dual"
-    );
-    assert_eq!(d.raw("select 1", Some("H2")), Ok("select 1".into()));
-    // the product runs a raw statement as written, the engine's H2 text too (main's 21102e98f5)
-    assert_eq!(
-        d.raw("CREATE TABLE T (A TINYINT)", Some("H2")),
-        Ok("CREATE TABLE T (A TINYINT)".into())
-    );
-    assert_eq!(
-        d.raw("CREATE TABLE T (A TINYINT)", Some("Postgres")),
-        Ok("CREATE TABLE T (A TINYINT)".into())
-    );
-}
+// (the_engines_h2_text_is_read_with_postgres_types_and_folded_bare_names, the tests' harness's Postgres's raw
+// translation and the product's raw as written: gone 2026-12-08 with main's SqlDialect.raw and compat.HarnessText, #153
+// `85546560c6`; the owner's ruling 54 -- a raw source inside a query is written as written, src/seam/postgres_tests.rs)
 
 // ---- the catalog, the interface
 

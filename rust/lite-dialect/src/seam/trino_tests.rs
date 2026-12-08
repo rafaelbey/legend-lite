@@ -36,7 +36,7 @@ fn facts_are_trinos() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Trino's
     assert_eq!(
         refused(r#"{"dialect":"Trino","timeZone":null}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'timeZone': its fields are dialect, server, settings"
     );
 }
 
@@ -123,19 +123,8 @@ fn names_are_trinos() {
         name("insertColumnName", r#"{"name":"key","declaredQuoted":false}"#),
         r#""\"key\"""#
     );
-    // the engine's H2 text is refused; any other text as written
-    // the engine's H2 text too, as written (main's 21102e98f5)
-    assert_eq!(
-        name(
-            "raw",
-            r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
-        ),
-        r#""insert into T (A) values (1)""#
-    );
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":"Trino"}"#),
-        r#""select 1""#
-    );
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
     // the base's table name: a schema-qualified one each part delimited
     assert_eq!(
         name(

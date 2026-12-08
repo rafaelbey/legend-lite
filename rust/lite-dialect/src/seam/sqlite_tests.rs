@@ -36,7 +36,7 @@ fn facts_are_sqlites() {
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of SQLite's
     assert_eq!(
         refused(r#"{"dialect":"SQLite","quoteIdentifiers":false}"#, "facts", "{}").message,
-        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, style, settings"
+        "a dialect's spec holds no field 'quoteIdentifiers': its fields are dialect, server, settings"
     );
 }
 
@@ -153,19 +153,8 @@ fn names_are_sqlites() {
         name("insertColumnName", r#"{"name":"Amt","declaredQuoted":true}"#),
         r#""\"Amt\"""#
     );
-    // the engine's H2 text is refused; any other text as written
-    // the engine's H2 text too, as written (main's 21102e98f5)
-    assert_eq!(
-        name(
-            "raw",
-            r#"{"statement":"insert into T (A) values (1)","writtenFor":"H2"}"#
-        ),
-        r#""insert into T (A) values (1)""#
-    );
-    assert_eq!(
-        name("raw", r#"{"statement":"select 1","writtenFor":"SQLite"}"#),
-        r#""select 1""#
-    );
+    // (the op "raw", a raw statement's text: gone 2026-12-08 with main's SqlDialect.raw, #153 `85546560c6`, the owner's
+    // ruling 54 -- unknown on every dialect, seam/tests.rs)
     // a same-package test's question: a stored table's name as a query reads it (TempTableAsTest)
     assert_eq!(
         name(

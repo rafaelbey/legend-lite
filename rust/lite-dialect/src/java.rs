@@ -224,18 +224,8 @@ pub fn trim(s: &str) -> &str {
     s.trim_matches(|c: char| c <= ' ')
 }
 
-/// Java's `s.split(sep)` for a one-character literal separator: trailing empty strings dropped, and the whole string
-/// when the separator is not in it.
-pub fn split(s: &str, sep: char) -> Vec<&str> {
-    if !s.contains(sep) {
-        return vec![s];
-    }
-    let mut parts: Vec<&str> = s.split(sep).collect();
-    while parts.last() == Some(&"") {
-        parts.pop();
-    }
-    parts
-}
+// (`split`, Java's `s.split(sep)` for a one-character separator: gone 2026-12-08 with src/raw_sql.rs, its one reader;
+// the owner's ruling 54)
 
 /// Java's `String.equalsIgnoreCase`: as long (in UTF-16 units), and each character equal, equal upper-cased, or equal
 /// lower-cased after upper-casing (`Character.toUpperCase`, `Character.toLowerCase`: a character's own one-character

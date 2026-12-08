@@ -167,7 +167,8 @@ zstd_decompress(
     "",
     "-upstream",
     "-tagged",
-    "-raw",
+    # ("-raw", the raw statements: deleted 2026-12-08, every line op raw -- main's SqlDialect.raw went, #153
+    # 85546560c6; the owner's ruling 54)
 ]]
 
 # The merge of main at f9d7c7c530 (stage C, part C3, 2026-12-07; mir/MANIFEST.tsv): main's own suite at f9d7c7c530,
@@ -185,7 +186,7 @@ zstd_decompress(
     "",
     "-upstream",
     "-harness",
-    "-raw",
+    # ("-raw": deleted 2026-12-08, as suite_8d6bc27c5's)
 ]]
 
 # Java's JDK crashes over the oracles' inputs (2026-12-01; mir/MANIFEST.tsv): main's answers that are an
@@ -220,7 +221,8 @@ _STAGEB_ARMS = [
     "dialectb-raw",
     "dialectb-rows",
     "style-facts",
-    "style-raw",
+    # ("style-raw", legend-engine's H2 texts as each style ran them: deleted 2026-12-08, every line op raw -- main's
+    # SqlDialect.raw went, #153 85546560c6; the owner's ruling 54)
     "style-scan",
     "style-texts",
     "tagged-tagged",
@@ -228,10 +230,9 @@ _STAGEB_ARMS = [
     "tagged-raise",
 ]
 
-# the ops that hold no MirJson: the style's raw statements and facts
+# the ops that hold no MirJson: the style's facts (its raw statements' file went 2026-12-08)
 _STAGEB_NO_MIR = [
     "style-facts",
-    "style-raw",
 ]
 
 [zstd_decompress(
@@ -273,13 +274,13 @@ _STAGEC_ARMS = [
     "decimal",
     "scan",
     "facts",
-    "raw",
+    # ("raw", legend-engine's H2 texts as each style ran them: deleted 2026-12-08, every line op raw -- main's
+    # SqlDialect.raw went, #153 85546560c6; the owner's ruling 54)
 ]
 
-# the ops that hold no MirJson: the raw statements and facts
+# the ops that hold no MirJson: the facts (the raw statements' file went 2026-12-08)
 _STAGEC_NO_MIR = [
     "facts",
-    "raw",
 ]
 
 [zstd_decompress(
