@@ -237,6 +237,40 @@ pub fn split(s: &str, sep: char) -> Vec<&str> {
     parts
 }
 
+/// Java's `String.equalsIgnoreCase`: as long (in UTF-16 units), and each character equal, equal upper-cased, or equal
+/// lower-cased after upper-casing (`Character.toUpperCase`, `Character.toLowerCase`: a character's own one-character
+/// mapping, a character whose full mapping is longer keeping itself, as Java's does).
+pub fn equals_ignore_case(a: &str, b: &str) -> bool {
+    a.encode_utf16().count() == b.encode_utf16().count()
+        && a.chars().zip(b.chars()).all(|(x, y)| char_equals_ignore_case(x, y))
+}
+
+/// Java's `s.regionMatches(true, 0, prefix, 0, prefix.length())`: `s` starts with `prefix`, its characters compared as
+/// [`equals_ignore_case`] compares them.
+pub fn starts_with_ignore_case(s: &str, prefix: &str) -> bool {
+    s.chars().count() >= prefix.chars().count()
+        && prefix
+            .chars()
+            .zip(s.chars())
+            .all(|(x, y)| char_equals_ignore_case(x, y))
+}
+
+fn char_equals_ignore_case(x: char, y: char) -> bool {
+    if x == y {
+        return true;
+    }
+    let (ux, uy) = (one_char(x, x.to_uppercase()), one_char(y, y.to_uppercase()));
+    ux == uy || one_char(ux, ux.to_lowercase()) == one_char(uy, uy.to_lowercase())
+}
+
+/// A case mapping's one character, or `c` itself where the mapping writes more than one.
+fn one_char(c: char, mut mapped: impl Iterator<Item = char>) -> char {
+    match (mapped.next(), mapped.next()) {
+        (Some(m), None) => m,
+        _ => c,
+    }
+}
+
 /// Java's `String.hashCode()`: `s[0]*31^(n-1) + ... + s[n-1]` over the UTF-16 code units, wrapping.
 pub fn string_hash(s: &str) -> i32 {
     s.encode_utf16()

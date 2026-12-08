@@ -3306,8 +3306,8 @@ fn projection_output_name(p: &Projection) -> Option<String> {
 /// The columns a star over `table` (none: every source) passes through from `src`, each a labeled projection, but
 /// those named in `except`: a join's sides in turn, a padded side's columns nullable (as the select's own outputs
 /// expand a star). False when a source it reads declares no columns, whose names only the database knows (Java's
-/// `starred`).
-fn starred(
+/// `starred`; visible to the crate since main's #150: DuckDB's ORDER BY by name reads a star's labels).
+pub(crate) fn starred(
     src: &SqlSource,
     table: Option<&str>,
     except: &[String],

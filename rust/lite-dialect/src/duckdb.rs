@@ -1009,6 +1009,25 @@ impl AnsiSqlRenderer for DuckDb {
         Ok(())
     }
 
+    /// A key that IS one of its select's projections (the same expression; not a column or a literal, short already,
+    /// and an integer literal is a position) is written by that projection's name: the value written once, in the
+    /// select list (Java's `orderByKeys`, main's #150, lean SQL on DuckDB, 2026-12-05: a sort over an extended column
+    /// wrote the column's whole expression again). DuckDB reads an ORDER BY name as one of the select's aliases before
+    /// any input column (probed on 1.5.6: `SELECT -t.a AS a ... ORDER BY a` orders by `-a`; a DISTINCT select's and an
+    /// aggregate's name too), but it matches the name WITHOUT REGARD TO CASE, a quoted name too, and of two that match
+    /// it takes the last without a word (`SELECT -t.a AS "C", t.c AS c ... ORDER BY "C"` orders by `c`: the independent
+    /// audit of lean SQL on DuckDB, M2, 2026-12-05). So a key is written by name only where that name matches exactly
+    /// one label the select writes, compared without regard to case (`labels_written`); otherwise, or where a label is
+    /// not known here, by its expression, as on every other database.
+    fn order_by_keys(&self, w: &mut SqlWriter, s: &SqlSelect) -> Result<(), Refusal> {
+        let labels = self.labels_written(s)?;
+        w.join(&s.order_by, ", ", |w, k| {
+            let k = self.by_output_name(s, k, labels.as_ref())?;
+            self.sort_key(w, &k)
+        })?;
+        Ok(())
+    }
+
     fn supports_qualify(&self) -> bool {
         true
     }
@@ -1330,9 +1349,39 @@ impl AnsiSqlRenderer for DuckDb {
 
     /// A Variant's elements: an array's, a JSON null element kept as JSON's null; any other value the error Pure's
     /// toMany raises.
+    ///
+    /// A value that holds a check of its own ([`holds_a_check`]) is written ONCE (Java's `variantElements`, main's #150,
+    /// lean SQL on DuckDB, 2026-12-05): the check reads its value five times, so writing a nested `toMany(@Variant)` in
+    /// each place made the TEXT five times larger per level. It is bound as the one element of a list and read by the
+    /// lambda's name (`list_extract(list_transform([v], __vj -> ...), 1)`): a lambda reads no row, so the bound value
+    /// may be a lateral's or a nested check's, and the answer, its type (`JSON[]`) and the raised text are the five-fold
+    /// form's. A nested check stands in the list, outside the lambda's body, so the one name never shadows itself. Every
+    /// other value -- a column, a navigation, a cast, a stored read -- is written in each place, as before (DuckDB
+    /// evaluates the repeated value once). The elements of a Variant's elements are the inner check's, written once;
+    /// a value cast to JSON already is not cast again.
     fn variant_elements(&self, w: &mut SqlWriter, args: &[SqlExpr]) -> Result<(), Refusal> {
         let v = arg(args, 0)?;
+        if let SqlExpr::Call {
+            r#fn: SqlFn::VariantElements,
+            ..
+        } = v
+        {
+            // the elements of a Variant's elements ($v->toMany(@Variant)->flatten(~c), whose flatten takes the elements
+            // of its input): the inner is a JSON[] or NULL, which as JSON is an array or NULL, whose elements are the
+            // same list -- the check written once
+            w.expr(self, v, 0)?;
+            return Ok(());
+        }
         let json = |w: &mut SqlWriter| -> Result<(), Refusal> {
+            if let SqlExpr::Cast {
+                target: SqlType::Scalar(Scalar::Json),
+                ..
+            } = v
+            {
+                // a value cast to JSON already: CAST AS JSON passes JSON through untouched, so a second is the same
+                w.expr(self, v, 0)?;
+                return Ok(());
+            }
             w.append("CAST(");
             if stored_variant(v) {
                 self.navigated(w, v)?;
@@ -1342,6 +1391,14 @@ impl AnsiSqlRenderer for DuckDb {
             w.append(" AS JSON)");
             Ok(())
         };
+        if holds_a_check(v) {
+            w.append("list_extract(list_transform([").piece(&json)?;
+            w.append("], __vj -> CASE WHEN json_type(__vj) = 'ARRAY' THEN CAST(json_extract(__vj,");
+            w.append(" '$[*]') AS JSON[]) WHEN __vj IS NULL OR json_type(__vj) = 'NULL' THEN NULL ELSE");
+            w.append(" error('Expect variant that contains an ''ARRAY'', but got ''' || json_type(__vj) || '''')");
+            w.append(" END), 1)");
+            return Ok(());
+        }
         w.append("(CASE WHEN json_type(")
             .piece(&json)?
             .append(") = 'ARRAY' THEN CAST(json_extract(")
@@ -1610,6 +1667,155 @@ impl AnsiSqlRenderer for DuckDb {
     fn csv_load(&self, load: &SqlDml) -> Result<crate::dialect::CsvLoad, Refusal> {
         // its raises sites of the load's one table (main's phase D Phase 2)
         ansi::collecting_sites(self, || self.csv_statements(load), |l, sites| Ok(l.with_sites(sites)))
+    }
+}
+
+/// The labels a select writes, as DuckDB reads them (a delimited one by its body): its aliases, a column's own label, a
+/// star's columns; and how many per-key names it writes (`_pk<n>_<stem>`, the key's place the runner's, so any name
+/// with the per-key prefix may be one of them) (Java's `DuckDb.Labels`, main's #150).
+struct Labels {
+    names: Vec<String>,
+    per_key: usize,
+}
+
+impl Labels {
+    /// How many of these labels `name` matches, as DuckDB matches an ORDER BY name: without regard to case (Java's
+    /// folding is at least as wide as DuckDB's, so it errs toward more matches, and the expression).
+    fn matching(&self, name: &str) -> usize {
+        let same = self
+            .names
+            .iter()
+            .filter(|n| crate::java::equals_ignore_case(name, n))
+            .count();
+        if crate::java::starts_with_ignore_case(name, ansi::PER_KEY_PREFIX) {
+            same + self.per_key
+        } else {
+            same
+        }
+    }
+}
+
+/// Whether `e` holds a `toMany(@Variant)` check anywhere in its tree, through the one structural contract every walker
+/// shares (`children`): the one value `variant_elements` binds once (Java's `holdsACheck`, main's #150).
+fn holds_a_check(e: &SqlExpr) -> bool {
+    if let SqlExpr::Call {
+        r#fn: SqlFn::VariantElements,
+        ..
+    } = e
+    {
+        return true;
+    }
+    crate::typing::children(e).iter().any(|k| holds_a_check(k))
+}
+
+impl DuckDb {
+    /// `s`'s labels ([`Labels`]); `None` where one is not known here: a star over a source that declares no columns, a
+    /// value with no label of lite's (the database's own label is its text) (Java's `labelsWritten`, main's #150).
+    fn labels_written(&self, s: &SqlSelect) -> Result<Option<Labels>, Refusal> {
+        let mut names = Vec::new();
+        let mut per_key = 0;
+        for p in &s.projections {
+            let implicit = if p.alias.is_none() {
+                self.implicit_label(p)?
+            } else {
+                None
+            };
+            if p.out.as_ref().is_some_and(|o| o.origin == Origin::PerKey)
+                || matches!(&p.expr, SqlExpr::Column(c) if c.origin == Some(Origin::PerKey))
+            {
+                per_key += 1;
+            } else if let Some(alias) = &p.alias {
+                names.push(self.label_read(&self.alias_ident(alias)));
+            } else if let Some(implicit) = implicit {
+                names.push(self.label_read(&implicit));
+            } else if let SqlExpr::Column(c) = &p.expr {
+                names.push(self.label_read(&self.column_name(c)?));
+            } else if let SqlExpr::Star { table, .. } | SqlExpr::StarExcept { table, .. } = &p.expr {
+                let except: &[String] = match &p.expr {
+                    SqlExpr::StarExcept { except, .. } => except,
+                    _ => &[],
+                };
+                let mut spelled = Vec::new();
+                if !ansi::starred(&s.from, table.as_deref(), except, false, &mut spelled)? {
+                    return Ok(None);
+                }
+                for sp in &spelled {
+                    let alias = sp
+                        .alias
+                        .as_deref()
+                        .ok_or_else(|| Refusal::null_pointer("a starred projection without its alias"))?;
+                    names.push(self.label_read(&self.alias_ident(alias)));
+                }
+            } else {
+                return Ok(None);
+            }
+        }
+        Ok(Some(Labels { names, per_key }))
+    }
+
+    /// A written identifier as DuckDB reads it: a delimited one's body, its doubled quotes single (Java's `labelRead`).
+    fn label_read(&self, written: &str) -> String {
+        let quote = self.lexicon().quote_char();
+        if ansi::quoted_identifier(written, quote) {
+            let q = quote.to_string();
+            let body = &written[quote.len_utf8()..written.len() - quote.len_utf8()];
+            body.replace(&format!("{q}{q}"), &q)
+        } else {
+            written.to_owned()
+        }
+    }
+
+    /// `k` written by the name of the one projection that IS it (`order_by_keys`), else as it is (Java's
+    /// `byOutputName`).
+    fn by_output_name<'a>(
+        &self,
+        s: &SqlSelect,
+        k: &'a lite_sql::SortKey,
+        labels: Option<&Labels>,
+    ) -> Result<Cow<'a, lite_sql::SortKey>, Refusal> {
+        let Some(labels) = labels else {
+            return Ok(Cow::Borrowed(k));
+        };
+        if matches!(
+            k.expr,
+            SqlExpr::Column(_) | SqlExpr::IntLit { .. } | SqlExpr::StringLit { .. }
+        ) {
+            return Ok(Cow::Borrowed(k));
+        }
+        let mut only: Option<&Projection> = None;
+        for p in &s.projections {
+            if p.expr == k.expr {
+                if only.is_some() {
+                    return Ok(Cow::Borrowed(k));
+                }
+                only = Some(p);
+            }
+        }
+        let Some(only) = only else {
+            return Ok(Cow::Borrowed(k));
+        };
+        let Some(alias) = &only.alias else {
+            return Ok(Cow::Borrowed(k));
+        };
+        if only.out.as_ref().is_some_and(|o| o.origin == Origin::PerKey) {
+            return Ok(Cow::Borrowed(k));
+        }
+        let by_name = Column {
+            table: None,
+            name: alias.clone(),
+            r#type: TypeFact::Unknown,
+            origin: Some(Origin::Derived),
+        };
+        let written = self.column_ref(&by_name)?;
+        if written != self.alias_ident(alias) || labels.matching(&self.label_read(&written)) != 1 {
+            return Ok(Cow::Borrowed(k));
+        }
+        Ok(Cow::Owned(crate::build::sort_key(
+            SqlExpr::Column(by_name),
+            k.ascending,
+            k.null_order,
+            k.output_name.clone(),
+        )))
     }
 }
 
