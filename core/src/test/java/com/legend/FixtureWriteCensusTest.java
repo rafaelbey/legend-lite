@@ -94,11 +94,12 @@ class FixtureWriteCensusTest {
      *  E's side's one (CatalogModelTest) and main's twenty-five, joined. 925, 947 -> 950 (2026-11-14, merged main
      *  3a217086a (#81) into the separation stream, measured by the census's run on the merged tree): both sides' moves
      *  together. 948/950 -> 951 (2026-11-15, merged main cf865632c (#101) into claude/total-wall-e, measured by the
-     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. 951 -> 952 (2026-12-07, the Arrow
-     *  data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3): the Arrow scorecard's generated relation,
-     *  1,000,000 rows from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1). A ceiling raised:
-     *  proposed by the contributor, awaiting the owner's word. */
-    private static final int CEILING = 952;
+     *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. 951 held (2026-12-08, the Arrow
+     *  data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3, merged with main f671c5f211 (#166), measured
+     *  by the census's run on the merged tree): the Arrow scorecard's generated relation, 1,000,000 rows from DuckDB's
+     *  range(), which no model's data can say (ArrowScorecardTest, 1), in the room main's deletion of TsLineSpikeTest's
+     *  one left (the CI clean sheet, 2026-12-07); the branch's raise to 952 is undone. */
+    private static final int CEILING = 951;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -243,7 +244,8 @@ class FixtureWriteCensusTest {
             // 4 -> 3 (2026-12-06, the setup-SQL build's part 10, the orchestrator's ruling on SQLite's ISO check): the
             // ticks are written as the dialect writes a date-time literal, no literal INSERT of the test's own
             Map.entry("core/src/test/java/com/legend/integration/TsIslandTest.java", 3),
-            Map.entry("core/src/test/java/com/legend/integration/TsLineSpikeTest.java", 1),
+            // TsLineSpikeTest.java's entry (1) went with the file: the CI clean sheet, 2026-12-07, the user's "9 look
+            // okay to delete too"
             Map.entry("core/src/test/java/com/legend/integration/TsReplayTest.java", 1),
             Map.entry("core/src/test/java/com/legend/integration/TsScaleMeasureTest.java", 5),
             Map.entry("core/src/test/java/com/legend/sql/dialect/SelectLayersTest.java", 2),
