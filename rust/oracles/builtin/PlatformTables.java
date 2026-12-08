@@ -46,8 +46,11 @@ import java.util.stream.Collectors;
  * {@code WalledBodies}, the {@code Implementation} enums, {@code PlatformPure} (its ids, decisions, and {@code adopt} over
  * every system function: with itself bodiless, with its last parameter renamed, with the next function), the platform's
  * declarations (the catalog, the prelude's functions, the system metamodel's) as a {@code DeclarationTable}, the
- * {@code ImplementationTable} over them from the registrations the platform and builtin hold (the lowering's keys,
- * feature overrides and members empty), the same over the catalog alone, and the tables of the platform tests' cases.
+ * {@code ImplementationTable} over them from the registrations the platform and builtin hold (the lowering's keys and
+ * members empty), the same over the catalog alone, and the tables of the platform tests' cases. (The registrations'
+ * feature overrides, their third component, were deleted by main's #148 (L4, 98a6a567c8): eleven components, every
+ * case without its overrides map as main's ImplementationTableTest has it -- the merge of main at 2a35b99442, stage D,
+ * 2026-12-08.)
  *
  * <p>A row is written by hand (an {@code Implementation} holds family classes, which the record codec has no rule
  * for): its kind, then its fields, a set as its members' names joined by {@code ,} in its order (a family by its
@@ -294,7 +297,7 @@ final class PlatformTables {
     // ---------------------------------------------------------------- the implementations
 
     /** The platform's registrations, as PlatformRegistrations assembles them but for the lowering's: no lowering
-     *  keys, no feature overrides, no members. The walled natives (a {@code Map.of}) and each form's FQNs (a
+     *  keys, no members. The walled natives (a {@code Map.of}) and each form's FQNs (a
      *  {@code Set.of}) are handed sorted. */
     private static Registrations platformRegistrations() {
         Map<Class<? extends NativeFn.Member>, List<NativeFunctionDefinition>> families = new LinkedHashMap<>();
@@ -319,7 +322,7 @@ final class PlatformTables {
         for (Subsumed s : Subsumed.values()) {
             subsumed.add(s.fqn());
         }
-        return new Registrations(Pure.all(), Map.of(), Map.of(), families, forms, walledNatives,
+        return new Registrations(Pure.all(), Map.of(), families, forms, walledNatives,
                 WalledBodies.reasons(), subsumed, Map.of(), PlatformPure.ids(), PlatformPure.upstreamBodies(),
                 PlatformPure.refusedVersions());
     }
@@ -429,19 +432,19 @@ final class PlatformTables {
     }
 
     private static Registrations registrations(List<NativeFunctionDefinition> catalog,
-            Map<Implementation.Position, Set<FunctionId>> keys, Map<Feature, Set<FunctionId>> overrides,
+            Map<Implementation.Position, Set<FunctionId>> keys,
             Map<Class<? extends NativeFn.Member>, List<NativeFunctionDefinition>> families,
             Map<CoreFn, Set<String>> forms, Map<String, String> walledNatives, Map<String, WalledBodies.Wall> walls,
             Set<String> subsumed, Map<Class<? extends NativeFn.Member>, Set<ClassMember>> members,
             Set<FunctionId> platformPure, Map<FunctionId, String> upstreamBodies,
             Map<FunctionId, WalledBodies.Wall> refusedVersions) {
-        return new Registrations(catalog, keys, overrides, families, forms, walledNatives, walls, subsumed, members,
+        return new Registrations(catalog, keys, families, forms, walledNatives, walls, subsumed, members,
                 platformPure, upstreamBodies, refusedVersions);
     }
 
     /** No registrations but the catalog's. */
     private static Registrations none(List<NativeFunctionDefinition> catalog) {
-        return registrations(catalog, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(),
+        return registrations(catalog, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(),
                 Set.of(), Map.of(), Map.of());
     }
 
@@ -482,37 +485,37 @@ final class PlatformTables {
             concat(List.of(upper), declare("function my::pkg::twice(x:Integer[1]):Integer[1] { $x }")),
             none(List.of(upper))});
         cases.put("loweringKey", new Object[] {List.of(upper),
-            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(), Map.of(),
+            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(),
                     Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of(), Map.of())});
         cases.put("danglingKey", new Object[] {List.of(upper),
             registrations(List.of(upper),
                     map(Implementation.Position.SCALAR, set(new FunctionId("no::such::function_String_1__String_1_"))),
-                    Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of(), Map.of())});
+                    Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of(), Map.of())});
         cases.put("familyAndForm", new Object[] {List.of(upper, lower),
-            registrations(List.of(upper, lower), Map.of(), Map.of(), map(NativeFn.Verdict.class, List.of(upper)),
+            registrations(List.of(upper, lower), Map.of(), map(NativeFn.Verdict.class, List.of(upper)),
                     map(CoreFn.FILTER, set(lower.qualifiedName())), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(),
                     Map.of(), Map.of())});
         cases.put("formWithRule", new Object[] {List.of(upper),
-            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(), Map.of(),
+            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(),
                     map(CoreFn.MAP, set(upper.qualifiedName())), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(),
                     Map.of(), Map.of())});
         cases.put("refusalBesideImplementation", new Object[] {List.of(upper),
-            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(), Map.of(),
+            registrations(List.of(upper), map(Implementation.Position.SCALAR, set(id(upper))), Map.of(),
                     Map.of(), map(upper.qualifiedName(), "an effect"), Map.of(), Set.of(), Map.of(), Set.of(),
                     Map.of(), Map.of())});
         cases.put("twoForms", new Object[] {List.of(upper),
-            registrations(List.of(upper), Map.of(), Map.of(), Map.of(),
+            registrations(List.of(upper), Map.of(), Map.of(),
                     map(CoreFn.MAP, set(upper.qualifiedName()), CoreFn.FILTER, set(upper.qualifiedName())),
                     Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Map.of(), Map.of())});
         cases.put("refusalKinds", new Object[] {
             concat(List.of(upper), declare("function my::pkg::printer(x:Integer[1]):Integer[1] { $x }")),
-            registrations(List.of(upper), Map.of(), Map.of(), Map.of(), Map.of(),
+            registrations(List.of(upper), Map.of(), Map.of(), Map.of(),
                     map(upper.qualifiedName(), "an effect"),
                     map("my::pkg::printer", new WalledBodies.Wall(WalledBodies.Kind.ENGINE_MACHINERY, "the printer"),
                             "my::pkg::Cls$prop$derived", new WalledBodies.Wall(WalledBodies.Kind.CANNOT_IMPLEMENT, "x")),
                     Set.of(), Map.of(), Set.of(), Map.of(), Map.of())});
         cases.put("subsumedDangling", new Object[] {List.of(upper),
-            registrations(List.of(upper), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+            registrations(List.of(upper), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
                     set("no::such::program"), Map.of(), Set.of(), Map.of(), Map.of())});
 
         // the members a family implements, matched by a lifted declaration's provenance
@@ -524,13 +527,14 @@ final class PlatformTables {
                 .withSynthesizedFrom(new FunctionDefinition.Synthesized(SynthHat.CONSTRAINT, "my::pkg::Cls", "derived"));
         FunctionDefinition plain = fd("function my::pkg::plain(x:Integer[1]):Integer[1] { $x }");
         cases.put("members", new Object[] {List.of(derived, other, constraint, plain),
-            registrations(List.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(),
+            registrations(List.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(),
                     map(NativeFn.JavaRoutine.class, set(new ClassMember("my::pkg::Cls", "derived")),
                             NativeFn.RowGetter.class, set(new ClassMember("my::pkg::Cls", "derived"),
                                     new ClassMember("my::pkg::Cls", "other"))),
                     Set.of(), Map.of(), Map.of())});
 
-        // every conflict and every dangling registration the builder reports
+        // every conflict and every dangling registration the builder reports (its feature overrides' map and their
+        // dangling "feature ..." line gone with the overrides, main's #148, 98a6a567c8; stage D, 2026-12-08)
         FunctionDefinition own = fd("function my::pkg::own(x:Integer[1]):Integer[1] { $x }");
         FunctionDefinition ownOther = fd("function my::pkg::own(x:String[1]):String[1] { $x }");
         FunctionDefinition formed = fd("function my::pkg::formed(x:Integer[1]):Integer[1] { $x }");
@@ -552,9 +556,6 @@ final class PlatformTables {
                     map(Implementation.Position.AGGREGATE, set(id(upper), id(lowered)),
                             Implementation.Position.SCALAR, set(id(upper), id(own),
                                     new FunctionId("no::such::scalar_Integer_1__Integer_1_"))),
-                    map(Feature.CORRECT_SQL_SUBSTRING_INDEXING, set(id(upper),
-                                    new FunctionId("no::such::feature_Integer_1__Integer_1_")),
-                            Feature.LEGACY_SQL_NULL_UNSAFE_EQUALS, set(id(lower))),
                     map(NativeFn.Verdict.class, List.of(upper, trim, length), NativeFn.Calendar.class, List.of(upper)),
                     map(CoreFn.FILTER, set("my::pkg::formed", "my::pkg::nowhere", "my::pkg::formOwn"),
                             CoreFn.MAP, set("my::pkg::formRefused")),
