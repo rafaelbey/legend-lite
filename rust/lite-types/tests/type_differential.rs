@@ -30,7 +30,12 @@ use lite_types::{
 /// helpers/lower/tools/types_attr.py on the merged head's re-asked answers, no other line moved. Part B3 freezes them.
 /// Re-measured 2026-12-01 at that re-freeze (rust/oracles/types/MANIFEST.tsv, stage B): 34,889, the floor stands.
 /// Re-measured 2026-12-07 (stage C, the merge of main at f9d7c7c530): re-asked, unchanged: 34,889, it stands.
-const FLOOR: usize = 34_889;
+/// 34,889 -> 34,773 on 2026-12-08 (stage D, the merge of main at 2a35b99442): main's build 3 (#148, 4bd7d5446d) deleted
+/// `PlatformTypes.PLAN_TEST_DATA_GENERATION`, so the oracle asks one constant, one type sample and its 66 ops, and
+/// three strings' 48 lines fewer (116), every other line the same once the samples renumber and the deleted sample's
+/// bit leaves the `type.equals` / `type.castNeverFails` vectors; measured by helpers/builtin/tools/types_attr.py on
+/// the merged head's re-asked answers (residue 0). Part D3 freezes them.
+const FLOOR: usize = 34_773;
 
 // ---- the oracle's text form, written
 
