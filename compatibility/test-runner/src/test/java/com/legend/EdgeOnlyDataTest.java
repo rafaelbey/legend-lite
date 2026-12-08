@@ -142,10 +142,11 @@ class EdgeOnlyDataTest {
      *  main's product readers of these pieces are its Java dialects' renderers; on the port the dialects are the Rust
      *  library's (rust/lite-dialect), which reads each piece across the codec (MirJson, a copy here), so the jars show no
      *  product reader and the measure finds each "by none". Each, exactly as found, with the field the library reads
-     *  it by, held named in the library's product sources ({@code core.lite_dialect_sources}; the upstream style's
-     *  module and the tests aside): a piece the edge alone uses is never here, a pinned piece a Java product class
-     *  reads again leaves (the measure's equality), and one the library names no more is reported. Its limit: a field
-     *  name the library writes for another record too (name, table, schema, kind) reads as found. */
+     *  it by, held named in the library's product sources ({@code core.lite_dialect_sources}; the tests aside -- and,
+     *  until 2026-12-08, the upstream style's module, deleted with the style at D2, the owner's ruling 54): a piece the
+     *  edge alone uses is never here, a pinned piece a Java product class reads again leaves (the measure's equality),
+     *  and one the library names no more is reported. Its limit: a field name the library writes for another record too
+     *  (name, table, schema, kind) reads as found. */
     static final Map<String, String> RUST_READS = Map.ofEntries(
             Map.entry("component com.legend.sql.DateFmt$Text#s: by none", "s"),
             Map.entry("component com.legend.sql.SqlAgg$ValueFn#fn: by none", "r#fn"),
@@ -155,8 +156,8 @@ class EdgeOnlyDataTest {
             Map.entry("component com.legend.sql.SqlDdl$Column#primaryKey: by none", "primary_key"),
             Map.entry("component com.legend.sql.SqlDdl$Column#type: by none", "r#type"),
             // (2026-12-08, the merge of main at 2a35b99442, stage D: main's #153 added CreateSchema#ifNotExists, read by
-            // its Java dialects' create_schema; on the port the library reads it once D2's lite-sql and lite-dialect replay
-            // it -- until then the reading below reports it unread, port-scratch/mergeD/TEMPORARIES.md)
+            // its Java dialects' create_schema; the library reads it since D2's codec, the dialect helper's theme 1,
+            // 8d53d58fbf -- lite-sql's codec and src/ansi.rs's create_schema -- which closed this row's TEMPORARY)
             Map.entry("component com.legend.sql.SqlDdl$CreateSchema#ifNotExists: by none", "if_not_exists"),
             Map.entry("component com.legend.sql.SqlDdl$CreateSchema#quoted: by none", "quoted"),
             Map.entry("component com.legend.sql.SqlDdl$CreateSchema#schema: by none", "schema"),
@@ -224,11 +225,9 @@ class EdgeOnlyDataTest {
     /** The pinned pieces whose field the Rust library's product sources do not name. */
     static List<String> rustUnread(Map<String, String> pins, Map<String, String> sources) {
         StringBuilder text = new StringBuilder();
-        sources.forEach((path, body) -> {
-            if (!path.equals("src/upstream.rs")) {
-                text.append(body).append('\n');
-            }
-        });
+        // every product source (until 2026-12-08 the upstream style's module, src/upstream.rs, aside: deleted with the
+        // style, ruling 54)
+        sources.forEach((path, body) -> text.append(body).append('\n'));
         List<String> out = new ArrayList<>();
         new TreeMap<>(pins).forEach((piece, field) -> {
             java.util.regex.Pattern named = java.util.regex.Pattern.compile((field.startsWith("r#") ? ""
@@ -577,9 +576,11 @@ class EdgeOnlyDataTest {
                 + " it here (" + byKind + ")");
         assertEquals(List.of(), rustUnread(RUST_READS, SqlFnSortedTest.rustSources()), "a piece the Rust library"
                 + " reads no more: delete its pin, the measure then names it");
+        // the reading bites: a field no product source names is unread, one any names is read (2026-12-08: until then
+        // planted with the field named in the upstream style's module alone, which went with the style, ruling 54)
         assertEquals(List.of("component planted.X#gone: by none (gone_field)"), rustUnread(Map.of(
-                "component planted.X#gone: by none", "gone_field"), Map.of("src/passes.rs", "let kept = 1;",
-                "src/upstream.rs", "gone_field")), "the reading bites: a field only the upstream style names is unread");
+                "component planted.X#gone: by none", "gone_field", "component planted.X#kept: by none", "kept"),
+                Map.of("src/passes.rs", "let kept = 1;")), "the reading bites: a field no product source names is unread");
     }
 
     @Test
