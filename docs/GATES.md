@@ -23041,23 +23041,25 @@ Proposed by the contributor from them, 2026-12-08, each awaiting the owner's rul
 (S3's home, with exec's reach pinned to the glue's own classes) and decision 11 (P2 builds ADBC; a held database moves
 whole once DuckDB's lanes pass).
 Every spike started from P0's `841c5bf3e4` and was measured on macOS arm64 (M4 Max). The timings below are
-PRELIMINARY: other builds ran on the machine while they were taken. A quiet re-run, one spike at a time, is recorded
-in the records' README and replaces them when it lands.
+PRELIMINARY where so marked: other builds ran on the machine while they were taken. S1's are re-measured on a quiet
+machine (the records' README, "The quiet re-run"); S4's re-run is pending.
 
 - **S1 (DuckDB's ADBC driver through FFM), PASS.**
   - `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. It is an ADBC 1.1.0
     driver when asked, with cancel; it fills 54 of its slots, and its table has no `release` (the table's own
     teardown, not a batch's: every array, schema and stream was released exactly once).
   - A binding of 12 ADBC functions, resolved from the image the JDBC driver already loads, streams the scorecard's
-    10M x 5 to IPC bytes in 258 ms (median of 7, the pre-registered row: headers from the buffers' lengths, DuckDB's
-    buffers as they are). The repository's copying writer takes 363 ms; the raw JDBC read takes 5,515 ms.
-  - The 258 ms runs from the statement's execution (the sort lands in the first `get_next`) through about 512 MB
+    10M x 5 to IPC bytes in 247.7 ms (quiet re-run, median of 7, min 244.9; 258 ms beside the builds). This is the
+    pre-registered row: headers from the buffers' lengths, DuckDB's buffers as they are. The repository's copying
+    writer takes 336.6 ms; the raw JDBC read takes 4,915 ms.
+  - The judged row runs from the statement's execution (the sort lands in the first `get_next`) through about 512 MB
     framed and read once by an in-memory sink; to a file it took 461 ms. It leaves out the library's load, about
-    1.7 s once a process, which JDBC pays too. Compare it with the same run's JDBC read, not with the 2026-11-01
+    1.6 s once a process, which JDBC pays too. Compare it with the same run's JDBC read, not with the 2026-11-01
     numbers above, which come from another run and another route.
   - pyarrow reads values equal to JDBC's getters: 0 differences in 10M rows; DECIMAL compared by unscaled value and
     scale, TIMESTAMP by epoch microseconds.
-  - 25 cycles leak nothing by an exact release count and the allocator's statistics. Native Memory Tracking cannot
+  - 25 cycles leak nothing by an exact release count, and malloc in use falls. RSS rose about 2.2 MB a cycle in the
+    quiet re-run (1,297 to 1,341 MB); the cause is not verified. Native Memory Tracking cannot
     see DuckDB's memory: a planted 608 MB leak a cycle left it flat. No leak witness was tried on Linux, where the
     library carries its own jemalloc.
 - **S2 (the batch's buffers behind an accessor), PASS.**
