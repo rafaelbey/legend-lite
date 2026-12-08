@@ -244,11 +244,13 @@ numbers in `docs/GATES.md`, 2026-12-07).** Items 1-6 built; item 7 (the optional
     classified `internal` with its stack trace printed; two LSP `didChange`s on two connections may apply out of
     order (no version check); an `Error` escaping a handler leaves its client waiting (worse before: it killed the one
     thread).
-- Pins that moved looser in P0, each with its dated line: `FixtureWriteCensusTest`'s ceiling 951 -> 952 (the
-  scorecard's one generated relation); one `EdgeOnlyMembersTest.READ_API` entry (`ZstdFrame#writer`, decision 8);
-  six `CodeShapeGuardrailTest` mutable-field entries (the streamed answer's state); one `JavaEvalLedgerTest` funnel
-  register entry (`server/WriteStall.java`, decision 10); the parser-equivalence floor
-  `own_corpus.matched` 3463 -> 3474 (a floor rising, so it tightens: the new tests' Pure models). Each looser pin is
+- Pins that moved looser in P0, each with its dated line: one `EdgeOnlyMembersTest.READ_API` entry
+  (`ZstdFrame#writer`, decision 8); six `CodeShapeGuardrailTest` mutable-field entries (the streamed answer's state);
+  one `JavaEvalLedgerTest` funnel register entry (`server/WriteStall.java`, decision 10). Not loosened since the merge
+  with main f671c5f211 (2026-12-08): `FixtureWriteCensusTest`'s ceiling stays 951 (main's deletion of TsLineSpikeTest's
+  one write made room for the scorecard's one generated relation; the branch's 951 -> 952 is undone); the
+  parser-equivalence floor `own_corpus.matched` rose 3463 -> 3474 on the branch and is 3473 merged with main's 3462 (a
+  floor rising, so it tightens: the new tests' Pure models). Each looser pin is
   proposed by the contributor, awaiting the owner's ruling (AGENTS.md: a guard loosened is the owner's call).
 - Open items found while building it, for the owner:
   1. A request on a kept (in-memory) database holds its session's lock while its answer streams, so a slow or stalled
