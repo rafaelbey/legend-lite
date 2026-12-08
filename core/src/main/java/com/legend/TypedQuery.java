@@ -50,18 +50,44 @@ public final class TypedQuery {
         return q;
     }
 
-    /** This query typed under {@code rule}, a door's comparison setting ({@link com.legend.compiler.spec.CrossTypeRule};
-     *  the edition program's step 2b, 2026-11-26): what a comparison across types is, in the query and in every body
-     *  it reaches. A new query with its own spec compiler -- typed bodies are remembered per query, so a model held for
-     *  two audiences never hands one the other's typing -- and nothing typed yet; a door asks for it where it types the
-     *  query, before anything reads the body. Refused for a query whose body was rewritten ({@link #withBody}): the
-     *  rewrite would be lost. */
-    public TypedQuery comparing(com.legend.compiler.spec.CrossTypeRule rule) {
+    /** This query typed in {@code edition}: the one value a door hands the core for meaning (the one-edition
+     *  program's E-2, 2026-12-01; until then a comparison setting, {@code comparing(CrossTypeRule)}): what each
+     *  edition-dependent construct means, in the query and in every body it reaches
+     *  ({@code compiler.spec.edition.EditionRules}). A new query with its own spec compiler -- typed bodies are
+     *  remembered per query, so a model held for two audiences never hands one the other's typing -- and nothing typed
+     *  yet; a door asks for it where it types the query, before anything reads the body. Refused for a query whose body
+     *  was rewritten ({@link #withBody}): the rewrite would be lost. */
+    public TypedQuery inEdition(com.legend.compiler.spec.edition.Edition edition) {
+        return retyped(() -> new SpecCompiler(ctx, edition));
+    }
+
+    /** This query typed in the admitted edition, each function's body it reaches in its own package's (P4, the
+     *  one-edition program's proof, 2026-12-02: mixed editions). */
+    public TypedQuery inEditions(com.legend.compiler.spec.edition.Editions editions) {
+        return retyped(() -> new SpecCompiler(ctx, editions));
+    }
+
+    // (unchecked(), this query typed for a reading that is no compile check -- lite's functions with no cross-type
+    // check, an edition of no one's -- deleted by B1a of the one-edition program, 2026-12-06: its callers plan the query
+    // as its door typed it, or in lite's edition)
+
+    private TypedQuery retyped(java.util.function.Supplier<SpecCompiler> with) {
         if (bodyRewritten) {
-            throw new IllegalStateException("a query whose body was rewritten is not typed again under another"
-                    + " comparison setting: the door sets it where it types the query");
+            throw new IllegalStateException("a query whose body was rewritten is not typed again in another edition:"
+                    + " the door sets it where it types the query");
         }
-        return new TypedQuery(ctx, resolved, new SpecCompiler(ctx, rule), options, false);
+        return new TypedQuery(ctx, resolved, with.get(), options, false);
+    }
+
+    /** This query on {@code data}, the connection data its door hands with its connections (2026-12-06, the user: "yes
+     *  put settings on the connection"; until then a style each planning entry took): every connection the query's
+     *  model resolves carries it -- the session settings its database is opened with, the name an object reference
+     *  gives it ({@link com.legend.model.ConnectionData}). Its typing is unchanged: the spec compiler and a body already
+     *  typed are shared. A door sets it where it makes the query; the planner reads the query's connection. */
+    public TypedQuery withConnectionData(com.legend.model.ConnectionData data) {
+        TypedQuery q = new TypedQuery(ctx.withConnectionData(data), resolved, specs, options, bodyRewritten);
+        q.body = body;
+        return q;
     }
 
     /** This query planned under lite's own planning options ({@link com.legend.platform.PlanOption}: each off unless
@@ -198,14 +224,7 @@ public final class TypedQuery {
      * value the program wrote) is refused by name: its text would not be what runs.
      */
     public com.legend.plan.QueryPlan plan(@com.legend.base.Nullable String runtime) {
-        return plan(runtime, com.legend.database.PlanStyle.PRODUCT);
-    }
-
-    /** {@link #plan(String)} with its statement written in {@code dialects}' dialects (the spelling hook, D1.0:
-     *  pure/v1's generatePlan, at the edge). */
-    public com.legend.plan.QueryPlan plan(@com.legend.base.Nullable String runtime,
-            com.legend.database.PlanStyle style) {
-        com.legend.executionplan.ExecutionPlan plan = executionPlan(runtime, java.util.Set.of(), style);
+        com.legend.executionplan.ExecutionPlan plan = executionPlan(runtime, java.util.Set.of());
         if (!plan.answers() || !plan.sendsTheAnswer() || plan.root() instanceof com.legend.executionplan.ExecutionPlan.Sequence) {
             throw new com.legend.error.NotImplementedException("a text plan is the statement that answers, and this"
                     + " query's execution plan " + (!plan.answers() ? "answers nothing"
@@ -233,23 +252,16 @@ public final class TypedQuery {
         return executionPlan(runtime, java.util.Set.of());
     }
 
-    /** {@link #executionPlan(String)} under the engine's execution feature flags ({@code features}: a lowering
-     *  concern, {@code Lowerer.withFeatures}; a flag nothing consumes is refused by name). The one planning entry of a
+    /** {@link #executionPlan(String)} under the engine's execution feature flags ({@code features}: facts of the
+     *  program the planner settles into the functions they make of legend-engine's calls, OfTheDatabase; a flag nothing
+     *  consumes is refused by name, Feature.answered). The one planning entry of a
      *  product query (slice 5, 2026-11-09: the door's and pure/v1's own copies of these lines are gone): planned under
      *  the wall's planning scope (THE WALL's rule 2: no session opens and no run starts while it is planned), and, where
      *  the test lanes ask ({@code -Dlegend.plan.roundtrip=true}, every junit lane: tools/junit/defs.bzl), refused if
      *  it does not survive its JSON (G11) -- a product query pays nothing for the check. */
     public com.legend.executionplan.ExecutionPlan executionPlan(@com.legend.base.Nullable String runtime,
             java.util.Set<com.legend.platform.Feature> features) {
-        return planned(runtime, features, false, com.legend.database.PlanStyle.PRODUCT);
-    }
-
-    /** {@link #executionPlan(String, Set)} with its statements written in {@code dialects}' dialects: THE SPELLING
-     *  HOOK (phase D's D1.0) -- the compatibility edge's ({@code com.legend.edge.PureText}), for the harnesses and
-     *  routes that answer upstream's texts. The product's own doors plan with the product's dialects, above. */
-    public com.legend.executionplan.ExecutionPlan executionPlan(@com.legend.base.Nullable String runtime,
-            java.util.Set<com.legend.platform.Feature> features, com.legend.database.PlanStyle style) {
-        return planned(runtime, features, false, style);
+        return planned(runtime, features, false);
     }
 
     /** The query planned as the server runs it (legend-engine's {@code pure/v1/execution/execute}): its target names
@@ -257,22 +269,13 @@ public final class TypedQuery {
      *  ({@code ExecutionPlan.Project}). Every other road plans {@link #executionPlan}: the database itself (the full
      *  audit, 2026-11-09). */
     public com.legend.executionplan.ExecutionPlan projectPlan(@com.legend.base.Nullable String runtime) {
-        return planned(runtime, java.util.Set.of(), true, com.legend.database.PlanStyle.PRODUCT);
-    }
-
-    /** {@link #projectPlan(String)} with its statements written in {@code dialects}' dialects (the spelling hook,
-     *  D1.0: pure/v1's upstream routes, the edge's). */
-    public com.legend.executionplan.ExecutionPlan projectPlan(@com.legend.base.Nullable String runtime,
-            com.legend.database.PlanStyle style) {
-        return planned(runtime, java.util.Set.of(), true, style);
+        return planned(runtime, java.util.Set.of(), true);
     }
 
     private com.legend.executionplan.ExecutionPlan planned(@com.legend.base.Nullable String runtime,
-            java.util.Set<com.legend.platform.Feature> features, boolean projectDatabase,
-            com.legend.database.PlanStyle style) {
+            java.util.Set<com.legend.platform.Feature> features, boolean projectDatabase) {
         try (var planning = com.legend.base.RunScope.plans("a query")) {
-            com.legend.executionplan.ExecutionPlan plan = PlanMaker.plan(this, runtime, features, projectDatabase,
-                    style);
+            com.legend.executionplan.ExecutionPlan plan = PlanMaker.plan(this, runtime, features, projectDatabase);
             com.legend.planner.PlanningObserver seen = com.legend.planner.PlanningObserver.installed();
             if (seen != null) {
                 seen.planned(this, runtime);   // the planner's observer (E-1): the server's query log, when named

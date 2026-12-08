@@ -29,13 +29,12 @@ import java.util.Set;
 public final class ProgramState {
 
     // (Door, QUERY or TEST, the door a program came through: deleted with step 9's S9, 2026-11-30 -- what a test's
-    // program needs is a question its kinds answer, ProgramKinds.ownsItsTarget and answersAsATest)
+    // program needs is a question its kinds answer, ProgramKinds.ownsItsTarget; answersAsATest was deleted by piece
+    // 2(b), 2026-12-06)
 
     private final TypedQuery query;
     private final String runtime;
     private final SqlDialect dialect;
-    /** Where a statement routed off the program's own database takes its dialect (the door's, D1.0). */
-    private final com.legend.database.PlanStyle style;
     private final ExecutionPlan.Target target;
     private final List<SqlExpr.PlanParam> slots;
     private final Set<Feature> features;
@@ -47,7 +46,7 @@ public final class ProgramState {
     private final List<PlannedStep> steps = new ArrayList<>();
     private final List<String> staged = new ArrayList<>();
     /** The program's frames (M3f): the execute(...) results its statements read, their plan rows and stamps. */
-    private final ProgramFrames frames = new ProgramFrames();
+    private final ProgramFrames frames;
     /** What the program's statements read (A5): the system metamodel store, another source -- the product's door runs a
      *  program reading the store alone on the process's catalog, as it runs such a query. */
     private final java.util.EnumSet<Reads> reads = java.util.EnumSet.noneOf(Reads.class);
@@ -69,14 +68,14 @@ public final class ProgramState {
     /** The reads this pass admits ({@link CatalogReads}). */
     private final CatalogReads catalogReads;
 
-    ProgramState(TypedQuery query, String runtime, SqlDialect dialect, com.legend.database.PlanStyle style,
+    ProgramState(TypedQuery query, String runtime, SqlDialect dialect,
             ExecutionPlan.Target target,
             List<SqlExpr.PlanParam> slots, Set<Feature> features, CatalogReads catalogReads) {
         this.catalogReads = catalogReads;
+        this.frames = new ProgramFrames();
         this.query = query;
         this.runtime = runtime;
         this.dialect = dialect;
-        this.style = style;
         this.target = target;
         this.slots = slots;
         this.features = features;
@@ -97,9 +96,10 @@ public final class ProgramState {
         return dialect;
     }
 
-    /** Where a statement routed off the program's own database takes its dialect (the door's, D1.0). */
-    public com.legend.database.PlanStyle style() {
-        return style;
+    /** The data of the program's connection (its session settings: a statement routed off the program's own
+     *  database, to its catalog, is written on them; 2026-12-06, a planner's style until then). */
+    public java.util.List<com.legend.model.ConnectionData.SessionSetting> connectionSettings() {
+        return com.legend.Compiler.executesOn(query.context(), runtime).sessionSettings();
     }
 
     /** The program's target. */
@@ -129,7 +129,7 @@ public final class ProgramState {
     public SqlQuery lowered(ProductStatements.Statement st, boolean last) {
         // the frames it reads as their CTE defined ahead of it (M3g)
         return read(FrameCtes.attach(EnumValueTables.apply(ProductStatements.lower(query,
-                ProductStatements.planned(st), st.temporal(), last, PlanMaker.withStamps(slots, frames), sites)),
+                ProductStatements.planned(st), last, PlanMaker.withStamps(slots, frames), sites)),
                 st.reads().definitions()));
     }
 
@@ -262,7 +262,15 @@ public final class ProgramState {
      *  plan-as-data design's step 3, 2026-11-08: a test's verdict group or branch, which the product's plan never
      *  holds). */
     public void addExtension(int handle, List<ExecutionPlan.Node> declared) {
-        place(new PlannedStep.Extension(handle, declared));
+        PlannedStep.Extension step = new PlannedStep.Extension(handle, declared);
+        // a step whose statements read the graph's system store is the first to read it where none before it did: the
+        // catalog's registration then stands ahead of it (piece 2A's build, 2026-12-05: a host judge's step declares
+        // the sides it keeps on the judge's road, planned at its place, not ahead of the program)
+        ExecutionPlan.Target system = PlanMaker.systemTargetOf(List.of(step));
+        if (system != null) {
+            registerOnTheCatalog(SystemCatalog.seeds(query().context(), system));
+        }
+        place(step);
     }
 
     /** Adds {@code let} to the lets the statements after read. */

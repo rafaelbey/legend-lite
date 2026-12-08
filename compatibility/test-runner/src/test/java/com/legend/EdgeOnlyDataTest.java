@@ -73,7 +73,7 @@ class EdgeOnlyDataTest {
      *  by the orchestrator (06:40): a value starting "L-B." is a census line (counted); "READ_API" a fact of lite's own
      *  the edge reads (what it MEANS decides, not who reads it); "J40." a piece already counted on that line;
      *  "DEAD" data no one reads, deleted in train 17 by its package's owner (shrink-only, not a separation line);
-     *  "RULED_PENDING" a question before the user. */
+     *  "RULED_PENDING" a question before the user; "RULED" a piece the user ruled, their word quoted. */
     /** CP-7's ruling (the user, 2026-11-19 ~12:10), cited by each of a raise site's operand pieces. */
 
     static final Map<String, String> OPEN = Map.ofEntries(
@@ -81,23 +81,17 @@ class EdgeOnlyDataTest {
             // RULED_IN_MEANING; the measure now sees EnumValueTables' read of it, a rewriter's decision; L-B.PlanParam
             // closes)
             // facts of lite's own (the orchestrator's rulings at J40 and 06:40)
-            Map.entry("variant com.legend.sql.SqlDdl$DropSchema: by the edge",
-                    "READ_API (2026-11-18): generic SQL DDL in lite's sealed MIR vocabulary (ruled READ_API at J40)"),
-            Map.entry("component com.legend.compiler.spec.typed.ExecutionContext#connectionInstance: by the edge",
-                    "READ_API (2026-11-18): lite's execution frame's own connection fact (ruled at J40)"),
-            // (ExecutionContext#quoteIdentifiers, READ_API 2026-11-18: out 2026-12-01 on the Rust port -- the product
-            // reads it, the context's own quoteIdentifiersRead() refusing a value it cannot read statically: the owner's
-            // ruling 42, S1008; a pin moving down)
-            Map.entry("component com.legend.compiler.spec.typed.ExecutionContext#storeFqn: by the edge",
-                    "READ_API (2026-11-18): lite's execution frame's own connection fact (ruled at J40)"),
-            // train 16 (F's e92c465d) moved planText to the edge's EnginePlans: a plan connection's class name and type
-            // are now read by the edge alone -- EdgeOnlyMembers' READ_API rows of the same members (guard-d16)
-            Map.entry("component com.legend.compiler.spec.typed.ExecutionContext$PlanConnection#className: by the edge",
-                    "READ_API (2026-11-18): a plan connection's own fact (ruled at J40; planText moved to the edge,"
-                            + " train 16)"),
-            Map.entry("component com.legend.compiler.spec.typed.ExecutionContext$PlanConnection#type: by the edge",
-                    "READ_API (2026-11-18): a plan connection's own fact (ruled at J40; planText moved to the edge,"
-                            + " train 16)"),
+            // (variant SqlDdl$DropSchema, by the edge, READ_API since 2026-11-18: a product use since the setup-SQL build,
+            // 2026-12-05 -- the test planner reads a test's DROP SCHEMA written for H2 into it, testplan.ForeignSql; the
+            // pin deleted, a shrink)
+            // (component ExecutionContext#connectionInstance, #quoteIdentifiers and #storeFqn, by the edge, READ_API since
+            // 2026-11-18: read for legend-engine's plan text alone and deleted with it, 2026-12-04, build 3 of the one-edition program (item 6 of the orchestrator's answer to its interim: a member that became test-only, deleted where it costs nothing); a shrink)
+            // (ExecutionContext$PlanConnection#className and #type, by the edge, READ_API since 2026-11-18: deleted
+            // 2026-12-04 with ExecutionContext's connectionName, the one-edition program's build 3, the user's ruling "Okay we can delete the second PlanGen" -- legend-engine's
+            // plan text named the connection, and nothing else read it; a shrink)
+            // (on the Rust port, ExecutionContext#quoteIdentifiers left the pins 2026-12-01, the product reading it under the
+            // owner's ruling 42, S1008; main's deletion of the member above stands at the merge of main at 2a35b99442,
+            // stage D, 2026-12-07, the owner's ruling 54: S1008's quoteIdentifiers clause lapses)
             Map.entry("component com.legend.testexecutionplan.EnumFacts#decodes: by the edge",
                     "READ_API (2026-11-18): lite's test plan's enum facts (plan-as-data slice 4)"),
             Map.entry("component com.legend.testexecutionplan.EnumFacts#enums: by the edge",
@@ -120,6 +114,18 @@ class EdgeOnlyDataTest {
                     "DEAD (2026-11-18): read by no one, no host or codec either; deleted in train 17 by sql's owner"),
             Map.entry("variant com.legend.sql.SqlDml$InsertFromTable: by none",
                     "DEAD (2026-11-18): made by no one; deleted in train 17 by sql's owner"),
+            // (what an edition swapped, TypedNativeCall$Written#args and #callee, ruled 2026-12-03 as read by the reference
+            // lane alone: gone the same day, when builtin.WrittenAs merged into the call's own record -- the user, "ideally
+            // merges into one way of writing", then "Okay agree with all" -- and its readers ask the call, writtenId,
+            // writtenName and writtenArgs, the same in every edition)
+            Map.entry("variant com.legend.testexecutionplan.PrintedAnswer$BooleanValue: by the edge",
+                    "RULED (2026-12-04, the one-seam program's build C; the user, 2026-12-04, its cost named to them -- the compiler's guarantee of each answer's type becomes a check at the run -- \"Okay I'm good with C\"): the typed answer of the ruled hook EdgeHearing#printed, made by the edge's printer and read by the run (its columns and rows); history, step 8's burndown row A9 (2026-11-29): a closed type on one member was tried first and two hook guards refused it (a ruled hook declares no nested type; a product member only the edge calls needs a ruled pin), and the user then agreed to four typed members, \"make it all strongly typed both ways in and out\"; this build returns to ONE member with a closed type, now a sealed type of the test plan's own package (testexecutionplan.PrintedAnswer), its variants made by the edge alone and pinned so"),
+            Map.entry("variant com.legend.testexecutionplan.PrintedAnswer$IntegerValue: by the edge",
+                    "RULED (2026-12-04, the one-seam program's build C; the user, 2026-12-04, its cost named to them -- the compiler's guarantee of each answer's type becomes a check at the run -- \"Okay I'm good with C\"): the typed answer of the ruled hook EdgeHearing#printed, made by the edge's printer and read by the run (its columns and rows); history, step 8's burndown row A9 (2026-11-29): a closed type on one member was tried first and two hook guards refused it (a ruled hook declares no nested type; a product member only the edge calls needs a ruled pin), and the user then agreed to four typed members, \"make it all strongly typed both ways in and out\"; this build returns to ONE member with a closed type, now a sealed type of the test plan's own package (testexecutionplan.PrintedAnswer), its variants made by the edge alone and pinned so"),
+            Map.entry("variant com.legend.testexecutionplan.PrintedAnswer$Lines: by the edge",
+                    "RULED (2026-12-04, the one-seam program's build C; the user, 2026-12-04, its cost named to them -- the compiler's guarantee of each answer's type becomes a check at the run -- \"Okay I'm good with C\"): the typed answer of the ruled hook EdgeHearing#printed, made by the edge's printer and read by the run (its columns and rows); history, step 8's burndown row A9 (2026-11-29): a closed type on one member was tried first and two hook guards refused it (a ruled hook declares no nested type; a product member only the edge calls needs a ruled pin), and the user then agreed to four typed members, \"make it all strongly typed both ways in and out\"; this build returns to ONE member with a closed type, now a sealed type of the test plan's own package (testexecutionplan.PrintedAnswer), its variants made by the edge alone and pinned so"),
+            Map.entry("variant com.legend.testexecutionplan.PrintedAnswer$Text: by the edge",
+                    "RULED (2026-12-04, the one-seam program's build C; the user, 2026-12-04, its cost named to them -- the compiler's guarantee of each answer's type becomes a check at the run -- \"Okay I'm good with C\"): the typed answer of the ruled hook EdgeHearing#printed, made by the edge's printer and read by the run (its columns and rows); history, step 8's burndown row A9 (2026-11-29): a closed type on one member was tried first and two hook guards refused it (a ruled hook declares no nested type; a product member only the edge calls needs a ruled pin), and the user then agreed to four typed members, \"make it all strongly typed both ways in and out\"; this build returns to ONE member with a closed type, now a sealed type of the test plan's own package (testexecutionplan.PrintedAnswer), its variants made by the edge alone and pinned so"),
             // the user's pending proposal A
             Map.entry("component com.legend.executionplan.ExecutionPlan$Sql#tree: by none",
                     "RULED_PENDING (2026-11-18): the user's proposal A -- drop the unread MIR tree from run plans (G11)"),
@@ -148,6 +154,10 @@ class EdgeOnlyDataTest {
             Map.entry("component com.legend.sql.SqlDdl$Column#notNull: by none", "not_null"),
             Map.entry("component com.legend.sql.SqlDdl$Column#primaryKey: by none", "primary_key"),
             Map.entry("component com.legend.sql.SqlDdl$Column#type: by none", "r#type"),
+            // (2026-12-08, the merge of main at 2a35b99442, stage D: main's #153 added CreateSchema#ifNotExists, read by
+            // its Java dialects' create_schema; on the port the library reads it once D2's lite-sql and lite-dialect replay
+            // it -- until then the reading below reports it unread, port-scratch/mergeD/TEMPORARIES.md)
+            Map.entry("component com.legend.sql.SqlDdl$CreateSchema#ifNotExists: by none", "if_not_exists"),
             Map.entry("component com.legend.sql.SqlDdl$CreateSchema#quoted: by none", "quoted"),
             Map.entry("component com.legend.sql.SqlDdl$CreateSchema#schema: by none", "schema"),
             Map.entry("component com.legend.sql.SqlDdl$CreateTable#columns: by none", "columns"),
@@ -201,7 +211,15 @@ class EdgeOnlyDataTest {
             Map.entry("component com.legend.sql.SqlSource$Catalog#grid: by none", "grid"),
             Map.entry("component com.legend.sql.SqlSource$Catalog#schemaPattern: by none", "schema_pattern"),
             Map.entry("component com.legend.sql.SqlSource$Catalog#tablePattern: by none", "table_pattern"),
-            Map.entry("component com.legend.sql.SqlSource$Table#quoting: by none", "quoting"));
+            // SqlSource$Table#quoting ("quoting") out (2026-12-08, the merge of main at 2a35b99442, stage D's D1, measured by
+            // this test on the merged tree): main's Java CteReadsAsCtes (#153, Snowflake's pass) reads it in the product, so
+            // it is no longer by none; its row comes back when D2 replays the pass in the library and deletes the Java
+            // (the owner's ruling 54)
+            // a variant a ported pass alone makes (2026-12-08, the merge of main at 2a35b99442, stage D): main's piece 2A
+            // build (4e76698212) deleted testplan.ScanOrder, the port's one Java maker of a RowOrder, so main's maker is
+            // LateralExplodeToUnion alone, the library's src/h2_passes.rs here (its builder, build::row_order;
+            // SqlFnSortedTest.PORTED_NODES)
+            Map.entry("variant com.legend.sql.SqlExpr$RowOrder: by none", "row_order"));
 
     /** The pinned pieces whose field the Rust library's product sources do not name. */
     static List<String> rustUnread(Map<String, String> pins, Map<String, String> sources) {
@@ -249,8 +267,8 @@ class EdgeOnlyDataTest {
             // L-B.PlanParam (the orchestrator's ruling of 2026-11-18, train 18): the parameter's declared Pure type as a
             // value class, a fact about the user's program, read for the product's own decision -- sql.EnumValueTables
             // tests ENUM to choose the value-table IN (applied by PlanMaker and ProgramState); only the template
-            // spellings (DATETIME->TIMESTAMP, DB2 BOOLEAN, quoted ENUM, InProtocol's OTHER) are the edge's, in its
-            // dialects and EngineParams. E-Java renamed it (df50405375: Kind -> ValueType, the component kind ->
+            // spellings (DATETIME->TIMESTAMP, DB2 BOOLEAN, quoted ENUM, the in-list temp-table protocol's OTHER) are the edge's, in its
+            // dialects and the plan's template parameters. E-Java renamed it (df50405375: Kind -> ValueType, the component kind ->
             // valueType; the wire key "kind" kept, the plan version unchanged): this row followed, 2026-11-18
             "component com.legend.sql.SqlExpr$PlanParam#valueType",
             "2026-11-18: the parameter's declared value class, the user's program's; EnumValueTables decides by it");
@@ -305,6 +323,61 @@ class EdgeOnlyDataTest {
                 .anyMatch(c -> c.getTargetOwner().getName().equals(owner.getName()));
     }
 
+    /** Whether {@code use} constructs {@code owner} (a call or a reference to one of its constructors). */
+    static boolean makes(JavaAccess<?> use, JavaClass owner) {
+        return (use instanceof com.tngtech.archunit.core.domain.JavaConstructorCall
+                || use instanceof com.tngtech.archunit.core.domain.JavaConstructorReference)
+                && use.getTargetOwner().getName().equals(owner.getName());
+    }
+
+    /** Whether {@code unit} reads an instance of {@code owner}: calls one of its methods, reads one of its fields, or
+     *  tests a value for it ({@code instanceof}). */
+    static boolean readsAnInstance(JavaCodeUnit unit, JavaClass owner) {
+        String name = owner.getName();
+        return unit.getMethodCallsFromSelf().stream().anyMatch(c -> c.getTargetOwner().getName().equals(name))
+                || unit.getFieldAccesses().stream().anyMatch(f -> f.getTargetOwner().getName().equals(name))
+                || unit.getInstanceofChecks().stream().anyMatch(i -> i.getRawType().getName().equals(name))
+                || switchesOn(unit, owner);
+    }
+
+    /** Whether {@code unit} matches a value against {@code owner} in a pattern switch: a {@code typeSwitch} case naming
+     *  it, or the cast to it a pattern's binding makes. ArchUnit records neither (an {@code invokedynamic}'s bootstrap
+     *  arguments and a checkcast), so the method's bytecode is read (the orchestrator, 2026-12-06, after the audit:
+     *  {@code case SqlExpr.RowOrder ignored -> new SqlExpr.RowOrder(null)} is a rebuild, UnqualifyPivotArgs's). */
+    static boolean switchesOn(JavaCodeUnit unit, JavaClass owner) {
+        var source = unit.getOwner().getSource();
+        if (source.isEmpty()) {
+            return false;
+        }
+        byte[] bytes;
+        try (var in = source.get().getUri().toURL().openStream()) {
+            bytes = in.readAllBytes();
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        String descriptor = "L" + owner.getName().replace('.', '/') + ";";
+        for (java.lang.classfile.MethodModel m : java.lang.classfile.ClassFile.of().parse(bytes).methods()) {
+            if (!m.methodName().equalsString(unit.getName()) || m.code().isEmpty()) {
+                continue;
+            }
+            for (java.lang.classfile.CodeElement e : m.code().get()) {
+                if (e instanceof java.lang.classfile.instruction.TypeCheckInstruction t
+                        && t.opcode() == java.lang.classfile.Opcode.CHECKCAST
+                        && t.type().asSymbol().descriptorString().equals(descriptor)) {
+                    return true;
+                }
+                if (e instanceof java.lang.classfile.instruction.InvokeDynamicInstruction indy
+                        && indy.bootstrapMethod().owner().descriptorString()
+                                .equals("Ljava/lang/runtime/SwitchBootstraps;")
+                        && indy.bootstrapArgs().stream().anyMatch(a -> a instanceof java.lang.constant.ClassDesc c
+                                && c.descriptorString().equals(descriptor))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static Who who(JavaAccess<?> use, JavaClass owner) {
         JavaClass origin = use.getOriginOwner();
         String name = origin.getName();
@@ -319,6 +392,14 @@ class EdgeOnlyDataTest {
         // parameter's kind -- is a product use (the hole the orchestrator's question found, 2026-11-18, train 18: every
         // rewriter read had counted as a copy, so PlanParam#kind read "by the edge")
         if (origin.isAssignableTo(REWRITER)) {
+            // a rewriter's MAKE of a variant copies only where the same method reads an instance of it to rebuild it; a
+            // construction with no such read makes the node from nothing -- a product make (the orchestrator, 2026-12-05,
+            // piece 2A's build: LateralExplodeToUnion makes SqlExpr.RowOrder for a decorrelated explode's row id, which
+            // the rule counted as a copy once ScanOrder, its other maker, was deleted -- sharpened as the read rule
+            // above was, and bitten by theGuardBites' Fresh and Rebuilt)
+            if (makes(use, owner)) {
+                return readsAnInstance(use.getOrigin(), owner) ? Who.COPY : Who.PRODUCT;
+            }
             return rebuilds(use.getOrigin(), owner) ? Who.COPY : Who.PRODUCT;
         }
         if (name.equals(owner.getName()) || name.startsWith(owner.getName() + "$")) {
@@ -528,7 +609,9 @@ class EdgeOnlyDataTest {
         JavaClasses planted = new ClassFileImporter().importClasses(com.legend.sql.PlantedEdgeOnlyMir.class,
                 com.legend.sql.PlantedEdgeOnlyMir.Node.class, com.legend.sql.PlantedEdgeOnlyMir.Made.class,
                 com.legend.sql.PlantedEdgeOnlyMir.Shared.class, com.legend.sql.PlantedEdgeOnlyMir.Kind.class,
-                com.legend.sql.PlantedEdgeOnlyMir.Ruled.class, com.legend.sql.PlantedDecidingRewriter.class,
+                com.legend.sql.PlantedEdgeOnlyMir.Ruled.class, com.legend.sql.PlantedEdgeOnlyMir.Fresh.class,
+                com.legend.sql.PlantedEdgeOnlyMir.Rebuilt.class, com.legend.sql.PlantedEdgeOnlyMir.Switched.class,
+                com.legend.sql.PlantedDecidingRewriter.class,
                 com.legend.edge.PlantedEdgeOnlyMirMaker.class);
         String p = "com.legend.sql.PlantedEdgeOnlyMir$";
         assertEquals(new TreeSet<>(Set.of(
@@ -536,8 +619,12 @@ class EdgeOnlyDataTest {
                 "component " + p + "Made#text: by the edge",
                 "component " + p + "Shared#template: by the edge",
                 "constant " + p + "Kind.RAW: by the edge",
-                "component " + p + "Ruled#copied: by none")), found(planted, Set.of("com.legend.sql")),
+                "component " + p + "Ruled#copied: by none",
+                "variant " + p + "Rebuilt: by none",
+                "variant " + p + "Switched: by none")), found(planted, Set.of("com.legend.sql")),
                 "J28's shape (a variant the edge alone makes) and J31's (a field and a constant the edge alone reads);"
-                        + " a rewriter's read to decide a use (Ruled#flag), its read only to rebuild a copy (Ruled#copied)");
+                        + " a rewriter's read to decide a use (Ruled#flag), its read only to rebuild a copy (Ruled#copied);"
+                        + " a rewriter's make from nothing a make (Fresh), its make of what it read a copy (Rebuilt, and"
+                        + " Switched, matched by a pattern switch)");
     }
 }

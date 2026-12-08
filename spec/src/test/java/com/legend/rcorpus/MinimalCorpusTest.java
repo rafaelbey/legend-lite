@@ -54,7 +54,7 @@ public class MinimalCorpusTest {
      * an action never reads what it writes: these files are no classpath resources. The other rcorpus files are
      * POLICY (allowances, reasons, ceilings, shrink-only work lists) and stay hand-owned with dated rows. */
     private static final Set<String> MEASURED = Stream.of(TestBackends.platform(), RefereeBackend.instance())
-            .flatMap(lane -> Stream.of("fail-roster", "skipped-roster", "unordered-register")
+            .flatMap(lane -> Stream.of("fail-roster", "skipped-roster", "unordered-register", "unwitnessed-roster")
                     .map(kind -> "/rcorpus/" + lane.name() + "-" + kind + ".txt"))
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
@@ -108,9 +108,13 @@ public class MinimalCorpusTest {
     /** The SKIPPED rosters (Phase 0.3): tests whose program reaches no
      * verdict function and that adjudicated none — never a pass. */
     /** ACCEPTED DIVERGENCES (batch 144, USER-decided 2026-09-08): one row per
-     * lane and test — {@code fqn ||| bucket ||| witness}; the failure must
-     * carry the witness or the row is an ordinary FAIL (the divergence
-     * changed: re-decide); a row that stops failing is GAINED (trim it).
+     * lane and test — {@code fqn ||| bucket ||| witness}; the failure's whole
+     * message, normalized ({@link #pinnedMessage}), must BE the witness, or the
+     * row is an ordinary FAIL (the divergence changed: re-decide); a row that
+     * stops failing is GAINED (trim it). (Until the honest-verdicts build's
+     * part 3, 2026-12-05, the witness was a fragment the message had to
+     * contain: 36 of DuckDB's 50 fragments were the golden's half alone, so any
+     * other wrong answer of ours would have been accepted.)
      * Six sqlstring rows restored/added by the user's ruling of 2026-11-19 ~20:35, under batch 144 of 2026-09-08 (the
      * stage-A batch, A2 + A5 + A4): rung 2a's (7dfbdf601) four removed rows back verbatim -- DuckDB's testHashFunctions,
      * testToSQLStringForTDSStringJoin and testToSqlGenerationFirstDayOfWeek, H2's testToSQLStringForTDSStringJoin --
@@ -182,6 +186,8 @@ public class MinimalCorpusTest {
         List<String> fail = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         List<String> accepted = new ArrayList<>();
+        // the passes that witness nothing (the honest-verdicts build's part 4, T3): every rows leg empty on both sides
+        List<String> unwitnessed = new ArrayList<>();
         // a lane on another database (not a reference lane) accepts nothing the reference lanes accept: its
         // failures are its own, held to its own roster below
         java.util.Map<String, String[]> acceptedRegister = !LaneHolder.LANE.reference() ? new java.util.HashMap<>()
@@ -244,13 +250,15 @@ public class MinimalCorpusTest {
                 }
                 String[] acc = acceptedRegister.get(r.fqn());
                 if (acc != null && r.status() == MinimalCorpus.Status.FAIL) {
-                    r = r.reason().contains(acc[1])
+                    // the failure's WHOLE message, OUR side included, is the witness (the honest-verdicts build's part 3,
+                    // T4, 2026-12-05): a fragment of the golden's half accepted any other wrong answer of ours
+                    r = witnessed(pinnedMessage(r.reason()), acc[1])
                             ? new MinimalCorpus.Result(r.fqn(), MinimalCorpus.Status.ACCEPTED,
                                     r.verdicts(), acc[0] + " :: " + r.reason())
                             : new MinimalCorpus.Result(r.fqn(), MinimalCorpus.Status.FAIL,
-                                    r.verdicts(), "accepted-divergence WITNESS MISSING ('"
-                                    + acc[1] + "') — the divergence changed, re-decide :: "
-                                    + r.reason());
+                                    r.verdicts(), "accepted-divergence WITNESS MISSING (the pinned message, '"
+                                    + acc[1] + "', is not the failure's: '" + pinnedMessage(r.reason())
+                                    + "') — the divergence changed, re-decide");
                 }
                 if (r.status() == MinimalCorpus.Status.PASS) {
                     strength.merge(r.strength().name()
@@ -262,6 +270,7 @@ public class MinimalCorpusTest {
                     case FAIL -> fail.add(r.fqn() + " :: " + r.reason());
                     case SKIPPED -> skipped.add(r.fqn() + " :: " + r.reason());
                     case ACCEPTED -> accepted.add(r.fqn() + " :: " + r.reason());
+                    case UNWITNESSED -> unwitnessed.add(r.fqn() + " :: " + r.reason());
                 }
                 elapsed.put(r.fqn(), (System.nanoTime() - tStart) / 1_000_000L);
                 java.util.Map<String, Long> originDelta = new java.util.TreeMap<>();
@@ -383,14 +392,17 @@ public class MinimalCorpusTest {
             System.out.println("[corpus2] statement-origin " + o.toLowerCase(java.util.Locale.ROOT)
                     + " tests=" + per.size() + " statements=" + sum + " top: " + top);
         }
-        System.out.println("[corpus2] pass=" + pass.size() + " fail=" + fail.size()
-                + " skipped=" + skipped.size() + " of " + ran.size() + " in "
+        System.out.println("[corpus2] pass=" + pass.size() + " unwitnessed=" + unwitnessed.size() + " fail="
+                + fail.size() + " skipped=" + skipped.size() + " of " + ran.size() + " in "
                 + (System.nanoTime() - t0) / 1_000_000_000L + "s");
         for (String f : fail) {
             System.out.println("[corpus2] FAIL " + f);
         }
         for (String k : skipped) {
             System.out.println("[corpus2] SKIP " + k);
+        }
+        for (String u : unwitnessed) {
+            System.out.println("[corpus2] UNWITNESSED " + u);
         }
         // the referee's own roster: row verdicts by kind and the decline
         // buckets — DISPLAYED, no verdict flows through it
@@ -402,6 +414,11 @@ public class MinimalCorpusTest {
                 System.out.println("[corpus2] referee-outcome " + k + "=" + v.sum()));
         new java.util.TreeMap<>(com.legend.harness.RefereeVerify.UNVERIFIABLE_CENSUS).forEach((k, v) ->
                 System.out.println("[corpus2] referee-declined " + v.sum() + "x " + k));
+        // the SQL-text asserts the corpus's door saw and did not claim, by reason (the one-seam program's build 1 and
+        // its audit, 2026-12-04, fix 8: no silent path): displayed with the referee's census, before any check, so a
+        // roster that differs never hides it
+        System.out.println("[corpus2] sql-text-unclaimed " + com.legend.diagnostics.Census.family(
+                com.legend.compat.SqlTextAtTheDoor.UNCLAIMED_CENSUS));
         // the slowest tests (wall time includes the package session's setups
         // when this test opened it) — the timing ledger a slow run reads
         elapsed.entrySet().stream()
@@ -423,7 +440,7 @@ public class MinimalCorpusTest {
         }
         System.out.println("[corpus2] inert-setups=" + corpus.inertSetups().size());
         // every measured roster written before the first assertion below, so a failing check never leaves one unwritten
-        writeMeasured(only, fail, skipped);
+        writeMeasured(only, fail, skipped, unwitnessed);
         if (only.isEmpty()) {
             org.junit.jupiter.api.Assertions.assertEquals(INERT_SETUPS, corpus.inertSetups().size(),
                     "inert setups (the platform says the body has no effects) moved:"
@@ -432,6 +449,7 @@ public class MinimalCorpusTest {
         }
         pinRoster(only, ran, fail, "fail", laneFile("fail-roster"), true);
         pinRoster(only, ran, skipped, "skipped", laneFile("skipped-roster"), false);
+        pinRoster(only, ran, unwitnessed, "unwitnessed", laneFile("unwitnessed-roster"), false);
         pinRoster(only, ran, accepted, "accepted", laneFile(ACCEPTED), false);
         java.util.Map<String, Integer> acceptedByBucket = new java.util.TreeMap<>();
         for (String a : accepted) {
@@ -486,19 +504,6 @@ public class MinimalCorpusTest {
         int spelling = strength.getOrDefault("SPELLING", 0);
         int weak = strength.getOrDefault("CARDINALITY", 0);
         int[] floor = ceilings().strength();
-        String mode = System.getProperty("legend.judge.mode", "host");
-        if ("both".equalsIgnoreCase(mode)) {
-            // leg 3.1: database mode reports its strength against host mode's
-            // floors; the differential gate (leg 3.3) pins it. BOTH judges
-            // likewise (2026-11-02, the walker-deletion program): its verdict of
-            // record is the host pass's, pinned there; an assert the database
-            // judge's planner does not plan yet is declined by that judge and
-            // counted here as text-decided -- the residue is pinned ONCE, by the
-            // text-decided "database" ceiling (PLATFORM_TEXT_DECIDED, 44)
-            System.out.println("[corpus2] database-mode strength differential=" + differential
-                    + " (host floor " + floor[0] + ") spelling=" + spelling + " weak=" + weak);
-            return;
-        }
         org.junit.jupiter.api.Assertions.assertTrue(differential >= floor[0],
                 "differential passes (a referee row verdict matched) SHRANK: " + differential
                 + " < " + floor[0] + " — a rows leg stopped being judged; explain or fix");
@@ -701,6 +706,21 @@ public class MinimalCorpusTest {
         org.junit.jupiter.api.Assertions.assertTrue(overLen.isEmpty(),
                 "referee leniencies grew past their ceilings: " + overLen
                 + " — explain, then re-pin");
+        java.util.Map<String, Long> pages = new java.util.TreeMap<>();
+        com.legend.harness.RefereeVerify.VERDICT_ROSTER.forEach((k, v) -> {
+            String kind = k.substring(0, k.indexOf(' '));
+            if (kind.startsWith("page-")) {
+                pages.merge(kind, v.sum(), Long::sum);
+            }
+        });
+        List<String> overPages = new ArrayList<>();
+        pages.forEach((kind, n) -> {
+            if (n > PAGE_VERDICTS.getOrDefault(kind, 0)) {
+                overPages.add(kind + "=" + n + " > " + PAGE_VERDICTS.getOrDefault(kind, 0));
+            }
+        });
+        org.junit.jupiter.api.Assertions.assertTrue(overPages.isEmpty(),
+                "the referee's page verdicts grew past their ceilings (L9): " + overPages + " — explain, then re-pin");
     }
 
     /** Ceilings on TESTS with a text-decided verdict, per reason (Phase 0.6;
@@ -807,11 +827,34 @@ public class MinimalCorpusTest {
     private static final java.util.Map<String, Integer> REFEREE_TEXT_DECIDED = java.util.Map.of(
             "rows-underivable", 27, "plan-params-unbindable", 6, "oracle-declined", 48,
             "foreign-dialect:DB2", 31, "foreign-dialect:Composite", 9);
-    /** Ceilings on TESTS with a referee leniency, per tag (Phase 0.6). */
+    /** Ceilings on TESTS with a referee leniency, per tag (Phase 0.6). micro-floor (L3), 7 a lane: deleted 2026-12-06
+     *  with the leniency, on the user's ruling (it decided no verdict: both sides carry nine sub-second digits). */
+    // golden-number-in-our-type (L4, NEW 2026-12-06, the user's ruling on the referee's question 1: the golden's number
+    // read in our declared type, RefereeVerify.golden): the tests whose golden column delivers another kind of number
+    // than our plan declares, measured on the build's first full run of each lane. golden-boolean-text (L4n's Boolean
+    // half, NEW 2026-12-06, register S485): the tabular two of the three tests legend-engine's SQL writes a Boolean as
+    // text in (testMultiLevelIsolatedToSubSelectHasCorrectExtraColumns, testInWithDynaFunction; the graph one,
+    // testAllWithJoinToView, compares by value, the graph frame carrying no declared type)
+    private static final int GOLDEN_NUMBER_PLATFORM = 97;
+    private static final int GOLDEN_NUMBER_REFEREE = 95;
+    // float-2ulp 23 -> 14 (DuckDB) and 5 -> 1 (H2), 2026-12-06 (the referee build's audit, N6): tightened to the measured
+    // values once L4 reads the golden's number as our Float before the pairing.
+    // golden-boolean-under-string, golden-text-under-number, golden-boolean-text-graph (NEW 2026-12-06, the audit's N8):
+    // the cells compared by value with no declared type to read them in, each counted, pinned at the measured value,
+    // the same on both lanes
+    private static final int N8_BOOLEAN_UNDER_STRING = 0;
+    private static final int N8_TEXT_UNDER_NUMBER = 0;
+    private static final int N8_BOOLEAN_TEXT_GRAPH = 1;
+    /** Ceilings on the referee's PAGE verdicts by kind (L9, the user's ruling of 2026-12-06; the referee build's audit,
+     *  N2): the verdicts each rule judged, measured on the build's run, the same on both lanes. */
+    private static final java.util.Map<String, Integer> PAGE_VERDICTS = java.util.Map.of(
+            "page-whole", 12, "page-sorted", 4, "page-membership", 28, "page-keys-unmappable", 1);
     // float-10-digits 48 -> 49 (DuckDB) / 32 -> 33 (H2), 2026-09-12 (fixture on
     // demand): one of the newly row-judged tests compares a float column
     private static final java.util.Map<String, Integer> PLATFORM_LENIENCY = java.util.Map.of(
-            "float-2ulp", 23, "micro-floor", 7,
+            "float-2ulp", 14, "golden-number-in-our-type", GOLDEN_NUMBER_PLATFORM, "golden-boolean-text", 2,
+            "golden-boolean-under-string", N8_BOOLEAN_UNDER_STRING, "golden-text-under-number", N8_TEXT_UNDER_NUMBER,
+            "golden-boolean-text-graph", N8_BOOLEAN_TEXT_GRAPH,
             "golden-fanout-collapsed", 1, "golden-stitch-keys-dropped", 8);
     private static final java.util.Map<String, Integer> REFEREE_LENIENCY = java.util.Map.of(
     // float-10-digits 33 -> 34 (2026-09-17): one of the twelve group-by/average
@@ -821,7 +864,9 @@ public class MinimalCorpusTest {
             // rows execute now that the float canon's exponent cast no longer folds
             // to CAST('' AS INTEGER) over a constant golden cell; two of them pass
             // through the referee's bounded float tolerance (H2's DOUBLE print)
-            "float-2ulp", 5, "micro-floor", 7,
+            "float-2ulp", 1, "golden-number-in-our-type", GOLDEN_NUMBER_REFEREE, "golden-boolean-text", 2,
+            "golden-boolean-under-string", N8_BOOLEAN_UNDER_STRING, "golden-text-under-number", N8_TEXT_UNDER_NUMBER,
+            "golden-boolean-text-graph", N8_BOOLEAN_TEXT_GRAPH,
             "golden-fanout-collapsed", 1, "golden-stitch-keys-dropped", 8);
 
     private static final String ORD_UNMAPPABLE = "ordered-keys-unmappable";
@@ -931,11 +976,41 @@ public class MinimalCorpusTest {
         }
         System.out.println("[corpus2] roster " + lane + " EXACT: " + failNames.size()
                 + " " + kind + " of " + ran.size() + (only.isEmpty() ? "" : " (scoped)")
-                // USER DECISION 2026-09-08: the H2 lane is KEPT as a
-                // PORTABILITY check — its golden runs on the same connection
-                // as our query, so it is not an independent referee; the
-                // DuckDB lane with the H2 mirror is
-                + (MinimalCorpus.refereeLane() ? " oracle=same-session" : " oracle=h2-mirror"));
+                // every lane's goldens replay on the H2 mirror (the referee's own lane, whose golden ran on the same
+                // connection as our query, went 2026-11-05; its check deleted 2026-12-02, L2, census H11)
+                + " oracle=h2-mirror");
+    }
+
+    /** An accepted failure's message as its roster row pins it (the honest-verdicts build's part 3, T4, 2026-12-05): the
+     *  failure's whole message, both its sides, with what changes from run to run normalized away -- an interpreter's
+     *  per-run object ids ({@code @_0030heh}) and an execution's id -- and its line breaks, each with the frame's
+     *  indentation around it, written {@code <NL>} so the row is one line. White space inside a line is kept, so two
+     *  answers that differ only there (a {@code | |} cell) still differ (the audit's 1e, 2026-12-05: until then every
+     *  run of white space collapsed to one space). */
+    static String pinnedMessage(String reason) {
+        return reason.strip().replaceAll("@_[0-9a-z]+", "@_")
+                .replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<id>")
+                .replaceAll("[ \\t]*(\\r\\n|\\r|\\n)[ \\t]*", "<NL>");
+    }
+
+    /** A witness whose actual is lite's own generated SQL text: the pinned message ends {@code actual: <lite's SQL
+     *  text>}, so the row pins upstream's side and the kind of the difference, never our SQL's spelling, which is no
+     *  promise (the audit's S5, 2026-12-05; AGENTS.md: SQL text staying the same is not a goal; register S193). */
+    static final String OUR_SQL_TEXT = "actual: <lite's SQL text>";
+
+    /** Whether the failure's pinned message is the row's witness: equal, or, for a witness ending in
+     *  {@link #OUR_SQL_TEXT}, equal up to its actual, which is lite's own SQL (a query: {@code WITH} or
+     *  {@code SELECT}). */
+    static boolean witnessed(String pinned, String witness) {
+        if (!witness.endsWith(OUR_SQL_TEXT)) {
+            return pinned.equals(witness);
+        }
+        String upstream = witness.substring(0, witness.length() - OUR_SQL_TEXT.length());
+        if (!pinned.startsWith(upstream + "actual: \"") || !pinned.endsWith("\"")) {
+            return false;
+        }
+        String ours = pinned.substring(upstream.length() + "actual: \"".length());
+        return ours.regionMatches(true, 0, "WITH ", 0, 5) || ours.regionMatches(true, 0, "SELECT ", 0, 7);
     }
 
     /** The accepted-divergence register: {@code fqn -> {bucket, witness}}. */
@@ -1011,7 +1086,7 @@ public class MinimalCorpusTest {
      *  skipped rosters and its unordered-chain register (the engine-order register went with the scan-order
      *  imitation, 2026-11-30, part B's B9). Sorted names, LF line ends on every platform (the committed copies are LF;
      *  the diff test compares bytes). */
-    private static void writeMeasured(String only, List<String> fail, List<String> skipped)
+    private static void writeMeasured(String only, List<String> fail, List<String> skipped, List<String> unwitnessed)
             throws IOException {
         String out = System.getProperty("rcorpus.measured.out", "").trim();
         if (out.isEmpty() || !only.isEmpty()) {
@@ -1026,6 +1101,7 @@ public class MinimalCorpusTest {
         }
         writeRoster(out, lane + "-fail-roster.txt", fail);
         writeRoster(out, lane + "-skipped-roster.txt", skipped);
+        writeRoster(out, lane + "-unwitnessed-roster.txt", unwitnessed);
         writeRoster(out, lane + "-unordered-register.txt", unordered);
     }
 

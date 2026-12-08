@@ -21,6 +21,31 @@ EDGE_TEST_SRCS = [
     # the presentation program's guards, report-only from S0 (2026-11-18): G6, today's mode branches counted; G1, the
     # text-producing MIR the edge builds or reaches
     "src/test/java/com/legend/OnePlanGuardTest.java",
+    # the one-edition program's E-1 (2026-12-01): every read of the edition after the type-checker, counted; it reads
+    # the style's kinds off the edge's PlanStyleFacets, so it compiles here
+    "src/test/java/com/legend/EditionReadsLedgerTest.java",
+    # the one-edition program's L1 (2026-12-02): the finish line (every census mechanism live or gone as pinned, the
+    # count still to leave shrink-only, no edition in a plan, the hooks' implementations closed; it reads the style's
+    # kinds off the edge's PlanStyleFacets, so it compiles here) and the door's inputs' closed registry
+    "src/test/java/com/legend/OneEditionFinishLineTest.java",
+    "src/test/java/com/legend/DoorInputsRegistryTest.java",
+    # P3 (the one-edition program's proof, 2026-12-02): legend-pure's and legend-engine's editions as the edge's rows
+    "src/test/java/com/legend/edge/EditionRowsTest.java",
+    # L4 (2026-12-02, census C08): the texts only legend-pure writes, admitted by the code's edition
+    "src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java",
+    # build 3 of the one-edition program's commit Y (2026-12-04, RULED by the user 2026-12-04, "F fine" (piece 1's batch 1, A6: commit Y stays)): legend-engine's plan handle,
+    # admitted by the code's edition -- refused in lite's, admitted in legend-pure's and legend-engine's, whose rows
+    # come with the edge
+    "src/test/java/com/legend/edge/PlanHandleEditionTest.java",
+    # P4 (the one-edition program's proof, 2026-12-02): code of two editions typed together
+    "src/test/java/com/legend/edge/EditionMixingTest.java",
+    # legend-engine's toOne() of nothing inside a store query is NULL, in the query and in model code (B1a, 2026-12-06)
+    "src/test/java/com/legend/edge/EngineToOneOfNothingTest.java",
+    # a function body's rows named by its code as written, the same in every edition (2026-12-07, the door-parity
+    # lanes' move on #159): it types in legend-engine's edition, whose rows the edge installs
+    "src/test/java/com/legend/resolver/FunctionBodyScopeIdTest.java",
+    # the proof's open checks (2026-12-02)
+    "src/test/java/com/legend/edge/ProofChecksTest.java",
     # the edge's package a boundary: no dotless prefix check, no edge class in a product jar (the GUARD stream, C.14)
     "src/test/java/com/legend/EdgePackageBoundaryTest.java",
     # the planted product class and edge caller of EdgeOnlyMembersTest (compatibility's system guards since step 9's S6,
@@ -57,9 +82,9 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/ReferenceIntegrityTest.java",
     "src/test/java/com/legend/ResultWritersTest.java",
     "src/test/java/com/legend/edge/EngineSpansTest.java",
-    # the context reader's quoteIdentifiers refusal (ruling 42, S1008) where legend-engine's plan text reads it, moved from
-    # compiler.spec.ContextReadingRefusalsTest at the merge of main at 8d6bc27c5 (2026-11-30)
-    "src/test/java/com/legend/edge/ContextReadingAtTheEdgeTest.java",
+    # (edge/ContextReadingAtTheEdgeTest: retired 2026-12-07 at the merge of main at 2a35b99442, stage D, the owner's
+    # ruling 54 -- main deleted legend-engine's plan-text reader of quoteIdentifiers, so S1008's clause lapses;
+    # rust/RETIRED_TESTS.md)
     # legend-pure's text of a relation in Java, each rule at the pinned sources' examples (stage B's B2b S1, 2026-11-24)
     "src/test/java/com/legend/edge/PureRelationTextTest.java",
     # a program's final toString/toCSV of a relation lifted at the doors (stage B's B2b S2, 2026-11-24)
@@ -68,6 +93,9 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/edge/JsonWalkTest.java",
     # the tail of a lifted print, its closed set pinned (the edition program's step 8, 2026-11-26)
     "src/test/java/com/legend/edge/PrintTailTest.java",
+    # a String property read through a join from an INT column, planned in each edition at the edge's connection (the
+    # honest-verdicts build's confirming audit, S4, 2026-12-05; RULINGS item 17)
+    "src/test/java/com/legend/edge/DeclaredTextEditionsTest.java",
     # a DateTime's text inside a store query at legend-engine's door, a literal's too (step 8, 2026-11-26)
     "src/test/java/com/legend/edge/EngineDateTimeTextRowTest.java",
     # a Float's text inside a store query at legend-engine's door, a row of its table (step 8, 2026-11-26)
@@ -78,15 +106,18 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/integration/EngineDateTimeTextTest.java",
     # the net under the harness's H2 sessions (the audit's J22, 2026-11-17)
     "src/test/java/com/legend/edge/EdgeH2SessionTest.java",
-    # legend-engine's template parameters, the edge's own table (the audit's J31, 2026-11-18)
-    "src/test/java/com/legend/edge/EngineParamsTest.java",
+    # a value as written at legend-pure's door (piece 2A's audit, the orchestrator, 2026-12-06)
+    "src/test/java/com/legend/edge/AnyCastAtPuresDoorH2Test.java",
+    # a plan's envelope read by place: exempt only for a relation or TDS query (piece 2A's second audit, 2026-12-06)
+    "src/test/java/com/legend/edge/PlanEnvelopeOrderH2Test.java",
     # a dynamic pivot's text refused where the edge would compose it (J40, 2026-11-18)
     "src/test/java/com/legend/edge/DynamicPivotTextRefusalTest.java",
-    # a String[*] parameter's in(...) on the plan-text route, refused by name (A2's reviewer, merged into the stage-A batch
-    # 2026-11-19: nothing pinned InProtocol's conditional refusal once its FreeMarker splice was deleted)
     "src/test/java/com/legend/edge/PresenterTest.java",
     "src/test/java/com/legend/edge/PureComparisonsTest.java",
     "src/test/java/com/legend/edge/EngineTablePlacementTest.java",
+    # legend-engine's keys of a graph's JSON, re-spelled at its door from the call as Pure writes it (census C06 of the
+    # one-edition program, 2026-12-03; integration.GraphKeyTextTest until then, the plan style's two spellings)
+    "src/test/java/com/legend/edge/PresenterGraphKeysTest.java",
     # where equal numbers of different types land, at lite's door, legend-pure's and legend-engine's (the edition
     # program's step 6, slice 6.2, 2026-11-26)
     "src/test/java/com/legend/edge/PureMeaningEngineTest.java",
@@ -106,7 +137,6 @@ EDGE_TEST_SRCS = [
     # legend-pure's text of a relation in Java against the edge's SQL text, carrier by carrier, on each lane (stage B's
     # B2b S1, 2026-11-24)
     "src/test/java/com/legend/integration/PureRelationTextParityTest.java",
-    "src/test/java/com/legend/integration/GraphKeyTextTest.java",
     "src/test/java/com/legend/integration/JoinedTextTest.java",
     # the edge golden net's missing cases, EDGE-1 to EDGE-3 on DuckDB and H2 under both edge styles (S0 of the
     # presentation program, 2026-11-18)
@@ -163,6 +193,9 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/server/EngineAnswerRefusedBeforeTheRunTest.java",
     "src/test/java/com/legend/server/LegendHttpServerIntegrationTest.java",
     "src/test/java/com/legend/server/PureV1EdgeGoldenTest.java",
+    # legend-engine's API door types its queries in its edition (the audit of build 4 of the one-edition program, fix 1,
+    # 2026-12-04)
+    "src/test/java/com/legend/edge/EngineComparisonsEditionTest.java",
     # the SQL text a legend-engine request asks for, after A2 (the compatibility program's stage A, 2026-11-19)
     "src/test/java/com/legend/server/PureV1SqlTextTest.java",
     "src/test/java/com/legend/server/PureV1HttpTest.java",
@@ -191,6 +224,7 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/testdatagen/GeneratorSpliceTest.java",
     "src/test/java/com/legend/testdatagen/TestDataPlannerTest.java",
     "src/test/java/com/legend/testing/LaneFloorTest.java",
+    "src/test/java/com/legend/testing/EdgeDoors.java",
     # a host's planted edge reach (the GUARD stream's C.5 review, 2026-11-17): it names an edge type
     "src/test/java/planner/PlantedHostEdgeReach.java",
     # (JudgingRulesReachTest and its planted violators: deleted 2026-11-18, train 17, with the judging rules)

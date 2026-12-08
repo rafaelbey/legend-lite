@@ -34,6 +34,40 @@ public final class NativeFn {
     private NativeFn() {
     }
 
+    /** The refusal's sentence for the functions whose value the core does not compute: legend-engine's plan and SQL
+     *  texts and its DDL text generators (register S427). One sentence, thrown wherever one is refused: the planner's
+     *  refusal after inlining ({@code planner.StepAfterInlining.refusalOf}) and the statement's preparation
+     *  ({@code BodyPlanner.prepare}), the test planner's seed-SQL and DDL-text arms where a call is left
+     *  ({@code testplan.SeedSqlForms}, {@code Seeds.ddlTexts}, the product's {@code NoUpstreamPlans}), and -- with build
+     *  3's commit Y, RULED by the user 2026-12-04, "F fine" (piece 1's batch 1, A6: commit Y stays) -- lite's edition where it types {@code executionPlan}
+     *  ({@code compiler.spec.edition.PlanHandles}, a ModelException at TYPE). A plan met after typing has a sentence of
+     *  its own ({@link #PLAN_NOT_A_VALUE}), and so has a plan executed WITH parameter values, lite's gap
+     *  ({@code StepAfterInlining.PLAN_VALUES_NOT_BOUND}). (Build 3 of the one-edition program, 2026-12-04; this javadoc
+     *  named the step and the resolver alone until the second audit of its fixes, the same day; the plan handle was
+     *  refused by it after typing until the audit of the follow-ups, its F-3, the same day. Its end "and lite refuses
+     *  this call", decided for the user 2026-12-04 (piece 1's batch 3, row 1: speaks of the call in front of it, true at
+     *  TYPE and at every planning site): until then "and so does this door", untrue at TYPE.) */
+    public static final String NOT_A_USERS_TO_CALL = "legend-engine's plan-text functions (toSQLString,"
+            + " toSQLStringPretty, toNonExecutableSQLString, planToString, planToStringWithoutFormatting,"
+            + " executionPlan and the DDL text generators) are not a user's to call: legend-engine refuses a"
+            + " query or a model that calls one when it compiles it (\"Function does not exist\"), and lite refuses"
+            + " this call";
+
+    /** What lite says of a PLAN it meets after typing -- built by {@code executionPlan} or
+     *  {@code planTestDataGeneration}, then read, compared or navigated -- where the plan types (legend-engine's and
+     *  legend-pure's editions): what lite does not do, with no claim about legend-engine (the audit of build 3's
+     *  follow-ups, its F-3, 2026-12-04: S427's sentence, which says legend-engine refuses the call when it compiles it,
+     *  was untrue there -- legend-engine's own tests build and run plans). Thrown by the planner's refusal after inlining
+     *  and its frame chain ({@code planner.StepAfterInlining.refusalOf}), the statement's preparation
+     *  ({@code BodyPlanner.prepare}) and the resolver (a plan the plan-execute normalization did not consume). Worded
+     *  by the user, 2026-12-04 ("Okay", to piece 1's batch 3, row 2, the sentence put to them): until then "the one use
+     *  of a plan lite plans is ...", which was not true of lite's edition with commit Y in (lite's code has no
+     *  executionPlan; a plan from planTestDataGeneration still reaches this sentence there). */
+    public static final String PLAN_NOT_A_VALUE = "an execution plan is not a value lite computes: lite never reads,"
+            + " compares or navigates one; in legend-engine's and legend-pure's code it runs"
+            + " meta::pure::executionPlan::execute of a plan meta::pure::executionPlan::executionPlan builds, with no"
+            + " parameter values, as that plan's query";
+
     /** One member of a family: the FQN it implements and every catalog overload of it. */
     public interface Member {
         String fqn();
@@ -788,7 +822,9 @@ public final class NativeFn {
         }
     }
 
-    /** natives the platform computes as a VALUE in Java at orchestration time (compiler-output surfaces: plan text, SQL text); staged by NativeDispatch, the result re-enters the statement as a bound literal. */
+    /** legend-engine's compiler-output surfaces (plan text, SQL text), whose value the core does not compute: refused by
+     *  name on every door (planner.StepAfterInlining.refusal, register S427). Until build 3 of the one-edition program,
+     *  2026-12-04, the tests' harness staged them as a value in Java, NativeDispatch's routines, deleted with it. */
     public enum JavaRoutine implements Member {
         PLAN_TO_STRING("meta::pure::executionPlan::toString::planToString",
                 Pure.PLAN_TO_STRING__EXECUTION_PLAN_1__EXTENSION_MANY),
@@ -935,17 +971,21 @@ public final class NativeFn {
             return h == EXECUTE || h == EXECUTION_PLAN_EXECUTE || h == EXECUTE_LEGEND_QUERY;
         }
 
-        /** A call that hands legend-engine a QUERY, written as its first argument: to run ({@link #runsAFrame}), or
-         *  to give its SQL text or its plan ({@code toSQL}, {@code executionPlan}, and {@code toSQLString} with its
-         *  forms, {@link JavaRoutine}). In a test of legend-engine's the query is legend-engine's code and everything
-         *  around the call is the test's own (the edition program's step 3, 2026-11-26: the test body's stamp leaves
-         *  such a call alone, {@code UserCallInliner}'s stampAroundFrames). */
-        public static boolean handsEngineAQuery(@com.legend.base.Nullable com.legend.model.FunctionId id) {
+        /** A call that HANDS A QUERY over, written as its first argument: to run ({@link #runsAFrame}), to give its
+         *  SQL text or its plan ({@code toSQL}, {@code executionPlan}, and {@code toSQLString} with its forms,
+         *  {@link JavaRoutine}), or to scan its lineage ({@code scanRelations}, {@code scanProperties},
+         *  {@code scanColumns}). None runs the query in Pure: legend-engine routes it and writes its SQL (read in its
+         *  pinned sources, docs/records/build-piece2b-2026-12-06/BUILD.md). So the query is the store's, and the code
+         *  around the call is outside any store query: a BOUNDARY of the inliner's placement, for every program (the
+         *  edition program's step 3, 2026-11-26, for a test body's code; piece 2(b), 2026-12-06, the user's ruling
+         *  1b (iii), for every program and the lineage scans). */
+        public static boolean handsAQuery(@com.legend.base.Nullable com.legend.model.FunctionId id) {
             if (runsAFrame(id)) {
                 return true;
             }
             Handle h = id == null ? null : BY_ID.get(id);
-            if (h == TO_SQL || h == EXECUTION_PLAN) {
+            if (h == TO_SQL || h == EXECUTION_PLAN || h == SCAN_RELATIONS || h == SCAN_PROPERTIES
+                    || h == SCAN_COLUMNS) {
                 return true;
             }
             JavaRoutine r = JavaRoutine.of(id).orElse(null);
@@ -965,14 +1005,6 @@ public final class NativeFn {
                 int argCount) {
             return isExecute(id) && argCount >= 3 ? 2 : -1;
         }
-
-        /** Which handle forces EAGERLY when consumed at a statement's value
-         *  position: execute's frame run IS the value; plan handles stay
-         *  symbolic (navigated by the plan reader). */
-        public static boolean forcesAtValuePosition(@com.legend.base.Nullable com.legend.model.FunctionId id) {
-            Handle h = id == null ? null : BY_ID.get(id);
-            return h == EXECUTE || h == EXECUTE_LEGEND_QUERY;
-        }
     }
 
     /** EFFECTFUL Java routines at the execution boundary, run via their registered arm when evaluation reaches the call (never staged). */
@@ -981,7 +1013,12 @@ public final class NativeFn {
         // (build rebuild Phase 3: no name is owned, so the corpus's own adapter needs this row)
         EXECUTE_IN_DB("meta::relational::metamodel::execute::executeInDb",
                 Pure.EXECUTE_IN_DB__STRING_1__CONN_1__INTEGER_1__INTEGER_1, Pure.EXECUTE_IN_DB__STRING_1__CONN_1,
-                Pure.EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1),
+                Pure.EXECUTE_IN_DB__STRING_1__CONNECTION_STORE_1,
+                // ruling 7 (2026-12-05): legend-engine's executeInDb, the same effect, its text read as the database
+                // holds each value (the type-checker writes it in legend-engine's edition, EditionRows.calledFunctions)
+                Pure.EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1__INTEGER_1__INTEGER_1,
+                Pure.EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1,
+                Pure.EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1),
         DROP_AND_CREATE_TABLE_IN_DB("meta::relational::functions::toDDL::dropAndCreateTableInDb",
                 Pure.DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__CONN_1, Pure.DROP_AND_CREATE_TABLE_IN_DB__ANY_1__STRING_1__STRING_1__CONN_1),
         DROP_AND_CREATE_SCHEMA_IN_DB("meta::relational::functions::toDDL::dropAndCreateSchemaInDb",

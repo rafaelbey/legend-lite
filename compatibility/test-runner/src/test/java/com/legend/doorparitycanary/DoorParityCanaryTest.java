@@ -6,250 +6,107 @@ package com.legend.doorparitycanary;
 import com.legend.Compiler;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.TypedQuery;
-import com.legend.base.Nullable;
-import com.legend.compiler.spec.typed.TypedNativeCall;
-import com.legend.database.PlanStyle;
+import com.legend.model.ConnectionData;
 import com.legend.doorparity.DoorParity;
-import com.legend.lowering.EditionTable;
-import com.legend.lowering.NamedRule;
 import com.legend.model.ConnectionDefinition.DatabaseType;
-import com.legend.planner.Edition;
-import com.legend.planner.LiteEdition;
-import com.legend.platform.Feature;
-import com.legend.sql.dialect.SqlDialect;
 import com.legend.testbackend.StorelessRuntime;
 import org.junit.jupiter.api.Test;
 
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * THE COMPARISON'S CANARIES (A10 of step 8; the audit of 2026-12-01, S7): {@link DoorParity} is run on a door built here
- * whose leak is planted, and must name it. A door whose dialect spells a type its own way is UNEXPLAINED, naming the
- * dialect; a door whose table names a row is EXPLAINED by that row; and a door whose dialect leaks ONLY where its
- * table's row is asked -- the interaction that an attribution in some order would hand to the edition (the audit's
- * S1) -- is UNEXPLAINED too.
+ * whose leak is planted, and must name it. A door whose connection data reaches the plan's SQL -- its object references
+ * naming a connection of its own -- is UNEXPLAINED, naming the connection part; and a door whose code is typed in
+ * legend-engine's edition and writes nothing of its own is IDENTICAL to the product reading the same body (the edition
+ * moves no planning). (H2's session settings, the style's other part, change no statement's text -- the dialect reads
+ * them into the plan target's settings alone, which the comparison leaves uncompared, {@code DoorParity.UNCOMPARED} --
+ * so no leak can be planted through them; measured with the setup-SQL build, 2026-12-05.) (The one-edition program's raw-SQL build, 2026-12-04: until then a door could plant a dialect of
+ * its own through the style's writers, a DuckDB spelling VARCHAR as TEXT, or one writing legend-engine's one-argument
+ * TRIM its own way, a leak seen only where that edition's code reaches; the writers are deleted, a door hands
+ * connection data alone, so neither can be planted, and that third canary went with them. Until the one-edition
+ * program's L5, 2026-12-03, the planted door's edition ran its programs whole in the store; L5 placed every program by
+ * its shape, so the body here writes its store query, {@code ->from(runtime)}, as legend-engine's PCT adapter does.)
  */
 class DoorParityCanaryTest {
 
-    /** A storeless test body on DuckDB, planned with the host judge. */
-    private static TypedQuery body(String text) {
-        return Compiler.query(Compiler.compileModel(StorelessRuntime.with("", DatabaseType.DuckDB)), text);
+    /** A storeless test body on {@code database}, planned with the host judge, its code typed in {@code edition}. */
+    private static TypedQuery body(String text, DatabaseType database, com.legend.compiler.spec.edition.Edition edition) {
+        return Compiler.query(Compiler.compileModel(StorelessRuntime.with("", database)), text).inEdition(edition);
     }
+
+    /** A class mapped to a table, and a runtime on DuckDB over it: an object reference names the connection its door
+     *  hands the planner. */
+    private static final String MAPPED = """
+            ###Pure
+            Class test::Item { id: Integer[1]; name: String[1]; }
+            ###Relational
+            Database store::DB ( Table T_ITEM (ID INTEGER PRIMARY KEY, NAME VARCHAR(50)) )
+            ###Mapping
+            Mapping test::M
+            (
+                test::Item: Relational { ~mainTable [store::DB] T_ITEM id: [store::DB] T_ITEM.ID, name: [store::DB] T_ITEM.NAME }
+            )
+            ###Connection
+            RelationalDatabaseConnection store::Conn { store: store::DB; type: %s; %s; }
+            ###Runtime
+            Runtime test::RT { mappings: [ test::M ]; connections: [ store::DB: [ environment: store::Conn ] ]; }
+            """;
+
+    /** A serialization whose object references name their connection (alloyConfig's last flag). */
+    private static final String REFERENCED = "|meta::pure::functions::asserts::assertEquals('', test::Item.all()"
+            + "->graphFetch(#{test::Item {name}}#)->serialize(#{test::Item {name}}#,"
+            + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true)))";
+
+    /** legend-engine's trim inside a store query, as its PCT adapter sends a case: the database's own one-argument
+     *  TRIM (outside one, the type-checker's {@code OutsideAStoreQuery} gives it Pure's own). */
+    private static final String TRIMMED = "|meta::pure::functions::asserts::assertEquals('a', ' a '->trim()->from("
+            + StorelessRuntime.RUNTIME + "))";
 
     private static final ExecuteOptions PRODUCT = ExecuteOptions.NONE
             .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
 
-    private static DoorParity.Result compare(String text, PlanStyle door) {
-        return DoorParity.compare("canary", body(text), body(text), StorelessRuntime.RUNTIME, PRODUCT.withStyle(door),
-                PRODUCT);
+    private static DoorParity.Result compare(String text, DatabaseType database, Canary door) {
+        com.legend.compiler.spec.edition.Edition typed = door.engine() ? com.legend.compiler.spec.edition.Edition.ENGINE
+                : com.legend.compiler.spec.edition.Edition.LITE;
+        return DoorParity.compare("canary", body(text, database, typed).withConnectionData(door.data()),
+                body(text, database, com.legend.compiler.spec.edition.Edition.LITE), StorelessRuntime.RUNTIME,
+                PRODUCT, PRODUCT);
     }
 
     @Test
-    void aDoorWhoseDialectSpellsATypeItsOwnWayIsUnexplained() {
-        DoorParity.Result r = compare("|meta::pure::functions::asserts::assertEquals('1', 1->toString())",
-                new Canary(false, true, false));
+    void aDoorWhoseConnectionDataReachesThePlanIsUnexplained() {
+        String model = MAPPED.formatted(DatabaseType.DuckDB, com.legend.exec.Connectors.of(
+                com.legend.planner.ConnectionPlans.type(DatabaseType.DuckDB)).storelessDeclaration());
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(model);
+        DoorParity.Result r = DoorParity.compare("canary",
+                Compiler.query(ctx, REFERENCED).withConnectionData(new Canary(false, true).data()),
+                Compiler.query(ctx, REFERENCED), "test::RT", PRODUCT, PRODUCT);
         assertEquals(DoorParity.Verdict.UNEXPLAINED, r.verdict(), r.line());
-        assertTrue(r.explanations().contains("dialect"), r.line());
+        assertTrue(r.explanations().contains("connection"), r.line());
     }
 
     @Test
-    void aDoorWhoseTableNamesARowIsExplainedByIt() {
-        DoorParity.Result r = compare("|meta::pure::functions::asserts::assertEquals('a', ' a '->trim())",
-                new Canary(true, false, false));
-        assertEquals(DoorParity.Verdict.EXPLAINED, r.verdict(), r.line());
-        assertTrue(r.explanations().contains("row:" + NamedRule.TRIM_AS_GIVEN), r.line());
+    void aDoorWhoseCodeIsTypedInItsEditionPlansAsTheProductDoes() {
+        DoorParity.Result r = compare(TRIMMED, DatabaseType.DuckDB, new Canary(true, false));
+        assertEquals(DoorParity.Verdict.IDENTICAL, r.verdict(), r.line());
     }
 
-    @Test
-    void aDialectLeakSeenOnlyUnderTheTablesRowIsStillUnexplained() {
-        DoorParity.Result r = compare("|meta::pure::functions::asserts::assertEquals('a', ' a '->trim())",
-                new Canary(true, false, true));
-        assertEquals(DoorParity.Verdict.UNEXPLAINED, r.verdict(), r.line());
-    }
+    // (aDialectLeakSeenOnlyWhereTheEditionsCodeReachesIsUnexplained, a door's own dialect writing legend-engine's
+    // one-argument TRIM its own way: gone with the setup-SQL build, 2026-12-05 -- a door hands no
+    // dialect, so no leak gated by an edition's code can be planted; the settings a door hands reach every statement)
 
-    /** A planted door: the product's style but for an edition whose table maps {@code trim} to
-     *  {@link NamedRule#TRIM_AS_GIVEN} ({@code row}), and a DuckDB dialect that spells VARCHAR as TEXT
-     *  ({@code dialect}) or writes the one-argument TRIM, which only the row's rule writes, its own way ({@code gated}:
-     *  a leak seen only where the table's row is asked). */
-    private static final class Canary implements PlanStyle {
-        private final boolean row;
-        private final boolean dialect;
-        private final boolean gated;
+    /** A planted door: the product's connection data but for its object references' connection where
+     *  {@code connection} (one of its own, which a reference's text carries), and its code typed in legend-engine's edition where {@code engine}
+     *  (its {@code trim} in a store query the database's own one-argument TRIM; the edition is the type-checker's, set on
+     *  the body, {@link #compare}). */
+    private record Canary(boolean engine, boolean connection) {
 
-        Canary(boolean row, boolean dialect, boolean gated) {
-            this.row = row;
-            this.dialect = dialect;
-            this.gated = gated;
-        }
-
-        @Override
-        public SqlDialect dialect(DatabaseType type) {
-            if (type != DatabaseType.DuckDB || !dialect && !gated) {
-                return PlanStyle.PRODUCT.dialect(type);
-            }
-            return dialect ? textDuckDb() : trimDuckDb();
-        }
-
-        @Override
-        public @Nullable TraceCell traceCell() {
-            return PlanStyle.PRODUCT.traceCell();
-        }
-
-        @Override
-        public <F> F twoForm(Class<F> kind, F productForm) {
-            return kind == Edition.class && row ? kind.cast(new RowEdition(this)) : PlanStyle.PRODUCT.twoForm(kind,
-                    productForm);
-        }
-
-        @Override
-        public String graphKeyDate(String written) {
-            return PlanStyle.PRODUCT.graphKeyDate(written);
-        }
-
-        @Override
-        public String graphKeyString(String value) {
-            return PlanStyle.PRODUCT.graphKeyString(value);
-        }
-
-        @Override
-        public <F> F facet(Class<F> kind) {
-            return PlanStyle.PRODUCT.facet(kind);
-        }
-
-        @Override
-        public boolean answers(Class<?> kind) {
-            return PlanStyle.PRODUCT.answers(kind);
-        }
-
-        @Override
-        public <F> F facet(Class<F> kind, java.util.function.Supplier<? extends RuntimeException> refusal) {
-            return PlanStyle.PRODUCT.facet(kind, refusal);
-        }
-    }
-
-    // THE PLANTED DIALECTS ON THE RUST PORT (the merge of main at f9d7c7c530, stage C, 2026-12-02): main plants each as
-    // a Java subclass of the product's DuckDb overriding a render arm; the port's DuckDb is a final shim over the Rust
-    // library, whose walk renders every arm (the owner's rulings 48 and 52: no Java dialect comes back). Each is planted
-    // at the seam instead, as EdgeSpellingHookTest's planted style was at stage B: the product's DuckDb behind a proxy
-    // that changes what goes in (the SQL tree) or what comes out (the SQL text), so the door's leak is the same leak.
-
-    /** DuckDB, its VARCHAR spelled TEXT: a planted spelling of the door's own (main: {@code scalarTypeName}
-     *  overridden; here every rendered text's type name {@code VARCHAR} written {@code TEXT}). */
-    private static SqlDialect textDuckDb() {
-        java.util.regex.Pattern varchar = java.util.regex.Pattern.compile("\\bVARCHAR\\b");
-        return planted((method, args) -> args, (method, answer) -> {
-            if (answer instanceof com.legend.sql.dialect.RenderedStatement r && method.getName().equals("renderStatement")) {
-                return new com.legend.sql.dialect.RenderedStatement(varchar.matcher(r.sql()).replaceAll("TEXT"),
-                        r.binds(), r.regions(), r.sites());
-            }
-            return answer instanceof String t && method.getName().startsWith("render")
-                    ? varchar.matcher(t).replaceAll("TEXT") : answer;
-        });
-    }
-
-    /** DuckDB, its one-argument TRIM written as LTRIM of RTRIM: a planted spelling of the door's own, which only the
-     *  row's rule reaches (the product's trim writes TRIM with its set of characters). Main: {@code call} overridden;
-     *  here the tree a render is handed has each one-argument TRIM rewritten so before the library renders it. */
-    private static SqlDialect trimDuckDb() {
-        com.legend.sql.SqlRewriter trims = new com.legend.sql.SqlRewriter() {
-            @Override
-            protected com.legend.sql.SqlExpr expr(com.legend.sql.SqlExpr e) {
-                if (e instanceof com.legend.sql.SqlExpr.Call c && c.fn() == com.legend.sql.SqlFn.TRIM
-                        && c.args().size() == 1) {
-                    return com.legend.sql.SqlExpr.Call.of(com.legend.sql.SqlFn.LTRIM,
-                            com.legend.sql.SqlExpr.Call.of(com.legend.sql.SqlFn.RTRIM, c.args().get(0)));
-                }
-                return e;
-            }
-        };
-        return planted((method, args) -> {
-            if (args == null) {
-                return null;
-            }
-            Object[] in = args.clone();
-            for (int i = 0; i < in.length; i++) {
-                if (in[i] instanceof com.legend.sql.SqlQuery q) {
-                    in[i] = trims.rewrite(q);
-                }
-            }
-            return in;
-        }, (method, answer) -> answer);
-    }
-
-    /** The product's DuckDb behind a proxy: {@code in} maps each call's arguments, {@code out} its answer. */
-    private static SqlDialect planted(java.util.function.BiFunction<java.lang.reflect.Method, Object[], Object[]> in,
-            java.util.function.BiFunction<java.lang.reflect.Method, Object, Object> out) {
-        SqlDialect duck = new com.legend.sql.dialect.DuckDb();
-        return (SqlDialect) java.lang.reflect.Proxy.newProxyInstance(DoorParityCanaryTest.class.getClassLoader(),
-                new Class<?>[] {SqlDialect.class}, (proxy, method, args) -> {
-                    Object answer;
-                    try {
-                        answer = method.invoke(duck, in.apply(method, args));
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                    return out.apply(method, answer);
-                });
-    }
-
-    /** The product's edition but its table, which maps {@code trim} to {@link NamedRule#TRIM_AS_GIVEN}. */
-    private record RowEdition(Canary by) implements Edition {
-
-        @Override
-        public boolean stampsOutsideStore() {
-            return LiteEdition.INSTANCE.stampsOutsideStore();
-        }
-
-        @Override
-        public boolean stampsTestBodies() {
-            return LiteEdition.INSTANCE.stampsTestBodies();
-        }
-
-        @Override
-        public boolean constraintsOutsideStore() {
-            return LiteEdition.INSTANCE.constraintsOutsideStore();
-        }
-
-        @Override
-        public boolean transformsOutsideStore(boolean fetchesAGraph, boolean chained) {
-            return LiteEdition.INSTANCE.transformsOutsideStore(fetchesAGraph, chained);
-        }
-
-        @Override
-        public Set<Feature> writtenFlagsRead() {
-            return LiteEdition.INSTANCE.writtenFlagsRead();
-        }
-
-        @Override
-        public com.legend.compiler.spec.CrossTypeRule setting() {
-            return LiteEdition.INSTANCE.setting();
-        }
-
-        @Override
-        public boolean rowsByDatabase() {
-            return false;
-        }
-
-        @Override
-        public EditionTable table(@Nullable DatabaseType database) {
-            EditionTable lite = LiteEdition.INSTANCE.table(database);
-            return new EditionTable() {
-                @Override
-                public @Nullable NamedRule lowersAs(TypedNativeCall call, Set<Feature> features) {
-                    if (call.callee().qualifiedName().endsWith("::trim")) {
-                        return NamedRule.TRIM_AS_GIVEN;
-                    }
-                    return lite.lowersAs(call, features);
-                }
-
-                @Override
-                public boolean checks(com.legend.sql.RaiseKind kind, @Nullable TypedNativeCall call) {
-                    return lite.checks(kind, call);
-                }
-            };
+        ConnectionData data() {
+            return connection ? new ConnectionData(ConnectionData.PRODUCT.sessionSettings(), "planted")
+                    : ConnectionData.PRODUCT;
         }
     }
 }

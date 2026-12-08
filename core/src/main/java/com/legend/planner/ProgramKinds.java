@@ -42,7 +42,12 @@ public interface ProgramKinds {
         return false;
     }
 
-    /** Whether the program reads the corpus's PRELOADED catalog (2026-12-01,
+    /** CONNECTION DATA, not a question about who is asking (piece 2A, the orchestrator's choice of 2026-12-05, form
+     *  (ii)): whether the session's database already holds the system catalog -- the model's rows committed by a
+     *  preload made once, up front, by the runner that holds the model (the corpus's, the user's rule of 2026-12-01: "do
+     *  it ONCE upfront with nothing in the plans"). The test door's input; no product door sets it.
+     *
+     *  <p>Whether the program reads the corpus's PRELOADED catalog (2026-12-01,
      *  docs/records/corpus-catalog-preload-2026-12-01.md): every catalog target it names is the one named for its
      *  model ({@code SystemCatalog.preloaded}: no load), and it places no registration of the model's rows -- its steps
      *  read them where the preload committed them. Where no preload made that catalog, or the process's catalog is
@@ -53,17 +58,11 @@ public interface ProgramKinds {
         return false;
     }
 
-    /** Whether the program's last statement ANSWERS AS A TEST BODY'S does (the test-is-the-product plan's M5): a value
-     *  it wrote with no value answers no row ({@link ProductStatements#asATestAnswers}); an orchestration handle
-     *  answers no value, where the query door refuses one as an answer; an {@code execute(...)} of a relation-rooted
-     *  query answers its frame's rows; and a statement the road prepares as an effect that no kind planned is refused
-     *  in the test door's words. False, the query door's. Asked where the planner read the program's door until step
-     *  9's S9 (2026-11-30). Its name keeps the word "test" on purpose (the audit of 2026-11-30's nit h): the rule it
-     *  asks is the test body's answer, M5's, which {@link ProductStatements#asATestAnswers} implements by that name;
-     *  the two are renamed or moved together with the test door's entries left in {@code PlanMaker} (S9's rest). */
-    default boolean answersAsATest() {
-        return false;
-    }
+    // (answersAsATest, whether the program's last statement answered as a test body's -- no value as no row, a handle
+    // as no value, a last execute(...) as its frame's rows, its code around its frames outside any store query, an
+    // unplanned effect in the test door's words: deleted by piece 2(b), 2026-12-06. One rule plans every program,
+    // whoever wrote it: a last execute(...) answers Pure's whole Result and a handle whose answer is read is refused,
+    // the user's decisions 2 and 4 of that day)
 
     /** The statements of the steps planned before the program, which the library places among its statements (a
      *  test's asserts, each planned by its judge first): the planner reads them ahead of the loop for what the program
@@ -72,4 +71,8 @@ public interface ProgramKinds {
     default java.util.List<com.legend.executionplan.ExecutionPlan.Node> plannedAhead() {
         return java.util.List.of();
     }
+
+    // (afterInlining, the step a program's statements were handed to after inlining, census C07b of the one-edition
+    // program, 2026-12-03: deleted with the step, build 3 of the one-edition program's commit Z, 2026-12-04; a door writes legend-engine's
+    // deprecated toDDL texts at its input, and the planner refuses every other plan or SQL text by name)
 }

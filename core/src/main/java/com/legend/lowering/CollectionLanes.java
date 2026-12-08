@@ -149,6 +149,8 @@ final class CollectionLanes {
             // one scalar string value
             case com.legend.compiler.spec.typed.TypedJsonAccess ja -> valueLane(ja.source());
             case com.legend.compiler.spec.typed.TypedJsonResult ignored -> true;
+            // Pure's whole Result of an execute(...): one object, a value (piece 2(b), decision 2)
+            case com.legend.compiler.spec.typed.TypedResultValue ignored -> true;
             case TypedSlice s -> valueLane(s.source());
             case TypedSort s -> valueLane(s.source());
             case TypedSortBy s -> valueLane(s.source());
@@ -193,6 +195,11 @@ final class CollectionLanes {
             case com.legend.compiler.spec.typed.TypedPrinted printed -> throw new com.legend.error
                     .NotImplementedException("a side a compatibility door took a print off is judged by the host judge"
                     + " from its typed rows and is never lowered: it stands only as an assert's own side");
+            // an assert a compatibility door handed its edge is judged at its verdict from its planned sides, never
+            // lowered (the one-seam program's build 1): refused by name, as Lowerer.scalar refuses it
+            case com.legend.compiler.spec.typed.TypedJudgedAtEdge judged -> throw new com.legend.error
+                    .NotImplementedException("an assert a compatibility door handed its edge (" + judged.name()
+                    + ") is judged at its verdict from its planned sides and is never lowered");
             case com.legend.compiler.spec.typed.TypedCatalogGrid ignored -> false;
             case com.legend.compiler.spec.typed.TypedFrameRef ignored -> false;
             // a relation read over a reloaded slice's rows (B2d.2): its source's lane

@@ -582,7 +582,7 @@ final class StackBuilder {
         if (declared == Type.Primitive.STRING && value.info().type() != Type.Primitive.STRING
                 && !(value instanceof TypedCollection tc && tc.elements().isEmpty())) {
             return new TypedCast(value, Type.Primitive.STRING,
-                    new ExprType(Type.Primitive.STRING, value.info().multiplicity()), false);
+                    new ExprType(Type.Primitive.STRING, value.info().multiplicity()), TypedCast.PURE_CAST);
         }
         return value;
     }
@@ -1720,7 +1720,7 @@ final class StackBuilder {
         }
         List<TypedSpec> erased = kids.stream().map(c -> erase(c, tVar, sVar)).toList();
         if (n instanceof TypedNativeCall nc) {
-            return new TypedNativeCall(nc.callee(), erased, nc.info(), null, nc.outsideStore());
+            return nc.with(erased, nc.info(), null);
         }
         return n.withChildren(erased);
     }

@@ -106,7 +106,9 @@ class HarnessDisciplineTest {
             // a two-sided comparison policy gated on the judges' own rule
             // (Equality.withinTwoUlp); the ten-digit normalization it
             // replaces was not a site (it rounded one side at a time).
-            Map.entry("RefereeVerify.java", 11),
+            // 11 -> 10 (2026-12-06, the referee build, piece 3(b), the user's rulings on the referee's leaks: the dead
+            // multisetCompare and nameOrder deleted (3 sites), the page verdict's sameRows added (2), two-sided)
+            Map.entry("RefereeVerify.java", 10),
             // 15 -> 17 (SQLTEXT slice-3 step 0, 2026-09-01): the shape
             // census dump's two sorts — count-descending histogram +
             // name-sorted roster for a DIFFABLE census file (the
@@ -182,7 +184,7 @@ class HarnessDisciplineTest {
             // accessor. ----
             // PlanAllocations (sel.distinct(), the SqlSelect record's DISTINCT accessor) and EnginePlans (a distinct()
             // over a plan call's chain mappings' names): GONE 2026-11-16 (W9's planner half) -- both sites left the
-            // scanned packages with legend-engine's plan text for the edge (edge.EngineAllocations, edge.EnginePlans);
+            // scanned packages with legend-engine's plan text for the edge (the plan's allocation writer, edge.EnginePlans);
             // neither is comparison policy, and the edge is no harness
             // CrossStoreGuard: the stores and connections a query names, collected in sorted sets and maps so the
             // refusal's message names them in one order (names, not a result)

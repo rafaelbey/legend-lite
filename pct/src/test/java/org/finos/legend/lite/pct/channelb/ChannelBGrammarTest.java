@@ -61,7 +61,7 @@ class ChannelBGrammarTest {
         // ANOTHER LANE (2026-10-11, the user's ask): channel B on a database other than DuckDB is judged against that
         // lane's own channel A ledger and engine manifest, by its own measured numbers (ChannelBLane); the pins below
         // are the reference lane's
-        if (!ChannelBLane.isReference() || ChannelB.lite()) {
+        if (ChannelB.judgedByItsLane()) {
             ChannelBLane.judge("Grammar", "chB-gram", out);
             return;
         }
@@ -189,7 +189,8 @@ class ChannelBGrammarTest {
 
         // the EXACT gate (2026-11-03): no failure on the reference lane -- every test passes; a failure joins a
         // ledger only with a dated reason (ChannelBLedger)
-        ChannelBLedger.judge("Grammar", out, ChannelBLedger.of(
-                org.finos.legend.lite.pct.extension.PctBackend.name(), "Grammar"));
+        // the reference lane's rows, judged as its lane is (whole unless it is on NotPinnedYet)
+        String lane = org.finos.legend.lite.pct.extension.PctBackend.name();
+        ChannelBLedger.judge("Grammar", out, ChannelBLedger.of(lane, "Grammar"), lane);
     }
 }

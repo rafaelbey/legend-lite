@@ -60,6 +60,9 @@ public final class PureModelContext implements ModelContext {
     /** Whether the engine's model compiler's rules hold (2026-11-23, S1026): its compile entry reads it from the level
      *  it parsed at ({@link ModelContext#followsTheModelCompiler}). */
     private final boolean followsTheModelCompiler;
+    /** A door's connection data, every connection of this view carries it ({@link #withConnectionData}); null on
+     *  ordinary contexts, each connection carrying its own. */
+    private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
 
     /** A context at lite's grammar level (the product's). */
     public PureModelContext(ModelBuilder model, com.legend.platform.Registrations registrations) {
@@ -91,6 +94,7 @@ public final class PureModelContext implements ModelContext {
         this.derivedCache = new java.util.concurrent.ConcurrentHashMap<>();
         this.overlayRuntime = null;
         this.overlayConnection = null;
+        this.connectionData = null;
         // F.a + F.b: THE eager reference-safety pass — every reference every
         // element makes (types, realizers, mapping bindings, association ends)
         // is checked once, whole-model, before this context exists.
@@ -617,8 +621,9 @@ public final class PureModelContext implements ModelContext {
     /** Overlay view: SHARES the base context wholesale (model, compilers,
      * memo caches) and adds the driver-supplied runtime + connection. */
     private PureModelContext(PureModelContext base,
-            com.legend.model.RuntimeDefinition runtime,
-            com.legend.model.ConnectionDefinition connection) {
+            com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
+            com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
+            com.legend.model.@com.legend.base.Nullable ConnectionData connectionData) {
         this.model = base.model;
         this.classifier = base.classifier;
         this.functions = base.functions;
@@ -627,10 +632,22 @@ public final class PureModelContext implements ModelContext {
         this.enumCache = base.enumCache;
         this.functionCache = base.functionCache;
         this.derivedCache = base.derivedCache;
-        this.overlayRuntime = Objects.requireNonNull(runtime, "runtime");
-        this.overlayConnection = Objects.requireNonNull(connection, "connection");
+        this.overlayRuntime = runtime;
+        this.overlayConnection = connection;
+        this.connectionData = connectionData;
         this.registrations = base.registrations;
         this.followsTheModelCompiler = base.followsTheModelCompiler;
+    }
+
+    /**
+     * A DOOR'S CONNECTION DATA (2026-12-06, the user: "yes put settings on the connection"): this context, every
+     * connection it resolves carrying {@code data} -- the session settings its database is opened with, and the name an
+     * object reference gives it. Made where a door makes its model (legend-engine's and legend-pure's doors: their H2
+     * declares legend-engine's settings), never handed to the planner, which reads a query's connection
+     * ({@code Compiler.executesOn}). A VIEW: the elements and typed caches are this context's, shared.
+     */
+    public PureModelContext withConnectionData(com.legend.model.ConnectionData data) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, Objects.requireNonNull(data, "data"));
     }
 
     /**
@@ -662,7 +679,8 @@ public final class PureModelContext implements ModelContext {
                         + "' names unknown mapping '" + m + "'");
             }
         }
-        return new PureModelContext(this, runtime, connection);
+        return new PureModelContext(this, Objects.requireNonNull(runtime, "runtime"),
+                Objects.requireNonNull(connection, "connection"), connectionData);
     }
 
     @Override
@@ -691,9 +709,13 @@ public final class PureModelContext implements ModelContext {
         Objects.requireNonNull(fqn, "fqn");
         if (overlayConnection != null
                 && overlayConnection.qualifiedName().equals(fqn)) {
-            return java.util.Optional.of(overlayConnection);
+            return java.util.Optional.of(overlaid(overlayConnection));
         }
-        return model.findConnection(fqn);
+        return model.findConnection(fqn).map(this::overlaid);
+    }
+
+    private com.legend.model.ConnectionDefinition overlaid(com.legend.model.ConnectionDefinition c) {
+        return connectionData == null ? c : c.withData(connectionData);
     }
 
     @Override

@@ -86,6 +86,28 @@ class TestRunnerArchitectureTest {
             .check(RUNNER_CLASSES);
     }
 
+    /** THE READER OF H2'S TEXT IS THE TEST PLANNER'S ALONE (the setup-SQL build, 2026-12-05; the spike audit's 1a and
+     *  1b): {@code testplan.SetupTextReader} is reached from {@code testplan.ForeignSql} alone, which only the test planner's
+     *  effect and seed planning call -- never a second SQL reader of the product. ForeignSql's nested classes (its
+     *  {@code Body}, its {@code Placed} records) are ForeignSql: the exemption names them, never another class (ruling
+     *  7's build, 2026-12-05, which moved a body's statements into {@code ForeignSql.Body}; the confirming audit's
+     *  note, the same day). */
+    @Test
+    void theReaderOfSetupTextIsTheTestPlannersAlone() {
+        noClasses()
+            .that().haveNameNotMatching("com\\.legend\\.testplan\\.ForeignSql(\\$.*)?")
+            .and().haveNameNotMatching("com\\.legend\\.testplan\\.SetupTextReader(\\$.*)?")
+            .should().dependOnClassesThat().haveNameMatching("com\\.legend\\.testplan\\.SetupTextReader(\\$.*)?")
+            .as("the setup-SQL build: the reader of a test's setup text is reached through ForeignSql alone")
+            .check(RUNNER_CLASSES);
+        noClasses()
+            .that().haveNameNotMatching("com\\.legend\\.testplan\\.(EffectPlanner|TestKinds|ForeignSql)(\\$.*)?")
+            // ForeignSql's nested classes too: its Body is ForeignSql (the final audit of the setup-SQL build, 2026-12-06)
+            .should().dependOnClassesThat().haveNameMatching("com\\.legend\\.testplan\\.ForeignSql(\\$.*)?")
+            .as("the setup-SQL build: a test's raw setup SQL is routed by the effect and seed planning alone")
+            .check(RUNNER_CLASSES);
+    }
+
     /**
      * <strong>THE PLAN/RUN SPLIT, HARD (the plan-as-data design's slice 5, docs/PLAN_AS_DATA_2026_11_07.md section 11,
      * 2026-11-09).</strong> Until slice 5 a report-mode test measured the crossings between the halves and pinned them,
@@ -168,7 +190,6 @@ class TestRunnerArchitectureTest {
             .and().doNotHaveFullyQualifiedName("com.legend.testexec.HostJudgments")
             .and().doNotHaveFullyQualifiedName("com.legend.testexec.AssertRuns")
             .and().doNotHaveFullyQualifiedName("com.legend.testexec.DatabaseVerdicts")
-            .and().doNotHaveFullyQualifiedName("com.legend.testexec.HostForms")
             .and().doNotHaveFullyQualifiedName("com.legend.testexec.LiteHostForms")
             // the host judge's failed asserts as records (census J29's HostWords and LiteHostWords until 2026-11-21, item
             // 3's S2): each a record of a verdict over Equality's typed grids, never deciding one

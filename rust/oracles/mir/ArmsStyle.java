@@ -308,11 +308,10 @@ public final class ArmsStyle {
 
     static SqlDialect fresh(String name, String config) {
         if (HARNESS.equals(config)) {
-            SqlDialect d = com.legend.compat.HarnessText.dialect(TYPES.get(name));
-            if (!d.getClass().getName().startsWith("com.legend.compat.HarnessText$")) {
-                throw new IllegalStateException("no harness class for " + name + ": " + d.getClass());
-            }
-            return d;
+            // main deleted compat.HarnessText (#153, 85546560c6), and the owner's ruling 54 deletes the Rust library's
+            // harness style with it: its lines re-key to the product at stage D's re-freeze (the merge of main at
+            // 2a35b99442, 2026-12-07), so a harness line is refused by name, never answered in another style
+            throw new IllegalStateException("the harness style left with main's HarnessText (ruling 54): " + name);
         }
         if (config != null) {
             return PureText.dialect(TYPES.get(name));

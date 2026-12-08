@@ -95,7 +95,15 @@ class EqualityPositionsPinTest {
             // forms under the dedup functions, a failing cast keeping its raise, the map lookup's fold held to the
             // fold rule, assertNotContains asking the product's membership where assertContains does. No place newly
             // wrong; 242 wrong places gone (365 -> 123)
-            "DuckDB", new int[] {1_228, 44, 21},
+            // DuckDB {1,228, 44, 21} -> {1,228, 43, 20} (2026-12-02, the one-edition program's L3, F2): an enumeration
+            // against the String of its name through Any is never equal, as legend-engine 4.145.0 answers it; the
+            // host judge's places go wrong -> right, one wrong line and one contradiction fewer. A shrink
+            // DuckDB {1,228, 43, 20} -> {1,228, 41, 18} (2026-12-06, piece 2A, a host judge's sides written as product
+            // statements; regenerated on the orchestrator's go): "a table's Decimal column, the same value", in the
+            // values and the functions matrices, goes wrong -> right in its 6 host places (assertEquals, assertNotEquals,
+            // assertEq, assertSameElements, assertContains, assertNotContains): the side is the product's Decimal now,
+            // compared by its number. Two wrong lines and two contradictions fewer. A shrink
+            "DuckDB", new int[] {1_228, 41, 18},
             // H2 {2,303, 97, 54} -> {2,303, 57, 37} (2026-11-29): the expected answer under eq follows legend-pure's
             // definition, read from its pinned sources that day -- eq is IDENTITY for an instance, so two keyed
             // objects written apart are not eq, which is what lite answers (PositionReport.expectedOf). No answer
@@ -109,7 +117,15 @@ class EqualityPositionsPinTest {
             // database's lookup now, and H2 refuses a map's lookup by name (its lists and maps are deferred: the
             // user, 2026-11-29, "Defer h2 arrays, focus on big ticket items first to close out this program" --
             // H2's target for this program is no wrong answer, no contradiction, every non-answer a refusal by name)
-            "H2", new int[] {2_304, 49, 29});
+            // H2 {2,304, 49, 29} -> {2,304, 48, 28} (2026-12-02, L3's F2, as on DuckDB). A shrink
+            // H2 {2,304, 48, 28} unchanged (2026-12-06, piece 2A, the same regeneration): places move inside their lines,
+            // no line's status. Refused (DialectCapability) -> right in 46 host places (assert's 18 T and 23 F, and one
+            // each of assertEq, assertEquals, assertNotEq, assertNotEquals, assertSameElements): the side is planned
+            // whole as the product plans it, which H2's dialect writes. Refused -> DataError in 6 host places (assert,
+            // "grid: object keyed by a date-time" in a Pair's first, a Pair's second, a Pair in a Pair, the same and
+            // another): the product's own places in those lines fail with the same DataError already, and the host's
+            // assert answers as the product does now (BUILD.md's follow-up 15: short of H2's target, a refusal by name)
+            "H2", new int[] {2_304, 48, 28});
 
     @Test
     void theBurnDownOnlyGoesDown() throws Exception {

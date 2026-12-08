@@ -22,8 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TestDataGeneratorEffectsTest {
 
+    /** A carrier of {@code flavor}, no timestamp format given: the record's third field since main's C13 (the
+     *  one-edition program's L7, 2026-12-03), fitted at the merge of main at 2a35b99442 (stage D's D1, 2026-12-08); the
+     *  check reads the flavor alone. */
     private static TypedTestDataGen carrier(String flavor) {
-        return new TypedTestDataGen(List.of(), flavor, ExprType.one(Type.Primitive.STRING));
+        return new TypedTestDataGen(List.of(), flavor, List.of(), ExprType.one(Type.Primitive.STRING));
     }
 
     @Test

@@ -24,13 +24,15 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
     /** Options with {@code edge} (the compatibility edge the run is handed, with the referee's raw-SQL ledger;
      *  {@code NoEdge.NONE}: none, lite's own rules -- an edge implies the compatibility rules, the plan-as-data design's step 8),
      *  {@code stores} (where a load's data reference resolves, for planning and for the run alike) and
-     *  {@code features}, judged on the host. */
+     *  {@code features}, judged by BOTH judges: the product's default (tenet 5 of the six, "two judges in the product";
+     *  the user, 2026-12-06, "Flip / CI - okay": until then the host's alone). Compatibility names the host judge where
+     *  its options are made ({@link #recording}). */
     public ExecuteOptions(
             com.legend.testexecutionplan.Edge edge,
             com.legend.executionplan.DataStores stores,
             java.util.Set<com.legend.platform.Feature> features) {
-        this(new PlanningOptions(edge, stores, features, PlanningOptions.JudgeMode.HOST,
-                java.util.Set.of(), com.legend.database.PlanStyle.PRODUCT),
+        this(new PlanningOptions(edge, stores, features, PlanningOptions.JudgeMode.BOTH,
+                java.util.Set.of()),
                 stores);
     }
 
@@ -69,14 +71,28 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
         return new ExecuteOptions(planning.withOptions(o), stores);
     }
 
-    /** THE SPELLING HOOK (phase D's D1.0): the body's statements written in {@code spelling}'s dialects -- the
-     *  compatibility edge's ({@code com.legend.edge.PureText}) for a harness that compares against upstream's texts;
-     *  the product's own ({@code com.legend.database.PlanStyle.PRODUCT}) otherwise, which these options carry from their making. */
-    public ExecuteOptions withStyle(com.legend.database.PlanStyle style) {
-        return new ExecuteOptions(planning.withStyle(style), stores);
+    /** These options with the judges their door allows: options asking another judge are refused by name, wherever they
+     *  are made ({@link PlanningOptions#judges}; the one-edition program's L8, 2026-12-02, census C26). Set by the door
+     *  that makes the run's options (compat.HarnessDoor, compat.EngineProjectAudience). */
+    public ExecuteOptions withJudges(java.util.Set<PlanningOptions.JudgeMode> allowed) {
+        return new ExecuteOptions(planning.withJudges(allowed), stores);
     }
 
-    /** These options over the corpus's PRELOADED catalog (2026-12-01; {@code TestExecution.preloadCatalog}): the body
+    // (withSqlTextArm, these options with the arm for an assert on legend-engine's SQL text installed: deleted with the
+    // arm, the one-seam program's build 1, 2026-12-04 -- the corpus's door recognises such an assert itself)
+
+    /** These options with the plan text {@code plans} installed: the tests' harness's (the step after inlining that
+     *  answers the plan-text functions a body calls, and its seeds' setup SQL in legend-engine's text), set by the door
+     *  definition that runs the harness ({@code compat.HarnessDoor}) and legend-engine's project door
+     *  ({@code compat.EngineProjectAudience}), never by a product caller; the product's is the default, {@code
+     *  testplan.NoUpstreamPlans.NONE} (census C07a and C07b of the one-edition program, 2026-12-03: until then a facet
+     *  of the style). */
+    public ExecuteOptions withUpstreamPlans(com.legend.testplan.UpstreamPlans plans) {
+        return new ExecuteOptions(planning.withUpstreamPlans(plans), stores);
+    }
+
+    /** CONNECTION DATA (piece 2A, 2026-12-05, form (ii)): the session's database already holds the system catalog.
+     *  These options over the corpus's PRELOADED catalog (2026-12-01; {@code TestExecution.preloadCatalog}): the body
      *  names the catalog named for its model and places no registration of the model's rows. Nothing is trusted: where
      *  no preload made that catalog, or the process's catalog is another, exec refuses the run by the catalog's name. */
     public ExecuteOptions withCatalogPreloaded() {
@@ -93,6 +109,8 @@ public record ExecuteOptions(PlanningOptions planning, com.legend.executionplan.
      *  spec, never runtime): the caller owns both, the executor keeps neither. */
     public static ExecuteOptions recording(com.legend.testexecutionplan.Edge edge,
             com.legend.executionplan.DataStores stores) {
-        return new ExecuteOptions(edge, stores, java.util.Set.of());
+        // compatibility's: the host judge alone (tenet 5 of the six; rule 4 of the compatibility program's rules of
+        // record), named here since the product's default is both judges (2026-12-06)
+        return new ExecuteOptions(edge, stores, java.util.Set.of()).withJudgeMode(PlanningOptions.JudgeMode.HOST);
     }
 }

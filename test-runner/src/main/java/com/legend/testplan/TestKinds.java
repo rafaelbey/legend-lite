@@ -70,6 +70,9 @@ final class TestKinds implements ProgramKinds {
     private final QueryDoor.Scan scan;
     /** The open script: the effect statements since the last statement of another kind. */
     private final List<EffectPlanner.Statement> script = new ArrayList<>();
+    /** This body's raw setup as its plan carries it, by program (its target and dialect, and the date-time columns its
+     *  read statements declared: ruling 7, ForeignSql.Body). */
+    private final Map<ProgramState, ForeignSql.Body> foreign = new IdentityHashMap<>();
     /** Each effect step this program planned, its segment and ledger texts beside it (M5): beside the plan, never in
      *  it. */
     private final Map<ExecutionPlan.Node, TestDoor.Effect> effects = new IdentityHashMap<>();
@@ -100,21 +103,38 @@ final class TestKinds implements ProgramKinds {
      *  docs/DATA_IN_THE_PLAN_2026_11_09.md L1, 2026-11-09; a resolver function to a local path until then). */
     private final com.legend.executionplan.DataStores stores;
 
-    /** Whether the process's catalog holds the body's model already, committed by its runner's preload
-     *  ({@link #catalogPreloaded}). */
+    /** CONNECTION DATA (piece 2A, the orchestrator's choice of 2026-12-05, form (ii)): whether the session's database
+     *  already holds the system catalog -- the body's model's rows committed by its runner's preload (the corpus's,
+     *  2026-12-01, the user's rule "do it ONCE upfront with nothing in the plans") -- so the program names that catalog
+     *  and places no registration of the model's rows ({@link #catalogPreloaded}). The test door's input, set by the run
+     *  that made the preload ({@code ExecuteOptions.withCatalogPreloaded}); no product door sets it. */
     private final boolean catalogPreloaded;
 
+    /** The body as the test planner wrote it: which statements are written assert sides, read by their verdict
+     *  steps (piece 2A's spike). */
+    private final TestDoor.Written written;
+
+    /** Each written assert's sides read so far, by the assert's place in the given body (piece 2A's spike). */
+    private final java.util.Map<Integer, List<ExecutionPlan.Node>> sideReads = new java.util.LinkedHashMap<>();
+
+    /** The written asserts whose verdict step this program placed. */
+    private final java.util.Set<Integer> judged = new java.util.HashSet<>();
+
     TestKinds(TypedQuery body, String runtime, TestDoor.Asserts asserts, com.legend.executionplan.DataStores stores,
-            boolean catalogPreloaded) {
+            boolean catalogPreloaded, TestDoor.Written written) {
+        this.catalogPreloaded = catalogPreloaded;
+        this.written = written;
         this.scan = new QueryDoor.Scan(body, runtime);
         this.asserts = asserts;
         this.body = body;
         this.stores = stores;
-        this.catalogPreloaded = catalogPreloaded;
     }
 
-    /** The planning options' word (2026-12-01, the corpus's preload): the body is planned over the preloaded catalog
-     *  ({@code PlanningOptions.withCatalogPreloaded}). */
+    // (afterInlining, the run's step after inlining, census C07b of the one-edition program, 2026-12-03: deleted with the
+    // step, build 3 of the one-edition program's commit Z, 2026-12-04)
+
+    /** The connection data of {@link #catalogPreloaded}: the session's database already holds the system catalog, the
+     *  model's rows committed by the run's preload ({@code PlanningOptions.withCatalogPreloaded}). */
     @Override
     public boolean catalogPreloaded() {
         return catalogPreloaded;
@@ -127,12 +147,8 @@ final class TestKinds implements ProgramKinds {
         return true;
     }
 
-    /** A test body's last statement answers as the walk answered it (M5): no value as no row, a handle as no value, an
-     *  {@code execute(...)}'s frame as its rows; an effect no kind planned refused in the test door's words. */
-    @Override
-    public boolean answersAsATest() {
-        return true;
-    }
+    // (answersAsATest, the planner's question whether this program's last statement answered as a test body's:
+    // deleted by piece 2(b), 2026-12-06 -- one rule answers every program's last statement)
 
     /** A statement reading the system metamodel store alone, in a program whose target is the user's: the graph's
      *  system database beside it (per-statement routing, the walker-deletion program, 2026-11-03). */
@@ -164,13 +180,52 @@ final class TestKinds implements ProgramKinds {
      *  3, 2026-11-08: the planner holds a test's step by its handle and the statements it reads alone). */
     private final List<TestPlan.TestStep> extensions = new ArrayList<>();
 
+    /** A handle in {@code let}'s binding (a lineage scan) registers its rows for the statements after that read it.
+     *  The judges' let loop registered them for an assert's side on its own environment; a written side is a statement
+     *  of this program, so they are registered on the program's (round 2 of piece 2A's spike, the audit's point 6: the
+     *  test door's step -- the first spike did it in the planner, for every program's value lets). */
+    private static void lineageRows(ProgramState program, TypedLet let) {
+        TypedQuery query = program.query();
+        PlanEnv rows = ProductStatements.env(query.context(), program.runtime(), program.features(),
+                program.frames().planRows());
+        if (query.resolved() instanceof com.legend.protocol.spec.LambdaFunction rlf && rlf.parameters().isEmpty()) {
+            rows = rows.withProtocolBody(rlf.body());
+        }
+        PlanAllocations.registerHandlesIn(let.name(), LetPlanner.rhs(let), program.lets(), query.specs(), rows);
+    }
+
+    /** Refuses, by name, a written assert whose verdict step was not placed (piece 2A's spike, the audit's 1a). */
+    void everyWrittenAssertJudged() {
+        for (int a = 0; a < written.assertOf().size(); a++) {
+            int of = written.assertOf().get(a);
+            if (of >= 0 && !judged.contains(of)) {
+                throw new NotImplementedException("an assert whose sides were written as statements of the body's"
+                        + " program (its statement " + of + ") had " + sideReads.getOrDefault(of, List.of()).size()
+                        + " of its " + written.sidesOf(of) + " side(s) read: its verdict step was not placed");
+            }
+        }
+    }
+
     /** The verdict step placed under {@code handle}. */
     TestPlan.TestStep extension(int handle) {
         return extensions.get(handle);
     }
 
+    /** {@code program}'s raw setup, as its plan carries it (ForeignSql.Body), one per program. */
+    private ForeignSql.Body foreign(ProgramState program) {
+        return foreign.computeIfAbsent(program, p -> new ForeignSql.Body(p.target().database().type(), p.dialect()));
+    }
+
     @Override
     public boolean plan(ProgramState program, int index, TypedSpec statement, boolean last) {
+        // a raw read written for neither the plan's database nor H2 is refused by name (invariant 4; the audit of the
+        // setup-SQL build: RawSql.writtenFor read by nobody until then)
+        com.legend.compiler.spec.StatementEffects.reaches(statement, n -> {
+            if (n instanceof com.legend.compiler.spec.typed.TypedRawSqlRelation raw) {
+                ForeignSql.admitRead(raw.writtenFor(), program.target().database().type());
+            }
+            return false;
+        }, program.query().specs(), new java.util.HashMap<>());
         EnumSet<QueryDoor.TestOnly> kinds = scan.kinds(statement);
         kinds.remove(QueryDoor.TestOnly.INLINE_SEEDS);
         kinds.remove(QueryDoor.TestOnly.RUNTIME_SEEDS);
@@ -182,6 +237,51 @@ final class TestKinds implements ProgramKinds {
         }
         // the statement's seeds, as the walk establishes its contexts before every statement (M3e)
         seed(program, statement);
+        int sideOf = written.sideOf(index);
+        if (sideOf >= 0) {
+            // A WRITTEN ASSERT SIDE (piece 2A's spike): planned as what it answers, exactly as a program's last
+            // statement is (PlanMaker.answer), on the catalog where it reads the system store alone; its verdict step
+            // placed where its assert's last side stands. Asked before every other arm, so none takes it (the audit's
+            // 1a): a side holding a kind the product does not answer is refused by the product's own words.
+            if (judged.contains(sideOf)) {
+                // an earlier side of its assert raised at planning: the assert raises at its turn, its later sides
+                // are not planned (as the judge's road plans none after the side that failed)
+                return true;
+            }
+            ExecutionPlan.Node read;
+            try {
+                read = com.legend.planner.PlanMaker.answer(program, index, statement,
+                        targetOf(program, index, statement));
+            } catch (com.legend.error.AssertFailed | com.legend.error.DataError
+                    | com.legend.error.LegendCompileException e) {
+                // F2 (piece 2A's spike): a side that fails to plan with an error upstream raises when it runs is its
+                // assert's raise at its turn (Failures.atItsTurn: a failed assert, a database's error, a compile kind
+                // raised at run -- the three classes caught); any other of them refuses the body at planning (thrown
+                // by raisedAtItsTurn), and any other class is not caught
+                extensions.add(java.util.Objects.requireNonNull(written.host(), "a written assert's judge")
+                        .raisedAtItsTurn(sideOf, e));
+                program.addExtension(extensions.size() - 1, List.of());
+                judged.add(sideOf);
+                return true;
+            }
+            if (read == null) {
+                // the probe: nothing planned
+                return true;
+            }
+            List<ExecutionPlan.Node> reads = sideReads.computeIfAbsent(sideOf, k -> new ArrayList<>());
+            reads.add(read);
+            if (reads.size() == written.sidesOf(sideOf)) {
+                TestPlan.Verdicts step = java.util.Objects.requireNonNull(written.host(), "a written assert's judge")
+                        .completed(sideOf, reads);
+                extensions.add(step);
+                // every statement the step sends, its sides kept on the judge's road included (round 2, the audit's
+                // 1a-iv: the written reads alone were declared, so the catalog's placement never saw a kept side)
+                List<ExecutionPlan.Node> declared = TestPlan.statements(step);
+                program.addExtension(extensions.size() - 1, declared);
+                judged.add(sideOf);
+            }
+            return true;
+        }
         if (statement instanceof TypedLet eagerLet && !last) {
             // an execute(...) a value let reads eagerly (size(execute(...)), through the helpers it calls) runs at the
             // let's turn, as Pure evaluates the let (2026-11-06)
@@ -193,17 +293,27 @@ final class TestKinds implements ProgramKinds {
             // run where it stands as a check, its rows dropped, as Pure evaluates it and the walk runs it
             TypedQuery query = program.query();
             PlanEnv env = ProductStatements.env(query.context(), program.runtime(), program.features(),
-                    program.frames().planRows(), program.style());
+                    program.frames().planRows());
             FramePlanner.FrameChain fc = FramePlanner.chain(ec, program.lets(), query.specs(), env);
             program.add(eagerRun(program, index, fc, program.frames().newStamp()));
             return true;
         }
         if (kinds.isEmpty()) {
+            if (statement instanceof TypedLet let && !last) {
+                lineageRows(program, let);
+            }
             return false;
         }
         if (statement instanceof TypedLet && kinds.equals(EnumSet.of(QueryDoor.TestOnly.ASSERT))) {
             // a value let whose asserts are a helper's own guards below its root (BodyClass.assertProgram): planned as
             // any value let, spliced into its readers (2026-11-06)
+            // (the first spike's widening to any statement whose asserts are below its root went in round 2 of piece
+            // 2A's spike, the audit's 1a-iii: a non-let one typed Runtime or Connection is a handle the planner plans
+            // as nothing, its guard dropped; such a statement is refused by name below, as on main -- a written side
+            // that holds a helper's guards is planned by the written arm above, before this one)
+            if (!last) {
+                lineageRows(program, (TypedLet) statement);
+            }
             return false;
         }
         if (kinds.equals(EnumSet.of(QueryDoor.TestOnly.LET_EXECUTE)) && !last) {
@@ -249,6 +359,10 @@ final class TestKinds implements ProgramKinds {
                 + " planned yet (the test-is-the-product plan's " + step + ")");
     }
 
+    // (openAnswer, a test's last handle and last execute(...) answered as on main while the user's decisions 4 and 2
+    // were open: deleted when they were ruled, 2026-12-06 -- a handle is refused wherever its answer is read, and a last
+    // execute(...) answers Pure's whole Result, each the planner's one rule on every road)
+
     /**
      * A FRAME bound by a let (D15, B10, decision 1; the test-is-the-product plan's M3f): {@code let r =
      * execute(...)}. Pure runs it AT the let, so it is run there as a {@link ExecutionPlan.Check} step -- on every
@@ -270,7 +384,7 @@ final class TestKinds implements ProgramKinds {
             return;
         }
         TypedQuery query = program.query();
-        PlanEnv env = ProductStatements.env(query.context(), program.runtime(), program.features(), frames.planRows(), program.style());
+        PlanEnv env = ProductStatements.env(query.context(), program.runtime(), program.features(), frames.planRows());
         FramePlanner.FrameChain fc = FramePlanner.chain(ec, program.lets(), query.specs(), env);
         frames.consumed(fc.env().queryLets());
         // the run's stamp: the asserts' planner's name where its sides read the frame's activity comment (M9c), the
@@ -347,7 +461,7 @@ final class TestKinds implements ProgramKinds {
             }
             TypedQuery query = program.query();
             PlanEnv env = ProductStatements.env(query.context(), program.runtime(), program.features(),
-                    program.frames().planRows(), program.style());
+                    program.frames().planRows());
             FramePlanner.FrameChain fc = FramePlanner.chain((TypedNativeCall) arg, program.lets(), query.specs(), env);
             program.add(eagerRun(program, index, fc, program.frames().newStamp()));
             return;
@@ -386,8 +500,7 @@ final class TestKinds implements ProgramKinds {
     private static ExecutionPlan.Check eagerRun(ProgramState program, int index, FramePlanner.FrameChain fc,
             String stamp) {
         ProductStatements.Statement run = ProductStatements.prepare(program.query(), List.of(fc.runChain()),
-                program.runtime(), index, program.features(), program.frames(), fc.env().tableReplace(),
-                program.style());
+                program.runtime(), index, program.features(), program.frames(), fc.env().tableReplace());
         return new ExecutionPlan.Check(program.statement(program.lowered(run, false)).stamped(stamp));
     }
 
@@ -397,8 +510,7 @@ final class TestKinds implements ProgramKinds {
     private static FramePlanner.Cte cte(ProgramState program, int index, FramePlanner.FrameChain fc) {
         return FrameCtePlanner.cte(fc, program.query().specs(), chain -> {
             ProductStatements.Statement planned = ProductStatements.prepare(program.query(), List.of(chain),
-                    program.runtime(), index, program.features(), program.frames(), fc.env().tableReplace(),
-                program.style());
+                    program.runtime(), index, program.features(), program.frames(), fc.env().tableReplace());
             return planned.prepared() instanceof Prepared.Planned p
                     ? new BodyPlanner.Bare(program.lowered(planned, false), p.root())
                     : null;
@@ -421,11 +533,13 @@ final class TestKinds implements ProgramKinds {
             return;
         }
         Seeded planned = generated.computeIfAbsent(sources, s -> {
-            List<CsvSeed.Step> steps = com.legend.planner.LoadPlanner.statementSeeds(statement, program.runtime(), ctx,
+            // a connection's setup SQL written for another database than the plan's: read into the tree (ForeignSql)
+            List<CsvSeed.Step> authored = com.legend.planner.LoadPlanner.statementSeeds(statement, program.runtime(), ctx,
                     program.dialect());
-            com.legend.setup.LoadSteps load = CsvSeed.planned(steps, program.dialect());
-            // the referee's copy, made from the same steps when an edge asks for it (step 9's S7, 2026-11-30)
-            return new Seeded(load, RefereeCopy.of(steps, load));
+            com.legend.setup.LoadSteps load = CsvSeed.planned(foreign(program).steps(authored), program.dialect());
+            // the referee's copy, made from the author's steps when an edge asks for it (step 9's S7, 2026-11-30; the
+            // audit of the setup-SQL build, S2: the referee runs the author's H2 text, never lite's reading of it)
+            return new Seeded(load, RefereeCopy.of(authored, load));
         });
         if (planned.steps().isEmpty()) {
             return;
@@ -459,7 +573,7 @@ final class TestKinds implements ProgramKinds {
         List<TypedSpec> statements = new ArrayList<>(program.lets());
         statements.add(statement);
         ProductStatements.Statement st = ProductStatements.prepare(program.query(), statements, program.runtime(),
-                index, program.features(), program.style());
+                index, program.features());
         List<Prepared.Effect> effects = new ArrayList<>();
         // a SEED FORM mapped over an effect, read as the class rule read it: on the statement as spelled, its source
         // through the let that binds it (Seeds.seedForm), its lambda one effect the door writes (oneEffectMapper)
@@ -468,8 +582,7 @@ final class TestKinds implements ProgramKinds {
         // or a DDL text collection mapped over it (the aggregation-aware setUp; the corpus burn-down, 2026-11-06)
         List<TypedSpec> ddl = raw == null || form != null ? null : Seeds.ddlTextSource(raw, program.lets());
         List<String> texts = form != null ? form.texts(program.query().context(), program.dialect())
-                : ddl != null ? Seeds.ddlTexts(ddl, program.lets(), program.query().context(),
-                        program.style()) : null;
+                : ddl != null ? Seeds.ddlTexts(ddl, program.lets()) : null;
         if (st.prepared() instanceof Prepared.Effect e) {
             effects.add(e);
         } else if (st.prepared() instanceof Prepared.EffectfulMap && raw != null && texts != null) {
@@ -483,7 +596,7 @@ final class TestKinds implements ProgramKinds {
                 List<TypedSpec> one = new ArrayList<>(program.lets());
                 one.add(bound);
                 ProductStatements.Statement bst = ProductStatements.prepare(program.query(), one, program.runtime(),
-                        index, program.features(), program.style());
+                        index, program.features());
                 if (!(bst.prepared() instanceof Prepared.Effect be)) {
                     throw new NotImplementedException("a text form's statement bound into its map's lambda prepared as "
                             + bst.prepared().getClass().getSimpleName() + " on the test door's program road");
@@ -522,7 +635,7 @@ final class TestKinds implements ProgramKinds {
             // load (B1, 2026-11-11, census M7-seed STAYING: as a load they lost the script's transaction bracket and
             // abort, its ledger on failure and the B8 refusal -- the M1 correctness audit's C3, 2026-11-09)
             script.addAll(EffectPlanner.statements(e.call(), values, e.body(),
-                    e.env().withDialect(program.dialect())));
+                    e.env().withDialect(program.dialect()), foreign(program)));
         }
         if (last) {
             close(program);
@@ -531,8 +644,8 @@ final class TestKinds implements ProgramKinds {
             boolean dropsAndCreates = effect == NativeFn.Effect.DROP_AND_CREATE_TABLE_IN_DB
                     || effect == NativeFn.Effect.DROP_AND_CREATE_SCHEMA_IN_DB;
             TypedSpec value = statement instanceof TypedLet l ? l.value() : statement;
-            program.add(ProductStatements.asATestAnswers(dropsAndCreates ? ProductStatements.scalar("Boolean", "true")
-                    : ProductStatements.scalar(value.info().type().typeName(), null)));
+            program.add(dropsAndCreates ? ProductStatements.scalar("Boolean", "true")
+                    : ProductStatements.scalar(value.info().type().typeName(), null));
         }
     }
 
@@ -567,8 +680,11 @@ final class TestKinds implements ProgramKinds {
         }
         SqlDialect dialect = program.dialect();
         List<String> executed = script.stream().map(EffectPlanner.Statement::executed).toList();
-        ExecutionPlan.Effect effect = new ExecutionPlan.Effect(new ExecutionPlan.Sql(String.join(";\n", executed)
-                + ";", List.of(), program.target(), null, List.of()), new ExecutionPlan.Effect.Script(executed,
+        // each statement ended by one ';': the dialect's own where it wrote one (a test's setup text read and written by
+        // the dialect, the setup-SQL build), never a second (2026-12-06: it was ';;')
+        ExecutionPlan.Effect effect = new ExecutionPlan.Effect(new ExecutionPlan.Sql(executed.stream()
+                .map(s -> s.endsWith(";") ? s : s + ";").collect(java.util.stream.Collectors.joining("\n")),
+                List.of(), program.target(), null, List.of()), new ExecutionPlan.Effect.Script(executed,
                 dialect.script(executed), dialect.scriptAbort()));
         program.add(effect);
         effects.put(effect, new TestDoor.Effect(script.stream()

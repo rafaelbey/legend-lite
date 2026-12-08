@@ -35,11 +35,19 @@ import java.util.Set;
  *       nothing is inlined or run;</li>
  *   <li><b>the rest is lite's.</b> The test planner plans the operand as it plans any side
  *       ({@code testplan.JudgePlans.plannedSide}); where the run shapes the sides for the host judge it hands the
- *       side's typed rows to the edge, which prints them ({@code testexec.EdgeHearing}'s four {@code printed...}
- *       members, one per answer; {@link PrintedSides}); the host judge then judges the assert it was given.</li>
+ *       side's typed rows to the edge, which prints them ({@code testexec.EdgeHearing#printed}, one member, its
+ *       answer a typed {@code testexecutionplan.PrintedAnswer} checked against the answer the plan states;
+ *       {@link PrintedSides}; four {@code printed...} members, one per answer, until the one-seam program's build C,
+ *       2026-12-04); the host judge then judges the assert it was given.</li>
  * </ul>
  *
  * <p>A LITERAL's print ({@code 134.21e6->toString()}) is written here: a fact of the program, nothing fetched.
+ *
+ * <p>An executed serialize's values ({@code execute(...).values} of a query whose last statement is a serialize, where
+ * it stands or through the lets it is bound to) are a print with no call to take off (the executeValues spike,
+ * 2026-12-02): legend-engine's JsonBuilder writes exactly one object bare where lite writes its array, a format. The
+ * argument is planned as the test wrote it and the edge spells its text ({@link PrintedSides#oneBare}); read in the
+ * middle of a computation the values stay lite's array (the print rule's item 5).
  *
  * <p>A printed table whose row order the program does not define (a store read with no sort, past a grouping, a join,
  * a union) arrives in the database's order. Where an {@code assertEquals} compares it with a golden written as
@@ -174,7 +182,13 @@ public final class UpstreamPrints {
                 // the inliner refuses as written -- a body lite's type-checker refuses in an arm the planner's own
                 // reading never reaches, a recursion -- is not read through: the statement stays as written, planned as
                 // before (the round of B8 on DuckDB, 2026-11-30: toPostgresModel's testConvertSubqueryPredicates, whose
-                // assertConversion reaches convertSemiStructuredArrayFlatten). Only those two named refusals
+                // assertConversion reaches convertSemiStructuredArrayFlatten). The catch takes both exception classes
+                // whole, whatever the refusal's words. Census F11's half that stays (2026-12-07, the audit of
+                // e9ab062c): read alone, the statement's arguments are free and every arm is inlined, so a refusal here
+                // can name a function the body never reaches; refusing it would refuse a body the planner plans. Its
+                // print is then not taken off, lite's own text: the honest fix inlines here in the planner's form, its
+                // lets bound, without leaving those lets unread (an unread let becomes a statement of its own) --
+                // docs/records/build-g1-fallbacks-2026-12-07
                 TypedSpec inlined;
                 try {
                     inlined = new com.legend.compiler.spec.UserCallInliner(typed.specs())
@@ -205,10 +219,12 @@ public final class UpstreamPrints {
      * converter dispatches on the element it is handed, took about 1.3 s a statement that way where the planner takes
      * about 30 ms, and the corpus spent about 50 s of its run there (2026-12-01, measured; no such statement holds a
      * print). Only where this says yes is the statement read on its own and marked as before. Where its inlining is
-     * refused, the statement is left as written: the door's one rule for a helper the inliner refuses (below), here
-     * applied to the form the planner reads, which refuses it by name too (2026-12-02: read on its own instead, two of
-     * the corpus's failing toPostgresModel tests took about 11 s and held no print; across the compatibility tests and
-     * both corpus lanes, no statement whose inlining this refuses held a print read on its own).
+     * refused, the answer is "no print", and that is no fallback (census F11, the audit of 9469f085, 2026-12-07): where
+     * the body is planned, the planner inlines the helper itself and refuses it by name
+     * ({@code UpstreamPrintsTest#aHelperTheInlinerRefusesIsRefusedByThePlanner}); where it is not -- a later door
+     * rewrites the statement (the corpus's SQL-text door, {@code SqlTextAtTheDoor}), or the planner's splice hook takes
+     * the call off -- a refusal here would name a function the plan never runs. (The door's inliner is a plain one;
+     * the planner's carries the splice hook and the stamp.)
      */
     private static boolean holdsAPrintAsPlanned(TypedSpec statement, List<TypedSpec> before, int at,
             com.legend.TypedQuery typed) {
@@ -218,6 +234,7 @@ public final class UpstreamPrints {
         try {
             inlined = new com.legend.compiler.spec.UserCallInliner(typed.specs()).inlineBody(program, at).get(0);
         } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException refused) {
+            // no print: the planner refuses the same helper by name where it plans the body (above)
             return false;
         }
         return marksAPrint(statement instanceof TypedLet let ? new TypedLet(let.name(), inlined, let.info()) : inlined,
@@ -576,6 +593,25 @@ public final class UpstreamPrints {
             } else if (!readable(p.relation(), r.scope())) {
                 // an operand that reads a name no earlier let binds: left as written
                 rebuilt.add(k);
+            } else if (p.form() == PureRelationTextWriter.Form.ROUTED_QUERY) {
+                // legend-engine's AggregationAwareActivity's rewrittenQuery (census C15 of the one-edition program,
+                // 2026-12-03, the user's ruling that day): the read planned as any side -- lite's activity answers the
+                // set the query was routed to -- and legend-engine's text written from it and the query the test
+                // executed; a query the printer does not know is left as written, and the test compares lite's fact
+                com.legend.edge.AggAwareActivities.Routed routed = com.legend.edge.AggAwareActivities.routed(
+                        p.relation(), r.scope(), typed.context());
+                if (routed == null) {
+                    rebuilt.add(k);
+                } else {
+                    rebuilt.add(printedAs(p, false, operandAt(r, b), PrintedSides.routedPrintOf(p, routed)));
+                    changed = true;
+                }
+            } else if (p.envelope() == com.legend.edge.JsonWalk.Envelope.VALUES) {
+                // an executed serialize's values (census C12c, 2026-12-03): no call is taken off -- the
+                // argument as the test wrote it is the operand, planned as lite plans it (lite's array), and the edge
+                // spells it as legend-engine's JsonBuilder does, one object bare (PrintedSides.oneBare)
+                rebuilt.add(printed(p, false, k, null));
+                changed = true;
             } else if (p.form() == PureRelationTextWriter.Form.ENGINE_RESULT) {
                 // a walk over legend-engine's result JSON: its query planned as lite plans it, its texts compared as
                 // the walk lists them (the design's "not changed, recorded": no order rule reads a JSON walk)
@@ -619,6 +655,12 @@ public final class UpstreamPrints {
      *  or by the tail's last step a text, its pieces, an Integer or a Boolean. */
     private static TypedSpec printed(PrintedRelations.Side p, boolean lines, TypedSpec operand,
             PrintedSides.@com.legend.base.Nullable Ties ties) {
+        return printedAs(p, lines, operand, PrintedSides.printOf(p, lines, ties));
+    }
+
+    /** {@code operand} as the door's print of it by {@code print}, typed as {@link #printed} types it. */
+    private static TypedSpec printedAs(PrintedRelations.Side p, boolean lines, TypedSpec operand,
+            PrintedSides.Print print) {
         com.legend.compiler.element.type.Type string = com.legend.compiler.element.type.Type.Primitive.STRING;
         com.legend.compiler.element.type.ExprType answers = lines ? new com.legend.compiler.element.type.ExprType(
                 string, com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY) : switch (p.answers()) {
@@ -632,7 +674,7 @@ public final class UpstreamPrints {
             default -> throw new IllegalStateException("a print's tail answers a String, a list of them, an Integer or"
                     + " a Boolean");
         };
-        return new com.legend.compiler.spec.typed.TypedPrinted(operand, PrintedSides.printOf(p, lines, ties), answers);
+        return new com.legend.compiler.spec.typed.TypedPrinted(operand, print, answers);
     }
 
     /** Whether {@code side} is a table's rows each printed by a text the test wrote, where the PROGRAM SORTS the table

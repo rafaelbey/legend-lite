@@ -81,9 +81,17 @@ public final class Compiler {
      * @return the populated, queryable {@link ModelContext}.
      */
     public static ModelContext compileModel(@com.legend.base.Nullable String model) {
+        return compileModel(model, com.legend.parser.GrammarLevel.LEGEND_LITE);
+    }
+
+    /** {@link #compileModel(String)} with {@code model} read in {@code grammar}: a door whose code is written in a
+     *  grammar of its own names it (F02 of the one-edition census, 2026-12-03, the user's "8 okay": legend-engine's
+     *  routes read a model's text in legend-engine's grammar, lite's less its declared extensions, so a text that grammar
+     *  accepts is the model lite's reads, and an extension is refused in legend-engine's words). */
+    public static ModelContext compileModel(@com.legend.base.Nullable String model,
+            com.legend.parser.GrammarLevel grammar) {
         Objects.requireNonNull(model, "model");
-        ModelContext ctx = buildPositioned(ModelFromText.parse(model,
-                com.legend.parser.GrammarLevel.LEGEND_LITE));
+        ModelContext ctx = buildPositioned(ModelFromText.parse(model, Objects.requireNonNull(grammar, "grammar")));
         com.legend.planner.PlanningObserver seen = com.legend.planner.PlanningObserver.installed();
         if (seen != null) {
             seen.modelCompiled(ctx, model);   // the planner's observer (E-1): the server's query log, when named
@@ -952,35 +960,26 @@ public final class Compiler {
      * Phases G&frac12;&rarr;I for an already NAME-RESOLVED query AST — the
      * SQL PLAN without execution (the {@code toSQLString} surface: the
      * caller renders with a dialect of its choosing and compares text).
-     */
-    /**
-     * (Its {@code relationalRootForm} flag, legend-engine's flat relational SELECT of a bare class root, which every
-     * caller passed false, went with legend-engine's SQL text: A2 of the compatibility program, 2026-11-19, CP-4.)
+     * {@code specs}: the spec compiler of the code the query belongs to -- a nested query's, its enclosing query's -- so
+     * it is typed in that code's edition (B1a of the one-edition program, 2026-12-06: until then the model, typed with
+     * {@code SpecCompiler.unchecked}, lite's functions with no cross-type check whatever the code's edition; the
+     * three-argument form, lite's code in lite's edition, deleted with it: the product called it nowhere, and typing in
+     * an edition here reached the edition rows from outside the type-checker). {@code explicitMappingFqn}: class
+     * fetches resolve against THIS mapping — the caller's API surface named one (scanColumns(tree, m): lineage lowering
+     * must dispatch under the call's own mapping, never the ambient runtime candidates). (Its
+     * {@code relationalRootForm} flag, legend-engine's flat relational SELECT of a bare class root, which every caller
+     * passed false, went with legend-engine's SQL text: A2 of the compatibility program, 2026-11-19, CP-4.)
      */
     public static com.legend.sql.SqlQuery lowerResolved(
-            com.legend.protocol.spec.ValueSpecification resolved, ModelContext ctx,
-            String runtimeFqn) {
-        return lowerResolved(resolved, ctx, runtimeFqn, null);
-    }
-
-    /** {@code explicitMappingFqn}: class fetches resolve against THIS
-     * mapping — the caller's API surface named one (scanColumns(tree, m):
-     * lineage lowering must dispatch under the call's own mapping, never
-     * the ambient runtime candidates). */
-    public static com.legend.sql.SqlQuery lowerResolved(
-            com.legend.protocol.spec.ValueSpecification resolved, ModelContext ctx,
+            com.legend.protocol.spec.ValueSpecification resolved, SpecCompiler specs,
             String runtimeFqn,
             @com.legend.base.Nullable String explicitMappingFqn) {
-        // the SQL of an already resolved query, for a caller that reads it (a nested query's lineage inside a plan,
-        // a test's SQL text): no compile check, so no comparison setting of its own
-        SpecCompiler specs = new SpecCompiler(ctx, com.legend.compiler.spec.CrossTypeRule.AS_WRITTEN);
+        ModelContext ctx = specs.ctx();
         java.util.List<TypedSpec> body = specs.typeQueryBody(resolved);
         // a statement's own SQL text (an executeInDb's read) refused by name first, as every product door and the
         // seed's one entry refuse it: this lowers on its own (the follow-up audit's G1, 2026-11-14)
         com.legend.planner.QueryDoor.refuseRawSql(body, specs);
         body = new com.legend.compiler.spec.UserCallInliner(specs).inlineBody(body);
-        boolean temporalRoot = com.legend.compiler.element.Temporal
-                .anyTemporalGetAll(body, ctx);
         body = new com.legend.resolver.StoreResolver(ctx, specs)
                 .resolve(body, runtimeFqn, explicitMappingFqn);
         CrossStoreGuard.check(body, ctx, runtimeFqn);
@@ -991,15 +990,12 @@ public final class Compiler {
                 f -> ctx.findClass(f).isPresent(), ctx.implementations())
                 .withInstanceKeys(t -> com.legend.compiler.element.EqualityKeys.resolve(ctx, t))
                 .withObjectIdentity(new com.legend.lowering.ObjectSites()::idOf)
-                // the product's text facets and raises, chosen explicitly (the audit's K6, 2026-11-17)
-                .withStyled(com.legend.lowering.Styled.PRODUCT)
-                // a Float literal as the runtime's database computes it in the product (register S20, Phase 5b)
-                .withFloatLiteralKind(() -> runtimeFqn == null ? null : com.legend.database.PlanStyle.PRODUCT
-                        .dialect(executesOn(ctx, runtimeFqn).type()).floatLiteralKind());
-        if (!temporalRoot) {
-            // the style's forms decide its shape (J19, S367): the product's keeps the EXISTS
-            lw = lw.withExistsJoinable();
-        }
+                // the query's connection's data: the name its object references give it (register S362; census C12d;
+                // the connection's own since 2026-12-06)
+                .withObjectReferenceConnection(() -> executesOn(ctx, runtimeFqn).objectReferenceName())
+                // a Float literal as the runtime's database computes it (register S20, Phase 5b)
+                .withFloatLiteralKind(() -> runtimeFqn == null ? null
+                        : com.legend.database.Databases.dialect(executesOn(ctx, runtimeFqn)).floatLiteralKind());
         return lw.lower(body);
     }
 
@@ -1015,18 +1011,21 @@ public final class Compiler {
      * signature-broken walls under the plain FQN.
      */
     public static java.util.Map<String, String> compileAllBodies(ModelContext ctx) {
-        return compileAllBodies(ctx, e -> String.valueOf(e.getMessage()),
-                com.legend.compiler.spec.LiteCrossTypeRule.INSTANCE);
+        java.util.Map<String, String> walls = new java.util.LinkedHashMap<>();
+        bodyFailures(ctx, com.legend.compiler.spec.edition.Edition.LITE)
+                .forEach((where, e) -> walls.put(where, String.valueOf(e.getMessage())));
+        return walls;
     }
 
-    /** {@link #compileAllBodies(ModelContext)}, each wall worded by {@code words} (a compile error's kind in the
-     *  product's sentence, or the edge's: D1.6, W7 of docs/records/d-plan-2026-11-16.md). */
-    private static java.util.Map<String, String> compileAllBodies(ModelContext ctx,
-            java.util.function.Function<Throwable, String> words, com.legend.compiler.spec.CrossTypeRule comparisons) {
-        // a compile check is the door's: each body typed under the door's comparison setting (lite's refuses a
-        // comparison across types in a body; a compatibility door's audience accepts it)
-        SpecCompiler specs = new SpecCompiler(ctx, comparisons);
-        java.util.Map<String, String> walls = new java.util.LinkedHashMap<>();
+    /** {@link #compileAllBodies(ModelContext)}'s errors themselves, typed in {@code edition}: a door words them
+     *  (lite's error record is its typed output; the edge words upstream's sentence from it, tenet 3 of the six --
+     *  the one-edition program's L7, C38, 2026-12-03: until then a door handed the core its words). */
+    private static java.util.Map<String, RuntimeException> bodyFailures(ModelContext ctx,
+            com.legend.compiler.spec.edition.Edition edition) {
+        // a compile check is the door's: each body typed in the edition the door admits it in (lite's refuses a
+        // comparison across types in a body; a compatibility edition accepts it)
+        SpecCompiler specs = new SpecCompiler(ctx, edition);
+        java.util.Map<String, RuntimeException> walls = new java.util.LinkedHashMap<>();
         // the MODULE's own bodies: the boot layer's (the system metamodel's
         // functions, the prelude's lifted derived properties and constraints)
         // are compiled once per process and typed by the spec census
@@ -1041,8 +1040,7 @@ public final class Compiler {
             try {
                 overloads = ctx.findFunction(fqn);
             } catch (RuntimeException e) {
-                // the caller's words (the P2 checkpoint audit's S7, 2026-11-16: the edge's are upstream's)
-                walls.put(fqn, words.apply(e));
+                walls.put(fqn, e);
                 continue;
             }
             for (com.legend.compiler.element.TypedFunction tf : overloads) {
@@ -1055,7 +1053,7 @@ public final class Compiler {
                 try {
                     specs.compile(tf);
                 } catch (RuntimeException e) {
-                    walls.put(tf.id().qualified(), words.apply(e));
+                    walls.put(tf.id().qualified(), e);
                 }
             }
         }
@@ -1074,57 +1072,63 @@ public final class Compiler {
      * listed as one of its errors.
      */
     public static java.util.List<String> compileErrors(String model) {
-        return compileErrorsOf(() -> compileModel(model), e -> String.valueOf(e.getMessage()),
-                com.legend.compiler.spec.LiteCrossTypeRule.INSTANCE);
-    }
-
-    /** {@link #compileErrors(String)}, each error worded by {@code words}: the compatibility edge's route words a compile
-     *  error's kind as legend-engine does ({@code edge.PureMessages.compile}; D1.6, W7). */
-    public static java.util.List<String> compileErrors(String model, java.util.function.Function<Throwable, String> words) {
-        return compileErrorsOf(() -> compileModel(model), words, com.legend.compiler.spec.LiteCrossTypeRule.INSTANCE);
-    }
-
-    /** {@link #compileErrors(String, java.util.function.Function)} under a door's comparison setting: a compatibility
-     *  door's compile route checks a model as its audience does, so a comparison across types in a function's body
-     *  is no error there (the edition program's step 4, 2026-11-26). */
-    public static java.util.List<String> compileErrors(String model, java.util.function.Function<Throwable, String> words,
-            com.legend.compiler.spec.CrossTypeRule comparisons) {
-        return compileErrorsOf(() -> compileModel(model), words, comparisons);
+        return messages(compileFailures(model, com.legend.compiler.spec.edition.Edition.LITE));
     }
 
     /** {@link #compileErrors(String)} for a model given as protocol records ({@link
      *  #compileModel(com.legend.protocol.Protocol.PureModelContextData)}, leg 8 step 3: a client's
      *  {@code PureModelContextData}). */
     public static java.util.List<String> compileErrors(com.legend.protocol.Protocol.PureModelContextData model) {
-        return compileErrorsOf(() -> compileModel(model), e -> String.valueOf(e.getMessage()),
-                com.legend.compiler.spec.LiteCrossTypeRule.INSTANCE);
+        return messages(compileFailures(model, com.legend.compiler.spec.edition.Edition.LITE));
     }
 
-    /** {@link #compileErrors(com.legend.protocol.Protocol.PureModelContextData)}, each error worded by {@code words},
-     *  under a door's comparison setting (legend-engine's compile route its one caller). */
-    public static java.util.List<String> compileErrors(com.legend.protocol.Protocol.PureModelContextData model,
-            java.util.function.Function<Throwable, String> words, com.legend.compiler.spec.CrossTypeRule comparisons) {
-        return compileErrorsOf(() -> compileModel(model), words, comparisons);
+    /** {@link #compileErrors(String)}'s errors themselves, in the edition a door admits the model in: each door words
+     *  them (lite's route as its refusal record, the compatibility edge's as legend-engine does, {@code
+     *  edge.PureMessages.compile}), and a compatibility door's check types a model as its audience does, so a
+     *  comparison across types in a function's body is no error there (the edition program's step 4, 2026-11-26).
+     *  The core takes no words (the one-edition program's L7, C38, 2026-12-03: until then each door handed it a
+     *  {@code Function<Throwable, String>}). */
+    public static java.util.List<RuntimeException> compileFailures(String model,
+            com.legend.compiler.spec.edition.Edition edition) {
+        return compileFailures(model, com.legend.parser.GrammarLevel.LEGEND_LITE, edition);
     }
 
-    private static java.util.List<String> compileErrorsOf(java.util.function.Supplier<ModelContext> model,
-            java.util.function.Function<Throwable, String> words, com.legend.compiler.spec.CrossTypeRule comparisons) {
+    /** {@link #compileFailures(String, com.legend.compiler.spec.edition.Edition)} with {@code model} read in
+     *  {@code grammar} ({@link #compileModel(String, com.legend.parser.GrammarLevel)}): a text the grammar refuses is
+     *  the model's one failure, as any first element error is (F02, 2026-12-03). */
+    public static java.util.List<RuntimeException> compileFailures(String model,
+            com.legend.parser.GrammarLevel grammar, com.legend.compiler.spec.edition.Edition edition) {
+        return failuresOf(() -> compileModel(model, grammar), edition);
+    }
+
+    /** {@link #compileFailures(String, com.legend.compiler.spec.edition.Edition)} for a model given as protocol
+     *  records. */
+    public static java.util.List<RuntimeException> compileFailures(com.legend.protocol.Protocol.PureModelContextData model,
+            com.legend.compiler.spec.edition.Edition edition) {
+        return failuresOf(() -> compileModel(model), edition);
+    }
+
+    private static java.util.List<RuntimeException> failuresOf(java.util.function.Supplier<ModelContext> model,
+            com.legend.compiler.spec.edition.Edition edition) {
         ModelContext ctx;
         try {
             ctx = model.get();
         } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
-            // each error worded by the door (main's W7) -- the first, then each the Rust parser found after it (the
-            // port's ruling 23)
-            java.util.List<String> errors = new java.util.ArrayList<>();
-            errors.add(words.apply(e));
+            // each error as the door words it (main's L7 C38, 2026-12-03: the failures are records, the door words them)
+            // -- the first, then each the Rust parser found after it (the port's ruling 23; fitted at stage D's merge,
+            // 2026-12-07)
+            java.util.List<RuntimeException> errors = new java.util.ArrayList<>();
+            errors.add(e);
             if (e instanceof com.legend.parser.ParseException p) {
-                for (com.legend.parser.ParseException further : p.further()) {
-                    errors.add(words.apply(further));
-                }
+                errors.addAll(p.further());
             }
             return java.util.List.copyOf(errors);
         }
-        return java.util.List.copyOf(compileAllBodies(ctx, words, comparisons).values());
+        return java.util.List.copyOf(bodyFailures(ctx, edition).values());
+    }
+
+    private static java.util.List<String> messages(java.util.List<RuntimeException> failures) {
+        return failures.stream().map(e -> String.valueOf(e.getMessage())).toList();
     }
 
 }

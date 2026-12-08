@@ -63,9 +63,9 @@ final class ChannelBLane {
 
     /** Judge {@code suite}'s outcomes on this lane against its channel A ledger and engine manifest. */
     static void judge(String suite, String tag, List<ChannelB.Outcome> out) throws IOException {
-        // the LITE-PCT lane (-Dpct.channelb.rules=LITE, 2026-11-19): lite's own rules on this database, its own rows
+        // the LITE-PCT lane (-Dlegend.harness.door=lite since L8, 2026-12-02; -Dpct.channelb.rules=LITE from 2026-11-19): lite's own rules on this database, its own rows
         // (the reference lane's pins are the compatibility rules')
-        String lane = PctBackend.name() + (ChannelB.lite() ? "-lite" : "");
+        String lane = PctBackend.name() + ChannelB.DOOR.laneSuffix(com.legend.compat.Harness.PCT_BODIES);
         String tagged = tag + "@" + lane;
         // the universe is the same on every lane: discovery is compilation, before any database
         assertEquals(PctRatchets.measured("channel_b." + suite.toLowerCase(java.util.Locale.ROOT) + ".discovered"),
@@ -90,7 +90,7 @@ final class ChannelBLane {
         // THE EXACT GATE, as the reference lane's (2026-11-03, the walker-deletion program: a floor and two ceilings
         // let a failure change kind, or a body the closed walk refused, pass unseen): every failure a row of the lane's
         // ledger with its text, every row's test failing (ChannelBLedger, ledger.tsv)
-        ChannelBLedger.judge(lane + " " + suite, out, ChannelBLedger.of(lane, suite));
+        ChannelBLedger.judge(lane + " " + suite, out, ChannelBLedger.of(lane, suite), lane);
         // the judge SQL's pins, held where they are measured: the LITE-PCT lane (2026-11-23, item 3's final round: the
         // call sat at the end of each suite's census, after the early return this lane takes since 4fb8ee8b, and the
         // compatibility lanes measure none -- so no lane held the pins, which went stale; a no-op on every other lane)

@@ -46,10 +46,21 @@ final class HostAsserts implements TestDoor.Asserts {
 
     /** One assert planned: its classification and judgment, its sides' plans (what shaping each needs), and its
      *  verdict step. */
-    record Planned(AssertVerdicts.HostAssert assertion, HostSides.Planned sides, TestPlan.Verdicts step) {
+    record Planned(AssertVerdicts.HostAssert assertion, HostSides.Planned sides, TestPlan.@Nullable Verdicts step,
+            TestPlan.Verdicts.@Nullable Savepoint savepoint, int id) {
+
+        Planned(AssertVerdicts.HostAssert assertion, HostSides.Planned sides, TestPlan.Verdicts step) {
+            this(assertion, sides, step, null, -1);
+        }
 
         TestPlan.Verdict verdict() {
-            return step.verdicts().get(0);
+            return java.util.Objects.requireNonNull(step, "a written verdict's step").verdicts().get(0);
+        }
+
+        /** Whether its sides are statements of the body's program (piece 2's spike): its step made once they are
+         *  planned ({@link HostAsserts#completed}). */
+        boolean written() {
+            return step == null;
         }
     }
 
@@ -93,27 +104,23 @@ final class HostAsserts implements TestDoor.Asserts {
      * asserts after it splice their reads of it as the walk does.
      */
     static @Nullable HostAsserts plan(TypedQuery typed, String runtime, BodyDriver.ExecEnv env) {
-        return plan(typed, runtime, env, null);
+        return plan(typed, runtime, env, false);
     }
 
-    /** {@link #plan(TypedQuery, String, BodyDriver.ExecEnv)}; {@code bodyEnv} non-null where the body is
-     *  SYSTEM-ROUTED (M10a): {@code env}'s session is then the graph's system database, the program's one target, and
-     *  {@code bodyEnv} the body's own environment, the walk's. An engine-text assert's ARM is planned on {@code bodyEnv}
-     *  (M10c item 10): its appeal -- the rows leg over the user's tables -- closes over it and reads them on the body's
-     *  session as the walk's does; its SIDES are planned on {@code env}, so each names the program's one target. The
-     *  assert is planned first as any other and planned again so (the discarded pass sends and counts nothing; it
-     *  writes the plan environment's run-scoped accumulators, as item 8's deferred side planned twice already does). */
-    static @Nullable HostAsserts plan(TypedQuery typed, String runtime, BodyDriver.ExecEnv env,
-            BodyDriver.@Nullable ExecEnv bodyEnv) {
-        return plan(typed, runtime, env, bodyEnv, List.of(), Map.of());
+    /** {@link #plan(TypedQuery, String, BodyDriver.ExecEnv)}; {@code systemRouted} where the body is SYSTEM-ROUTED
+     *  (M10a): {@code env}'s session is then the graph's system database, the program's one target. (Its engine-text
+     *  asserts' appeals, planned on the body's own environment: deleted with the old arm; an assert judged at the edge
+     *  in such a body is refused by name, TestPlanner -- the one-seam program's build 1 and its audit, 2026-12-04.) */
+    static @Nullable HostAsserts plan(TypedQuery typed, String runtime, BodyDriver.ExecEnv env, boolean systemRouted) {
+        return plan(typed, runtime, env, systemRouted, List.of(), Map.of(), true);
     }
 
     /** {@link #plan(TypedQuery, String, BodyDriver.ExecEnv, BodyDriver.ExecEnv)} over a body whose statements follow
      *  {@code lets} and {@code knownFrames} (a branch's side: the lets and frames before the branch, the outer body's,
      *  already planned there). */
     private static @Nullable HostAsserts plan(TypedQuery typed, String runtime, BodyDriver.ExecEnv env,
-            BodyDriver.@Nullable ExecEnv bodyEnv, List<TypedSpec> lets,
-            Map<String, BodyDriver.ExecFrame> knownFrames) {
+            boolean systemRouted, List<TypedSpec> lets,
+            Map<String, BodyDriver.ExecFrame> knownFrames, boolean written) {
         SpecCompiler specs = typed.specs();
         QueryDoor.Scan scan = new QueryDoor.Scan(typed, runtime);
         List<TypedSpec> body = typed.body();
@@ -193,7 +200,7 @@ final class HostAsserts implements TestDoor.Asserts {
                     // neither judge plans the shape (refused by name, as the database judge refuses it)
                     return null;
                 }
-                Branched b = planBranch(typed, runtime, env, bodyEnv, parts, letPrefix, frames);
+                Branched b = planBranch(typed, runtime, env, systemRouted, parts, letPrefix, frames);
                 if (b == null) {
                     return null;
                 }
@@ -227,31 +234,10 @@ final class HostAsserts implements TestDoor.Asserts {
                         HostSides.Planned.NONE, env);
                 raisedByAnAssert = true;
             } else {
-                p = planAssert(statement, bare, letPrefix, frames, specs, env, env);
-                if (p != null && bodyEnv != null && AssertVerdicts.holdsEdgeJudged(p.assertion().check().judgment())) {
-                    // an engine-text assert of a system-routed body: its arm planned on the program's environment, its
-                    // compatibility APPEAL on the body's -- the user's tables, the referee, the store provision
-                    // (ExecEnv.appealOn: the database judge's split, the host's since 2026-11-06; until then the whole
-                    // arm was planned again on the body's environment, where a text side reading the metamodel -- a
-                    // runtime's table-replace pairs -- does not plan). Sound because a system-routed body is an assert
-                    // program: no frame, so no splice hook binds the two environments
-                    if (!frames.isEmpty()) {
-                        throw new IllegalStateException("a system-routed body with a frame let: its engine-text arm"
-                                + " and its appeal would be planned on two environments over one frame");
-                    }
-                    p = planAssert(statement, bare, letPrefix, frames, specs, env.withAppealOn(bodyEnv), env);
-                }
-                if (p != null && !AssertVerdicts.oneTextOrigin(p.assertion().check().judgment())) {
-                    // an unroll whose parts' texts carry different statement origins: one step cannot be sent under
-                    // both (the M10c item 8 audit's finding 2)
-                    com.legend.diagnostics.Census.unplannedAssert("unrolled engine texts under two origins");
-                    com.legend.diagnostics.Diagnostics.judgeDecline("host", AssertVerdicts.listenerName(bare),
-                            "unrolled engine texts under two origins");
-                    return null;
-                }
+                p = planAssert(statement, bare, letPrefix, frames, specs, env, env, written);
                 if (p == null) {
                     com.legend.diagnostics.Diagnostics.judgeDecline("host", AssertVerdicts.listenerName(bare),
-                            "the host's arm planned none" + (bodyEnv != null ? " (system-routed)" : ""));
+                            "the host's arm planned none" + (systemRouted ? " (system-routed)" : ""));
                     return null;
                 }
             }
@@ -267,13 +253,15 @@ final class HostAsserts implements TestDoor.Asserts {
      *  own planned by this planner over the same lets and frames; null where a side holds an assert it does not plan.
      */
     private static @Nullable Branched planBranch(TypedQuery typed, String runtime, BodyDriver.ExecEnv env,
-            BodyDriver.@Nullable ExecEnv bodyEnv, AssertBranch.Parts parts, List<TypedSpec> letPrefix,
+            boolean systemRouted, AssertBranch.Parts parts, List<TypedSpec> letPrefix,
             Map<String, BodyDriver.ExecFrame> frames) {
         TestPlan.Side condition = JudgePlans.plannedSide(parts.condition(), letPrefix, typed.specs(), env, false,
                 HostSides.Fold.NONE, null).side();
-        HostAsserts then = plan(AssertBranch.body(typed, parts.then()), runtime, env, bodyEnv, letPrefix, frames);
+        HostAsserts then = plan(AssertBranch.body(typed, parts.then()), runtime, env, systemRouted, letPrefix, frames,
+                false);
         HostAsserts otherwise = then == null ? null
-                : plan(AssertBranch.body(typed, parts.otherwise()), runtime, env, bodyEnv, letPrefix, frames);
+                : plan(AssertBranch.body(typed, parts.otherwise()), runtime, env, systemRouted, letPrefix, frames,
+                        false);
         if (then == null || otherwise == null) {
             return null;
         }
@@ -308,7 +296,7 @@ final class HostAsserts implements TestDoor.Asserts {
      *  engine-text assert of a system-routed body (M10c item 10). */
     private static @Nullable Planned planAssert(TypedSpec statement, TypedSpec bare, List<TypedSpec> letPrefix,
             Map<String, BodyDriver.ExecFrame> frames, SpecCompiler specs, BodyDriver.ExecEnv env,
-            BodyDriver.ExecEnv program) {
+            BodyDriver.ExecEnv program, boolean written) {
         com.legend.executionplan.ExecutionPlan.Target target = program.target();
         // the lets before the assert, as they stood at its turn (its judgment reads them after the program ran)
         List<TypedSpec> before = new ArrayList<>(letPrefix);
@@ -337,20 +325,16 @@ final class HostAsserts implements TestDoor.Asserts {
                 .of(com.legend.compiler.spec.typed.Calls.calleeIdOf(bare)).orElse(null);
         if (assertion == null && (declined == com.legend.builtin.NativeFn.Verdict.ASSERT_IS
                 || declined == com.legend.builtin.NativeFn.Verdict.ASSERT_INSTANCE_OF)) {
-            // assertIs / assertInstanceOf whose arm declines (no element identity, a computed type): the walk's generic
-            // path lowers the assert as a statement, which raises (an assert native is no scalar: NoRule) -- the same
-            // lowering here, its raise the assert's at its turn (2026-11-04, the core program). Any other assert no arm
-            // plans (an engine text the walk's own arms read) stays the walk's
-            try {
-                HostSides.plan(AssertVerdicts.listenerName(bare), List.of(HostJudge.statementAsk(bare, hook)), before,
-                        specs, at);
-            } catch (IllegalStateException | com.legend.error.NotImplementedException e) {
-                // the lowering's refusal of an assert native as a scalar (NoRule: "not as a scalar")
-                return planned(AssertVerdicts.HostAssert.raising(AssertVerdicts.listenerName(bare), null,
-                        com.legend.testexecutionplan.Failures.planned(e, "HostAsserts.planAssert: an assert native lowered as a scalar")),
-                        HostSides.Planned.NONE, env);
-            }
-            return null;
+            // assertIs / assertInstanceOf whose arm declines (no element identity, a computed type): refused by name
+            // (census F7, 2026-12-06; AGENTS.md invariant 4). Until then the generic path lowered the assert as a
+            // statement expected to raise (2026-11-04, the core program), and a lowering that did not raise left the
+            // body to whatever came next
+            return planned(AssertVerdicts.HostAssert.raising(AssertVerdicts.listenerName(bare), null,
+                    com.legend.testexecutionplan.Failures.planned(new com.legend.error.NotImplementedException(
+                            "the host judge plans no " + declined + " whose arm declines (no element identity, or a"
+                                    + " type the body computes): refused by name"),
+                            "HostAsserts.planAssert: an assert no arm plans")),
+                    HostSides.Planned.NONE, env);
         }
         if (assertion == null) {
             return null;
@@ -360,7 +344,7 @@ final class HostAsserts implements TestDoor.Asserts {
             BodyDriver.ExecEnv sidesAt = program == env ? at
                     : BodyDriver.frameReplaceEnv(statement, frames, program, before, specs);
             HostSides.PlannedCheck pc = HostSides.planChecked(assertion.name(), assertion.check(), before, specs,
-                    sidesAt);
+                    sidesAt, written);
             sides = pc.planned();
             if (pc.check() != assertion.check()) {
                 // a caller's message the planner cannot plan: raised where the assert fails (HostSides.planChecked)
@@ -419,7 +403,7 @@ final class HostAsserts implements TestDoor.Asserts {
         if (inner != null) {
             // f IS one assert (the asserts-as-plan-nodes program, 2026-11-04): planned as any assert, its sides the
             // step's; its failure is the error assertError matches (com.legend.testexec.AssertErrorRuns.judge)
-            Planned p = planAssert(inner, inner, letPrefix, frames, specs, env, env);
+            Planned p = planAssert(inner, inner, letPrefix, frames, specs, env, env, false);
             if (p == null) {
                 return null;
             }
@@ -507,20 +491,111 @@ final class HostAsserts implements TestDoor.Asserts {
     /** {@code env}: the body's environment -- the rules its verdicts are judged by, and its verdict ids. */
     private static Planned planned(AssertVerdicts.HostAssert assertion, HostSides.Planned sides,
             TestPlan.Verdicts.@Nullable Savepoint savepoint, BodyDriver.ExecEnv env) {
+        if (sides.sides().stream().anyMatch(p -> p.kind() == JudgePlans.Kind.WRITTEN)) {
+            // its sides are statements of the body's program (piece 2's spike): its step is made once the product
+            // planner has planned them, its id taken in the body's order now
+            return new Planned(assertion, sides, null, savepoint, env.verdictIds().next());
+        }
+        List<com.legend.testexecutionplan.SideShape> shapes = new java.util.ArrayList<>(sides.sides().size());
+        for (JudgePlans.PlannedSide p : sides.sides()) {
+            shapes.add(JudgePlans.shapeOf(p));
+        }
+        return new Planned(assertion, sides, verdicts(assertion, sides.base(), shapes, savepoint,
+                env.verdictIds().next()));
+    }
+
+    /** The WRITTEN sides of the assert planned at {@code statement}, in order: the statements the body's program
+     *  holds in its place (piece 2's spike); null where it holds its own step. */
+    @Nullable List<TypedSpec> written(int statement) {
+        Planned p = byStatement.get(statement);
+        if (p == null || !p.written()) {
+            return null;
+        }
+        List<TypedSpec> out = new ArrayList<>();
+        for (JudgePlans.PlannedSide side : p.sides().sides()) {
+            if (side.kind() == JudgePlans.Kind.WRITTEN) {
+                TypedSpec root = java.util.Objects.requireNonNull(side.root(), "a written side's statement");
+                // a door's print: its operand is the statement, the print the side's record (the print rule)
+                out.add(root instanceof com.legend.compiler.spec.typed.TypedPrinted printed ? printed.operand() : root);
+            }
+        }
+        return out;
+    }
+
+    /** {@code typed}, the body these asserts were planned over, as the test planner WRITES it for the product planner
+     *  (piece 2's spike): each assert whose sides are written replaced by those sides, each a statement whose answer
+     *  its verdict step reads. */
+    TestDoor.Written write(TypedQuery typed) {
+        List<TypedSpec> body = typed.body();
+        List<TypedSpec> out = new ArrayList<>();
+        List<Integer> originalOf = new ArrayList<>();
+        List<Integer> assertOf = new ArrayList<>();
+        for (int i = 0; i < body.size(); i++) {
+            List<TypedSpec> sides = written(i);
+            if (sides == null) {
+                out.add(body.get(i));
+                originalOf.add(i);
+                assertOf.add(-1);
+            } else {
+                for (TypedSpec side : sides) {
+                    out.add(side);
+                    originalOf.add(-1);
+                    assertOf.add(i);
+                }
+            }
+        }
+        int last = body.size() - 1;
+        Planned lastPlanned = byStatement.get(last);
+        boolean answersLastVerdict = lastPlanned != null && lastPlanned.written() || at(last) != null;
+        return new TestDoor.Written(typed.withBody(out), originalOf, assertOf, answersLastVerdict, this);
+    }
+
+    /** The verdict step of the assert at {@code statement}, its written sides read from {@code reads} (the program's
+     *  typed reads of them, in order). */
+    TestPlan.Verdicts completed(int statement, List<ExecutionPlan.Node> reads) {
+        Planned p = java.util.Objects.requireNonNull(byStatement.get(statement), "an assert written at " + statement);
+        List<TestPlan.Side> base = new ArrayList<>();
+        List<com.legend.testexecutionplan.SideShape> shapes = new ArrayList<>();
+        int r = 0;
+        for (JudgePlans.PlannedSide side : p.sides().sides()) {
+            if (side.kind() == JudgePlans.Kind.WRITTEN) {
+                JudgePlans.Read read = JudgePlans.read(java.util.Objects.requireNonNull(side.root()), reads.get(r++));
+                base.add(read.side());
+                shapes.add(read.shape());
+            } else {
+                base.add(side.side());
+                shapes.add(JudgePlans.shapeOf(side));
+            }
+        }
+        if (r != reads.size()) {
+            throw new IllegalStateException("an assert written as " + r + " statements read " + reads.size());
+        }
+        return verdicts(p.assertion(), base, shapes, p.savepoint(), p.id());
+    }
+
+    /** The verdict step of the WRITTEN assert at {@code statement} whose side's planning raised {@code e}, an error
+     *  upstream raises when the side runs ({@code Failures.atItsTurn}): the assert raises it at its turn, as the judge's
+     *  road plans a side that fails to plan (HostSides.planChecked's catch, F2 of the design). Any other error is the
+     *  body's refusal at planning, thrown here. */
+    TestPlan.Verdicts raisedAtItsTurn(int statement, RuntimeException e) {
+        Planned p = java.util.Objects.requireNonNull(byStatement.get(statement), "an assert written at " + statement);
+        AssertVerdicts.HostAssert raising = AssertVerdicts.HostAssert.raising(p.assertion().listenerName(),
+                p.assertion().family(), com.legend.testexecutionplan.Failures.planned(e,
+                        "HostAsserts.raisedAtItsTurn: a written side's planning"));
+        return verdicts(raising, List.of(), List.of(), p.savepoint(), p.id());
+    }
+
+    /** {@code assertion}'s verdict step over {@code base}, each side shaped by {@code shapes}. */
+    private static TestPlan.Verdicts verdicts(AssertVerdicts.HostAssert assertion, List<TestPlan.Side> base,
+            List<com.legend.testexecutionplan.SideShape> shapes, TestPlan.Verdicts.@Nullable Savepoint savepoint,
+            int id) {
         // a caller's message, the check's last side (HostJudge.messaged), is the verdict's MESSAGE: the runner never
         // reads it on its own, the judge asks for it only where the assert fails (upstream evaluates it only there)
-        List<TestPlan.Side> base = sides.base();
         TestPlan.Side message = null;
         if (assertion.check().judgment() instanceof HostJudgment.Messaged m && m.unplanned() == null
                 && base.size() == m.innerSides() + 1) {
             message = base.get(m.innerSides());
             base = base.subList(0, m.innerSides());
-        }
-        // the host's facts are the verdict's own (the plan-as-data design's step 4, 2026-11-08): the assert, its
-        // judgment and each side's shape, read by the run from the plan alone
-        List<com.legend.testexecutionplan.SideShape> shapes = new java.util.ArrayList<>(sides.sides().size());
-        for (JudgePlans.PlannedSide p : sides.sides()) {
-            shapes.add(JudgePlans.shapeOf(p, env.options().style()));
         }
         HostJudgment judgment = assertion.check().judgment();
         if (judgment instanceof HostJudgment.Unrolled u) {
@@ -545,10 +620,10 @@ final class HostAsserts implements TestDoor.Asserts {
             shapes = sh;
             judgment = new HostJudgment.Unrolled(parts);
         }
-        TestPlan.Verdict verdict = new TestPlan.Verdict(env.verdictIds().next(), assertion.listenerName(),
+        TestPlan.Verdict verdict = new TestPlan.Verdict(id, assertion.listenerName(),
                 assertion.name(), base, null, message).withHost(new TestPlan.Host(AssertVerdicts.assertionOf(assertion),
                 judgment, shapes));
-        return new Planned(assertion, sides, new TestPlan.Verdicts(List.of(verdict), null, savepoint));
+        return new TestPlan.Verdicts(List.of(verdict), null, savepoint);
     }
 
     @Override
@@ -562,7 +637,7 @@ final class HostAsserts implements TestDoor.Asserts {
             return merged;
         }
         Planned p = byStatement.get(statement);
-        return p == null ? null : List.of(p.step());
+        return p == null || p.written() ? null : List.of(p.step());
     }
 
     /** The branch planned at {@code statement}, or null. */

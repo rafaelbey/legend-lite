@@ -102,9 +102,10 @@ final class NativeFnTables {
         p.add(NativeFn.Handle.isExecute(id));
         p.add(NativeFn.Handle.runsAFrame(id));
         // main's handsEngineAQuery (d69cd2a05d), after runsAFrame as Handle declares it (the merge of main at 8d6bc27c5,
-        // stage B, 2026-11-30)
-        p.add(NativeFn.Handle.handsEngineAQuery(id));
-        p.add(NativeFn.Handle.forcesAtValuePosition(id));
+        // stage B, 2026-11-30); handsAQuery since main's #157 (3c16c2596c), and forcesAtValuePosition deleted by #148's
+        // build 3 (4bd7d5446d): the column goes (the merge of main at 2a35b99442, stage D, 2026-12-07; the builtin oracle
+        // re-frozen at D3, lite-builtin's mirror replayed at D2)
+        p.add(NativeFn.Handle.handsAQuery(id));
         for (int n = 0; n <= 4; n++) {
             p.add(NativeFn.Handle.orchestrationArgument(id, n));
         }

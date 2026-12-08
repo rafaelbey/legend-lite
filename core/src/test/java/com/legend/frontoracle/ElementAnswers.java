@@ -185,7 +185,9 @@ public final class ElementAnswers {
         for (com.legend.builtin.Subsumed s : com.legend.builtin.Subsumed.values()) {
             subsumed.add(s.fqn());
         }
-        return new com.legend.platform.Registrations(com.legend.builtin.Pure.all(), Map.of(), Map.of(), families,
+        // (Registrations' featureOverrides, its third component, deleted by main's #148 (98a6a567c8): eleven components since the
+        // merge of main at 2a35b99442, stage D, 2026-12-07)
+        return new com.legend.platform.Registrations(com.legend.builtin.Pure.all(), Map.of(), families,
                 forms, walledNatives, com.legend.platform.WalledBodies.reasons(), subsumed, Map.of(),
                 com.legend.platform.PlatformPure.ids(), com.legend.platform.PlatformPure.upstreamBodies(),
                 com.legend.platform.PlatformPure.refusedVersions());
@@ -1007,8 +1009,9 @@ public final class ElementAnswers {
         return switch (r) {
             case Implementation.Form f -> List.of("Form", f.form().name(), names(f.alsoLowered()),
                     families(f.alsoFamilies()));
-            case Implementation.Intrinsic n -> List.of("Intrinsic", names(n.positions()), names(n.featureOverrides()),
-                    families(n.families()));
+            // (an Intrinsic's feature overrides: deleted by main's #148 (L4, 98a6a567c8), the column with them -- the merge of main at
+            // 2a35b99442, stage D, 2026-12-07, as PlatformTables writes the row)
+            case Implementation.Intrinsic n -> List.of("Intrinsic", names(n.positions()), families(n.families()));
             case Implementation.Body b -> List.of("Body");
             case Implementation.PlatformPure p -> List.of("PlatformPure");
             case Implementation.Unimplemented u -> List.of("Unimplemented");

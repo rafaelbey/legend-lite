@@ -191,7 +191,12 @@ class ErrorShapeGuardrailTest {
     // mapping switch silently LOSES the unmatched kind — the exact
     // defect audit 15 removed from Executor.pureOfSqlType and PCT
     // reintroduced. Shrink-only; a new site must throw instead.
-    private static final int DEFAULT_LITERAL_FALLBACKS = 5;
+    // 5 -> 6 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D; a RISE for a ruled port change,
+    // named here and listed in the merge's report; the system's count, SystemErrorShapeGuardrailTest -- the core's
+    // alone is 3): compiler.spec.typed.ContextReading#described's last arm, a refusal naming any other value by its
+    // type (dad2816bc9, the owner's ruling 42: the typer's refusals say what was written in Pure terms) -- it
+    // words a message and loses no kind; main's own fifth, testplan.SetupTextReader's, came with #153
+    private static final int DEFAULT_LITERAL_FALLBACKS = 6;
 
     @Test
     void noReturnOrThrowInsideFinally() throws IOException {

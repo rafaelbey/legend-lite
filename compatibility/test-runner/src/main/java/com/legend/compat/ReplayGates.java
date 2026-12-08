@@ -11,19 +11,69 @@ import java.util.List;
 /**
  * THE REFEREE'S GATES for a verified chain (moved from the product's AssertVerdicts.ReplayGates and
  * AssertConditions.extentSubset, 2026-11-18, the edge audit's J40: the referee is the edge's, G6), derived ONCE from the
- * typed chain where the appeal is planned (the plan carries each as the appeal's {@code Appeal.Rows} fields): the
+ * typed chain where the door recognises the assert (its record carries each, {@code SqlTextAtTheDoor.Judged}): the
  * extent-subset fact, the order view (ends in a sort = order is contract), and the tail-most sort's keys. Typed-tree
  * navigation only -- nothing evaluated.
  */
-record ReplayGates(boolean extentSubset, boolean ordered, @com.legend.base.Nullable List<String> sortKeys) {
+record ReplayGates(boolean extentSubset, boolean ordered, @com.legend.base.Nullable List<String> sortKeys,
+        @com.legend.base.Nullable List<String> pageKeys) {
 
-    static final ReplayGates NONE = new ReplayGates(false, false, null);
+    static final ReplayGates NONE = new ReplayGates(false, false, null, null);
 
     static ReplayGates of(TypedSpec chain, List<TypedSpec> letPrefix) {
         boolean ordered = com.legend.compiler.spec.OrderView.of(chain, letPrefix)
                 == com.legend.compiler.spec.OrderView.SORTED;
+        TypedSpec pageInput = pageInput(chain);
         return new ReplayGates(extentSubset(chain), ordered,
-                ordered ? sortKeys(chain, letPrefix, new java.util.HashSet<>(), false) : null);
+                ordered ? sortKeys(chain, letPrefix, new java.util.HashSet<>(), false) : null,
+                pageKeys(pageInput, letPrefix));
+    }
+
+    /** The keys of the sort {@code pageInput} reads; an EMPTY list where it is sorted on keys that cannot be derived
+     *  (a computed key, a native sort: the referee refuses that page by name, the audit's N1, 2026-12-06); null where it
+     *  is not sorted, or there is no page. */
+    private static @com.legend.base.Nullable List<String> pageKeys(@com.legend.base.Nullable TypedSpec pageInput,
+            List<TypedSpec> lets) {
+        if (pageInput == null
+                || com.legend.compiler.spec.OrderView.of(pageInput, lets) != com.legend.compiler.spec.OrderView.SORTED) {
+            return null;
+        }
+        List<String> keys = sortKeys(pageInput, lets, new java.util.HashSet<>(), false);
+        return keys == null ? List.of() : keys;
+    }
+
+    /** What the chain's tail page reads: the source of the first {@code limit}, {@code take}, {@code drop} or
+     *  {@code slice} reached through the order-preserving tails {@code SqlTextReads.unpagedRead} descends (the
+     *  referee's page verdict, the user's ruling on L9 of 2026-12-06, "yes should be same rule as sort/order by": a
+     *  page of a SORTED input holds rows Pure defines, but for a tie it cuts); null where the chain carries no page at
+     *  its tail. Typed-tree navigation, nothing evaluated. */
+    private static @com.legend.base.Nullable TypedSpec pageInput(TypedSpec read) {
+        if (read instanceof com.legend.compiler.spec.typed.TypedLimit l) {
+            return l.source();
+        }
+        if (read instanceof com.legend.compiler.spec.typed.TypedDrop d) {
+            return d.source();
+        }
+        if (read instanceof com.legend.compiler.spec.typed.TypedSlice sl) {
+            return sl.source();
+        }
+        boolean wrapper = read instanceof com.legend.compiler.spec.typed.TypedFrom
+                || read instanceof com.legend.compiler.spec.typed.TypedFilter
+                || read instanceof com.legend.compiler.spec.typed.TypedProject
+                || read instanceof com.legend.compiler.spec.typed.TypedSelect
+                || read instanceof com.legend.compiler.spec.typed.TypedRename
+                || read instanceof com.legend.compiler.spec.typed.TypedDistinct
+                || read instanceof com.legend.compiler.spec.typed.TypedSort
+                || read instanceof com.legend.compiler.spec.typed.TypedSortBy
+                || read instanceof com.legend.compiler.spec.typed.TypedMap
+                || read instanceof com.legend.compiler.spec.typed.TypedPropertyAccess
+                || read instanceof com.legend.compiler.spec.typed.TypedCast
+                || read instanceof com.legend.compiler.spec.typed.TypedNavigate;
+        if (read instanceof TypedNativeCall c) {
+            wrapper = com.legend.compiler.spec.OrderView.ORDER_PRESERVING.contains(c.callee().qualifiedName())
+                    && !c.args().isEmpty();
+        }
+        return wrapper && !read.children().isEmpty() ? pageInput(read.children().get(0)) : null;
     }
 
     /** Whether a typed chain is a SUB-COLLECTION of a class extent:
@@ -47,11 +97,13 @@ record ReplayGates(boolean extentSubset, boolean ordered, @com.legend.base.Nulla
             case com.legend.compiler.spec.typed.TypedFrom f ->
                     extentSubset(f.source());
             case com.legend.compiler.spec.typed.TypedNativeCall c when !c.args().isEmpty() -> {
-                String q = c.callee().qualifiedName();
+                // as written: legend-engine's edition writes a toOne as toOneAsTheDatabase (L4 of the one-edition
+                // program; read by its own name until 2026-12-03, the order-free join's defect, plan of record item 30)
+                String q = c.writtenName();
                 String simple = q.substring(q.lastIndexOf(':') + 1);
                 yield switch (simple) {
                     case "first", "last", "toOne", "take", "limit", "drop",
-                            "slice" -> extentSubset(c.args().get(0));
+                            "slice" -> extentSubset(c.writtenArgs().get(0));
                     default -> false;
                 };
             }

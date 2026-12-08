@@ -6,7 +6,6 @@ package com.legend.compat;
 
 import com.legend.testexecutionplan.TypedSide;
 
-import com.legend.exec.Sessions;
 
 /**
  * THE REPLAY-ORACLE SPI (SQLTEXT_ROW_VERDICT_CHARTER §2, the
@@ -51,14 +50,14 @@ public interface SqlReplayReferee {
      * inventory + the §7 order rule live with the referee — charter
      * §2 puts comparison policy on the testing side; the platform arm
      * consumes the OUTCOME and owns the assert's judgment).
-     * {@code session} is the executing connection (an H2 session
-     * verifies directly); {@code enums} -- planned under
+     * {@code on} is the target our rows were read on (the referee is
+     * handed no session: the one-seam program's build 1, 2026-12-04); {@code enums} -- planned under
      * {@code mappingFqn}/{@code rootClassFqn} -- drive the enum
      * source-code→name decode where the query selects raw codes (the
      * plan's data: the referee is handed no model, hole 1, 2026-11-08). Never throws for a comparison problem — every
      * non-answer is a DECLINED outcome with its counted reason.
      */
-    RowVerdict verify(Sessions.Session session, String goldenSql,
+    RowVerdict verify(com.legend.executionplan.ExecutionPlan.Target on, String goldenSql,
             TypedSide ours,
             @com.legend.base.Nullable String mappingFqn,
             @com.legend.base.Nullable String rootClassFqn,
@@ -79,23 +78,25 @@ public interface SqlReplayReferee {
      * ordered chain without keys keeps the multiset compare, COUNTED. */
     record ReplayFacts(boolean extentSubset, boolean ordered,
             java.util.@com.legend.base.Nullable List<String> sortKeys,
+            java.util.@com.legend.base.Nullable List<String> pageKeys,
             @com.legend.base.Nullable TypedSide population) {
-        public static final ReplayFacts NONE = new ReplayFacts(false, false, null, null);
+        public static final ReplayFacts NONE = new ReplayFacts(false, false, null, null, null);
 
-        /** The compile-time facts alone (no page). */
+        /** The compile-time facts alone (no page): {@code pageKeys} the keys of the sort a tail page reads, none where
+         *  its input is not sorted. */
         public ReplayFacts(boolean extentSubset, boolean ordered,
-                java.util.@com.legend.base.Nullable List<String> sortKeys) {
-            this(extentSubset, ordered, sortKeys, null);
+                java.util.@com.legend.base.Nullable List<String> sortKeys,
+                java.util.@com.legend.base.Nullable List<String> pageKeys) {
+            this(extentSubset, ordered, sortKeys, pageKeys, null);
         }
 
-        /** A PAGED chain (batch 0.5b): {@code population} = OUR rows for the
-         * same chain WITHOUT its tail page (limit / drop / slice / take). A
-         * page's contents over ties or over an unsorted chain are the
-         * database's arrival order, not a contract; what IS defined is that
-         * every golden page row is a member of the population and that the
-         * page sizes agree — the PAGE-MEMBERSHIP verdict. */
+        /** A PAGED chain (batch 0.5b): {@code population} = OUR rows for the same chain WITHOUT its tail page (limit /
+         * drop / slice / take). The page verdict is print rule 3's (S131; the user's ruling on L9, 2026-12-06): strict
+         * where Pure defines the page's rows (a page of a sorted input, or a page that holds the whole population),
+         * free among a tie the page cuts; a page of an unsorted input holds golden rows of our population and rows of
+         * our own, of the page's size. */
         public ReplayFacts withPopulation(TypedSide rows) {
-            return new ReplayFacts(extentSubset, ordered, sortKeys, rows);
+            return new ReplayFacts(extentSubset, ordered, sortKeys, pageKeys, rows);
         }
     }
 
@@ -111,20 +112,20 @@ public interface SqlReplayReferee {
      * {@code kind} the literal's Pure type ({@code date}, {@code
      * datetime}, {@code string}, {@code integer}). The referee spells the
      * table in its own dialect. */
-    record TempTable(String name, String kind, java.util.List<String> values) {
+    record TempTable(String name, String kind, java.util.List<String> values, @com.legend.base.Nullable String zone) {
     }
 
     /** {@link #verify} with the golden's temp tables materialized on the
      * referee session first; the default ignores them (a referee without
      * temp support declines through the missing table as before). */
-    default RowVerdict verify(Sessions.Session session, String goldenSql,
+    default RowVerdict verify(com.legend.executionplan.ExecutionPlan.Target on, String goldenSql,
             TypedSide ours,
             @com.legend.base.Nullable String mappingFqn,
             @com.legend.base.Nullable String rootClassFqn,
             ReplayFacts facts,
             Appeal.Enums enums,
             java.util.List<TempTable> temps) {
-        return verify(session, goldenSql, ours, mappingFqn, rootClassFqn,
+        return verify(on, goldenSql, ours, mappingFqn, rootClassFqn,
                 facts, enums);
     }
 
@@ -136,7 +137,7 @@ public interface SqlReplayReferee {
      * the bindings, and the final Relational node's filled SQL replays;
      * its rows compare with ours. {@code bindings}: parameter name →
      * raw spellings (a scalar is one element). The default declines. */
-    default RowVerdict verifyPlan(Sessions.Session session, String goldenPlan,
+    default RowVerdict verifyPlan(com.legend.executionplan.ExecutionPlan.Target on, String goldenPlan,
             java.util.Map<String, java.util.List<String>> bindings,
             TypedSide ours,
             @com.legend.base.Nullable String mappingFqn,

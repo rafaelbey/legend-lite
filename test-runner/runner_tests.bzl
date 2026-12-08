@@ -15,7 +15,6 @@ TEST_RUNNER_TEST_SRCS = [
     "src/test/java/com/legend/JudgesOnPlansTest.java",
     "src/test/java/com/legend/NativeRegistryGovernanceTest.java",
     "src/test/java/com/legend/PhaseEntriesRefusedInsideARunTest.java",
-    "src/test/java/com/legend/PlantedEngineTestText.java",
     "src/test/java/com/legend/RelationCountAssertsTest.java",
     # its own package, so its own JVM: the catalog preload it commits is the process's (2026-12-01, the corpus's)
     "src/test/java/com/legend/catalogpreload/CatalogPreloadTest.java",
@@ -31,6 +30,7 @@ TEST_RUNNER_TEST_SRCS = [
     "src/test/java/com/legend/executionplan/PlanJsonTest.java",
     "src/test/java/com/legend/integration/MetamodelMappingStoreAssertsTest.java",
     "src/test/java/com/legend/integration/MetamodelQueryFunctionsAssertsTest.java",
+    "src/test/java/com/legend/integration/PlanHandleOnLitesTestDoorTest.java",
     "src/test/java/com/legend/integration/RelationCellsSortTest.java",
     "src/test/java/com/legend/ladder/FrameQuotedColumnTest.java",
     "src/test/java/com/legend/ladder/LadderRender.java",
@@ -55,9 +55,12 @@ TEST_RUNNER_TEST_SRCS = [
     "src/test/java/com/legend/testplan/BodyClassTest.java",
     "src/test/java/com/legend/testplan/ConstantPlanParityTest.java",
     "src/test/java/com/legend/testplan/ConstantSideTest.java",
+    "src/test/java/com/legend/testplan/EdgeJudgedPlansTest.java",
     "src/test/java/com/legend/testplan/ElementConsumptionTest.java",
     "src/test/java/com/legend/testplan/HostOnlyCompatibilityTest.java",
+    "src/test/java/com/legend/testplan/HostSidesWritableTest.java",
     "src/test/java/com/legend/testplan/QuantifiedRowsTest.java",
+    "src/test/java/com/legend/testplan/ForeignSqlTest.java",
     "src/test/java/com/legend/testplan/RefereeCopyTest.java",
     "src/test/java/com/legend/testplan/RenderedTextTest.java",
     "src/test/java/com/legend/testplan/TestDoorTest.java",
@@ -96,10 +99,3 @@ def runner_test_packages():
         if src.endswith("Test.java") and top not in out:
             out.append(top)
     return sorted(out)
-
-def judged_packages():
-    """The judge matrix's packages (the asserts-as-plan-nodes program, step 7, 2026-11-04): those of a fixed list whose
-    runner tests run again under the database judge alone and under both; //core's core_tests_judges suite names their
-    targets, //test-runner defines them."""
-    return [p for p in ["exec", "integration", "lowering", "planner", "resolver", "testexec", "testplan"]
-            if p in runner_test_packages()]

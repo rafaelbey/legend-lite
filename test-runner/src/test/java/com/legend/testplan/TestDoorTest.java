@@ -105,20 +105,20 @@ class TestDoorTest {
                 + "type=meta::relational::runtime::DatabaseType.DuckDB), 0, 1000);\n"
                 + "assertEquals(1, $n);}";
         com.legend.testexecutionplan.BodyFacts stated = com.legend.testdoor.TestExecution.facts(Compiler.query(ctx, body));
-        assertEquals(new com.legend.testexecutionplan.BodyFacts(true, false, true, "LEA"), stated);
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(true, false, true, "LEA", "meta::pure::functions::boolean::equal_Any_MANY__Any_MANY__Boolean_1_"), stated);
         com.legend.testexecutionplan.TestPlan plan = com.legend.testdoor.TestExecution.planBody(Compiler.query(ctx, body), "x::RT",
                 com.legend.testdoor.ExecuteOptions.NONE);
         assertEquals(stated, plan.facts(), "the plan carries the facts the door states");
         assertEquals(plan, com.legend.testexecutionplan.TestPlanJson.read(
                 com.legend.testexecutionplan.TestPlanJson.write(plan)), "the facts read back as written");
-        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, false, "O"),
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, false, "O", "meta::pure::functions::boolean::equal_Any_MANY__Any_MANY__Boolean_1_"),
                 com.legend.testdoor.TestExecution.facts(Compiler.query(ctx, "|x::Firm.all()->project([f|$f.name], ['name'])")));
         // the C5-J audit's SHOULD 1 (2026-11-15): the plan's facts are stated over the body as GIVEN, before the test
         // planner's rewrites -- an unread let made the statement it binds (its letter L, never the rewrite's O), and
         // the census carrier replaced by the instance it is -- so the door and the plan agree
         String unread = "{|let u = x::Firm.all()->project([f|$f.name], ['name'])->size();\nassertEquals(1, 1);}";
         com.legend.testexecutionplan.BodyFacts unreadFacts = com.legend.testdoor.TestExecution.facts(Compiler.query(ctx, unread));
-        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, true, "LA"), unreadFacts);
+        assertEquals(new com.legend.testexecutionplan.BodyFacts(false, false, true, "LA", "meta::pure::functions::boolean::equal_Any_MANY__Any_MANY__Boolean_1_"), unreadFacts);
         assertEquals(unreadFacts, com.legend.testdoor.TestExecution.planBody(Compiler.query(ctx, unread), "x::RT",
                 com.legend.testdoor.ExecuteOptions.NONE).facts(), "an unread let: the plan's facts are the door's");
         String census = "{| let query = {|x::Firm.all()->project([f|$f.name], ['n'])}; let mapping = x::M;"
@@ -286,28 +286,49 @@ class TestDoorTest {
     }
 
     /** M3d, R18 (both doors): print plans no step, its argument never evaluated; as the last statement it answers no
-     *  value. */
+     *  value: NO ROW, Pure's {@code []} (print returns {@code Nil[0]}), on every road -- the test door's program and the
+     *  product's query alike (the user's decision 3A, 2026-12-06: register S128 amended; the product's query wrote one
+     *  row holding a null cell until then, R18 kept by R21). */
     @Test
-    void printPlansNoStepOnEitherDoor() {
+    void printAnswersNoRowOnEveryRoad() {
         ExecutionPlan.Sequence seq = assertInstanceOf(ExecutionPlan.Sequence.class,
                 storeless("{|print('x'); 'y';}").root());
         assertEquals(1, seq.steps().size(), seq.steps().toString());
+        ExecutionPlan.Sequence last = assertInstanceOf(ExecutionPlan.Sequence.class, storeless("{|print('x');}").root());
+        ExecutionPlan.Constant program = assertInstanceOf(ExecutionPlan.Constant.class, last.steps().get(0));
+        assertEquals(List.of(), program.cells());
         ExecutionPlan query = Compiler.query(Compiler.compileModel(StorelessRuntime.with("", Databases.PLATFORM)),
                 "|print('x')").executionPlan(StorelessRuntime.RUNTIME);
         ExecutionPlan.Constant none = assertInstanceOf(ExecutionPlan.Constant.class, query.root());
-        assertNull(none.cells().get(0).get(0));
+        assertEquals(List.of(), none.cells(), "the product's query answers no row (S128, amended 2026-12-06)");
+        assertEquals(new ExecutionPlan.Multiplicity(0, 1), none.columns().get(0).multiplicity());
+        assertEquals(program, none, "one answer on both roads");
     }
 
-    /** M3d: a test's program ending on a handle (a setup that returns its runtime) answers no value, as the walk
-     *  does; the query door refuses a handle as an answer. */
+    /** M3d; the user's decision 4 of 2026-12-06 ("refuse wherever answer read as long as doesn't change corpus
+     *  results"): a program ending on a handle -- its answer read -- is refused by name, one wording, on every door
+     *  (the test door answered it as no value until then, the walk's M5 answer). */
     @Test
-    void aProgramEndingOnAHandleAnswersNoValueOnTheTestDoorAlone() {
+    void aProgramEndingOnAHandleIsRefusedOnEveryDoorWhereItsAnswerIsRead() {
         String handle = CONN + "$c;}";
-        ExecutionPlan.Sequence seq = assertInstanceOf(ExecutionPlan.Sequence.class, storeless(handle).root());
-        ExecutionPlan.Constant none = assertInstanceOf(ExecutionPlan.Constant.class, seq.steps().get(0));
-        assertEquals(List.of(), none.cells());
-        assertThrows(NotImplementedException.class, () -> Compiler.query(Compiler.compileModel(
-                StorelessRuntime.with("", Databases.PLATFORM)), handle).executionPlan(StorelessRuntime.RUNTIME));
+        NotImplementedException test = assertThrows(NotImplementedException.class, () -> storeless(handle));
+        NotImplementedException product = assertThrows(NotImplementedException.class, () -> Compiler.query(
+                Compiler.compileModel(StorelessRuntime.with("", Databases.PLATFORM)), handle)
+                .executionPlan(StorelessRuntime.RUNTIME));
+        assertEquals("a meta::external::store::relational::runtime::TestDatabaseConnection (an orchestration handle)"
+                + " answered by a query: it has no value a plan can answer", product.getMessage());
+        assertEquals(product.getMessage(), test.getMessage(), "one refusal, in one wording, on both doors");
+    }
+
+    /** Decision 4: a handle whose answer nobody reads -- a statement before the program's last, as the test runner's
+     *  fixture calls its setup ({@code PureTestRunner.deriveSetup}: {@code {|setup(); true;}}) -- plans no step. */
+    @Test
+    void aHandleBeforeTheLastStatementPlansNoStep() {
+        ExecutionPlan.Sequence seq = assertInstanceOf(ExecutionPlan.Sequence.class,
+                storeless(CONN + "$c; true;}").root());
+        assertEquals(1, seq.steps().size(), seq.steps().toString());
+        assertEquals(List.of(List.of("true")),
+                assertInstanceOf(ExecutionPlan.Constant.class, seq.steps().get(0)).cells());
     }
 
     private static final String DUCK = SEEDED.replace("type: H2;", "type: DuckDB;");

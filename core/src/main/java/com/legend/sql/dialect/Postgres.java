@@ -73,6 +73,11 @@ public final class Postgres implements SqlDialect {
     }
 
     @Override
+    public int finestTimestampDigits() {
+        return rust.finestTimestampDigits();
+    }
+
+    @Override
     public @Nullable RaiseReadBack raiseReadBack() {
         return rust.raiseReadBack();
     }
@@ -170,11 +175,6 @@ public final class Postgres implements SqlDialect {
     @Override
     public boolean needsStaticPivot() {
         return rust.needsStaticPivot();
-    }
-
-    @Override
-    public String raw(String statement, @Nullable String writtenFor) {
-        return rust.raw(statement, writtenFor);
     }
 
     @Override

@@ -112,7 +112,7 @@ final class ChainDispatch {
             TypedSpec filtered = new TypedFilter(mr.input(), pred, mr.input().info(), TypedFilter.Stamp.NONE /* runtime-if branch */);
             TypedSpec cast = new com.legend.compiler.spec.typed.TypedCast(filtered, armType,
                     new ExprType(armType, mr.input().info().multiplicity()),
-                    /*wire*/ false);
+                    com.legend.compiler.spec.typed.TypedCast.PURE_CAST);
             TypedLambda body = new TypedLambda(List.of(arm.param()), List.of(arm.body()),
                     new ExprType(new Type.FunctionType(
                             List.of(new Type.Param(armType, Multiplicity.Bounded.ONE)),
@@ -303,7 +303,7 @@ final class ChainDispatch {
 
     private TypedSpec guarded(TypedSpec branch, TypedSpec cond) {
         if (branch instanceof TypedNativeCall one && one.args().size() == 1
-                && TO_ONE_FQN.equals(one.callee().qualifiedName())) {
+                && TO_ONE_FQN.equals(one.writtenName())) {
             return guarded(one.args().get(0), cond);
         }
         Type row = branch.info().type();

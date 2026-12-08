@@ -232,10 +232,88 @@ public final class PeRatchets {
                     + " classes (test::Person, test::Trade) and CrossStoreGuardTest's seven elements (five databases, two"
                     + " runtimes; the test of the planning fix carried from claude/system-store-once-wip, 05fe4153); a"
                     + " floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3385 -> 3389 (2026-12-02, the one-edition proof, landed with L3 under item 22 (3) of"
+                    + " the plan of record, measured by //parser-equivalence:update_ratchets): the proof's own test"
+                    + " models (EditionMixingTest's two packages, EditionRowsTest's, ProofChecksTest's), four more models"
+                    + " the two parsers read alike; a floor rising, the user's standing word of 2026-11-24 (\"parser bumps"
+                    + " are always okay\"); UP)",
+            "own_corpus.matched 3389 -> 3399 (2026-12-03, L4 of the one-edition program, measured by"
+                    + " //parser-equivalence:update_ratchets): L4's own test models (the edition rows', legend-pure-only"
+                    + " texts', SQLite's Decimal arithmetic's and the placement tests'), ten more models the two parsers"
+                    + " read alike; a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always"
+                    + " okay\"); UP)",
+            "own_corpus.matched 3400 -> 3395 (2026-12-04, build 3 of the one-edition program, the user's ruling \"Okay"
+                    + " we can delete the second PlanGen\", measured by //parser-equivalence:update_ratchets): the"
+                    + " deleted tests' models leave the own corpus -- InCollectionSpliceRefusalTest's five elements"
+                    + " (its class, store, mapping, connection and runtime), deleted with the edge's in-list protocol;"
+                    + " no model the two parsers read alike before reads apart now; DOWN, the corpus smaller)",
+            "own_corpus.matched 3395 -> 3396 (2026-12-04, build 4 and build 1 at 71908c3 merged into build 3 of the"
+                    + " one-edition program, measured by //parser-equivalence:update_ratchets on the merged tree: the"
+                    + " two builds' test models beside build 3's deletions, one more model the two parsers read alike;"
+                    + " a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3396 -> 3402 (2026-12-04, build 3 of the one-edition program's commit Y, measured by"
+                    + " //parser-equivalence:update_ratchets at Y and at its parent, d0dd56e, which reads 3396): Y's test"
+                    + " model (PlanHandleEditionTest's class, store, mapping, connection, runtime and function), six"
+                    + " more models the two parsers read alike; a floor rising, the user's standing word of 2026-11-24"
+                    + " (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3402 -> 3405 (2026-12-04, build 3 of the one-edition program's audit, its fixes F1 and"
+                    + " F7, measured by //parser-equivalence:update_ratchets): the new tests' models (F7's"
+                    + " UpstreamDdlTextsTest: two functions and a store; F1's PlanHandleOnLitesTestDoorTest repeats a"
+                    + " model core's tests already hold), three more models the two parsers read alike; a floor"
+                    + " rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3405 -> 3411 (2026-12-04, the second audit of build 3's fixes, its items 4 and 5, measured"
+                    + " by //parser-equivalence:update_ratchets): the new tests' models (compatibility's"
+                    + " PlanHandleAtACompatibilityDoorTest and ElementConsumptionEditionTest), six more models the two"
+                    + " parsers read alike; a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are"
+                    + " always okay\"); UP)",
+            "own_corpus.matched 3411 -> 3416 (2026-12-04, PR #148's CI, the parser lane red on three operating systems,"
+                    + " measured by //parser-equivalence:update_ratchets): EditionRowsTest's two models written without"
+                    + " a type parameter on their function (x::one<T> to x::one of a String), so legend-engine's grammar"
+                    + " reads them: their five elements (two functions and a class; a function and a class) join the"
+                    + " models the two parsers read alike; a floor rising, the user's standing word of 2026-11-24"
+                    + " (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3416 -> 3417 (2026-12-05, the honest-verdicts build's part 2b, 725e7a2c, measured by"
+                    + " //parser-equivalence:update_ratchets): RelationalMappingIntegrationTest"
+                    + ".testStringPropertyOverIntegerColumn's model, one more model the two parsers read alike; a floor"
+                    + " rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3417 -> 3426 (2026-12-05, the honest-verdicts build's audit fixes, measured by"
+                    + " //parser-equivalence:update_ratchets): the new tests' models (GraphAnswerTypeTest's Firm and"
+                    + " Person store, the String-over-BIT and String-over-binary tests' models) and"
+                    + " upstream-api/s472-datetime-inclusive-range.pure, legend-engine's answer for register S472; a"
+                    + " floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3426 -> 3435 (2026-12-06, the honest-verdicts build's fold and its audit's follow-ups,"
+                    + " measured by //parser-equivalence:update_ratchets): the new tests' models (DeclaredTextEditionsTest's"
+                    + " join store and its typeAsDeclared queries, RelationalMappingIntegrationTest's join-path model);"
+                    + " a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3435 -> 3445 (2026-12-06, piece 2A stacked on the honest-verdicts build, measured by"
+                    + " //parser-equivalence:update_ratchets): piece 2A's new tests' models (AnyCastAtPuresDoorH2Test's,"
+                    + " PlanEnvelopeOrderH2Test's plan store, OrderedAssertsTest's classes with their navigation; its helper"
+                    + " taking a lambda is a resource, legend-pure's grammar); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3445 -> 3450 (2026-12-06, piece 2(b)'s build, measured by"
+                    + " //parser-equivalence:update_ratchets): its new tests' models (FrameBoundaryTest's, WholeResultTest's,"
+                    + " PureMeaningEngineTest's firm for a last execute); a floor rising, the user's standing word of"
+                    + " 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3450 -> 3456 (2026-12-06, A1's both-judges build, measured by"
+                    + " //parser-equivalence:update_ratchets): ServiceTestUnjudgedAssertionTest's model (local::P, DB, M,"
+                    + " Conn, RT, S); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always"
+                    + " okay\"); UP)",
+            "own_corpus.matched 3456 -> 3457 (2026-12-07, B1a of the one-edition program, measured by"
+                    + " //parser-equivalence:update_ratchets): EngineToOneOfNothingTest's model (t::DB, its classes,"
+                    + " mapping, connection and runtime, one text block); a floor rising, the user's standing word of"
+                    + " 2026-11-24 (\"parser bumps are always okay\"); UP)",
+            "own_corpus.matched 3457 -> 3463 (2026-12-07, the goal-1 fallbacks build, merged with main's B1a; measured"
+                    + " by CI's parser_parity lane on the PR's merge commit, 3463): six elements of its new tests' models"
+                    + " joined and matched, none stopped matching -- CatalogListsUncompiledClassTest's two snippets (t::Db,"
+                    + " t::M; t::B, t::A) and UpstreamPrintsTest's REFUSED_HELPER_MODEL (t::bad, t::check); a floor rising,"
+                    + " the user's standing word of 2026-11-24 (\"parser bumps are always okay\"); UP)",
             "own_corpus.matched 3676/3385 -> 3697 (2026-12-02, the Rust port's merge of main at f9d7c7c530, stage C"
                     + " (the owner's ruling 51), measured by //parser-equivalence:update_ratchets on the merged tree:"
                     + " both sides' models together -- the port's 3676 and main's own corpus since 8d6bc27c5 (its step"
-                    + " 8 part B and #146 tests' models) -- not the two moves added; UP)");
+                    + " 8 part B and #146 tests' models) -- not the two moves added; UP)",
+            "own_corpus.matched 3697/3463 -> 3775 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D"
+                    + " (the owner's ruling 53), measured by //parser-equivalence:update_ratchets on the merged tree:"
+                    + " both sides' models together -- the port's 3697 and main's own corpus since f9d7c7c530 (the tests'"
+                    + " models of #148 to #162) -- not the two moves added; UP)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

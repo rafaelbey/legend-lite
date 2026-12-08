@@ -13,10 +13,9 @@ package com.legend.planner;
 // port's DuckDb is the Rust library's final shim; the dialect rule reads a SqlDialect implementer either way)
 public abstract class PlantedDialect implements com.legend.sql.dialect.SqlDialect {
 
-    /** A product class implementing the style's upstream facet: the defect
-     *  {@code ArchitectureTest.theFacetRuleBitesAPlantedImplementer} refuses (2026-11-17). */
-    public abstract static class Facet implements UpstreamPlans {
-    }
+    // (Facet, a product class implementing the step after inlining, ArchitectureTest.theFacetRuleBitesAPlantedImplementer's
+    // planted defect: gone with the step and that test, build 3 of the one-edition program's commit Z, 2026-12-04; the rule bites in compatibility's
+    // system twin, SystemArchitectureTest's rows onlyTheEdgeImplementsAStylesFacet, a shrink)
 
     /** A product class spelling a plan through a source of its own: the defect the rule refuses. */
     public static final class Spells {
@@ -25,7 +24,10 @@ public abstract class PlantedDialect implements com.legend.sql.dialect.SqlDialec
         }
 
         public static com.legend.executionplan.ExecutionPlan plan(com.legend.TypedQuery typed) {
-            return typed.executionPlan(null, java.util.Set.of(), com.legend.database.PlanStyle.PRODUCT);
+            // a door's connection data handed outside the edge (2026-12-06: a plan style until PlanStyle was deleted)
+            return typed.withConnectionData(new com.legend.model.ConnectionData(
+                    com.legend.model.ConnectionData.PRODUCT_SESSION_SETTINGS, "planted"))
+                    .executionPlan(null, java.util.Set.of());
         }
     }
 }

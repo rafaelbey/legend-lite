@@ -132,7 +132,9 @@ class ContextReadingRefusalsTest {
     // (aComputedQuoteIdentifiersIsRefusedWhereItIsRead moved 2026-11-30, at the merge of main at 8d6bc27c5, to the edge's
     // tests, edge.ContextReadingAtTheEdgeTest: legend-engine's plan text, where the reader meets a connection's
     // quoteIdentifiers, is the compatibility edge's -- main's product door refuses its facet (S309) and pure/v1's door
-    // refuses the plan-text functions -- so the owner's ruling 42's refusal (S1008) is reached through the edge's styles)
+    // refuses the plan-text functions -- so the owner's ruling 42's refusal (S1008) is reached through the edge's styles;
+    // retired there 2026-12-07, at the merge of main at 2a35b99442, stage D: main deleted that reader, and the owner's
+    // ruling 54 lapses S1008's quoteIdentifiers clause)
 
     @Test
     @DisplayName("a let re-bound to a value of its own name: the reader refuses by name where its chase overflowed")

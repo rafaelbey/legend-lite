@@ -49,7 +49,7 @@ class PureMeaningEngineTest {
     /** A runner that plans as the edge's does ({@link EdgeServer#runner}: planned in the door's style, then run) and
      *  must never get as far as running: a refusal is raised while the request is planned, before anything is sent. */
     private static final LiteV1Api.Runner PLANS_AND_NEVER_RUNS = (query, runtime, output) -> {
-        query.executionPlan(runtime, java.util.Set.of(), PureText.PURE_V1);
+        query.withConnectionData(PureText.ENGINE_CONNECTION_DATA).executionPlan(runtime, java.util.Set.of());
         throw new AssertionError("a refused request is never run");
     };
 
@@ -86,8 +86,8 @@ class PureMeaningEngineTest {
      *  door's plan is not. */
     private static String puresPlan(String model, String query) {
         return com.legend.Compiler.query(com.legend.Compiler.compileModel(model), query)
-                .comparing(com.legend.testing.Lean.settingOf(PureText.UPSTREAM))
-                .plan("t::RT", PureText.UPSTREAM).sql().toLowerCase(java.util.Locale.ROOT);
+                .inEdition(com.legend.compiler.spec.edition.Edition.PURE)
+                .withConnectionData(PureText.ENGINE_CONNECTION_DATA).plan("t::RT").sql().toLowerCase(java.util.Locale.ROOT);
     }
 
     @Test
@@ -252,7 +252,7 @@ class PureMeaningEngineTest {
     void theSeedIsLegendEngines_whereAStartOfZeroDiffers() {
         String seeded = "|t::Person.all()->filter(p|$p.name == 'abcdef'->substring(0, 3))->project([p|$p.name], ['n'])";
         java.util.List<String> sql = new java.util.ArrayList<>();
-        LiteV1Api.Runner planOnly = (query, runtime, output) -> sql.add(query.plan(runtime, PureText.PURE_V1).sql());
+        LiteV1Api.Runner planOnly = (query, runtime, output) -> sql.add(query.withConnectionData(PureText.ENGINE_CONNECTION_DATA).plan(runtime).sql());
         LiteV1Api.Answer a = PureV1Routes.route("/api/pure/v1/execution/testDataGeneration/generateSeedData", null,
                 testDataBody(ZERO_START, seeded, false), planOnly, LiteV1Api.Models.COMPILED);
         assertEquals(1, sql.size(), a.json());
@@ -281,8 +281,7 @@ class PureMeaningEngineTest {
         routes.put("/api/pure/v1/execution/generatePlan", body(loose, query + "->from(t::M, t::RT)"));
         routes.put("/api/pure/v1/execution/testDataGeneration/generateSeedData", testDataBody(loose, query, false));
         routes.put("/api/pure/v1/testData/generation/DONOTUSE_generateTestData", census);
-        LiteV1Api.Runner plansOnly = (q, runtime, output) -> q.executionPlan(runtime, java.util.Set.of(),
-                PureText.PURE_V1);
+        LiteV1Api.Runner plansOnly = (q, runtime, output) -> q.withConnectionData(PureText.ENGINE_CONNECTION_DATA).executionPlan(runtime, java.util.Set.of());
         routes.forEach((path, request) -> {
             LiteV1Api.Answer a = PureV1Routes.route(path, null, request, plansOnly, LiteV1Api.Models.COMPILED);
             assertFalse(String.valueOf(a.json()).contains("compares"), path + ": " + a.json());
@@ -513,7 +512,7 @@ class PureMeaningEngineTest {
     void aRefusedRequestRunsNoStatement_onEveryRouteWhoseAnswerTheCallChooses() {
         java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
         LiteV1Api.Runner counting = (query, runtime, output) -> {
-            query.executionPlan(runtime, java.util.Set.of(), PureText.PURE_V1);
+            query.withConnectionData(PureText.ENGINE_CONNECTION_DATA).executionPlan(runtime, java.util.Set.of());
             runs.incrementAndGet();
         };
         String testData = testDataBody(EngineTablePlacementTest.UNCHECKED,
@@ -561,5 +560,82 @@ class PureMeaningEngineTest {
         assertEquals(200, a.status(), a.json());
         // 'abcdef', 'xoxo', 'abc', 'ab': the database's 1-based position, 0 on a miss
         assertTrue(a.json().contains("{\"values\": [0]},{\"values\": [2]},{\"values\": [0]},{\"values\": [0]}"), a.json());
+    }
+
+    /** AN ENUMERATION'S VALUE AGAINST THE STRING OF ITS NAME, outside any store query: legend-engine 4.145.0's answer is
+     *  false, with or without the casts to Any, in either order (asked of the engine runner 2026-12-02 through its
+     *  PlanGenerator and PlanExecutor, the equality probe {@code docs/result-boundary-homework/probes/EqualityProbe
+     *  .java.txt}: legend-engine runs such a lambda in its compiled Pure, whose {@code equal} compares an enumeration's
+     *  value by identity, {@code CompiledSupport.equal}). The door's answer is legend-engine's (the plan of record's item
+     *  22 (6), the user: "make sure engine is faithful to engine upstream"). Through the casts to Any, {@code ==} answers
+     *  true, lite's recorded gap (docs/SEMANTICS_REGISTER.md, after S143: an enumeration reached through a side typed
+     *  Any is carried by its name, until the open "Any keeps its own type" work), held here so its fix moves it. */
+    @Test
+    void anEnumerationAgainstItsNameOutsideAStore_legendEnginesAnswer() {
+        String model = MODEL + "###Pure\nEnum t::Color { RED, GREEN }\n";
+        java.util.Map<String, Boolean> lambdas = new java.util.LinkedHashMap<>();
+        lambdas.put("|t::Color.RED == 'RED'", false);
+        lambdas.put("|'RED' == t::Color.RED", false);
+        lambdas.put("|t::Color.RED->cast(@Any) == 'RED'->cast(@Any)", true);   // the recorded gap: legend-engine false
+        lambdas.put("|[t::Color.RED->cast(@Any), 'GREEN']->contains('RED'->cast(@Any))", false);
+        for (var e : lambdas.entrySet()) {
+            String lambda = e.getKey();
+            // the request names its runtime (legend-engine's execute takes one; the lambda reads no store, so it runs
+            // in legend-engine's own Java)
+            String request = body(model, lambda).replace(",\"context\":", ",\"runtime\":{\"_type\":\"runtimePointer\","
+                    + "\"runtime\":\"t::RT\"},\"context\":");
+            LiteV1Api.Answer a = PureV1Routes.route("/api/pure/v1/execution/execute", null, request, EDGE,
+                    LiteV1Api.Models.COMPILED);
+            assertEquals(200, a.status(), lambda + ": " + a.json());
+            assertTrue(a.json().contains(String.valueOf(e.getValue())) && !a.json().contains(String.valueOf(
+                    !e.getValue())), lambda + ": " + a.json());
+        }
+    }
+
+    /** The model a last execute(...) runs over at pure/v1 (piece 2(b), decision 2): one firm. */
+    private static final String FIRMS = """
+            Class x::Firm { name: String[1]; }
+            ###Relational
+            Database x::DB ( Table FIRM (ID INTEGER PRIMARY KEY, NAME VARCHAR(32)) )
+            ###Mapping
+            Mapping x::M ( *x::Firm: Relational { ~mainTable [x::DB] FIRM name: [x::DB] FIRM.NAME } )
+            ###Connection
+            RelationalDatabaseConnection x::Conn
+            {
+                store: x::DB;
+                type: H2;
+                specification: LocalH2 { testDataSetupCSV: 'default\\nFIRM\\nID,NAME\\n1,Acme\\n'; };
+                auth: DefaultH2;
+            }
+            ###Runtime
+            Runtime x::RT { mappings: [x::M]; connections: [ x::DB: [ env: x::Conn ] ]; }
+            """;
+
+    /** pure/v1's execute of a lambda whose last statement is a bare execute(...) (piece 2(b), the user's decision 2 of
+     *  2026-12-06, "Yes whole result"): Pure's whole Result -- its values and its activity, the SQL lite ran and its
+     *  comment -- in the JSON answer; ARROW_IPC and CSV cannot hold an object holding a table and refuse it by name.
+     *  Until then pure/v1 answered an internal error here ("no scalar lowering registered for resolved overload
+     *  'meta::pure::router::execute'"). */
+    @Test
+    void aLastExecuteAnswersItsWholeResultAtPureV1() {
+        String q = "|meta::pure::router::execute(|x::Firm.all()->project([f|$f.name], ['name']), x::M,"
+                + " x::RT.runtimeValue, [])";
+        String request = body(FIRMS, q).replace(",\"context\":", ",\"runtime\":{\"_type\":\"runtimePointer\","
+                + "\"runtime\":\"x::RT\"},\"context\":");
+        // JSON: legend-engine's json envelope around the Result's structure, the database's object
+        LiteV1Api.Answer json = PureV1Routes.route("/api/pure/v1/execution/execute", null, request, EDGE,
+                LiteV1Api.Models.COMPILED);
+        assertEquals(200, json.status(), json.json());
+        Json.Obj result = Json.parseObject(json.json()).getObj("values");
+        assertEquals("[{\"name\":\"Acme\"}]", Json.toCompact(result.getArr("values")), json.json());
+        Json.Obj activity = (Json.Obj) result.getArr("activities").items().get(0);
+        assertEquals("SELECT \"t0\".NAME AS \"name\"\nFROM FIRM AS \"t0\"", activity.getString("sql"), json.json());
+        assertFalse(activity.getString("comment").isEmpty(), json.json());
+        // ARROW_IPC cannot hold an object holding a table: refused by name
+        LiteV1Api.Answer arrow = PureV1Routes.route("/api/pure/v1/execution/execute", "serializationFormat=ARROW_IPC",
+                request, EDGE, LiteV1Api.Models.COMPILED);
+        assertEquals(500, arrow.status(), arrow.json());
+        assertTrue(arrow.json().contains("an execute(...)'s whole Result (an object holding a table) has no ARROW_IPC"
+                + " form: answer its .values or its .activities instead"), arrow.json());
     }
 }

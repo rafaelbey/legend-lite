@@ -154,7 +154,7 @@ _SUITES = [
 ) for s in _SUITES]
 
 # THE LITE-PCT LANE'S CHANNEL A (the compatibility program's stage A, step A4, 2026-11-19): the five suites on DuckDB
-# under lite's own rules (-Dpct.channela.rules=LITE, PctPlanRoute: the product's style and default features, every
+# under lite's own rules (-Dlegend.harness.door=lite, the harness's one setting since L8 of 2026-12-02, PctPlanRoute: the product's style and default features, every
 # error in lite's own words), legend-pure's interpreter judging lite's answers by value, each by its LITE ledger
 # (Test_LegendLite_LiteRules_<Suite>Functions_PCT: its COMPAT rows with lite's own in their place, LiteRulesLedger).
 # Manual, in //gates:heavy (the compatibility owner's ruling of 2026-11-19: per push only if the PR's CI shows it fits
@@ -162,7 +162,7 @@ _SUITES = [
 [junit_test(
     name = "pct_duckdb_lite_" + s.lower(),
     memory_mb = 4096,
-    jvm_flags = ["-Dpct.channela.rules=LITE"],
+    jvm_flags = ["-Dlegend.harness.door=lite"],
     select = ["--select-class=org.finos.legend.lite.pct.Test_LegendLite_LiteRules_%sFunctions_PCT" % s],
     tags = ["manual"],
     runtime_deps = [
@@ -518,7 +518,7 @@ _ENGINE_MANIFEST = "@legend_engine_src//:legend-engine-xts-relationalStore/legen
 ) for s in _SUITES]
 
 # THE LITE-PCT LANE (the compatibility program's stage A, step A4's gate, 2026-11-19: "lite's two judges agree on the
-# PCT"): channel B on DuckDB under LITE's own rules (-Dpct.channelb.rules=LITE: the product's options, no edge, no
+# PCT"): channel B on DuckDB under LITE's own rules (-Dlegend.harness.door=lite: the product's options, no edge, no
 # referee) with both of lite's judges, isolated (BOTH, the default), messages compared; judged by its own exact rows of
 # channelb/ledger.tsv (lane duckdb-lite). From the compatibility judges homework's prototype (H6-judges.md 3.5, 5.1).
 [junit_test(
@@ -531,7 +531,7 @@ _ENGINE_MANIFEST = "@legend_engine_src//:legend-engine-xts-relationalStore/legen
     jvm_flags = [
         "-Dpct.suite.%s=$(rlocationpath src/test/java/org/finos/legend/lite/pct/Test_LegendLite_%sFunctions_PCT.java)" % (s, s),
         "-Dpct.oracle.%s=$(rlocationpath %s)" % (s, _ENGINE_MANIFEST % s),
-        "-Dpct.channelb.rules=LITE",
+        "-Dlegend.harness.door=lite",
     ],
     select = ["--select-class=org.finos.legend.lite.pct.channelb.ChannelB%sTest" % s],
     upstream = True,
@@ -683,6 +683,42 @@ _LANE_LEDGER = "src/test/java/org/finos/legend/lite/pct/Test_LegendLite_%s_%sFun
     runtime_deps = [":pct_tests_lib"] + deps,
 ) for lane, (cls, suites, db, data, flags, deps, tags, inherit, compat) in _CHANNEL_B_LANES.items() for s in suites]
 
+# LITE'S OWN CHANNEL B ON H2 AND POSTGRES (2026-12-06, the user's "Channel B okay but we have to be careful not to
+# overload CI in general"; docs/records/build-both-judges-2026-12-06/BUILD.md): the LITE-PCT lane's rules
+# (-Dlegend.harness.door=lite: the product's options and settings, both judges isolated) on H2's Relation suite and
+# Postgres's five, each judged by its own rows of channelb/ledger.tsv (lanes h2-lite and postgres-lite). Per push inside
+# the existing PCT jobs (//gates:pct_h2, //gates:pct_postgres), never a job of their own; Linux only in CI for cost.
+_LITE_CHANNEL_B_LANES = {
+    "h2": ["Relation"],
+    "postgres": _SUITES,
+}
+
+[junit_test(
+    name = "pct_channel_b_lite_%s_%s" % (lane, s.lower()),
+    memory_mb = 2048,
+    data = [_LANE_LEDGER % (cls, s)] + [_LANE_MANIFEST % (d, d, d, s) for d in ([] if db == None else [db])] + data,
+    env = {"LEGENDLITE_PCT_BACKEND": lane},
+    env_inherit = inherit,
+    jvm_flags = [
+        "-Dpct.suite.%s=$(rlocationpath %s)" % (s, _LANE_LEDGER % (cls, s)),
+    ] + ["-Dpct.oracle.%s=$(rlocationpath %s)" % (s, _LANE_MANIFEST % (d, d, d, s)) for d in ([] if db == None else [db])] + flags + [
+        "-Dlegend.harness.door=lite",
+    ],
+    select = ["--select-class=org.finos.legend.lite.pct.channelb.ChannelB%sTest" % s],
+    # Postgres's was manual, in //gates:heavy, from 2026-12-06 until lite's Postgres SQL stopped making the two judges
+    # disagree on six bodies (follow-ups 5c3 and 5c4, fixed 2026-12-07: docs/records/build-postgres-b-2026-12-07/BUILD.md)
+    tags = ["ci-linux-only"],
+    target_compatible_with = compat,
+    upstream = True,
+    runtime_deps = [":pct_tests_lib"] + deps,
+) for lane, (cls, _, db, data, flags, deps, _, inherit, compat) in _CHANNEL_B_LANES.items()
+    if lane in _LITE_CHANNEL_B_LANES for s in _LITE_CHANNEL_B_LANES[lane]]
+
+[test_suite(
+    name = "pct_channel_b_lite_" + lane,
+    tests = [":pct_channel_b_lite_%s_%s" % (lane, s.lower()) for s in suites],
+) for lane, suites in _LITE_CHANNEL_B_LANES.items()]
+
 [test_suite(
     name = "pct_channel_b_" + lane,
     tags = ["manual"],
@@ -781,8 +817,8 @@ junit_test(
     runtime_deps = [":pct_tests_lib"],
 )
 
-# channel A's one audience a run (PR #127's review, 2026-11-19): legend-pure's, legend-engine's (-Dpct.audience=engine)
-# or lite's own rules (-Dpct.channela.rules=LITE), the two together refused by name (PctPlanRoute.audience)
+# channel A's one audience a run (PR #127's review, 2026-11-19): legend-pure's, legend-engine's or lite's own rules, named
+# by the harness's one setting (-Dlegend.harness.door, compat.HarnessDoor, since L8 of 2026-12-02)
 junit_test(
     name = "pct_route_audience_test",
     memory_mb = 512,
@@ -1059,7 +1095,7 @@ test_suite(
 )
 
 # THE ENGINE LANE (H7, slice 0.3 of docs/records/compat-program-plan-2026-11-19.md; report-only): PCT channel A as
-# legend-engine's audience (-Dpct.audience=engine: the pure/v1 route's style, no feature flag, as legend-engine's own
+# legend-engine's audience (-Dlegend.harness.door=engine: the pure/v1 route's style, no feature flag, as legend-engine's own
 # PCT adapters run a case), with no expected failures, on DuckDB's five suites and H2's essential, relation and
 # standard suites (H2's two added 2026-11-19 by the compatibility program's owner: H2 is legend-engine's own primary
 # test database, and stage A's substring/indexOf move lands in those suites); each test's outcome by its full name
@@ -1090,7 +1126,7 @@ _ENGINE_LANES = [(db, "" if db == "duckdb" else db, s) for db in _ENGINE_LANE_DB
     ],
     env = {"LEGENDLITE_PCT_BACKEND": backend} if backend else {},
     jvm_flags = [
-        "-Dpct.audience=engine",
+        "-Dlegend.harness.door=engine",
         "-Dpct.engine.suite=" + s,
         "-Dlegend.junit.outcomes.full={OUT_DIR}/outcomes.tsv",
     ],
@@ -1301,5 +1337,45 @@ test_suite(
         "//compatibility/test-runner:update_edge_cases_tests",
         ":pct_edge_net_planted_test",
         "//tools/guards:edge_normalize_test",
+    ],
+)
+
+# THE SETUP-SQL BUILD'S REPLAY (2026-12-05, docs/records/build-setup-sql-2026-12-05): a measurement, never product code --
+# the relational corpus's captured setup statements replayed on a database as the test planner writes them
+# (testplan.ForeignSql), every touched table compared with H2's by typed value. Run as an unprivileged user (the embedded
+# servers refuse root), with TEST_TMPDIR set:
+#   setup_replay <capture.tsv> <out dir> <DuckDB|H2|SQLite|Postgres|MariaDB|MySQL|ClickHouse> [max tests]
+legend_java_binary(
+    name = "setup_replay",
+    testonly = True,
+    srcs = ["setup_replay/SetupReplay.java"],
+    data = _POSTGRES_DATA + [
+        "@embedded_mariadb//:mariadb",
+        "@embedded_mariadb//:mariadb/MARIADB_ROOT",
+        "@embedded_mysql//:mysql",
+        "@embedded_mysql//:mysql/MYSQL_ROOT",
+        "@embedded_clickhouse//:clickhouse",
+        "@embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT",
+    ],
+    jvm_flags = _POSTGRES_FLAGS + [
+        "-Dembedded.mariadb.root=$(rlocationpath @embedded_mariadb//:mariadb/MARIADB_ROOT)",
+        "-Dembedded.mysql.root=$(rlocationpath @embedded_mysql//:mysql/MYSQL_ROOT)",
+        "-Dembedded.clickhouse.root=$(rlocationpath @embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT)",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Duser.timezone=GMT",
+        "-Xmx4096m",
+    ],
+    main_class = "com.legend.testplan.SetupReplay",
+    tags = ["manual"],
+    deps = [
+        "//core",
+        "//core:edge",
+        "//core:test_backends",
+        "//test-runner:testplan",
+    ],
+    runtime_deps = [
+        "//core:drivers",
+        "@mariadb_jdbc//jar",
+        "@clickhouse_jdbc//jar",
     ],
 )

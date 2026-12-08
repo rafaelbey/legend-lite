@@ -337,8 +337,9 @@ final class PlatformTables {
         return switch (r) {
             case Implementation.Form f -> List.of("Form", f.form().name(), names(f.alsoLowered()),
                     families(f.alsoFamilies()));
-            case Implementation.Intrinsic n -> List.of("Intrinsic", names(n.positions()), names(n.featureOverrides()),
-                    families(n.families()));
+            // (an Intrinsic's feature overrides: deleted by main's #148 (L4, 98a6a567c8), the column with them -- the merge of main at
+            // 2a35b99442, stage D, 2026-12-07; the platform oracle re-frozen at D3, lite-platform's mirror replayed at D2)
+            case Implementation.Intrinsic n -> List.of("Intrinsic", names(n.positions()), families(n.families()));
             case Implementation.Body b -> List.of("Body");
             case Implementation.PlatformPure p -> List.of("PlatformPure");
             case Implementation.Unimplemented u -> List.of("Unimplemented");

@@ -257,6 +257,16 @@ public final class ExecuteChainAssembly {
         return binder.substring(0, cut);
     }
 
+    /** {@code q}, an execute's query argument, read through its lets and its STRUCTURAL selections ({@link
+     *  #peelSelections}: a literal-selected branch, a cast to a function type, {@code ->at(k)} over a literal collection
+     *  -- the folded {@code compileLegendGrammar(...)} carrier's {@code ->at(0)->cast(...)}), no call inlined: the query
+     *  as the program states it. For a reader that asks what a query's last statement is without planning it (census
+     *  C06 of the one-edition program, 2026-12-03: legend-engine's door reads an executed serialize's values whether the
+     *  query was written inline or compiled from its text, {@code edge.PrintedRelations}). */
+    public static TypedSpec selectedQuery(TypedSpec q, List<TypedSpec> letPrefix) {
+        return peelSelections(Lets.bound(q, letPrefix), letPrefix);
+    }
+
     /** STRUCTURAL query selection — pure data selection over literal
      * shapes, no value computed (foldPairProjection's rule): a query
      * lambda chosen by {@code if(<literal>, |{|q1}, |{|q2})} (the corpus's
@@ -524,20 +534,22 @@ public final class ExecuteChainAssembly {
      * mappings / JSON sources — the XStore rule, same as FromChecker's
      * instance-runtime arm). Inliner-consumed query lets accumulate into
      * {@code queryLetsSink} (the resolver's let env resolves surviving
-     * reads — engine inScopeVars). {@code stampTestLets}: the let prefix is
-     * a test body's own code, stamped as outside any store query where the
-     * door's edition stamps test bodies (the edition program's step 3,
-     * {@code UserCallInliner.inlineFrameQuery}): the query reads the VALUE
-     * the test computed, with the test's meaning.
+     * reads — engine inScopeVars). The lets before the query and the query's
+     * own statements are placed by one rule, read from their shape, whoever
+     * wrote the program ({@code UserCallInliner.inlineFrameQuery}). The chain
+     * is marked as an execute's ({@link TypedFrom#executeRows}): the FRAME
+     * BOUNDARY the code that reads its rows is placed around (piece 2(b),
+     * 2026-12-06; until then a test body's lets were placed by a question of
+     * the program, {@code testBody}).
      */
     public static Chain chain(Prepared p, TypedNativeCall ec,
             List<TypedSpec> letPrefix, SpecCompiler specs,
             @com.legend.base.Nullable String runtimeFqn,
-            Map<String, TypedSpec> queryLetsSink, boolean stampTestLets) {
+            Map<String, TypedSpec> queryLetsSink) {
         List<TypedSpec> qb = new ArrayList<>(letPrefix);
         qb.addAll(p.lam().body());
-        var inliner = new UserCallInliner(specs);
-        TypedSpec chain = inliner.inlineFrameQuery(qb, stampTestLets ? letPrefix.size() : 0, stampTestLets).get(0);
+        var inliner = new UserCallInliner(specs, null);
+        TypedSpec chain = inliner.inlineFrameQuery(qb, true).get(0);
         queryLetsSink.putAll(inliner.queryLets());
         if (!containsTypedFrom(chain)) {
             if (p.mref() == null) {
@@ -576,7 +588,10 @@ public final class ExecuteChainAssembly {
                 bound = bound.withImportDataFlowColumns(ImportDataFlow.columns(
                         p.mref().fullPath(), chain, specs.ctx()));
             }
-            chain = new TypedFrom(chain, bound, chain.info());
+            chain = new TypedFrom(chain, bound, chain.info()).asExecuteRows();
+        } else {
+            // the query's own ->from() envelopes on its pipeline: the execute's query (the frame boundary)
+            chain = executeRows(chain);
         }
         // a TDS-typed root (tableToTDS, a TabularDataSet-declared value)
         // is ONE relation like a schema-typed one: its values envelope
@@ -585,6 +600,18 @@ public final class ExecuteChainAssembly {
                 Type.isRelation(chain.info().type())
                         || com.legend.compiler.element.type.PlatformTypes
                                 .isTdsType(chain.info().type()));
+    }
+
+    /** {@code n}, an execute's query that carries its own {@code ->from()}, with each envelope on its pipeline (never
+     *  inside a lambda: {@link #containsTypedFrom}) marked as the execute's ({@link TypedFrom#executeRows}). */
+    private static TypedSpec executeRows(TypedSpec n) {
+        if (n instanceof TypedFrom f) {
+            return f.asExecuteRows();
+        }
+        if (n instanceof TypedLambda) {
+            return n;
+        }
+        return n.mapChildren(ExecuteChainAssembly::executeRows);
     }
 
     /** Whether the chain (transitively) carries a {@code ->from()}. */

@@ -55,6 +55,10 @@ class ParserBoundaryArchTest {
             // parser's and the IDE's alone); and the test that pins each door's refusal, which names one to call them
             "com/legend/door/Parse.java",
             "com/legend/ide/DocumentParse.java",
+            // legend-engine's door's model input (2026-12-03, the one-edition program's F02): legend-engine's routes read
+            // a model in legend-engine's grammar, a lite extension refused in its words, so the door names that grammar
+            // to the compiler's entry, as the text's door passes its caller's
+            "com/legend/edge/ModelInput.java",
             "com/legend/PhaseEntriesRefusedInsideARunTest.java",
             "com/legend/builtin/Pure.java",
             // metamodel-store leg (2026-08-28): the system store/mapping
@@ -146,7 +150,13 @@ class ParserBoundaryArchTest {
             // 2026-11-16, phase 3's typer differential (docs/rust-port/PHASE3.md, the typer slice, stage 1b): ElementAnswers'
             // asks then G over every body, and the identity oracle's query pairs at lite's dialect, through Java's
             // doors -- the dialects are its subject, as ElementAnswers'
-            "com/legend/frontoracle/TypedAnswers.java");
+            "com/legend/frontoracle/TypedAnswers.java",
+            // the one-edition program's L1 (2026-12-02): the door's inputs' registry names the grammar level as its
+            // second registered input (the user's ruling that day: a door input, not the edition), the finish line names
+            // it as the census's row C23, and the registry's bite plants a planning class reading it
+            "com/legend/DoorInputsRegistryTest.java",
+            "com/legend/OneEditionFinishLineTest.java",
+            "com/legend/planner/PlantedDoorInputReader.java");
 
     @Test
     void theCompilerLayerNeverTouchesTheParser() throws IOException {

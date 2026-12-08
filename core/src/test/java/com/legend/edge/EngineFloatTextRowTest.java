@@ -61,14 +61,14 @@ class EngineFloatTextRowTest {
     /** {@code query} planned as legend-engine's door plans it, and with the product's edition in legend-engine's
      *  place: the door's own plan of the query as written. */
     private static String engines(ModelContext c, String query) {
-        return PureV1Routes.asLegendEngine(Compiler.query(c, query)).plan("f::RT", PureText.PURE_V1).sql();
+        return PureV1Routes.asLegendEngine(Compiler.query(c, query)).withConnectionData(PureText.ENGINE_CONNECTION_DATA).plan("f::RT").sql();
     }
 
     private static String asWritten(ModelContext c, String query) {
-        // typed as written, the row's own setting aside (as EngineTablePlacementTest.asWritten: a query typed under
-        // legend-engine's setting and planned with the product's edition is refused since step 6B's slice 7)
-        return EngineTablePlacementTest.asWrittenWithNoRow(Compiler.query(c, query)).plan("f::RT",
-                EngineTablePlacementTest.AS_WRITTEN).sql();
+        // typed in legend-pure's edition, legend-engine's rows aside (as EngineTablePlacementTest.asWritten; B1a,
+        // 2026-12-06), on legend-engine's connection data
+        return EngineTablePlacementTest.inLegendPuresEdition(Compiler.query(c, query))
+                .withConnectionData(EngineTablePlacementTest.AS_WRITTEN).plan("f::RT").sql();
     }
 
     @Test
@@ -91,7 +91,7 @@ class EngineFloatTextRowTest {
             }
             assertNotEquals(asWritten(c, computed), engines(c, computed), type + " " + computed);
             // (what the row writes for an operand that is no literal, the one cast of it as it is, is pinned on the
-            // rule itself, NamedRulesFloatTextTest, and on a column below)
+            // rule itself, FloatTextOfTheDatabaseTest, and on a column below)
             String sql = engines(c, literal);
             // the literal as the exact numeric of its shortest digits, laid out plain
             assertTrue(sql.contains("0.000000013421"), type + ": " + sql);

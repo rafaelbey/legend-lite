@@ -16,9 +16,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Registry == catalog (§10m, user push: "or just moving the ifs into a
- * table?"): every catalogued EFFECT/JAVA_ROUTINE row has a registered
+ * table?"): every catalogued EFFECT row has a registered
  * implementation and every registered implementation has a row —
- * neither list can drift without failing here.
+ * neither list can drift without failing here (the JAVA_ROUTINE rows'
+ * half went with their staging, 2026-12-04: no routine is answered).
  */
 class NativeRegistryGovernanceTest {
 
@@ -35,13 +36,8 @@ class NativeRegistryGovernanceTest {
                 "EFFECT rows and registered arms drifted");
     }
 
-    @Test
-    @DisplayName("JAVA_ROUTINE rows == registered staged routines")
-    void routineRegistryCoversCatalog() {
-        assertEquals(rows(java.util.List.of(com.legend.builtin.NativeFn.JavaRoutine.values())),
-                BodyDriver.registeredRoutineKeys(),
-                "JAVA_ROUTINE rows and staged routines drifted");
-    }
+    // (routineRegistryCoversCatalog: deleted 2026-12-04 with the routines' staging, build 3 of the one-edition program,
+    // the user's ruling "Okay we can delete the second PlanGen" -- no JAVA_ROUTINE is answered; each is refused by name)
 
     /** RowGetter.of reads an APPLIED spelling, ofLifted a lifted FQN, and neither answers the other's (2026-11-12, the
      *  owner's ruling on slice 1b's report: of never resolving a lifted FQN is its contract, now pinned). */

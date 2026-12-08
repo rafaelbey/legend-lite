@@ -333,6 +333,15 @@ public final class RustDialect implements SqlDialect {
         return (int) ((Json.Num) facts().get("timestampColumnDigits")).longValue();
     }
 
+    /** main's fact (#153 8395af6895, ruling 7 of its setup-SQL build, 2026-12-05): the digits of a second the database's
+     *  finest date-time keeps ({@code SqlDdl.ColumnType.Kind.TIMESTAMP_FINEST}), read from the facts as
+     *  {@link #timestampColumnDigits} is (stage D, ruling 54; a library without the fact is refused by name, "Missing
+     *  required field"). */
+    @Override
+    public int finestTimestampDigits() {
+        return (int) ((Json.Num) facts().get("finestTimestampDigits")).longValue();
+    }
+
     @Override
     public @Nullable RaiseReadBack raiseReadBack() {
         Json.Node v = facts().get("raiseReadBack");
@@ -444,10 +453,9 @@ public final class RustDialect implements SqlDialect {
         return string(call("insertColumnName", args("name", n, "declaredQuoted", declaredQuoted)));
     }
 
-    @Override
-    public String raw(String statement, @Nullable String writtenFor) {
-        return string(call("raw", args("statement", statement, "writtenFor", writtenFor)));
-    }
+    // (raw(statement, writtenFor), the seam op "raw": gone with main's SqlDialect.raw, #153 85546560c6, 2026-12-05 -- a
+    // test's setup text is read by testplan.ForeignSql and written by the dialect's own render; the owner's ruling 54,
+    // stage D, 2026-12-07; the library's op, raw_sql.rs and its eleven arms leave in the replay, D2)
 
     @Override
     public String wireTypeName(@Nullable String driverTypeName) {

@@ -169,7 +169,13 @@ class IdentityGuardrailTest {
             Map.entry("MINT_BY_NAME", 152),   // 142 -> 18 (2026-10-10, L7 "resolve once" steps 3-4: every call built after the resolver is built by Calls, with its record)
             // 143 -> 142 (2026-09-27: the #>{}# island's record is built by ONE factory, AppliedFunction.tableReference, for the parser and the protocol reader; the parser's two mints went into it)
             Map.entry("FORM_DISPATCH_BY_NAME", 1),   // 21 -> 1 (2026-10-06, build rebuild Phase 3: ResolvedNames.form)
-            Map.entry("LOCAL_NAME_COMPARE", 85),   // 87 -> 85 (2026-10-06, build rebuild Phase 3: measured); 90 -> 87 (2026-09-26, step 2: three local-name compares in the rule tables left with the bare names)
+            // 85 -> 86 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D; a RISE for a ruled port
+            // change, named here and listed in the merge's report; the system's count -- the core's alone is 81):
+            // normalizer.MappingValidation#subtypeOf's
+            // parent.equals("meta::pure::metamodel::type::Any") (e8ac002d05, the port's ModelJoin/XStore lambda refused in
+            // legend-engine's words; ruling 34, ruling 29's second policy, ENGINE-SOURCED); measured against main's 85
+            // site by site: compiler.element.ViewSignatures' one site is the port's own (ruling 34), main's gone with it
+            Map.entry("LOCAL_NAME_COMPARE", 86),   // 87 -> 85 (2026-10-06, build rebuild Phase 3: measured); 90 -> 87 (2026-09-26, step 2: three local-name compares in the rule tables left with the bare names)
             Map.entry("CASE_NAME_LABEL", 4),
             Map.entry("PARSE_NAME_LOOKUP", 3));
 

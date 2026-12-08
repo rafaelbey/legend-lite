@@ -185,7 +185,9 @@ public final class TypedAnswers {
         for (com.legend.builtin.Subsumed s : com.legend.builtin.Subsumed.values()) {
             subsumed.add(s.fqn());
         }
-        return new com.legend.platform.Registrations(com.legend.builtin.Pure.all(), Map.of(), Map.of(), families,
+        // (Registrations' featureOverrides, its third component, deleted by main's #148 (98a6a567c8): eleven components
+        // since the merge of main at 2a35b99442, stage D, 2026-12-07)
+        return new com.legend.platform.Registrations(com.legend.builtin.Pure.all(), Map.of(), families,
                 forms, walledNatives, com.legend.platform.WalledBodies.reasons(), subsumed, Map.of(),
                 com.legend.platform.PlatformPure.ids(), com.legend.platform.PlatformPure.upstreamBodies(),
                 com.legend.platform.PlatformPure.refusedVersions());
@@ -1207,20 +1209,9 @@ public final class TypedAnswers {
                     }
                     System.err.println("[typed-answers] a form of " + form.length() + " characters: " + q + " " + m
                             + " sections " + sizes);
-                    if (System.getProperty("typed.debug") != null) {
-                        TreeMap<String, Long> tagsMet = new TreeMap<>();
-                        int at = form.indexOf("\"@\":\"");
-                        while (at >= 0) {
-                            int end = form.indexOf('"', at + 5);
-                            tagsMet.merge(form.substring(at + 5, end), 1L, Long::sum);
-                            at = form.indexOf("\"@\":\"", end);
-                        }
-                        System.err.println("[typed-answers] tags " + tagsMet);
-                        System.err.println("[typed-answers] refs " + (form.split("@ref", -1).length - 1) + " ids "
-                                + (form.split("\"@id\"", -1).length - 1) + " callees "
-                                + (form.split("\"qualifiedName\"", -1).length - 1));
-                        Files.writeString(Path.of(System.getProperty("typed.debug")), form.substring(0, 400_000));
-                    }
+                    // (the typed.debug property's dump of an oversized form's tags and head: deleted 2026-12-07 at the
+                    // merge of main at 2a35b99442, stage D -- main's OneEditionFinishLineTest pins the harness's
+                    // properties, and a diagnostic property the port alone reads would join them; the size line above stays)
                 }
                 String prefix = shards > 1 ? idx + "\t" : "";
                 w.write(prefix + q + "\t" + m + "\t" + island + "\t" + hash(form) + "\n");

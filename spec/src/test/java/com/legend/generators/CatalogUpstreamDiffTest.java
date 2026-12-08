@@ -293,7 +293,49 @@ class CatalogUpstreamDiffTest {
     // meaning through the doors): meta::legend::lite::sqlTrim, SQL's TRIM by name (the spaces), lite-INTERNAL, which
     // the #SQL and #IQ islands write so that Pure's trim takes Pure's meaning -- as sqlSubstring and sqlPosition.
     // Upstream has the meaning (the SQL language's trim) and no such name
-    private static final int NOT_UPSTREAM_MAX = 103;
+    // 103 -> 116 (2026-12-02, the one-edition proof; landed with L3, an approved kind under item 22 (3) of the plan of record): the
+    // editions' functions, lite-INTERNAL, which the type-checker writes for an edition's meaning and the planner
+    // settles (substring, divide, cast, trim and parseDecimal "as the database", the plain functions they settle into,
+    // and sortKeepingTies) -- Pure.EDITIONS_FUNCTIONS. Upstream has the meanings and no such names
+    // 116 -> 113 (2026-12-02, the user's ruling "Agree with fixing parseDecimal in engine mode using option A"): the
+    // three parseDecimal functions deleted (parseDecimalAsTheDatabase, parseDecimalOfTheDatabase,
+    // parseDecimalAsDecimal52); parseDecimal is Pure's exact parse in every edition, register S365
+    // 113 -> 179 (2026-12-03, L4 of the one-edition program, an approved kind under item 22 (3) of the plan of record):
+    // the editions' functions, lite-INTERNAL, for the rows of the doors' tables L4 deleted (EditionTable, NamedRule,
+    // EngineTable, PureTable) -- legend-engine's database meanings, "as the database" where the type-checker writes them
+    // and "of the database" where the planner settles them (dateDiff, round, substr, splitPart, the casts and texts of a
+    // Float, a date-time and a Decimal, the parses, acos/asin/sqrt, rem, quotient, range, slice, toOne, indexOf, the bit
+    // shifts, isNumeric); the extremes that keep a tie's own element (maxKeepingTies, minAsAFold, minAsASort,
+    // greatestKeepingTies, leastKeepingTies) and max and min of two as the database's CASE; legend-engine's equality
+    // under LEGACY_SQL_NULL_UNSAFE_EQUALS (equalOfTheDatabase, the planner's, with the flags); the texts that write an
+    // empty value (cellTextWritingEmpty, makeStringWritingEmpty); parseJsonLeniently; and the two facts of a written
+    // text (textHasNoCasedLetter, textIsPlainDecimal): 66 overloads, Pure.EDITIONS_FUNCTIONS. Upstream has the meanings
+    // and no such names
+    // 179 -> 181 (2026-12-03, C10 and C11 of the one-edition program, 0784e1c; the user's rulings "Okay let's do it",
+    // 2026-12-03, to the change, and "Okay", 2026-12-04, to this ceiling, piece 1's batch 2, B9): two texts legend-pure's
+    // edition, and legend-engine's outside a store query, write for a written DateTime --
+    // meta::legend::lite::dateTimeTextAsPure(DateTime[1]):String[1] in place of toString, and
+    // meta::legend::lite::formatAsPure(String[1], Any[*]):String[1] in place of format (a written DateTime in a %s or
+    // bare %t slot). Both lite-INTERNAL, Pure.EDITIONS_FUNCTIONS and Pure.WRITTEN_IN_PLACE_OF_A_CALL: written by the
+    // type-checker alone, in place of the call the code wrote, for an edition's meaning. Upstream has the meaning
+    // (legend-pure's printing of a DateTime) and no such names
+    // 181 -> 182 (2026-12-05, the honest-verdicts build's part 2, M1; the user's ruling of that day, "Yes on the new
+    // function", docs/records/honest-verdicts-2026-12-05/RULINGS.md on claude/c07-wip-z7trsb, 792e84a9):
+    // meta::legend::lite::castAsDeclared's String target, its own overload (lite-INTERNAL, the normalizer's), so an
+    // edition's row can name it -- a real cast to the declared String in lite's and legend-pure's editions, the wire
+    // cast in legend-engine's; upstream declares no such function. Its one-argument form (value) where the question was
+    // worded (value, type:String[1]): the user's ruling of 2026-12-05, "Yes on cast if it's the same idea we agreed
+    // earlier", RULINGS.md item 8 (9fc5e836), beside item 1
+    // 182 -> 183 (2026-12-05, the honest-verdicts build's confirming audit, S4; the user's ruling "Yes to both +1s",
+    // RULINGS.md item 17): meta::legend::lite::typeAsDeclared's String target, its own overload (lite-INTERNAL, the
+    // normalizer's), so an edition's row can name it -- a String property read through a JOIN from a column of another
+    // kind: the cast to the text in lite's and legend-pure's editions, the bare read in legend-engine's; upstream
+    // declares no such function
+    // 183 -> 186 (2026-12-06, the setup-SQL build (2B), the user's ruling "1 accept 2 accept 3 accept 4 accept", item 25
+    // of RULINGS.md (docs/records/honest-verdicts-2026-12-05/, on claude/c07-wip-z7trsb at 6179dcb7)): the three
+    // overloads of meta::legend::lite::executeInDbAsTheDatabaseHolds, legend-engine's executeInDb as its edition rows
+    // name it (ruling 7, 2026-12-05) -- compiler-own, upstream declares no such function
+    private static final int NOT_UPSTREAM_MAX = 186;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

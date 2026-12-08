@@ -21,7 +21,48 @@ import java.util.List;
  */
 public class H2 implements SqlDialect {
 
-    private final SqlDialect rust = RustDialects.provider().dialect("H2");
+    /** THE PRODUCT'S H2 SETTINGS (the audit's J22, RULED by the user 2026-11-17): H2's own defaults, declared
+     *  ({@code MODE=REGULAR}, {@code DEFAULT_NULL_ORDERING=LOW}: what a bare 2.5.252 database answers, measured). A
+     *  database's settings are its connection's data (main's one-edition program, L6, 2026-12-03; #161 carries them as
+     *  {@code model.ConnectionData}); legend-engine's are the data its door's H2 is made with,
+     *  {@code edge.PureText.dialect}. Main's constant, taken by the port at stage D (2026-12-07, the owner's ruling 54:
+     *  the Rust upstream style is deleted and H2's settings are connection data). */
+    public static final List<Setting> PRODUCT_SETTINGS = List.of(new Setting("MODE", "REGULAR"),
+            new Setting("DEFAULT_NULL_ORDERING", "LOW"));
+
+    /** legend-engine's H2 settings, as main's {@code edge.PureText.ENGINE_CONNECTION_DATA} hands them
+     *  ({@code MODE=LEGACY}, {@code DEFAULT_NULL_ORDERING=HIGH}): read here only by the stage D bridge below. */
+    private static final List<Setting> ENGINE_SETTINGS = List.of(new Setting("MODE", "LEGACY"),
+            new Setting("DEFAULT_NULL_ORDERING", "HIGH"));
+
+    private final SqlDialect rust;
+
+    /** The product's H2 ({@link #PRODUCT_SETTINGS}). */
+    public H2() {
+        this(PRODUCT_SETTINGS);
+    }
+
+    /** H2 on a database with {@code settings}: the connection's data, which the door that admits the query states
+     *  (main's P8 of the one-edition proof, 2026-12-02, and L6, 2026-12-03; ruling 54). */
+    public H2(List<Setting> settings) {
+        this.rust = rustFor(java.util.Objects.requireNonNull(settings, "settings"));
+    }
+
+    // TEMPORARY (stage D's merge, D1, 2026-12-07; mergeD/TEMPORARIES.md): until the Rust replay (D2, lite-dialect) carries
+    // H2's settings as the seam spec's data (ruling 54), the two settings lists the product and legend-engine's door
+    // state are answered by the library's two H2s -- the product's, and the upstream style's (rust/lite-dialect
+    // src/upstream.rs h2_settings: exactly MODE=LEGACY, DEFAULT_NULL_ORDERING=HIGH, ruling 48); any other list is
+    // refused by name, never defaulted.
+    private static SqlDialect rustFor(List<Setting> settings) {
+        if (settings.equals(PRODUCT_SETTINGS)) {
+            return RustDialects.provider().dialect("H2");
+        }
+        if (settings.equals(ENGINE_SETTINGS)) {
+            return RustDialects.provider().dialect("H2", () -> java.util.Map.of("style", "upstream"));
+        }
+        throw new IllegalArgumentException("the Rust H2 dialect is made with the product's settings or legend-engine's"
+                + " until the seam carries settings as data (stage D's replay): " + settings);
+    }
 
     @Override
     public String render(SqlQuery query) {
@@ -56,6 +97,11 @@ public class H2 implements SqlDialect {
     @Override
     public int timestampColumnDigits() {
         return rust.timestampColumnDigits();
+    }
+
+    @Override
+    public int finestTimestampDigits() {
+        return rust.finestTimestampDigits();
     }
 
     @Override
@@ -156,11 +202,6 @@ public class H2 implements SqlDialect {
     @Override
     public boolean needsStaticPivot() {
         return rust.needsStaticPivot();
-    }
-
-    @Override
-    public String raw(String statement, @Nullable String writtenFor) {
-        return rust.raw(statement, writtenFor);
     }
 
     @Override
