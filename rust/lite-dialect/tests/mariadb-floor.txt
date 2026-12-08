@@ -20,4 +20,12 @@
 # statements added, and stage C's arms and main's own suite at f9d7c7c530 (mir/stagec-dialect-*-arms.jsonl.zst,
 # mir/suite-f9d7c7c530*.jsonl.zst) added; measured: all of them, every row that moved a hunk of the replay
 # (mir/attribution-2026-12-07-stageC.tsv).
-34650
+# 34650 -> 25787 (2026-12-08): the oracles re-frozen from main's Java at 2a35b99442 (stage D, the merge of main into the
+# port; ruling 54): the raw statements deleted with main's SqlDialect.raw (D2, df9cf59580: 167,365 lines), the upstream
+# and harness styles' lines re-keyed to the product (the upstream H2's to legend-engine's settings), a re-keyed line
+# whose key a product line holds dropped as its twin (126,756 lines), and stage D's arms and main's own suite at
+# 2a35b99442 (mir/staged-dialect-*-arms.jsonl.zst, mir/suite-2a35b99442*.jsonl.zst) added; measured: all of them, every
+# row that moved a hunk of the replay or main's (mir/attribution-2026-12-08-stageD.tsv). A fall (a loosened pin, the
+# stage's row): the deleted raw statements and the style statements merged into their product twins, none of them a
+# mismatch.
+25787
