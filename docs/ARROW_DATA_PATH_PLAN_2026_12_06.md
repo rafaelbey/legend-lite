@@ -117,6 +117,14 @@ target it is pinned, so every later CI run catches a divergence from it.
 benchmark's five columns). Wall-clock time on a shared runner moves by tens of percent from run to run, so a gated
 number is an exact count, a ratio taken within one request, or a ratio against a reference in the same job.
 
+**Where it runs since main's CI clean sheet (merged 2026-12-08, main f671c5f211).** A PR runs the lanes' tests packed
+into shards (`tools/ci/shards.json`), Linux only, and reuses a test's cached result while its inputs are unchanged; the
+nightly runs every lane afresh on Linux, macOS and Windows. So "every CI run" now reads: every PR whose change reaches
+the scorecard's inputs, and every night. The timed test is tagged `exclusive` (no other test runs beside it, as
+datacube's timed browser test is), because its timed rows were pinned from runs where the perf lane had a job of its
+own; a shard runs about 3.5 tests at once. Its two tests were placed in the shard map by hand (the owner's packing
+times are not committed); the next `tools/ci/repack.sh` places them by measured time.
+
 | Row | Metric | How it is measured | Gate | Baseline (main) | After P0 |
 |---|---|---|---|---|---|
 | `arrow.alloc_bytes_per_row` | heap bytes allocated per row | the route called on the test's own thread (Q4 keeps the whole run there), `getCurrentThreadAllocatedBytes`; no product hook | pin + 10% | 1,564 | 1,398 |
