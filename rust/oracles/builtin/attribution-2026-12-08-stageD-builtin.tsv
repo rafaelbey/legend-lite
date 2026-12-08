@@ -1,0 +1,75 @@
+# THE MERGE OF MAIN AT 2a35b99442 (stage D, the owner's ruling 53; ruling 54 its answers; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE BUILTIN ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-08, the refreeze helper of part D3).
+# Every line of builtin-tables.tsv and platform-tables.tsv that moved, by the commit of main that moved it -- MEASURED:
+# BuiltinAnswers at the head e2f5614132 (the D3 base: the merge 6656ce87ac and the D2 replays; core's com.legend.builtin
+# and com.legend.platform as main has them, ruling 14; PlatformTables.java as fitted to main's #148 L4, 90a30353ed) on
+# one jar snapshot (port-scratch/mergeD/helpers/refreeze/jars-e2f5614132.sha256), two runs byte-identical and
+# byte-identical to the D2 builtin helper's re-dump at 6656ce87ac (port-scratch/mergeD/helpers/builtin/oracle/builtinA);
+# its bt_attrD.py and pt_attrD.py (copied to port-scratch/mergeD/helpers/refreeze/tools, re-run here over the committed
+# files and this run) take the catalog's ordinal column off the lines that carry it, pair the native-function and
+# Intrinsic rows by key with the deleted column taken off the old row, and count every remaining line by the commit it
+# names: RESIDUE 0 on both. builtin-tables.tsv 10,557 -> 11,264 lines (1,820 old lines not kept, 2,527 new);
+# platform-tables.tsv 5,274 -> 5,646 (3,051 and 3,423); 0 unattributed. The measurement, as printed:
+# builtin-tables.tsv (bt_attrD.py):
+#   lines old 10557 new 11264; old-only 945 new-only 1650
+#       57  comparisons.name: names a new native (NEW)
+#       84  comparisons.of: names a new native (NEW)
+#       57  nativefn.byName: names a new native (NEW)
+#        1  nativefn.indexById.size: Effect 20 -> 23 (#153)
+#        3  nativefn.indexById: names a new native (NEW)
+#        1  nativefn.member: Effect EXECUTE_IN_DB +3 overloads (#153) (OLD)
+#        1  nativefn.member: names a new native (NEW)
+#        1  nativefn.of.null: the forces column deleted (#148 build 3)
+#        1  nativefn.of.unknown: the forces column deleted (#148 build 3)
+#       84  nativefn.of: a new native (#148/#151/#153/c0dc609c1c)
+#        4  nativefn.of: forces column deleted + handsAQuery true (#157 3c16c2596c: a lineage scan)
+#      937  nativefn.of: the forces column deleted (#148 build 3, 4bd7d5446d)
+#        2  nativefn.string: NativeFn's two new sentences (#148 build 3 follow-ups)
+#        1  prelude.elements: is gone, order kept (c0dc609c1c)
+#        1  prelude.model: hash moved, prelude.pure changed only by c0dc609c1c (is)
+#        1  prelude.source: hash moved, prelude.pure changed only by c0dc609c1c (is)
+#       59  pure.at: names a new native (NEW)
+#        2  pure.at: names a new native (OLD)
+#       84  pure.byId: names a new native (NEW)
+#        1  pure.compilerOwn: +56 edition functions, none removed (#148)
+#       81  pure.compilerOwnIds: names a new native (NEW)
+#       59  pure.group: names a new native (NEW)
+#        2  pure.group: names a new native (OLD)
+#       56  pure.lite: names a new native (NEW)
+#        1  pure.liteInternalNatives: +56 edition functions, none removed (#148)
+#       84  pure.native: names a new native (NEW)
+#        1  pure.userResolvable: is, a platform native (c0dc609c1c)
+#   RESIDUE 0
+# platform-tables.tsv (pt_attrD.py):
+#   lines old 5274 new 5646
+#      515  an Intrinsic row without its feature column (#148 L4, 98a6a567c8)
+#        9  conflicts case: dangling renumbered / its feature line gone (#148 L4)
+#        1  platform.case.dangling.count: the conflicts case without its feature line (#148 L4)
+#        1  platform.catalogTable.memberWalls.count: the is walls, S463
+#        2  platform.catalogTable.memberWalls: the is walls, S463 (NEW)
+#       84  platform.catalogTable.row: a new native (NEW)
+#        2  platform.catalogTable.size: the new natives (+84 in the catalog)
+#        1  platform.coreFn.lookup: SLICE owns sliceAsTheDatabase, #148 (NEW)
+#       56  platform.coreFn.lookup: a new native (NEW)
+#        1  platform.coreFn.lookup: is, a catalog native now (c0dc609c1c)
+#        1  platform.coreFn.parseNames: SLICE owns sliceAsTheDatabase, #148 (NEW)
+#        1  platform.coreFn: SLICE owns sliceAsTheDatabase, #148 (OLD)
+#        1  platform.coreFn: a new native (NEW)
+#       58  platform.declarations.at: a new native (NEW)
+#        2  platform.declarations.at: a new native (OLD)
+#       83  platform.declarations.id: a new native (NEW)
+#      136  platform.declarations.id: hash moved, is into the catalog / a prelude declaration after it (c0dc609c1c)
+#        1  platform.declarations.size: the new natives (+83 declarations: is was a prelude native)
+#        1  platform.table.memberWalls.count: the is walls, S463
+#        2  platform.table.memberWalls: the is walls, S463 (NEW)
+#       83  platform.table.row: a new native (NEW)
+#        1  platform.table.size: the new natives (+83 declarations: is was a prelude native)
+#        1  platform.walledBodies.count: the is walls, S463
+#        2  platform.walledBodies.reason: the is walls, S463 (NEW)
+#        2  platform.walledBodies: the is walls, S463 (NEW)
+#   RESIDUE 0
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+main's 84 new natives: 78 edition overloads of 56 functions (*AsTheDatabase, *OfTheDatabase, *KeepingTies, minAsAFold/minAsASort, cellTextWritingEmpty, ...), 3 executeInDbAsTheDatabaseHolds overloads, the one-argument castAsDeclared/typeAsDeclared String overloads, is (out of the prelude into the catalog)	main's #148 (987bd9637f), #151 (e727062576: 725e7a2c40, 43ddfe6394), #153 (e515db55f5), c0dc609c1c (#148); the port's D2 replay, lite-builtin (c1a3d5efd4, integrated as d6b33be11c)	builtin/builtin-tables.tsv; builtin/platform-tables.tsv	builtin: every line naming a new native (pure.native/group/lite/at/byId, comparisons, nativefn), compilerOwn and liteInternalNatives +56, Effect 20 -> 23 (#153); platform: catalog +84, declarations +83 (is was a prelude native), table +83; 0 unattributed	the catalog grows by 84 natives	bt_attrD.py, pt_attrD.py: RESIDUE 0	pure.native 123 ACOS_AS_THE_DATABASE__NUMBER_1 meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_ ...
+NativeFn.forcesAtValuePosition deleted; handsAQuery added (a lineage scan)	main's 4bd7d5446d (#148 build 3); 3c16c2596c (#157); the port's c1a3d5efd4 (as d6b33be11c)	builtin/builtin-tables.tsv	937 nativefn.of rows + the null and unknown probes: the forces column gone; 4 rows handsAQuery true; NativeFn's two new sentences (NOT_A_USERS_TO_CALL, PLAN_NOT_A_VALUE)	a nativefn.of column	bt_attrD.py (each old row, its column taken off, equals its new row)	nativefn.of
+Intrinsic.featureOverrides and Registrations' third component deleted	main's 98a6a567c8 (#148 L4); the oracle tool's fit 90a30353ed (05a68345d8 on stageD-builtin), the port's dc93ea7025	builtin/platform-tables.tsv	515 Intrinsic rows; the conflicts case's feature line gone and its dangling lines renumbered (9 + the count)	an Intrinsic row without its feature column	pt_attrD.py	D ... self Intrinsic <no feature column> Handle
+is out of the prelude into the catalog (a platform native); its two legend-pure tests walled (register S463); CoreFn SLICE owns sliceAsTheDatabase	main's c0dc609c1c (#148); #148	builtin/builtin-tables.tsv; builtin/platform-tables.tsv	builtin: prelude.elements (is gone, order kept), prelude.source and .model hashes, userResolvable; platform: 136 declaration hashes (is and the 134 prelude declarations after it: positions), memberWalls and walledBodies +2, coreFn SLICE	the prelude's is block gone	bt_attrD.py, pt_attrD.py	platform.walledBodies 26 meta::pure::functions::boolean::tests::is::testIsPrimitive CANNOT_IMPLEMENT is of a primitive, refused by decision (register S463) ...
