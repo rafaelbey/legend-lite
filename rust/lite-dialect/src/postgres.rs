@@ -4088,6 +4088,11 @@ impl crate::dialect::SqlDialect for Postgres {
         6
     }
 
+    /// 6: its TIMESTAMP keeps microseconds (main's Postgres.java at `2a35b99442`, ruling 7).
+    fn finest_timestamp_digits(&self) -> i32 {
+        6
+    }
+
     /// None: its errors carry a raise's text (main's Postgres.java at 4dfbb5b76, merged 2026-11-23).
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         None
@@ -4161,7 +4166,11 @@ impl crate::dialect::SqlDialect for Postgres {
 
     /// Postgres DDL is transactional: an effect segment is one transaction (DuckDB's form).
     fn script(&self, statements: &[String]) -> String {
-        format!("BEGIN TRANSACTION;\n{};\nCOMMIT;", statements.join(";\n"))
+        // each statement ended by one `;` (main's #153: terminatedEach, never `;;`)
+        format!(
+            "BEGIN TRANSACTION;\n{}\nCOMMIT;",
+            crate::dialect::terminated_each(statements)
+        )
     }
 
     fn script_abort(&self) -> Option<String> {

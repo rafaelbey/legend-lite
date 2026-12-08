@@ -31,7 +31,7 @@ fn facts_are_bigquerys() {
         r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","#
-            + r#""resultColumnLimit":10000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DECIMAL","fusedMembers":2147483647}"#
+            + r#""resultColumnLimit":10000,"verdictSavepoint":null,"fusedStatementBudget":500000,"timestampColumnDigits":6,"finestTimestampDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DECIMAL","fusedMembers":2147483647}"#
     );
     assert_eq!(
         refused(r#"{"dialect":"BigQuery","quoteIdentifiers":false}"#, "facts", "{}").message,

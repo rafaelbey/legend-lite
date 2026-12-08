@@ -32,7 +32,7 @@ fn facts_are_postgres() {
         r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+            + r#""keysSnapshot":"REPEATABLE_READ","resultColumnLimit":1664,"verdictSavepoint":{"set":"SAVEPOINT legend_verdicts","rollbackTo":"ROLLBACK TO SAVEPOINT legend_verdicts","release":"RELEASE SAVEPOINT legend_verdicts"},"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
     // an engine-text dialect's configuration (gone 2026-11-30 with the dialects) is no field of Postgres's
     assert_eq!(
@@ -193,9 +193,10 @@ fn the_interface_answers_as_postgres() {
         ok(PG, "script", r#"{"statements":["a","b"]}"#),
         r#""BEGIN TRANSACTION;\na;\nb;\nCOMMIT;""#
     );
+    // no statement, no `;` (main's terminatedEach, #153: 2026-12-08, the merge of main at 2a35b99442)
     assert_eq!(
         ok(PG, "script", r#"{"statements":[]}"#),
-        r#""BEGIN TRANSACTION;\n;\nCOMMIT;""#
+        r#""BEGIN TRANSACTION;\n\nCOMMIT;""#
     );
     let map = r#"{"_type":"map","key":{"_type":"scalar","name":"VARCHAR"},"value":{"_type":"scalar","name":"BIGINT"}}"#;
     assert_eq!(

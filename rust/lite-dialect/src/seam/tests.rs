@@ -45,7 +45,7 @@ fn facts_are_duckdbs() {
         r#"{"relational":true,"inProcess":true,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"#
             + r#""inMemoryPath":":memory:","scriptAbort":"ROLLBACK","sessionSetup":["SET TimeZone='UTC'"],"#
-            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":["SET threads TO 1"],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+            + r#""keysSnapshot":"TRANSACTION","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":["SET threads TO 1"],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
 }
 
@@ -65,6 +65,9 @@ impl SqlDialect for Plain {
     }
     fn timestamp_column_digits(&self) -> i32 {
         6
+    }
+    fn finest_timestamp_digits(&self) -> i32 {
+        9
     }
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         None
@@ -125,10 +128,11 @@ fn the_interfaces_defaults_answer_as_javas() {
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"#
             + r#""keysSnapshot":{"refused":{"kind":"DIALECT_CAPABILITY","message":"a dynamic pivot's probe plan reached "#
             + r#"Plain, which says no snapshot for it"}},"resultColumnLimit":{"refused":{"kind":"DIALECT_CAPABILITY","#
-            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+            + r#""message":"a dynamic pivot's probe plan reached Plain, which says no column limit for it"}},"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":6,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":false,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
     assert_eq!(d.script(&["a".into(), "b".into()]), "a;\nb;");
-    assert_eq!(d.script(&[]), ";");
+    // no statement, no `;` (main's terminatedEach, #153: 2026-12-08, the merge of main at 2a35b99442)
+    assert_eq!(d.script(&[]), "");
     assert_eq!(d.typing_wire_name(Some("int4")).as_deref(), Some("INTEGER"));
     let column = CatalogColumn {
         name: "c".into(),
@@ -373,9 +377,10 @@ fn a_script_is_one_transaction() {
         ),
         r#""BEGIN TRANSACTION;\nCREATE TABLE a(x INT);\nINSERT INTO a VALUES (1);\nCOMMIT;""#
     );
+    // no statement, no `;` (main's terminatedEach, #153: 2026-12-08, the merge of main at 2a35b99442)
     assert_eq!(
         ok("script", r#"{"statements":[]}"#),
-        r#""BEGIN TRANSACTION;\n;\nCOMMIT;""#
+        r#""BEGIN TRANSACTION;\n\nCOMMIT;""#
     );
     // failingStatement went with main's SqlDialect (2026-11-10): no op
     assert_eq!(
@@ -1206,4 +1211,54 @@ fn the_spec_chooses_the_edges_upstream_style() {
         "{}",
         r.message
     );
+}
+
+/// Every dialect's finest date-time digits and its script, held to main's Java at `2a35b99442` (2026-12-08, the merge
+/// of main at `2a35b99442`, stage D: `SqlDialect.finestTimestampDigits` and the one `;` per statement of
+/// `AnsiSqlRenderer.terminatedEach`, #153 `49c17cc978`/`85546560c6`; each answer asked of main's classes on the stage's
+/// jar snapshot): a statement that ends in its own `;` gains none, an empty one is a `;`, no statement writes none.
+#[test]
+fn every_dialects_finest_digits_and_script_are_mains() {
+    let inputs = [
+        r#"[]"#,
+        r#"["a"]"#,
+        r#"["a","b"]"#,
+        r#"["a;","b"]"#,
+        r#"["x;;",";",""]"#,
+    ];
+    let each = ["", "a;", "a;\nb;", "a;\nb;", "x;;\n;\n;"];
+    for (dialect, finest) in [
+        ("DuckDb", 9),
+        ("H2", 9),
+        ("Postgres", 6),
+        ("SQLite", 9),
+        ("Trino", 9),
+        ("Databricks", 6),
+        ("ClickHouse", 9),
+        ("BigQuery", 6),
+        ("Snowflake", 9),
+        ("MariaDb", 6),
+        ("MySql", 6),
+        ("MongoDb", 3),
+    ] {
+        let spec = format!(r#"{{"dialect":"{dialect}","server":null}}"#);
+        let facts = dispatch(&spec, "facts", "{}").unwrap();
+        assert!(
+            facts.contains(&format!(r#""finestTimestampDigits":{finest},"#)),
+            "{dialect}: {facts}"
+        );
+        let bracketed = matches!(dialect, "DuckDb" | "Postgres");
+        for (input, script) in inputs.iter().zip(each) {
+            let want = if bracketed {
+                format!("BEGIN TRANSACTION;\n{script}\nCOMMIT;")
+            } else {
+                script.to_owned()
+            };
+            assert_eq!(
+                dispatch(&spec, "script", &format!(r#"{{"statements":{input}}}"#)).unwrap(),
+                to_compact(&Node::Str(want)),
+                "{dialect} {input}"
+            );
+        }
+    }
 }

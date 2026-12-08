@@ -37,7 +37,7 @@ fn facts_are_clickhouses() {
         r#"{"relational":true,"inProcess":false,"#.to_owned()
             + r#""dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":true,"#
             + r#""inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","#
-            + r#""resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":100000,"timestampColumnDigits":0,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":true,"testSessionSetup":[],"floatLiteralKind":"DECIMAL","fusedMembers":2147483647}"#
+            + r#""resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":100000,"timestampColumnDigits":0,"finestTimestampDigits":9,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":true,"testSessionSetup":[],"floatLiteralKind":"DECIMAL","fusedMembers":2147483647}"#
     );
     assert_eq!(
         refused(r#"{"dialect":"ClickHouse","timeZone":"UTC"}"#, "facts", "{}").message,

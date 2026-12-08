@@ -2372,6 +2372,11 @@ impl crate::dialect::SqlDialect for MariaDb {
         6
     }
 
+    /// 6: its DATETIME(6) keeps microseconds (main's MariaDb.java at `2a35b99442`, ruling 7).
+    fn finest_timestamp_digits(&self) -> i32 {
+        6
+    }
+
     /// The raise kept in the session variable `@legend_raise` (main's MariaDb.java at 4dfbb5b76, merged 2026-11-23).
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         Some(crate::dialect::RaiseReadBack {

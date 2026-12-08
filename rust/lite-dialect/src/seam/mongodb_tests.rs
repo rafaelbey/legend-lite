@@ -28,7 +28,7 @@ fn wrap(key: &str, mir: &str) -> String {
 fn facts_are_mongodbs() {
     assert_eq!(
         ok("facts", "{}"),
-        r#"{"relational":false,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":3,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
+        r#"{"relational":false,"inProcess":false,"dropsStagedTablesWithTheirTransaction":false,"needsStaticPivot":false,"inMemoryPath":null,"scriptAbort":null,"sessionSetup":[],"keysSnapshot":"NONE","resultColumnLimit":null,"verdictSavepoint":null,"fusedStatementBudget":2147483647,"timestampColumnDigits":3,"finestTimestampDigits":3,"raiseReadBack":null,"databaseSettings":null,"writesEachReadOfAWithAgain":true,"stagesSharedRelations":false,"testSessionSetup":[],"floatLiteralKind":"DOUBLE","fusedMembers":2147483647}"#
     );
     let configured = MONGO.replace("\"server\":null", "\"timeZone\":\"UTC\"");
     assert_eq!(

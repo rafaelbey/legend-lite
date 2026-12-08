@@ -1399,6 +1399,11 @@ impl crate::dialect::SqlDialect for Trino {
         6
     }
 
+    /// 9: its TIMESTAMP(9) keeps nanoseconds (main's Trino.java at `2a35b99442`, ruling 7).
+    fn finest_timestamp_digits(&self) -> i32 {
+        9
+    }
+
     /// None: its errors carry a raise's text (main's Trino.java at 4dfbb5b76, merged 2026-11-23).
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         None

@@ -872,6 +872,8 @@ fn numbers_keep_the_text_java_wrote() {
 fn every_column_type_and_ddl_tag_round_trips() {
     for ty in [
         plain("TIMESTAMP_NS"),
+        // main's TIMESTAMP_FINEST (#153, 49c17cc978; 2026-12-08, the merge of main at 2a35b99442)
+        plain("TIMESTAMP_FINEST"),
         t("sized", &[("kind", &s("VARCHAR")), ("size", "255")]),
         t(
             "scaled",
@@ -911,6 +913,11 @@ fn every_column_type_and_ddl_tag_round_trips() {
             &[("schema", &s("S")), ("table", &s("T")), ("quoting", &quoting())],
         ),
         t("createSchema", &[("schema", &s("S")), ("quoted", "true")]),
+        // main's CreateSchema.ifNotExists (#153, 94bae0851c; 2026-12-08): written only when false
+        t(
+            "createSchema",
+            &[("schema", &s("S")), ("quoted", "false"), ("ifNotExists", "false")],
+        ),
         t("dropSchema", &[("schema", &s("S")), ("quoted", "false")]),
     ] {
         round_trip(&ddl, read_ddl, write_ddl);
@@ -1207,7 +1214,8 @@ fn every_name_table_is_javas() {
         2
     );
     assert_eq!(names(FrameKind::ALL, FrameKind::as_str, FrameKind::from_name), 2);
-    assert_eq!(names(ColumnKind::ALL, ColumnKind::as_str, ColumnKind::from_name), 18);
+    // 2026-12-08 (main at 2a35b99442): SqlDdl.ColumnType.Kind gains TIMESTAMP_FINEST (#153, 49c17cc978)
+    assert_eq!(names(ColumnKind::ALL, ColumnKind::as_str, ColumnKind::from_name), 19);
     assert_eq!(
         (SqlFn::Log10.as_str(), SqlFn::Sha256.as_str(), SqlFn::Error.to_string()),
         ("LOG10", "SHA256", "ERROR".to_owned())

@@ -146,6 +146,24 @@ impl DataPayload {
 /// `payload`'s elements as the statement's own rows (Java's `SqlDialect.inlineRows`, a default method): each element,
 /// and its place where the source reads it, a row -- the element's JSON text cast to JSON. A payload of no element is
 /// the relation's columns and no row: one row of typed NULLs, which VALUES needs, removed by `WHERE FALSE`.
+/// A script's statements, one a line, each ended by one `;`: a statement the dialect wrote ends in its own (a DDL or
+/// DML statement's render), a statement split from an author's text in none -- never two (Java's
+/// `AnsiSqlRenderer.terminatedEach`, main's #153, the setup-SQL build, 2026-12-06: a test's setup text written by the
+/// dialect was joined as `;;`).
+pub fn terminated_each(statements: &[String]) -> String {
+    let mut sb = String::new();
+    for s in statements {
+        if !sb.is_empty() {
+            sb.push('\n');
+        }
+        sb.push_str(s);
+        if !s.ends_with(';') {
+            sb.push(';');
+        }
+    }
+    sb
+}
+
 pub fn inline_rows(payload: &DataPayload) -> Result<SqlSource, Refusal> {
     let u = &payload.source;
     let columns = payload.column_names();
@@ -308,6 +326,12 @@ pub trait SqlDialect {
     /// `timestampColumnDigits`, main's S181, merged 2026-11-23 at `4dfbb5b76`): each dialect states its own.
     fn timestamp_column_digits(&self) -> i32;
 
+    /// The digits of a second the database's finest date-time keeps (Java's `finestTimestampDigits`,
+    /// `SqlDdl.ColumnType.Kind.TIMESTAMP_FINEST`; main's #153, `49c17cc978`, merged at `2a35b99442`): nine where the
+    /// database has a nanosecond type; a database whose finest keeps fewer states its own (ruling 7). Each dialect
+    /// states its own, as `timestamp_column_digits` (no default).
+    fn finest_timestamp_digits(&self) -> i32;
+
     /// How a raise kept in the session is read back after a statement fails (Java's `raiseReadBack`, merged
     /// 2026-11-23): none where the database's errors carry the raise. Each dialect answers.
     fn raise_read_back(&self) -> Option<RaiseReadBack>;
@@ -398,9 +422,10 @@ pub trait SqlDialect {
         })
     }
 
-    /// An effect segment's statements as one script. Default: joined by `;\n`, a `;` last.
+    /// An effect segment's statements as one script. Default: one a line, each ended by one `;` (main's
+    /// `AnsiSqlRenderer.terminatedEach`, inlined in `SqlDialect.script`; #153, the setup-SQL build).
     fn script(&self, statements: &[String]) -> String {
-        format!("{};", statements.join(";\n"))
+        terminated_each(statements)
     }
 
     /// The statement that aborts a failed script's bracket. Default: none (nothing bracketed).

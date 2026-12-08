@@ -1778,6 +1778,11 @@ impl crate::dialect::SqlDialect for DuckDb {
         6
     }
 
+    /// 9: its TIMESTAMP_NS keeps nanoseconds (main's DuckDb.java at `2a35b99442`, ruling 7).
+    fn finest_timestamp_digits(&self) -> i32 {
+        9
+    }
+
     /// None: its errors carry a raise's text (main's DuckDb.java at 4dfbb5b76, merged 2026-11-23).
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         None
@@ -1872,7 +1877,11 @@ impl crate::dialect::SqlDialect for DuckDb {
 
     /// An effect segment runs as one transaction: DuckDB's DDL is transactional.
     fn script(&self, statements: &[String]) -> String {
-        format!("BEGIN TRANSACTION;\n{};\nCOMMIT;", statements.join(";\n"))
+        // each statement ended by one `;` (main's #153: terminatedEach, never `;;`)
+        format!(
+            "BEGIN TRANSACTION;\n{}\nCOMMIT;",
+            crate::dialect::terminated_each(statements)
+        )
     }
 
     fn script_abort(&self) -> Option<String> {

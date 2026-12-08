@@ -339,6 +339,9 @@ fn facts(d: &dyn SqlDialect) -> Node {
         ("fusedStatementBudget", number(i64::from(d.fused_statement_budget()))),
         // main's SqlDialect facts of 2026-11-10 to 2026-11-12 (merged 2026-11-23 at 4dfbb5b76)
         ("timestampColumnDigits", number(i64::from(d.timestamp_column_digits()))),
+        // main's SqlDialect.finestTimestampDigits (#153, 49c17cc978, merged at 2a35b99442): RustDialect.java reads it
+        // as it reads timestampColumnDigits
+        ("finestTimestampDigits", number(i64::from(d.finest_timestamp_digits()))),
         (
             "raiseReadBack",
             d.raise_read_back().map_or(Node::Null, |r| {

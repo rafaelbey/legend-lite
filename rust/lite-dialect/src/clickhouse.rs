@@ -2256,6 +2256,11 @@ impl crate::dialect::SqlDialect for ClickHouse {
         0
     }
 
+    /// 9: its DateTime64(9) keeps nanoseconds (main's ClickHouse.java at `2a35b99442`, ruling 7).
+    fn finest_timestamp_digits(&self) -> i32 {
+        9
+    }
+
     /// None: its errors carry a raise's text (main's ClickHouse.java at 4dfbb5b76, merged 2026-11-23).
     fn raise_read_back(&self) -> Option<crate::dialect::RaiseReadBack> {
         None
