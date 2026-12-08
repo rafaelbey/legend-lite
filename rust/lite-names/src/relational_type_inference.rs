@@ -703,9 +703,7 @@ fn safe_type_of(types: impl IntoIterator<Item = Option<T>>) -> Option<T> {
     for t in types.into_iter() {
         // a `None` type leaves none: the engine's map over the failOnMatchFailure=true inferRelationalType fails on it
         // (relationalExtension.pure:120-123; until 2026-11-17 it dropped out, PR #102's e2112a291)
-        let Some(t) = t else {
-            return None;
-        };
+        let t = t?;
         acc = Some(match acc {
             None => t,
             Some(a) if is_safe_type_possible(&t, &a) => get_safe_type(&t, &a),
