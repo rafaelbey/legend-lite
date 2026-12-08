@@ -16,12 +16,14 @@ jetty-server, -http, -io, -util and slf4j-api under `CompileOnlyTest` and `Class
 ## 2. Verdict: PASS
 
 CPU seconds and wall time are measured for both servers at 1 and 8 clients (section 3), twice; the recommendation with
-its numbers is section 7; the jar route was built and its guard objections listed (section 6). Preliminary only in
-that the machine was not quiet: `run-timings.sh` re-measures every number on a quiet machine.
+its numbers is section 7; the jar route was built and its guard objections listed (section 6). One of the two guards
+the question names, `ClasspathTest`, cannot run on macOS (Bazel finds it incompatible): it was read through its own
+report rule over the spike's three targets, and a query predicts its verdict on the committed state (section 6).
+Preliminary only in that the machine was not quiet: `run-timings.sh` re-measures every number on a quiet machine.
 
-**The headline.** Serving one 515 MB answer to one client, the JDK server (chunked, as P0 streams) takes about 0.26 s
-of server CPU and 0.26 s of wall; Jetty 12 with 64 KiB writes takes about 0.08 s of each, with 1 MiB writes about
-0.06 s. That is about 0.19 s of server CPU saved per answer, 0.36 s per GB. At 8 clients at once, the JDK server
+**The headline.** Serving one 515 MB answer to one client, the JDK server (chunked, as P0 streams) takes 0.25-0.26 s
+of server CPU and 0.25-0.26 s of wall; Jetty 12 with 64 KiB writes takes about 0.08 s of each, with 1 MiB writes about
+0.06 s. That is 0.18-0.19 s of server CPU saved per answer, 0.34-0.36 s per GB (64 KiB writes). At 8 clients at once, the JDK server
 spends about 10 s of CPU on 4.1 GB and its aggregate throughput does not rise above one client's (about 1.7 GB/s);
 Jetty spends 2.9 s (64 KiB writes) or 1.4 s (1 MiB writes), at 3.3 or 5.5 GB/s.
 
@@ -114,7 +116,7 @@ Readings:
 - **The client pays too:** reading the JDK's 4 KiB chunks costs the client 0.16 s per answer against Jetty's 0.05 s.
 - **Write size matters for Jetty:** 1 MiB writes cost 0.12 s of CPU per GB against 64 KiB writes' 0.15 s (1 client),
   0.32-0.34 against 0.60-0.71 s (8 clients). An Arrow-native batch handed to Jetty whole would be in the 1 MiB class.
-- **Blocking and async Jetty are within noise of each other** at 1 client; at 8 the async handler took 10-30% more
+- **Blocking and async Jetty are within noise of each other** at 1 client; at 8 the async handler took 20-30% more
   CPU (run 1 3.54 s against 2.94; run 2 3.20 against 2.47): no reason seen to prefer async for one thread a request.
 - **`WriteStall` costs nothing measurable:** `jdk-stall` minus `jdk` is -0.007 / -0.014 s at 1 client and +0.12 /
   -0.16 s at 8 (the sign flips between runs: noise). It allocates 0.3 MB more per answer (a set entry per 64 KiB write).
@@ -203,6 +205,14 @@ bz.sh test --lockfile_mode=error --jobs=4 --local_test_jobs=2 --keep_going --tes
   --build_tests_only=false //core:guardrails //core:jetty_spike_test //core:jetty_spike_classpaths \
   //tools/guards:compile_only_test //tools/deps:core_layering_test //tools/deps:core_closure_test \
   //tools/guards:inventory_test
+# 6. ClasspathTest's verdict on the committed state, predicted (no build): the JVM targets that reach Jetty 12's
+#    library AND a pool jar of another version (slf4j-api 1.7.36; Jetty 9.4.44), by any edge; then the path of each
+bz.sh query --keep_going 'kind("java_test|java_binary|_java_run", //...) intersect rdeps(//..., //core:jetty_spike)
+  intersect rdeps(//..., @maven_upstream//:org_slf4j_slf4j_api + @maven_runner//:org_slf4j_slf4j_api
+  + @maven_runner//:org_eclipse_jetty_jetty_server + @maven_runner//:org_eclipse_jetty_jetty_util
+  + @maven_runner//:org_eclipse_jetty_jetty_http + @maven_runner//:org_eclipse_jetty_jetty_io)'
+bz.sh query 'somepath(//core:guardrails_edge, //core:jetty_spike)'   # and the same for the pool jars, and for
+                                                                     # //compatibility/test-runner:guardrails
 ```
 
 The classpath report is `bazel-bin/core/jetty_spike_classpaths.tsv`; CompileOnlyTest's is
@@ -210,7 +220,8 @@ The classpath report is `bazel-bin/core/jetty_spike_classpaths.tsv`; CompileOnly
 
 ## 6. The jar route: Jetty's five jars under the guards (commit 7e76e35c1e, this branch only)
 
-What was added, the repository's own mechanism for a leaf jar:
+What was added, the repository's own mechanism for a leaf jar (the `product_jars` extension of `tools/deps/jars.bzl`
+makes each row of `jars_table.bzl` an `http_jar` repository, rules_java's, so this is the question's `http_jar` route):
 - `tools/deps/jars_table.bzl`: five entries (`jetty_server`, `jetty_http`, `jetty_io`, `jetty_util`, `slf4j_api`),
   each a coordinate, its sha256 and `users = ["core"]`; `MODULE.bazel`: the five names in `use_repo(product_jars,
   ...)`. `MODULE.bazel.lock` did not change (the extension is reproducible); every Bazel test ran with
@@ -239,17 +250,22 @@ targets). What a P6 landing would carry: the five table rows with their reasons 
 edit with its reason"), the `use_repo` names, its library's `not_layers` line (or a layers line), its library in
 `:product_jars`, `:core_jars` and the guard's `runtime_deps`, and one slf4j-api version on every classpath.
 
-Not caught on macOS: `@maven_upstream` and `@maven_runner` hold slf4j-api 1.7.36, and `@maven_runner` holds Jetty
-9.4.44 (legend-engine's): a Linux classpath with Jetty 12 and legend-engine's jars would fail ClasspathTest (none was
-built here). An upper bound, by a query over every dependency edge (data and tools included, so an overcount): 253
-test and binary targets reach both `//core:server_lib` and one of the pools' slf4j-api, which is where Jetty would land
-if it moved into a library the tests share.
+**ClasspathTest's verdict on the committed state, predicted (commands, section 5, item 6).** `@maven_upstream` and
+`@maven_runner` hold slf4j-api 1.7.36, and `@maven_runner` holds Jetty 9.4.44 (legend-engine's, through WireMock);
+`@maven_test` holds slf4j-api 2.0.12, the pin's version; no other pool holds either. Four JVM targets reach both
+`:jetty_spike` and one of those jars, by any edge: `//core:guardrails_edge`, `//compatibility/test-runner:guardrails`,
+`//tools/guards:classpath_test` and `//tools/guards:markdown_inputs_test`. Each reaches them through `data` (the two
+guardrails hold `:product_jars` or `:core_jars` and `:build_time_jars` as files to read; the last two hold the
+reports), never through its runtime classpath, which is all `classpath_report` reads. So with Jetty where the spike
+put it (`//core:server`'s `runtime_deps`), ClasspathTest is predicted to pass on Linux; it was not run. Where it would
+object: if Jetty moved into a library tests share. An upper bound, by the same kind of query: 253 test and binary
+targets reach both `//core:server_lib` and one of the pools' slf4j-api (every edge, so an overcount).
 
 ## 7. Recommendation (evidence for the owner's decision 2, not a ruling)
 
-**S4 measured a gap.** Per 515 MB answer, the JDK server as P0 streams costs about 0.25 s of server CPU and 0.25 s of
-wall; Jetty 12 costs 0.06-0.08 s of each. The gap is 0.17-0.20 s of CPU per answer at one client (0.33-0.39 s per
-GB), 0.8-1.1 s per answer with 8 clients at once (1.6-2.1 s per GB), and the JDK server's aggregate stops at about
+**S4 measured a gap.** Per 515 MB answer, the JDK server as P0 streams costs 0.25-0.26 s of server CPU and of
+wall; Jetty 12 costs 0.06-0.08 s of each. Across Jetty's three handlers, the gap is 0.17-0.20 s of CPU per answer at
+one client (0.33-0.39 s per GB), 0.8-1.1 s per answer with 8 clients at once (1.6-2.1 s per GB), and the JDK server's aggregate stops at about
 1.7-1.8 GB/s on this machine where Jetty reaches 3.3-6.4 GB/s. The client spends 0.11-0.12 s less per answer reading
 Jetty's larger chunks.
 
@@ -292,7 +308,7 @@ is no reason to move.
 - **A real network**, TLS, HTTP/2, more than 8 clients, slow or stalled readers (Jetty's idle timeout as the
   counterpart of `WriteStall`), and a failure mid-stream under Jetty (decision 4: no terminal chunk).
 - **ClasspathTest itself** did not run (incompatible on macOS); its report rule ran over the spike's three targets
-  only. `//compatibility/test-runner:guardrails` (`SystemArchitectureTest.PRODUCT_LIBRARIES`,
+  only, and its verdict on the whole committed state is a query's prediction (pass; section 6), not a run. `//compatibility/test-runner:guardrails` (`SystemArchitectureTest.PRODUCT_LIBRARIES`,
   `ShippedArtifactsHoldNoTestMachineryTest`), `//test-runner:guardrails`, the native image (`//native:*`, GraalVM with
   Jetty) and the WebAssembly builds were not run with the jar route.
 - **Jetty's own slf4j version.** The timings ran Jetty on slf4j-api 2.0.20, the jar route on 2.0.12 (its test
@@ -310,13 +326,14 @@ is no reason to move.
 > from off-heap memory to one client costs the JDK server, chunked as P0 streams, 0.25-0.26 s of server CPU and of
 > wall, and a Jetty 12.1.16 core `Handler` writing the off-heap slices 0.08 s (64 KiB writes) or 0.06 s (1 MiB); at 8
 > clients at once the JDK server spends 10.0-10.1 s of CPU on 4.12 GB at 1.7-1.8 GB/s, Jetty 2.5-2.9 s at 3.3-3.5
-> GB/s (64 KiB) or 1.3-1.4 s at 5.5-6.4 GB/s (1 MiB): Jetty saves 0.34-0.39 s of server CPU per GB at 1 client and
-> 1.7-2.1 s per GB at 8. The cost is the JDK's chunked encoder (4,096-byte chunks, 125,733 an answer, 77-93% of its
-> CPU in the kernel): with the length stated the JDK server costs about what Jetty does, so the heap copies are not
-> it; `WriteStall` costs nothing measurable. Today the gap is under 3% of the 7 s answer; after P2's 1.2-1.5 s it
-> would be about a fifth. The jar route: five product jars (2.38 MB) through `jars_table.bzl`; CompileOnlyTest
-> passes; ClasspathTest's report (the test is incompatible on macOS) finds slf4j-api at two versions where Jetty meets
-> ArchUnit, met by pinning 2.0.12; `//core:guardrails` objects once (NoEagerTypeReferencesTest cannot load the
+> GB/s (64 KiB) or 1.3-1.4 s at 5.5-6.4 GB/s (1 MiB): Jetty's three handlers save 0.33-0.39 s of server CPU per GB
+> at 1 client and 1.6-2.1 s per GB at 8. The cost is the JDK's chunked encoder (4,096-byte chunks, 125,733 an answer,
+> 77-93% of its CPU in the kernel): with the length stated the JDK server costs about what Jetty does, so the heap
+> copies are not it; `WriteStall` costs nothing measurable. Today the JDK's serving cost is under 4% of the 7 s answer
+> (Jetty would save under 3%); after P2's 1.2-1.5 s it would be about a fifth. The jar route: five product jars
+> (2.38 MB) through `jars_table.bzl`'s `http_jar`s; CompileOnlyTest passes; ClasspathTest's report (the test is
+> incompatible on macOS; a query predicts it passes) finds slf4j-api at two versions where Jetty meets ArchUnit, met
+> by pinning 2.0.12; `//core:guardrails` objects once (NoEagerTypeReferencesTest cannot load the
 > library) until it is on the guard's classpath; CoreLayeringTest wants a `not_layers` line. Jetty answers a
 > `Connection: close` client without chunked framing. Not measured: Linux, a quiet machine, lite's own route, a real
 > network, a failure mid-stream under Jetty.
