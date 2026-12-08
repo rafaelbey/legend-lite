@@ -143,6 +143,17 @@ public final class S5 {
 
     // ---- helpers: JDBC, ADBC, the C API ------------------------------------------------------------------------------
 
+    static String jdbcText(Connection c, String sql) {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+            return r.next() ? r.getString(1) : "(no row)";
+        } catch (Exception e) {
+            return "error: " + firstLine(e.getMessage());
+        }
+    }
+
+    /** The non-internal databases an instance names, and each one's path (NULL for an in-memory one). */
+    static final String DATABASES = "SELECT string_agg(database_name || '=' || coalesce(path, 'NULL'), ', ') FROM duckdb_databases() WHERE NOT internal";
+
     static String jdbcLong(Connection c, String sql) {
         try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
             return r.next() ? Long.toString(r.getLong(1)) : "(no row)";
@@ -165,6 +176,13 @@ public final class S5 {
     }
 
     /** One statement over ADBC; its first column's first value (an int64), or the error. */
+    /** Whether the instance behind an ADBC connection is in memory: its non-internal databases with a NULL path, and
+     *  with a path (a file). ADBC's reader here takes an int64, so the path itself is printed through the C API. */
+    static String adbcPathNulls(Adbc.Connection conn) {
+        return "in memory " + adbcLong(conn, "SELECT count(*) FROM duckdb_databases() WHERE NOT internal AND path IS NULL")
+                + ", files " + adbcLong(conn, "SELECT count(*) FROM duckdb_databases() WHERE NOT internal AND path IS NOT NULL");
+    }
+
     static String adbcLong(Adbc.Connection conn, String sql) {
         try (Arena arena = Arena.ofConfined()) {
             Adbc.Statement st = conn.statement(arena, sql);
@@ -295,6 +313,9 @@ public final class S5 {
             result("control JDBC->JDBC 'jdbc:duckdb:' (lite's held form, opened twice): second connection reads "
                     + jdbcLong(h2, "SELECT v FROM t"));
         }
+        result("what JDBC's databases are: 'jdbc:duckdb::memory:s5named' names " + jdbcText(a, DATABASES)
+                + "; a file named ':memory:s5named' in the working directory after JDBC opened it: "
+                + Files.exists(Path.of(":memory:s5named")));
         // keep 'a' open for the next tests: the named database lives while a connection to it is open
         namedKeeper = a;
     }
@@ -303,10 +324,28 @@ public final class S5 {
 
     /** ADBC's DatabaseInit opens with duckdb_open_ext and no instance cache: a name reaches nothing JDBC holds. */
     static void adbcByName(Adbc.Driver d) throws Exception {
+        // an all-ADBC held database: one AdbcDatabase on ":memory:", kept, its connections sharing it
+        try (Arena arena = Arena.ofConfined()) {
+            Adbc.Database mem = d.database(arena, "path", ":memory:");
+            Adbc.Connection m1 = mem.connect(arena);
+            adbcLong(m1, "CREATE TABLE k AS SELECT CAST(3 AS BIGINT) AS v");
+            Adbc.Connection m2 = mem.connect(arena);
+            result("ADBC->ADBC ':memory:' (in memory: databases " + adbcPathNulls(m2) + "), one AdbcDatabase kept,"
+                    + " a second connection reads " + adbcLong(m2, "SELECT v FROM k"));
+            Adbc.Database mem2 = d.database(arena, "path", ":memory:");
+            Adbc.Connection m3 = mem2.connect(arena);
+            result("ADBC ':memory:' on a second AdbcDatabase (the control): reads " + adbcLong(m3, "SELECT v FROM k"));
+            m3.close();
+            mem2.close();
+            m2.close();
+            m1.close();
+            mem.close();
+        }
         try (Arena arena = Arena.ofConfined()) {
             Adbc.Database db = d.database(arena, "path", ":memory:s5named");
             Adbc.Connection conn = db.connect(arena);
-            result("JDBC->ADBC ':memory:s5named' (JDBC wrote t = 42): ADBC reads " + adbcLong(conn, "SELECT v FROM t"));
+            result("JDBC->ADBC ':memory:s5named' (JDBC wrote t = 42): ADBC reads " + adbcLong(conn, "SELECT v FROM t")
+                    + "; ADBC's ':memory:s5named' is " + adbcPathNulls(conn));
             adbcLong(conn, "CREATE TABLE u AS SELECT CAST(7 AS BIGINT) AS v");
             result("ADBC->ADBC ':memory:s5named' (ADBC wrote u = 7 on one AdbcDatabase): same AdbcDatabase, second"
                     + " connection reads " + adbcLong(db.connect(arena), "SELECT v FROM u"));
@@ -331,6 +370,9 @@ public final class S5 {
             MemorySegment conn1 = c.connect(db1.get(ADDRESS, 0));
             result("JDBC->C API cache ':memory:s5named' (JDBC wrote t = 42): reads " + c.query(conn1, "SELECT v FROM t")
                     + " (open " + s1 + ")");
+            result("what the C API cache's ':memory:s5named' is: " + c.text(conn1, DATABASES)
+                    + "; it reads ADBC's table u (written to ADBC's ':memory:s5named' earlier): "
+                    + c.query(conn1, "SELECT v FROM u"));
             c.query(conn1, "CREATE TABLE w AS SELECT CAST(9 AS BIGINT) AS v");
             int s2 = (int) c.getOrCreate.invokeExact(cache, arena.allocateFrom(":memory:s5named"), db2,
                     MemorySegment.NULL, err);

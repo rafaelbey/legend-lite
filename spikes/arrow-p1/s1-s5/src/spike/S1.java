@@ -104,6 +104,45 @@ public final class S1 {
                     p.equals(MemorySegment.NULL) ? "NULL" : "0x" + Long.toHexString(p.address()), where);
         }
         System.out.println("RESULT table.slots_set=" + set + " of " + Adbc.SLOTS.length + "; outside the image " + outside);
+
+        // The same entry asked for ADBC 1.1.0 (ADBC_VERSION_1_1_0 = 1001000): a driver asked for 1.0.0 leaves the 1.1
+        // slots NULL whatever it supports, so the 1.0.0 table alone cannot say whether cancel exists.
+        java.lang.invoke.MethodHandle init = Adbc.L.downcallHandle(d.initAddress,
+                java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_BYTE,
+                        java.lang.foreign.ValueLayout.JAVA_INT, java.lang.foreign.ValueLayout.ADDRESS,
+                        java.lang.foreign.ValueLayout.ADDRESS));
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment t11 = arena.allocate(Adbc.DRIVER_SIZE, 8), err = arena.allocate(Adbc.ERROR_SIZE, 8);
+            int st;
+            try {
+                st = ((byte) init.invokeExact(1_001_000, t11, err)) & 0xFF;
+            } catch (Throwable x) {
+                throw new IllegalStateException(x);
+            }
+            String message = "";
+            if (!err.get(java.lang.foreign.ValueLayout.ADDRESS, Adbc.ERROR_RELEASE).equals(MemorySegment.NULL)) {
+                MemorySegment m = err.get(java.lang.foreign.ValueLayout.ADDRESS, Adbc.ERROR_MESSAGE);
+                message = m.equals(MemorySegment.NULL) ? " (no message)" : " \"" + m.reinterpret(Long.MAX_VALUE).getString(0) + "\"";
+                Adbc.releaseAt(err, Adbc.ERROR_RELEASE);
+            }
+            int set11 = 0, set11Only = 0;
+            List<String> nulls = new java.util.ArrayList<>();
+            for (int i = 0; i < Adbc.SLOTS.length; i++) {
+                if (!t11.getAtIndex(java.lang.foreign.ValueLayout.ADDRESS, i).equals(MemorySegment.NULL)) {
+                    set11++;
+                    if (i >= Adbc.SLOTS_1_0_0) set11Only++;
+                } else {
+                    nulls.add(Adbc.SLOTS[i]);
+                }
+            }
+            System.out.println("table_1_1_0: NULL slots " + nulls);
+            String cancel = "ConnectionCancel " + (t11.getAtIndex(java.lang.foreign.ValueLayout.ADDRESS,
+                    Adbc.slot("ConnectionCancel")).equals(MemorySegment.NULL) ? "NULL" : "set") + ", StatementCancel "
+                    + (t11.getAtIndex(java.lang.foreign.ValueLayout.ADDRESS, Adbc.slot("StatementCancel"))
+                            .equals(MemorySegment.NULL) ? "NULL" : "set");
+            System.out.println("RESULT table_1_1_0: duckdb_adbc_init(1001000) status " + st + message + "; slots set "
+                    + set11 + " of " + Adbc.SLOTS.length + ", of them 1.1 slots " + set11Only + "; " + cancel);
+        }
     }
 
     // -- JDBC ---------------------------------------------------------------------------------

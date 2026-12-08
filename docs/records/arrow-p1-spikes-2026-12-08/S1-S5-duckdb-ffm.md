@@ -27,7 +27,8 @@ Branch `claude/arrow-p1-s1-s5` (pushed to the fork `rafaelbey` only), the spike 
   - The entry is found: `duckdb_adbc_init` is exported by the jar's native library for all four platforms it ships.
   - The judged row: ADBC with the `lengths` framer into the CRC sink, median **258.0 ms** (min 254.1) over 7 reps after a warm-up, against the bar of 1,500 ms.
   - pyarrow reads values equal to the JDBC route's: 0 differences in 10,000,000 rows, for three streams.
-  - No leak: the release counter balances exactly, and malloc in use and RSS stay flat over 25 full cycles.
+  - No leak: over 25 full cycles the release counter balances exactly and malloc in use stays flat. RSS steps once,
+    by about 150 MB, then stays flat.
   - The caveat, stated with the verdict: Native Memory Tracking is blind to DuckDB's memory. A planted leak of
     about 608 MB per cycle moved NMT by nothing. "No leak under NMT" holds, but only because NMT cannot see this
     leak. The two witnesses that do see it (macOS's malloc zone statistics and RSS) and the exact release counter are
@@ -38,6 +39,10 @@ Branch `claude/arrow-p1-s1-s5` (pushed to the fork `rafaelbey` only), the spike 
   - Every mechanism DuckDB 1.5.6 offers was tried, with a row written through one route and read through the other.
   - Lite's held form (`jdbc:duckdb:`, `DuckDbConnector.openPrivate`) is a private, uncached instance: even two JDBC
     opens do not share it.
+  - Both forms the clause names work:
+    - all-JDBC is today's held database;
+    - all-ADBC is one `AdbcDatabase` on `:memory:`, kept as the held identity. Its connections share it (a second
+      connection read the first's table; it is in memory, path NULL), and a second `AdbcDatabase` does not.
   - The held database is still reachable through FFM in one supported way that is not ADBC: JDBC executes, and FFM
     reads JDBC's own Arrow export of that result (`duckdb_jdbc_arrow_stream`, the function behind the public
     `DuckDBResultSet.arrowExportStream`). This "hybrid" route measured as fast as ADBC. It is a finding for the owner,
@@ -55,13 +60,23 @@ Branch `claude/arrow-p1-s1-s5` (pushed to the fork `rafaelbey` only), the spike 
 - **The one command,** from a cold shell with no arguments:
   `spikes/arrow-p1/s1-s5/run-timings.sh`
   - The numbers below are from `env -i PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin S1S5_WORK=<scratch>
-    /bin/bash spikes/arrow-p1/s1-s5/run-timings.sh` on commit the tree committed with this record. The script printed its parent, 730556d2e6, as `HEAD`: the spike's sources were uncommitted then, and are committed here unchanged's tree (the working tree of this record's
-    commit).
+    /bin/bash spikes/arrow-p1/s1-s5/run-timings.sh`, run on the tree of commit 4d79ed9412. The script printed that
+    commit's parent, 730556d2e6, as `HEAD`: the spike's sources were not yet committed when it ran.
+  - After that run, two changes were made, and only `table` and S5 were run again (the commands below). The timed
+    modes, the leak check and the value check did not change.
+    - `S1.java`'s `table` mode asks for ADBC 1.1.0 as well.
+    - `S5.java` adds the in-memory checks.
+    - Commands: `java ... spike.S1 table` and `java ... spike.S5 <work>/s5`, from the work directory.
   - The script compiles the spike into a work directory outside the repository and regenerates the table.
   - It runs every timed mode in its own JVM (a warm-up, then 7 reps; the JDBC row 5 reps) and prints the median and
     min in ms.
-  - It then runs the leak check, the value check (a venv with pyarrow 23.0.1 installed from PyPI with
-    `--require-hashes`, the hashes of `tools/python/requirements_lock.txt`) and S5.
+  - It then runs the leak check, the value check and S5.
+    - The value check installs pyarrow 23.0.1 into a venv from PyPI with `--require-hashes`, using the hashes of
+      `tools/python/requirements_lock.txt`.
+    - The wheel installed here: `pyarrow-23.0.1-cp313-cp313-macosx_12_0_arm64.whl`, sha256
+      `6b8fda694640b00e8af3c824f99f789e836720aa8c9379fb435d4c4953a756b8` (one of the lock's hashes; Python 3.13).
+    - The only other download is the jar, which the script fetches from Maven Central only when no copy is found; here
+      it found Bazel's copy.
   - Every number is a `RESULT` line of its output.
 - **The JVM:** `java --enable-native-access=ALL-UNNAMED -XX:ErrorFile=<work>/hs_err_%p.log -cp <classes>:<jar>`, the
   default heap. The leak runs add `-Xms512m -Xmx512m -XX:+AlwaysPreTouch -XX:NativeMemoryTracking=summary`.
@@ -98,12 +113,18 @@ before the timings                                      after the timings
   - `_windows_amd64`.
 
   Only the macOS one was run.
-- **What `duckdb_adbc_init(ADBC_VERSION_1_0_0, &driver, &error)` fills.** It fills 25 of the 1.1 driver table's 58
-  slots, every one inside the same image (dladdr names each, e.g. `duckdb_adbc::StatementExecuteQuery`). Left NULL:
-  - the driver's own `release`;
-  - `StatementSetSubstraitPlan`;
-  - every ADBC 1.1 slot, among them `ConnectionCancel` and `StatementCancel`. DuckDB's built-in driver is ADBC 1.0.0
-    only.
+- **What `duckdb_adbc_init(ADBC_VERSION_1_0_0, &driver, &error)` fills, the version the binding asks for.** The
+  table has 58 pointer-sized words (ADBC 1.1.0's size); the 1.0.0 part is the first 29.
+  - 25 words are set, every one inside the same image. dladdr names each, e.g. `duckdb_adbc::StatementExecuteQuery`.
+  - Left NULL among the first 29: `private_data`, `private_manager`, the driver's own `release`, and
+    `StatementSetSubstraitPlan`.
+  - The 1.1 words are untouched, as a 1.0.0 init must leave them.
+- **Asked for ADBC 1.1.0 (`1001000`), the same entry answers OK and fills 54 of the 58:**
+  - all 29 of the 1.1 functions, `ConnectionCancel` and `StatementCancel` among them;
+  - the same four NULL as under 1.0.0.
+
+  DuckDB 1.5.6's built-in driver is an ADBC 1.1.0 driver. Whether `StatementCancel` stops a running query was not
+  tried.
 - **The binding is 12 ADBC functions:**
   - `duckdb_adbc_init`;
   - DatabaseNew, DatabaseSetOption, DatabaseInit and DatabaseRelease;
@@ -113,8 +134,14 @@ before the timings                                      after the timings
   - five Arrow C data callbacks: the stream's `get_schema`, `get_next` and `release`, each array's `release`, and the
     schema's `release`;
   - two on the error path: the stream's `get_last_error`, and `AdbcError.release`.
-- **The downcall shapes.** All 19 are called through 6 downcall shapes (`(fn, a, b[, c]) -> uint8`, `(fn, a) -> void`,
-  `(fn, a, b) -> int`, `(fn, a) -> ptr`). Files: `Adbc.java` and `CData.java`.
+- **The downcall descriptors.** All 19 are called through 7 descriptors:
+  - `(fn, a, b) -> uint8`, `(fn, a, b, c) -> uint8` and `(fn, a, b, c, d) -> uint8`, for the ADBC calls;
+  - `duckdb_adbc_init`'s own, `(int, ptr, ptr) -> uint8`;
+  - `(fn, a) -> void`, for the releases;
+  - `(fn, a, b) -> int`, for `get_schema` and `get_next`;
+  - `(fn, a) -> ptr`, for `get_last_error`.
+
+  Files: `Adbc.java` and `CData.java`.
 - **Loading.** The library is reached through the image the JDBC driver already loaded:
   1. `Class.forName("org.duckdb.DuckDBNative")`, which extracts the library to `java.io.tmpdir` and runs `System.load`;
   2. then `SymbolLookup.loaderLookup()`.
@@ -225,19 +252,26 @@ heap growing):
 | NMT committed (`jcmd VM.native_memory summary`, through its MBean) | 636,820 KiB before, 642,316 after: slope -302 KiB a cycle | 635,525 KiB before, 649,315 after: slope -19 KiB a cycle |
 | NMT malloc | 40,948 KiB before, 44,300 after | 39,701 KiB before, 51,763 after (51,616 after cycle 1): flat |
 
-- **RSS steps while malloc in use stays flat:** the allocator keeps pages it freed. An earlier run (single, before the
-  script) showed the same shape: 1,297,632 KiB at cycle 6, 1,311,616 KiB at cycle 20, then steps at cycles 21 and 23
-  that coincided with the JVM's own NMT malloc growing; a slope of 3,397 KiB a cycle.
-- **Against the plant**, the release-correct run's per-cycle growth is under 0.1% of a leaked answer (608 MB).
+- **RSS steps while malloc in use stays flat.** Why was not measured: memory the allocator keeps after a free is the
+  likely reading, but the allocator's `size_allocated` was not read.
+  - An earlier run (single, before the script) showed the same shape: 1,297,632 KiB at cycle 6 and 1,311,616 KiB at
+    cycle 20, then steps at cycles 21 and 23 that coincided with the JVM's own NMT malloc growing. Its slope was
+    3,397 KiB a cycle.
+- **Against the plant** (608,028 KiB a cycle):
+  - the least-squares RSS slope from cycle 6, 4,445 KiB a cycle, is 0.7% of it;
+  - after the step at cycle 8 the growth is 408 KiB a cycle (6,944 KiB over 17 cycles), 0.07%.
 
-- **NMT cannot see DuckDB's memory.** NMT counts the JVM's own allocations only. DuckDB's `malloc` goes to the system
-  allocator, which NMT does not track. The planted leak shows it: NMT stayed flat while the process lost
+- **NMT cannot see DuckDB's memory.** NMT counts the JVM's own allocations only. On macOS, DuckDB's `malloc` goes to
+  the system allocator, which NMT does not track. The planted leak shows it: NMT stayed flat while the process lost
   about 608 MB a cycle.
 - **What P2 should use instead.** A leak guard for an FFM route can use:
   - the release counter, which is exact and portable;
-  - the allocator's own statistics: on macOS `malloc_zone_statistics(NULL)`, as here; on Linux glibc's `mallinfo2`,
-    not tried here;
+  - on macOS, the allocator's statistics, `malloc_zone_statistics(NULL)`, as here;
   - not NMT.
+- **Linux was not tried, and its allocator differs.** The jar's Linux libraries carry their own jemalloc: `strings`
+  finds 790 `duckdb_je_*` symbols in `_linux_amd64` and 779 in `_linux_arm64`; the macOS and Windows libraries have
+  none. So glibc's statistics (`mallinfo2`) would likely not see DuckDB's memory there. Possible Linux witnesses,
+  untested: DuckDB's own accounting (`duckdb_memory()`) and jemalloc's statistics.
 
 ## S5
 
@@ -259,10 +293,12 @@ The FFM side resolves from the same image the JDBC driver loaded.
 | JDBC -> JDBC, `jdbc:duckdb:` twice (lite's held form) | not shared: Catalog Error |
 | JDBC -> ADBC, `:memory:s5named` | not shared: Catalog Error |
 | ADBC -> JDBC, `:memory:s5named` | not shared: Catalog Error |
-| ADBC -> ADBC, the same AdbcDatabase, a second connection | shared: 7 |
+| ADBC -> ADBC, `:memory:`, one AdbcDatabase kept, a second connection (an all-ADBC held database) | shared: 3. In memory: one database, path NULL |
+| ADBC -> ADBC, `:memory:`, a second AdbcDatabase (the control) | not shared: Catalog Error |
+| ADBC -> ADBC, `:memory:s5named`, the same AdbcDatabase, a second connection | shared: 7. A FILE (path set, below) |
 | ADBC -> ADBC, a second AdbcDatabase, `:memory:s5named` | "shared": 7. It is a FILE, below |
 | JDBC -> the C API's instance cache (`duckdb_get_or_create_from_cache`) | not shared: Catalog Error |
-| C API cache -> C API cache, the same cache object | shared: 9 |
+| C API cache -> C API cache, the same cache object | shared: 9. In memory: `duckdb_databases()` names `memory`, path NULL; ADBC's file table `u` is not there |
 | C API cache -> JDBC | not shared: Catalog Error |
 | C API `duckdb_open_ext(":memory:s5plain")` twice, no cache | "shared": 11. A FILE, below |
 | C API `duckdb_open_ext` -> ADBC, `:memory:s5plain` | "shared": 11. A FILE |
@@ -270,17 +306,20 @@ The FFM side resolves from the same image the JDBC driver loaded.
 | Controls: `duckdb_open_ext(":memory:")` twice; another name (`:memory:s5other`) | not shared |
 | ADBC options naming an instance: `database`, `duckdb_database`, `instance_cache` | refused at DatabaseInit: "The following options were not recognized" |
 
-- **`:memory:NAME` is a file through the C API and ADBC.**
-  - Only JDBC's URL parser turns `:memory:NAME` into a named in-memory database: the JNI's static `DBInstanceCache`,
-    keyed by the name.
-  - DuckDB's C API (`duckdb_open_ext`, which ADBC's DatabaseInit calls) takes `:memory:NAME` as a file path relative to
-    the working directory.
-  - `duckdb_databases()` on both handles names the path `<cwd>/:memory:s5plain`. The two handles are two different
-    `DuckDB*` objects (in the script's run, 0xbca3513f8 and 0xbca459a28).
-  - The run leaves files named `:memory:s5named` (274,432 bytes), `:memory:s5plain` and `:memory:s5other` in the
-    working directory. The script removes them.
-  - The apparent ADBC-to-ADBC sharing is two instances opening one file, the hazard below. The C API offers no named
-    in-memory database at all; only an instance cache object the caller holds.
+- **`:memory:NAME` is a file through `duckdb_open_ext` and ADBC.**
+  - **Named in memory, through an instance cache.** A `DBInstanceCache` makes `:memory:NAME` a named in-memory
+    database. There are two such caches:
+    - JDBC's, a static inside the JNI. `duckdb_databases()` names `memory` with a NULL path, and no file appears.
+    - A C API cache object the caller creates and holds (`duckdb_create_instance_cache`): again `memory`, path NULL.
+  - **A file, without a cache.** `duckdb_open_ext`, which ADBC's DatabaseInit calls, has no cache. It takes
+    `:memory:NAME` as a file path relative to the working directory.
+    - `duckdb_databases()` on two such handles names the path `<cwd>/:memory:s5plain`.
+    - The two handles are two different `DuckDB*` objects (in the script's run, 0xbca3513f8 and 0xbca459a28).
+    - ADBC's own `:memory:s5named` counts 0 databases in memory and 1 file.
+  - **What is left behind.** The run leaves files named `:memory:s5named` (274,432 bytes), `:memory:s5plain` and
+    `:memory:s5other` in the working directory. The script removes them.
+  - **What this explains.** The apparent ADBC-to-ADBC and `duckdb_open_ext` sharing by name is two instances opening
+    one file, the hazard below. ADBC's plain `:memory:` is in memory and private to its `AdbcDatabase`.
 - **The JDBC cache and the C API cache are two different caches.** They are two `DBInstanceCache` objects in one
   image: JDBC's is a static inside the JNI, and the C API's is the one the caller creates. No exported function
   reaches JDBC's.
@@ -294,7 +333,7 @@ named. What reaches the held instance:
 
 | Route | Supported? | Measured |
 |---|---|---|
-| ADBC (its own `AdbcDatabase`) | no mechanism | cannot see the instance (above) |
+| ADBC (its own `AdbcDatabase`) | no mechanism | cannot see the instance (above). An all-ADBC held database would be its own `AdbcDatabase` on `:memory:`, kept (measured above), in place of JDBC's |
 | JDBC executes; FFM reads JDBC's Arrow export of the result (`duckdb_jdbc_arrow_stream`, reached reflectively; the public `DuckDBResultSet.arrowExportStream` calls it but needs Apache Arrow Java) | the JNI function is the one the public API calls; calling it directly is private API | materialized result, on lite's held connection: all 5 rows; survives a second JDBC statement on the same connection mid-stream |
 | The same, a streamed result (`jdbc_stream_results`, on a `duplicate()` connection) | as above | alone: all 5 rows. With a JDBC statement on the same connection mid-stream: **only 2 of 5 rows, and no error** |
 | "The pun": the C API on JDBC's instance. `duckdb_jdbc_create_db_ref` returns a `DBHolder*` whose first word is the `DuckDB*` (equal to `DuckDBConnection`'s `dbAddress`), which is the layout of the C API's `DatabaseWrapper`, so it can be passed as a `duckdb_database` | **unsupported**: it relies on two private C++ layouts matching | works: a C API connection reads JDBC's rows (5), JDBC reads the C API's insert (6), and an insert while a JDBC result is open works (7) |
@@ -310,8 +349,9 @@ named. What reaches the held instance:
 2. **A streamed JDBC result exported to Arrow ends silently short** when its connection runs another statement. The
    control without the second statement reads all rows. ADBC's own stream behaves differently: a second statement on
    the same ADBC connection materializes the open stream first, and all 10,000 rows arrive.
-3. **`:memory:NAME` means a file outside JDBC** (above): code that names an in-memory database for the C API or ADBC
-   creates files in the working directory.
+3. **`:memory:NAME` means a file through ADBC and `duckdb_open_ext`** (above). Code that names an in-memory database
+   there, expecting JDBC's meaning, creates files in the working directory. Only an instance cache (JDBC's, or a C API
+   cache object) names an in-memory one.
 
 ## What was not verified
 
@@ -327,26 +367,32 @@ named. What reaches the held instance:
   - Parameters (P2 item 3, `StatementBind`) were not exercised.
   - Error paths were exercised only by the refusals above (unknown options, a missing table).
   - A failure in the middle of a stream was not provoked.
-- **Cancelling a running query over ADBC:** the 1.1 cancel slots are NULL. Whether `duckdb_interrupt` (the C API) can
-  reach an ADBC connection was not tried.
+- **Cancelling a running query over ADBC.** The driver fills `StatementCancel` and `ConnectionCancel` when asked for
+  1.1.0. The binding asks for 1.0.0, and no cancel was called.
+- **The all-ADBC held database at scale:** it was shown with one 1-row table and two connections. It was not run with
+  lite's statements, transactions or concurrent use.
 - **The pun's safety** under concurrency, closing order and DuckDB upgrades was not examined. It is reported as
   possible, not as a route.
 - **The leak check:**
   - It ran 25 cycles in one process. A longer soak was not run.
-  - The Linux allocator's statistics were not tried.
+  - No Linux witness was tried; the Linux libraries bundle jemalloc (above).
+  - Why RSS steps while malloc in use stays flat was not measured.
 - **The `jdbc_stream_results` truncation** was not traced to DuckDB's source. The behaviour is measured; the cause is
   not.
 - **The hybrid route's streamed variant** was timed alone, never with a concurrent statement.
 
 ## Surprises and open questions for the owner
 
-- **S1's pass line asks for "no leak under Native Memory Tracking", which cannot see this kind of leak.** P2's guard
-  wants the release counter and the allocator's statistics.
-- **DuckDB 1.5.6's ADBC driver is 1.0.0 only: no cancel.** A cut answer (the P0 decision 10 proposal: a client that
-  stops reading lets its database go) would have to stop at the stream: release it, then release the statement. That
-  is not a cancel of the running query.
+- **S1's pass line asks for "no leak under Native Memory Tracking", which cannot see this kind of leak.**
+  - P2's guard wants the release counter and an allocator witness.
+  - On Linux that witness is not glibc's: the jar's Linux libraries carry their own jemalloc.
+- **DuckDB 1.5.6's ADBC driver is a 1.1.0 driver, cancel included, when asked for 1.1.0.** The spike's binding asked
+  for 1.0.0. A cut answer (the P0 decision 10 proposal: a client that stops reading lets its database go) could call
+  `StatementCancel` before releasing the stream and the statement. That is untested.
+- **The held database's route is the owner's choice.** It can stay all-JDBC (today's), or become all-ADBC: one
+  `AdbcDatabase` on `:memory:` kept as the held identity, which works (above).
 - **The hybrid route is a third option that the plan does not list:** JDBC executes and FFM reads the export.
-  - It reaches lite's held database (ADBC cannot).
+  - It reaches lite's held database as it is today (ADBC cannot).
   - It keeps JDBC's sessions, transactions and the `Statements` seam.
   - It needs no new artifact.
   - It measured 204.0 ms (materialized, batch 2048, the `lengths` framer) against ADBC's 258.0 ms.
@@ -365,17 +411,19 @@ named. What reaches the held instance:
 Branch `claude/arrow-p1-s1-s5` (the fork `rafaelbey`), measure only, nothing lands; the record
 `docs/records/arrow-p1-spikes-2026-12-08/S1-S5-duckdb-ffm.md`, every number reproduced by
 `spikes/arrow-p1/s1-s5/run-timings.sh` with no arguments. **S1 PASS:** `duckdb_jdbc` 1.5.6.0's native library exports
-`duckdb_adbc_init` on all four platforms it ships (an ADBC 1.0.0 driver: no cancel). A binding of 12 ADBC functions
+`duckdb_adbc_init` on all four platforms it ships (an ADBC 1.1.0 driver when asked, cancel included). A binding of 12 ADBC functions
 through FFM, resolved from the image the JDBC driver already loads, streams the scorecard's 10M x 5 to IPC bytes in
 258 ms. That is the median of 7, the pre-registered row: each header written from the buffers' lengths, DuckDB's
 buffers passed as they are. The repository's copying writer took 363 ms and the raw JDBC read 5,515 ms. pyarrow reads
 values equal to JDBC's getters: 0 differences in 10M rows, DECIMAL by its unscaled value and scale, TIMESTAMP by epoch
-microseconds. 25 full cycles leak nothing by an exact release counter and the allocator's statistics. Native Memory
-Tracking cannot see DuckDB's memory: a planted leak of 608 MB a cycle moved it by nothing. **S5 PASS, by its second
-clause:** no supported mechanism shares an in-memory database between DuckDB's JDBC driver and its ADBC driver or C
-API (each was tried, a row written through one route and read through the other), so a held database's route is
-all-JDBC. JDBC's own Arrow export of a JDBC result, read through FFM, does reach it (204 ms for the same job), a route
-for the owner to rule on. Hazards found: outside JDBC, `:memory:NAME` is a file in the working directory; one file
+microseconds. 25 full cycles leak nothing by an exact release counter and macOS's allocator statistics. Native Memory
+Tracking cannot see DuckDB's memory: a planted leak of 608 MB a cycle moved it by nothing. On Linux the jar's library
+carries its own jemalloc, and no witness was tried there. **S5 PASS, by its second clause:** no supported mechanism
+shares an in-memory database between DuckDB's JDBC driver and its ADBC driver or C API (each was tried, a row written
+through one route and read through the other). So a held database's route is all-JDBC (today's) or all-ADBC (one
+`AdbcDatabase` on `:memory:`, kept, whose connections share it; measured). JDBC's own Arrow export of a JDBC result,
+read through FFM, reaches today's held database (204 ms for the same job), a route for the owner to rule on. Hazards
+found: through ADBC and `duckdb_open_ext`, `:memory:NAME` is a file in the working directory; one file
 opened by both routes is two diverging instances, with no refusal; a streamed JDBC result's export ends short, with no
 error, when its connection runs another statement; and the export's bytes under null slots differ from run to run.
 Timings preliminary: macOS arm64 (M4 Max), on a machine shared with Bazel builds.
