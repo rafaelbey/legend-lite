@@ -131,14 +131,14 @@
 # text), each attributed (identity/attribution-2026-11-15-normalizer-batch2-refreeze.tsv). No MirJson, execution plan or test plan id moved.
 # Previous SHA-256: hits.tsv 034721145be8273cb846d64085ec8fa44d56f5b75b9722558a4286815664e613.
 # THE NORMALIZER'S SECOND BATCH, ITEM 6 (end)
-hits.tsv.zst	kind, model, query, doors, use, counts: 302,169 rows (B 1, L 123, M 4,946, Q 297,099), 4,963 models, 66 tables (306,129, 4,935 and 67 before stage C; 86,505, 4,391 and 68 before stage B); re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15, 3 rows re-frozen and 3 dropped 2026-11-15 (item 6), 172 keys added 2026-11-16 (the typer slice's stage 1b), counts re-frozen 2026-11-17 (the typer slice's stage 1c: once, ask8b, 15g); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (73,522 keys kept, 126 dropped, 12,983 added -- round 2, 2026-11-24, the PCT-LETS rule applied; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (306,129 rows (B 1, L 122, M 4,918, Q 301,088), 4,935 models, 67 tables: 59,823 keys kept, 26,682 dropped, 246,306 added; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (302,169 rows (B 1, L 123, M 4,946, Q 297,099), 4,963 models, 66 tables: 293,121 keys kept, 13,008 dropped, 9,048 added; below)	f32ed76568a107d2d7dac3cea006b37dbca25ce5ec7c46f6688c30e18aa1795b
+hits.tsv.zst	kind, model, query, doors, use, counts: 295,998 rows (B 1, L 121, M 5,006, Q 290,870), 5,029 models, 63 tables (302,169, 4,963 and 66 before stage D; 306,129, 4,935 and 67 before stage C; 86,505, 4,391 and 68 before stage B); re-keyed and masked 2026-11-13, re-frozen 2026-11-13, 66 keys added 2026-11-15, 3 rows re-frozen and 3 dropped 2026-11-15 (item 6), 172 keys added 2026-11-16 (the typer slice's stage 1b), counts re-frozen 2026-11-17 (the typer slice's stage 1c: once, ask8b, 15g); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (73,522 keys kept, 126 dropped, 12,983 added -- round 2, 2026-11-24, the PCT-LETS rule applied; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (306,129 rows (B 1, L 122, M 4,918, Q 301,088), 4,935 models, 67 tables: 59,823 keys kept, 26,682 dropped, 246,306 added; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (302,169 rows (B 1, L 123, M 4,946, Q 297,099), 4,963 models, 66 tables: 293,121 keys kept, 13,008 dropped, 9,048 added; below); RE-FROZEN 2026-12-08 by the merge of main at 2a35b99442, stage D (295,998 rows (B 1, L 121, M 5,006, Q 290,870), 5,029 models, 63 tables: 268,660 keys kept, 33,509 dropped, 27,338 added; below)	08c5530d467ebf836734a97bbd32088ebd40303f9ef97aaa5fb52c69c5fe7e74
 # Each lowering the question made (Lowerer.lower and lowerStoreWrite, in order): the SHA-256 of its MirJson text's UTF-16
 # units. !IllegalStateException:... is MirJson's refusal by design (a tagged value or list, resolved at its query's root;
 # 2,546 lowerings: 2,538 lists, 8 values). No id moved between the two runs (the first freeze's 72 ~moved, a VALUES row holding the host's
 # executionTraceID, are gone with the body driver: a test body is planned before it runs).
-mir-ids.tsv.zst	model, query, doors, use, ids: 210,891 rows, 405,305 lowerings (1,398 of them MirJson's refusal), 66,971 distinct (209,979 rows before stage C; 61,992 before stage B); re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7), 20 rows added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (round 2, 2026-11-24; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (209,979 rows, 425,543 lowerings (2,856 of them MirJson's refusal), 68,816 distinct; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (210,891 rows, 405,305 lowerings (1,398 of them MirJson's refusal), 66,971 distinct; below)	0e1c0f753085b24fcb479dbca6a071ac0536ebc7628a7fce873aa87497cca281
+mir-ids.tsv.zst	model, query, doors, use, ids: 209,942 rows, 396,927 lowerings (1,397 of them MirJson's refusal), 66,658 distinct (210,891 rows before stage D; 209,979 before stage C; 61,992 before stage B); re-keyed 2026-11-13, re-frozen 2026-11-13 and 2026-11-16 (the typer slice's stage 1a item 7), 20 rows added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (round 2, 2026-11-24; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (209,979 rows, 425,543 lowerings (2,856 of them MirJson's refusal), 68,816 distinct; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (210,891 rows, 405,305 lowerings (1,398 of them MirJson's refusal), 66,971 distinct; below); RE-FROZEN 2026-12-08 by the merge of main at 2a35b99442, stage D (209,942 rows, 396,927 lowerings (1,397 of them MirJson's refusal), 66,658 distinct; below)	be535d9ba9cd869c4b7af19e9da7b96c3fe3317c39896046211d1d4b4f05d7ba
 # Every MirJson the ids name, once: Java's answer for "the corpora through a Rust CLI". 876,234,819 characters.
-mir-store.tsv.zst	id TAB MirJson, sorted by id: 66,971 lines, 1,235,909,911 characters (68,816 before stage C; 43,857 before stage B); re-frozen 2026-11-16 (two texts replaced), 19 texts added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (38,693 texts kept, 5,164 new, 1,939 named no more -- round 2, 2026-11-24; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (68,816 lines, 1,285,089,420 characters: 28 texts kept, 68,788 new, 43,829 named no more; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (66,971 lines, 1,235,909,911 characters: 66,103 texts kept, 868 new; below)	9a5b24831e129774dc3b45a605467ff90d330db90955c3f4549afebc12153f50
+mir-store.tsv.zst	id TAB MirJson, sorted by id: 66,658 lines, 1,232,415,850 characters (66,971 before stage D; 68,816 before stage C; 43,857 before stage B); re-frozen 2026-11-16 (two texts replaced), 19 texts added 2026-11-16 (the typer slice's stage 1b); RE-FROZEN 2026-11-23 by the merge of main at 4dfbb5b76, stage A (38,693 texts kept, 5,164 new, 1,939 named no more -- round 2, 2026-11-24; below); RE-FROZEN 2026-11-30 by the merge of main at 8d6bc27c5, stage B (68,816 lines, 1,285,089,420 characters: 28 texts kept, 68,788 new, 43,829 named no more; below); RE-FROZEN 2026-12-07 by the merge of main at f9d7c7c530, stage C (66,971 lines, 1,235,909,911 characters: 66,103 texts kept, 868 new; below); RE-FROZEN 2026-12-08 by the merge of main at 2a35b99442, stage D (66,658 lines, 1,232,415,850 characters: 65,245 texts kept, 1,413 new; below)	0ccbf58cb0dbd48af48805c10f03bcaa358efbd24ea6caf9f37f13d409e17930
 # THE NAMES FOLLOW-UPS' RE-FREEZE (2026-11-14, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10 ruling 34; the plan
 # oracle's MANIFEST and rust/oracles/plan/attribution-2026-11-14.tsv): two complete probe v2 runs at c59296c31 (NZ1 and
 # NZ2, every lane, 143 of 145 targets passing each, the two probe-caused failures) agree on every key and answer all
@@ -440,3 +440,48 @@ attribution-2026-11-30-stageB-keys.tsv.zst	the merge of main at 8d6bc27c5 (stage
 attribution-2026-12-07-stageC.tsv	the merge of main at f9d7c7c530 (stage C): the identity oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	5df4a1fd02b772b91db435a4febf41e990dc779f8609f4c61175797dc40b5e2a
 attribution-2026-12-07-stageC-keys.tsv.zst	the merge of main at f9d7c7c530 (stage C): every moved, dropped, added and left-out key of hits.tsv (and its mir-ids and plan-ids rows), its causes and main's answer (MAINP1): 202142 lines	be6efe70d17f94d049ed74810092c69e7d1e8e9bf657d01c11765772d0b92150
 # THE MERGE OF MAIN AT f9d7c7c530, STAGE C (end)
+# THE MERGE OF MAIN AT 2a35b99442 (stage D). 2026-12-08; begin
+# RE-FROZEN, ATTRIBUTED (the owner's rulings 53 and 54, docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; stage D, part
+# D3; run 2026-12-08; the probe helper). THE PROBE: D0's probe fitted to main
+# (port-scratch/mergeD/helpers/probe0/probe/probe-v2-on-main-2a35b99442.patch) applied with `git apply --3way` at the
+# head, its two conflicted hunks (Compiler's buildModel and buildModule with the port's
+# followsTheModelCompiler(level); LiftedViews' wall line) fitted as at stage C
+# (port-scratch/mergeD/helpers/probe/probe/probe-v2-stageD-base.patch, 46 files). THE RUNS: two complete probe runs at
+# c293df0d8b (D3BASE e2f5614132 and the D3 re-freezes' oracle files and RETIRED rows: no product source), SD1 and SD2,
+# each its own tagged copy, every hunk checked to apply first, on AC with no sleep (tools/heavy.sh voids a run a sleep
+# or battery touched): 165 targets, 163 executed, 161 passing each -- //core:guardrails_edge and
+# //compatibility/test-runner:guardrails probe-caused (main with the probe fails the same two, MAINP1; both pass at
+# the head without it, run alone) -- agreeing on every key both answer, 313,886 keys each. MAINP1: main at 2a35b99442
+# with the probe fitted and the head's MirJson placed (mainD, restored pristine), every lane (162 targets, 160
+# executed, 158 passing: the same two), asked key by key (tools/verdict.py). The door-parity lanes
+# (//spec:door_parity_corpus_*, //pct:door_parity_pct) are not probed: a test instrument plans each corpus body twice,
+# the door's style and the product's (DoorParity.compare), its bodies probed in the corpus's and PCT's own lanes, and
+# the oracle never held them. THE RULE (freeze_stageB.py, unchanged): a frozen key both runs answer is re-frozen with
+# their answer; one neither answers is dropped where its cause is named; a key both runs answer alike that no frozen
+# key was is added; left out: PCT-LETS rule (a), ANON-ID, a key a run answers two ways and the Postgres lanes alone.
+# MEASURED AGAINST MAIN: no key answers as the frozen oracle where the head moved it (no PORT class). Kept 268,660
+# keys; moved 20,287 counts (main's 20,091, 1 table by table; a third way 84; questions main does not ask 111,
+# port-only tests: 107 the boot layer's -2, main's delta; 4 the execution context's readers, CR3), 4,836 MirJson
+# (every one main's), 1,343 execution plans and 88,655 test plans (the plan oracle's block). The counts by theme:
+# main's planning and typing 15,381 keys; the boot layer 4,808 (c0dc609c1c: one prelude function fewer, -2 hits in
+# every check); the execution context's readers 139 (4bd7d5446d, measured by CR3: the three readers restored answer as
+# frozen). Third answers: the port's typing once (4cd35ead8f; C8OFF2E answers as main), ASK 8 (b) (1acbf3a134; stage
+# 1c's record), channel B's boot layer (the head -2 as main; main's own model id, S1026). Dropped 33,509, every one a
+# key main asks no more either but the retired test's: doors renamed 33,248 (#161's PlanStyle deletion, #158's both
+# judges, #159's effects read in the plan's scope and fixture:, #152's admitted doors, #148's flags refused by name;
+# with the model 6, the model alone 99, the query alone 32), questions main's tests ask no more 120 (absent at main
+# MEASURED, the test change INFERRED), ruling 54's retired edge.ContextReadingAtTheEdgeTest 2, a key answered two ways
+# 2. Added 27,338: main asks 24,352 alike, 1,262 otherwise -- the port's typing once, ASK 8 (b), its own seed (S1006:
+# moved by #162, R162; a third way at main by the port's ruled seed, the statements' diff; the plan oracle's block),
+# ruling 44's (g) -- and 1,724 under its own model id (channel B, S1026: 1,723 mir/E/T alike, 1 its metamodel seed
+# holding cast.pure's classes, the port's step 4). Left out: PCT-LETS 84, ANON-ID 2, answered two ways 24, the
+# Postgres lanes alone 57. Per key: attribution-2026-12-08-stageD-keys.tsv.zst; by theme:
+# attribution-2026-12-08-stageD.tsv. mir-store.tsv holds every id mir-ids.tsv names, once (1,413 texts taken from
+# SD1's identity-mir files, each hashed to its id; none holds a local path). THE NAMES AND TYPED ORACLES' QUERY PAIRS:
+# re-keyed to this file in their own commit. Every store here under the 10 MB rule. Previous SHA-256s: hits.tsv
+# f32ed76568a107d2d7dac3cea006b37dbca25ce5ec7c46f6688c30e18aa1795b, mir-ids.tsv
+# 0e1c0f753085b24fcb479dbca6a071ac0536ebc7628a7fce873aa87497cca281, mir-store.tsv
+# 9a5b24831e129774dc3b45a605467ff90d330db90955c3f4549afebc12153f50.
+attribution-2026-12-08-stageD.tsv	the merge of main at 2a35b99442 (stage D): the identity oracle's re-freeze by theme -- item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	1de3447e903f15d29dfbc2c4058bd423cab695a56417e4053bea30a3b441a727
+attribution-2026-12-08-stageD-keys.tsv.zst	the merge of main at 2a35b99442 (stage D): every moved, dropped, added and left-out key of hits.tsv (and its mir-ids and plan-ids rows), its causes and main's answer (MAINP1): 163,080 keys and a header line	ebe91e51e0c2f87b7bd1a0fed2548dc47f087f3dc2bf522e8fafbc855479ae00
+# THE MERGE OF MAIN AT 2a35b99442 (stage D). End
