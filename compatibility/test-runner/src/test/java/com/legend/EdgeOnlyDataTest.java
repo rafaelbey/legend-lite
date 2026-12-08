@@ -211,10 +211,10 @@ class EdgeOnlyDataTest {
             Map.entry("component com.legend.sql.SqlSource$Catalog#grid: by none", "grid"),
             Map.entry("component com.legend.sql.SqlSource$Catalog#schemaPattern: by none", "schema_pattern"),
             Map.entry("component com.legend.sql.SqlSource$Catalog#tablePattern: by none", "table_pattern"),
-            // SqlSource$Table#quoting ("quoting") out (2026-12-08, the merge of main at 2a35b99442, stage D's D1, measured by
-            // this test on the merged tree): main's Java CteReadsAsCtes (#153, Snowflake's pass) reads it in the product, so
-            // it is no longer by none; its row comes back when D2 replays the pass in the library and deletes the Java
-            // (the owner's ruling 54)
+            // SqlSource$Table#quoting ("quoting"): out at stage D's D1 (main's Java CteReadsAsCtes, #153, Snowflake's pass,
+            // read it in the product), back 2026-12-08 at D2 -- the library replays the pass (src/shared_passes.rs
+            // CteReadsAsCtes, the dialect helper's theme 8) and the Java is deleted (the owner's ruling 54)
+            Map.entry("component com.legend.sql.SqlSource$Table#quoting: by none", "quoting"),
             // a variant a ported pass alone makes (2026-12-08, the merge of main at 2a35b99442, stage D): main's piece 2A
             // build (4e76698212) deleted testplan.ScanOrder, the port's one Java maker of a RowOrder, so main's maker is
             // LateralExplodeToUnion alone, the library's src/h2_passes.rs here (its builder, build::row_order;
