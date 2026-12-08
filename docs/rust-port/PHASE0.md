@@ -17,6 +17,20 @@ same two guards. The table above is kept as [`rust/BASELINE-cf73e6ef7.tsv`](../.
 measurements of phases 0 to 2 below and in PHASE1.md and PHASE2.md were made against it. PHASE2.md §4 has the move
 ("Browser modules re-frozen, baseline moved").
 
+**The baseline moved with stage D (2026-12-08).** Once `main` was merged at `2a35b99442` (ruling 53, the weekly
+catch-up merges, stage D), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on
+pristine `main` at `2a35b99442` (macOS arm64, 2026-12-08): **697 test targets, 692 passed, 4 skipped** (the same four,
+each incompatible with the platform) **and 1 failed**, `//pct:pct_channel_b_lite_postgres_standard`: main's own, and
+this platform's. Its ledger (`pct/.../channelb/ledger.tsv`, from `67f54e54d8`) holds `testFloatStdDev` as Postgres's
+x86-64 answer (`3.1399999999999997`), while Postgres built for arm64 answers `3.14`. The test passes, so the ledger
+fails ("PASSES, ledgered as failing"). Main split the same row by platform for channel A in `7cfa7b7299`; main runs the
+channel B lane on Linux only. `//spec:door_parity_corpus_h2`, stage C's failure, passes here: main re-measured it.
+Against `f9d7c7c530`, 14 targets left (#158's judge lanes of `//test-runner`) and 9 came (the five
+`//pct:pct_channel_b_lite_postgres_*` suites, `//pct:pct_channel_b_lite_h2_relation`,
+`//core:instance_extreme_postgres_test`, `//spec:update_rcorpus_{duckdb,h2}_3_test`). No label moved, so no
+`--map` is needed. The table of `f9d7c7c530` is kept as [`rust/BASELINE-f9d7c7c530.tsv`](../../rust/BASELINE-f9d7c7c530.tsv).
+PHASE3.md has the stage ("the merge of main at 2a35b99442").
+
 **The baseline moved with stage C (2026-12-06).** Once `main` was merged at `f9d7c7c530` (PHASE3_SHIM_DESIGN.md §10,
 ruling 51, stage C), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on pristine
 `main` at `f9d7c7c530` (macOS arm64, 2026-12-02): **702 test targets, 697 passed, 4 skipped** (the same four, each
