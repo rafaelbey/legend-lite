@@ -26,4 +26,8 @@ attribution-2026-11-23-stageA-builtin.tsv	the stage A re-freeze's moved and adde
 #   668a73ccd4c1...; its rows unchanged
 attribution-2026-11-30-stageB-builtin.tsv	the stage B re-freeze's moved and added lines, by the commit of main (or the replay's tool) that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	668a73ccd4c14b53d6a485ad94067e8f5435b28ca76abb5199ef988ca9fb808e
 attribution-2026-12-02-stageC-builtin.tsv	the stage C re-freeze's moved and added lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	620fb098c95b41932ea77af9c81a519938e6db612cb23d6e6715adb845b89b58
+# 2026-12-08 (stage D, D4; read from the two commits' diffs, not re-measured): is's two legend-pure tests are walled
+#   by main's 624aec3fd8 (WalledBodies, register S463; main's landing preparation, merged by a8a89184d3), not by
+#   c0dc609c1c, which the stage D line above and the attribution file's row for is name alone; c0dc609c1c moves is
+#   out of the prelude into the catalog. The attribution file's rows unchanged (its SHA-256 below)
 attribution-2026-12-08-stageD-builtin.tsv	the stage D re-freeze's moved and added lines, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	-	4c492d3c1eb1aaecb7064b6a4927343aac62d9d5461865d343323305a2bf0580

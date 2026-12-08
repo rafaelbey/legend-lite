@@ -120,7 +120,8 @@ impl ClickHouse {
 /// Java's `UncorrelatableExistsAsJoins` (main's edge audit J19, `d249130094`, register S367, merged 2026-11-30): a
 /// correlated EXISTS ClickHouse would answer wrong (its filter reads the outer row other than as a comparison's operand,
 /// `correlated_right`) written as a join to the distinct keys (`exists_joins::rewrite`), before every other pass; every
-/// other EXISTS kept.
+/// other EXISTS kept. (2026-12-08, the merge of main at `2a35b99442`: S367 as amended on main, #148's L2 -- every door
+/// writes the correlated EXISTS as lowered, and this decomposition, ClickHouse's alone, is kept.)
 #[derive(Debug, Default)]
 pub struct UncorrelatableExistsAsJoins {
     keys: usize,

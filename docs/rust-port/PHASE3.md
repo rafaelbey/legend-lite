@@ -2265,6 +2265,126 @@ done, in the order of the design's §3.
      `f2bbc8a763`, re-measured; main moved past the pin (#148, #150-#153 to `e515db55f5`) during the stage, none
      merged (ruling 51).
 
+   **The merge of main at `2a35b99442` (the owner's ruling 53, stage D; ruling 54; 2026-12-07 to 2026-12-08;**
+   [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** main's PRs #148 (the one-edition program's first
+   landing), #150 (lean SQL on DuckDB), #151 (honest verdicts, step 1), #152 (piece 2A), #153 (step 2B: a test's setup
+   SQL written by each database's own dialect), #155 to #160, #161 (PlanStyle deleted) and #162 (goal 1's last
+   fallbacks refused by name), past stage C's `f9d7c7c530`: the first catch-up merge of ruling 53, the weekly ones
+   after it. Every measurement and tool is in `port-scratch/mergeD/` (its RESUME.md; each helper's in
+   `helpers/<name>/`).
+
+   - *The tools* (D0, 2026-12-07, read on battery, no Bazel): stage C's tools re-pointed (`mergeD/tools`), `slot.sh`
+     giving back only its own owner's slot and `heavy.sh` giving by its own PID, refusing at once on battery (exit 76)
+     and under 50 GiB free (exit 77). No test label moved between `f9d7c7c530` and `2a35b99442`
+     (`mergeD/d0/label_check.md`: main's #158 deleted the 14 judge-matrix labels, it added others; confirmed at D3 by
+     main's own suite), so cmp_baseline needs no map. The probe patch re-fit to main (`helpers/probe0`: 46 files, 41 of
+     them changed by main; SqlTextVerdicts and EngineWhereZones out, SqlTextAtTheDoor and UpstreamTestBodies in; the
+     door's suffix, PlanStyle's until #161, is the connection data by value and the edition); its smoke run on AC
+     (2026-12-08): 9 of 11 lanes pass, the two guard lanes red by the probe's own lines alone, main's checkout pristine
+     after.
+   - *The merge* (D1, `6656ce87ac`, parents `7204f312f4` and `2a35b99442`; committed 2026-12-08 once the build was
+     green): 54 conflicted paths, exactly merge-tree's and the survey's list, resolved by class (its message): the
+     Java the port deleted and main changed kept deleted, main's changes saved for the replay (8: AnsiSqlRenderer,
+     CellTexts, LongRowsFramesAsRanges, SelectLayers, SelectMerge, OperatorParts, CarrierDifferentialTest,
+     SelectMergeAliasTest); the Java main deleted and the port changed deleted (HarnessText, RawSqlBoundary; ruling
+     54); the 11 conflicting shims the port's final shims with a finestTimestampDigits delegate and no raw, H2 with
+     main's settings list and its constructor (a TEMPORARY bridge to the library's two H2s, closed in D2); the Java
+     both sides changed (8): ExecutionContext, EnginePlans and PureText main's whole (S1008's quoteIdentifiers clause
+     lapses, ruling 54), ContextReading main's with the port's ruled refusals, Compiler and PureModelContext both
+     sides', SpecParser the port's, native-claims.tsv regenerated; 25 guards, tests and docs (main's, the union, or
+     re-measured on the merged tree; the register main's rows to S486, then the port's). The clean breakers fitted:
+     ffi.RustDialect (raw dropped, finestTimestampDigits read from the facts), the oracle dumpers (ElementAnswers,
+     TypedAnswers, NativeFnTables, PlatformTables, ArmsC, ArmsStyle), ArchitectureTest's named exception for
+     ffi.RustDialect (ruling 54), DoorInputsRegistryTest's GrammarLevel doors 9 -> 8, GeneratedTestDataPrintingTest,
+     TestDataGeneratorEffectsTest; ContextReadingAtTheEdgeTest retired; HookRulingTest and EdgeSpellingHookTest merged
+     three-way (main's whole files, taken first, dropped the port's fits: the first build). Measured on the merged tree
+     against main's: CoreContractLedgerTest's `CONTRACT_MEMBERS` 1,395 (main's, equal) and `TEST_ONLY_DOORS` 255 ->
+     252; OneEqualityLedgerTest's `LINES` 13,857 -> 13,644 (main's less SameValuesForm.java's 213, the Rust library's
+     since stage B); two floors lowered by the 83 core sources the port deleted, OneEqualityGuard 1,060 -> 977 and
+     SystemArchitecture's core 1,000 -> 917; parser-equivalence's `own_corpus.matched` 3,697 (the port) and 3,463
+     (main) -> 3,775 and `PURE-DIALECT-generics` 18; the fixture writes 897 and 926 within 933. Seven rises of main's
+     exact pins, each a ruled port change (ruling 54's standing rule), and the two floors, accepted by the coordinator
+     (2026-12-08): HARNESS_PROPERTIES gains `legend.lite.library` (2, the rise ruling 54 names); OneSeamScoreboard's
+     EditionRows M2 147 -> 151 and its `RAW_TOTAL` 318 -> 322, `METHOD_TOTAL` 315 -> 319 and `LAYER_TOTAL` 255 -> 259
+     (four Typer.synth calls: IfChecker#check, `7a93fcef31` ruling 34 and `1291547369` ruling 42;
+     ReceiverOwnedFunctions#of, `4f2e29310d` ruling 44, S1026; TableReferenceChecker#malformed, `dad2816bc9` ruling
+     42); `LOCAL_NAME_COMPARE` 85 -> 86 (MappingValidation#subtypeOf, `e8ac002d05`, ruling 34);
+     `DEFAULT_LITERAL_FALLBACKS` 5 -> 6 (ContextReading#described, `dad2816bc9`, ruling 42). S1002's sentences
+     byte-identical (its 53 sites before and after). Built: compile clean but one action, a DuckDB corpus overlay whose
+     50 bodies read main's TIMESTAMP_FINEST; at the merge commit 12 targets red, each case the Rust not yet replayed,
+     and door_parity_corpus_duckdb's `DOOR_REFUSES` 183 -> 215, its 32 new refusals that same column kind (measured
+     against pristine main); no pin moved for them.
+   - *The replay* (D2, 2026-12-08), each zero-diff against main's Java at `2a35b99442` (asked of a jar snapshot of a
+     throwaway checkout, with the head's MirJson and its two `ifNotExists` hunks):
+     - lite-sql and lite-dialect (`8d53d58fbf` to `8ebd4da072`, ten themes; rust/lite-dialect/PARITY.md, its stage D
+       entry): the codec's TIMESTAMP_FINEST and CreateSchema's `ifNotExists`; finestTimestampDigits a seam fact and the
+       script's one `;` per statement; ANSI's order-by-keys, create-schema and drop-schema hooks; DuckDB's ORDER BY
+       label and variant check (#150); H2's settings the spec's data and JSON_ARRAYAGG's keys by their sort key (L6);
+       SQLite's schema drop refused and its ISO CHECK, MariaDB's and MySQL's drop without CASCADE, BigQuery's IF NOT
+       EXISTS; Postgres's least or greatest instance and a windowed jsonb extreme refused (#160); Snowflake's bare-name
+       fold, its `$$` block and CteReadsAsCtes (replayed as main has it, ruling 54); the upstream and harness styles
+       and the raw statement deleted (`df9cf59580`, ruling 54); EdgeOnlyDataTest and HookRulingTest fitted to the
+       library with no style (`777a086fd6`, `480419ade0`, `0b57538d4c`). The frozen inputs re-answered by main's Java
+       (894,183 lines read; 167,365 raw lines listed, never answered; 166,577 style lines re-keyed; 38,989 answers
+       moved, each attributed): 0 mismatches on every dialect but S1113's six ties; the crash pass (7,132) no panic;
+       the replay's arms (ArmsD.java, 36,180 lines) 0 mismatches; main's own suite's dialect calls at `2a35b99442`
+       (`suite-2a35b99442`, 8,483 lines, and `-settings`, H2 with legend-engine's settings, 7,453: 15,936) 0
+       mismatches (the mir helper's run at D3). The D1 TEMPORARIES (the H2 bridge, CteReadsAsCtes,
+       finestTimestampDigits, raw's spelling-hook row, EdgeOnlyData's two readers) closed in their themes.
+     - lite-builtin, lite-platform, lite-types, lite-model, lite-names and lite-normalizer (`90a30353ed`,
+       `d6b33be11c`, `dc93ea7025`, `e5419e8b52`, `e2f5614132`; lite-names' clippy and rustfmt, `5f8824a948`,
+       `f417b6d086`): main's 84 new natives (78 edition overloads of 56 functions, 3 executeInDbAsTheDatabaseHolds, the
+       two one-argument declared casts, is), COMPILER_OWN +56, the edition lists, handsAQuery, forcesAtValuePosition
+       gone; no feature overrides, slice's sliceAsTheDatabase, is's walls; PLAN_TEST_DATA_GENERATION gone (the type
+       differential's floor 34,889 -> 34,773, the lead's ruling: all 116 lines main's `4bd7d5446d`); a connection's
+       data (#161) and a String property's one-argument target (#151). main's re-asks answered by the Rust with 0
+       differences: builtin 11,264 lines, platform 5,646, types 34,773, model 87,630 asks, names (models 74,347, calls
+       15,254), normalizer 74,419, element 74,473 and its boot layer; the front's 156,935 asks and the engine's 30,111.
+     - The 12 targets red at the merge commit: all green at the D2 end (`e2f5614132`: 225 of 233, the 8 red the
+       frozen-oracle differentials D3 re-freezes; the gates' corpus, lean SQL, door parity and adapter lanes 19 of 19),
+       with no pin of main's edited: door_parity_corpus_duckdb at main's 183, lean_sql_baseline unedited.
+   - *The re-freeze* (D3, 2026-12-08), every moved key attributed, two runs byte-identical each, at the D3 base
+     `e2f5614132` on one jar snapshot, each byte-identical to the D2 helper's re-ask: names (`20240b5fcd`: models
+     11,784 of 74,347 moved, every one main's ConnectionData, #161; calls 14,694 -> 15,254, main's 56 edition
+     functions); builtin and platform (`e65fac4db1`: 10,557 -> 11,264 and 5,274 -> 5,646 lines); types (`4b3e387573`:
+     34,889 -> 34,773 lines, PLAN_TEST_DATA_GENERATION's 116); element (`7a478f0af9`, `2535f10cce`: 74,437 of 74,473
+     moved, boot.txt 1,338 -> 1,336 lines, boot-normalized.tsv 999 -> 998; the last two asks measured by reverting
+     `c0dc609c1c` and `624aec3fd8` in the head's sources); model (`ea2f2923dd`: 11,784 of 87,630, ConnectionData);
+     normalizer (`ad36b6a317`: 11,835 of 74,419, ConnectionData 11,760, #151's target 51, both 24); front and error
+     confirmed unchanged and lite-front's floors re-measured, unmoved (`baa04816c7`); typed (`1ac918aec7`: 20,024 of
+     74,611 model asks and 25,303 of 33,485 query asks, all by #148, #151 and #157; schema.txt 394 -> 396 lines); the
+     browser modules (`52dacd40b8`, `e5d683b7d0`; ruling 16: main's own suite's TeaVM build, taken from the disk cache
+     by that suite's build-event digests); mir (`32a351a36d`, `33eaee3e86`, `17f7fa1b50`: the 55 files answered again
+     by main's Java; 166,577 style lines re-keyed by ruling 54 -- H2's upstream lines to legend-engine's settings, every
+     other upstream and every harness line to the product -- 126,756 of them dropped as twins, the 39,821 twinless
+     kept, 88 in-file duplicates dropped; 38,989 answers moved, each measured at the replay commit that moved it, 0
+     unattributed; the crashes 7,132 -> 7,082, 50 twins; stage D's arms and main's suite's dump added, ArmsStyle.java
+     and ArmsC.java retired with SqlDialect.raw; every dialect's floor at all its statements, SQLite's 44,989 less
+     S1113's six: 44,983). The attribution files: `attribution-2026-12-08-stageD.tsv` (mir) and
+     `attribution-2026-12-08-stageD-<oracle>.tsv` (names, builtin, types, element, model, normalizer, typed).
+   - *The identity and plan re-freeze* (**STAGE-D-LEAD-FILLS: this paragraph is the lead's, from the probe helper's
+     report; that helper was still running when this entry was written. Its form is stage C's paragraph above: the
+     probe's commits, the moved, dropped and added counts by cause, the names and typed query pairs re-keyed.**)
+   - *The baseline* (`a5ef79d907`): rust/BASELINE.tsv is main at `2a35b99442`, 697 targets, 692 passed, 4 skipped and 1
+     failed -- //pct:pct_channel_b_lite_postgres_standard, main's own on macOS arm64 (its ledger row 553 holds
+     Postgres's x86-64 answer, which arm64's Postgres does not give; main split the row by platform for channel A in
+     `7cfa7b7299` and runs the lane on Linux only); //spec:door_parity_corpus_h2, stage C's failure, passes (main's
+     `894cda8bbf`, #152); 14 targets left (#158's judge lanes) and 9 came, none renamed; the old table kept as
+     rust/BASELINE-f9d7c7c530.tsv.
+   - *The gate at the integrated head* (**STAGE-D-LEAD-FILLS: the coordinator's verify_at.sh run comes last; its
+     head, its counts against the baseline above, and the ledger check go here, in the form of stage C's "The
+     integrated head".**)
+   - *Noted*: main's own suite at `2a35b99442` under the inputs helper's dump probe answered as without it (692, 4
+     and 1, the failure's log identical); the RETIRED rows of the stage: 28 at D1, 40 at D2 and D3 (`c293df0d8b`), 4
+     at the mir re-freeze (`fd45336279`); the `is` walls are main's `624aec3fd8` (WalledBodies, merged by
+     `a8a89184d3`), where the builtin and element MANIFESTs' stage D lines and their attribution rows name
+     `c0dc609c1c` alone: a dated line in each MANIFEST (this entry's commit), the attribution files unchanged, read
+     from the two commits' diffs; the runs' lessons (MAIND-BASE-FREE written 82 minutes late, a probe trial rebuilding
+     main's browser modules before the snapshot, the mir helper stopped once at the 50 GiB disk floor, the last
+     lanes' differentials disk-cache hits of the helpers' runs) are in the weekly runbook
+     (`port-scratch/WEEKLY_MERGE.md`); main moved past the pin during the stage (#166, #167 to `b9bc974688`; #154
+     still open), none merged (ruling 53: the first weekly merge's).
+
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
@@ -2420,6 +2540,14 @@ when that slice lands.
   the test runner's (`testplan.ProgramFacts`, `c013ece326`, `e94ded659f`), reads a body's CSV through the typed reader
   (`ExecutionContext.Reader.csvSetups`, `fb4464092a`); the question is that reader's, asked again on its new site
   before the re-plan; the measurement (`typer1c/runs/cr44.log`) predates stages B and C.
+  **2026-12-08 (stage D, read at `a5ef79d907`, not run):** ProgramFacts.of (test-runner/src/main/java/com/legend/
+  testplan/ProgramFacts.java :63-65, main's file byte for byte) asks `ExecutionContext.reader()` with its defaults
+  (ExecutionContext :263, :283-285, main's whole since D1: no overloads, `f -> List.of()`) for each statement's CSV,
+  so that site follows no helper call's body and picks no overload; the readers built with the model's overloads are
+  the typer's (`FromChecker` :87, `Overloads` :270), which go through the port's ContextReading :48-73 (`510fa8450f`,
+  ruling 44: a helper's overload of the call's arity, several of that arity holding what it reads refused by name;
+  main's at `2a35b99442` reads the first body whatever its arity, `fnBody` :47). The owner's question stands, now on
+  ContextReading's raw-body reading.
 - **The typer (G), in Rust: the grammar level in the typer's context** (the typer slice's stage 1c, 2026-11-23;
   register row S1026, the coordinator's ruling). Java's compiled context carries the grammar level its compile entry
   parsed the model at (`GrammarLevel`, `ModelContext.grammarLevel()`, `b8eb9a3e4`): ReceiverOwnedFunctions refuses a
@@ -2446,6 +2574,14 @@ when that slice lands.
   **2026-12-07 (stage C):** main renamed VerdictQueries to `compiler/spec/AssertConditions` (`4ddba31ff4`, step 9's S10;
   the typer's layer, G's: ruling 52); the lines are AssertConditions :68/:657/:740/:746 at `f9d7c7c530` (the same
   code, five lines lower); AssertMessages :123 unmoved.
+  **2026-12-08 (stage D, read at `a5ef79d907`):** the stage C line above is not a reading: at `f9d7c7c530` those
+  lines are `scalar`'s declaration, a javadoc line and two lines of another method's body, and AssertMessages :123 a
+  javadoc line. The picks by arity whatever the types, at `f9d7c7c530`, `2a35b99442` and `a5ef79d907` alike:
+  AssertConditions :50 (`assertEqualsOf`, :46, the first two-argument assertEquals), :442 (`instanceOfCondition`,
+  :427, the first two-argument instanceOf), :689 (`native1`) and :695 (`native2`), each the first overload of that
+  arity, and AssertMessages :119 (`overload`, :118). main moved neither pick in stage D; after the pick, `native2`'s
+  `equal` goes through `SpecCompiler.asTheEditionMeans` (renamed from `asThisQueryCompares`) and so does `format`'s
+  call now (`0784e1c795`, #148's C10/C11).
 - **The front: ruling 18's two rules not yet written** (the owner's ruling 47, 2026-11-24; register rows S1088 and
   S1352; carried, not closed in stage A). A lone `\r` inside a quoted Relational name, and a raw line break in
   `~mainTable`'s quoted path, both still accepted at LEGEND_ENGINE where legend-engine 4.145.0's grammar refuses them
@@ -2468,10 +2604,12 @@ when that slice lands.
   cast_case_census_test read from captured files, their 840 identity keys answered alike by main, outside rule (a)).
   A second left-out rule, ANON-ID: two PCT keys whose text holds legend-pure's anonymous id, which changes run to
   run.
-- **lite-names: `cargo fmt` and clippy drift** (found at stage A's start head `3b54a4e58`, before the merge; left out
+- ~~**lite-names: `cargo fmt` and clippy drift** (found at stage A's start head `3b54a4e58`, before the merge; left out
   of the stage's commits, the coordinator's decision). `cargo fmt --check` differs in `relational_type_inference.rs`
   and `tests.rs`; clippy's `question_mark` lint at `relational_type_inference.rs:706`. A formatting commit of its
-  own, no behaviour. Still there at stage B's end (2026-12-01).
+  own, no behaviour. Still there at stage B's end (2026-12-01).~~ Done at the merge of main at `2a35b99442` (stage D's
+  D2, the builtin helper): `5f8824a948` (clippy's `question_mark` in `relational_type_inference.rs`) and `f417b6d086`
+  (rustfmt of `relational_type_inference.rs` and `tests.rs`), each its own commit, no behaviour change.
 - **The editions (main's `b9c65b0cd`; ruling 45 withdrawn by ruling 48).** A door's edition reaches the typer, the
   planner and the lowering: the Rust typer and lowering slices carry it as main's Java does (lite's doors Pure's
   meaning, no flag; legend-engine's door the engine's SQL through the edition table, H2 and DuckDB, others refused by
@@ -2481,6 +2619,9 @@ when that slice lands.
   DATE_TIME_TEXT_BY_CAST, EMPTY_CELL_TEXT_AS_TDS_NULL (edge/EngineTable's rows for `trim/1`, a Float's and a DateTime's
   `toString`, an empty cell; EditionTable's `emptyCellWord`): the Rust lowering slice carries them as main's Java has
   them. The dialects already write their SQL (the cast reason DATABASE_TEXT, the trims: stage C's replay).
+  **2026-12-08 (stage D, main at `2a35b99442`; ruling 54):** legend-pure's and legend-engine's edition rows
+  (`EngineEditionRows`, `PureEditionRows`: the edge's Java, read by ServiceLoader, which now writes them) meet the
+  Rust typer as finished data at boot or otherwise: ruled before G, beside the print doors (below).
 - **`#TS` with G (ruling 48).** Its translator (`protocol/ts`, TsIslands) stays Java and moves to Rust with G's
   translators and the `protocol/sql` it is built on (ruling 42's list).
 - **The typer (G): records on two of its errors' paths** (stage B's error replay, the lead's call). NO_MATCHING_FUNCTION
@@ -2498,11 +2639,33 @@ when that slice lands.
 - **testplan, ported last (stage C, 2026-12-07; ruling 3 holds, ruling 52).** main's TestPlanJson is v43 with a printed
   side (`TestPlan.Side.Printed`, `b188b631eb`, `fc12c4cced`), the edge hook's printed members (`EdgeHearing`), and
   every test body runs its plan read back from its JSON (`412ee94196`): the testplan slice ports them with the rest.
+  **2026-12-08 (stage D, main at `2a35b99442`):** TestPlanJson stays v43, its format changed under the same number:
+  `facts.equality` added (`f7ea446134` as a boolean `litesEquality`, made the named `equality` by `50d6c541b9`: #148's
+  P7 and L3, the body's own equality stated in its plan) and `extensions.byVerdict` removed (`a5542f5b6b`, #148's
+  one-seam build 1); the slice ports the format as main has it then. Ruling 4 (the host judge only) against main's
+  #158, which makes both judges the default for lite's own tests, is re-ruled at this slice (ruling 54).
 - **The print doors read typed bodies (ruling 52; stage C, 2026-12-07).** main's edge and compatibility doors
   (compat.UpstreamPrints, edge/PrintedRelations, edge/JsonWalk) inline user calls and build TypedPrinted between the
   typer and the planner; ruling 7's premise no longer holds there. Ruled before G, on G's census: ported with G as
   ruling 42's islands, a typed view at the seam, or a Java typer kept for them.
-- **The harness style after main's #153 (stage C, 2026-12-07).** main's #153 (after the pin; not merged in stage C,
+  **2026-12-08 (stage D; ruling 54):** 1,172 main-source lines name typed nodes at `2a35b99442` (ruling 54's count;
+  1,164 at `f9d7c7c530`), and the edge now writes the edition rows (above): both ruled together before G.
+- ~~**The harness style after main's #153 (stage C, 2026-12-07).** main's #153 (after the pin; not merged in stage C,
   ruling 51) deletes main's harness regex translation of legend-engine's H2 text -- what stage C moved to the Rust
   library as the harness style's `raw` (ruling 52). The merge that takes #153 revisits the Rust harness style and
-  measures it against main then; nothing was changed for it in stage C.
+  measures it against main then; nothing was changed for it in stage C.~~ Done at the merge of main at `2a35b99442`
+  (stage D; ruling 54, superseding ruling 52's bullet): main's #153 (`85546560c6`) deleted `SqlDialect.raw`,
+  HarnessText and RawSqlBoundary, and the Rust harness and upstream styles, `raw_sql.rs`, the seam's `raw` op and its
+  eleven arms went with them (`df9cf59580`, D2's dialect theme 9; their 167,365 frozen lines with their four files);
+  no Java dialect came back.
+- **The typed oracle's MANIFEST: a wording slip (stage D, 2026-12-08; the typed helper's last check,
+  `port-scratch/mergeD/helpers/typed/RESUME.md` 14:26).** Its stage D section (`1ac918aec7`) lists under "Typings
+  turned refusals" 54 model asks (`0c36af6831`), 12 (`4bd7d5446d`) and 6 (`9926a98494`): of those 72 asks, 69 turned
+  from a typing to a refusal and 3 only re-worded an earlier refusal (two of `0c36af6831`'s, one of `4bd7d5446d`'s);
+  with testIsPrimitive's ask (is's walled test, S463), 70 typings turned refusals. Every moved ask is attributed (the
+  attribution file is exact); the section's wording takes the split at the typed oracle's next re-freeze, with a dated
+  line.
+- **`rust/oracles/mir/suite-8d6bc27c5.jsonl.zst` over the 10 MB rule** (stage D's re-freeze, 2026-12-08: 12,267,744
+  bytes; 12.28 MB at stage B, the MANIFEST's SIZES line). Every other mir file is under it. Kept as it is: it holds
+  inputs main's suite at `2a35b99442` no longer reaches, and the differential reads it; a split or a smaller form is
+  for the stage that next re-freezes it.

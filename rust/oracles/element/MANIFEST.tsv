@@ -183,4 +183,9 @@ attribution-2026-12-02-stageC-element.tsv	the stage C re-freeze's moved keys, by
 # Run B's forms and tags archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/element-forms-java-2026-12-08-stageD.jsonl.zst (19,806,033 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/element-tags-java-2026-12-08-stageD.tsv.zst (1,350,485 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in element-texts-java-2026-12-08-stageD.sha256 beside them (checked by decompressing them).
 # Previous SHA-256s: answers.tsv 85f47e00143e40cffce6f449add3dd389fcd514ab1d304e8d863380972f192c7, boot.txt 27d2808c8d0c8c0721921848058fb28eb1538a5c435c966da34ff556745f1489, boot-normalized.tsv 8fec1c1f1ee6eed9c8d56709e85ada3d905344d35783a04d7998899edb504749.
+# 2026-12-08 (stage D, D4; read from the two commits' diffs, not re-measured): the walls of is's two legend-pure tests
+#   (`L memberWalls 2 -> 4` above) are main's 624aec3fd8 (WalledBodies, register S463; merged by a8a89184d3), as the
+#   line on 428d18a1 and 993fe31a says, not c0dc609c1c alone, which the section's first cause and the attribution
+#   file's boot-universe row name; c0dc609c1c moves is out of the prelude. The attribution file's rows unchanged (its
+#   SHA-256 below)
 attribution-2026-12-08-stageD-element.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e03d3e0a65655cf88cc3c04510bbe46b8d402e5bd9efa0e0ea92c3fb5e49f702

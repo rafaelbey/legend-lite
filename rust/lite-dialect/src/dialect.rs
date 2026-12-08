@@ -3,9 +3,9 @@
 
 //! Java's `SqlDialect` (`core/src/main/java/com/legend/sql/dialect/SqlDialect.java`), the interface the JVM shim keeps:
 //! every method, object-safe so the seam (`crate::seam`) holds any dialect. What Java's `AnsiSqlRenderer` implements
-//! (the renders, the naming helpers, `raw`) has no default here: a renderer's impl forwards to its
-//! [`crate::AnsiSqlRenderer`] methods. Every interface default is a default method with Java's body, so a dialect
-//! overrides exactly what its Java class overrides.
+//! (the renders and the naming helpers; `raw` until 2026-12-08, deleted with main's) has no default here: a renderer's
+//! impl forwards to its [`crate::AnsiSqlRenderer`] methods. Every interface default is a default method with Java's
+//! body, so a dialect overrides exactly what its Java class overrides.
 
 use crate::catalog_model::{CatalogColumn, CatalogType, Conversion};
 use crate::host_ops::{HostOperations, Refused};

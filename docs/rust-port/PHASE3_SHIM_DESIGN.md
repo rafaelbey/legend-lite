@@ -444,6 +444,10 @@ Each with my recommendation first.
     **Noted 2026-12-07 (stage C, at main's `f9d7c7c530`; ruling 51):** main's rows now reach S455 (S437-S455 added by
     step 8's parts A and B), all inside the S400-S499 block above; main's numbers stay main's, none collides with a
     port row; stage C wrote no new port row (the next new row is still S1131).
+    **Noted 2026-12-08 (stage D, at main's `2a35b99442`; ruling 53):** main's rows now reach S486 (S456-S463,
+    S465-S478 and S484-S486 added since `f9d7c7c530`; S464 and S479-S483 not in main's register at the pin), all inside
+    the S400-S499 block above; main's numbers stay main's, none collides with a port row; stage D wrote no new port
+    row (the next new row is still S1131).
 16. **The browser modules are re-frozen from `main`** (2026-11-11): `wasm/planner/` and `sdlc-server/page/` are built by
     TeaVM from pristine `main` at `c4a39e06d` and frozen, so they write `main`'s plan format (v31) and the tab's Output
     into a table works again; the list of inputs where the frozen module and the Rust parser differ is regenerated.
@@ -937,6 +941,9 @@ Each with my recommendation first.
     survey whose questions are asked one at a time. Ruling 51's merge per PR as it lands is replaced: from then on,
     one catch-up merge a week of whatever main has landed, each run as stage C was (one Rust replay, one re-freeze
     with every moved key attributed, the full suite against main's baseline before a push).
+    **Merged 2026-12-07 to 2026-12-08:** `6656ce87ac`, its replay and re-freeze after it (docs/rust-port/PHASE3.md, "The
+    merge of main at `2a35b99442`"); main's #166 and #167, merged after the pin (to `b9bc974688`), and #154 when it
+    lands are the first weekly merge's.
 
 54. **Stage D's questions** (2026-12-07; the read-only survey `port-scratch/mainsyncD/FINDINGS.md` at `2a35b99442`,
     its §5; three owner answers, each asked alone, all as recommended, and four calls under the rulings standing):

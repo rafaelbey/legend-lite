@@ -308,6 +308,25 @@ The dated record of moved pins, rosters and ratchets (the rules: "Recording a mo
 Newest first, at most 20 lines. Seeded from the last entries of the cut log; "D<n>" is the decisions log of the
 landing's program.
 
+- 2026-12-07 to 2026-12-08 — the merge of main at `2a35b99442` into the Rust port (the owner's ruling 53, stage D;
+  ruling 54; docs/rust-port/PHASE3.md, its entry): seven rises of main's exact pins, each a ruled port change the
+  coordinator accepted -- `SystemOneEditionFinishLineTest.HARNESS_PROPERTIES` gains `legend.lite.library` (2),
+  `OneSeamScoreboardTest`'s EditionRows M2 147 -> 151, `RAW_TOTAL` 318 -> 322, `METHOD_TOTAL` 315 -> 319 and
+  `LAYER_TOTAL` 255 -> 259, `IdentityGuardrailTest.LOCAL_NAME_COMPARE` 85 -> 86 and
+  `ErrorShapeGuardrailTest.DEFAULT_LITERAL_FALLBACKS` 5 -> 6; two coverage floors lowered by the 83 core sources the
+  port deleted, 1,060 -> 977 (OneEqualityGuardTest) and 1,000 -> 917 (SystemArchitectureTest's core);
+  `CoreContractLedgerTest`'s `CONTRACT_MEMBERS` 1,395 (main's, equal) and `TEST_ONLY_DOORS` 255 -> 252;
+  `OneEqualityLedgerTest.LINES` 13,857 -> 13,644; `DoorInputsRegistryTest`'s GrammarLevel doors 9 -> 8;
+  parser-equivalence's `own_corpus.matched` 3,697 (main's 3,463) -> 3,775 and `PURE-DIALECT-generics` 18; each
+  measured on the merged tree (`6656ce87ac`); EdgeOnlyDataTest's `RUST_READS` and HookRulingTest's spelling hooks and
+  style readers fitted to the library with no style (`777a086fd6`, `480419ade0`, `0b57538d4c`); lite-types' `FLOOR`
+  34,889 -> 34,773, main's PLAN_TEST_DATA_GENERATION gone (`e5419e8b52`; re-measured over the re-frozen oracle,
+  `4b3e387573`); lite-dialect's twelve floors re-measured to all their statements over the re-frozen oracles -- DuckDb
+  152,424, H2 140,911, Postgres 58,152, SQLite 44,983 (its 44,989 less S1113's six), Snowflake 43,069, ClickHouse
+  43,016, BigQuery 25,857, Databricks 25,847, MariaDb 25,787, MySql 25,781, Trino 25,774, MongoDb 23,365, all but
+  H2's lower than stage C's (the raw statements deleted, the style statements merged into their product twins;
+  `33eaee3e86`); lite-front's floors re-measured, unmoved (`baa04816c7`). Each dated beside it and in
+  rust/RETIRED_TESTS.md. Branch `worktree-rust-port-phase0`.
 - 2026-12-02 to 2026-12-07 — the merge of main at `f9d7c7c530` into the Rust port (the owner's ruling 51, stage C;
   docs/rust-port/PHASE3.md, its entry): `PlatformNamesGuardrailTest.BARE_NAME_ARMS_MAX` 206 -> 205 and
   parser-equivalence's `own_corpus.matched` 3,676 (main's 3,385) -> 3,697, each measured on the merged tree; two
@@ -393,15 +412,6 @@ landing's program.
   exempt `com.legend.ffi.FrontRecords`, the generated reader that reads the Rust parser's answer into the records the
   Java parser builds (a protocol reader: it builds before resolution). Invariant 12 is untouched: the reader builds no
   opaque record. Branch `worktree-rust-port-phase0`.
-- 2026-11-05 — `ObservabilityGuardrailTest.ENV_FLAGS` gains `LEGEND_PARSE_TAP`: the Rust port's phase 2 parse tap
-  records the parser's questions for the front oracle; the parser may not reach a switchboard (invariant 7c), and the
-  flag retires with the Java parser. Branch `worktree-rust-port-phase0`.
-- 2026-11-05 — The Rust port's phase 1 (all sixteen dialects render in Rust behind Java shims): the guards that named
-  Java `sql/dialect` classes moved with the code (allowlists, size pins, the scan-order owners, `CompileOnlyTest`'s
-  TeaVM tier) and seven Java dialect test files retired, each a dated row of `rust/RETIRED_TESTS.md`; `//python:wheel_test`'s glibc
-  ceiling now follows the tag, `manylinux_2_25` (the user's ruling, 2026-11-04). Branch `worktree-rust-port-phase0`.
-- 2026-11-02 — The macOS lane moved from the `macos-14` image to `macos-15` (both arm64): GitHub retired `macos-14`
-  on 2026-11-02 and had stopped assigning runners to it. PR #85.
 
 > Cut in the 2026-11 docs cleanup: the Maven-era chain and its log (2026-08-02 to 2026-09-22: `tools/allgates.sh`, the
 > root-flag trap, the budget decisions, the batch chain logs, the hand-kept ratchet table, the CI leg, fork policy and
@@ -409,8 +419,10 @@ landing's program.
 > `git show de2745351:docs/GATES.md`. Left since for the 20-line limit: the 2026-10-30 java.sql revamp step 3 entry (D69,
 > `dfbbcfa5`; `git show e02b2cb0a:docs/GATES.md`), the seam's step B1 entry (D71, `7a6c899e`; `git show
 > 9360a3950:docs/GATES.md`), its step B2 entry (D72, `9f44d43c`; `git show bcf60ed8f:docs/GATES.md`), step C's (D73,
-> `caa4bb8c2`; `git show ef41660f0:docs/GATES.md`) and the 2026-11-01 product path entry (PR #85; `git show
-> ff44ee434:docs/GATES.md`). Kept by pointer at `main`'s merge into the Rust port
+> `caa4bb8c2`; `git show ef41660f0:docs/GATES.md`), the 2026-11-01 product path entry (PR #85; `git show
+> ff44ee434:docs/GATES.md`), and on 2026-12-08 (stage D) the macOS lane's entry of 2026-11-02 (PR #85) and the Rust
+> port's two of 2026-11-05 (phase 1's guards; `ENV_FLAGS`' `LEGEND_PARSE_TAP`): `git show a5ef79d907:docs/GATES.md`.
+> Kept by pointer at `main`'s merge into the Rust port
 > (2026-11-10): `main`'s own per-landing entries of 2026-10-30 to 2026-11-10 (the test-is-the-product
 > plan's M0 to M10c, the seam program's S1a to S4a, the walker deletion, the plan-as-data slices, the
 > lane sessions' rounds), written after this file's cut in the entry shape the cleanup retired, and its

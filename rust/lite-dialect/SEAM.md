@@ -532,7 +532,9 @@ the render wrote, numbered 1..k as written (the statement's text raises its toke
   type, the value bound as its text; `fraction` the digits of a second the slot keeps (0 to 9), a finer value refused by
   the statement's own raise (S181), null for all nine.
 - `array`'s `fraction`: the digits of a second a date's or date-time's element keeps where its database keeps fewer than
-  nine (S181), else null.
+  nine (S181), else null. (2026-12-08, the merge of main at `2a35b99442`: S181 was amended on main by edition, #153's
+  `dfa07c8a5a` -- legend-engine's door sends an `executeInDb`'s text whole for the database to hold as it does; lite's
+  refusal, never cut, is unchanged, and so are these two fields.)
 - `source` (`Binding.Source`): a live source's location (a `file:` URL), the runner's to bind as the path it admits.
 - `payload` (`Binding.Payload`): a `data:` payload's one JSON array, bound as its text (a dialect's `deliver`).
 
