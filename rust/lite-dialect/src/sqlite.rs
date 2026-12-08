@@ -1808,10 +1808,18 @@ impl AnsiSqlRenderer for Sqlite {
         ansi::render_statement(self, query)
     }
 
-    /// A schema names no object of its own: its creation and its drop are no statement.
+    /// A schema names no object of its own: its creation is no statement, and its drop is refused by name -- a dropped
+    /// schema's tables are every table whose name it prefixes, which no one statement of SQLite's drops (main's
+    /// setup-SQL build, 2026-12-05: until then no statement either, and the tables outlived the drop).
     fn render_ddl(&self, ddl: &SqlDdl) -> Result<String, Refusal> {
         Ok(match ddl {
-            SqlDdl::CreateSchema { .. } | SqlDdl::DropSchema { .. } => "SELECT 1;".to_owned(),
+            SqlDdl::CreateSchema { .. } => "SELECT 1;".to_owned(),
+            SqlDdl::DropSchema { schema, .. } => {
+                return Err(Refusal::capability(format!(
+                    "DROP SCHEMA {schema} ... CASCADE reached SQLite, whose schema is a prefix of its tables' names: \
+                     the tables it would drop are no one statement's, and none is left behind silently"
+                )));
+            }
             SqlDdl::CreateTable {
                 schema,
                 table,
@@ -1831,7 +1839,8 @@ impl AnsiSqlRenderer for Sqlite {
                     if i > 0 {
                         sb.push_str(", ");
                     }
-                    sb.push_str(&self.ddl_identifier(&col.name, col.declared_quoted));
+                    let name = self.ddl_identifier(&col.name, col.declared_quoted);
+                    sb.push_str(&name);
                     sb.push(' ');
                     sb.push_str(&self.ddl_type(&col.r#type)?);
                     sb.push_str(if col.primary_key || col.not_null {
@@ -1839,6 +1848,7 @@ impl AnsiSqlRenderer for Sqlite {
                     } else {
                         " NULL"
                     });
+                    sb.push_str(&iso_check(&name, &col.r#type));
                     if col.primary_key {
                         keys.push(self.ddl_key_identifier(&col.name, col.declared_quoted));
                     }
@@ -2678,12 +2688,9 @@ impl AnsiSqlRenderer for Sqlite {
 
     fn call(&self, w: &mut SqlWriter, f: SqlFn, a: &[SqlExpr], t: &TypeFact, parent_prec: i32) -> Result<(), Refusal> {
         // a Decimal's arithmetic refused (main's D2a): SQLite holds no exact decimal, so the sum, difference, product,
-        // quotient or remainder would be the double's, silently approximate
-        // (the compatibility edge's SQLite writes it as REAL arithmetic: Java's `refusesDecimalArithmetic()`)
-        if crate::upstream::refuses_decimal_arithmetic(self)
-            && DECIMAL_ARITHMETIC.contains(&f)
-            && a.iter().any(holds_a_decimal)
-        {
+        // quotient or remainder would be the double's, silently approximate -- at every door and in every edition (main's
+        // L4, 0c36af6831, the user's ruling of 2026-12-02: the compatibility edge's REAL arithmetic went)
+        if DECIMAL_ARITHMETIC.contains(&f) && a.iter().any(holds_a_decimal) {
             return Err(Refusal::capability(format!(
                 "a Decimal's arithmetic ({f}) reached SQLite, which holds no exact decimal (a decimal is a REAL \
                  there): refused, never approximated"
@@ -2966,6 +2973,38 @@ fn struct_fields(body: &SqlExpr, param: &str, element: Option<&SqlType>) -> Resu
         return Ok(Some(build::struct_get_given(source, c.name.clone(), c.r#type.clone())));
     }
     crate::carrier::map_children(body, &mut |k| struct_fields(k, param, element))
+}
+
+/// Java's `isoCheck` (main's setup-SQL build, 2026-12-05): a date's or a date-time's column holds its ISO text
+/// (`dateLit`, `timestampLit`), the form whose texts compare as the values compare; any other text is refused where it
+/// is stored, by a check the database names, never kept to be compared wrongly later (legend-engine's setup text writes
+/// '2015-8-15' where H2 reads a date; SQLite kept the text). Empty for every other column.
+fn iso_check(name: &str, t: &ColumnType) -> String {
+    let ColumnType::Plain { kind } = t else {
+        return String::new();
+    };
+    let day = "[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]";
+    match kind {
+        ColumnKind::Date => format!(" CHECK ({name} IS NULL OR {name} GLOB '{day}')"),
+        ColumnKind::Timestamp | ColumnKind::TimestampNs | ColumnKind::TimestampFinest => {
+            format!(" CHECK ({name} IS NULL OR {name} GLOB '{day} [0-2][0-9]:[0-5][0-9]:[0-5][0-9]*')")
+        }
+        ColumnKind::Bigint
+        | ColumnKind::Smallint
+        | ColumnKind::Tinyint
+        | ColumnKind::Integer
+        | ColumnKind::Float
+        | ColumnKind::Double
+        | ColumnKind::Real
+        | ColumnKind::Bit
+        | ColumnKind::Time
+        | ColumnKind::Json
+        | ColumnKind::Varchar
+        | ColumnKind::Other
+        | ColumnKind::Distinct
+        | ColumnKind::Array
+        | ColumnKind::Object => String::new(),
+    }
 }
 
 #[cfg(test)]

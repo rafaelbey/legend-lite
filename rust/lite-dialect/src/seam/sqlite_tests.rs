@@ -78,7 +78,8 @@ const INSERT_VALUES: &str = r#"{"_type":"insertValues","schema":null,"table":"Tr
 
 #[test]
 fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
-    // a schema's table is one delimited name, "schema.table"; a schema itself is no statement
+    // a schema's table is one delimited name, "schema.table"; a schema's creation is no statement, its drop refused by
+    // name (main's setup-SQL build, 2026-12-05: the tables it prefixes are no one statement's)
     let create = r#""Create Table \"S.Trades\"(ID INTEGER NOT NULL, \"Amt\" REAL NULL, PRIMARY KEY(ID));""#;
     assert_eq!(ok(SQ, "ddl.render", &wrap("ddl", CREATE_TABLE)), create);
     assert_eq!(
@@ -89,13 +90,27 @@ fn ddl_and_dml_render_and_a_session_table_is_its_table_then_its_rows() {
         ),
         r#""SELECT 1;""#
     );
+    let r = refused(
+        SQ,
+        "ddl.render",
+        r#"{"ddl":{"_type":"dropSchema","schema":"S","quoted":true}}"#,
+    );
     assert_eq!(
-        ok(
-            SQ,
-            "ddl.render",
-            r#"{"ddl":{"_type":"dropSchema","schema":"S","quoted":true}}"#
-        ),
-        r#""SELECT 1;""#
+        (r.kind(), r.message.as_str()),
+        (
+            "DIALECT_CAPABILITY",
+            "DROP SCHEMA S ... CASCADE reached SQLite, whose schema is a prefix of its tables' names: the tables it \
+             would drop are no one statement's, and none is left behind silently"
+        )
+    );
+    // a date's and a date-time's column holds its ISO text, checked where it is stored (main's setup-SQL build)
+    let dated = r#"{"ddl":{"_type":"createTable","schema":null,"table":"T","quoting":{"schema":false,"table":false},"columns":[{"name":"d","declaredQuoted":false,"type":{"_type":"plain","kind":"DATE"},"notNull":false,"primaryKey":false},{"name":"Ts9","declaredQuoted":false,"type":{"_type":"plain","kind":"TIMESTAMP_FINEST"},"notNull":false,"primaryKey":true}],"temporary":false}}"#;
+    assert_eq!(
+        ok(SQ, "ddl.render", dated),
+        r#""Create Table T(d TEXT NULL CHECK (d IS NULL OR d GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'), "#
+            .to_owned()
+            + r#"Ts9 TEXT NOT NULL CHECK (Ts9 IS NULL OR Ts9 GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9] "#
+            + r#"[0-2][0-9]:[0-5][0-9]:[0-5][0-9]*'), PRIMARY KEY(Ts9));""#
     );
     let insert = r#""INSERT INTO Trades (ID, \"Amt\") VALUES (1, NULL);""#;
     assert_eq!(ok(SQ, "dml.render", &wrap("dml", INSERT_VALUES)), insert);

@@ -146,12 +146,10 @@ impl SqlRewriter for UncorrelatableExistsAsJoins {
             };
             Ok(correlated(q)? && !correlated_right(q)?)
         };
-        Ok(
-            match crate::exists_joins::rewrite(&s, &mut alias, crate::exists_joins::encounter_order, &which)? {
-                Some(rewritten) => Rw::New(build::query(rewritten)),
-                None => Rw::Same(build::query(s)),
-            },
-        )
+        Ok(match crate::exists_joins::rewrite(&s, &mut alias, &which)? {
+            Some(rewritten) => Rw::New(build::query(rewritten)),
+            None => Rw::Same(build::query(s)),
+        })
     }
 }
 

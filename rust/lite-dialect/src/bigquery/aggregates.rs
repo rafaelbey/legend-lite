@@ -620,9 +620,15 @@ impl BigQuery {
                     self.qualified(schema.as_deref(), table, *quoting)
                 )
             }
-            SqlDdl::CreateSchema { schema, quoted, .. } => {
+            // IF NOT EXISTS only where the statement says it (main's #153)
+            SqlDdl::CreateSchema {
+                schema,
+                quoted,
+                if_not_exists,
+            } => {
                 format!(
-                    "CREATE SCHEMA IF NOT EXISTS {};",
+                    "CREATE SCHEMA {}{};",
+                    if *if_not_exists { "IF NOT EXISTS " } else { "" },
                     AnsiSqlRenderer::stored_name(self, schema, *quoted)
                 )
             }

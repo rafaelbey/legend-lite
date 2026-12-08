@@ -6,7 +6,9 @@
 //! predicate is fully local to its navigated sources -- every outer reference an equality correlation key -- is
 //! `LEFT JOIN (SELECT DISTINCT <keys> FROM <inner> WHERE <local>) ON <outer=key...> ... WHERE <key> IS [NOT] NULL`;
 //! anything non-local, or any shape beyond a plain filtered select, keeps the correlated EXISTS. A dialect that cannot
-//! correlate an EXISTS decomposes it at render (ClickHouse's `UncorrelatableExistsAsJoins`).
+//! correlate an EXISTS decomposes it at render (ClickHouse's `UncorrelatableExistsAsJoins`, today its one caller; main
+//! at `2a35b99442`: the edge's statement shape, legend-engine's zone order, went with L2 of the one-edition program,
+//! 2026-12-02, and with it the `keysWhere` parameter -- the key subselect's WHERE is its local conjuncts as they stand).
 
 use crate::build;
 use crate::refusal::Refusal;
@@ -17,12 +19,11 @@ use lite_sql::{JoinKind, OutputCol, SqlExpr, SqlFn, SqlQuery, SqlSelect, SqlSour
 pub const EXISTS_KEYS_FRAME: &str = "existsKeys";
 
 /// Java's `ExistsJoins.rewrite`: every qualifying WHERE conjunct of `outer` rewritten (`which` chooses the EXISTS
-/// conjuncts; `alias` names each key subselect; `keys_where` writes its WHERE from the local conjuncts and the
-/// subquery's own WHERE), or none where no conjunct qualifies (Java's `outer` unchanged).
+/// conjuncts; `alias` names each key subselect, whose WHERE is its local conjuncts in the order they stand), or none
+/// where no conjunct qualifies (Java's `outer` unchanged).
 pub fn rewrite(
     outer: &SqlSelect,
     alias: &mut dyn FnMut() -> String,
-    keys_where: fn(&[SqlExpr], Option<&SqlExpr>) -> Option<SqlExpr>,
     which: &dyn Fn(&SqlExpr) -> Result<bool, Refusal>,
 ) -> Result<Option<SqlSelect>, Refusal> {
     let Some(r#where) = &outer.r#where else {
@@ -116,11 +117,7 @@ pub fn rewrite(
             projections: projs,
             distinct: true,
             from: sub.from.clone(),
-            r#where: if local.is_empty() {
-                None
-            } else {
-                keys_where(&local, sub.r#where.as_ref())
-            },
+            r#where: if local.is_empty() { None } else { Some(merge_and(local)) },
             group_by: Vec::new(),
             having: None,
             qualify: None,
@@ -217,12 +214,6 @@ fn refs_outside(e: &SqlExpr, allowed: &[String]) -> bool {
         SqlExpr::Exists { .. } | SqlExpr::ScalarSubquery { .. } => true,
         _ => crate::typing::children(e).iter().any(|c| refs_outside(c, allowed)),
     }
-}
-
-/// Java's `encounterOrder`: a DISTINCT-key subselect's WHERE in encounter order -- its local conjuncts as they stand.
-pub fn encounter_order(local: &[SqlExpr], r#where: Option<&SqlExpr>) -> Option<SqlExpr> {
-    let _ = r#where;
-    (!local.is_empty()).then(|| merge_and(local.to_vec()))
 }
 
 fn plain_shape(s: &SqlSelect) -> bool {

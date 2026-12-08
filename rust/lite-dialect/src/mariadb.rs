@@ -2294,6 +2294,16 @@ impl AnsiSqlRenderer for MariaDb {
         aggregates::ddl_type(t)
     }
 
+    /// A schema is a database here, and its drop takes every table it holds: CASCADE's meaning, without the word, which
+    /// MariaDB's and MySQL's grammars refuse (main's setup-SQL build, 2026-12-05: every such drop failed as a syntax
+    /// error and the schema's tables outlived it).
+    fn drop_schema(&self, schema: &str, quoted: bool) -> Result<String, Refusal> {
+        Ok(format!(
+            "Drop schema if exists {};",
+            AnsiSqlRenderer::stored_name(self, schema, quoted)
+        ))
+    }
+
     fn json_kind_name(&self, kind: JsonKind) -> Result<String, Refusal> {
         Ok(aggregates::json_kind_name(kind).to_owned())
     }

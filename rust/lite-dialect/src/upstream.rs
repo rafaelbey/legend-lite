@@ -6,15 +6,11 @@
 //! text -- as one style of the Rust product dialects, chosen through the seam's spec (`"style": "upstream"`). The JVM's
 //! `edge.PureText.dialect(type)` is the Rust dialect of that name in this style; no Java dialect comes back.
 //!
-//! Every upstream spelling lives in this module; a product dialect holds only the call of its hook (each hook below
-//! answers the product's own form outside the style, so the product reads as before). At main's `f9d7c7c530` (merged
-//! 2026-12-02, ruling 52) `PureText` keeps two of the seven hooks ruling 48 replayed, one of them here since the merge
-//! of main at `2a35b99442` (stage D, the owner's ruling 54; the module itself goes with the style):
-//!
-//! - [`refuses_decimal_arithmetic`]: SQLite's decimal arithmetic, written as REAL arithmetic.
-//!
-//! (H2's database settings, legend-engine's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH`, the edge's
-//! `EngineDatabaseSettings`: H2's own data since main's L6, the seam spec's `settings`, `crate::h2::H2::with_settings`.)
+//! At main's `f9d7c7c530` (merged 2026-12-02, ruling 52) `PureText` kept two of the seven hooks ruling 48 replayed; main
+//! at `2a35b99442` (stage D, the owner's ruling 54; the module itself goes with the style) keeps none: SQLite's decimal
+//! arithmetic is refused at every door (main's L4, `0c36af6831`: the edge's REAL arithmetic went), and H2's database
+//! settings, legend-engine's `MODE=LEGACY` and `DEFAULT_NULL_ORDERING=HIGH`, the edge's `EngineDatabaseSettings`, are
+//! H2's own data since main's L6 (the seam spec's `settings`, `crate::h2::H2::with_settings`).
 //!
 //! `raw`, DuckDB's and Postgres's translation of legend-engine's H2 text, main moved to the tests' harness
 //! (`compat.HarnessText`'s subclasses of the product's DuckDb and Postgres, `ce78537498`): the HARNESS style here
@@ -66,20 +62,6 @@ pub fn styled<D: AnsiSqlRenderer>(d: D, style: Style) -> D {
 /// The style `d` spells in.
 pub(crate) fn style<D: AnsiSqlRenderer>(d: &D) -> Style {
     d.ansi_state().style.get()
-}
-
-fn upstream<D: AnsiSqlRenderer>(d: &D) -> bool {
-    style(d) == Style::Upstream
-}
-
-// ==================================================================
-// The hooks
-// ==================================================================
-
-/// Java's SQLite `refusesDecimalArithmetic()`: the product refuses a Decimal's arithmetic by name (no exact decimal);
-/// the upstream style writes it as REAL arithmetic, as legend-engine would (the edge program's §6 row 22).
-pub fn refuses_decimal_arithmetic<D: AnsiSqlRenderer>(d: &D) -> bool {
-    !upstream(d)
 }
 
 #[cfg(test)]
