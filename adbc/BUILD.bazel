@@ -1,0 +1,67 @@
+# THE ADBC BINDING (spike S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, 2026-12-08; decision 3 PROPOSED; measure
+# only, nothing here lands): the ADBC C API reached through Java's foreign function API (java.lang.foreign) -- the
+# downcalls, their MethodHandles and the native memory -- in a module of its own, OUTSIDE the jars the core's and the
+# system's guards judge (//core:product_jars, //core:core_jars, //core:edge_jars, //core:authored_door_jars), as the
+# warehouse's DuckDB binding is (warehouse/src/main/java/com/legend/warehouse/server/duck). ArchitectureTest's
+# REFLECTION_BANNED keeps java.lang.invoke out of every judged class, "no pardons"; exec's glue (//core:adbc_glue,
+# core/src/main/adbc, package com.legend.exec) calls this through plain methods on JDK types.
+load("//tools/guards:defs.bzl", "guards_package")
+load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/junit:defs.bzl", "junit_test")
+load("//tools/platforms:defs.bzl", "platform_select")
+load("//warehouse:defs.bzl", "jar_entry")
+
+legend_java_library(
+    name = "adbc",
+    srcs = glob(["src/main/java/com/legend/adbc/*.java"]),
+    # exec's glue alone (//core:adbc_glue)
+    visibility = ["//core:__pkg__"],
+)
+
+# DuckDB's native library for this platform, out of the PINNED JDBC jar core runs (@duckdb_jdbc, 1.5.6.0, its sha256 in
+# tools/deps/jars_table.bzl): it exports duckdb_adbc_init (nm, 2026-12-08). The warehouse's jar_entry rule, its library
+# extracted by Bazel's zipper, never at run time.
+_DUCKDB_LIBRARY, _DUCKDB_LIBRARY_COMPATIBLE = platform_select({
+    "macos_arm64": "libduckdb_java.so_osx_universal",
+    "macos_x86_64": "libduckdb_java.so_osx_universal",
+    "linux_x86_64": "libduckdb_java.so_linux_amd64",
+    "linux_aarch64": "libduckdb_java.so_linux_arm64",
+    "windows_x86_64": "libduckdb_java.so_windows_amd64",
+}, "native library in DuckDB's JDBC jar")
+
+jar_entry(
+    name = "duckdb_library",
+    entry = _DUCKDB_LIBRARY,
+    jar = "@duckdb_jdbc//jar",
+    target_compatible_with = _DUCKDB_LIBRARY_COMPATIBLE,
+)
+
+legend_java_library(
+    name = "tests_lib",
+    testonly = True,
+    srcs = glob(["src/test/java/**/*.java"]),
+    deps = [
+        ":adbc",
+        "//core:adbc_glue",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+junit_test(
+    name = "adbc_test",
+    size = "small",
+    memory_mb = 512,
+    data = [":duckdb_library"],
+    jvm_flags = [
+        "-Dadbc.duckdb.library=$(rlocationpath :duckdb_library)",
+        # the binding's downcalls are restricted methods: allowed, so the JDK prints no warning (as the warehouse's
+        # tests, warehouse/BUILD.bazel's _NATIVE_ACCESS)
+        "--enable-native-access=ALL-UNNAMED",
+    ],
+    select = ["--select-package=com.legend.adbc"],
+    target_compatible_with = _DUCKDB_LIBRARY_COMPATIBLE,
+    runtime_deps = [":tests_lib"],
+)
+
+guards_package()

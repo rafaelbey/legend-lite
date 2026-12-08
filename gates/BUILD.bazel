@@ -133,6 +133,10 @@ test_suite(
         # the stress corpus's engine verdict (//scripts/corpus:run) and :changed compile: built beside the runner the
         # smoke test builds anyway (docs/STRESS_CORPUS_PLAN_2026_10_19.md Phase 0)
         "//scripts/corpus:tools_build_test",
+        # SPIKE S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md (2026-12-08, measure only): the ADBC binding's test,
+        # DuckDB's driver initialized through FFM and through exec's glue (under a second); found in no lane by CI's
+        # lane query, run locally
+        "//adbc:adbc_test",
     ],
 )
 

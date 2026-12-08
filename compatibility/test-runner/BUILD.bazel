@@ -491,6 +491,9 @@ legend_java_library(
         ":service_tests",
         ":test_runner",
         "//compatibility/test-harness:test_harness",
+        # SPIKE S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md (2026-12-08, measure only): exec's ADBC glue is on
+        # //core:core_jars, so staticStateIsConstantOrRegistered loads it, as it loads :mongodb_connector's classes
+        "//core:adbc_glue",
         "//core:drivers",
         "//core:duckdb_cells",
         "//core:mongodb_connector",

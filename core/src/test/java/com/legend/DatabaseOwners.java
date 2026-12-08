@@ -251,8 +251,12 @@ final class DatabaseOwners {
         // 2026-11-13 (phase D's O3): legend-engine's text printers (EngineStyleH2, DB2, Composite), dialects still, moved
         // from sql/dialect to the edge, each owning its database as it did there (they went 2026-11-19 with that text:
         // A2 of the compatibility program, CP-4)
+        // 2026-12-08, SPIKE S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md (measure only; decision 3 PROPOSED, awaiting
+        // the owner's ruling): exec's ADBC glue's source set, MongoDB's shape, each class owning the database it is
+        // named for (DuckDbAdbcDriver: DuckDB)
         if (rel.startsWith(MAIN + "sql/dialect/") || rel.startsWith("core/src/main/duckdb/")
                 || rel.startsWith("core/src/main/mongodb/") || rel.startsWith("core/src/main/postgres/")
+                || rel.startsWith("core/src/main/adbc/")
                 // (legend-engine's H2 text translation and the harness's two dialects' file, owners here until step 9's
                 // S6, count 8, 2026-11-30: compatibility's test harness's, SystemDatabaseOwners)
                 || rel.matches(MAIN + "edge/EngineStyle\\w+\\.java")) {

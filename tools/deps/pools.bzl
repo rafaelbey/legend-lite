@@ -41,7 +41,8 @@ POOL_USERS = {
     # of the git repository it writes by hand (2026-10-04, the Studio line: no host git in tests)
     # test-runner (step 9's S5, 2026-11-30): the test runner's tests and the test door's helper, moved from //core
     # compatibility/test-runner (step 9's S7, 2026-11-30): its classes' tests, moved from core's edge tests
-    "maven_test": ["compatibility/test-runner", "core", "json", "parser-equivalence", "pct", "sdlc-server", "spec", "test-runner", "third_party/teavm_classlib", "tools/bump", "tools/deps", "tools/engine-runner", "tools/guards", "tools/junit", "tools/legend", "tools/teavm", "warehouse"],
+    # adbc (SPIKE S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md, 2026-12-08, measure only): the ADBC binding's test
+    "maven_test": ["adbc", "compatibility/test-runner", "core", "json", "parser-equivalence", "pct", "sdlc-server", "spec", "test-runner", "third_party/teavm_classlib", "tools/bump", "tools/deps", "tools/engine-runner", "tools/guards", "tools/junit", "tools/legend", "tools/teavm", "warehouse"],
     # compiler plugins (NullAway), never on a classpath
     "maven_tools": ["tools/nullaway"],
     # legend-engine and legend-pure: TEST INPUTS ONLY, for the packages that referee lite against them (AGENTS.md,

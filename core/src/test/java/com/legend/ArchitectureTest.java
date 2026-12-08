@@ -1717,7 +1717,13 @@ final class ArchitectureTest {
      *  audit closed the class-level half). */
     static final java.util.Set<String> EXEC_MAY_REACH = java.util.Set.of("com.legend.exec", "com.legend.base",
             "com.legend.json", "com.legend.cache", "com.legend.diagnostics", "com.legend.error",
-            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values");
+            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values",
+            // 2026-12-08, SPIKE S3 of docs/ARROW_DATA_PATH_PLAN_2026_12_06.md (measure only, branch
+            // claude/arrow-p1-s2-s3; decision 3 PROPOSED, awaiting the owner's ruling; the plan's section 6 named this
+            // row): the ADBC binding (//adbc), outside the judged jars, which exec's glue (core/src/main/adbc) calls
+            // through plain methods of JDK types. Not planning: a driver, as a JDBC driver's packages are (those are
+            // outside com.legend, so the wall never saw them)
+            "com.legend.adbc");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at
      * its widest, five after D71 (the judges and the probes out), none after D72 (the seam-and-wall program's B2: the
