@@ -330,20 +330,21 @@ suite-f9d7c7c530-harness.jsonl.zst	h2-dump.jsonl's line format, config null (sin
 # written explicitly (1,632; 2de300c185), SQLite's CHECK .. GLOB (14) and schema drop refused (1) and MariaDB's and
 # MySQL's drop without CASCADE (4; 2ad1490490), the re-key alone (104: SQLite's upstream Decimal arithmetic refused as
 # the product's, 86; a raw source's text as the product writes it, 18 -- Rust's product answered both at 6656ce87ac, the
-# styles' own answers went with df9cf59580) and S1113's 4 (no commit: main's other answer of the two); 6,505 of the
-# moved lines then dropped as twins. Java's crashes (crashes.jsonl.zst) re-keyed as the others: 50 twins dropped and 4
-# H2 lines kept with the settings, every answer still a JDK crash, none moved and no new one. Lines: crashes 7,132 ->
-# 7,082; dialect-arms 16,310 -> 16,222 (1,680 moved); stageb-style-facts-arms 24 -> 13; stageb-style-scan-arms 8 -> 4;
-# stageb-tagged-upstream-arms 10,500 -> 875 (85); stagec-dialect-dbtext-arms 2,064 -> 1,118 (98);
-# stagec-dialect-decimal-arms 1,296 -> 702 (104); stagec-dialect-facts-arms 26 -> 13; stagec-dialect-ff9-arms 2,592 ->
-# 1,404 (144); stagec-dialect-rawsrc-arms 1,170 -> 585 (16); stagec-dialect-regexp-arms 188,136 -> 101,907 (10,444);
-# stagec-dialect-regexp2-arms 396 -> 215 (16); stagec-dialect-scan-arms 104 -> 52 (8); stagec-dialect-texts-arms 4,536
-# -> 2,457 (244); stagec-dialect-trim-arms 7,488 -> 4,056 (414); suite-8d6bc27c5-upstream 33,231 -> 19,458 (538);
-# suite-f9d7c7c530-harness 10,130 -> 3,083 (522); suite-f9d7c7c530-upstream 5,953 -> 5,006 (14); the other 37 files'
-# lines as they were (suite-8d6bc27c5 20,286 moved, stageb-dialecta-doubles-arms 1,974, the others fewer; h2-dump,
-# stage-t3-arms, stageb-dialectb-raw-arms, stageb-sql-constructed and suite-8d6bc27c5-tagged none), the four unchanged
-# byte for byte. The files named -upstream or -harness keep their names, though none holds a style line now. Before the
-# re-freeze each file is git show e2f5614132:rust/oracles/mir/<file>.
+# styles' own answers went with 2ad1490490, the 86, and df9cf59580, the 18) and S1113's 4 (no commit: main's other
+# answer of the two); 6,505 of the moved lines then dropped as twins. Java's crashes (crashes.jsonl.zst) re-keyed as the
+# others: 50 twins dropped and 4 H2 lines kept with the settings, every answer still a JDK crash, none moved and no new
+# one. Lines: crashes 7,132 -> 7,082; dialect-arms 16,310 -> 16,222 (1,680 moved); stageb-style-facts-arms 24 -> 13;
+# stageb-style-scan-arms 8 -> 4; stageb-tagged-upstream-arms 10,500 -> 875 (85); stagec-dialect-dbtext-arms 2,064 ->
+# 1,118 (98); stagec-dialect-decimal-arms 1,296 -> 702 (104); stagec-dialect-facts-arms 26 -> 13;
+# stagec-dialect-ff9-arms 2,592 -> 1,404 (144); stagec-dialect-rawsrc-arms 1,170 -> 585 (16); stagec-dialect-regexp-arms
+# 188,136 -> 101,907 (10,444); stagec-dialect-regexp2-arms 396 -> 215 (16); stagec-dialect-scan-arms 104 -> 52 (8);
+# stagec-dialect-texts-arms 4,536 -> 2,457 (244); stagec-dialect-trim-arms 7,488 -> 4,056 (414);
+# suite-8d6bc27c5-upstream 33,231 -> 19,458 (538); suite-f9d7c7c530-harness 10,130 -> 3,083 (522);
+# suite-f9d7c7c530-upstream 5,953 -> 5,006 (14); the other 37 files' lines as they were (suite-8d6bc27c5 20,286 moved,
+# stageb-dialecta-doubles-arms 1,974, the others fewer, suite-8d6bc27c5-tagged none; h2-dump, stage-t3-arms,
+# stageb-dialectb-raw-arms and stageb-sql-constructed byte for byte as they were). The files named -upstream or -harness
+# keep their names, though none holds a style line now. Before the re-freeze each file is git show
+# e2f5614132:rust/oracles/mir/<file>.
 attribution-2026-12-08-stageD.tsv	the stage D re-freeze's moved rows by the replay's commit that moved them and main's commit or theme, its re-keyed lines (kept or dropped as twins) and in-file duplicates by cause, the D2 deletion of the raw statements and the added lines: file, dialect, rows, cause, the replay's commit (plain text: its own SHA-256)	f6e997dacaf4f7710054ab01e97dc929dce7864711d4080ba2a807efa7ad4679
 # THE MERGE OF MAIN AT 2a35b99442 (stage D), ITS NEW FILES (the owner's ruling 54; docs/rust-port/PHASE3_SHIM_DESIGN.md
 # section 10; part D3). Made 2026-12-08 on main's built jars at 2a35b99442 (as above), every line answered on a fresh
