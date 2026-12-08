@@ -415,6 +415,11 @@ fn is_json(e: &SqlExpr) -> bool {
     is_scalar(e, Scalar::Json)
 }
 
+/// Java's `structOf`: the struct an expression's value is, or none -- an instance, which Postgres holds as jsonb.
+fn struct_of(e: &SqlExpr) -> Option<&SqlType> {
+    type_of(e).filter(|t| matches!(t, SqlType::Struct { .. }))
+}
+
 fn is_numeric(e: &SqlExpr) -> bool {
     matches!(
         type_of(e),
@@ -2027,13 +2032,14 @@ impl Postgres {
         }))
     }
 
-    /// The MAX and MIN arms: no max/min over BOOLEAN (bool_or/bool_and) nor over jsonb (the first in jsonb's order).
+    /// The MAX and MIN arms: no max/min over BOOLEAN (bool_or/bool_and) nor over jsonb (the first in jsonb's order),
+    /// nor over an instance, held as jsonb too (the first by its fields in their declared order, a NULL last).
     fn extreme(
         &self,
         w: &mut SqlWriter,
         name: &str,
         over_boolean: &str,
-        direction: &str,
+        direction: &'static str,
         r: &Reducer,
     ) -> Result<(), Refusal> {
         if r.args.len() == 1 && r.order_by.is_empty() && is_boolean(&r.args[0]) {
@@ -2049,6 +2055,28 @@ impl Postgres {
                 .append(" ORDER BY ")
                 .expr(self, &r.args[0], 0)?;
             w.append(direction).append(" NULLS LAST))[1]");
+            return Ok(());
+        }
+        // an instance (a struct) is held as jsonb too, which has no MIN or MAX ("function min(jsonb) does not exist"):
+        // ordered by its fields in their declared order (sort_key_of), as DuckDB compares a struct, never by jsonb's own
+        // order; a NULL instance last, as NULLS LAST (main's #160, 2026-12-07: which order an instance has is the
+        // user's open question, docs/records/build-postgres-b-2026-12-07/BUILD.md)
+        if r.args.len() == 1
+            && r.order_by.is_empty()
+            && let Some(st) = struct_of(&r.args[0])
+        {
+            let x = &r.args[0];
+            let held = pc(move |u| {
+                u.expr(self, x, 0)?;
+                Ok(())
+            });
+            w.append("(array_agg(")
+                .expr(self, x, 0)?
+                .append(" ORDER BY ")
+                .expr(self, x, 0)?
+                .append(" IS NULL, ");
+            self.sort_key_of(held, st, direction)(w)?;
+            w.append("))[1]");
             return Ok(());
         }
         ansi::aggregate(self, w, name, r)
@@ -2540,7 +2568,7 @@ impl AnsiSqlRenderer for Postgres {
     }
 
     /// A NULL under a LIST slot typed as the list; error() under a slot raised as the slot's type; the empty collection
-    /// in a scalar or struct slot typed as the slot.
+    /// in a scalar, struct or list slot typed as the slot (a list's, its elements' carrier: main's #160).
     fn projection(&self, w: &mut SqlWriter, p: &Projection) -> Result<(), Refusal> {
         if let (SqlExpr::NullLit { .. }, Some(out)) = (&p.expr, &p.out)
             && let SqlType::Array { element } = &out.r#type
@@ -2564,14 +2592,16 @@ impl AnsiSqlRenderer for Postgres {
             && matches!(p.expr.r#type(), TypeFact::Bottom)
             && matches!(
                 out.r#type,
-                SqlType::Scalar(_) | SqlType::Decimal { .. } | SqlType::Struct { .. }
+                SqlType::Scalar(_) | SqlType::Decimal { .. } | SqlType::Struct { .. } | SqlType::Array { .. }
             )
         {
+            // a list slot is typed the same way, its elements' carrier (a verdict batch's slot a CASE of NULLs, for an
+            // assert that held, met another member's typed list: "UNION types text and character varying[]")
             w.append("CAST(").expr(self, &p.expr, 0)?;
-            let ty = if matches!(out.r#type, SqlType::Struct { .. }) {
-                self.carrier(&out.r#type)?
-            } else {
-                cast_type_name(self, &out.r#type)?
+            let ty = match &out.r#type {
+                SqlType::Struct { .. } => self.carrier(&out.r#type)?,
+                SqlType::Array { element } => format!("{}[]", self.carrier(element)?),
+                _ => cast_type_name(self, &out.r#type)?,
             };
             w.append(" AS ").append(&ty).append(")");
             return self.label(w, p);
@@ -3848,6 +3878,19 @@ impl AnsiSqlRenderer for Postgres {
             ) {
                 return Err(Refusal::capability(format!(
                     "{} over a window reached Postgres, where ordered-set aggregates take no OVER clause",
+                    r.r#fn
+                )));
+            }
+            // the least or greatest of a value held as jsonb (a Variant, an instance) is an ordered array_agg's first
+            // element (extreme), and an element of an array takes no OVER clause: refused by name (main's #160)
+            if matches!(r.r#fn, AggFn::Min | AggFn::Max)
+                && r.args.len() == 1
+                && r.order_by.is_empty()
+                && (is_json(&r.args[0]) || struct_of(&r.args[0]).is_some())
+            {
+                return Err(Refusal::capability(format!(
+                    "{} over a window of a value held as jsonb reached Postgres, where its least or greatest is an \
+                     ordered array_agg's first element, which takes no OVER clause",
                     r.r#fn
                 )));
             }

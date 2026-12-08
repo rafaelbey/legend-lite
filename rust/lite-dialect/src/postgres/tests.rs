@@ -786,6 +786,64 @@ fn every_aggregate_is_decided_here() {
     );
 }
 
+/// An instance (a struct) is held as jsonb, which has no MIN or MAX: the first by its fields in their declared order, a
+/// NULL last; over a window, as a Variant's, refused by name (main's #160 at 2a35b99442; the answers main's Java's,
+/// the stage's arms/pg-arms.jsonl).
+#[test]
+fn an_instances_extreme_orders_by_its_fields_and_a_jsonb_extreme_takes_no_window() {
+    let st = column(
+        "st",
+        TypeFact::Typed {
+            r#type: SqlType::Struct {
+                fields: vec![
+                    StructField {
+                        name: "k".into(),
+                        r#type: SqlType::Scalar(Scalar::Varchar),
+                    },
+                    StructField {
+                        name: "i".into(),
+                        r#type: SqlType::Scalar(Scalar::Bigint),
+                    },
+                ],
+            },
+            nullable: true,
+        },
+        Some(Origin::Physical),
+    );
+    assert_eq!(
+        agg(reducer(AggFn::Min, vec![st.clone()], false, vec![])),
+        Ok(
+            "(array_agg(\"t0\".st ORDER BY \"t0\".st IS NULL, CAST(((\"t0\".st -> 'k') #>> '{}') AS VARCHAR) ASC, \
+            CAST(((\"t0\".st -> 'i') #>> '{}') AS BIGINT) ASC))[1]"
+                .into()
+        )
+    );
+    assert_eq!(
+        agg(reducer(AggFn::Max, vec![st.clone()], false, vec![])),
+        Ok(
+            "(array_agg(\"t0\".st ORDER BY \"t0\".st IS NULL, CAST(((\"t0\".st -> 'k') #>> '{}') AS VARCHAR) DESC, \
+            CAST(((\"t0\".st -> 'i') #>> '{}') AS BIGINT) DESC))[1]"
+                .into()
+        )
+    );
+    let n = col("n", Scalar::Bigint);
+    for (f, x) in [(AggFn::Min, st), (AggFn::Max, col("j", Scalar::Json))] {
+        let w = crate::build::window_call(
+            SqlAgg::Reducer(crate::build::reducer(f, vec![x], false, vec![])),
+            vec![],
+            vec![key(n.clone(), true)],
+            None,
+        );
+        assert_eq!(
+            refusal(&w),
+            capability(&format!(
+                "{f} over a window of a value held as jsonb reached Postgres, where its least or greatest is an \
+                 ordered array_agg's first element, which takes no OVER clause"
+            ))
+        );
+    }
+}
+
 #[test]
 fn a_window_casts_its_float_aggregates_and_refuses_an_ordered_set() {
     let n = col("n", Scalar::Bigint);
