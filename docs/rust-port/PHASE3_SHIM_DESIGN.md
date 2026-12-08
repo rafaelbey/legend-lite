@@ -938,5 +938,44 @@ Each with my recommendation first.
     one catch-up merge a week of whatever main has landed, each run as stage C was (one Rust replay, one re-freeze
     with every moved key attributed, the full suite against main's baseline before a push).
 
+54. **Stage D's questions** (2026-12-07; the read-only survey `port-scratch/mainsyncD/FINDINGS.md` at `2a35b99442`,
+    its §5; three owner answers, each asked alone, all as recommended, and four calls under the rulings standing):
+    - **The upstream style is deleted; H2's settings are connection data (the owner, amending ruling 48):** main's
+      #148 makes SQLite refuse decimal arithmetic in the product (`0c36af6831`) and hands H2 its settings as a list
+      (`326f0c051a`, `8909439f07`, `92e780ce1f`); #161 deletes PlanStyle and carries them as `model.ConnectionData`
+      (`PRODUCT_SESSION_SETTINGS`, and the edge's `PureText.ENGINE_CONNECTION_DATA`), so every door plans with the
+      product's dialect (`HookRulingTest.everyDoorPlansWithTheProductsDialect`). Of the 140,037 upstream answers with
+      a product twin, 48 differed (H2's settings 1, SQLite's product refusal 47). The Rust upstream style
+      (`upstream.rs`, the seam's style option) goes; the H2 shim takes main's settings list and constructor, and the
+      port takes main's PureText and Databases. No Java dialect comes back.
+    - **main's exact pins follow ruling 52's standing rule (the owner):** OneEditionFinishLine, DoorInputsRegistry and
+      EditionReads (each with its system twin), #156's OneSeamScoreboard, #157's PlannerQuestions and #159's ledgers
+      say no count moves up without the owner's word. A rise a ruled port change causes (the Rust seam under the
+      owner's FFI-shim direction: `legend.lite.library`, RustParserProvider) lands with a dated note naming its ruling
+      and is listed in the merge's report; any other rise stops the merge.
+    - **S1008's quoteIdentifiers clause lapses (the owner, amending ruling 42 ASK 12):** main's #148 build 3
+      (`4bd7d5446d`) deletes the flag from ExecutionContext with the connection's name, instance, store and
+      PlanConnection; no planning path reads it on main. The port takes main's ExecutionContext and ContextReading,
+      retires ContextReadingAtTheEdgeTest with a RETIRED row and notes S1008; its let-chase refusal stands.
+    - **The harness style and `raw` go (the coordinator, superseding ruling 52's bullet):** main's #153 (`85546560c6`)
+      deletes `SqlDialect.raw`, HarnessText and RawSqlBoundary: a test's setup SQL is read by `testplan.ForeignSql`
+      and SetupTextReader and written by each database's own dialect. The Rust `raw_sql.rs`, the seam op, its eleven
+      arms and `RustDialect.raw` are deleted with rows, as ruling 48 had the port follow main's text.
+    - **The mir re-freeze (the coordinator, as stages B and C did):** the 167,365 raw-op lines are deleted with the
+      seam op, in one commit; the upstream lines are re-keyed to the product dialect with main's engine connection
+      data and the harness lines to the product, keeping their twinless keys; every moved line is attributed.
+    - **Snowflake's bare-name fold is replayed as main has it (the coordinator; Java is the spec):** `00acc72472`,
+      `76895f7d6a`, `e6d1ca8eec`, though main marks it awaiting the Snowflake lanes; a later fix comes with the weekly
+      merge (ruling 53).
+    - **ArchitectureTest's dialect-package rule names `ffi.RustDialect` (the coordinator):** main's
+      `noDialectIsExtendedOutsideItsPackage` (#153) gets one named exception with a dated note: the Rust library's
+      dialect, made only by RustDialectProvider and held only by `sql.dialect`'s shims, as ArchitectureTest already
+      excludes it elsewhere.
+    - **Carried, ruled later:** legend-pure's and legend-engine's edition rows (`EngineEditionRows`,
+      `PureEditionRows`, edge Java read by ServiceLoader) meet the Rust typer as finished data at boot or otherwise,
+      ruled before G beside the print doors (1,172 main-source lines naming typed nodes at `2a35b99442`; the edge now
+      writes them); ruling 4 (the host judge only) against main's #158, which makes both judges the default for lite's
+      tests, is re-ruled at testplan's slice.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
