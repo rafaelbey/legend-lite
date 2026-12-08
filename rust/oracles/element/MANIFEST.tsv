@@ -172,8 +172,9 @@ attribution-2026-12-02-stageC-element.tsv	the stage C re-freeze's moved keys, by
 # with them an Intrinsic row's feature column gone (98a6a567c8, #148 L4) 461, the prelude's 12-line shift in a boot
 # function's definition (c0dc609c1c) 58, #151's lifted functions' definitions 75, #151's one-argument overloads
 # in the platform's own text 2 (1dc10ad1, 28f7933c: undone to the old form); is no longer a prelude duplicate in the
-# platform's own text 2 (428d18a1, 993fe31a at LEGEND_PLATFORM: attributed to c0dc609c1c BY READING, no mechanical
-# undo); the 36 lines with no U line (refused before the universe is read) the same. boot.txt 1,338 -> 1,336
+# platform's own text 2 (428d18a1, 993fe31a at LEGEND_PLATFORM: c0dc609c1c with 624aec3fd8, is's walls, MEASURED by
+# reverting both in the head's sources and re-asking the two: with U, and U+D, undone the stage C forms exactly); the
+# 36 lines with no U line (refused before the universe is read) the same. boot.txt 1,338 -> 1,336
 # lines and boot-normalized.tsv 999 -> 998 (is out of the prelude, 995 elements, 735 hashes the 12-line
 # shift): the same causes in the boot layer, measured on each boot element's record-codec text (the D2 boot probe).
 # cases.jsonl unchanged. None unattributed (attribution-2026-12-08-stageD-element.tsv). lite-element answers all
@@ -182,4 +183,4 @@ attribution-2026-12-02-stageC-element.tsv	the stage C re-freeze's moved keys, by
 # Run B's forms and tags archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/element-forms-java-2026-12-08-stageD.jsonl.zst (19,806,033 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/element-tags-java-2026-12-08-stageD.tsv.zst (1,350,485 bytes), `zstd -d --long=27`, the SHA-256s of
 # their uncompressed texts in element-texts-java-2026-12-08-stageD.sha256 beside them (checked by decompressing them).
 # Previous SHA-256s: answers.tsv 85f47e00143e40cffce6f449add3dd389fcd514ab1d304e8d863380972f192c7, boot.txt 27d2808c8d0c8c0721921848058fb28eb1538a5c435c966da34ff556745f1489, boot-normalized.tsv 8fec1c1f1ee6eed9c8d56709e85ada3d905344d35783a04d7998899edb504749.
-attribution-2026-12-08-stageD-element.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e3e8e7c891461382ed4a10ea087de823b0ec20fc069efb689f55cdd9262922ff
+attribution-2026-12-08-stageD-element.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e03d3e0a65655cf88cc3c04510bbe46b8d402e5bd9efa0e0ea92c3fb5e49f702
