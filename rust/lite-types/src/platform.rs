@@ -125,7 +125,8 @@ constants! {
     ASSERT_ERROR = "meta::pure::functions::asserts::assertError";
     GET_RELATIONAL_CSV_DATA = "meta::relational::testDataGeneration::getRelationalCSVDataFromQuery";
     GENERATE_TEST_DATA = "meta::relational::testDataGeneration::generateTestData";
-    PLAN_TEST_DATA_GENERATION = "meta::relational::testDataGeneration::executionPlan::planTestDataGeneration";
+    // (PLAN_TEST_DATA_GENERATION, the TDG plan handle: deleted by main's build 3, #148 4bd7d5446d, with the plan text
+    // it named -- the merge of main at 2a35b99442, stage D, 2026-12-08)
     GENERATE_SEED_DATA_STRING = "meta::relational::testDataGeneration::generateSeedDataString";
     RUNTIME = "meta::core::runtime::Runtime";
     PACKAGEABLE_RUNTIME = "meta::pure::runtime::PackageableRuntime";

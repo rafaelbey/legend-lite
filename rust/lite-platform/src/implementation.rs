@@ -14,7 +14,6 @@ use lite_builtin::native_fn::Family;
 use lite_model::JStr;
 
 use crate::core_fn::CoreFn;
-use crate::feature::Feature;
 
 /// Where a registered lowering applies.
 #[allow(non_camel_case_types)]
@@ -153,22 +152,19 @@ impl PartialEq for Form {
 }
 
 /// The platform's own implementation; any upstream body is not used. One function may lower in several positions --
-/// one implementation. A feature flag may select another scalar rule for it.
+/// one implementation. (A feature flag selected another scalar rule for it until L4 of main's one-edition program,
+/// 2026-12-03, #148 98a6a567c8: the planner settles a flag into the functions it makes -- the merge of main at
+/// 2a35b99442, stage D, 2026-12-08.)
 #[derive(Clone, Debug, Eq)]
 pub struct Intrinsic {
     positions: Vec<Position>,
-    feature_overrides: Vec<Feature>,
     families: Vec<Family>,
 }
 
 impl Intrinsic {
-    /// `new Intrinsic(positions, featureOverrides, families)`: each set copied, in its order; one with neither a
-    /// position nor a family is refused, as Java's constructor refuses it.
-    pub fn new(
-        positions: &[Position],
-        feature_overrides: &[Feature],
-        families: &[Family],
-    ) -> Result<Intrinsic, IllegalArgument> {
+    /// `new Intrinsic(positions, families)`: each set copied, in its order; one with neither a position nor a family
+    /// is refused, as Java's constructor refuses it.
+    pub fn new(positions: &[Position], families: &[Family]) -> Result<Intrinsic, IllegalArgument> {
         if positions.is_empty() && families.is_empty() {
             return Err(IllegalArgument {
                 message: JStr::from("an intrinsic registers at least one position or family"),
@@ -176,17 +172,12 @@ impl Intrinsic {
         }
         Ok(Intrinsic {
             positions: distinct(positions),
-            feature_overrides: distinct(feature_overrides),
             families: distinct(families),
         })
     }
 
     pub fn positions(&self) -> &[Position] {
         &self.positions
-    }
-
-    pub fn feature_overrides(&self) -> &[Feature] {
-        &self.feature_overrides
     }
 
     pub fn families(&self) -> &[Family] {
@@ -196,9 +187,7 @@ impl Intrinsic {
 
 impl PartialEq for Intrinsic {
     fn eq(&self, other: &Intrinsic) -> bool {
-        same_set(&self.positions, &other.positions)
-            && same_set(&self.feature_overrides, &other.feature_overrides)
-            && same_set(&self.families, &other.families)
+        same_set(&self.positions, &other.positions) && same_set(&self.families, &other.families)
     }
 }
 
@@ -255,25 +244,23 @@ mod tests {
     #[test]
     fn an_intrinsic_registers_a_position_or_a_family() {
         assert_eq!(
-            Intrinsic::new(&[], &[Feature::CORRECT_SQL_SUBSTRING_INDEXING], &[]),
+            Intrinsic::new(&[], &[]),
             Err(IllegalArgument {
                 message: JStr::from("an intrinsic registers at least one position or family")
             })
         );
-        assert!(Intrinsic::new(&[], &[], &[Family::Verdict]).is_ok());
-        assert!(Intrinsic::new(&[Position::SCALAR], &[], &[]).is_ok());
+        assert!(Intrinsic::new(&[], &[Family::Verdict]).is_ok());
+        assert!(Intrinsic::new(&[Position::SCALAR], &[]).is_ok());
     }
 
     #[test]
     fn the_sets_compare_as_sets() {
         let a = Intrinsic::new(
             &[Position::AGGREGATE, Position::SCALAR],
-            &[],
             &[Family::Verdict, Family::Calendar],
         );
         let b = Intrinsic::new(
             &[Position::SCALAR, Position::AGGREGATE, Position::SCALAR],
-            &[],
             &[Family::Calendar, Family::Verdict],
         );
         assert_eq!(a, b);

@@ -151,6 +151,22 @@ fn build() -> LinkedMap<JStr, Wall> {
         CANNOT_IMPLEMENT,
         "REFLECTION: instantiation from a Class value (new(class, id)) — not modeled",
     );
+    // legend-pure's own tests of is (is.pure): testIsPrimitive asks is of two Integers and of two Strings, testIsEnum
+    // of an enumeration's value against an Integer and a String against one. is is identity, and a primitive has
+    // none: the type-checker refuses is with a primitive side at every door, naming == and eq (register S463, the
+    // user's ruling of 2026-12-03; main's c0dc609c1c), so neither body types. Walled with that reason (main's
+    // 2026-12-04; the merge of main at 2a35b99442, stage D, 2026-12-08)
+    for fqn in [
+        "meta::pure::functions::boolean::tests::is::testIsPrimitive",
+        "meta::pure::functions::boolean::tests::is::testIsEnum",
+    ] {
+        put(
+            fqn.to_owned(),
+            CANNOT_IMPLEMENT,
+            "is of a primitive, refused by decision (register S463): a primitive has no identity -- == compares its \
+             value, eq its type and its value",
+        );
+    }
     reasons
 }
 

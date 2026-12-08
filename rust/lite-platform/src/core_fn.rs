@@ -84,7 +84,9 @@ pub enum CoreFn {
     TAKE,
     /// `drop(n)`: SQL OFFSET.
     DROP,
-    /// `slice(start, stop)`.
+    /// `slice(start, stop)`; legend-engine's `sliceAsTheDatabase`, the type-checker's choice for a list's slice in its
+    /// edition (L4 of main's one-edition program, 2026-12-02), is the same construct (main's #148; the merge of main at
+    /// 2a35b99442, stage D, 2026-12-08).
     SLICE,
     /// Relation `extend(~newCol:x|...)`.
     EXTEND,
@@ -368,8 +370,9 @@ mod rows {
         (
             SLICE,
             "SLICE",
-            &["slice"],
+            &["slice", "sliceAsTheDatabase"],
             &[
+                "meta::legend::lite::sliceAsTheDatabase",
                 "meta::pure::functions::collection::slice",
                 "meta::pure::functions::relation::slice",
             ],

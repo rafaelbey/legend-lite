@@ -29,7 +29,6 @@ use lite_model::{ClassMember, Function, FunctionId, JStr, SynthHat};
 
 use crate::core_fn::CoreFn;
 use crate::declaration_table::DeclarationTable;
-use crate::feature::Feature;
 use crate::implementation::{Form, Implementation, Intrinsic, Position, Reason, Refused};
 use crate::registrations::Registrations;
 use crate::walled_bodies::{Kind, Wall};
@@ -133,16 +132,6 @@ impl ImplementationTable {
                     continue;
                 }
                 enum_set_add(positions.entry(id.clone()).or_default(), *position);
-            }
-        }
-        let mut overrides: HashMap<FunctionId, Vec<Feature>> = HashMap::new();
-        for (feature, ids) in registrations.feature_overrides.iter() {
-            for id in as_set(ids) {
-                if declarations.get(id).is_none() {
-                    dangling.push(cat!("feature ", feature.name(), " ", &id.qualified));
-                    continue;
-                }
-                enum_set_add(overrides.entry(id.clone()).or_default(), *feature);
             }
         }
 
@@ -269,12 +258,10 @@ impl ImplementationTable {
 
         // one row per declaration
         let none: Vec<Position> = Vec::new();
-        let no_features: Vec<Feature> = Vec::new();
         let no_families: Vec<Family> = Vec::new();
         let mut rows: Vec<(FunctionId, Implementation)> = Vec::with_capacity(declarations.size());
         for (id, declaration) in declarations.entries() {
             let ps = positions.get(id).unwrap_or(&none);
-            let fo = overrides.get(id).unwrap_or(&no_features);
             let fs = families.get(id).unwrap_or(&no_families);
             let form = forms.get(id).copied();
             let refusal = refused.get(id);
@@ -350,7 +337,7 @@ impl ImplementationTable {
                     ));
                 }
                 Implementation::Intrinsic(
-                    Intrinsic::new(ps, fo, fs).expect("an implemented declaration has a position or a family"),
+                    Intrinsic::new(ps, fs).expect("an implemented declaration has a position or a family"),
                 )
             } else if decided_body {
                 Implementation::Body

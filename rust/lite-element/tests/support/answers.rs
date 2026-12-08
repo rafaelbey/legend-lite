@@ -505,7 +505,8 @@ fn row(r: &Implementation) -> Vec<Vec<u16>> {
         Implementation::Intrinsic(n) => vec![
             units("Intrinsic"),
             names(n.positions(), lite_platform::Position::name),
-            names(n.feature_overrides(), lite_platform::Feature::name),
+            // (an Intrinsic's feature overrides: deleted by main's #148, L4, 98a6a567c8, the column with them, as
+            // ElementAnswers writes the row -- the merge of main at 2a35b99442, stage D, 2026-12-08)
             names(n.families(), lite_builtin::native_fn::Family::name),
         ],
         Implementation::Body | Implementation::PlatformPure | Implementation::Unimplemented => vec![units(r.kind())],

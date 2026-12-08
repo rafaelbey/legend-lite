@@ -18,7 +18,6 @@ use lite_model::linked::LinkedMap;
 use lite_model::{ClassMember, FunctionId, JStr, NativeFunctionDefinition};
 
 use crate::core_fn::CoreFn;
-use crate::feature::Feature;
 use crate::implementation::Position;
 use crate::walled_bodies::Wall;
 
@@ -29,8 +28,6 @@ pub struct Registrations {
     pub catalog: Vec<Arc<NativeFunctionDefinition>>,
     /// Per lowering position, the catalog ids registered there (each a set).
     pub lowering_keys: LinkedMap<Position, Vec<FunctionId>>,
-    /// Per execution feature flag, the ids whose scalar rule the flag replaces (each a set).
-    pub feature_overrides: LinkedMap<Feature, Vec<FunctionId>>,
     /// Per implementer family, its members' overloads (each a list).
     pub families: LinkedMap<Family, Vec<Arc<NativeFunctionDefinition>>>,
     /// Per language form, the exact FQNs whose overloads it owns (each a set).

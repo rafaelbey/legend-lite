@@ -390,8 +390,10 @@ fn declarations_section(out: &mut Out, section: &str, key: Option<&str>, input: 
 
 // ---------------------------------------------------------------- the implementations
 
-/// The platform's registrations, as the lowering assembles them but for its own: no lowering keys, no feature
-/// overrides, no members. The walled natives and each form's FQNs are handed sorted (Java's are hash-ordered).
+/// The platform's registrations, as the lowering assembles them but for its own: no lowering keys, no members (the
+/// feature overrides, their third component, deleted by main's #148, L4, 98a6a567c8 -- the merge of main at
+/// 2a35b99442, stage D, 2026-12-08). The walled natives and each form's FQNs are handed sorted (Java's are
+/// hash-ordered).
 fn platform_registrations() -> Registrations {
     let mut families: LinkedMap<Family, Vec<Arc<NativeFunctionDefinition>>> = LinkedMap::new();
     for f in Family::VALUES {
@@ -441,7 +443,8 @@ fn row(r: &Implementation) -> Vec<String> {
         Implementation::Intrinsic(n) => vec![
             "Intrinsic".to_owned(),
             names(n.positions(), Position::name),
-            names(n.feature_overrides(), Feature::name),
+            // (an Intrinsic's feature overrides: deleted by main's #148, L4, 98a6a567c8, the column with them -- the
+            // merge of main at 2a35b99442, stage D, 2026-12-08)
             names(n.families(), Family::name),
         ],
         Implementation::Body | Implementation::PlatformPure | Implementation::Unimplemented => {
@@ -725,7 +728,8 @@ fn implementation_cases(out: &mut Out) {
         },
     ));
 
-    // every conflict and every dangling registration the builder reports
+    // every conflict and every dangling registration the builder reports (its feature overrides' map and their
+    // dangling "feature ..." line gone with the overrides, main's #148, 98a6a567c8; stage D, 2026-12-08)
     let own = fd("function my::pkg::own(x:Integer[1]):Integer[1] { $x }");
     let own_other = fd("function my::pkg::own(x:String[1]):String[1] { $x }");
     let formed = fd("function my::pkg::formed(x:Integer[1]):Integer[1] { $x }");
@@ -753,13 +757,6 @@ fn implementation_cases(out: &mut Out) {
                 Position::SCALAR,
                 vec![id(&upper), id(&own), unknown("no::such::scalar_Integer_1__Integer_1_")],
             ),
-        ]),
-        feature_overrides: LinkedMap::of([
-            (
-                Feature::CORRECT_SQL_SUBSTRING_INDEXING,
-                vec![id(&upper), unknown("no::such::feature_Integer_1__Integer_1_")],
-            ),
-            (Feature::LEGACY_SQL_NULL_UNSAFE_EQUALS, vec![id(&lower)]),
         ]),
         families: LinkedMap::of([
             (
