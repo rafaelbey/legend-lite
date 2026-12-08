@@ -23031,3 +23031,54 @@ chunk), 7 (legend-engine's ARROW_IPC zstd frame states no content size), 8 and 9
   whole answers sent in one piece (a thread held, no database), request bodies read, and
   enough clients stalled at once to hold the pool's threads, each for up to the limit. `stop()` waits for its
   handlers, 10 s at most. Held JSON answers now run concurrently (peak memory up to the pool's size of them).
+
+## 2026-12-08 — The Arrow data path's P1: spikes S1 to S5 (measure only; nothing lands)
+
+The plan is `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md` (P1). The records are `docs/records/arrow-p1-spikes-2026-12-08/`;
+its README names each spike's branch on the contributor's fork and its commits, and each record holds its commands,
+raw numbers and what it did not verify. All five spikes passed. S6, Snowflake's ADBC driver, waits for credentials.
+Every spike started from P0's `841c5bf3e4` and was measured on macOS arm64 (M4 Max). The timings below are
+PRELIMINARY: other builds ran on the machine while they were taken. A quiet re-run, one spike at a time, is recorded
+in the records' README and replaces them when it lands.
+
+- **S1 (DuckDB's ADBC driver through FFM), PASS.**
+  - `duckdb_jdbc` 1.5.6.0's library exports `duckdb_adbc_init` on all four platforms it ships. It is an ADBC 1.1.0
+    driver when asked, with cancel; it fills 54 of its slots and no `release`.
+  - A binding of 12 ADBC functions, resolved from the image the JDBC driver already loads, streams the scorecard's
+    10M x 5 to IPC bytes in 258 ms (median of 7, the pre-registered row: headers from the buffers' lengths, DuckDB's
+    buffers as they are). The repository's copying writer takes 363 ms; the raw JDBC read takes 5,515 ms.
+  - pyarrow reads values equal to JDBC's getters: 0 differences in 10M rows; DECIMAL compared by unscaled value and
+    scale, TIMESTAMP by epoch microseconds.
+  - 25 cycles leak nothing by an exact release count and the allocator's statistics. Native Memory Tracking cannot
+    see DuckDB's memory: a planted 608 MB leak a cycle left it flat. No leak witness was tried on Linux, where the
+    library carries its own jemalloc.
+- **S2 (the batch's buffers behind an accessor), PASS.**
+  - `result.Batch` holds a `Batch.Representation` (`ByteBuffer`s, no FFM or exec type), with `exec.ArrowBackedBatch`
+    exec-side.
+  - `//core:arrow_writer_test` is green (14 tests, 3 new).
+  - `//wasm:planner`, `//wasm:engine_planner` and `//native:compiler` build with no exec jar on their classpaths. The
+    planner's module is byte-identical; the native image's reachable types, fields and methods are unchanged (14,261,
+    20,688, 61,803). The engine planner grows 136 bytes: the writer's framing branch.
+  - One guard row: `JavaEvalLedgerTest.EXEC_CLASSES`.
+- **S3 (where the FFM downcalls live), PASS.**
+  - The downcalls are in `//adbc`, outside the judged jars; exec's glue is in `com.legend.exec`
+    (`core/src/main/adbc`).
+  - `//core:guardrails`, `//core:census`, `//core:guardrails_edge` and `//compatibility/test-runner:guardrails` are
+    green after seven edits, one a loosened rule (`EXEC_MAY_REACH` + `com.legend.adbc`).
+  - On the judged jars, `REFLECTION_BANNED` fails only the binding's two `invokeExact` calls.
+  - No ArchUnit rule or census scan reads `//adbc`, and no guard watches `--enable-native-access`.
+- **S4 (the JDK server against Jetty 12, 515 MB off-heap, loopback), PASS.**
+  - One client: the JDK server, chunked as P0 streams, spends 0.25-0.26 s of server CPU; Jetty 12.1.16 spends
+    0.06-0.08 s.
+  - Eight clients (4.12 GB): the JDK spends 10.0-10.1 s at 1.7-1.8 GB/s; Jetty spends 1.3-2.9 s at 3.3-6.4 GB/s.
+  - The cost is the JDK's chunked encoder (4,096-byte chunks, 125,733 an answer), not the heap copies; with the
+    length stated, the JDK costs about what Jetty does. `WriteStall` costs nothing measurable.
+  - Five jars (2.38 MB) pass `CompileOnlyTest` and `//core:guardrails` with two edits (a `not_layers` line,
+    slf4j-api pinned at 2.0.12). `ClasspathTest` is incompatible on macOS and was not run.
+- **S5 (one DuckDB database through JDBC and FFM), PASS by its second clause.**
+  - No supported mechanism shares an in-memory database between DuckDB's JDBC driver and its ADBC driver or C API.
+    Each was tried, writing a row through one route and reading it through the other.
+  - A held database is therefore all-JDBC (today's) or all-ADBC (one kept `AdbcDatabase` on `:memory:`).
+  - Hazards found: `:memory:NAME` through ADBC is a file in the working directory; one file opened by both routes is
+    two diverging instances, with no refusal; the export's bytes under a null slot differ from run to run.
+- **Not measured:** Linux, Windows, CI, the database lanes, the full round, and an independent audit.
