@@ -1,0 +1,1024 @@
+
+==== driver
+wheel adbc_driver_snowflake-1.11.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl sha256 07b5edbeb1b85be0882d7095641df26a24b3b4c2ba4d8edda35e3bbe89e70a06 (pinned)
+library libadbc_driver_snowflake.so 66898528 bytes
+jdbc snowflake-jdbc-4.4.0.jar sha256 eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0 (pinned)
+openjdk version "25.0.5.1" 2026-11-17 LTS
+rows 10000000, rounds 3, warm 1, reps 2, cycles 12, phases: types signals rate cycles
+
+==== load before
+%CPU COMMAND
+ 0.0 docker-init
+ 0.0 bash
+ 0.0 bash
+ 0.0 ps
+ 0.0 head
+
+==== types (decision 6)
+MEM before-load rss=89.7 MiB peak_rss=89.1 MiB footprint=n/a threads=19
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 4 ms, 55 of 55 function slots filled; MEM rss=139.8 MiB peak_rss=139.4 MiB footprint=n/a threads=25
+TYPES use_high_precision=true VALUES OK (rows 1000/1000, id sum 499500/499500, bucket nulls 100/100)
+  ID format=d:38,0 nullable=false metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+  NAME format=u nullable=false metadata={logicalType=TEXT, precision=38, scale=0, charLength=134217728, byteLength=134217728, finalType=T}
+  AMOUNT format=d:18,2 nullable=false metadata={logicalType=FIXED, precision=18, scale=2, charLength=0, byteLength=8, finalType=T}
+  TS format=tsn: nullable=false metadata={logicalType=TIMESTAMP_NTZ, precision=0, scale=9, charLength=0, byteLength=16, finalType=T}
+  BUCKET format=d:38,0 nullable=true metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+TYPES use_high_precision=false VALUES OK (rows 1000/1000, id sum 499500/499500, bucket nulls 100/100)
+  ID format=l nullable=false metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+  NAME format=u nullable=false metadata={logicalType=TEXT, precision=38, scale=0, charLength=134217728, byteLength=134217728, finalType=T}
+  AMOUNT format=g nullable=false metadata={logicalType=FIXED, precision=18, scale=2, charLength=0, byteLength=8, finalType=T}
+  TS format=tsn: nullable=false metadata={logicalType=TIMESTAMP_NTZ, precision=0, scale=9, charLength=0, byteLength=16, finalType=T}
+  BUCKET format=l nullable=true metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+COUNTS streams 6/6, schemas 6/6, arrays 6/6; the producer left the release pointer set after release: 6 {stream=6} (each released once)
+
+==== signals: plain (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=121.2 MiB peak_rss=120.3 MiB footprint=n/a threads=25
+LOADED libadbc_driver_snowflake.so: load 1 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=170.9 MiB peak_rss=170.4 MiB footprint=n/a threads=31
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=613 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 49570), fetch alive=true
+2026-12-09 20:27:05
+Full thread dump OpenJDK 64-Bit Server VM (25.0.5.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-25.0.5.1+2 (25.0.5.1+2) (build 25.0.5.1+2-LTS)
+Threads class SMR info:
+_java_thread_list=0x0000ffffa853d9a0, length=13, elements={
+0x0000ffffa802a7a0, 0x0000ffffa8356a50, 0x0000ffffa8357b30, 0x0000ffffa8359090,
+0x0000ffffa835a9e0, 0x0000ffffa835c290, 0x0000ffffa835e0d0, 0x0000ffffa835faf0,
+0x0000ffff4c09ea30, 0x0000ffffa8398330, 0x0000ffffa839b500, 0x0000ffff50263d20,
+0x0000ffffa853cf50
+}
+   No compile task
+   No compile task
+   No compile task
+   Compiling: 1371 % !   3       s6.S6::signals @ 297 (704 bytes)
+JNI global refs: 18, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 88064K, used 6688K [0x0000000080000000, 0x0000000100000000)
+  region size 1024K, 0 young (0K), 0 survivors (0K)
+ Metaspace       used 5466K, committed 5824K, reserved 1114112K
+  class space    used 622K, committed 832K, reserved 1048576K
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+EXERCISE sigpipe: IOException: Broken pipe, fetch alive=true
+S6-EXERCISES-DONE
+STREAM signals rows=10000000 batches=898 exec_ms=2108 first_ms=2110 total_ms=8692 rows_per_s=1150459 rows_per_s_after_first=1519415 cpu_ms=3042 id_sum=49999995000000 bucket_nulls=1000000 rss=223.3 MiB peak_rss=355.4 MiB footprint=n/a threads=36
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 900/900; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (25 threads); hs_err files: 0
+SIGNALS plain: PASS
+
+==== signals: xcheck-jni (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=123.3 MiB peak_rss=122.2 MiB footprint=n/a threads=26
+LOADED libadbc_driver_snowflake.so: load 1 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=173.0 MiB peak_rss=172.3 MiB footprint=n/a threads=32
+Warning: SIGSEGV handler modified!
+Warning: SIGILL handler modified!
+Warning: SIGFPE handler modified!
+Warning: SIGBUS handler modified!
+Warning: SIGUSR2 handler modified!
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+Consider using jsig library.
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=814 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 49568), fetch alive=true
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+2026-12-09 20:27:15
+Full thread dump OpenJDK 64-Bit Server VM (25.0.5.1+2-LTS mixed mode, sharing)
+                 JDK version: OpenJDK Runtime Environment Temurin-25.0.5.1+2 (25.0.5.1+2) (build 25.0.5.1+2-LTS)
+Threads class SMR info:
+_java_thread_list=0x0000ffff9860bec0, length=15, elements={
+0x0000ffff9802a780, 0x0000ffff98356af0, 0x0000ffff98357bd0, 0x0000ffff98359130,
+0x0000ffff9835aa80, 0x0000ffff9835c330, 0x0000ffff9835e120, 0x0000ffff9835fb40,
+0x0000ffff3c0a6e30, 0x0000ffff983a02c0, 0x0000ffff983a34b0, 0x0000ffff3c0ac270,
+0x0000ffff342a7e20, 0x0000ffff9857bd40, 0x0000ffff9860e9b0
+}
+   No compile task
+   No compile task
+   No compile task
+   No compile task
+   No compile task
+JNI global refs: 17, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 14336K, used 2993K [0x0000000080000000, 0x0000000100000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 5566K, committed 5952K, reserved 1114112K
+  class space    used 636K, committed 832K, reserved 1048576K
+EXERCISE sigpipe: IOException: Broken pipe, fetch alive=true
+S6-EXERCISES-DONE
+STREAM signals rows=10000000 batches=899 exec_ms=1780 first_ms=1782 total_ms=8327 rows_per_s=1200864 rows_per_s_after_first=1527830 cpu_ms=2937 id_sum=49999995000000 bucket_nulls=1000000 rss=224.1 MiB peak_rss=317.3 MiB footprint=n/a threads=36
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.so, mask=11100100110111111111111111111110, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 901/901; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (26 threads); hs_err files: 0
+SIGNALS xcheck-jni: PASS
+
+==== rate: 3 rounds of adbc, jdbc8, jdbc1 (1 warm-up and 2 timed runs each)
+---- round 1 adbc 20:27:22
+MEM before-load rss=89.7 MiB peak_rss=89.0 MiB footprint=n/a threads=19
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=139.7 MiB peak_rss=139.2 MiB footprint=n/a threads=25
+CONNECTED in 525 ms; MEM rss=167.1 MiB peak_rss=169.6 MiB footprint=n/a threads=33
+WARM adbc rep=1 rows=10000000 batches=900 exec_ms=1687 first_ms=1689 total_ms=8536 rows_per_s=1171422 rows_per_s_after_first=1460432 cpu_ms=2987 id_sum=49999995000000 bucket_nulls=1000000 rss=193.9 MiB peak_rss=328.3 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=1 rows=10000000 batches=899 exec_ms=1885 first_ms=1886 total_ms=9203 rows_per_s=1086555 rows_per_s_after_first=1366719 cpu_ms=3035 id_sum=49999995000000 bucket_nulls=1000000 rss=210.3 MiB peak_rss=369.9 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=2 rows=10000000 batches=899 exec_ms=1932 first_ms=1933 total_ms=9883 rows_per_s=1011814 rows_per_s_after_first=1257848 cpu_ms=2952 id_sum=49999995000000 bucket_nulls=1000000 rss=302.6 MiB peak_rss=489.2 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+COUNTS streams 5/5, schemas 5/5, arrays 2700/2700; the producer left the release pointer set after release: 5 {stream=5} (each released once)
+---- round 1 jdbc8 20:27:51
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:51 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,018 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:52 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:52 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,415 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,416 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,416 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:27:53 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,006 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:53 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2665 ms; MEM rss=207.3 MiB peak_rss=244.8 MiB footprint=n/a threads=40
+Dec 09, 2026 8:27:54 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,413 ms, timeout: 1,000 ms
+Dec 09, 2026 8:27:54 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc8 rep=1 rows=10000000 parts=48 exec_ms=1894 first_ms=1901 total_ms=9874 rows_per_s=1012724 rows_per_s_after_first=1254225 cpu_ms=4548 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.8 MiB uncompressed=639.8 MiB rss=520.7 MiB peak_rss=647.4 MiB footprint=n/a threads=40
+  VALUES OK
+ROW jdbc8 rep=1 rows=10000000 parts=48 exec_ms=1827 first_ms=1828 total_ms=9283 rows_per_s=1077142 rows_per_s_after_first=1341315 cpu_ms=3195 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=550.0 MiB peak_rss=647.4 MiB footprint=n/a threads=38
+  VALUES OK
+ROW jdbc8 rep=2 rows=10000000 parts=48 exec_ms=1763 first_ms=1764 total_ms=8581 rows_per_s=1165260 rows_per_s_after_first=1466876 cpu_ms=3108 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=616.3 MiB peak_rss=691.8 MiB footprint=n/a threads=37
+  VALUES OK
+---- round 1 jdbc1 20:28:22
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:23 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,017 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:24 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,417 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,417 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,414 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:28:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:28:25 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:28:25 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,007 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:25 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2748 ms; MEM rss=223.2 MiB peak_rss=261.1 MiB footprint=n/a threads=39
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+Dec 09, 2026 8:28:26 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,409 ms, timeout: 1,000 ms
+Dec 09, 2026 8:28:26 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1805 first_ms=1806 total_ms=52845 rows_per_s=189231 rows_per_s_after_first=195930 cpu_ms=5936 id_sum=49999995000000 bucket_nulls=1000000 rss=437.3 MiB peak_rss=474.2 MiB footprint=n/a threads=39
+  VALUES OK
+ROW jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1799 first_ms=1799 total_ms=15538 rows_per_s=643561 rows_per_s_after_first=727877 cpu_ms=4519 id_sum=49999995000000 bucket_nulls=1000000 rss=450.5 MiB peak_rss=487.7 MiB footprint=n/a threads=34
+  VALUES OK
+ROW jdbc1 rep=2 rows=10000000 parts=1 exec_ms=1797 first_ms=1797 total_ms=14592 rows_per_s=685292 rows_per_s_after_first=781587 cpu_ms=4106 id_sum=49999995000000 bucket_nulls=1000000 rss=493.6 MiB peak_rss=530.9 MiB footprint=n/a threads=34
+  VALUES OK
+---- round 2 adbc 20:29:49
+MEM before-load rss=89.7 MiB peak_rss=88.8 MiB footprint=n/a threads=20
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=139.7 MiB peak_rss=139.3 MiB footprint=n/a threads=26
+CONNECTED in 553 ms; MEM rss=163.0 MiB peak_rss=164.0 MiB footprint=n/a threads=33
+WARM adbc rep=1 rows=10000000 batches=897 exec_ms=1759 first_ms=1761 total_ms=9644 rows_per_s=1036892 rows_per_s_after_first=1268558 cpu_ms=3317 id_sum=49999995000000 bucket_nulls=1000000 rss=353.3 MiB peak_rss=734.2 MiB footprint=n/a threads=32
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=1 rows=10000000 batches=900 exec_ms=2286 first_ms=2288 total_ms=8820 rows_per_s=1133763 rows_per_s_after_first=1530908 cpu_ms=2776 id_sum=49999995000000 bucket_nulls=1000000 rss=233.5 MiB peak_rss=734.2 MiB footprint=n/a threads=32
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=2 rows=10000000 batches=901 exec_ms=1949 first_ms=1950 total_ms=8808 rows_per_s=1135280 rows_per_s_after_first=1458151 cpu_ms=2859 id_sum=49999995000000 bucket_nulls=1000000 rss=227.8 MiB peak_rss=734.2 MiB footprint=n/a threads=32
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+COUNTS streams 5/5, schemas 5/5, arrays 2700/2700; the producer left the release pointer set after release: 5 {stream=5} (each released once)
+---- round 2 jdbc8 20:30:17
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,018 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,016 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,020 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,418 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,418 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,421 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:19 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,008 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2728 ms; MEM rss=203.3 MiB peak_rss=238.8 MiB footprint=n/a threads=40
+Dec 09, 2026 8:30:20 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,410 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:20 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc8 rep=1 rows=10000000 parts=49 exec_ms=2074 first_ms=2080 total_ms=8472 rows_per_s=1180261 rows_per_s_after_first=1564386 cpu_ms=4811 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=608.0 MiB peak_rss=751.6 MiB footprint=n/a threads=40
+  VALUES OK
+ROW jdbc8 rep=1 rows=10000000 parts=48 exec_ms=1964 first_ms=1965 total_ms=8504 rows_per_s=1175779 rows_per_s_after_first=1529137 cpu_ms=3426 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=637.5 MiB peak_rss=751.6 MiB footprint=n/a threads=40
+  VALUES OK
+ROW jdbc8 rep=2 rows=10000000 parts=48 exec_ms=1757 first_ms=1758 total_ms=8260 rows_per_s=1210592 rows_per_s_after_first=1538065 cpu_ms=3180 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=657.0 MiB peak_rss=751.6 MiB footprint=n/a threads=43
+  VALUES OK
+---- round 2 jdbc1 20:30:46
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,017 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,017 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,018 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,418 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,417 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,417 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:30:48 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,007 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2691 ms; MEM rss=217.2 MiB peak_rss=255.1 MiB footprint=n/a threads=38
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+Dec 09, 2026 8:30:49 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,413 ms, timeout: 1,000 ms
+Dec 09, 2026 8:30:49 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1778 first_ms=1780 total_ms=51653 rows_per_s=193596 rows_per_s_after_first=200507 cpu_ms=5719 id_sum=49999995000000 bucket_nulls=1000000 rss=459.4 MiB peak_rss=496.4 MiB footprint=n/a threads=39
+  VALUES OK
+ROW jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1788 first_ms=1788 total_ms=14907 rows_per_s=670822 rows_per_s_after_first=762306 cpu_ms=4337 id_sum=49999995000000 bucket_nulls=1000000 rss=470.6 MiB peak_rss=517.6 MiB footprint=n/a threads=34
+  VALUES OK
+ROW jdbc1 rep=2 rows=10000000 parts=1 exec_ms=2010 first_ms=2010 total_ms=15616 rows_per_s=640347 rows_per_s_after_first=734961 cpu_ms=4266 id_sum=49999995000000 bucket_nulls=1000000 rss=473.6 MiB peak_rss=517.6 MiB footprint=n/a threads=34
+  VALUES OK
+---- round 3 adbc 20:32:11
+MEM before-load rss=91.8 MiB peak_rss=91.1 MiB footprint=n/a threads=20
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=141.8 MiB peak_rss=141.1 MiB footprint=n/a threads=26
+CONNECTED in 1496 ms; MEM rss=166.3 MiB peak_rss=169.5 MiB footprint=n/a threads=33
+WARM adbc rep=1 rows=10000000 batches=899 exec_ms=1890 first_ms=1891 total_ms=11215 rows_per_s=891595 rows_per_s_after_first=1072491 cpu_ms=3527 id_sum=49999995000000 bucket_nulls=1000000 rss=171.1 MiB peak_rss=339.5 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=1 rows=10000000 batches=897 exec_ms=1896 first_ms=1897 total_ms=9486 rows_per_s=1054174 rows_per_s_after_first=1317758 cpu_ms=3213 id_sum=49999995000000 bucket_nulls=1000000 rss=171.4 MiB peak_rss=377.4 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=2 rows=10000000 batches=899 exec_ms=1849 first_ms=1851 total_ms=9803 rows_per_s=1020082 rows_per_s_after_first=1257575 cpu_ms=3180 id_sum=49999995000000 bucket_nulls=1000000 rss=179.5 MiB peak_rss=377.4 MiB footprint=n/a threads=31
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+COUNTS streams 5/5, schemas 5/5, arrays 2697/2697; the producer left the release pointer set after release: 5 {stream=5} (each released once)
+---- round 3 jdbc8 20:32:44
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,018 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,416 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,420 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,420 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:32:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:32:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:32:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,008 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2928 ms; MEM rss=199.3 MiB peak_rss=236.9 MiB footprint=n/a threads=39
+Dec 09, 2026 8:32:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,409 ms, timeout: 1,000 ms
+Dec 09, 2026 8:32:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc8 rep=1 rows=10000000 parts=49 exec_ms=1798 first_ms=1804 total_ms=8666 rows_per_s=1153871 rows_per_s_after_first=1457253 cpu_ms=4567 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=513.6 MiB peak_rss=650.9 MiB footprint=n/a threads=39
+  VALUES OK
+ROW jdbc8 rep=1 rows=10000000 parts=48 exec_ms=2209 first_ms=2210 total_ms=10177 rows_per_s=982585 rows_per_s_after_first=1255208 cpu_ms=3395 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.8 MiB uncompressed=639.8 MiB rss=579.2 MiB peak_rss=708.5 MiB footprint=n/a threads=41
+  VALUES OK
+ROW jdbc8 rep=2 rows=10000000 parts=48 exec_ms=1712 first_ms=1712 total_ms=8855 rows_per_s=1129214 rows_per_s_after_first=1400021 cpu_ms=3153 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.8 MiB uncompressed=639.8 MiB rss=580.4 MiB peak_rss=708.5 MiB footprint=n/a threads=44
+  VALUES OK
+---- round 3 jdbc1 20:33:16
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:16 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,017 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:17 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:17 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,415 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,414 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,414 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: Network is unreachable
+Dec 09, 2026 8:33:18 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,007 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:18 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: Network is unreachable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+CONNECTED in 2688 ms; MEM rss=217.4 MiB peak_rss=253.1 MiB footprint=n/a threads=42
+Dec 09, 2026 8:33:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,407 ms, timeout: 1,000 ms
+Dec 09, 2026 8:33:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketTimeoutException: Connect timed out, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/work/dl-jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1815 first_ms=1816 total_ms=52188 rows_per_s=191613 rows_per_s_after_first=198521 cpu_ms=6057 id_sum=49999995000000 bucket_nulls=1000000 rss=452.6 MiB peak_rss=489.5 MiB footprint=n/a threads=39
+  VALUES OK
+ROW jdbc1 rep=1 rows=10000000 parts=1 exec_ms=2065 first_ms=2065 total_ms=14730 rows_per_s=678866 rows_per_s_after_first=789606 cpu_ms=4188 id_sum=49999995000000 bucket_nulls=1000000 rss=463.7 MiB peak_rss=500.8 MiB footprint=n/a threads=34
+  VALUES OK
+ROW jdbc1 rep=2 rows=10000000 parts=1 exec_ms=1847 first_ms=1847 total_ms=14829 rows_per_s=674320 rows_per_s_after_first=770311 cpu_ms=4177 id_sum=49999995000000 bucket_nulls=1000000 rss=464.7 MiB peak_rss=502.1 MiB footprint=n/a threads=34
+  VALUES OK
+
+==== rate: medians of the timed runs
+route   n    total s (min-max)     rows/s  first s  rows/s after first   cpu s  peak rss
+adbc    6    9.34 (8.81-9.88)      1.07M     1.92               1.34M    2.99    734 MiB
+jdbc8   6    8.72 (8.26-10.18)      1.15M     1.80               1.43M    3.19    752 MiB
+jdbc1   6   14.87 (14.59-15.62)      0.67M     1.82               0.77M    4.23    531 MiB
+
+==== cycles: 12 in one JVM, with NMT
+MEM before-load rss=89.8 MiB peak_rss=89.1 MiB footprint=n/a threads=19
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=139.8 MiB peak_rss=139.3 MiB footprint=n/a threads=25
+CONNECTED rss=163.1 MiB peak_rss=166.2 MiB footprint=n/a threads=32 nmt_committed=267701 KiB malloc_in_use=39.2 MiB
+CYCLE 1 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8023 rss=193.7 MiB peak_rss=311.6 MiB footprint=n/a threads=30 nmt_committed=260014 KiB malloc_in_use=32.8 MiB malloc_peak_in_use=n/a
+CYCLE 2 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8149 rss=499.2 MiB peak_rss=1003.1 MiB footprint=n/a threads=31 nmt_committed=259598 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CYCLE 3 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8143 rss=270.6 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=261516 KiB malloc_in_use=34.3 MiB malloc_peak_in_use=n/a
+CYCLE 4 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8344 rss=274.8 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259670 KiB malloc_in_use=32.5 MiB malloc_peak_in_use=n/a
+CYCLE 5 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8420 rss=260.7 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259402 KiB malloc_in_use=32.3 MiB malloc_peak_in_use=n/a
+CYCLE 6 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8381 rss=261.8 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=261711 KiB malloc_in_use=34.5 MiB malloc_peak_in_use=n/a
+CYCLE 7 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8342 rss=263.8 MiB peak_rss=1003.1 MiB footprint=n/a threads=33 nmt_committed=259649 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CYCLE 8 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8239 rss=269.3 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259586 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CYCLE 9 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8485 rss=277.4 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259490 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CYCLE 10 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8442 rss=291.3 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259622 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CYCLE 11 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8719 rss=277.9 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259895 KiB malloc_in_use=32.5 MiB malloc_peak_in_use=n/a
+CYCLE 12 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8777 rss=277.3 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=259601 KiB malloc_in_use=32.4 MiB malloc_peak_in_use=n/a
+CLOSED rss=276.4 MiB peak_rss=1003.1 MiB footprint=n/a threads=32 nmt_committed=260258 KiB
+COUNTS streams 14/14, schemas 14/14, arrays 10787/10787; the producer left the release pointer set after release: 14 {stream=14} (each released once)
+
+==== load after
+%CPU COMMAND
+ 0.0 bash
+ 0.0 bash
+ 0.0 docker-init
+ 0.0 bash
+ 0.0 sleep
+ 0.0 ps
+ 0.0 head
+
+==== load samples (all processes' %CPU, every 5 s)
+20:27:00 0
+20:27:05 23
+20:27:10 34
+20:27:15 22
+20:27:20 34
+20:27:25 12
+20:27:30 33
+20:27:35 30
+20:27:40 34
+20:27:45 32
+20:27:50 32
+20:27:55 38
+20:28:00 44
+20:28:05 43
+20:28:10 39
+20:28:15 39
+20:28:20 39
+20:28:25 48
+20:28:30 30
+20:28:35 23
+20:28:40 19
+20:28:45 18
+20:28:50 17
+20:28:55 15
+20:29:00 14
+20:29:05 14
+20:29:10 14
+20:29:15 13
+20:29:20 13
+20:29:25 14
+20:29:30 16
+20:29:35 16
+20:29:40 17
+20:29:45 18
+20:29:50 21
+20:29:55 29
+20:30:00 32
+20:30:05 31
+20:30:10 30
+20:30:15 32
+20:30:20 51
+20:30:25 52
+20:30:30 49
+20:30:35 48
+20:30:40 45
+20:30:45 45
+20:30:50 37
+20:30:55 29
+20:31:00 22
+20:31:05 19
+20:31:10 16
+20:31:15 16
+20:31:20 15
+20:31:25 15
+20:31:30 14
+20:31:35 14
+20:31:40 13
+20:31:45 14
+20:31:50 15
+20:31:55 16
+20:32:00 17
+20:32:05 18
+20:32:10 18
+20:32:15 8
+20:32:20 26
+20:32:25 28
+20:32:30 28
+20:32:35 30
+20:32:40 30
+20:32:45 86
+20:32:50 37
+20:32:55 46
+20:33:00 40
+20:33:05 41
+20:33:10 39
+20:33:15 39
+20:33:20 35
+20:33:25 28
+20:33:30 22
+20:33:35 19
+20:33:40 18
+20:33:45 17
+20:33:50 16
+20:33:55 15
+20:34:00 14
+20:34:05 14
+20:34:10 14
+20:34:15 14
+20:34:20 15
+20:34:25 16
+20:34:30 17
+20:34:35 18
+20:34:40 19
+20:34:45 29
+20:34:51 37
+20:34:56 34
+20:35:01 32
+20:35:06 35
+20:35:11 34
+20:35:16 34
+20:35:21 34
+20:35:26 33
+20:35:31 34
+20:35:36 33
+20:35:41 34
+20:35:46 34
+20:35:51 33
+20:35:56 34
+20:36:01 33
+20:36:06 34
+20:36:11 34
+20:36:16 33
+20:36:21 34
+work directory: /work

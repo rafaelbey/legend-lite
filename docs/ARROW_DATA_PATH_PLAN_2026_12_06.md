@@ -305,7 +305,7 @@ branches it names), and the `docs/GATES.md` entry of 2026-12-08. Every spike pas
 | S3 | PASS | The downcalls in `//adbc`, outside the judged jars; exec's glue in `com.legend.exec`. Both guardrail suites green after seven guard edits, one of them a loosened rule (`EXEC_MAY_REACH` + `com.legend.adbc`). No existing guard reads `//adbc` |
 | S4 | PASS | The JDK server's cost is its 4,096-byte chunked encoder, not the heap copies. Jetty 12 saves 0.28-0.31 s of server CPU per GB at 1 client and 1.2-1.8 s at 8 (the quiet re-run; 0.33-0.39 and 1.6-2.1 preliminary). That is about 2% of today's 7 s answer, and the JDK's serving cost would be 14-17% of P2's |
 | S5 | PASS (second clause) | Nothing shares an in-memory database between DuckDB's JDBC driver and its ADBC driver or C API. A held database's route is all-JDBC (today's) or all-ADBC (one kept `AdbcDatabase` on `:memory:`) |
-| S6 | PASS (the rate PRELIMINARY) | adbc-driver-snowflake 1.11.0 (Go) loads and streams 10M x 5 inside the JVM through the same driver-agnostic FFM binding. Go replaces the JVM's SIGSEGV, SIGBUS, SIGFPE and SIGPIPE handlers and forwards to them; every JVM path that relies on a signal still worked (implicit null checks, stack overflow, GC, SIGPIPE, SIGQUIT, SIGTERM), plain and under `-Xcheck:jni`. No leak over 12 cycles (macOS's footprint fell back to 137 MiB). On a home link the two fast routes moved together, consistent with the link capping both: ADBC 1.09M rows/s, JDBC on 8 threads 1.07M, with ADBC at about half the CPU in four runs of six. Decision 6 measured |
+| S6 | PASS (the rate PRELIMINARY) | adbc-driver-snowflake 1.11.0 (Go) loads and streams 10M x 5 inside the JVM through the same driver-agnostic FFM binding. Go replaces the JVM's SIGSEGV, SIGBUS, SIGFPE and SIGPIPE handlers and forwards to them; every JVM path that relies on a signal still worked (implicit null checks, stack overflow, GC, SIGPIPE, SIGQUIT, SIGTERM), plain and under `-Xcheck:jni`, on macOS arm64 and on Linux arm64 (one run, in Docker on the same Mac). No leak over 12 cycles (macOS's footprint fell back to 137 MiB; Linux's resident size held at 261-291 MiB), though one stream peaked at 1,003 MiB on Linux. On a home link the two fast routes moved together, consistent with the link capping both: ADBC 1.09M rows/s and JDBC on 8 threads 1.07M on macOS, 1.07M and 1.15M on Linux. CPU per answer is unsettled: ADBC took about half of JDBC's in four macOS runs of six, and about as much on Linux. Decision 6 measured, the same on both |
 
 What the spikes put to the owner: decisions 1, 3 and 11 (11 is new: which route P2 builds for DuckDB, and a held
 database's), each PROPOSED by the contributor on 2026-12-08 from the spikes' evidence, decision 2's evidence (S4), and decision 6's measurement (S6, put to the owner at P4). What P2 must handle
@@ -370,15 +370,17 @@ rows are unchanged or each moved with a dated row; each query's count of columns
    arrives as float64, which is lossy).
 2. The timestamp unit per slot; the Arrow type of an Integer column held as `NUMBER(38,0)` (decision 6).
 3. A concurrency test: twice the core count of slow queries at once, no stall. It also watches the Go GC the driver
-   forces at every stream release (S6).
+   forces at every stream release (S6), and records the peak resident size: one 10M stream peaked at 1,003 MiB on
+   Linux against a steady 261-291 MiB (S6's run 6).
 4. A chunk read that fails part way (S6: a connection reset while the machine slept ended a stream with
    `ADBC_STATUS_IO`, no retry seen): retried by the driver, or the query's failure refused by name; JDBC retries a
    chunk today.
 
 DONE WHEN: `//pct:pct_snowflake` and channel B on Snowflake at JDBC's counts; a rate at 10M rows set from S6 (for
 reference: lite's JDBC route today 0.81M rows/s, ADBC through JNI 1.84M; the 2.0M of JDBC on 8 threads is a route Q4
-rules out); no float64 column for a decimal slot. S6's own run, 2026-12-09, was on a home link where ADBC and
-8-thread JDBC moved together (1.09M and 1.07M rows/s), consistent with the link capping both, so it is PRELIMINARY: the rate is set from S6's harness
+rules out); no float64 column for a decimal slot. S6's own runs, 2026-12-09, were on a home link where ADBC and
+8-thread JDBC moved together (1.09M and 1.07M rows/s on macOS; 1.07M and 1.15M on Linux arm64 in Docker, the link read
+at about 130 Mbit/s), consistent with the link capping both, so they are PRELIMINARY: the rate is set from S6's harness
 (`spikes/arrow-p1/s6/run.sh`) run where P4's lanes run, on a link faster than both routes.
 
 ### P5. Databricks, Postgres, then the rest

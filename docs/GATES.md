@@ -23143,5 +23143,34 @@ run ran awake (the power log).
 - **Findings for P2 and P4:** the stream's release callback leaves its `release` pointer set; every stream release
   calls `runtime.GC()`; a mid-chunk reset (here, across the machine's sleep) was not retried; on macOS memory is read
   by the footprint.
-- **Not measured:** Linux, Windows, a rate on a link faster than the routes, ADBC through JNI, CI, the database lanes,
-  and an independent audit.
+- **Not measured:** Linux (arm64 was measured the same day: the entry below), Windows, a rate on a link faster than
+  the routes, ADBC through JNI, CI, the database lanes, and an independent audit.
+
+## 2026-12-09 — The Arrow data path's P1: spike S6 on Linux arm64, in Docker (measure only; nothing lands)
+
+Run 6 of S6, recorded in `docs/records/arrow-p1-spikes-2026-12-08/S6-snowflake-adbc-ffm.md`, its raw output in
+`S6-runs/run6-*`. The harness ran unmodified at `claude/arrow-p1-s6`'s f9e5cd125d, whose README notes, before this run,
+what Linux changed in it. Every phase ran once, 15:26-15:36 EST:
+- the place: a container (`eclipse-temurin:25-jdk`: Ubuntu 26.04.1, glibc 2.43, Temurin 25.0.5.1) under Docker
+  Desktop's arm64 Linux VM (16 CPUs, 9.7 GiB) on the Mac of runs 1-5, on mains power and awake;
+- the link: the same home link, about 130 Mbit/s read from a PyPI download;
+- the queries: 41 of 10M rows against the same warehouse, generated inside the query, no table created.
+
+A cloud container, for a rate on a faster link, was tried twice and neither run started (the first could not access
+the repository), so that run is set aside.
+
+- **Loads, PASS.** The aarch64 library (66,898,528 bytes) loaded in 1-2 ms, 55 of 55 function slots.
+- **Runs, PASS.** Every answer on every route was right; all 41 ADBC streams were released once; none failed.
+- **Signals, PASS.** The handlers are the same as on macOS: Go's `runtime.cgoSigtramp.abi0` for SIGSEGV, SIGBUS,
+  SIGFPE and SIGPIPE, and `SA_ONSTACK` on the rest. Every exercise passed, plain and under `-Xcheck:jni`. libjsig
+  was not exercised: the plain run passed.
+- **Memory: no leak, by the resident size.** It held at 261-291 MiB after every cycle from the third on; glibc's
+  malloc in use was 32-35 MiB after every cycle (read after each release: no positive control), and NMT was flat. One
+  stream peaked at 1,003 MiB (cycle 2), unexplained: a new finding for P4's concurrency test.
+- **Rate, PRELIMINARY (the same link).** Medians of 6: ADBC 9.34 s (1.07M rows/s), JDBC on 8 threads 8.72 s (1.15M),
+  JDBC on one thread 14.87 s (0.67M). The fast routes moved together by round.
+- **CPU per answer.** ADBC 2.78-3.21 s, 8-thread JDBC 3.11-3.43 s. That is about the same, not macOS's "about half":
+  the CPU comparison is unsettled.
+- **Decision 6.** The same Arrow types and field metadata as on macOS.
+- **Not measured:** Linux x86_64 (its wheel never loaded), a rate on a faster link, the machine's own load during the
+  run (the sampler saw only the container), CI, the database lanes, and an independent audit.

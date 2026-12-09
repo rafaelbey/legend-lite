@@ -1,0 +1,32 @@
+== date (UTC)
+Wed Dec  9 08:26:51 PM UTC 2026
+== uname -a
+Linux cf57c106bb5d 7.0.14-linuxkit #1 SMP PREEMPT Tue Nov 10 17:08:40 UTC 2026 aarch64 GNU/Linux
+== nproc
+16
+== free -m
+               total        used        free      shared  buff/cache   available
+Mem:            9933         805        8197           0        1108        9128
+Swap:           1023           0        1023
+== /etc/os-release
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="26.04"
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=resolute
+LOGO=ubuntu-logo
+== java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+== glibc
+ldd (Ubuntu GLIBC 2.43-2ubuntu2.7) 2.43
+== link: the driver's wheel from PyPI (bytes, seconds, bytes per second)
+bytes=24767291 seconds=1.517146 bytes_per_s=16324922
