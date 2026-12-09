@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class QualifiedPropertyLookupTest {
 
-    private static final ModelContext CTX = Compiler.compileModel("""
+    private static final String MODEL = """
             ###Pure
             Class m::E
             {
@@ -30,9 +30,10 @@ class QualifiedPropertyLookupTest {
               ext(version: String[1]) { $version + '!' }: String[1];
             }
             Class m::Sub extends m::E {}
-            Class m::H { e: m::E[0..1]; }
             function m::other(e: m::E[1], s: String[1]): String[1] { $s }
-            """);
+            """;
+
+    private static final ModelContext CTX = Compiler.compileModel(MODEL);
 
     private static ExprType typeOf(String lambda) {
         return Compiler.query(CTX, lambda).resultType();
@@ -65,7 +66,9 @@ class QualifiedPropertyLookupTest {
         // ASK 5 (the typer slice's stage 1d, item 3; register S5): HelperValueSpecificationBuilder :284-316 types a
         // qualified property over any receiver not [1] as receiver->map(v|$v.q(args)) -- the arity route (a navigated
         // receiver) and the bound-variable route (a let's [0..1] value); both were trustOne($v), typed [1]
-        ExprType navigated = typeOf("|m::H.all()->toOne().e.ext('v')");
+        // (the class m::H in a model of its own: the shared model's text, and so its frozen identity keys, unchanged)
+        ModelContext withH = Compiler.compileModel(MODEL + "Class m::H { e: m::E[0..1]; }\n");
+        ExprType navigated = Compiler.query(withH, "|m::H.all()->toOne().e.ext('v')").resultType();
         assertEquals("String", navigated.type().typeName(), navigated.toString());
         assertEquals("[0..1]", navigated.multiplicity().text(), navigated.toString());
         ExprType bound = typeOf("|let x = m::E.all()->first(); $x.ext('v');");
