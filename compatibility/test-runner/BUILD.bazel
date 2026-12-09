@@ -135,10 +135,33 @@ legend_java_library(
         "//test-runner:runner_tests_lib",
         "//test-runner:test_program",
         "//test-runner:test_runner",
+        # the typer's differential at the doors' editions (TypedEditionsLineTest; ruling 55, 2026-12-09)
+        "//test-runner:typed_facts_line",
+        ":typed_editions_line",
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
         "@maven_test//:org_junit_jupiter_junit_jupiter_params",
+    ],
+)
+
+# THE TYPER'S DIFFERENTIAL AT THE DOORS' EDITIONS (the owner's ruling 55, 2026-12-09; the typer slice's stage 1d, 1b):
+# the test runner's typed run (//test-runner:typed_facts_line) handed the doors' admits, legend-engine's
+# (edge.EngineComparisons::asTheDatabases) and legend-pure's (edge.PureComparisons::asPures), so every ask is asked again
+# in their editions (rust/oracles/typed/*.editions.tsv.zst). The admits and the edition rows (a service) are the
+# compatibility edge's, which this package reaches and the test runner does not (the coordinator's direction of
+# 2026-12-09: no //test-runner -> //core:edge edge). The run is a tool, not a target: a classpath that holds this jar
+# and the libraries it stands on.
+legend_java_library(
+    name = "typed_editions_line",
+    nullaway = False,
+    testonly = True,
+    srcs = ["src/test/java/com/legend/compat/TypedEditionsLine.java"],
+    deps = [
+        "//core:compiler",
+        "//core:edge",
+        "//core:planner",
+        "//test-runner:typed_facts_line",
     ],
 )
 

@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * THE TYPED ORACLE'S RUN, THE TEST RUNNER'S ENTRY (the Rust port; the owner's ruling 52, 2026-12-02): the core's
@@ -24,11 +26,22 @@ import java.util.Arrays;
  *   java ... com.legend.testplan.TypedFactsLine schema OUT
  * </pre>
  * {@code answers}: TypedAnswers' run, its arguments as its header gives them; {@code schema}: the canonical text's
- * schema (FrontCodegen's typed mode, rust/oracles/typed/schema.txt) with the K line's record.
+ * schema (FrontCodegen's typed mode, rust/oracles/typed/schema.txt) with the K line's record. The run that asks every
+ * ask again at legend-engine's and legend-pure's editions (the owner's ruling 55, 2026-12-09) is compatibility's
+ * {@code compat.TypedEditionsLine}: the doors' admits are the compatibility edge's, which the test runner does not
+ * reach, so that entry hands them to {@link #answers} as this one hands TypedAnswers the facts writer.
  */
 public final class TypedFactsLine {
 
     private TypedFactsLine() {
+    }
+
+    /** TypedAnswers' run with the K line's facts writer and every ask asked again in each edition of {@code admits},
+     *  as its door admits a query (compatibility's {@code compat.TypedEditionsLine} hands the doors' admits). */
+    public static void answers(String[] args,
+            Map<com.legend.compiler.spec.edition.Edition, UnaryOperator<com.legend.TypedQuery>> admits)
+            throws Exception {
+        TypedAnswers.answer(args, ProgramFacts::of, ProgramFacts.class, admits);
     }
 
     public static void main(String[] args) throws Exception {

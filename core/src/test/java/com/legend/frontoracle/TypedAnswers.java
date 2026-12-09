@@ -91,6 +91,19 @@ import java.util.TreeSet;
  * first met, pre-order) or island-free ({@code -}): the Rust differential marks the island asks "awaiting the islands"
  * until they are ported (ruling 42, ASK 9), never comparing them against nothing.
  *
+ * <p><b>The editions' asks</b> (the owner's ruling 55, 2026-12-09; the typer slice's stage 1d, 1b): where the run's
+ * caller hands {@link #answer} the doors' admits (compatibility's {@code compat.TypedEditionsLine}: legend-engine's
+ * {@code edge.EngineComparisons::asTheDatabases}, legend-pure's {@code edge.PureComparisons::asPures}), every ask above is
+ * asked again in each of those editions, in the order handed, beside lite's (which no edition touches): a query ask on
+ * the same model built strict at lite's dialect, its {@code Compiler.query} admitted as the door admits it, its K line's
+ * SpecCompiler in that edition on the admitted context ({@code G TAB refusal} when the admit refuses: the door types the
+ * query there); a model ask with G over every body in that edition ({@code new SpecCompiler(ctx, edition)}, as G½ types
+ * a user function's body in its query's edition), strict and tolerant as above. Lines {@code sha TAB dialect TAB islands
+ * TAB EDITION TAB hash} and {@code querySha TAB modelSha TAB island TAB EDITION TAB hash} in {@code OUT.models.editions.tsv}
+ * and {@code OUT.queries.editions.tsv} (and their {@code .tags}); the edition rows come from the compatibility edge as
+ * a service, and a run whose classpath lacks them would refuse every edition ask ("... edition is not installed in this
+ * build"), so the run fails before asking, and on any form that says so.
+ *
  * <p><b>The canonical text</b> (§14.3; ruling 42, ASKs 6 and 7): the record codec's form ({@link RecordCodec}: a record
  * a JSON object of its components in order, an {@code "@"} tag where the declared type does not fix the class, a
  * {@code double}, {@code BigDecimal}, {@code BigInteger} or {@code Long} in a {@code Number} slot written with its
@@ -123,6 +136,7 @@ import java.util.TreeSet;
  * <pre>
  *   java ... com.legend.testplan.TypedFactsLine answers OUT QUESTIONS.jsonl HITS.tsv [CASES.jsonl ...] [--texts DIR]
  *       [--limit N] [--models-only | --queries-only] [--shard I/N] [--keys FILE] [--check-door]
+ *   java ... com.legend.compat.TypedEditionsLine answers ...   (the same, every ask again at ENGINE and PURE: the freeze's)
  * </pre>
  * The run's entry is the test runner's ({@code //test-runner:typed_facts_line}, {@code testplan.TypedFactsLine}): it
  * hands {@link #answer} the K line's facts writer, {@code testplan.ProgramFacts::of}, and its record's class, so the
@@ -286,13 +300,19 @@ public final class TypedAnswers {
     /** One model ask: strict, then tolerant ({@code =S} when equal), at the grammar level the ask parsed it at (its
      *  dialect, Compiler.buildModel's; 2026-11-23, S1026). */
     static String modelForm(ParsedModel parsed, com.legend.parser.GrammarLevel level) {
-        String s = modelRun(parsed, null, "S", level);
-        String t = modelRun(parsed, new LinkedHashMap<>(), "T", level);
+        return modelForm(parsed, level, null);
+    }
+
+    /** {@link #modelForm(ParsedModel, GrammarLevel)} with G over every body in {@code edition} (null: lite's). */
+    static String modelForm(ParsedModel parsed, com.legend.parser.GrammarLevel level,
+            com.legend.compiler.spec.edition.Edition edition) {
+        String s = modelRun(parsed, null, "S", level, edition);
+        String t = modelRun(parsed, new LinkedHashMap<>(), "T", level, edition);
         return "S\t" + s + "\nT\t" + (t.equals(s) ? "=S" : t);
     }
 
     private static String modelRun(ParsedModel parsed, Map<String, String> walls, String mode,
-            com.legend.parser.GrammarLevel level) {
+            com.legend.parser.GrammarLevel level, com.legend.compiler.spec.edition.Edition edition) {
         long t0 = System.nanoTime();
         PureModelContext ctx;
         try {
@@ -310,7 +330,7 @@ public final class TypedAnswers {
         out.append('A');
         long t1 = System.nanoTime();
         resetHits();
-        SpecCompiler specs = new SpecCompiler(ctx);
+        SpecCompiler specs = edition == null ? new SpecCompiler(ctx) : new SpecCompiler(ctx, edition);
         List<String> errors = new ArrayList<>();
         int bodies = 0;
         for (String fqn : new TreeSet<>(ctx.functionFqns())) {
@@ -360,6 +380,14 @@ public final class TypedAnswers {
     /** One query ask over a model built strict at lite's dialect (the model memoized per text: its F cells are true
      *  answers; every query gets its own SpecCompiler, as Compiler.query gives it). */
     static String queryForm(String queryText, Object model) {
+        return queryForm(queryText, model, null, null);
+    }
+
+    /** {@link #queryForm(String, Object)} in {@code edition}, the query admitted by its door's {@code admit} (both null:
+     *  lite's, the ask above). */
+    static String queryForm(String queryText, Object model,
+            java.util.function.UnaryOperator<com.legend.TypedQuery> admit,
+            com.legend.compiler.spec.edition.Edition edition) {
         if (model instanceof RuntimeException e) {
             return "M\t" + error(e);
         }
@@ -382,6 +410,18 @@ public final class TypedAnswers {
         } catch (RuntimeException | StackOverflowError e) {
             tag("Q:resolve-refused:" + e.getClass().getSimpleName());
             return "Q\t" + refusal(e);
+        }
+        if (admit != null) {
+            // the door's admit types the query in its edition (legend-pure's eagerly, and it refuses a comparison
+            // across types it cannot answer): a refusal there is the typed body's answer at that door
+            try {
+                tq = admit.apply(tq);
+            } catch (RuntimeException | StackOverflowError e) {
+                tag("Q:admit-refused:" + e.getClass().getSimpleName());
+                tag("Q:us-g", micros(t0));
+                readHits("Q");
+                return out.append("G\t").append(refusal(e)).toString();
+            }
         }
         IdentityHashMap<Object, String> places = places(List.of(tq.resolved()));
         List<TypedSpec> body;
@@ -436,7 +476,9 @@ public final class TypedAnswers {
             // facts writer the run's caller hands answer(), //test-runner:typed_facts_line's testplan.ProgramFacts::of
             // (the owner's ruling 52; injected 2026-12-02, asked by name until then) -- a core test reaches no test
             // machinery, and the test runner's dependency on this library is the build graph's
-            com.legend.compiler.spec.SpecCompiler specs = new com.legend.compiler.spec.SpecCompiler(ctx);
+            // (in an edition, its SpecCompiler on the admitted query's context: the door's connection data)
+            com.legend.compiler.spec.SpecCompiler specs = edition == null ? new com.legend.compiler.spec.SpecCompiler(ctx)
+                    : new com.legend.compiler.spec.SpecCompiler(tq.context(), edition);
             out.append(new TypedCodec(places).write(FACTS.apply(specs.typeQueryBody(tq.resolved()), specs),
                     FACTS_RECORD));
         } catch (NoRule e) {
@@ -1006,6 +1048,14 @@ public final class TypedAnswers {
     private static java.util.function.BiFunction<List<TypedSpec>, SpecCompiler, ?> FACTS;
     private static Class<?> FACTS_RECORD;
 
+    /** The editions every ask is asked in again, each with its door's admit, in the order the caller hands them (the
+     *  owner's ruling 55; set once, before the run's thread starts): none for a run of lite's asks alone. */
+    private static Map<com.legend.compiler.spec.edition.Edition,
+            java.util.function.UnaryOperator<com.legend.TypedQuery>> ADMITS = Map.of();
+
+    /** The refusal of an edition whose rows the run's classpath lacks (EditionRules): never an answer. */
+    static final String NOT_INSTALLED = "edition is not installed in this build";
+
     /**
      * THE RUN (the class header's arguments): {@code facts} writes a query's K line from its typed body and its
      * SpecCompiler, a record of class {@code factsRecord}, the declared type the codec writes it as. Its one caller is
@@ -1017,8 +1067,31 @@ public final class TypedAnswers {
     public static <R> void answer(String[] args,
             java.util.function.BiFunction<List<TypedSpec>, SpecCompiler, R> facts, Class<R> factsRecord)
             throws Exception {
+        answer(args, facts, factsRecord, Map.of());
+    }
+
+    /** {@link #answer(String[], java.util.function.BiFunction, Class)} with every ask asked again in each edition of
+     *  {@code admits}, as its door admits a query (the class header's editions' asks; the owner's ruling 55, 2026-12-09):
+     *  compatibility's {@code compat.TypedEditionsLine} hands legend-engine's and legend-pure's. An edition whose rows
+     *  this classpath does not install fails the run before any ask. */
+    public static <R> void answer(String[] args,
+            java.util.function.BiFunction<List<TypedSpec>, SpecCompiler, R> facts, Class<R> factsRecord,
+            Map<com.legend.compiler.spec.edition.Edition, java.util.function.UnaryOperator<com.legend.TypedQuery>> admits)
+            throws Exception {
         FACTS = java.util.Objects.requireNonNull(facts, "the K line's facts writer");
         FACTS_RECORD = java.util.Objects.requireNonNull(factsRecord, "the K line's record class");
+        Set<com.legend.compiler.spec.edition.Edition> installed = new java.util.HashSet<>();
+        for (com.legend.compiler.spec.edition.EditionRows rows
+                : com.legend.compiler.spec.edition.EditionRules.installedRows()) {
+            installed.add(rows.edition());
+        }
+        for (com.legend.compiler.spec.edition.Edition e : admits.keySet()) {
+            if (!installed.contains(e)) {
+                throw new IllegalStateException("the " + e + " edition's rows are not on this run's classpath (its asks"
+                        + " would each be refused, '" + NOT_INSTALLED + "'): run it with the compatibility edge");
+            }
+        }
+        ADMITS = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(admits));
         Throwable[] failed = new Throwable[1];
         Thread th = new Thread(null, () -> {
             try {
@@ -1105,10 +1178,17 @@ public final class TypedAnswers {
                 }
             }
         }
+        boolean editions = !ADMITS.isEmpty();
         try (BufferedWriter w = Files.newBufferedWriter(Path.of(out + ".models.tsv"), StandardCharsets.UTF_8);
                 BufferedWriter gw = Files.newBufferedWriter(Path.of(out + ".models.tags"), StandardCharsets.UTF_8);
                 BufferedWriter tw = texts == null ? null
-                        : Files.newBufferedWriter(texts.resolve("models.jsonl"), StandardCharsets.UTF_8)) {
+                        : Files.newBufferedWriter(texts.resolve("models.jsonl"), StandardCharsets.UTF_8);
+                BufferedWriter ew = !editions ? null
+                        : Files.newBufferedWriter(Path.of(out + ".models.editions.tsv"), StandardCharsets.UTF_8);
+                BufferedWriter egw = !editions ? null
+                        : Files.newBufferedWriter(Path.of(out + ".models.editions.tags"), StandardCharsets.UTF_8);
+                BufferedWriter etw = !editions || texts == null ? null
+                        : Files.newBufferedWriter(texts.resolve("models.editions.jsonl"), StandardCharsets.UTF_8)) {
             long n = 0;
             for (int idx = 0; models && idx < modelAsks.size() && n < limit; idx++) {
                 if (idx % shards != shard) {
@@ -1138,8 +1218,21 @@ public final class TypedAnswers {
                     RecordCodec.string(j, form);
                     tw.write(prefix + j.append("}\n"));
                 }
+                for (com.legend.compiler.spec.edition.Edition e : ADMITS.keySet()) {
+                    TAGS.clear();
+                    String formE = notRefusedForRows(modelForm(parsed, GrammarLevel.valueOf(dialect), e), e);
+                    ew.write(prefix + sha + "\t" + dialect + "\t" + islands + "\t" + e + "\t" + hash(formE) + "\n");
+                    egw.write(prefix + sha + "\t" + dialect + "\t" + e + "\t" + tags() + "\n");
+                    if (etw != null) {
+                        StringBuilder j = new StringBuilder("{\"sha\":\"").append(sha).append("\",\"dialect\":\"")
+                                .append(dialect).append("\",\"edition\":\"").append(e).append("\",\"form\":");
+                        RecordCodec.string(j, formE);
+                        etw.write(prefix + j.append("}\n"));
+                    }
+                }
             }
-            System.out.printf("[typed-answers] %d model asks answered%n", n);
+            System.out.printf("[typed-answers] %d model asks answered%s%n", n,
+                    editions ? ", each again in " + ADMITS.keySet() : "");
         }
         // the query pairs: the identity oracle's keys, model and query both t: texts of the front oracle, then the
         // cases' (query, model) pairs
@@ -1169,7 +1262,13 @@ public final class TypedAnswers {
         try (BufferedWriter w = Files.newBufferedWriter(Path.of(out + ".queries.tsv"), StandardCharsets.UTF_8);
                 BufferedWriter gw = Files.newBufferedWriter(Path.of(out + ".queries.tags"), StandardCharsets.UTF_8);
                 BufferedWriter tw = texts == null ? null
-                        : Files.newBufferedWriter(texts.resolve("queries.jsonl"), StandardCharsets.UTF_8)) {
+                        : Files.newBufferedWriter(texts.resolve("queries.jsonl"), StandardCharsets.UTF_8);
+                BufferedWriter ew = !editions ? null
+                        : Files.newBufferedWriter(Path.of(out + ".queries.editions.tsv"), StandardCharsets.UTF_8);
+                BufferedWriter egw = !editions ? null
+                        : Files.newBufferedWriter(Path.of(out + ".queries.editions.tags"), StandardCharsets.UTF_8);
+                BufferedWriter etw = !editions || texts == null ? null
+                        : Files.newBufferedWriter(texts.resolve("queries.editions.jsonl"), StandardCharsets.UTF_8)) {
             long n = 0;
             int idx = -1;
             String last = null;
@@ -1222,8 +1321,23 @@ public final class TypedAnswers {
                     RecordCodec.string(j, form);
                     tw.write(prefix + j.append("}\n"));
                 }
+                for (Map.Entry<com.legend.compiler.spec.edition.Edition,
+                        java.util.function.UnaryOperator<com.legend.TypedQuery>> e : ADMITS.entrySet()) {
+                    TAGS.clear();
+                    String formE = notRefusedForRows(queryForm(textBySha.get(q), model, e.getValue(), e.getKey()),
+                            e.getKey());
+                    ew.write(prefix + q + "\t" + m + "\t" + island + "\t" + e.getKey() + "\t" + hash(formE) + "\n");
+                    egw.write(prefix + q + "\t" + m + "\t" + e.getKey() + "\t" + tags() + "\n");
+                    if (etw != null) {
+                        StringBuilder j = new StringBuilder("{\"query\":\"").append(q).append("\",\"model\":\"")
+                                .append(m).append("\",\"edition\":\"").append(e.getKey()).append("\",\"form\":");
+                        RecordCodec.string(j, formE);
+                        etw.write(prefix + j.append("}\n"));
+                    }
+                }
             }
-            System.out.printf("[typed-answers] %d query asks answered (%d pairs)%n", n, pairs.size());
+            System.out.printf("[typed-answers] %d query asks answered (%d pairs)%s%n", n, pairs.size(),
+                    editions ? ", each again in " + ADMITS.keySet() : "");
         }
         for (Map.Entry<String, Long> e : STATS.entrySet()) {
             if (!e.getKey().startsWith("hit:") && !e.getKey().contains(":us")) {
@@ -1231,6 +1345,16 @@ public final class TypedAnswers {
             }
         }
         System.out.printf("[typed-answers] record types reached by the views %s%n", VIEWS.reached.size());
+    }
+
+    /** {@code form}, an ask's answer in {@code edition}, unless the edition's rows were missing where it was asked:
+     *  that refusal is the run's failure, never an answer (the coordinator's direction of 2026-12-09). */
+    private static String notRefusedForRows(String form, com.legend.compiler.spec.edition.Edition edition) {
+        if (form.contains(NOT_INSTALLED)) {
+            throw new IllegalStateException("an ask in the " + edition + " edition was refused for want of its rows ('"
+                    + NOT_INSTALLED + "'): the run's classpath lacks the compatibility edge");
+        }
+        return form;
     }
 
     private static String tags() {

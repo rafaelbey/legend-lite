@@ -28,6 +28,8 @@ COMPAT_TEST_SRCS = [
     "src/test/java/com/legend/edge/EngineSubstitutesTest.java",
     "src/test/java/com/legend/edge/EngineTestsStyleTest.java",
     "src/test/java/com/legend/compat/PrintedSidesTest.java",
+    # the typer's differential at the doors' editions: its entry's admits, lite's answers untouched (ruling 55, 2026-12-09)
+    "src/test/java/com/legend/compat/TypedEditionsLineTest.java",
     # the printed sides' JSON walk (part B's B8, 2026-11-30: the core's edge JsonWalkTest's cases over compat.PrintedSides,
     # split off 2026-12-01, the merge of step 9 into part B)
     "src/test/java/com/legend/compat/JsonWalkSidesTest.java",

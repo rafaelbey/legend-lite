@@ -211,6 +211,9 @@ legend_java_library(
         "//core:compiler",
         # TypedAnswers (the run) -- the core's tests' library, visible to the test machinery (//core:test_machinery)
         "//core:core_tests_lib",
+        # the typed query a door's admit takes and gives (TypedFactsLine.answers: the editions' run hands the admits in;
+        # the owner's ruling 55, 2026-12-09)
+        "//core:planner",
         ":testplan",
     ],
     visibility = ["//compatibility/test-runner:__pkg__"],
