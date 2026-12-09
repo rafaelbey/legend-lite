@@ -44,3 +44,8 @@ That run showed malloc's bytes in use flat (about 34 MiB after every cycle) whil
 macOS counts pages that malloc and Go have freed and marked reusable as resident until it needs them; its physical
 footprint (`proc_pid_rusage`, Activity Monitor's "Memory") does not. One more cycles run of 12 prints the footprint
 beside resident memory; every memory line prints it from here on.
+
+After the runs: `caffeinate -i` prevents idle sleep, not a closed lid's on battery. The Mac's power log
+(`pmset -g log`) puts run 2's types and signals phases in dark wakes about 15 minutes apart (07:28 to 08:17 EST),
+and its one failed stream (the connection reset) among them; the rate rounds and every cycles run ran awake. Run it
+on a machine that cannot sleep, or with the lid open on power.
