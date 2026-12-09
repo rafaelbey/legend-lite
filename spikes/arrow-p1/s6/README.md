@@ -36,3 +36,7 @@ and every signal exercise in that run passed. The harness then left the failed s
 releases the stream and the statement. The signals phase is run a third time to settle the row, both runs reported.
 Not pre-registered, to explain the memory row: one more cycles run of 12 with Go's GC trace on (`GODEBUG=gctrace=1`),
 to tell Go's live heap from the memory its runtime keeps.
+The trace showed Go's heap flat (at most 5 MB live, 10 MB in all, over 12 cycles) while resident memory rose in steps
+to 467 MiB. The driver links Arrow Go's `mallocator`, so its Arrow buffers are C malloc's: one more cycles run of 12
+prints malloc's bytes in use beside resident memory (macOS `malloc_zone_statistics`), to tell a leak from memory malloc
+keeps after a free.

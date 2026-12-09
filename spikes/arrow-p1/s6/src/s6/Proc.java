@@ -28,6 +28,25 @@ public final class Proc {
     static final MethodHandle PROC_PIDINFO = MAC ? L.downcallHandle(L.defaultLookup().find("proc_pidinfo").orElseThrow(),
             FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS, JAVA_INT)) : null;
     static final int PID = (int) ProcessHandle.current().pid();
+    static final MethodHandle MALLOC_STATS = MAC ? L.downcallHandle(
+            L.defaultLookup().find("malloc_zone_statistics").orElseThrow(), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
+            : null;
+
+    /**
+     * {bytes malloc holds in use now, its peak} across every zone (macOS malloc_zone_statistics(NULL, ...)), or -1s
+     * elsewhere. The Snowflake driver's Arrow buffers are malloc's (it links Arrow Go's mallocator), so this sees them;
+     * neither Go's heap nor NMT does.
+     */
+    public static long[] malloc() {
+        if (!MAC) return new long[] {-1, -1};
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment st = a.allocate(32, 8);   // blocks_in_use (uint), size_in_use, max_size_in_use, size_allocated
+            MALLOC_STATS.invokeExact(MemorySegment.NULL, st);
+            return new long[] {st.get(JAVA_LONG, 8), st.get(JAVA_LONG, 16)};
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
 
     /** getrusage(RUSAGE_SELF): {user CPU ns, system CPU ns, peak RSS bytes}. */
     public static long[] rusage() {

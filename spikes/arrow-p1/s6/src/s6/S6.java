@@ -172,11 +172,14 @@ public final class S6 {
         AdbcFfm.Driver d = driver(lib);
         try (Arena a = Arena.ofShared()) {
             Session s = Session.open(d, a, true);
-            System.out.println("CONNECTED " + mem() + " nmt_committed=" + Proc.nmtCommittedKiB() + " KiB");
+            System.out.println("CONNECTED " + mem() + " nmt_committed=" + Proc.nmtCommittedKiB() + " KiB malloc_in_use="
+                    + Proc.mib(Proc.malloc()[0]));
             for (int i = 1; i <= n; i++) {
                 Run r = stream(s, Sf.sql(rows));
+                long[] m = Proc.malloc();
                 System.out.println("CYCLE " + i + " " + r.check(rows) + " total_ms=" + r.totalNanos() / 1_000_000 + " "
-                        + mem() + " nmt_committed=" + Proc.nmtCommittedKiB() + " KiB");
+                        + mem() + " nmt_committed=" + Proc.nmtCommittedKiB() + " KiB malloc_in_use=" + Proc.mib(m[0])
+                        + " malloc_peak_in_use=" + Proc.mib(m[1]));
             }
             s.close();
             System.out.println("CLOSED " + mem() + " nmt_committed=" + Proc.nmtCommittedKiB() + " KiB");
