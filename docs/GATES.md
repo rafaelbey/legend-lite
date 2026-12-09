@@ -23156,8 +23156,9 @@ what Linux changed in it. Every phase ran once, 15:26-15:36 EST:
 - the link: the same home link, about 130 Mbit/s read from a PyPI download;
 - the queries: 41 of 10M rows against the same warehouse, generated inside the query, no table created.
 
-A cloud container, for a rate on a faster link, was tried twice and neither run started (the first could not access
-the repository), so that run is set aside.
+A cloud container, for a rate on a faster link, was tried twice and neither run started (the first on access to the
+project's repository, by the contributor's reading of its error; the second for a reason not seen), so that run is set
+aside.
 
 - **Loads, PASS.** The aarch64 library (66,898,528 bytes) loaded in 1-2 ms, 55 of 55 function slots.
 - **Runs, PASS.** Every answer on every route was right; all 41 ADBC streams were released once; none failed.

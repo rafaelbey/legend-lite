@@ -75,8 +75,9 @@ JVM), and in every run on Linux, it took about as much as 8-thread JDBC.
   The power log shows no sleep after 08:22, so runs 3 to 5 ran awake.
 
   A Linux run in a cloud container, for a rate on a faster link, was tried twice the same day, and neither run
-  started. The first cloud session could not access the repository `neems2/legend-lite`; the second, on the fork, failed
-  for a reason not seen here. That run was set aside.
+  started. The first, on the project's repository, failed on access to that repository (the contributor's reading of
+  its error, which this session did not see); the second, on the fork, failed for a reason not seen here. That run was
+  set aside.
 - **Raw output:** `S6-runs/`, with the home directory written `~` and the user name `$USER`. Run 6 is
   `run6-linux-arm64.txt`, with `run6-machine.txt` (the machine and a link reading) and `run6-docker.sh` (how it was
   started). Its log needed no scrubbing: snowflake-jdbc logged no result URLs there, and the only addresses in it are
@@ -191,13 +192,16 @@ Snowflake reported the result as 105.7 MiB compressed and 639.8 MiB uncompressed
 | JDBC, 8 threads over the parts | 6 | 9.38 (9.15-15.20) | 1.07M | 2.02 | 0.75, 0.84; 1.50, 1.43; 1.32, 1.39 | 4.03-4.88 | 709-759 MiB |
 | JDBC, one thread | 6 | 15.90 (15.09-16.97) | 0.63M | 1.81 | 0.72, 0.75; 0.74, 0.70; 0.66, 0.66 | 3.92-5.73 | 599-616 MiB |
 
-- **Consistent with the link capping both fast routes.** No link speed was measured on its own.
+- **Consistent with the link capping both fast routes.** No link speed was measured on its own on macOS; run 6 read
+  the same link at about 130 Mbit/s (below).
   - ADBC and 8-thread JDBC rose and fell together, round by round: both near 0.75M rows/s in round 1, both 1.3-1.5M in
     rounds 2 and 3. Round 1 began a minute after the Mac woke.
   - At the faster rate that is 105.7 MiB in about 7.1 s, some 125 Mbit/s.
   - So this run does not say which route is faster. That needs a link faster than both, which is where P4's lanes run.
-  - One-thread JDBC stayed at 0.66-0.75M whatever the link did: one thread's CPU is its limit.
-- **CPU per answer is measured**, as each route is used.
+  - One-thread JDBC stayed at 0.66-0.75M whatever the link did. Its limit is not the process's CPU: it used 3.9-5.7 s
+    of CPU (`getrusage`, every thread) over a 15-17 s answer. What limits it was not looked into.
+- **CPU per answer on macOS is measured**, as each route is used (`getrusage`: the whole process, every thread). Run 6
+  did not reproduce the comparison (below), so it is unsettled.
   - ADBC hands the batches over as Arrow buffers; the harness read one column's values and one column's null count.
     JDBC builds a Java object for every cell.
   - ADBC took 1.75-2.05 s in four runs of six, about half of 8-thread JDBC's 4.03-4.88 s.
