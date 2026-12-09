@@ -29,3 +29,10 @@ theirs). That last is recorded as a finding and kept out of "released once" belo
 19:25) showed that the SIGPIPE exercise never reached a pipe: its child exited, Java closed the stream itself, and the
 write answered "Stream closed". The row's pass is unchanged; the exercise now writes to a live child that has closed
 its stdin, and the pass needs "Broken pipe". `run.sh` keeps a Mac awake (`caffeinate -i`) while it runs.
+
+**After the second run (2026-12-09).** Its plain signals run failed the row by its stream, not by a signal: an S3
+chunk read answered "connection reset by peer" at batch 242, the driver returned `ADBC_STATUS_IO` from `get_next`,
+and every signal exercise in that run passed. The harness then left the failed stream unreleased; its error path now
+releases the stream and the statement. The signals phase is run a third time to settle the row, both runs reported.
+Not pre-registered, to explain the memory row: one more cycles run of 12 with Go's GC trace on (`GODEBUG=gctrace=1`),
+to tell Go's live heap from the memory its runtime keeps.

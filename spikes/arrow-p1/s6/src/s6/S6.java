@@ -103,17 +103,22 @@ public final class S6 {
             String idFormat = cols.get(0).format();
             MemorySegment array = a.allocate(AdbcFfm.ARRAY_SIZE, 8);
             long rows = 0, batches = 0, idSum = 0, nulls = 0, first = -1, n;
-            while ((n = AdbcFfm.next(stream, array)) >= 0) {
-                if (first < 0) first = System.nanoTime() - t0;
-                rows += n;
-                batches++;
-                idSum += AdbcFfm.sum(AdbcFfm.child(array, 0), idFormat);
-                nulls += AdbcFfm.nulls(AdbcFfm.child(array, 4));
-                AdbcFfm.releaseArray(array);
+            try {
+                while ((n = AdbcFfm.next(stream, array)) >= 0) {
+                    if (first < 0) first = System.nanoTime() - t0;
+                    rows += n;
+                    batches++;
+                    idSum += AdbcFfm.sum(AdbcFfm.child(array, 0), idFormat);
+                    nulls += AdbcFfm.nulls(AdbcFfm.child(array, 4));
+                    AdbcFfm.releaseArray(array);
+                }
+            } finally {
+                // a failed get_next (the second run's connection reset, 2026-12-09) still releases the stream and the
+                // statement: until then the error path left them, and the counts reported it as a missed release
+                AdbcFfm.releaseStream(stream);
+                s.d().releaseStatement(st);
             }
             long total = System.nanoTime() - t0;
-            AdbcFfm.releaseStream(stream);
-            s.d().releaseStatement(st);
             long[] r1 = Proc.rusage();
             return new Run(rows, batches, idSum, nulls, exec, first, total, (r1[0] - r0[0]) + (r1[1] - r0[1]), cols);
         }
