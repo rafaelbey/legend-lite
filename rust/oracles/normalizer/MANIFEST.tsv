@@ -150,8 +150,8 @@ attribution-2026-11-30-stageB-normalizer.tsv	the stage B re-freeze's moved and a
 # the same keys in the same order, each measured form by form against the stage B archive's forms (both sides' hashes
 # checked): main's ConnectionData (808d54e617, PR #161) alone 11,760, main's one-argument String coercions
 # (e727062576, PR #151; register S484) alone 51, both 24; none unattributed (attribution-2026-12-08-stageD-normalizer.tsv).
-# lite-normalizer answers every ask as the new freeze (the D2 replay dd502e7bd7; //rust/lite-normalizer:normalizer_differential_test).
+# lite-normalizer answers every ask as the new freeze (the D2 replay dd502e7bd7 (integrated as e2f5614132); //rust/lite-normalizer:normalizer_differential_test).
 # Run B's forms and tags archived beside the earlier freezes': /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-forms-java-2026-12-08-stageD.jsonl.zst (36,783,139 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-tags-java-2026-12-08-stageD.tsv.zst (1,237,764 bytes), `zstd -d --long=27`, the SHA-256s of their
 # uncompressed texts in normalizer-texts-java-2026-12-08-stageD.sha256 beside them (checked by decompressing them).
 # Previous SHA-256: answers.tsv bf08bb92f2897a459c9b5f2131102cd94855e7e9d3718de0af8c7b18576b95a0.
-attribution-2026-12-08-stageD-normalizer.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	b6bbc1581313ba42e73fa1f68f5bd8b3585376cf6775683d93934053eeb046e2
+attribution-2026-12-08-stageD-normalizer.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	f46a12fd796797e010e042219f865585125cc3e7230f0688853b7d386b46eafe

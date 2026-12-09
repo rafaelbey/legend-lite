@@ -346,15 +346,15 @@ attribution-2026-12-07-stageC-rekey-names.tsv	the query pairs' re-key to the ide
 # (#148, 987bd9637f; executeInDbAsTheDatabaseHolds #153) in the call builder's bare sweep (platform at arities 0 to 8,
 # infixRun at 2); the committed lines kept byte for byte and in order: none moved, none gone. queries.tsv, stores.tsv
 # and duplicates.tsv: every line as committed (the files not rewritten). None unattributed
-# (attribution-2026-12-08-stageD-names.tsv). lite-names answers all five files as frozen (the D2 replay dd502e7bd7;
+# (attribution-2026-12-08-stageD-names.tsv). lite-names answers all five files as frozen (the D2 replay dd502e7bd7 (integrated as e2f5614132);
 # //rust/lite-names:names_differential_test). Run B's models and calls texts archived beside the earlier freezes':
 # /Users/cocobey73/.local/legend-lite/oracle-archive/names-models-texts-java-2026-12-08-stageD.jsonl.zst (57,943,973 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/names-calls-texts-java-2026-12-08-stageD.jsonl.zst (121,013 bytes), `zstd -d --long=27`, the SHA-256s of their uncompressed texts in
 # names-texts-java-2026-12-08-stageD.sha256 beside them (checked by decompressing them). Previous SHA-256s: models.tsv
 # d238b382b1bf4f0cdf542fbb17865f5c1ed38ebdefd2c4c0b5d09d8d77eb50f4, calls.tsv 9d2b777999b8deceab9c246fb2b2b6bbec4a88e200e33f54e82e78ec7983a8e7.
-attribution-2026-12-08-stageD-names.tsv	the stage D re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	706d81ea83a4282d8abc185e40dc6212b530499d9ad7927de61de83aa0839976
+attribution-2026-12-08-stageD-names.tsv	the stage D re-freeze's moved and added keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	4507e033334177995b4271e17213dba7052a65d804a4b2671e2af931d29c7914
 # THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE D (2026-12-08, the merge of main at 2a35b99442, part D3;
 # the probe helper, after the refreeze helper's names (20240b5fcd) re-freeze committed): the identity oracle re-frozen
-# at stage D (rust/oracles/identity/hits.tsv 08c5530d467ebf83..., d7d3b21dab) names 33,251 pairs; NameAnswers at the
+# at stage D (rust/oracles/identity/hits.tsv 08c5530d467ebf83..., d7d3b21dab (integrated as 5160357002)) names 33,251 pairs; NameAnswers at the
 # head twice (A --live, B --texts), byte-identical, models, stores, calls and duplicates as committed (the refreeze
 # helper's 20240b5fcd) byte for byte. Kept 33,251 of the 33,252 committed, each line as committed and in the same
 # relative order; dropped 1 (the core planner's QueryParametersTest.bothReadingsAgree's pair, the test deleted by

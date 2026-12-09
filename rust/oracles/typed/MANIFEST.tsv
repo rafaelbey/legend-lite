@@ -340,7 +340,7 @@ attribution-2026-12-07-stageC-rekey-typed.tsv	the query pairs' re-key to the ide
 attribution-2026-12-08-stageD-typed.tsv	the stage D re-freeze's moved asks, by the commit of main that moved them, and the schema's change: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	825bf9df55c1e23ffcb6899602634ec06eab6e40f672870ff8991a47ccc26b91
 # THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE D (2026-12-08, the merge of main at 2a35b99442, part D3;
 # the probe helper, after the typed helper's (1ac918aec7) re-freeze committed): the identity oracle re-frozen at stage
-# D (rust/oracles/identity/hits.tsv 08c5530d467ebf83..., d7d3b21dab) names 33,251 pairs; TypedAnswers --queries-only
+# D (rust/oracles/identity/hits.tsv 08c5530d467ebf83..., d7d3b21dab (integrated as 5160357002)) names 33,251 pairs; TypedAnswers --queries-only
 # through the test runner's entry (the typed helper's jars-H at e2f5614132, the head's product Java) twice (B
 # --texts), byte-identical, the cases' 233 asks with them (33,484 lines: 33,251 the identity's pairs, as names', and
 # the 233 cases' pairs). Kept 33,484 of the 33,485 committed, each line as committed and in the same relative order;
