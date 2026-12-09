@@ -984,5 +984,37 @@ Each with my recommendation first.
       writes them); ruling 4 (the host judge only) against main's #158, which makes both judges the default for lite's
       tests, is re-ruled at testplan's slice.
 
+55. **G's two carried questions: the print doors are ported, timed by switch, and the edition rows rewritten in Rust
+    by hand** (2026-12-09; the read-only survey `port-scratch/gsurvey/FINDINGS.md` at main `2a35b99442` and the port
+    `e49c97615a`, with the coordinator's checks in `gsurvey/COORDINATOR_CHECKS.md`; two owner answers, each asked
+    alone, and the coordinator's calls under the rulings standing):
+    - **The print doors are ported, timed by switch (the owner, closing ruling 52's carried item, extending ruling 42,
+      keeping ruling 7):** main's edge and compatibility code reads and rewrites typed nodes between the typer and the
+      planner: 1,172 lines in 30 files at `2a35b99442`, building 19 typed classes at 84 sites, rewriting at 41 and
+      calling back into the typer about 91 times. Java does not reach it through a typed view at the seam. With G,
+      before switch 1, pure/v1's lift goes to Rust as ruling 42's islands did: PrintedRelations' typed half,
+      PrintTail's typed reads, PureCrossTypes and EngineCrossTypes (4 edge files, 1,538 Java lines), and
+      HarnessDoor.underTheRuntime's rewrite (about 20 lines), so that PCT channel A runs on Rust at switch 1 as §5's
+      step 7 says. Java's callers call a lifted variant of the query function and get back the query and a plain-data
+      print descriptor (`PrintedRelations.Lifted`'s Form and PrintTail steps; the coordinator read that the staying
+      callers only pass the relation to a runner, PureV1Routes :280, :340). These four files are the one exception to
+      PHASE3_CRATES' "edge: not ported". With testplan (step 6, live at switch 2), the 16 test-only compatibility
+      files (6,304 lines) and the 5 edge files only test doors reach (571 lines) are re-expressed in Rust under ruling
+      5's terms, judged by the plan oracle's 18,413 `prints` rows. Until switch 2 they run on Java's typer.
+    - **The edition rows are rewritten in Rust by hand (the owner; ruling 48 kept):** legend-engine's and legend-
+      pure's rows (`edge/EngineEditionRows`, `edge/PureEditionRows`: about 117 constant keyed rows, every function
+      they name already in lite-builtin, 136 of 136) become Rust tables written by hand beside lite-builtin. The owner
+      chose this over a file generated from Java and over a hand-over at start-up. The cross-type rule's code (171
+      lines) is ported with G, in the print doors' switch-1 half. The edge keeps its Java rows while it is Java,
+      because its tests read them. A row change on main is re-ported by hand at the weekly merge: 3 in the two days
+      after #148, and open #163 changes them again. The coordinator adds a differential comparing the Rust tables with
+      Java's `EditionRules.installedRows()`, so the two copies cannot drift unseen.
+    - **Before G's Rust code (the coordinator):** the typed oracle gains asks at the ENGINE and PURE editions and is
+      re-frozen with attribution. TypedAnswers types at LITE only, so today nothing frozen judges a Rust typer at the
+      editions except the plan oracle's 810 ENGINE and 4,980 PURE keys. ASK 5 and ASK 3 (c) stay ruling 44's Java
+      batches before the Rust typer: main has not overtaken ASK 5, because `trustOne` is unchanged at 37 sites from
+      `f9d7c7c530` to `d8c749b7e1`. If #163 (the placement pass, `edition/EditionPass`) lands first, the survey's
+      census, `spec_calls` and `edition_rows` are re-run before G starts.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.

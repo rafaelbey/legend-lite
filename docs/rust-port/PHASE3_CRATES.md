@@ -52,6 +52,8 @@ says, for each crate that exists, its layers and its exact dependencies, and `li
 `result`, `edge`, `execution`, `test_execution`, `test`, `server_lib`, `saved_queries`, `arrow_ipc`; `pure_v1` waits for
 phase 4; `ffi`, `rust_dialect` and `rust_parser` are Java's side of the FFI (`lite-ffi` is above every crate, where
 Java's `ffi` is below its providers); `spi` is the parser's, which `lite-front` is; `probe` is deleted.
+**2026-12-09 (ruling 55):** `edge` has one exception. pure/v1's lift (PrintedRelations' typed half, PrintTail's
+typed reads, PureCrossTypes, EngineCrossTypes) goes to `lite-spec` with G, before switch 1; the rest of `edge` stays Java.
 **2026-12-07 (stage C, main at `f9d7c7c530`):** main's step 9 moved the layers `test_plan`, `testplan`, `testexec`,
 `test_execution`, `test` and `probe` out of the core into `tools/deps/test-runner-layers.txt` (//test-runner), and
 folded `exec_program` into `exec` (step 9's S8, the user's ruling D6); `lite-test-plan` and `lite-testplan` above are
