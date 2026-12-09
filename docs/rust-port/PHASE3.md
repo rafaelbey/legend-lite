@@ -2393,9 +2393,20 @@ done, in the order of the design's §3.
      `7cfa7b7299` and runs the lane on Linux only); //spec:door_parity_corpus_h2, stage C's failure, passes (main's
      `894cda8bbf`, #152); 14 targets left (#158's judge lanes) and 9 came, none renamed; the old table kept as
      rust/BASELINE-f9d7c7c530.tsv.
-   - *The gate at the integrated head* (**STAGE-D-LEAD-FILLS: the coordinator's verify_at.sh run comes last; its
-     head, its counts against the baseline above, and the ledger check go here, in the form of stage C's "The
-     integrated head".**)
+   - *The integrated head* (`29a898c674`). The lead's last lanes ran on AC, with no sleep in their window:
+     - The C1 test set, with every non-manual test of //rust/...: 233 tests, all passed. The run's exit code is 1
+       only because four targets were named that this platform cannot build.
+     - The gates' corpus lanes (with the overlay), the lean SQL lanes, the door parity lanes and the adapter lane:
+       19 of 19 passed.
+     - An earlier run at `b54789ae4f` was voided: the Mac slept on battery inside its window, and that run's
+       timeouts are the sleep's.
+     - Every test source that differs from main's at `2a35b99442` is named in rust/RETIRED_TESTS.md
+       (port-tools/ledger_check.sh: 196 ok, 0 missing).
+     - The coordinator's verify_at.sh run of the whole suite at this head follows. Its expected comparison with the
+       baseline is `baseline 697, now 737; moved 0, new 43, gone 3`, with no label map. The 43 new targets are the
+       port's, the same set as stage C's. The 3 gone are //core:core_tests_ide, //core:core_tests_lexer and
+       //docs:update_dialect_capability_test, each retired earlier. //pct:pct_channel_b_lite_postgres_standard
+       fails as main's does.
    - *Noted*: main's own suite at `2a35b99442` under the inputs helper's dump probe answered as without it (692, 4
      and 1, the failure's log identical); the RETIRED rows of the stage: 28 at D1, 40 at D2 and D3 (`c293df0d8b`), 4
      at the mir re-freeze (`fd45336279`), 2 at the identity and plan re-freeze (`db09fb038b`); the `is` walls are main's `624aec3fd8` (WalledBodies, merged by
