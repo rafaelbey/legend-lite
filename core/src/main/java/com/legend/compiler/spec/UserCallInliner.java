@@ -125,6 +125,12 @@ public final class UserCallInliner {
     private int instantiations;
     /** How many lambdas are around the walk's point: a construction inside one is completed where it is used. */
     private int lambdaDepth;
+    /** How many lambdas WITH A PARAMETER are around the walk's point: inside one, the point is a row's value, which the
+     *  database computes per row (the owner's ruling 56, {@link #writtenValuesAreTheDatabases}). */
+    private int rowValues;
+    /** How many filters' predicates are around the walk's point: there an {@code in} over written values folds at
+     *  every edition, as legend-engine plans none (the owner's ruling 56 reaches a row's value; {@link #rewrite}). */
+    private int predicates;
     /** The frame of the walk's point: the root, or one lambda where it stands. */
     private Object frame = new Object();
     /** Each call's instantiation, once per source node at a point of a frame: a lambda body's let is spliced into its
@@ -965,8 +971,11 @@ public final class UserCallInliner {
                     }
                 }
                 List<TypedSpec> calleeBody = body;
+                // the owner's ruling 56: a function of the program's own, in a row's value, in an edition whose rows
+                // say so, keeps its literal ifs (each kept by literalArms; a recursion's were pruned there)
+                boolean pruneIfs = !writtenValuesAreTheDatabases();
                 reduced = instantiate(deepFoldInlined(
-                        instantiated(call, () -> reduceStatements(calleeBody, callEnv))), call, args);
+                        instantiated(call, () -> reduceStatements(calleeBody, callEnv)), pruneIfs), call, args);
                 readOnce(callEnv.terms, reduced);
                 if (call.untracked()) {
                     reduced = com.legend.compiler.spec.typed.Evaluation.untrackAll(reduced);
@@ -1462,7 +1471,11 @@ public final class UserCallInliner {
         return switch (n) {
             case com.legend.compiler.spec.typed.TypedIf i -> {
                 TypedSpec cond = rewrite(i.condition());
-                if (cond instanceof TypedCBoolean lit) {
+                // the owner's ruling 56: in a row's value, in an edition whose rows say so, the if of the program's
+                // own function keeps both its branches (SQL's case) -- unless a branch calls a function being
+                // inlined (a recursion over a literal, which the unroll walks by its taken branch)
+                if (cond instanceof TypedCBoolean lit
+                        && !(writtenValuesAreTheDatabases() && !callsAFunctionBeingInlined(i))) {
                     yield Optional.of(lit.value() ? rewrite(i.thenBranch())
                             : i.elseBranch().map(this::rewrite).orElseGet(() ->
                                     new com.legend.compiler.spec.typed.TypedCollection(
@@ -1513,41 +1526,47 @@ public final class UserCallInliner {
             }
             case com.legend.compiler.spec.typed.TypedFilter f -> {
                 TypedSpec src = rewrite(f.source());
-                if (LiteralUnroll.spelledList(src) && f.predicate().parameters().size() == 1) {
-                    // CONDITIONAL MEMBERSHIP (WORLD_MAP §4): a predicate that
-                    // stays a SQL boolean after the element is substituted
-                    // (a computed value inside it) keeps its element under
-                    // that condition — if(cond, |e, |[]) — and the database
-                    // decides; the list shape is still the compiler's
-                    List<TypedSpec> out = new ArrayList<>();
-                    for (TypedSpec e : LiteralUnroll.elements(src)) {
-                        TypedSpec pred;
-                        try (Scope inner = new Scope()) {
-                            inner.put(f.predicate().parameters().get(0), e);
-                            pred = instantiated(() -> reduceStatements(f.predicate().body(), inner));
-                        }
-                        if (pred instanceof TypedCBoolean keep) {
-                            if (keep.value()) {
-                                out.add(e);
+                // the owner's ruling 56: a filter's predicate, counted ({@link #predicates})
+                predicates++;
+                try {
+                    if (LiteralUnroll.spelledList(src) && f.predicate().parameters().size() == 1) {
+                        // CONDITIONAL MEMBERSHIP (WORLD_MAP §4): a predicate that
+                        // stays a SQL boolean after the element is substituted
+                        // (a computed value inside it) keeps its element under
+                        // that condition — if(cond, |e, |[]) — and the database
+                        // decides; the list shape is still the compiler's
+                        List<TypedSpec> out = new ArrayList<>();
+                        for (TypedSpec e : LiteralUnroll.elements(src)) {
+                            TypedSpec pred;
+                            try (Scope inner = new Scope()) {
+                                inner.put(f.predicate().parameters().get(0), e);
+                                pred = instantiated(() -> reduceStatements(f.predicate().body(), inner));
                             }
-                        } else {
-                            ExprType guarded = new ExprType(e.info().type(),
-                                    com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
-                            out.add(new com.legend.compiler.spec.typed.TypedIf(pred, e,
-                                    Optional.of(new com.legend.compiler.spec.typed.TypedCollection(
-                                            List.of(), guarded)), guarded));
+                            if (pred instanceof TypedCBoolean keep) {
+                                if (keep.value()) {
+                                    out.add(e);
+                                }
+                            } else {
+                                ExprType guarded = new ExprType(e.info().type(),
+                                        com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
+                                out.add(new com.legend.compiler.spec.typed.TypedIf(pred, e,
+                                        Optional.of(new com.legend.compiler.spec.typed.TypedCollection(
+                                                List.of(), guarded)), guarded));
+                            }
                         }
+                        // the filtered list's ELEMENT type is the source's: an
+                        // inlined generic's `T[*]` stamp would otherwise ride an
+                        // empty fold result to the lowering (firstNotNull<T>)
+                        ExprType fi = f.info().type() instanceof com.legend.compiler.element.type.Type.TypeVar
+                                ? new ExprType(src.info().type(), f.info().multiplicity()) : f.info();
+                        yield Optional.of(new com.legend.compiler.spec.typed.TypedCollection(out, fi));
                     }
-                    // the filtered list's ELEMENT type is the source's: an
-                    // inlined generic's `T[*]` stamp would otherwise ride an
-                    // empty fold result to the lowering (firstNotNull<T>)
-                    ExprType fi = f.info().type() instanceof com.legend.compiler.element.type.Type.TypeVar
-                            ? new ExprType(src.info().type(), f.info().multiplicity()) : f.info();
-                    yield Optional.of(new com.legend.compiler.spec.typed.TypedCollection(out, fi));
+                    TypedLambda pred = lambda(f.predicate());
+                    yield Optional.of(src == f.source() && pred == f.predicate() ? f
+                            : f.withChildren(List.of(src, pred)));
+                } finally {
+                    predicates--;
                 }
-                TypedLambda pred = lambda(f.predicate());
-                yield Optional.of(src == f.source() && pred == f.predicate() ? f
-                        : f.withChildren(List.of(src, pred)));
             }
             // fold over a SPELLED list unrolls (WORLD_MAP §4 list shape): the
             // accumulator is reduced element by element at compile time —
@@ -1675,14 +1694,15 @@ public final class UserCallInliner {
 
     /** Deep literal-if prune over an INLINED body (see
      * NormalizeFolds.foldInlined — engine parity keeps user-authored
-     * query ifs; inlined platform plumbing folds). */
-    private static TypedSpec deepFoldInlined(TypedSpec n) {
+     * query ifs; inlined platform plumbing folds). {@code pruneIfs} false: the literal ifs stay (the owner's ruling
+     * 56, {@link #writtenValuesAreTheDatabases}), the other folds as before. */
+    private static TypedSpec deepFoldInlined(TypedSpec n, boolean pruneIfs) {
         java.util.List<TypedSpec> kids = n.children();
         if (!kids.isEmpty()) {
             java.util.List<TypedSpec> out = new java.util.ArrayList<>(kids.size());
             boolean changed = false;
             for (TypedSpec k : kids) {
-                TypedSpec f = deepFoldInlined(k);
+                TypedSpec f = deepFoldInlined(k, pruneIfs);
                 changed |= f != k;
                 out.add(f);
             }
@@ -1690,7 +1710,44 @@ public final class UserCallInliner {
                 n = n.withChildren(out);
             }
         }
-        return NormalizeFolds.foldInlined(n);
+        return pruneIfs ? NormalizeFolds.foldInlined(n) : NormalizeFolds.fold(n);
+    }
+
+    /**
+     * WRITTEN VALUES IN A ROW'S VALUE (the owner's ruling 56, 2026-12-09; register S2): whether the walk's point is a
+     * row's value (inside a lambda with a parameter, {@link #rowValues}) in code the program wrote -- the query's own,
+     * or a function of the program's ({@link #programs}: not the platform library's, whose literal ifs fold,
+     * NormalizeFolds) -- in an edition whose rows say such values are the database's (the type-checker's answer,
+     * {@code SpecCompiler.writtenValuesAreTheDatabases}: legend-engine's). There an {@code in} over written values is
+     * not folded ({@link #rewrite}; but in a filter's predicate, {@link #predicates}) and the program's function keeps
+     * its literal if ({@link #literalArms}, {@link #deepFoldInlined}), as legend-engine's planner sends them. Not in
+     * a quantified verdict's source ({@link #verdictSource}), which the compiler reduces itself.
+     */
+    private boolean writtenValuesAreTheDatabases() {
+        return rowValues > 0 && !verdictSource
+                && (stack.isEmpty() || programs(stack.peek()))
+                && specs.writtenValuesAreTheDatabases();
+    }
+
+    /** Whether {@code id} is a function of the program's (its model's or its library's): not the platform library's
+     *  (the prelude's functions, the assert plumbing among them) nor the platform's own Pure. */
+    private boolean programs(com.legend.model.FunctionId id) {
+        return !com.legend.builtin.Prelude.functionIds().contains(id)
+                && !(specs.ctx().implementations().of(id) instanceof com.legend.platform.Implementation.PlatformPure);
+    }
+
+    /** Whether {@code n} calls a function being inlined around the walk's point: a recursion, which the literal unroll
+     *  walks by the branch its literal takes. */
+    private boolean callsAFunctionBeingInlined(TypedSpec n) {
+        if (n instanceof TypedUserCall uc && uc.callee().definition() != null && stack.contains(uc.callee().id())) {
+            return true;
+        }
+        for (TypedSpec k : n.children()) {
+            if (callsAFunctionBeingInlined(k)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private TypedSpec rewrite(TypedSpec n) {
@@ -1722,6 +1779,14 @@ public final class UserCallInliner {
         TypedSpec r = reached(rewriteSwitch(n));
         if (!quotedFrames.isEmpty() || keptForItsCall && r instanceof TypedNativeCall c && c.args().size() == 2
                 && LiteralUnroll.neverEqual(c.args().get(0), c.args().get(1)) && specs.keptForItsTypes(c)) {
+            return r;
+        }
+        // the owner's ruling 56: an in over written values in a row's value is the database's in (...) where the
+        // edition's rows say so -- not in a filter's predicate, where legend-engine 4.145.0 plans none (it throws,
+        // pureToSQLQuery.pure :5945, with a column beside it too), so the fold stands there
+        if (r instanceof TypedNativeCall c && (com.legend.builtin.Comparisons.IN.contains(c.callee().id())
+                || com.legend.builtin.Comparisons.IN_RELATION.contains(c.callee().id()))
+                && predicates == 0 && writtenValuesAreTheDatabases()) {
             return r;
         }
         return LiteralUnroll.fold(r, specs.ctx());
@@ -1833,6 +1898,20 @@ public final class UserCallInliner {
             // spliced term would capture); the walk records them for the
             // hook and reduces beneath.
             case TypedLambda l -> lambda(l);
+            // a filter's predicate: counted for the owner's ruling 56's in ({@link #predicates}); the source first,
+            // then the predicate, as every other variant's children
+            case com.legend.compiler.spec.typed.TypedFilter f -> {
+                TypedSpec source = rewrite(f.source());
+                predicates++;
+                TypedSpec predicate;
+                try {
+                    predicate = rewrite(f.predicate());
+                } finally {
+                    predicates--;
+                }
+                yield source == f.source() && predicate == f.predicate() ? f
+                        : f.withChildren(List.of(source, predicate));
+            }
             // match is STATICALLY DISPATCHED (the checker picked the branch)
             // — the node IS a β-redex: substitute the input (and the extra
             // argument) into the chosen body and the match disappears; the
@@ -1966,6 +2045,10 @@ public final class UserCallInliner {
         instantiation.clear();
         frame = new Object();
         lambdaDepth++;
+        boolean rowValue = !l.parameters().isEmpty();
+        if (rowValue) {
+            rowValues++;
+        }
         try {
             List<TypedSpec> body = new ArrayList<>(l.body().size());
             for (TypedSpec stmt : l.body()) {
@@ -1982,6 +2065,9 @@ public final class UserCallInliner {
             instantiation.addAll(outer);
             frame = outerFrame;
             lambdaDepth--;
+            if (rowValue) {
+                rowValues--;
+            }
             guard.forEach(g -> bound.compute(g,
                     (k, c) -> c == null || c <= 1 ? null : c - 1));
         }

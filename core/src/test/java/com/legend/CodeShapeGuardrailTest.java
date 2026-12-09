@@ -376,6 +376,11 @@ class CodeShapeGuardrailTest {
             // and the frame of its point -- the same lifecycle as a parser cursor, scoped to one rewrite (the path of
             // instantiations around the point is a final list, saved and restored around each lambda)
             "UserCallInliner.instantiations", "UserCallInliner.lambdaDepth", "UserCallInliner.frame",
+            // 2026-12-09 (the owner's ruling 56, the typer slice's stage 1d, item 2): how many lambdas with a parameter
+            // and how many filters' predicates are around the walk's point (a row's value; an in there folds) --
+            // lambdaDepth's lifecycle, a parser cursor's, scoped to one rewrite and restored around each lambda and
+            // predicate
+            "UserCallInliner.rowValues", "UserCallInliner.predicates",
             // §4AD slice 1: filter-predicate nesting depth during the
             // one liftFilteredHeads walk (value-position scope gate) —
             // same lifecycle as a parser cursor

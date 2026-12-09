@@ -275,4 +275,72 @@ class EditionRowsTest {
             }
         }
     }
+
+    /** A store query's model for {@link #aRowsWrittenValuesAreTheDatabasesAtEngineAlone}: a function with a literal
+     *  {@code if}, one with an {@code in}, and a NormalizeRequired function whose body uses both. */
+    private static final String ROWS = """
+            ###Pure
+            Class t::P { name: String[1]; }
+            function t::pick(b: Boolean[1]): String[1] { if($b, |'yes', |'no') }
+            function t::isIn(s: String[1]): Boolean[1] { $s->in(['a', 'b']) }
+            function <<functionType.NormalizeRequiredFunction>>
+              t::norm(input: TabularDataSet[1], s: String[1]): TabularDataSet[1]
+            {
+              $input->extend(col({r:TDSRow[1]|if($s->in(['a', 'b']), |$s + '-' + 'x', |'none')}, 'n'))
+            }
+            ###Relational
+            Database t::Db ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) )
+            ###Mapping
+            Mapping t::M ( t::P: Relational { ~mainTable [t::Db]T name: [t::Db]T.NAME } )
+            ###Connection
+            RelationalDatabaseConnection t::Conn
+            { store: t::Db; type: H2; specification: LocalH2 { }; auth: DefaultH2; }
+            ###Runtime
+            Runtime t::R { mappings: [t::M]; connections: [ t::Db: [ c: t::Conn ] ]; }
+            """;
+
+    /** The SQL of {@code query}'s plan, admitted as {@code edition}'s door admits it. */
+    private static String sql(com.legend.compiler.element.ModelContext ctx, String query, Edition edition) {
+        com.legend.TypedQuery q = Compiler.query(ctx, query);
+        q = switch (edition) {
+            case ENGINE -> EngineComparisons.asTheDatabases(q);
+            case PURE -> PureComparisons.asPures(q);
+            case LITE -> q;
+        };
+        String plan = String.valueOf(q.executionPlan(null));
+        return plan.substring(plan.indexOf("SELECT"));
+    }
+
+    @Test
+    @DisplayName("a row's in over written values and a program function's literal if are the database's at"
+            + " legend-engine's edition alone; a NormalizeRequired body and a filter's in fold at every edition (the"
+            + " owner's ruling 56)")
+    void aRowsWrittenValuesAreTheDatabasesAtEngineAlone() {
+        // legend-engine 4.145.0 plans these as select 'a' in ('a', 'b'), case when true then 'yes' else 'no' end, and
+        // 'a-x' (its preeval normalizes the NormalizeRequired body first): port-scratch/typer1d/item2/engine.out
+        var ctx = Compiler.compileModel(ROWS);
+        String in = "|t::P.all()->project([p|'a'->in(['a', 'b'])], ['c'])->from(t::M, t::R)";
+        String inCalled = "|t::P.all()->project([p|t::isIn('a')], ['c'])->from(t::M, t::R)";
+        String pick = "|t::P.all()->project([p|t::pick(true)], ['c'])->from(t::M, t::R)";
+        String norm = "|t::P.all()->project([p|$p.name], ['name'])->t::norm('a')->from(t::M, t::R)";
+        assertTrue(sql(ctx, in, Edition.ENGINE).contains("'a' IN ('a', 'b')"), sql(ctx, in, Edition.ENGINE));
+        assertTrue(sql(ctx, inCalled, Edition.ENGINE).contains("'a' IN ('a', 'b')"),
+                sql(ctx, inCalled, Edition.ENGINE));
+        assertTrue(sql(ctx, pick, Edition.ENGINE).contains("CASE WHEN TRUE THEN 'yes' ELSE 'no' END"),
+                sql(ctx, pick, Edition.ENGINE));
+        for (Edition e : List.of(Edition.LITE, Edition.PURE)) {
+            assertTrue(sql(ctx, in, e).startsWith("SELECT TRUE AS"), e + ": " + sql(ctx, in, e));
+            assertTrue(sql(ctx, inCalled, e).startsWith("SELECT TRUE AS"), e + ": " + sql(ctx, inCalled, e));
+            assertTrue(sql(ctx, pick, e).startsWith("SELECT 'yes' AS"), e + ": " + sql(ctx, pick, e));
+        }
+        for (Edition e : List.of(Edition.LITE, Edition.PURE, Edition.ENGINE)) {
+            assertTrue(sql(ctx, norm, e).contains("'a-x' AS"), e + ": " + sql(ctx, norm, e));
+        }
+        // in a filter's predicate legend-engine plans no in over written values (it throws, pureToSQLQuery.pure
+        // :5945; port-scratch/typer1d/item2/engine.pos.out): folded at every edition
+        String inFilter = "|t::P.all()->filter(p|'a'->in(['a', 'b']))->project([p|$p.name], ['c'])->from(t::M, t::R)";
+        for (Edition e : List.of(Edition.LITE, Edition.PURE, Edition.ENGINE)) {
+            assertTrue(!sql(ctx, inFilter, e).contains(" IN ("), e + ": " + sql(ctx, inFilter, e));
+        }
+    }
 }

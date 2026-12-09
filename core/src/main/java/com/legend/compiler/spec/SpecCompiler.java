@@ -487,6 +487,12 @@ public final class SpecCompiler {
         return typer.keptForItsTypes(comparison);
     }
 
+    /** Whether the door's edition leaves written values in a row's value to the database ({@link
+     *  Typer#writtenValuesAreTheDatabases}; the owner's ruling 56): the inliner's question, answered here. */
+    boolean writtenValuesAreTheDatabases() {
+        return typer.writtenValuesAreTheDatabases();
+    }
+
     /** A lambda parameter's declared type and multiplicity, as {@link #typeQueryBody} puts it in scope. */
     public com.legend.compiler.element.type.ExprType declaredParameterType(com.legend.protocol.spec.Variable parameter) {
         com.legend.base.RunScope.planning("type a spec");

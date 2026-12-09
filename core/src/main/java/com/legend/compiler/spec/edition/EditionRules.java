@@ -152,6 +152,16 @@ public final class EditionRules {
         };
     }
 
+    /** WRITTEN VALUES IN A ROW'S VALUE, as {@code edition} means them (the owner's ruling 56, 2026-12-09; register S2):
+     *  lite's, the compiler's answer (the fold rule); another edition's, as its rows say
+     *  ({@link EditionRows#writtenValuesAreTheDatabases}). */
+    public static boolean writtenValuesAreTheDatabases(Edition edition) {
+        return switch (edition) {
+            case LITE -> false;
+            case PURE, ENGINE -> rows(edition).writtenValuesAreTheDatabases();
+        };
+    }
+
     /** The format a test-data generator written in {@code edition}'s code writes a timestamp in (C13, the one-edition
      *  program's L7, 2026-12-03): lite's the product's text of a date-time, the other editions' as their rows say. */
     public static java.util.List<com.legend.sql.DateFmt> generatedTimestampText(Edition edition) {

@@ -127,6 +127,20 @@ public final class EngineEditionRows implements EditionRows {
         return true;
     }
 
+    /** The owner's ruling 56 (2026-12-09; register S2): legend-engine's planner sends a row's written values to the
+     *  database as written -- {@code 'a'->in(['a', 'b'])} is {@code 'a' in ('a', 'b')}, a function's
+     *  {@code if($b, |'yes', |'no')} called with {@code true} is {@code case when true then 'yes' else 'no' end}
+     *  in a projected column, an extended one or a group key, and the {@code case} in a filter's comparison too
+     *  (legend-engine 4.145.0, run 2026-12-09: port-scratch/typer1d/item2/engine.out, engine.pos.out) -- except in a
+     *  NormalizeRequired function's body, which its router's preeval evaluates first ({@code router_routing.pure}), and
+     *  but for an {@code in} over written values in a filter's predicate, which that planner refuses
+     *  ({@code pureToSQLQuery.pure} :5945, with a column beside it too): the fold stands there. A constant string
+     *  {@code +} is already the database's {@code concat} in a row's value in every edition. */
+    @Override
+    public boolean writtenValuesAreTheDatabases() {
+        return true;
+    }
+
     /** legend-engine's test-data CSV writes a timestamp to the second ({@code toCSVString}'s {@code SimpleDateTimeFormat},
      *  helperFunctions.pure:214-243): the generator's text in this edition's code (C13, L7, 2026-12-03; the door's
      *  two-form printing until then). */

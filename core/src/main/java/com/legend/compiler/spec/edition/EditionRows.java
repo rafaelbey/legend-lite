@@ -36,6 +36,15 @@ public interface EditionRows {
     /** Whether a cast that can never succeed is the core's cast-as-the-database in this edition. */
     boolean impossibleCastIsTheDatabases();
 
+    /** WRITTEN VALUES IN A ROW'S VALUE (the owner's ruling 56, 2026-12-09; register S2): whether, in this edition, an
+     *  {@code in} over written values and the {@code if} of a program's own function over a written condition, where
+     *  they stand in a row's value (the body of a lambda a store query computes per row), are the database's: the
+     *  {@code in} stays SQL's {@code in (...)}, the {@code if} keeps both its branches (SQL's {@code case}), as the
+     *  edition's planner sends them, rather than the compiler's answer (the fold rule, {@code LiteralUnroll}). The
+     *  bodies the edition's planner normalizes before it plans (a NormalizeRequired function's, the static fold) are
+     *  folded as before, and so is an {@code in} in a filter's predicate, where the planner sends none. */
+    boolean writtenValuesAreTheDatabases();
+
     /** The format a test-data generator's text writes a timestamp in, in this edition (legend-engine's test-data CSV's,
      *  {@code yyyy-MM-dd HH:mm:ss}, {@code DateFmt.SECONDS}: C13 of the one-edition census, 2026-12-03), where lite's
      *  writes the product's text of a date-time ({@code DateFmt.ISO_NANO_Z}). Data the type-checker writes on the

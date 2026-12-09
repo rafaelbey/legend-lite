@@ -48,6 +48,13 @@ public final class PureEditionRows implements EditionRows {
         return false;
     }
 
+    /** legend-pure's interpreter answers the program's values itself: the compiler's answer, the fold rule (the owner's
+     *  ruling 56, 2026-12-09: lite's and legend-pure's editions keep it). */
+    @Override
+    public boolean writtenValuesAreTheDatabases() {
+        return false;
+    }
+
     /** legend-engine's test-data CSV writes a timestamp to the second ({@code toCSVString}'s {@code SimpleDateTimeFormat},
      *  helperFunctions.pure:214-243): the generator's text in this edition's code (C13, L7, 2026-12-03; the door's
      *  two-form printing until then). */

@@ -1526,7 +1526,12 @@ class OneSeamScoreboardTest {
             // IfChecker#check twice (7a93fcef31, ruling 34; 1291547369, ruling 42), ReceiverOwnedFunctions#of
             // (4f2e29310d, S1026, ruling 44) and TableReferenceChecker#malformed (dad2816bc9, ruling 42); measured
             // against main's own run of this test, every other caller main's
-            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(151, 151, 0, 0, 151, 0, 0)),
+            // 151 -> 155 (2026-12-09, the owner's ruling 56, the typer slice's stage 1d, item 2: "at the ENGINE edition
+            // only, as one legend-engine edition row", an up move on the owner's word): the row's reader and its one
+            // read and pass-throughs -- EditionRules#writtenValuesAreTheDatabases into the row,
+            // Typer#writtenValuesAreTheDatabases (the type-checker's read), SpecCompiler#writtenValuesAreTheDatabases
+            // and UserCallInliner#writtenValuesAreTheDatabases (the inliner asking the type-checker, as keptForItsTypes)
+            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(155, 155, 0, 0, 155, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedJudgedAtEdge$Judgment", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedPrinted$Print", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.error.ErrorRecord$Words", c(15, 15, 15, 0, 15, 0, 0)),
@@ -1560,11 +1565,13 @@ class OneSeamScoreboardTest {
     // 320 -> 318, method level 317 -> 315, layer 257 -> 255 -- ResultSink's two callers, the styled Execution overloads
     // 2026-12-08, the Rust port's merge of main at 2a35b99442, stage D (a RISE for ruled port changes, EditionRows'
     // row above): raw 318 -> 322, method level 315 -> 319, layer 255 -> 259
+    // 2026-12-09, the owner's ruling 56 (the typer slice's stage 1d, item 2; EditionRows' row above, an up move on the
+    // owner's word): raw 322 -> 326, method level 319 -> 323, layer 259 -> 263
     static final int RULED_TOTAL = 164;
-    static final int RAW_TOTAL = 322;
-    static final int METHOD_TOTAL = 319;
+    static final int RAW_TOTAL = 326;
+    static final int METHOD_TOTAL = 323;
     static final int COUNTED_TOTAL = 23;
-    static final int LAYER_TOTAL = 259;
+    static final int LAYER_TOTAL = 263;
 
     /** M2's chain ends: every method where a wrapper's chain ends (the raw view), a label in effect. */
     static final Set<String> CHAIN_ENDS = Set.of(
@@ -1651,6 +1658,9 @@ class OneSeamScoreboardTest {
             "com.legend.compiler.spec.CrossTypeRule#readsBodies",
             "com.legend.compiler.spec.edition.EditionRows#edition",
             "com.legend.compiler.spec.edition.EditionRows#impossibleCastIsTheDatabases",
+            // 2026-12-09, the owner's ruling 56 (the typer slice's stage 1d, item 2): the legend-engine edition row it
+            // rules, an edition row's own flag (the ruled exception), new on the owner's word
+            "com.legend.compiler.spec.edition.EditionRows#writtenValuesAreTheDatabases",
             "com.legend.server.LegendHttpServer$Routes#rawPath",
             "com.legend.testexecutionplan.Edge#records");
 
@@ -1662,6 +1672,9 @@ class OneSeamScoreboardTest {
             "com.legend.compiler.spec.CrossTypeRule#readsBodies",
             "com.legend.compiler.spec.edition.EditionRows#edition",
             "com.legend.compiler.spec.edition.EditionRows#impossibleCastIsTheDatabases",
+            // 2026-12-09, the owner's ruling 56 (the typer slice's stage 1d, item 2): the legend-engine edition row it
+            // rules, an edition row's own flag (the ruled exception), new on the owner's word
+            "com.legend.compiler.spec.edition.EditionRows#writtenValuesAreTheDatabases",
             "com.legend.server.LegendHttpServer$Routes#rawPath",
             "com.legend.testexecutionplan.Edge#records");
 

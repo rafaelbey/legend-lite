@@ -380,7 +380,7 @@ attribution-2026-12-08-stageD-rekey-typed.tsv	the query pairs' re-key to the ide
 # in its order (a dropped pair drops its two, an added pair adds two), its row re-set beside queries.tsv's
 # (port-scratch/typer1d/tools/install_rekey_e.py: stage D's install_rekey_d.py with the three changes).
 models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5))	2db203089d9cca226c2ab606d0503788e5cd450242ff8449d2d652b8881a19a9
-queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b)	0362b0621324d6b9b40196b4c344a51b26724192cfd36fda45584dd0bcaffd30
+queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 2 (the owner's ruling 56))	2b34d27cb463a8109a1ec1522a8c2a0d35959c68bc6afd7925637ed785b76346
 attribution-2026-12-09-typer-stage1d-editions.tsv	the editions' asks added (the typer slice's stage 1d, 1b): per oracle file and edition, the asks, how many differ from LITE's and how (plain text: its own SHA-256)	143ad299ab79c670e57d309bd7a5ffc7cd743d85e9e65d310867d1e3729b0f80
 # THE TYPER SLICE'S STAGE 1D, ITEM 3 (2026-12-09; ASK 5, ruling 44; register S5; docs/rust-port/PHASE3.md, the typer
 # slice's stage 1d): a qualified property over a receiver not exactly [1] is legend-engine's automap,
@@ -401,3 +401,19 @@ attribution-2026-12-09-typer-stage1d-editions.tsv	the editions' asks added (the 
 # 29ff21a52e0f47fa7196b050f55149df878b2ed12b51a5a6f47c135ac1826ce8, models.editions.tsv
 # 5a8d0d37e9ee9b938aebb76e39af655914b3f46c3788a4861012ba50b79ba2e4.
 attribution-2026-12-09-typer-stage1d-ask5.tsv	the typer slice's stage 1d, item 3 (ASK 5): every re-frozen answer -- kind, key, edition, the frozen hash, the new one (plain text: its own SHA-256)	bf96703beb5b32b31c631308613e3c5b7b76c94be61d5e5cff3aa37b7d4abcc2
+# THE TYPER SLICE'S STAGE 1D, ITEM 2 (2026-12-09; the owner's ruling 56; register S2; docs/rust-port/PHASE3.md, the
+# typer slice's stage 1d): legend-engine's edition leaves to the database an in over written values in a row's value
+# (the body of a lambda with a parameter, outside a filter's predicate and a NormalizeRequired function's body) and a
+# literal if of the program's own function there, as legend-engine 4.145.0's planner sends them (run:
+# port-scratch/typer1d/item2/engine.out, engine.pos.out); lite's and legend-pure's editions keep main's fold rule
+# (EditionRows.writtenValuesAreTheDatabases: ENGINE true, PURE false, LITE the compiler's). 8 answers re-frozen with
+# attribution (attribution-2026-12-09-typer-stage1d-ruling56.tsv: kind, key, edition, the frozen hash, the new one),
+# all ENGINE query asks in queries.editions.tsv, each an in over written values in a projected column, now the native
+# call meta::legend::lite::inAsWrittenInPlace where it was folded to a Boolean: the IQ island's IF 2 IN (1, 2, 3) THEN
+# 'T' ELSE 'F' ENDIF (2 queries, 1 model) and the Cypher island's x IN [...] (3 queries, 2 models). No model ask, no
+# LITE and no PURE answer moved (models.tsv, queries.tsv, models.editions.tsv unchanged).
+# MEASURED: TypedAnswers through compat.TypedEditionsLine at 24555f2b27's jars with the item's sources first on the
+# class path (port-scratch/typer1d/oracle/i2), against the stores after item 3 (whose moves are model asks only):
+# every other answer byte for byte the committed stores'. Previous SHA-256: queries.editions.tsv
+# 0362b0621324d6b9b40196b4c344a51b26724192cfd36fda45584dd0bcaffd30.
+attribution-2026-12-09-typer-stage1d-ruling56.tsv	the typer slice's stage 1d, item 2 (the owner's ruling 56): every re-frozen answer -- kind, key, edition, the frozen hash, the new one (plain text: its first line the run's title)	3e4b558e88c6b25b6165e6bd70f17ebcf64def49ef9c4e408202045eb1fda4e2

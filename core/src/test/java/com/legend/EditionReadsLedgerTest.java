@@ -307,6 +307,11 @@ class EditionReadsLedgerTest {
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.crossTypes", 2),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.traceWords", 1),
             Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.typedFunction", 1),
+            // 2026-12-09, the owner's ruling 56 (the typer slice's stage 1d, item 2): legend-engine's edition row that
+            // leaves an in over written values and a literal if of the program's in a row's value to the database, as
+            // its planner sends them -- the type-checker's read, the inliner asking it (SpecCompiler, as
+            // keptForItsTypes); an up move on the owner's word
+            Map.entry("compiler.spec.Typer -> compiler.spec.edition.EditionRules.writtenValuesAreTheDatabases", 1),
             Map.entry("compiler.spec.typed.ContextReading -> platform.Feature.valueOf", 1));
 
     /** The ledger this run holds the measure to: the core's rows here, the system's in its subclass. */

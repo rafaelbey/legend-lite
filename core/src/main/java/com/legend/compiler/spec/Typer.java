@@ -495,6 +495,14 @@ final class Typer {
         return ruleAtTheCall(comparison).answersAKeptComparisonByItsTypes();
     }
 
+    /** Whether the edition's rows leave an {@code in} over written values and a literal {@code if} of the program's
+     *  in a row's value to the database, as legend-engine plans them (the owner's ruling 56, 2026-12-09:
+     *  legend-engine's edition row, {@code EditionRules.writtenValuesAreTheDatabases}); the inliner asks it
+     *  ({@code UserCallInliner.writtenValuesAreTheDatabases}). */
+    boolean writtenValuesAreTheDatabases() {
+        return com.legend.compiler.spec.edition.EditionRules.writtenValuesAreTheDatabases(edition);
+    }
+
     /** Whether {@code n} holds the setting's answer for a comparison across types written in the query. */
     boolean holdsAQueryAnswer(TypedSpec n) {
         if (queryAnswers.isEmpty()) {
