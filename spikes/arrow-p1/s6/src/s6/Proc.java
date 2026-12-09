@@ -28,6 +28,28 @@ public final class Proc {
     static final MethodHandle PROC_PIDINFO = MAC ? L.downcallHandle(L.defaultLookup().find("proc_pidinfo").orElseThrow(),
             FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_LONG, ADDRESS, JAVA_INT)) : null;
     static final int PID = (int) ProcessHandle.current().pid();
+    static final MethodHandle PROC_PID_RUSAGE = MAC ? L.downcallHandle(
+            L.defaultLookup().find("proc_pid_rusage").orElseThrow(), FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS))
+            : null;
+
+    /**
+     * The kernel's physical footprint in bytes (macOS proc_pid_rusage, RUSAGE_INFO_V0's ri_phys_footprint), or -1
+     * elsewhere. Unlike the resident size, it leaves out pages malloc and Go have freed and marked reusable
+     * (MADV_FREE_REUSABLE), which macOS goes on counting as resident until it needs them; Activity Monitor's "Memory"
+     * is this number.
+     */
+    public static long footprint() {
+        if (!MAC) return -1;
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment ri = a.allocate(256, 8);   // struct rusage_info_v0: uuid[16], 6 counters, resident, footprint
+            int rc = (int) PROC_PID_RUSAGE.invokeExact(PID, 0, ri);
+            if (rc != 0) throw new IllegalStateException("proc_pid_rusage " + rc);
+            return ri.get(JAVA_LONG, 72);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
     static final MethodHandle MALLOC_STATS = MAC ? L.downcallHandle(
             L.defaultLookup().find("malloc_zone_statistics").orElseThrow(), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
             : null;

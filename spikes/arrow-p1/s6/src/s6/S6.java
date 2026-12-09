@@ -126,7 +126,8 @@ public final class S6 {
 
     static String mem() {
         long[] now = Proc.now(), ru = Proc.rusage();
-        return "rss=" + Proc.mib(now[0]) + " peak_rss=" + Proc.mib(ru[2]) + " threads=" + now[1];
+        return "rss=" + Proc.mib(now[0]) + " peak_rss=" + Proc.mib(ru[2]) + " footprint=" + Proc.mib(Proc.footprint())
+                + " threads=" + now[1];
     }
 
     static AdbcFfm.Driver driver(Path lib) {

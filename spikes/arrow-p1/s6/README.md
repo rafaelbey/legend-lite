@@ -40,3 +40,7 @@ The trace showed Go's heap flat (at most 5 MB live, 10 MB in all, over 12 cycles
 to 467 MiB. The driver links Arrow Go's `mallocator`, so its Arrow buffers are C malloc's: one more cycles run of 12
 prints malloc's bytes in use beside resident memory (macOS `malloc_zone_statistics`), to tell a leak from memory malloc
 keeps after a free.
+That run showed malloc's bytes in use flat (about 34 MiB after every cycle) while resident memory reached 988 MiB.
+macOS counts pages that malloc and Go have freed and marked reusable as resident until it needs them; its physical
+footprint (`proc_pid_rusage`, Activity Monitor's "Memory") does not. One more cycles run of 12 prints the footprint
+beside resident memory; every memory line prints it from here on.
