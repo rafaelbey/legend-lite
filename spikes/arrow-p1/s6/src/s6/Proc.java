@@ -7,7 +7,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SegmentAllocator;
 import java.lang.invoke.MethodHandle;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,13 +56,29 @@ public final class Proc {
             L.defaultLookup().find("malloc_zone_statistics").orElseThrow(), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
             : null;
 
+    /** glibc's mallinfo2(), a struct of ten size_t returned by value; null where the C library has none (musl). */
+    static final MethodHandle MALLINFO2 = MAC ? null : L.defaultLookup().find("mallinfo2")
+            .map(f -> L.downcallHandle(f, FunctionDescriptor.of(MemoryLayout.structLayout(
+                    JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG, JAVA_LONG,
+                    JAVA_LONG))))
+            .orElse(null);
+
     /**
-     * {bytes malloc holds in use now, its peak} across every zone (macOS malloc_zone_statistics(NULL, ...)), or -1s
-     * elsewhere. The Snowflake driver's Arrow buffers are malloc's (it links Arrow Go's mallocator), so this sees them;
-     * neither Go's heap nor NMT does.
+     * {bytes malloc holds in use now, its peak}: on macOS across every zone (malloc_zone_statistics(NULL, ...)); on
+     * Linux glibc's mallinfo2(), in use = uordblks (arena chunks) + hblkhd (mmapped chunks), and no peak (-1); -1s
+     * where neither exists. The Snowflake driver's Arrow buffers are malloc's (it links Arrow Go's mallocator), so this
+     * sees them; neither Go's heap nor NMT does.
      */
     public static long[] malloc() {
-        if (!MAC) return new long[] {-1, -1};
+        if (!MAC) {
+            if (MALLINFO2 == null) return new long[] {-1, -1};
+            try (Arena a = Arena.ofConfined()) {
+                MemorySegment mi = (MemorySegment) MALLINFO2.invokeExact((SegmentAllocator) a);
+                return new long[] {mi.get(JAVA_LONG, 7 * 8) + mi.get(JAVA_LONG, 4 * 8), -1};
+            } catch (Throwable t) {
+                throw new IllegalStateException(t);
+            }
+        }
         try (Arena a = Arena.ofConfined()) {
             MemorySegment st = a.allocate(32, 8);   // blocks_in_use (uint), size_in_use, max_size_in_use, size_allocated
             MALLOC_STATS.invokeExact(MemorySegment.NULL, st);
@@ -137,6 +155,7 @@ public final class Proc {
     }
 
     public static String mib(long bytes) {
+        if (bytes < 0) return "n/a";   // a reading this platform does not have (the footprint off macOS)
         return String.format("%.1f MiB", bytes / 1048576.0);
     }
 }

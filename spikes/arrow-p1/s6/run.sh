@@ -21,7 +21,8 @@
 # line, in the environment or in the output.
 #
 # Environment (all optional):
-#   JAVA_HOME   a JDK of 22 or later (FFM); default the Temurin 25 this was measured on
+#   JAVA_HOME   a JDK of 22 or later (FFM); default on macOS the Temurin 25 this was measured on, elsewhere the java
+#               on PATH. Bazel's own is $(bazel info output_base)/external/rules_java++toolchains+remotejdk25_*
 #   S6_WORK     the work directory (default: a new one under $TMPDIR)
 #   S6_WHEEL    the wheel, already downloaded (its sha256 must equal the pin); S6_JAR the jdbc jar, likewise
 #   S6_ROWS     rows per query (default 10000000); S6_ROUNDS (3), S6_WARM (1), S6_REPS (2), S6_CYCLES (6)
@@ -41,8 +42,13 @@ WARM=${S6_WARM:-1}
 REPS=${S6_REPS:-2}
 CYCLES=${S6_CYCLES:-6}
 PHASES=${S6_PHASES:-types signals rate cycles}
-JAVA_HOME=${JAVA_HOME:-/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home}
+if [ -z "${JAVA_HOME:-}" ]; then
+  if [ "$(uname)" = Darwin ]; then JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
+  else JAVA_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v java)")")"); fi
+fi
 JAVA="$JAVA_HOME/bin/java"
+JAVA_MAJOR=$("$JAVA" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.specification.version = //p')
+[ "${JAVA_MAJOR:-0}" -ge 22 ] 2>/dev/null || { echo "JAVA_HOME ($JAVA_HOME) is Java ${JAVA_MAJOR:-?}; FFM needs 22 or later" >&2; exit 2; }
 WORK=${S6_WORK:-$(mktemp -d "${TMPDIR:-/tmp}/s6.XXXXXX")}
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
@@ -81,7 +87,15 @@ print([u['url'] for u in json.load(sys.stdin)['urls'] if u['filename'] == '$WHL'
 fi
 [ "$(sha256 "$WHEEL")" = "$WHL_SHA" ] || { echo "the wheel's sha256 is not the pin: $WHEEL" >&2; exit 2; }
 rm -rf "$WORK/wheel"; mkdir -p "$WORK/wheel"
-unzip -q "$WHEEL" 'adbc_driver_snowflake/libadbc_driver_snowflake*' -d "$WORK/wheel"
+if command -v unzip >/dev/null; then
+  unzip -q "$WHEEL" 'adbc_driver_snowflake/libadbc_driver_snowflake*' -d "$WORK/wheel"
+else
+  python3 -I -c "
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+z.extractall(sys.argv[2], [n for n in z.namelist() if n.startswith('adbc_driver_snowflake/libadbc_driver_snowflake')])" \
+    "$WHEEL" "$WORK/wheel"
+fi
 LIB=$(ls "$WORK"/wheel/adbc_driver_snowflake/libadbc_driver_snowflake*)
 say "driver"
 echo "wheel $WHL sha256 $WHL_SHA (pinned)"

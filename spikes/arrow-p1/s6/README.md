@@ -49,3 +49,9 @@ After the runs: `caffeinate -i` prevents idle sleep, not a closed lid's on batte
 (`pmset -g log`) puts run 2's types and signals phases in dark wakes about 15 minutes apart (07:28 to 08:17 EST),
 and its one failed stream (the connection reset) among them; the rate rounds and every cycles run ran awake. Run it
 on a machine that cannot sleep, or with the lid open on power.
+
+**Linux, before its first run (2026-12-09).** `run.sh` takes the `java` on PATH when `JAVA_HOME` is unset off macOS
+and refuses a JDK below 22; it unpacks the wheel with Python where `unzip` is missing. `Proc.malloc()` reads glibc's
+`mallinfo2()` on Linux (in use = `uordblks` + `hblkhd`; no peak). The footprint is macOS's alone and prints `n/a`
+elsewhere; on Linux the resident size is the reading (Go returns freed memory with `MADV_DONTNEED` there). The rows
+and their pass and fail are unchanged.
