@@ -349,3 +349,36 @@ attribution-2026-12-08-stageD-typed.tsv	the stage D re-freeze's moved asks, by t
 # added 0 (none). No floor pins the pair count (lite-names' differential reads every line; the typed pairs have no
 # reader yet). Previous SHA-256 of queries.tsv: 9ad0075a623ed285d1a4e72d01114476dacb421f62f767c6fc981053fdb2c634.
 attribution-2026-12-08-stageD-rekey-typed.tsv	the query pairs' re-key to the identity re-frozen at stage D: every dropped and added pair and its cause (plain text: its own SHA-256)	594e2d94a42815f8ac616fa9028b36ced50a0847dbccf26feb571446acc9bd2c
+# THE EDITIONS' ASKS (2026-12-09, the owner's ruling 55: the typed oracle's ENGINE and PURE asks before G; the typer
+# slice's stage 1d, 1b, the coordinator's freeze shape of that day): models.editions.tsv and queries.editions.tsv ask
+# every line of models.tsv and queries.tsv again in legend-engine's edition (ENGINE) and in legend-pure's (PURE), two
+# lines per line, ENGINE then PURE, in models.tsv's and queries.tsv's order; the key with its EDITION: sha TAB dialect
+# TAB islands TAB EDITION TAB hash, and query sha TAB model sha TAB island TAB EDITION TAB hash. A model ask is G over
+# every body in the edition (SpecCompiler in the edition); a query ask types the query as its door admits it -- ENGINE
+# through EngineComparisons.asTheDatabases (inEdition(ENGINE) and legend-engine's connection data), PURE through
+# PureComparisons.asPures (inEdition(PURE), its eager typing) -- over lite's model; a door's refusal is the ask's G
+# line. MEASURED: TypedAnswers through the compatibility test runner's entry (compat.TypedEditionsLine,
+# //compatibility/test-runner:typed_editions_line: the doors injected there; //test-runner has no edge to //core:edge)
+# at 24555f2b27 on one jar snapshot, twice (B with --texts and --check-door), the four files byte-identical between
+# the runs; run A's LITE files byte-identical to models.tsv and queries.tsv as committed (their SHA-256 unchanged). An
+# edition's answer differs from LITE's for 12,111 ENGINE and 10,782 PURE of 74,611 model asks, and 16,066 ENGINE and
+# 12,055 PURE of 33,484 query asks (no LITE typing refused in an edition; 10 queries LITE refuses are typed at each
+# edition; no model ask's strict run refuses more bodies than LITE's (210 ENGINE and 204 PURE refuse fewer); the
+# per-file split in attribution-2026-12-09-typer-stage1d-editions.tsv). Run B's texts are archived
+# (oracle-archive/typed-forms-*-editions-java-2026-12-09-typer1d.jsonl.zst).
+# THE PAIRS NO LINE ASKS, A G-TIME ITEM: the plan oracle's edition rows name 681 ENGINE pairs and 831 PURE pairs of
+# the required set that no line of queries.tsv asks (their query texts are not front questions, so the typed run
+# cannot read them; no text tap was added). The Rust typer's differential at G answers them from the plan oracle, or a
+# tap is added when a plan difference needs one.
+# A BUILD WITHOUT THE ROWS: the ENGINE and PURE editions are the compatibility edge's rows (EngineEditionRows,
+# PureEditionRows, a service //core:edge provides). Without them every edition ask is refused ('edition is not
+# installed in this build'). TypedAnswers checks the installed rows before it asks and fails the run instead
+# (TypedAnswers.NOT_INSTALLED, the preflight in answer), so such a run cannot be frozen.
+# A RE-FREEZE OR A RE-KEY: an editions file is re-frozen with its LITE file from the same run A. A re-key of the query
+# pairs (the identity oracle re-frozen) also (1) installs queries.editions.tsv from the same run A as queries.tsv, (2)
+# checks run A's and run B's editions files byte-identical, and (3) keeps two lines per line of queries.tsv, its key,
+# in its order (a dropped pair drops its two, an added pair adds two), its row re-set beside queries.tsv's
+# (port-scratch/typer1d/tools/install_rekey_e.py: stage D's install_rekey_d.py with the three changes).
+models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b)	5a8d0d37e9ee9b938aebb76e39af655914b3f46c3788a4861012ba50b79ba2e4
+queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b)	0362b0621324d6b9b40196b4c344a51b26724192cfd36fda45584dd0bcaffd30
+attribution-2026-12-09-typer-stage1d-editions.tsv	the editions' asks added (the typer slice's stage 1d, 1b): per oracle file and edition, the asks, how many differ from LITE's and how (plain text: its own SHA-256)	143ad299ab79c670e57d309bd7a5ffc7cd743d85e9e65d310867d1e3729b0f80

@@ -1,0 +1,15 @@
+# THE EDITIONS' ASKS ADDED (2026-12-09, the owner's ruling 55; the typer slice's stage 1d, 1b): models.editions.tsv.zst
+# and queries.editions.tsv.zst are new; every line of them is an added ask, two per line of models.tsv and queries.tsv
+# (ENGINE, then PURE). MEASURED: TypedAnswers at 24555f2b27 (PLUMBING: the asker asks every ask again at the editions,
+# each query admitted as its door admits it) through compat.TypedEditionsLine on one jar snapshot, two runs (A; B with
+# --texts and --check-door) byte-identical in all four files; run A's LITE files byte-identical to models.tsv and
+# queries.tsv as committed (no LITE answer moved). Each edition's answer compared with LITE's hash; the differing ones
+# read from run B's forms (oracle-archive/typed-forms-*-editions-java-2026-12-09-typer1d.jsonl.zst): a query's status
+# (typed, or refused: at the model, the query, or in G), a model's run (S: strict, T: tolerant, its walls) and its
+# count of refused bodies (a count, not which). The edition's typing is its rows' (EngineEditionRows, PureEditionRows) and its door's
+# (EngineComparisons.asTheDatabases, PureComparisons.asPures); no commit moved a frozen answer. Columns: oracle file,
+# edition, asks added, the same as LITE's, differing from LITE's, how they differ.
+typed/models.editions.tsv.zst	ENGINE	74,611	62,500	12,111	9,206 in the strict run (G over every body): 8,996 refusing as many bodies, 210 refusing fewer (135 one fewer, 45 two, 1 three, 27 four, 2 fifteen), none refusing more; 2,905 in the tolerant run alone (the walls' run, T)
+typed/models.editions.tsv.zst	PURE	74,611	63,829	10,782	8,348 in the strict run: 8,144 refusing as many bodies, 204 refusing fewer (129 one fewer, 45 two, 1 three, 27 four, 2 fifteen), none refusing more; 2,434 in the tolerant run alone
+typed/queries.editions.tsv.zst	ENGINE	33,484	17,418	16,066	16,055 typed in both (another typing); 10 refused at LITE and typed in the edition; 1 refused in both (another refusal); none typed at LITE and refused in the edition
+typed/queries.editions.tsv.zst	PURE	33,484	21,429	12,055	12,045 typed in both (another typing); 10 refused at LITE and typed in the edition; none typed at LITE and refused in the edition

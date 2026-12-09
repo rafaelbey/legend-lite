@@ -565,6 +565,26 @@ zstd_decompress(
     visibility = ["//rust:__subpackages__"],
 )
 
+# The same asks again in legend-engine's and legend-pure's editions (2026-12-09, the owner's ruling 55; the typer slice's
+# stage 1d, 1b; typed/MANIFEST.tsv): each model ask's G in the edition, each query admitted as its door admits it; the
+# key with its EDITION, two lines (ENGINE, PURE) per line of models.tsv and queries.tsv. For the Rust typer's
+# differential at the editions (G).
+zstd_decompress(
+    name = "typed_models_editions",
+    testonly = True,
+    src = "typed/models.editions.tsv.zst",
+    out = "typed/models.editions.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
+zstd_decompress(
+    name = "typed_queries_editions",
+    testonly = True,
+    src = "typed/queries.editions.tsv.zst",
+    out = "typed/queries.editions.tsv",
+    visibility = ["//rust:__subpackages__"],
+)
+
 filegroup(
     name = "typed_cases",
     testonly = True,
