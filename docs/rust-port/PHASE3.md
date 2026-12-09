@@ -2362,9 +2362,31 @@ done, in the order of the design's §3.
      and ArmsC.java retired with SqlDialect.raw; every dialect's floor at all its statements, SQLite's 44,989 less
      S1113's six: 44,983). The attribution files: `attribution-2026-12-08-stageD.tsv` (mir) and
      `attribution-2026-12-08-stageD-<oracle>.tsv` (names, builtin, types, element, model, normalizer, typed).
-   - *The identity and plan re-freeze* (**STAGE-D-LEAD-FILLS: this paragraph is the lead's, from the probe helper's
-     report; that helper was still running when this entry was written. Its form is stage C's paragraph above: the
-     probe's commits, the moved, dropped and added counts by cause, the names and typed query pairs re-keyed.**)
+   - *The identity and plan re-freeze* (`5160357002`, `dfd0061232`; the query pairs `61eadc0970`; rows
+     `db09fb038b`). D0's probe, fitted to the head, ran twice, SD1 and SD2, at `c293df0d8b`. That base differs from
+     D3BASE by oracle files and rows only. Each run executed 163 of 165 targets; the two that failed, the guardrails
+     lanes, failed because of the probe, and main with the probe fails them too. The runs agree on all 313,886 keys.
+     Every key was asked of main as well (MAINP1).
+     - **Identity:** hits.tsv went from 302,169 to 295,998 rows. 268,660 keys are kept. The moved ones are 20,287
+       counts (20,091 main's; 84 a third way; 111 that main's tests do not ask: 107 the boot layer's -2, `c0dc609c1c`,
+       and 4 the execution context's readers, `4bd7d5446d`, by CR3), 4,836 MirJson, 1,343 execution plans and 88,655
+       test plans. 33,509 were dropped; 33,248 of them are doors renamed by #161, #158, #159, #152 and #148, and none
+       is a key main still asks except ruling 54's retired edge test. 27,338 were added: main asks 24,352 of them
+       alike, 1,262 otherwise (each a ruled port rule), and 1,724 under its own model id (channel B, S1026). 167 were
+       left out.
+     - **Plan:** 148,541 of the kept keys' 174,777 moved test plans are main's TestPlanJson format alone, VERIFIED by
+       transform (`facts.equality` in, `extensions.byVerdict` out, v43 kept). The rest are main's changes, main
+       answering as the head; each theme is named by its shape, with #152's sides as statements (11,744) the largest.
+       3 test plans were made or no longer made, as at main, with the commit not named.
+     - **S1006:** the 384 keys of the port's own seed (stage C's 428: 44 no longer read the catalog, main alike) were
+       moved by #162. R162 is the head less main's net MetamodelSeeds and OpSeeds change, and it gives stage C's seed
+       digest in 384 of 384. Main answers them a third way by the port's ruled seed: the own-rows seed statements at
+       the head and at main differ in 89 rows of 35 operations, 23 tied to S1006's inference and 12 to ruling 32's
+       item 4, with none untied.
+     - **The names and typed query pairs** were re-keyed, 33,252 to 33,251: QueryParametersTest.bothReadingsAgree was
+       deleted by `4bd7d5446d`.
+     - Every store is under 10 MB. The new archives are outside git, with their SHA-256 lines in
+       plan-test-plans.sha256.
    - *The baseline* (`a5ef79d907`): rust/BASELINE.tsv is main at `2a35b99442`, 697 targets, 692 passed, 4 skipped and 1
      failed -- //pct:pct_channel_b_lite_postgres_standard, main's own on macOS arm64 (its ledger row 553 holds
      Postgres's x86-64 answer, which arm64's Postgres does not give; main split the row by platform for channel A in
@@ -2376,7 +2398,7 @@ done, in the order of the design's §3.
      integrated head".**)
    - *Noted*: main's own suite at `2a35b99442` under the inputs helper's dump probe answered as without it (692, 4
      and 1, the failure's log identical); the RETIRED rows of the stage: 28 at D1, 40 at D2 and D3 (`c293df0d8b`), 4
-     at the mir re-freeze (`fd45336279`); the `is` walls are main's `624aec3fd8` (WalledBodies, merged by
+     at the mir re-freeze (`fd45336279`), 2 at the identity and plan re-freeze (`db09fb038b`); the `is` walls are main's `624aec3fd8` (WalledBodies, merged by
      `a8a89184d3`), where the builtin and element MANIFESTs' stage D lines and their attribution rows name
      `c0dc609c1c` alone: a dated line in each MANIFEST (this entry's commit), the attribution files unchanged, read
      from the two commits' diffs; the runs' lessons (MAIND-BASE-FREE written 82 minutes late, a probe trial rebuilding
