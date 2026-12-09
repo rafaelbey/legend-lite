@@ -30,6 +30,7 @@ class QualifiedPropertyLookupTest {
               ext(version: String[1]) { $version + '!' }: String[1];
             }
             Class m::Sub extends m::E {}
+            Class m::H { e: m::E[0..1]; }
             function m::other(e: m::E[1], s: String[1]): String[1] { $s }
             """);
 
@@ -56,6 +57,22 @@ class QualifiedPropertyLookupTest {
     void inheritedQualifiedPropertyIsFound() {
         ExprType t = typeOf("|m::Sub.all()->map(s|$s.ext('v'))");
         assertEquals("String", t.type().typeName(), t.toString());
+    }
+
+    @Test
+    @DisplayName("over a [0..1] receiver, the qualified property is legend-engine's automap: [0..1], never trustOne's [1]")
+    void overAnOptionalReceiverTheCallIsTheAutomap() {
+        // ASK 5 (the typer slice's stage 1d, item 3; register S5): HelperValueSpecificationBuilder :284-316 types a
+        // qualified property over any receiver not [1] as receiver->map(v|$v.q(args)) -- the arity route (a navigated
+        // receiver) and the bound-variable route (a let's [0..1] value); both were trustOne($v), typed [1]
+        ExprType navigated = typeOf("|m::H.all()->toOne().e.ext('v')");
+        assertEquals("String", navigated.type().typeName(), navigated.toString());
+        assertEquals("[0..1]", navigated.multiplicity().text(), navigated.toString());
+        ExprType bound = typeOf("|let x = m::E.all()->first(); $x.ext('v');");
+        assertEquals("String", bound.type().typeName(), bound.toString());
+        assertEquals("[0..1]", bound.multiplicity().text(), bound.toString());
+        // over an exactly-[1] receiver the call stands as it was, [1]
+        assertEquals("[1]", typeOf("|m::E.all()->toOne().ext('v')").multiplicity().text());
     }
 
     @Test

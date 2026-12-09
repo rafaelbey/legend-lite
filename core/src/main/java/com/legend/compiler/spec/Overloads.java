@@ -194,10 +194,9 @@ final class Overloads {
         java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
         if (!(recv.info().multiplicity() instanceof Multiplicity.Bounded rb1
                 && rb1.lower() == 1)) {
-            // the same [0..1]-runs-like-[1] conformance spelling as the
-            // main derived route (ledger cluster 48)
-            qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
-                    List.of(qargs.get(0))));
+            // a [0..1] receiver at legend-engine's multiplicity (ASK 5, the typer slice's stage 1d, item 3): its
+            // automap, as the type-checker's own routes (Typer.automap); it was trustOne($v), ledger cluster 48
+            return synth(Typer.automap(af), env);
         }
         com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-owned:dot" : "qp-owned:call", simple, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
         // typed once (REPEAT-13): the value arguments checkGeneric typed, typed again by the body call (a lambda or a

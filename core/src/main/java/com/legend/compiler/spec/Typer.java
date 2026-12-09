@@ -534,6 +534,21 @@ final class Typer {
         return node;
     }
 
+    /**
+     * A QUALIFIED PROPERTY OVER A RECEIVER NOT EXACTLY [1], as legend-engine types it (HelperValueSpecificationBuilder
+     * :284-316; register S5): {@code receiver->map(v|$v.q(args))}, the body's multiplicity joined with the
+     * receiver's; the caller synthesizes it. A [0..1] receiver too (ASK 5, the typer slice's stage 1d, item 3): it was
+     * {@code trustOne($v)}, the body typed at its own multiplicity (ledger cluster 48). The zero-argument derived read
+     * keeps its trustOne (accessProperty: testQualifierWithInThroughJoin's plan, engine-sourced).
+     */
+    static ValueSpecification automap(AppliedFunction af) {
+        Variable mv = new Variable("v_qam");
+        java.util.List<ValueSpecification> inner = new ArrayList<>(af.parameters());
+        inner.set(0, mv);
+        return Calls.platform("map", List.of(af.parameters().get(0),
+                new LambdaFunction(List.of(mv), List.of(af.withParameters(inner)))));
+    }
+
     /** Synthesis (inference) mode: produce the node and its intrinsic type. */
     TypedSpec synth(ValueSpecification vs, Env env) {
         // an argument of a generic call already typed, met again in the call's inlined body (Overloads.inlineNormalized):
@@ -927,11 +942,10 @@ final class Typer {
             Property.Derived d = rcls == null ? null
                     : qualifiedProperty(rcls, simple, af.parameters().size() - 1).orElse(null);
             if (d != null && rt.multiplicity() instanceof Multiplicity.Bounded rb && !rb.isMany()) {
-                java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
                 if (rb.lower() != 1) {
-                    qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
-                            List.of(qargs.get(0))));
+                    return synth(automap(af), env);   // a [0..1] receiver at legend-engine's multiplicity (ASK 5)
                 }
+                java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-var:dot" : "qp-var:call", simple, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
                 return applyGeneric(Calls.exact(d.bodyFunctionFqn(), qargs), env);
             }
@@ -998,33 +1012,15 @@ final class Typer {
             Property.Derived d = classFqn == null ? null
                     : qualifiedProperty(classFqn, qname, af.parameters().size() - 1).orElse(null);
             if (d != null) {
-                // AUTO-MAP: a qualifier call on a MANY receiver applies per
-                // element (engine qualified-property auto-map:
-                // $o.product($bd).qualifier() over a [*] milestoned read)
-                // — rewrite as receiver->map(v|$v.qualifier(args))
-                if (recv.info().multiplicity()
-                        instanceof Multiplicity.Bounded rb && rb.isMany()) {
-                    Variable mv = new Variable("v_qam");
-                    java.util.List<ValueSpecification> inner =
-                            new ArrayList<>(af.parameters());
-                    inner.set(0, mv);
-                    return synth(Calls.platform("map", List.of(
-                            af.parameters().get(0),
-                            new LambdaFunction(List.of(mv), List.of(
-                                    af.withParameters(inner))))),
-                            env);
+                // AUTO-MAP: a qualifier call on a receiver not exactly [1] applies per element
+                // ($o.product($bd).qualifier() over a [*] milestoned read; since ASK 5 a [0..1] receiver too, which
+                // was trustOne'd): automap
+                if (!(recv.info().multiplicity() instanceof Multiplicity.Bounded rb
+                        && rb.lower() == 1 && Integer.valueOf(1).equals(rb.upper()))) {
+                    return synth(automap(af), env);
                 }
-                // [0..1] receivers run like [1] (the engine's no-guard
-                // qualifier doctrine, ledger cluster 48) — spell the
-                // conformance with toOne at this synth site.
                 java.util.List<ValueSpecification> qargs =
                         new ArrayList<>(af.parameters());
-                if (!(recv.info().multiplicity()
-                        instanceof Multiplicity.Bounded rb1
-                        && rb1.lower() == 1)) {
-                    qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
-                            List.of(qargs.get(0))));
-                }
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-arity:dot" : "qp-arity:call", qname, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
                 return applyGeneric(Calls.exact(d.bodyFunctionFqn(),
                         qargs), env);
