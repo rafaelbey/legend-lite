@@ -1,0 +1,14 @@
+# THE TYPER SLICE'S STAGE 1D (2026-12-09; docs/rust-port/PHASE3.md, the typer slice, stage 1d; the owner's rulings 44
+# (ASK 5) and 56): THE PLAN ORACLE'S TARGETED RE-FREEZE, ATTRIBUTED. Two complete probe v2 runs: Z1 at 24555f2b27 with
+# items 3 and 2's main sources applied (port-scratch/typer1d/combined.patch: item 3 in its helper form, the same trees;
+# the tests as at 24555f2b27) and Z2 at fd62502341 (both items committed, their tests in; the probe applied and reverted,
+# never committed); every frozen key answered by Z1, all but six by Z2 (below), and the 105 keys they move, the same in
+# each column, each answered alike. Each moved value is attributed by difference: item 3's where the run of item 3
+# alone (I3F: 24555f2b27 with item 3's helper form, port-scratch/typer1d/probe/runs/I3F.*) moves the column to the
+# value Z1 and Z2 give; item 2's where I3F leaves it as frozen; none both. Per key: the identity oracle's
+# attribution-2026-12-09-typer-stage1d-keys.tsv.zst (item, column, kind, model, query, doors, use, frozen, re-frozen).
+# Columns: item, commit, oracle file, keys, what moved, how measured, examples.
+TEST PLANS: item 3, ASK 5 -- MEASURED by difference	a7423c632b (ENGINE-SOURCED; register S5)	plan/plan-ids.tsv, the host test plans (test-plans-host.tsv and its values, index and frames)	34 keys' test plan ids	the stress model's dense services' test plans (the automap's map over a [0..1] receiver) and the two host judge tests' (testIsolationOfFiltersWithoutAliasWithChainedJoins: two synonym columns now nullable, the automap's [0..1])	as the identity oracle's: I3F moves each to exactly Z1's and Z2's id	stress::D_*Dense services (32 keys), testIsolationOfFiltersWithoutAliasWithChainedJoins (h2, duckdb)
+TEST PLANS: item 2, ruling 56 -- MEASURED by difference, and against legend-engine's own asserts	fd62502341 (ENGINE-SOURCED; register S2, S1131)	the same	6 keys' test plan ids	the SQL legend-engine's own tests assert: `case when true then concat(...) else ... end` (testAdvancedDerivedProperty, ...ThroughAssociation), the if's both branches' joins (testViewPropertyFilterWithPrimaryKey)	I3F leaves each as frozen, Z1 and Z2 move it; every key at the compatibility door on the host judges (h2, duckdb)	the three tests above, two lanes each
+EXECUTION PLANS: none moved	-	plan/execution-plans.tsv	0 keys	-	Z1 and Z2: execution plans moved 0; the file rewritten from the same ids, byte for byte as frozen	-
+THE HOST ARCHIVE: 40 texts in, 40 out	the two items above	the new host archive (outside git) and the host store made from it	40 new test plan texts (from Z2's identity-plan files, each hashed to its id; identical in Z1's), 40 texts no row names any more	59,920 plans as before; the database judge's archive unchanged (its text's SHA-256 stage D's)	refreeze_targeted.py: the stores hold exactly the ids the rows name	-
