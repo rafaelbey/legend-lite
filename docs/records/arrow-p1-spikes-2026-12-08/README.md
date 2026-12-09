@@ -12,7 +12,7 @@ branches, at the commits below.
 | S1, S5 | `S1-S5-duckdb-ffm.md` | `claude/arrow-p1-s1-s5` | 730556d2e6 (the pre-registered rows), 4d79ed9412 (measured), 83da2a57ed (corrections) | S1 PASS; S5 PASS by its second clause |
 | S2, S3 | `S2-S3-batch-and-ffm-home.md` | `claude/arrow-p1-s2-s3` | 5a11028ccb, 1e8c590583 (S2), 32d84cf250 (S3), ff031e8fee (record) | S2 PASS; S3 PASS |
 | S4 | `S4-jdk-vs-jetty.md`, `S4-runs/` | `claude/arrow-p1-s4` | 9b36519d82 (benchmark), 7e76e35c1e (jar route), b62d14d74b, 79960c3ac5 (record) | PASS |
-| S6 | `S6-snowflake-adbc-ffm.md`, `S6-runs/` | `claude/arrow-p1-s6` | c18ef3a9a0 (the pre-registered rows), 25efb7a303, 8f6138cc86, 1b4ac522ce, 9ddf1cb137 (corrections and memory readings, each written in its README before its run) | PASS; the rate PRELIMINARY (a home link capped both routes) |
+| S6 | `S6-snowflake-adbc-ffm.md`, `S6-runs/` | `claude/arrow-p1-s6` | c18ef3a9a0 (the pre-registered rows), 25efb7a303, 8f6138cc86, 1b4ac522ce, 9ddf1cb137 (corrections and memory readings, each written in its README before its run), e80093944d (the sleep note) | PASS; the rate PRELIMINARY (a home link capped both routes) |
 
 ## What the contributor proposed from them (2026-12-08; each awaits the owner's ruling)
 

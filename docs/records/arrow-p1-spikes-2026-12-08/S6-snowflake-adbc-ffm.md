@@ -27,7 +27,8 @@ other two (one JVM) it took as much.
   - 25efb7a303: the SIGPIPE exercise corrected;
   - 8f6138cc86: a failed stream released;
   - 1b4ac522ce: malloc's bytes in use;
-  - 9ddf1cb137: the physical footprint.
+  - 9ddf1cb137: the physical footprint;
+  - e80093944d: a note, after the runs, that `caffeinate -i` did not keep a closed lid's Mac awake.
 
   Each step after the first is written in the README before the run that used it.
 - **What `run.sh` fetches:** adbc-driver-snowflake 1.11.0's wheel from PyPI, pinned by sha256. It uses the repository's
