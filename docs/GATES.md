@@ -23047,7 +23047,7 @@ chunk), 7 (legend-engine's ARROW_IPC zstd frame states no content size), 8 and 9
 
 The plan is `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md` (P1). The records are `docs/records/arrow-p1-spikes-2026-12-08/`;
 its README names each spike's branch on the contributor's fork and its commits, and each record holds its commands,
-raw numbers and what it did not verify. All five spikes passed. S6, Snowflake's ADBC driver, waits for credentials.
+raw numbers and what it did not verify. All five spikes passed. S6, Snowflake's ADBC driver, is the entry of 2026-12-09.
 Proposed by the contributor from them, 2026-12-08, each awaiting the owner's ruling: decision 1 (S2's shape), decision 3
 (S3's home, with exec's reach pinned to the glue's own classes) and decision 11 (P2 builds ADBC; a held database moves
 whole once DuckDB's lanes pass).
@@ -23105,3 +23105,43 @@ a quiet machine (the records' README, "The quiet re-run"; S4's at 14:27 EST).
   - Hazards found: `:memory:NAME` through ADBC is a file in the working directory; one file opened by both routes is
     two diverging instances, with no refusal; the export's bytes under a null slot differ from run to run.
 - **Not measured:** Linux, Windows, CI, the database lanes, the full round, and an independent audit.
+
+## 2026-12-09 — The Arrow data path's P1: spike S6, Snowflake's ADBC driver through FFM (measure only; nothing lands)
+
+The record is `docs/records/arrow-p1-spikes-2026-12-08/S6-snowflake-adbc-ffm.md`, with its raw output in `S6-runs/`.
+The code is `spikes/arrow-p1/s6/` on the contributor's fork, branch `claude/arrow-p1-s6`, cut from P0's `2847277fa4`.
+Its judged rows were pre-registered in its README at c18ef3a9a0, before any timed run; each later reading was written
+there before its run. Measured on macOS arm64 (M4 Max, macOS 26.7.3, Temurin 25.0.4.1) against the PCT lanes'
+Snowflake account (warehouse INTEGRATION_WH1, us-east-2) over a home connection, the result cache off. The machine
+was not quiet: another session's Bazel build ran through part of it. Five runs, 2026-12-08 and 09 (EST); about 90
+queries of 10M rows, all generated inside the query, no table created. The Mac slept with its lid closed through run
+1's end and run 2's first phases (`caffeinate -i` does not prevent that on battery); the rate rounds and every cycles
+run ran awake (the power log).
+
+- **Loads, PASS.** adbc-driver-snowflake 1.11.0 (Go, from PyPI, pinned by sha256), opened with
+  `SymbolLookup.libraryLookup` in the global arena; `AdbcDriverInit` at ADBC 1.1.0 fills all 55 function slots. The
+  binding is S1's made driver-agnostic: a library path and the standard entry.
+- **Runs, PASS.** Every completed 10M x 5 stream had the right count, ID sum and null count; every stream, schema and
+  array was released once. One stream, run while the Mac slept, ended with `ADBC_STATUS_IO` when its S3 connection was
+  reset at batch 242; no retry was seen. The other 63 completed.
+- **Signals, PASS.** Go replaces the JVM's SIGSEGV, SIGBUS, SIGFPE and SIGPIPE handlers with its own, which forward
+  to the JVM's, and adds `SA_ONSTACK` to the rest. With a stream in flight, every JVM path that relies on a signal
+  worked in every run, plain and under `-Xcheck:jni` (which warns and suggests libjsig): 1,000 implicit null checks,
+  5 stack overflows, 10 full GCs, SIGPIPE as an `IOException`, SIGQUIT's thread dump, SIGTERM's shutdown hook; no
+  `hs_err` file. libjsig was not needed.
+- **Memory: no leak (macOS), by the footprint.** Twelve cycles in one JVM: the physical footprint peaked at 344 MiB
+  and fell to 137 MiB; malloc's bytes in use read 34 MiB after every cycle (the driver's Arrow buffers are malloc's;
+  a reading with no positive control); Go's heap stayed under 10 MB; NMT flat. The resident size rose to 561-989 MiB:
+  freed pages macOS had not taken back.
+- **Rate, PRELIMINARY (consistent with the link capping both fast routes).** Medians of 6, 10M x 5 to the last row:
+  ADBC through FFM 9.18 s (1.09M rows/s), JDBC on 8 threads 9.38 s (1.07M), JDBC on one thread 15.90 s (0.63M). ADBC
+  and 8-thread JDBC rose and fell together by round, at about 125 Mbit/s; no link speed was measured on its own. CPU
+  per answer: ADBC 1.75-2.05 s in four runs of six (3.8-4.0 s in round 3, unexplained), 8-thread JDBC 4.03-4.88 s.
+  P4's rate is not set from this run.
+- **Decision 6, measured.** `NUMBER(38,0)` arrives as `decimal128(38,0)` with `use_high_precision=true` (the default);
+  as `int64` only with it off, which also makes `NUMBER(18,2)` float64. `TIMESTAMP_NTZ(9)` arrives as `tsn:`.
+- **Findings for P2 and P4:** the stream's release callback leaves its `release` pointer set; every stream release
+  calls `runtime.GC()`; a mid-chunk reset (here, across the machine's sleep) was not retried; on macOS memory is read
+  by the footprint.
+- **Not measured:** Linux, Windows, a rate on a link faster than the routes, ADBC through JNI, CI, the database lanes,
+  and an independent audit.

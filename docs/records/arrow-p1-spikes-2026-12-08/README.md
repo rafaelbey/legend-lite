@@ -1,17 +1,18 @@
-# The Arrow data path's P1 spikes, S1 to S5 (2026-12-08): the records
+# The Arrow data path's P1 spikes, S1 to S6 (2026-12-08 and 09): the records
 
 The plan is `docs/ARROW_DATA_PATH_PLAN_2026_12_06.md`, section 4, P1. The spikes measure only, and nothing they built
 lands. Each spike ran in its own worktree on its own scratch branch, pushed only to the contributor's fork
-(`rafaelbey/legend-lite`). Each started from P0's `841c5bf3e4`. This branch carries no code: the records, the plan's P1 section and decision rows, and a `docs/GATES.md` entry. The
-spike code the records cite (`spikes/arrow-p1/...`, `//adbc`, `core/src/main/adbc`, the `Batch` accessor) lives on the
-spike branches, at the commits below.
+(`rafaelbey/legend-lite`). S1 to S5 started from P0's `841c5bf3e4`; S6 from P0's `2847277fa4` (after main's merge). This
+branch carries no code: the records, the plan's P1 section and decision rows, and a `docs/GATES.md` entry. The spike
+code the records cite (`spikes/arrow-p1/...`, `//adbc`, `core/src/main/adbc`, the `Batch` accessor) lives on the spike
+branches, at the commits below.
 
 | Spikes | Record | Branch (fork) | Commits | Verdict |
 |---|---|---|---|---|
 | S1, S5 | `S1-S5-duckdb-ffm.md` | `claude/arrow-p1-s1-s5` | 730556d2e6 (the pre-registered rows), 4d79ed9412 (measured), 83da2a57ed (corrections) | S1 PASS; S5 PASS by its second clause |
 | S2, S3 | `S2-S3-batch-and-ffm-home.md` | `claude/arrow-p1-s2-s3` | 5a11028ccb, 1e8c590583 (S2), 32d84cf250 (S3), ff031e8fee (record) | S2 PASS; S3 PASS |
 | S4 | `S4-jdk-vs-jetty.md`, `S4-runs/` | `claude/arrow-p1-s4` | 9b36519d82 (benchmark), 7e76e35c1e (jar route), b62d14d74b, 79960c3ac5 (record) | PASS |
-| S6 | not run | none | none | Waits for Snowflake credentials |
+| S6 | `S6-snowflake-adbc-ffm.md`, `S6-runs/` | `claude/arrow-p1-s6` | c18ef3a9a0 (the pre-registered rows), 25efb7a303, 8f6138cc86, 1b4ac522ce, 9ddf1cb137 (corrections and memory readings, each written in its README before its run) | PASS; the rate PRELIMINARY (a home link capped both routes) |
 
 ## What the contributor proposed from them (2026-12-08; each awaits the owner's ruling)
 
@@ -41,6 +42,14 @@ spike branches, at the commits below.
   loading the 107 MB library, about 1.7 s, which the JDBC route pays too, and opening the database, 13 ms. Compare it
   with the JDBC read of the same run (5,515 ms), not with `docs/GATES.md`'s 2026-11-01 numbers, which come from
   another run and another route.
+- **One binding, two drivers.** S6 ran Snowflake's Go driver through S1's binding made driver-agnostic (a library
+  path and the standard `AdbcDriverInit`); DuckDB's entry is `duckdb_adbc_init`. Both filled their tables at ADBC
+  1.1.0 (Snowflake: 55 of 55 function slots). Where they differ: Snowflake's stream release leaves the stream's
+  `release` pointer set (DuckDB's clears it: S1 checked after every release), so the binding counts a struct released
+  when its callback returns, not by that pointer.
+- **Memory on macOS.** S1 read malloc's bytes in use; S6 read malloc, Go's heap and the physical footprint
+  (`proc_pid_rusage`). In S6 the resident size kept rising while all three fell back or stayed flat: macOS counts
+  freed, reusable pages as resident. S1's RSS growth (about 2.2 MB a cycle) may be the same; it was not re-read.
 - **DuckDB's driver table has no `release`.** That is the table's own teardown callback, not the release of a
   batch: S1 counted every array, schema and stream released exactly once.
 - **The bytes under a null slot differ from run to run** in DuckDB's Arrow export (S1). A pin of an answer's bytes,

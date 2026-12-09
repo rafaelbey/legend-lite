@@ -1,0 +1,499 @@
+
+==== driver
+wheel adbc_driver_snowflake-1.11.0-py3-none-macosx_11_0_arm64.whl sha256 be862f8d0b6a507dae5c0644e13be79290180532c097d97c5a95a294c0bb5302 (pinned)
+library libadbc_driver_snowflake.so 50956338 bytes
+jdbc snowflake-jdbc-4.4.0.jar sha256 eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0 (pinned)
+openjdk version "25.0.4.1" 2026-08-18 LTS
+rows 10000000, rounds 3, warm 1, reps 2, cycles 6, phases: types signals rate cycles
+
+==== load before
+ %CPU COMM
+144.9 ~/.local/graalvm/bazel-root/f070f5519c087d81641c074960507b6e/sandbox/darwin-sandbox/223/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/core/iq_parity_postgres_test.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+ 99.4 ~/.local/graalvm/bazel-root/f070f5519c087d81641c074960507b6e/sandbox/darwin-sandbox/224/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/rust/lite-names/names_differential_test.runfiles/_main/rust/lite-names/names_differential_test
+  9.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  5.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  4.8 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  3.5 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+  3.4 postgres: postgres postgres 127.0.0.1(50979) idle
+  2.1 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  2.0 /System/Library/PrivateFrameworks/XprotectFramework.framework/Versions/A/XPCServices/XprotectService.xpc/Contents/MacOS/XprotectService
+
+==== types (decision 6)
+MEM before-load rss=61.4 MiB peak_rss=61.9 MiB threads=22
+LOADED libadbc_driver_snowflake.so: load 407 ms, AdbcDriverInit 7 ms, 55 of 55 function slots filled; MEM rss=85.8 MiB peak_rss=85.8 MiB threads=28
+TYPES use_high_precision=true VALUES OK (rows 1000/1000, id sum 499500/499500, bucket nulls 100/100)
+  ID format=d:38,0 nullable=false metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+  NAME format=u nullable=false metadata={logicalType=TEXT, precision=38, scale=0, charLength=134217728, byteLength=134217728, finalType=T}
+  AMOUNT format=d:18,2 nullable=false metadata={logicalType=FIXED, precision=18, scale=2, charLength=0, byteLength=8, finalType=T}
+  TS format=tsn: nullable=false metadata={logicalType=TIMESTAMP_NTZ, precision=0, scale=9, charLength=0, byteLength=16, finalType=T}
+  BUCKET format=d:38,0 nullable=true metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+TYPES use_high_precision=false VALUES OK (rows 1000/1000, id sum 499500/499500, bucket nulls 100/100)
+  ID format=l nullable=false metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+  NAME format=u nullable=false metadata={logicalType=TEXT, precision=38, scale=0, charLength=134217728, byteLength=134217728, finalType=T}
+  AMOUNT format=g nullable=false metadata={logicalType=FIXED, precision=18, scale=2, charLength=0, byteLength=8, finalType=T}
+  TS format=tsn: nullable=false metadata={logicalType=TIMESTAMP_NTZ, precision=0, scale=9, charLength=0, byteLength=16, finalType=T}
+  BUCKET format=l nullable=true metadata={logicalType=FIXED, precision=38, scale=0, charLength=0, byteLength=16, finalType=T}
+COUNTS streams 6/6, schemas 6/6, arrays 6/6; the producer left the release pointer set after release: 6 {stream=6} (each released once)
+
+==== signals: plain (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=75.3 MiB peak_rss=75.9 MiB threads=28
+LOADED libadbc_driver_snowflake.so: load 3 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=98.9 MiB peak_rss=98.9 MiB threads=34
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=69214 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 49418), fetch alive=true
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+EXERCISE sigpipe: IOException: Stream closed, fetch alive=true
+S6-EXERCISES-DONE
+2026-12-08 19:21:56
+Full thread dump OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS mixed mode, sharing):
+Threads class SMR info:
+_java_thread_list=0x0000000ad3590500, length=12, elements={
+0x0000000102ad4730, 0x0000000102aed570, 0x0000000ad3154000, 0x0000000ad3154800,
+0x0000000ad3155000, 0x0000000ad3155800, 0x0000000ad2c87200, 0x0000000ad2da4000,
+0x0000000ad3156000, 0x0000000ad3156800, 0x0000000ad3cb5800, 0x0000000ad3cb6000
+}
+   No compile task
+   No compile task
+JNI global refs: 17, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 45056K, used 2909K [0x0000000400000000, 0x0000000480000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 5457K, committed 5888K, reserved 1114112K
+  class space    used 625K, committed 832K, reserved 1048576K
+STREAM signals rows=10000000 batches=900 exec_ms=1799 first_ms=1800 total_ms=9418 rows_per_s=1061752 rows_per_s_after_first=1312672 cpu_ms=2126 id_sum=49999995000000 bucket_nulls=1000000 rss=271.6 MiB peak_rss=271.7 MiB threads=49
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 902/902; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (32 threads); hs_err files: 0
+SIGNALS plain: PASS
+
+==== signals: xcheck-jni (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=75.6 MiB peak_rss=76.1 MiB threads=28
+LOADED libadbc_driver_snowflake.so: load 2 ms, AdbcDriverInit 2 ms, 55 of 55 function slots filled; MEM rss=99.4 MiB peak_rss=99.4 MiB threads=34
+Warning: SIGSEGV handler modified!
+Warning: SIGILL handler modified!
+Warning: SIGFPE handler modified!
+Warning: SIGBUS handler modified!
+Warning: SIGUSR2 handler modified!
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+Consider using jsig library.
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=69415 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 49416), fetch alive=true
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+EXERCISE sigpipe: IOException: Stream closed, fetch alive=true
+S6-EXERCISES-DONE
+2026-12-08 19:22:07
+Full thread dump OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS mixed mode, sharing):
+Threads class SMR info:
+_java_thread_list=0x0000000ba3219320, length=12, elements={
+0x0000000103012c70, 0x0000000ba2d5d800, 0x0000000ba2d5e000, 0x0000000ba2d5e800,
+0x0000000ba2d5f000, 0x0000000ba2d5f800, 0x0000000ba306a800, 0x0000000ba306b200,
+0x0000000ba2e4c000, 0x0000000ba2e4c800, 0x0000000ba05c7800, 0x0000000ba0543000
+}
+   Compiling: 1370       4       jdk.internal.classfile.impl.StackMapGenerator::processBlock (2767 bytes)
+   No compile task
+JNI global refs: 17, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 45056K, used 2909K [0x0000000780000000, 0x0000000800000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 5455K, committed 5888K, reserved 1114112K
+  class space    used 625K, committed 832K, reserved 1048576K
+STREAM signals rows=10000000 batches=900 exec_ms=1727 first_ms=1727 total_ms=10590 rows_per_s=944282 rows_per_s_after_first=1128352 cpu_ms=2186 id_sum=49999995000000 bucket_nulls=1000000 rss=398.3 MiB peak_rss=398.4 MiB threads=49
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 902/902; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (34 threads); hs_err files: 0
+SIGNALS xcheck-jni: PASS
+
+==== rate: 3 rounds of adbc, jdbc8, jdbc1 (1 warm-up and 2 timed runs each)
+---- round 1 adbc 19:22:16
+MEM before-load rss=61.4 MiB peak_rss=62.0 MiB threads=22
+LOADED libadbc_driver_snowflake.so: load 3 ms, AdbcDriverInit 2 ms, 55 of 55 function slots filled; MEM rss=85.8 MiB peak_rss=85.8 MiB threads=28
+CONNECTED in 672 ms; MEM rss=103.3 MiB peak_rss=103.3 MiB threads=36
+WARM adbc rep=1 rows=10000000 batches=897 exec_ms=1711 first_ms=1712 total_ms=9887 rows_per_s=1011391 rows_per_s_after_first=1223260 cpu_ms=1898 id_sum=49999995000000 bucket_nulls=1000000 rss=375.5 MiB peak_rss=375.5 MiB threads=35
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=1 rows=10000000 batches=899 exec_ms=2136 first_ms=2137 total_ms=9973 rows_per_s=1002610 rows_per_s_after_first=1276015 cpu_ms=1823 id_sum=49999995000000 bucket_nulls=1000000 rss=386.5 MiB peak_rss=386.5 MiB threads=35
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=2 rows=10000000 batches=900 exec_ms=1817 first_ms=1818 total_ms=9685 rows_per_s=1032509 rows_per_s_after_first=1271119 cpu_ms=1787 id_sum=49999995000000 bucket_nulls=1000000 rss=389.5 MiB peak_rss=389.5 MiB threads=36
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+COUNTS streams 5/5, schemas 5/5, arrays 2698/2698; the producer left the release pointer set after release: 5 {stream=5} (each released once)
+---- round 1 jdbc8 19:22:47
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 08, 2026 7:22:48 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+CONNECTED in 1747 ms; MEM rss=130.8 MiB peak_rss=168.0 MiB threads=43
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+Dec 08, 2026 7:22:49 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,002 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:49 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 08, 2026 7:22:49 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,001 ms, timeout: 1,000 ms
+Dec 08, 2026 7:22:49 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:~/Library/Caches/bazel/_bazel_$USER/75b8155cbdd52140d4734d940625c087/external/+product_jars+snowflake_jdbc/jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc8 rep=1 rows=10000000 parts=49 exec_ms=1733 first_ms=1738 total_ms=9868 rows_per_s=1013335 rows_per_s_after_first=1230030 cpu_ms=5787 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=705.4 MiB peak_rss=706.4 MiB threads=41
+  VALUES OK
+ROW jdbc8 rep=1 rows=10000000 parts=49 exec_ms=3064 first_ms=3065 total_ms=10810 rows_per_s=924985 rows_per_s_after_first=1291006 cpu_ms=4382 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=730.2 MiB peak_rss=731.6 MiB threads=40
+  VALUES OK
+ROW jdbc8 rep=2 rows=10000000 parts=49 exec_ms=2308 first_ms=2309 total_ms=10133 rows_per_s=986854 rows_per_s_after_first=1278102 cpu_ms=4062 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=747.4 MiB peak_rss=748.6 MiB threads=39
+  VALUES OK
+---- round 1 jdbc1 19:23:21
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,012 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 08, 2026 7:23:23 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+CONNECTED in 1697 ms; MEM rss=132.4 MiB peak_rss=170.5 MiB threads=45
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+Dec 08, 2026 7:23:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,001 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:24 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,001 ms, timeout: 1,000 ms
+Dec 08, 2026 7:23:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 08, 2026 7:23:24 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:~/Library/Caches/bazel/_bazel_$USER/75b8155cbdd52140d4734d940625c087/external/+product_jars+snowflake_jdbc/jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc1 rep=1 rows=10000000 parts=1 exec_ms=1826 first_ms=1827 total_ms=50347 rows_per_s=198621 rows_per_s_after_first=206101 cpu_ms=5373 id_sum=49999995000000 bucket_nulls=1000000 rss=598.6 MiB peak_rss=598.8 MiB threads=39
+  VALUES OK
+ROW jdbc1 rep=1 rows=10000000 parts=1 exec_ms=2005 first_ms=2005 total_ms=16877 rows_per_s=592517 rows_per_s_after_first=672417 cpu_ms=4358 id_sum=49999995000000 bucket_nulls=1000000 rss=607.9 MiB peak_rss=608.0 MiB threads=36
+  VALUES OK
+ROW jdbc1 rep=2 rows=10000000 parts=1 exec_ms=1910 first_ms=1910 total_ms=17235 rows_per_s=580200 rows_per_s_after_first=652527 cpu_ms=3984 id_sum=49999995000000 bucket_nulls=1000000 rss=614.1 MiB peak_rss=614.2 MiB threads=36
+  VALUES OK
+---- round 2 adbc 19:24:48
+MEM before-load rss=61.6 MiB peak_rss=62.2 MiB threads=22
+LOADED libadbc_driver_snowflake.so: load 3 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=85.8 MiB peak_rss=85.8 MiB threads=28
+CONNECTED in 1103 ms; MEM rss=102.6 MiB peak_rss=102.6 MiB threads=35
+WARM adbc rep=1 rows=10000000 batches=900 exec_ms=1700 first_ms=1700 total_ms=9412 rows_per_s=1062375 rows_per_s_after_first=1296671 cpu_ms=1898 id_sum=49999995000000 bucket_nulls=1000000 rss=326.4 MiB peak_rss=326.4 MiB threads=34
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=1 rows=10000000 batches=897 exec_ms=1798 first_ms=1799 total_ms=9314 rows_per_s=1073569 rows_per_s_after_first=1330557 cpu_ms=1775 id_sum=49999995000000 bucket_nulls=1000000 rss=330.8 MiB peak_rss=330.8 MiB threads=34
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+ROW adbc rep=2 rows=10000000 batches=898 exec_ms=2031 first_ms=2032 total_ms=9675 rows_per_s=1033545 rows_per_s_after_first=1308339 cpu_ms=1867 id_sum=49999995000000 bucket_nulls=1000000 rss=412.2 MiB peak_rss=412.2 MiB threads=35
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+COUNTS streams 5/5, schemas 5/5, arrays 2697/2697; the producer left the release pointer set after release: 5 {stream=5} (each released once)
+---- round 2 jdbc8 19:25:18
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,015 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,014 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 08, 2026 7:25:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+CONNECTED in 2135 ms; MEM rss=131.9 MiB peak_rss=170.2 MiB threads=42
+Dec 08, 2026 7:25:20 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,001 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:20 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,001 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:20 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 08, 2026 7:25:20 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:~/Library/Caches/bazel/_bazel_$USER/75b8155cbdd52140d4734d940625c087/external/+product_jars+snowflake_jdbc/jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+WARM jdbc8 rep=1 rows=10000000 parts=48 exec_ms=1828 first_ms=1833 total_ms=9611 rows_per_s=1040393 rows_per_s_after_first=1285588 cpu_ms=5809 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.8 MiB uncompressed=639.8 MiB rss=695.1 MiB peak_rss=696.2 MiB threads=42
+  VALUES OK
+ROW jdbc8 rep=1 rows=10000000 parts=48 exec_ms=1692 first_ms=1693 total_ms=9483 rows_per_s=1054426 rows_per_s_after_first=1283610 cpu_ms=4255 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.8 MiB uncompressed=639.8 MiB rss=728.1 MiB peak_rss=729.2 MiB threads=43
+  VALUES OK
+ROW jdbc8 rep=2 rows=10000000 parts=48 exec_ms=1711 first_ms=1711 total_ms=9447 rows_per_s=1058483 rows_per_s_after_first=1292684 cpu_ms=4169 id_sum=49999995000000 bucket_nulls=1000000 compressed=105.7 MiB uncompressed=639.8 MiB rss=752.8 MiB peak_rss=754.1 MiB threads=39
+  VALUES OK
+---- round 2 jdbc1 19:25:49
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,013 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 08, 2026 7:25:51 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+CONNECTED in 1668 ms; MEM rss=135.7 MiB peak_rss=173.9 MiB threads=43
+Dec 08, 2026 7:25:52 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,002 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:52 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,002 ms, timeout: 1,000 ms
+Dec 08, 2026 7:25:52 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 08, 2026 7:25:52 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.NoRouteToHostException: No route to host, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+SESSION JDBC_QUERY_RESULT_FORMAT = ARROW
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:~/Library/Caches/bazel/_bazel_$USER/75b8155cbdd52140d4734d940625c087/external/+product_jars+snowflake_jdbc/jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+Dec 08, 2026 8:07:19 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 08, 2026 8:07:27 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 08, 2026 8:40:15 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 08, 2026 8:57:14 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 09, 2026 2:49:27 AM net.snowflake.client.internal.jdbc.RestRequest handlingNotRetryableException
+WARNING: HTTP request took longer than socket timeout 300,000 ms: 21,116,741 ms
+Dec 09, 2026 2:49:27 AM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.SocketTimeoutException: Read timed out, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 09, 2026 3:00:51 AM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Dec 09, 2026 3:01:58 AM net.snowflake.client.internal.jdbc.SnowflakeChunkDownloader getNextChunkToConsume
+SEVERE: Downloader encountered error: Max retry reached for the download of chunk#63 (Total chunks: 114) retry: 7, error: net.snowflake.client.api.exception.SnowflakeSQLException: JDBC driver encountered communication error. Message: Exception encountered for HTTP request: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known.
+Caused by: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known
+	... 9 more
+
+Dec 09, 2026 3:01:58 AM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+WARNING:  - Transient null response (retry delegated to caller). Cause: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known, request: GET <presigned S3 URL of a result chunk, removed> HTTP/1.1
+Exception in thread "main" net.snowflake.client.internal.exception.SnowflakeSQLLoggedException: JDBC driver internal error: Max retry reached for the download of chunk#63 (Total chunks: 114) retry: 7, error: net.snowflake.client.api.exception.SnowflakeSQLException: JDBC driver encountered communication error. Message: Exception encountered for HTTP request: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known.
+Caused by: java.net.UnknownHostException: <result stage>.s3.us-east-2.amazonaws.com: nodename nor servname provided, or not known
+	... 9 more
+.
+exit 1

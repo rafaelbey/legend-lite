@@ -1,0 +1,209 @@
+
+==== driver
+wheel adbc_driver_snowflake-1.11.0-py3-none-macosx_11_0_arm64.whl sha256 be862f8d0b6a507dae5c0644e13be79290180532c097d97c5a95a294c0bb5302 (pinned)
+library libadbc_driver_snowflake.so 50956338 bytes
+jdbc snowflake-jdbc-4.4.0.jar sha256 eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0 (pinned)
+openjdk version "25.0.4.1" 2026-08-18 LTS
+rows 10000000, rounds 3, warm 1, reps 2, cycles 12, phases: cycles
+
+==== load before
+ %CPU COMM
+358.7 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/679/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/projects/product-pricing_test.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+309.5 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/675/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/core/guardrails_edge.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+ 91.8 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+ 14.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 10.7 ~/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude
+  7.9 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+  5.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  4.7 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  1.6 bazel(rust-port-verify)
+
+==== cycles: 12 in one JVM, with NMT
+MEM before-load rss=66.9 MiB peak_rss=67.5 MiB threads=22
+LOADED libadbc_driver_snowflake.so: load 759 ms, AdbcDriverInit 8 ms, 55 of 55 function slots filled; MEM rss=91.4 MiB peak_rss=91.4 MiB threads=27
+gc 1 @0.462s 0%: 0.10+0.66+0.036 ms clock, 1.6+0.63/1.1/0.17+0.58 ms cpu, 3->4->1 MB, 4 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 2 @0.736s 0%: 0.047+0.83+0.018 ms clock, 0.75+0/1.1/0.074+0.29 ms cpu, 3->3->2 MB, 4 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 3 @0.740s 0%: 0.047+2.4+0.021 ms clock, 0.75+0/0.48/0.29+0.34 ms cpu, 5->5->4 MB, 5 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 4 @0.753s 0%: 0.038+0.30+0.021 ms clock, 0.61+0.017/0.70/0.31+0.33 ms cpu, 9->9->3 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 5 @0.757s 0%: 0.038+0.32+0.016 ms clock, 0.61+0.016/0.74/0.25+0.27 ms cpu, 6->6->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 6 @0.762s 0%: 0.038+0.25+0.017 ms clock, 0.60+0.015/0.65/0.13+0.28 ms cpu, 6->6->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 7 @0.767s 0%: 0.043+0.29+0.018 ms clock, 0.69+0.040/0.67/0.18+0.29 ms cpu, 6->6->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 8 @0.773s 0%: 0.038+0.24+0.016 ms clock, 0.61+0.016/0.62/0.23+0.26 ms cpu, 6->7->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 9 @0.778s 0%: 0.042+0.30+0.017 ms clock, 0.68+0.015/0.66/0.14+0.27 ms cpu, 6->6->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 10 @0.783s 0%: 0.038+0.28+0.023 ms clock, 0.61+0.043/0.67/0.12+0.36 ms cpu, 6->6->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 11 @0.897s 0%: 0.048+0.23+0.003 ms clock, 0.77+0/0.72/0.34+0.062 ms cpu, 6->6->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 12 @1.066s 0%: 0.033+0.28+0.003 ms clock, 0.53+0/0.75/0.31+0.051 ms cpu, 4->4->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 13 @1.079s 0%: 0.038+0.28+0.004 ms clock, 0.61+0/0.87/0.23+0.066 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 14 @1.172s 0%: 0.060+0.48+0.007 ms clock, 0.97+0/1.0/0.022+0.11 ms cpu, 3->3->3 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 15 @1.173s 0%: 0.055+0.33+0.004 ms clock, 0.88+0/0.89/0.23+0.072 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CONNECTED rss=108.9 MiB peak_rss=108.9 MiB threads=38 nmt_committed=1174146 KiB
+gc 16 @3.133s 0%: 0.077+0.27+0.015 ms clock, 1.2+0/0.74/0.53+0.24 ms cpu, 6->6->4 MB, 6 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 17 @3.603s 0%: 0.040+0.40+0.004 ms clock, 0.65+0.017/1.1/1.0+0.076 ms cpu, 8->8->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 18 @4.554s 0%: 0.043+0.39+0.028 ms clock, 0.68+0.019/1.0/0.47+0.45 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 19 @5.497s 0%: 0.036+0.26+0.006 ms clock, 0.57+0.020/0.89/0.53+0.096 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 20 @6.495s 0%: 0.041+0.59+0.043 ms clock, 0.66+0.018/1.4/0.67+0.69 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 21 @7.424s 0%: 0.051+0.53+0.004 ms clock, 0.82+0.020/1.4/0.27+0.071 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 22 @8.403s 0%: 0.025+0.35+0.013 ms clock, 0.41+0.030/1.0/0.77+0.21 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 23 @9.395s 0%: 0.036+0.24+0.004 ms clock, 0.57+0/0.71/0.30+0.068 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 24 @9.396s 0%: 0.028+0.23+0.004 ms clock, 0.45+0/0.74/0.24+0.067 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 1 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8156 rss=215.1 MiB peak_rss=215.1 MiB threads=36 nmt_committed=1166385 KiB
+gc 25 @11.353s 0%: 0.035+0.34+0.003 ms clock, 0.57+0.021/0.93/0.32+0.060 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 26 @12.028s 0%: 0.036+0.44+0.003 ms clock, 0.58+0.026/1.3/0.58+0.062 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 27 @13.017s 0%: 0.045+0.43+0.003 ms clock, 0.73+0.021/1.0/0.59+0.062 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 28 @13.978s 0%: 0.031+0.33+0.017 ms clock, 0.51+0.022/0.81/0.67+0.27 ms cpu, 9->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 29 @15.014s 0%: 0.039+0.45+0.005 ms clock, 0.63+0.017/1.4/0.80+0.089 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 30 @15.949s 0%: 0.18+0.94+0.053 ms clock, 2.9+0.034/0.59/0.71+0.85 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 31 @16.971s 0%: 0.047+0.62+0.038 ms clock, 0.75+0.025/1.5/0.17+0.61 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 32 @17.657s 0%: 0.036+0.24+0.004 ms clock, 0.58+0/0.76/0.36+0.078 ms cpu, 8->8->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 33 @17.657s 0%: 0.025+0.30+0.005 ms clock, 0.41+0/0.79/0.16+0.080 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 2 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8258 rss=334.9 MiB peak_rss=334.9 MiB threads=36 nmt_committed=1165798 KiB
+gc 34 @19.755s 0%: 0.070+0.37+0.005 ms clock, 1.1+0.035/1.0/0.14+0.080 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 35 @20.508s 0%: 0.042+0.39+0.011 ms clock, 0.67+0.018/1.1/0.62+0.17 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 36 @21.619s 0%: 0.064+0.43+0.004 ms clock, 1.0+0.14/1.0/0.35+0.068 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 37 @22.541s 0%: 0.046+0.35+0.004 ms clock, 0.75+0.020/1.1/0.36+0.072 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 38 @23.777s 0%: 0.069+0.33+0.025 ms clock, 1.1+0.061/0.88/0.53+0.40 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 39 @25.036s 0%: 0.046+0.32+0.005 ms clock, 0.73+0.019/0.96/0.33+0.080 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 40 @26.219s 0%: 0.033+0.32+0.011 ms clock, 0.54+0.040/0.95/0.44+0.18 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 41 @27.334s 0%: 0.033+0.38+0.011 ms clock, 0.54+0.020/1.0/0.67+0.18 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 42 @27.410s 0%: 0.033+0.25+0.003 ms clock, 0.53+0/0.72/0.30+0.056 ms cpu, 4->4->3 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 43 @27.411s 0%: 0.040+0.34+0.004 ms clock, 0.64+0/0.79/0.15+0.068 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 3 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=9752 rss=352.5 MiB peak_rss=352.5 MiB threads=36 nmt_committed=1167882 KiB
+gc 44 @29.390s 0%: 0.074+0.44+0.046 ms clock, 1.1+0.023/1.0/0.51+0.73 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 45 @30.055s 0%: 0.021+0.34+0.005 ms clock, 0.33+0.020/0.96/0.62+0.082 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 46 @31.168s 0%: 0.042+0.41+0.004 ms clock, 0.67+0.020/1.2/0.51+0.078 ms cpu, 9->9->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 47 @32.219s 0%: 0.035+0.42+0.003 ms clock, 0.56+0.019/0.91/0.76+0.056 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 48 @33.083s 0%: 0.041+0.33+0.006 ms clock, 0.67+0.019/0.81/0.68+0.099 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 49 @33.926s 0%: 0.10+1.1+0.033 ms clock, 1.6+0.030/2.1/0+0.54 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 50 @35.001s 0%: 0.043+0.47+0.033 ms clock, 0.69+0.028/1.1/0.93+0.52 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 51 @36.247s 0%: 0.044+0.41+0.036 ms clock, 0.71+0.057/0.93/0.33+0.58 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 52 @36.248s 0%: 0.040+0.38+0.004 ms clock, 0.64+0/0.89/0.30+0.065 ms cpu, 4->4->3 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 53 @36.249s 0%: 0.038+0.25+0.004 ms clock, 0.62+0/0.72/0.25+0.064 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 4 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8836 rss=370.0 MiB peak_rss=370.0 MiB threads=37 nmt_committed=1165797 KiB
+gc 54 @38.193s 0%: 0.050+0.96+0.005 ms clock, 0.80+0.15/0.99/0.63+0.090 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 55 @38.957s 0%: 0.035+0.31+0.004 ms clock, 0.56+0.025/0.93/0.49+0.071 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 56 @40.115s 0%: 0.076+0.54+0.026 ms clock, 1.2+0.081/1.3/0.27+0.42 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 57 @41.016s 0%: 0.061+0.48+0.005 ms clock, 0.97+0.016/1.6/0.81+0.082 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 58 @42.002s 0%: 0.069+0.45+0.032 ms clock, 1.1+0.024/0.99/0.55+0.51 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 59 @43.124s 0%: 0.043+0.45+0.012 ms clock, 0.69+0.016/1.2/0.46+0.20 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 60 @44.369s 0%: 0.036+0.34+0.011 ms clock, 0.57+0.10/0.96/0.50+0.18 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 61 @45.193s 0%: 0.040+0.38+0.004 ms clock, 0.64+0/0.83/0.55+0.072 ms cpu, 8->8->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 62 @45.194s 0%: 0.033+0.37+0.004 ms clock, 0.53+0/0.93/0.31+0.072 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 5 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8944 rss=389.7 MiB peak_rss=389.7 MiB threads=38 nmt_committed=1165770 KiB
+gc 63 @47.203s 0%: 0.061+0.46+0.004 ms clock, 0.98+0.016/1.3/0.44+0.077 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 64 @47.803s 0%: 0.033+0.40+0.004 ms clock, 0.53+0.016/1.0/0.73+0.064 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 65 @48.740s 0%: 0.049+0.40+0.023 ms clock, 0.78+0.017/1.0/0.83+0.37 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 66 @49.737s 0%: 0.039+0.32+0.005 ms clock, 0.63+0.018/0.99/0.58+0.083 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 67 @50.666s 0%: 0.077+0.32+0.011 ms clock, 1.2+0.020/0.89/0.65+0.18 ms cpu, 9->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 68 @51.628s 0%: 0.035+0.35+0.012 ms clock, 0.56+0.020/1.1/0.48+0.19 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 69 @52.620s 0%: 0.036+0.38+0.012 ms clock, 0.58+0.027/1.1/0.34+0.20 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 70 @53.683s 0%: 0.025+0.41+0.019 ms clock, 0.40+0.018/1.0/0.36+0.31 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 71 @53.699s 0%: 0.037+0.30+0.003 ms clock, 0.59+0/0.81/0.38+0.053 ms cpu, 4->4->3 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 72 @53.700s 0%: 0.021+0.23+0.004 ms clock, 0.35+0/0.71/0.24+0.078 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 6 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8504 rss=390.4 MiB peak_rss=390.4 MiB threads=37 nmt_committed=1168068 KiB
+gc 73 @55.803s 0%: 0.031+0.29+0.018 ms clock, 0.50+0.016/0.78/0.54+0.30 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 74 @56.517s 0%: 0.022+0.37+0.014 ms clock, 0.35+0.056/1.1/0.51+0.23 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 75 @57.397s 0%: 0.035+0.31+0.005 ms clock, 0.56+0.022/0.82/0.60+0.094 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 76 @58.482s 0%: 0.036+0.35+0.004 ms clock, 0.57+0.024/1.2/0.66+0.071 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 77 @59.445s 0%: 0.040+0.39+0.013 ms clock, 0.65+0.016/1.0/0.64+0.21 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 78 @60.391s 0%: 0.036+0.27+0.004 ms clock, 0.58+0.021/0.81/0.54+0.067 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 79 @61.367s 0%: 0.073+0.36+0.004 ms clock, 1.1+0.016/0.86/0.49+0.074 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 80 @62.095s 0%: 0.033+0.34+0.003 ms clock, 0.53+0/0.84/0.33+0.060 ms cpu, 8->8->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 81 @62.095s 0%: 0.022+0.27+0.003 ms clock, 0.35+0/0.75/0.46+0.063 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 7 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8394 rss=390.9 MiB peak_rss=390.9 MiB threads=37 nmt_committed=1165946 KiB
+gc 82 @64.088s 0%: 0.077+0.30+0.005 ms clock, 1.2+0.11/0.97/0.51+0.095 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 83 @64.861s 0%: 0.031+0.30+0.004 ms clock, 0.50+0.017/0.90/0.69+0.077 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 84 @65.737s 0%: 0.038+0.37+0.007 ms clock, 0.62+0.015/1.0/0.42+0.11 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 85 @66.796s 0%: 0.044+0.71+0.027 ms clock, 0.70+0.017/1.5/0.20+0.44 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 86 @67.686s 0%: 0.021+0.36+0.019 ms clock, 0.34+0.017/0.92/0.56+0.31 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 87 @68.769s 0%: 0.035+0.46+0.018 ms clock, 0.56+0.025/1.3/0.51+0.28 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 88 @69.701s 0%: 0.034+0.36+0.017 ms clock, 0.54+0.016/1.0/0.54+0.27 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 89 @70.420s 0%: 0.033+0.30+0.004 ms clock, 0.54+0/0.76/0.56+0.064 ms cpu, 8->8->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 90 @70.421s 0%: 0.041+0.29+0.010 ms clock, 0.66+0/0.67/0.37+0.16 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 8 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8324 rss=391.5 MiB peak_rss=391.5 MiB threads=37 nmt_committed=1165913 KiB
+gc 91 @73.082s 0%: 0.036+0.39+0.004 ms clock, 0.58+0.033/1.0/0.45+0.075 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 92 @73.731s 0%: 0.038+0.38+0.017 ms clock, 0.61+0.020/1.1/0.60+0.27 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 93 @74.849s 0%: 0.045+0.32+0.011 ms clock, 0.73+0.022/0.84/0.71+0.18 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 94 @75.729s 0%: 0.036+0.37+0.006 ms clock, 0.57+0.017/1.0/0.76+0.10 ms cpu, 10->10->4 MB, 11 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 95 @76.708s 0%: 0.032+0.31+0.005 ms clock, 0.52+0.017/0.89/0.60+0.090 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 96 @77.717s 0%: 0.037+0.43+0.012 ms clock, 0.59+0.031/1.1/0.28+0.20 ms cpu, 9->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 97 @78.620s 0%: 0.035+0.33+0.002 ms clock, 0.56+0.017/0.96/0.48+0.046 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 98 @79.444s 0%: 0.032+0.36+0.003 ms clock, 0.52+0/0.94/0.31+0.055 ms cpu, 8->8->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 99 @79.445s 0%: 0.023+0.33+0.004 ms clock, 0.37+0/0.79/0.21+0.078 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 9 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=9023 rss=457.6 MiB peak_rss=457.6 MiB threads=37 nmt_committed=1165947 KiB
+gc 100 @82.188s 0%: 0.033+0.31+0.012 ms clock, 0.53+0.029/0.78/0.57+0.19 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 101 @82.921s 0%: 0.038+0.48+0.038 ms clock, 0.61+0.032/1.1/1.0+0.61 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 102 @83.825s 0%: 0.067+0.36+0.019 ms clock, 1.0+0.080/0.92/0.78+0.30 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 103 @84.706s 0%: 0.033+0.29+0.012 ms clock, 0.54+0.027/0.78/0.58+0.20 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 104 @85.780s 0%: 0.056+0.43+0.018 ms clock, 0.90+0.026/1.0/0.29+0.29 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 105 @86.780s 0%: 0.031+0.35+0.017 ms clock, 0.50+0.017/1.0/0.15+0.27 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 106 @87.784s 0%: 0.071+0.46+0.018 ms clock, 1.1+0.021/0.99/0.58+0.29 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 107 @88.834s 0%: 0.040+0.38+0.004 ms clock, 0.64+0.020/1.0/0.58+0.067 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 108 @89.190s 0%: 0.036+0.24+0.003 ms clock, 0.58+0/0.81/0.44+0.059 ms cpu, 5->5->3 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 109 @89.190s 0%: 0.045+0.19+0.003 ms clock, 0.73+0/0.55/0.42+0.052 ms cpu, 3->3->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 10 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=9744 rss=460.0 MiB peak_rss=460.0 MiB threads=37 nmt_committed=1165852 KiB
+gc 110 @91.233s 0%: 0.043+0.34+0.058 ms clock, 0.69+0.056/0.92/0.52+0.93 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 111 @91.931s 0%: 0.034+0.45+0.011 ms clock, 0.55+0.027/1.2/0.82+0.18 ms cpu, 9->9->4 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 112 @93.016s 0%: 0.039+0.34+0.004 ms clock, 0.63+0.023/1.1/0.91+0.064 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 113 @93.913s 0%: 0.053+0.37+0.005 ms clock, 0.84+0.10/1.0/0.39+0.086 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 114 @94.863s 0%: 0.036+0.35+0.004 ms clock, 0.58+0.020/1.0/0.63+0.072 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 115 @95.938s 0%: 0.037+0.32+0.005 ms clock, 0.59+0.016/0.99/0.87+0.084 ms cpu, 9->9->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 116 @96.971s 0%: 0.041+0.37+0.012 ms clock, 0.66+0.037/0.98/0.56+0.19 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 117 @98.126s 0%: 0.032+0.35+0.003 ms clock, 0.52+0.014/0.96/0.18+0.054 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 118 @98.218s 0%: 0.030+0.31+0.003 ms clock, 0.49+0/0.74/0.46+0.060 ms cpu, 4->4->3 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 119 @98.218s 0%: 0.032+0.22+0.003 ms clock, 0.52+0/0.65/0.58+0.050 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 11 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=9027 rss=466.1 MiB peak_rss=466.1 MiB threads=37 nmt_committed=1165852 KiB
+gc 120 @100.108s 0%: 0.030+0.39+0.004 ms clock, 0.48+0.017/1.0/0.28+0.066 ms cpu, 7->7->4 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 121 @100.777s 0%: 0.060+0.47+0.017 ms clock, 0.96+0.12/1.2/0.48+0.27 ms cpu, 9->9->5 MB, 9 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 122 @101.755s 0%: 0.031+0.33+0.015 ms clock, 0.49+0.018/0.94/0.47+0.24 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 123 @102.783s 0%: 0.067+0.36+0.010 ms clock, 1.0+0.034/0.97/0.49+0.16 ms cpu, 10->10->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 124 @103.749s 0%: 0.034+0.33+0.003 ms clock, 0.55+0.054/1.0/0.66+0.054 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 125 @104.719s 0%: 0.032+0.31+0.009 ms clock, 0.52+0.025/0.84/0.28+0.14 ms cpu, 10->10->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 126 @105.581s 0%: 0.034+0.31+0.003 ms clock, 0.55+0.016/1.0/0.58+0.059 ms cpu, 9->9->5 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P
+gc 127 @107.094s 0%: 0.033+0.32+0.004 ms clock, 0.53+0/0.89/0.49+0.078 ms cpu, 9->9->4 MB, 10 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 128 @107.094s 0%: 0.023+0.29+0.004 ms clock, 0.36+0/0.67/0.37+0.064 ms cpu, 4->4->3 MB, 8 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CYCLE 12 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8875 rss=466.5 MiB peak_rss=466.5 MiB threads=37 nmt_committed=1165853 KiB
+gc 129 @107.259s 0%: 0.044+0.35+0.003 ms clock, 0.71+0/0.91/0.22+0.059 ms cpu, 4->4->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+gc 130 @107.259s 0%: 0.024+0.33+0.004 ms clock, 0.39+0/0.87/0.21+0.067 ms cpu, 3->3->3 MB, 7 MB goal, 0 MB stacks, 0 MB globals, 16 P (forced)
+CLOSED rss=466.5 MiB peak_rss=466.5 MiB threads=38 nmt_committed=1165885 KiB
+COUNTS streams 14/14, schemas 14/14, arrays 10787/10787; the producer left the release pointer set after release: 14 {stream=14} (each released once)
+
+==== load after
+ %CPU COMM
+ 40.1 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/789/execroot/_main/_tmp/a2384c9b8dfbe53cf19ae2b57ea87b3a/tmpr3f5qikf/venv/bin/python
+ 23.7 /System/Library/PrivateFrameworks/XprotectFramework.framework/Versions/A/XPCServices/XprotectService.xpc/Contents/MacOS/XprotectService
+  6.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  6.9 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/789/execroot/_main/_tmp/a2384c9b8dfbe53cf19ae2b57ea87b3a/tmpr3f5qikf/venv/bin/python
+  5.5 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  5.4 ~/.local/graalvm/bazel-repo-cache/contents/1e3e63b57836ca35c57a86d2682198180f916dc26e338163bdd4b97529275e0d/e4f205a6-3fda-46a8-802c-5aca6ba17e0b/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell
+  3.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  2.3 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+  1.8 /usr/libexec/syspolicyd
+
+==== load samples (all processes' %CPU, every 5 s)
+08:34:12 812
+08:34:17 442
+08:34:22 458
+08:34:27 980
+08:34:32 617
+08:34:37 207
+08:34:42 332
+08:34:47 367
+08:34:52 369
+08:34:57 472
+08:35:02 416
+08:35:07 503
+08:35:12 462
+08:35:17 529
+08:35:22 594
+08:35:27 342
+08:35:32 460
+08:35:37 384
+08:35:42 367
+08:35:47 581
+08:35:52 184
+08:35:57 339
+spikes/arrow-p1/s6/run.sh: line 223: 77682 Terminated: 15          ( while :; do
+    ps -A -o pcpu= | awk -v t="$(date +%T)" '{s+=$1} END {printf "%s %.0f\n", t, s}'; sleep 5;
+done ) > "$WORK/load.txt" 2> /dev/null
+work directory: $SCRATCH/s6/work3c
+exit 0

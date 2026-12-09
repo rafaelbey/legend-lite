@@ -294,7 +294,7 @@ numbers in `docs/GATES.md`, 2026-12-07).** Items 1-6 built; item 7 (the optional
 DONE WHEN: every spike's result is a `docs/GATES.md` entry with its numbers, and the owner has ruled decisions 1 and 3
 (decision 2 is ruled before P0; S4's numbers decide whether P6 builds Jetty at all).
 
-**Run 2026-12-08 (S1 to S5; S6 waits for Snowflake credentials).** The records are
+**Run 2026-12-08 (S1 to S5) and 2026-12-09 (S6).** The records are
 `docs/records/arrow-p1-spikes-2026-12-08/` (its README indexes them; the spike code is on the contributor's fork, on the
 branches it names), and the `docs/GATES.md` entry of 2026-12-08. Every spike passed:
 
@@ -305,13 +305,20 @@ branches it names), and the `docs/GATES.md` entry of 2026-12-08. Every spike pas
 | S3 | PASS | The downcalls in `//adbc`, outside the judged jars; exec's glue in `com.legend.exec`. Both guardrail suites green after seven guard edits, one of them a loosened rule (`EXEC_MAY_REACH` + `com.legend.adbc`). No existing guard reads `//adbc` |
 | S4 | PASS | The JDK server's cost is its 4,096-byte chunked encoder, not the heap copies. Jetty 12 saves 0.28-0.31 s of server CPU per GB at 1 client and 1.2-1.8 s at 8 (the quiet re-run; 0.33-0.39 and 1.6-2.1 preliminary). That is about 2% of today's 7 s answer, and the JDK's serving cost would be 14-17% of P2's |
 | S5 | PASS (second clause) | Nothing shares an in-memory database between DuckDB's JDBC driver and its ADBC driver or C API. A held database's route is all-JDBC (today's) or all-ADBC (one kept `AdbcDatabase` on `:memory:`) |
+| S6 | PASS (the rate PRELIMINARY) | adbc-driver-snowflake 1.11.0 (Go) loads and streams 10M x 5 inside the JVM through the same driver-agnostic FFM binding. Go replaces the JVM's SIGSEGV, SIGBUS, SIGFPE and SIGPIPE handlers and forwards to them; every JVM path that relies on a signal still worked (implicit null checks, stack overflow, GC, SIGPIPE, SIGQUIT, SIGTERM), plain and under `-Xcheck:jni`. No leak over 12 cycles (macOS's footprint fell back to 137 MiB). On a home link the two fast routes moved together, consistent with the link capping both: ADBC 1.09M rows/s, JDBC on 8 threads 1.07M, with ADBC at about half the CPU in four runs of six. Decision 6 measured |
 
 What the spikes put to the owner: decisions 1, 3 and 11 (11 is new: which route P2 builds for DuckDB, and a held
-database's), each PROPOSED by the contributor on 2026-12-08 from the spikes' evidence, and decision 2's evidence (S4). What P2 must handle
+database's), each PROPOSED by the contributor on 2026-12-08 from the spikes' evidence, decision 2's evidence (S4), and decision 6's measurement (S6, put to the owner at P4). What P2 must handle
 (the records' hazards): `:memory:NAME` through ADBC is a FILE in the working directory; one file opened by both
 routes is two diverging instances, with no refusal; DuckDB's export leaves the bytes under a null slot unspecified,
 so a byte pin of an answer (the scorecard's `arrow.same_answer`) must compare values or zero those slots; the driver's
 table has no `release` of its own (its batches' releases all ran); and the new module needs guards of its own (P2 item 6), since none of today's reads it.
+From S6, for the one binding (P2 item 1) and P4: Snowflake's driver leaves a stream's `release` pointer set after
+its release ran (its arrays and schemas clear theirs), so the binding must not judge a released stream by that
+pointer, and clears it itself; the driver forces a Go GC on every stream release; a chunk read whose connection was
+reset (while the machine slept) ended the stream with `ADBC_STATUS_IO`, and no retry was seen (snowflake-jdbc retries
+a chunk up to 7 times); and on macOS memory is read by the physical footprint, since the resident size counts freed
+pages.
 
 ### P2. DuckDB over ADBC, end to end
 
@@ -362,11 +369,17 @@ rows are unchanged or each moved with a dated row; each query's count of columns
 1. `adbc.snowflake.sql.client_option.use_high_precision=true` as connection data (with it off, a scaled number
    arrives as float64, which is lossy).
 2. The timestamp unit per slot; the Arrow type of an Integer column held as `NUMBER(38,0)` (decision 6).
-3. A concurrency test: twice the core count of slow queries at once, no stall.
+3. A concurrency test: twice the core count of slow queries at once, no stall. It also watches the Go GC the driver
+   forces at every stream release (S6).
+4. A chunk read that fails part way (S6: a connection reset while the machine slept ended a stream with
+   `ADBC_STATUS_IO`, no retry seen): retried by the driver, or the query's failure refused by name; JDBC retries a
+   chunk today.
 
 DONE WHEN: `//pct:pct_snowflake` and channel B on Snowflake at JDBC's counts; a rate at 10M rows set from S6 (for
 reference: lite's JDBC route today 0.81M rows/s, ADBC through JNI 1.84M; the 2.0M of JDBC on 8 threads is a route Q4
-rules out); no float64 column for a decimal slot.
+rules out); no float64 column for a decimal slot. S6's own run, 2026-12-09, was on a home link where ADBC and
+8-thread JDBC moved together (1.09M and 1.07M rows/s), consistent with the link capping both, so it is PRELIMINARY: the rate is set from S6's harness
+(`spikes/arrow-p1/s6/run.sh`) run where P4's lanes run, on a link faster than both routes.
 
 ### P5. Databricks, Postgres, then the rest
 
@@ -391,7 +404,7 @@ rules out); no float64 column for a decimal slot.
 | 3 | Where FFM downcalls live, given `REFLECTION_BANNED` ("no pardons") | **PROPOSED 2026-12-08, awaiting the owner's ruling** (the contributor chose "S3's home, narrowed"): a driver module outside the judged jars, with guards of its own, and exec's reach into it pinned to the glue's own classes rather than `com.legend.adbc` opened to every exec class. Measured by S3, 2026-12-08: `//adbc` (package `com.legend.adbc`) outside every jar list the guards judge, so `REFLECTION_BANNED` keeps "no pardons" (on the judged jars it fails on the binding's two `invokeExact` calls alone); exec's glue in `com.legend.exec` (`core/src/main/adbc`; S3 named its class for DuckDB, `DuckDbAdbcDriver`, which P2 replaces with one glue whose driver is connection data (the contributor, 2026-12-08: "we should only use adbc in a way we can switch things")). Its cost: `EXEC_MAY_REACH` + `com.legend.adbc` (a loosened rule; a pin of the glue's one class would be narrower) and `DatabaseOwners` + `core/src/main/adbc/`. Its guards (P2 item 6): FFM and method handles only in `//adbc`, `//adbc`'s public signatures JDK-typed, the glue a `core-layers.txt` line, the census's scans over `core/src/main/adbc`, and `--enable-native-access` on every JVM that loads `//adbc` (no guard watches JVM flags today) | P2 |
 | 4 | A failure after the 200 | **PROPOSED 2026-12-07, awaiting the owner's ruling** (the contributor chose "Abort now, trailer later"): abort without the terminal chunk now; the native protocol draft's JSON trailer after the end marker when that protocol is built | end of P0 |
 | 5 | The timestamp unit | The slot's unit, us or ns (register S125 settled with it) | P3 |
-| 6 | The Arrow type of a Snowflake Integer column (`NUMBER(38,0)`) | Measured in S6, then put with the two answers | P4 |
+| 6 | The Arrow type of a Snowflake Integer column (`NUMBER(38,0)`) | Measured by S6, 2026-12-09: `decimal128(38,0)` with `use_high_precision=true` (the driver's default, and P4's item 1); `int64` only with it off, which also turns `NUMBER(18,2)` into float64, and the option is per connection. The two answers, to be put to the owner at P4: the conformer narrows `decimal128(38,0)` to `int64` for an Integer slot, refusing a value past 2^63 by name; or an Integer slot on Snowflake is `decimal128(38,0)` as the driver gives it | P4 |
 | 7 | legend-engine's `ARROW_IPC` frame header drops its content size (upstream's frame has none) | **PROPOSED 2026-12-07, awaiting the owner's ruling** (the contributor chose "Yes, drop the size"): the IPC inside is unchanged, and the header then matches upstream's shape. As built it covers the hosts' Arrow answer too (`HostAnswers.arrowAnswer` through `ZstdFrame.of`); pyarrow reads the new frame (`//core:arrow_writer_test`'s judge), the browser's fzstd is not tested on it | P0 item 5 |
 | 8 | `LiteV1Api.Response`, the type a streamed route writes to: the server's response and the held answer implement it, so it varies by host, not by audience (by AGENTS.md's letter, an abstract class whose implementation differs could read as a hook; the guard counts only types the edge implements); and `ZstdFrame#writer` pinned in `EdgeOnlyMembersTest.READ_API` beside `ZstdFrame#of`'s ruling | **PROPOSED 2026-12-07, awaiting the owner's ruling** (the contributor chose "Accept both"): `Response` is the host's transport, not a hook; `ZstdFrame#writer` a product API the edge reads | landing P0 |
 | 9 | A kept (in-memory) database's lock held while its answer streams; no lock-wait or response timeouts; held JSON answers now concurrent (P0 as built, open items 1-4) | **PROPOSED 2026-12-07, awaiting the owner's ruling** (the contributor chose "Lock-wait timeout"): a request that cannot take a kept database, or the system catalog's turn, within 30 s is refused by name (`Sessions.LOCK_WAIT_SECONDS`), so the requests queued behind a stalled client free their threads; no response timeout (the JDK's caps the whole response, which would cut a long download) | landing P0 |

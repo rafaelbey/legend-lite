@@ -1,0 +1,231 @@
+# Spike S6: the Snowflake ADBC driver inside the JVM through FFM (2026-12-08 and 09)
+
+The question (the plan's P1, S6): does the Snowflake ADBC driver, written in Go, run inside the JVM through FFM? Its
+signal handling, its rate at 10M rows, the process's resident memory. And decision 6: the Arrow type of a Snowflake
+`NUMBER(38,0)` column.
+
+**Verdict: PASS.** The driver loads and runs in the JVM through FFM. No signal path of the JVM's broke with it loaded,
+and no memory leaked. The rate is preliminary: on this machine's home link, ADBC and JDBC on 8 threads moved together
+round by round, consistent with both stopping at the link's speed, so this run measured the link, not the routes. What
+was measured is CPU: in four runs of six, ADBC took about half of what either JDBC route took per answer; in the
+other two (one JVM) it took as much.
+
+| Row (pre-registered) | Result |
+|---|---|
+| Loads | PASS. `AdbcDriverInit` at ADBC 1.1.0 fills all 55 function slots |
+| Runs | PASS. Every completed 10M x 5 stream had the right row count, ID sum and null count, and every stream, schema and array was released once. One stream failed: its S3 connection was reset while the machine slept (finding 3) |
+| Signals | PASS. Every signal exercise passed in every run (three plain, three under `-Xcheck:jni`). Run 2's plain run failed the row by its stream, reset at batch 242 while the machine slept; run 3's plain run, awake, passed whole |
+| Handlers | Recorded. Go replaces the JVM's SIGSEGV, SIGBUS, SIGFPE and SIGPIPE handlers, and adds `SA_ONSTACK` to the rest |
+| Rate | PRELIMINARY, capped by the link: ADBC 1.09M rows/s, JDBC on 8 threads 1.07M, JDBC on one thread 0.63M (medians of 6, 10M rows, to the last row) |
+| Memory | No leak, by the footprint. Over 12 cycles in one JVM, macOS's physical footprint rose to 344 MiB and fell back to 137 MiB; malloc's bytes in use read 34 MiB after every cycle, Go's heap stayed under 10 MB, NMT flat. The resident size kept rising (to 561-989 MiB): freed pages macOS had not taken back |
+| Decision 6 | Measured. `NUMBER(38,0)` arrives as `decimal128(38,0)` by default, and as `int64` only with `use_high_precision=false`, which also turns `NUMBER(18,2)` into `float64` |
+
+## How it ran
+
+- **Code:** `spikes/arrow-p1/s6/` on `claude/arrow-p1-s6` (the contributor's fork), at these commits:
+  - c18ef3a9a0: the harness, with the judged rows pre-registered in its README before any timed run;
+  - 25efb7a303: the SIGPIPE exercise corrected;
+  - 8f6138cc86: a failed stream released;
+  - 1b4ac522ce: malloc's bytes in use;
+  - 9ddf1cb137: the physical footprint.
+
+  Each step after the first is written in the README before the run that used it.
+- **What `run.sh` fetches:** adbc-driver-snowflake 1.11.0's wheel from PyPI, pinned by sha256. It uses the repository's
+  pinned snowflake-jdbc 4.4.0. It writes nothing in the tree and creates no table: Snowflake generates the scorecard's
+  five columns inside the query (`Sf.sql`).
+- **The connection:** the PCT lanes' Snowflake account, warehouse INTEGRATION_WH1 (us-east-2).
+  - Key-pair auth, with the result cache off. The queries are tagged `legend-lite arrow-p1 S6`, about 90 of them at
+    10M rows.
+  - The credentials came from `tools/cloud-lane-credentials.sh snowflake` with the contributor's AWS key. The harness
+    reads them from the properties file only.
+  - No secret is in any output: the six committed logs, and the 24 raw files behind runs 1-3, were checked for the
+    key and its password.
+- **The machine:** an Apple M4 Max (16 cores, 64 GB), macOS 26.7.3, Temurin 25.0.4.1, on a home connection. It was not
+  quiet:
+  - in run 2, all processes together (the benchmark's own included) used a median 391% CPU through the rate rounds;
+  - another session's Bazel build ran at about 1,500% through run 2's cycles and run 3.
+- **Five runs:**
+  1. Run 1 (2026-12-08, from about 19:20 EST) was cut short when the Mac's lid was closed at 19:25 and it slept.
+     Types, both signals runs and 1.7 rate rounds were done; a JDBC run that went on in a dark wake found no DNS and
+     failed. `run.sh` then took `caffeinate -i`, which prevents idle sleep but, as run 2 showed, not a closed lid's
+     sleep on battery.
+  2. Run 2 (2026-12-09, from 07:20 EST) ran every phase. Its types and signals phases ran in the dark wakes of a Mac
+     asleep with its lid closed: the power log (`pmset -g log`) has it asleep about 15 minutes at a time from 07:28 to
+     08:17. The Mac woke at 08:22; the rate rounds (08:23-08:32) and the cycles ran awake. It holds the numbers of
+     record for the rate.
+  3. Run 3 (08:33-08:36) ran the signals phase again, because run 2's plain run lost its stream, and then 12 cycles
+     with Go's GC trace on.
+  4. Run 4 (08:36-08:39) ran 12 cycles with malloc's bytes in use.
+  5. Run 5 (08:39-08:41) ran 12 cycles with the physical footprint.
+
+  The power log shows no sleep after 08:22, so runs 3 to 5 ran awake.
+- **Raw output:** `S6-runs/`, with the home directory written `~` and the user name `$USER`.
+
+## Loads and runs
+
+- **The library:** the driver is one shared library, `libadbc_driver_snowflake.so` (50,956,338 bytes on macOS arm64).
+  - It is opened with `SymbolLookup.libraryLookup` in the global arena, because a Go runtime cannot be unloaded.
+  - Its exported `AdbcDriverInit`, asked for ADBC 1.1.0, filled all 55 function slots in 2-46 ms.
+- **Load time:** the first load of each freshly unpacked copy took 407-1,297 ms; later loads of the same file took
+  2-16 ms. That fits macOS checking a newly written library the first time it is opened.
+- **Cost:** loading adds about 24 MiB of resident memory and 6 threads (Go's runtime). Connecting with key-pair auth
+  took 665-1,103 ms and added 17 MiB more.
+- **The binding:** S1's shape, made driver-agnostic. It takes a library path and the standard entry, so a second
+  driver is data.
+- **The key:** key-pair auth takes the encrypted PKCS#8 key as a PEM block (`jwt_private_key_pkcs8_value` and
+  `..._password`). The lanes' file stores the key's base64 without its armour, so the harness adds the armour in
+  memory.
+- **Each stream:** about 900 batches of about 11,100 rows. The harness summed every ID from its buffer (decimal128's
+  low 64 bits) and counted BUCKET's nulls batch by batch. It got 49,999,995,000,000 and 1,000,000 every time.
+
+## Signals
+
+**What Go changes.** With the library loaded, VM.info shows:
+- Go's `runtime.cgoSigtramp` as the handler for SIGSEGV, SIGBUS, SIGFPE and SIGPIPE, each marked "Handler was
+  modified!";
+- `SA_ONSTACK` added to the JVM's own handlers for SIGXFSZ, SIGILL, SIGUSR2, SIGHUP, SIGTERM and SIGQUIT.
+
+That is Go's documented behaviour for a c-shared library. It saves the handler it replaces, and forwards to it any
+signal that arrives on a thread Go does not own. `-Xcheck:jni` prints "SIGSEGV handler modified!" (likewise for
+SIGILL, SIGFPE, SIGBUS and SIGUSR2) and "Consider using jsig library."
+
+**What still works.** Every JVM path that relies on those signals worked, in a JVM with a stream in flight on Go's
+threads:
+
+| Exercise | Every run, plain and `-Xcheck:jni` |
+|---|---|
+| Implicit null check in C2-compiled code (SIGSEGV or SIGBUS) | 1,000 of 1,000 NPEs |
+| Stack overflow (the guard pages) | 5 of 5 `StackOverflowError`s |
+| 10 `System.gc()` over 500 MiB of garbage | done, with the stream still alive |
+| SIGPIPE on a Java thread | "Broken pipe", as an `IOException` (runs 2 and 3; run 1's exercise never reached the pipe, corrected before run 2) |
+| SIGQUIT | a thread dump; `jcmd Thread.print` answered |
+| SIGTERM | the shutdown hook ran; exit 143 |
+| Crash files | no `hs_err` file |
+
+**The one failure.** Run 2's plain run failed the row because of its stream, not a signal. It ran while the Mac slept
+with its lid closed, in dark wakes about 15 minutes apart. An S3 chunk read answered "connection reset by peer" at
+batch 242, and `get_next` returned `ADBC_STATUS_IO`. Its signal exercises all passed, and run 3's plain run, awake,
+passed whole.
+
+**libjsig.** Because run 2's plain run failed, `run.sh` also ran it with the JDK's libjsig preloaded
+(`DYLD_INSERT_LIBRARIES`). That run passed, but its handlers were still Go's, so the preload did not take effect on
+macOS. It is no evidence about libjsig either way, and libjsig was not needed.
+
+**Not tested:** what a crash looks like. A fault on a Go thread is Go's to report (a Go traceback, no `hs_err`), and a
+fault in the JVM passes through Go's handler first.
+
+## Decision 6: the Arrow types
+
+| Column (Snowflake type) | `use_high_precision=true` (the default) | `false` |
+|---|---|---|
+| ID (`NUMBER(38,0)`, from `BIGINT`) | `d:38,0` (decimal128) | `l` (int64) |
+| NAME (`VARCHAR`) | `u` (utf8) | `u` |
+| AMOUNT (`NUMBER(18,2)`) | `d:18,2` (decimal128) | `g` (float64: lossy) |
+| TS (`TIMESTAMP_NTZ(9)`) | `tsn:` (nanoseconds, no zone) | `tsn:` |
+| BUCKET (`NUMBER(38,0)`, from `INTEGER`, nullable) | `d:38,0` | `l` |
+
+- **Metadata:** each field carries Snowflake's own type as field metadata, for example
+  `logicalType=FIXED, precision=38, scale=0, byteLength=16`, and `TIMESTAMP_NTZ` with `scale=9`.
+- **The option is per connection, not per column.** An `int64` Integer therefore costs every scaled number its
+  exactness, and P4's item 1 already keeps the option on.
+- **What that leaves.** With the option on, an Integer slot (`Int(64)` in lite's writer) receives `decimal128(38,0)`.
+  P3's conformer would have to narrow it, refusing by name any value past 2^63.
+
+That, or another answer, is decision 6, the owner's.
+
+## Rate (PRELIMINARY)
+
+**How the rate rows ran** (run 2):
+- three rounds, each round three JVMs in turn: ADBC, JDBC on 8 threads, JDBC on one thread;
+- in each JVM, one untimed run and two timed;
+- 10M x 5 per run, timed to the last row.
+
+Snowflake reported the result as 105.7 MiB compressed and 639.8 MiB uncompressed, in 48-49 parts.
+
+| Route | Timed runs | Total s, median (range) | Rows/s | First batch s | Rows/s after the first batch, by round | CPU s per answer | Peak resident |
+|---|---|---|---|---|---|---|---|
+| ADBC through FFM | 6 | 9.18 (8.90-16.80) | 1.09M | 1.82 | 0.85, 0.67; 1.40, 1.40; 1.33, 1.40 | 1.75-2.05 (round 3: 3.79, 4.03) | 322-685 MiB |
+| JDBC, 8 threads over the parts | 6 | 9.38 (9.15-15.20) | 1.07M | 2.02 | 0.75, 0.84; 1.50, 1.43; 1.32, 1.39 | 4.03-4.88 | 709-759 MiB |
+| JDBC, one thread | 6 | 15.90 (15.09-16.97) | 0.63M | 1.81 | 0.72, 0.75; 0.74, 0.70; 0.66, 0.66 | 3.92-5.73 | 599-616 MiB |
+
+- **Consistent with the link capping both fast routes.** No link speed was measured on its own.
+  - ADBC and 8-thread JDBC rose and fell together, round by round: both near 0.75M rows/s in round 1, both 1.3-1.5M in
+    rounds 2 and 3. Round 1 began a minute after the Mac woke.
+  - At the faster rate that is 105.7 MiB in about 7.1 s, some 125 Mbit/s.
+  - So this run does not say which route is faster. That needs a link faster than both, which is where P4's lanes run.
+  - One-thread JDBC stayed at 0.66-0.75M whatever the link did: one thread's CPU is its limit.
+- **CPU per answer is measured**, as each route is used.
+  - ADBC hands the batches over as Arrow buffers; the harness read one column's values and one column's null count.
+    JDBC builds a Java object for every cell.
+  - ADBC took 1.75-2.05 s in four runs of six, about half of 8-thread JDBC's 4.03-4.88 s.
+  - Round 3's ADBC JVM took 3.79-4.03 s, with a peak resident size of 649-685 MiB against 322-440 elsewhere. This is
+    not explained.
+- **The first batch** took 1.7-2.7 s on every route (3.1 s once in run 1): that is the query itself, generating and
+  sorting 10M rows.
+- **Connecting** took 665-1,004 ms for ADBC and 1,615-2,362 ms for JDBC. snowflake-jdbc 4.4.0 spends about a second
+  at connect probing cloud metadata addresses (AWS, Azure and GCP), and logs each refusal at SEVERE.
+- **JDBC's first query in a JVM** took 48-63 s on one thread, while its JIT warmed up. Every other run, on any route,
+  took 8.5-17 s.
+- **The plan's reference numbers** (from a cloud container, 2026-11-01) are: ADBC through JNI 1.84M rows/s, JDBC on 8
+  threads 2.0M, JDBC on one thread 0.81M. This link is slower, so P4's rate is not set from this run.
+
+## Memory
+
+- **Load and connect:** loading added 24 MiB of resident memory, connecting 17 MiB.
+- **One 10M stream:** the peak resident size was 322-685 MiB for ADBC and 599-759 MiB for JDBC. These are resident
+  sizes, which on macOS count freed pages too (below), so they overstate.
+- **Twelve cycles in one JVM, measured three ways:**
+
+  | Cycle | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Run 3, resident MiB | 215 | 335 | 353 | 370 | 390 | 390 | 391 | 392 | 458 | 460 | 466 | 467 |
+  | Run 4, resident MiB | 229 | 461 | 467 | 519 | 574 | 590 | 591 | 601 | 606 | 653 | 655 | 989 |
+  | Run 5, resident MiB | 263 | 347 | 358 | 392 | 493 | 499 | 525 | 526 | 527 | 531 | 555 | 561 |
+  | Run 5, physical footprint MiB | 220 | 307 | 282 | 281 | 344 | 316 | 275 | 277 | 220 | 157 | 143 | 137 |
+
+- **What else stayed flat.**
+  - malloc's bytes in use (run 4, and run 5) read 34-37 MiB after every cycle, against 43 MiB before the first. The
+    driver links Arrow Go's `mallocator`, so its Arrow buffers are C malloc's. This reading has no positive control:
+    it was taken after each cycle's release, never during a stream, and malloc's peak counter read 0 on every line.
+    The footprint carries the no-leak verdict.
+  - Go's GC trace (run 3, 130 collections) showed Go's heap at most 10 MB, at most 5 MB of it live.
+  - NMT's committed total stayed flat.
+- **What grew, and why.** Only the resident size grew. macOS counts pages that malloc and Go have freed and marked
+  reusable as resident until it needs them back. The physical footprint, which leaves those out (it is Activity
+  Monitor's "Memory"), peaked at cycle 5 and then fell.
+- **Not a leak, on macOS.** Linux reports memory differently, and is where P4's lanes run.
+
+## Findings for P4
+
+1. **The stream's release callback leaves `release` set.**
+   - After the driver's stream release returns, the struct's `release` pointer is unchanged, for every stream in every
+     run. Its arrays and schemas clear theirs.
+   - The Arrow C stream interface says the callback marks the struct released by setting that pointer to NULL.
+   - Upstream's cgo template (apache/arrow-adbc `go/adbc/pkg/_tmpl/driver.go.tmpl`, `{{.Prefix}}ArrayStreamRelease`,
+     read on `main`, not at 1.11.0's tag) clears only `private_data`, and guards against a second call by that.
+   - P2's binding must not read a released stream's `release` to decide anything, and should clear the pointer itself.
+2. **Every stream release forces a Go GC.**
+   - The same function calls `runtime.GC()`: 30 forced collections in run 3's 12 cycles.
+   - That is a cost per query on top of the data. It was small here, and is unmeasured under many concurrent short
+     queries; P4's concurrency test should watch it.
+3. **A connection reset mid-chunk ends the stream.**
+   - One stream (run 2's plain signals run) lost its S3 connection at batch 242 while the Mac slept, and `get_next`
+     returned `ADBC_STATUS_IO`. No retry was seen. The other 63 streams completed.
+   - snowflake-jdbc retries a chunk's download. Run 1's JDBC failure, after the Mac woke without DNS, reported
+     "Max retry reached ... retry: 7".
+   - Whether the Go driver retries a chunk read that fails part way on an awake machine was not tested.
+4. **Signals hold through Go's forwarding, with the JVM's handlers replaced.** `-Xcheck:jni` warns about it. libjsig
+   was not needed, and its preload did not take on macOS.
+5. **Measure memory by the footprint on macOS, not the resident size.** The resident size counts freed pages, and in
+   one run it reached 989 MiB.
+
+## Not done
+
+- **Linux and Windows.** Their wheels are pinned in `run.sh`; Windows' is pinned by hash only, not scripted. Signals
+  and memory matter most on Linux, whose handlers and malloc differ.
+- **A rate from a link faster than the routes:** a cloud container in Snowflake's region, as in the earlier
+  measurement.
+- **A machine that cannot sleep.** Run 2's first phases ran in a sleeping Mac's dark wakes; a cloud container has
+  no lid.
+- **ADBC through JNI** was not re-run (`adbc-driver-jni` was not fetched). The comparison here is with JDBC, in the same
+  run on the same link.

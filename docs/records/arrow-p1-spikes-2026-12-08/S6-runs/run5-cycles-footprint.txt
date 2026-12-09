@@ -1,0 +1,78 @@
+
+==== driver
+wheel adbc_driver_snowflake-1.11.0-py3-none-macosx_11_0_arm64.whl sha256 be862f8d0b6a507dae5c0644e13be79290180532c097d97c5a95a294c0bb5302 (pinned)
+library libadbc_driver_snowflake.so 50956338 bytes
+jdbc snowflake-jdbc-4.4.0.jar sha256 eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0 (pinned)
+openjdk version "25.0.4.1" 2026-08-18 LTS
+rows 10000000, rounds 3, warm 1, reps 2, cycles 12, phases: cycles
+
+==== load before
+ %CPU COMM
+339.8 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/866/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/pct/pct_channel_b_lite_postgres_standard.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+ 94.6 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/817/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/python/engine_test.runfiles/_main/python/_engine_test.venv/bin/python3
+  9.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  7.8 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  5.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  4.7 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+  4.3 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  2.5 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/external/+embedded_postgres+embedded_postgres_macos_arm64/pg/bin/postgres
+  1.9 ~/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude
+
+==== cycles: 12 in one JVM, with NMT
+MEM before-load rss=67.2 MiB peak_rss=67.9 MiB footprint=45.2 MiB threads=22
+LOADED libadbc_driver_snowflake.so: load 806 ms, AdbcDriverInit 8 ms, 55 of 55 function slots filled; MEM rss=92.4 MiB peak_rss=92.4 MiB footprint=59.1 MiB threads=31
+CONNECTED rss=110.7 MiB peak_rss=110.7 MiB footprint=67.5 MiB threads=36 nmt_committed=1173405 KiB malloc_in_use=43.3 MiB
+CYCLE 1 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8419 rss=262.6 MiB peak_rss=262.6 MiB footprint=219.9 MiB threads=35 nmt_committed=1168830 KiB malloc_in_use=34.7 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 2 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8150 rss=347.2 MiB peak_rss=347.2 MiB footprint=307.1 MiB threads=37 nmt_committed=1166087 KiB malloc_in_use=33.8 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 3 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8338 rss=358.0 MiB peak_rss=358.0 MiB footprint=281.5 MiB threads=37 nmt_committed=1166311 KiB malloc_in_use=34.2 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 4 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8238 rss=391.6 MiB peak_rss=391.6 MiB footprint=280.6 MiB threads=37 nmt_committed=1166119 KiB malloc_in_use=33.8 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 5 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8317 rss=493.1 MiB peak_rss=493.1 MiB footprint=343.6 MiB threads=37 nmt_committed=1166124 KiB malloc_in_use=33.9 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 6 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8449 rss=499.0 MiB peak_rss=499.0 MiB footprint=315.9 MiB threads=37 nmt_committed=1168426 KiB malloc_in_use=37.2 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 7 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8106 rss=525.1 MiB peak_rss=525.1 MiB footprint=275.3 MiB threads=39 nmt_committed=1166534 KiB malloc_in_use=34.0 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 8 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8197 rss=526.3 MiB peak_rss=526.3 MiB footprint=276.6 MiB threads=37 nmt_committed=1166434 KiB malloc_in_use=34.1 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 9 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8059 rss=526.7 MiB peak_rss=526.7 MiB footprint=219.7 MiB threads=37 nmt_committed=1166338 KiB malloc_in_use=34.0 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 10 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8339 rss=530.7 MiB peak_rss=530.7 MiB footprint=156.6 MiB threads=38 nmt_committed=1166579 KiB malloc_in_use=34.0 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 11 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8625 rss=555.2 MiB peak_rss=555.2 MiB footprint=143.1 MiB threads=38 nmt_committed=1166406 KiB malloc_in_use=34.0 MiB malloc_peak_in_use=0.0 MiB
+CYCLE 12 VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000) total_ms=8286 rss=560.6 MiB peak_rss=560.6 MiB footprint=136.6 MiB threads=38 nmt_committed=1166341 KiB malloc_in_use=34.0 MiB malloc_peak_in_use=0.0 MiB
+CLOSED rss=560.6 MiB peak_rss=560.6 MiB footprint=136.6 MiB threads=39 nmt_committed=1166438 KiB
+COUNTS streams 14/14, schemas 14/14, arrays 10788/10788; the producer left the release pointer set after release: 14 {stream=14} (each released once)
+
+==== load after
+ %CPU COMM
+335.0 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/897/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/pct/pct_duckdb_standard.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+  8.4 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+  6.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  5.6 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  4.3 ~/.local/graalvm/bazel-repo-cache/contents/1e3e63b57836ca35c57a86d2682198180f916dc26e338163bdd4b97529275e0d/e4f205a6-3fda-46a8-802c-5aca6ba17e0b/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell
+  4.1 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/885/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/datacube/python_engine_test_/python_engine_test.runfiles/_main/datacube/_engine_fixture.venv/bin/python3
+  2.8 /usr/libexec/searchpartyd
+  2.2 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  2.0 ~/.local/graalvm/bazel-repo-cache/contents/1e3e63b57836ca35c57a86d2682198180f916dc26e338163bdd4b97529275e0d/e4f205a6-3fda-46a8-802c-5aca6ba17e0b/chromium_headless_shell-1243/chrome-headless-shell-mac-arm64/chrome-headless-shell
+
+==== load samples (all processes' %CPU, every 5 s)
+08:39:23 474
+08:39:28 165
+08:39:33 133
+08:39:38 306
+08:39:43 146
+08:39:48 170
+08:39:53 145
+08:39:58 120
+08:40:03 293
+08:40:08 240
+08:40:13 160
+08:40:18 849
+08:40:23 150
+08:40:28 352
+08:40:33 364
+08:40:39 221
+08:40:44 70
+08:40:49 229
+08:40:54 626
+08:40:59 397
+08:41:04 169
+spikes/arrow-p1/s6/run.sh: line 223: 80779 Terminated: 15          ( while :; do
+    ps -A -o pcpu= | awk -v t="$(date +%T)" '{s+=$1} END {printf "%s %.0f\n", t, s}'; sleep 5;
+done ) > "$WORK/load.txt" 2> /dev/null
+work directory: $SCRATCH/s6/work5
+exit 0

@@ -1,0 +1,286 @@
+
+==== driver
+wheel adbc_driver_snowflake-1.11.0-py3-none-macosx_11_0_arm64.whl sha256 be862f8d0b6a507dae5c0644e13be79290180532c097d97c5a95a294c0bb5302 (pinned)
+library libadbc_driver_snowflake.so 50956338 bytes
+jdbc snowflake-jdbc-4.4.0.jar sha256 eeabc114d2fd429365f8bdde0cb5dd00f0cf529b22aab754751bab1b09fc65c0 (pinned)
+openjdk version "25.0.4.1" 2026-08-18 LTS
+rows 10000000, rounds 3, warm 1, reps 2, cycles 6, phases: signals
+
+==== load before
+ %CPU COMM
+344.8 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/620/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/pct/pct_duckdb_essential.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+124.7 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/626/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/tools/guards/inventory_test.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+ 33.6 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/Support/fseventsd
+ 23.3 bazel(rust-port-verify)
+ 12.1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  8.2 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  6.4 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  4.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  4.1 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+==== signals: plain (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=75.0 MiB peak_rss=75.6 MiB threads=28
+LOADED libadbc_driver_snowflake.so: load 784 ms, AdbcDriverInit 8 ms, 55 of 55 function slots filled; MEM rss=98.8 MiB peak_rss=98.8 MiB threads=29
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=76991 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 123544), fetch alive=true
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+2026-12-09 08:33:54
+Full thread dump OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS mixed mode, sharing):
+Threads class SMR info:
+_java_thread_list=0x0000000bb1060b80, length=12, elements={
+0x0000000104b1abb0, 0x0000000bb0569800, 0x0000000bb056a000, 0x0000000bb056a800,
+0x0000000bb056b000, 0x0000000bb056b800, 0x0000000bb145a800, 0x0000000bb145b200,
+0x0000000bb0678000, 0x0000000bb0678800, 0x0000000bb0c97800, 0x0000000bb0cc4800
+}
+   No compile task
+   No compile task
+JNI global refs: 17, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 45056K, used 2910K [0x0000000780000000, 0x0000000800000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 5440K, committed 5888K, reserved 1114112K
+  class space    used 624K, committed 832K, reserved 1048576K
+EXERCISE sigpipe: IOException: Broken pipe, fetch alive=true
+S6-EXERCISES-DONE
+STREAM signals rows=10000000 batches=898 exec_ms=1887 first_ms=1888 total_ms=8275 rows_per_s=1208447 rows_per_s_after_first=1565777 cpu_ms=2181 id_sum=49999995000000 bucket_nulls=1000000 rss=280.0 MiB peak_rss=280.1 MiB threads=49
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 900/900; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (32 threads); hs_err files: 0
+SIGNALS plain: PASS
+
+==== signals: xcheck-jni (exit 143)
+HANDLERS before-load
+Signal Handlers:
+   SIGSEGV: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+MEM before-load rss=75.5 MiB peak_rss=76.1 MiB threads=28
+LOADED libadbc_driver_snowflake.so: load 3 ms, AdbcDriverInit 3 ms, 55 of 55 function slots filled; MEM rss=99.2 MiB peak_rss=99.2 MiB threads=34
+Warning: SIGSEGV handler modified!
+Warning: SIGILL handler modified!
+Warning: SIGFPE handler modified!
+Warning: SIGBUS handler modified!
+Warning: SIGUSR2 handler modified!
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+Consider using jsig library.
+HANDLERS after-load
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+S6-STREAMING pid=77377 fetch alive=true
+EXERCISE npe: 1000 of 1000 caught (warm-up 3000000), fetch alive=true
+EXERCISE stack-overflow: 5 of 5 caught (depth 49416), fetch alive=true
+EXERCISE gc: 10 System.gc() over 500 MiB of garbage, fetch alive=true
+2026-12-09 08:34:04
+Full thread dump OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS mixed mode, sharing):
+Threads class SMR info:
+_java_thread_list=0x0000000c73ec5b00, length=15, elements={
+0x0000000104894350, 0x0000000c72d5c800, 0x0000000c72d5d000, 0x0000000c72d5d800,
+0x0000000c72d5e000, 0x0000000c72d5e800, 0x0000000c73082800, 0x0000000c73083200,
+0x0000000c73254000, 0x0000000c72d5f000, 0x0000000c72d5f800, 0x0000000c73d65e00,
+0x0000000c73d66800, 0x0000000c70c5f000, 0x0000000c72e2d000
+}
+   No compile task
+   No compile task
+   No compile task
+   No compile task
+   No compile task
+JNI global refs: 17, weak refs: 0
+Heap
+ garbage-first heap   total reserved 2097152K, committed 45056K, used 2880K [0x0000000780000000, 0x0000000800000000)
+  region size 1024K, 1 young (1024K), 0 survivors (0K)
+ Metaspace       used 5444K, committed 5888K, reserved 1114112K
+  class space    used 624K, committed 832K, reserved 1048576K
+EXERCISE sigpipe: IOException: Broken pipe, fetch alive=true
+S6-EXERCISES-DONE
+STREAM signals rows=10000000 batches=898 exec_ms=1875 first_ms=1876 total_ms=8251 rows_per_s=1211967 rows_per_s_after_first=1568752 cpu_ms=2197 id_sum=49999995000000 bucket_nulls=1000000 rss=315.7 MiB peak_rss=315.8 MiB threads=49
+  VALUES OK (rows 10000000/10000000, id sum 49999995000000/49999995000000, bucket nulls 1000000/1000000)
+HANDLERS after-stream
+Signal Handlers:
+   SIGSEGV: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO
+    SIGBUS: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGFPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGPIPE: runtime.cgoSigtramp.abi0 in libadbc_driver_snowflake.so, mask=11111111011111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGXFSZ: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+    SIGILL: javaSignalHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: javaSignalHandler in libjvm.dylib, mask=11100110100111111111111111111111, flags=SA_RESTART|SA_SIGINFO
+   SIGUSR2: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+  *** Handler was modified!
+  *** Expected: SR_handler in libjvm.dylib, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO
+    SIGHUP: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+    SIGINT: SIG_IGN, mask=00000000000000000000000000000000, flags=none, unblocked
+   SIGTERM: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, unblocked
+   SIGQUIT: UserHandler in libjvm.dylib, mask=11100110000111110111111111111111, flags=SA_ONSTACK|SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: SIG_DFL, mask=00000000000000000000000000000000, flags=none, unblocked
+COUNTS streams 3/3, schemas 3/3, arrays 900/900; the producer left the release pointer set after release: 3 {stream=3} (each released once)
+S6-AWAITING-TERM
+S6-SHUTDOWN-HOOK ran
+SIGQUIT sent, thread dumps in the output: 1; jcmd Thread.print exit 0 (35 threads); hs_err files: 0
+SIGNALS xcheck-jni: PASS
+
+==== load after
+ %CPU COMM
+398.8 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/678/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/projects/trade-surveillance_test.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+305.1 ~/.local/graalvm/bazel-root/873eff2c2de80cfbcbce93ca0788346c/sandbox/darwin-sandbox/675/execroot/_main/bazel-out/darwin_arm64-fastbuild/bin/core/guardrails_edge.runfiles/rules_java++toolchains+remotejdk25_macos_aarch64/bin/java
+ 11.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  6.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  5.4 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)
+  5.1 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+  5.0 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
+  4.9 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  2.0 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/Support/fseventsd
+
+==== load samples (all processes' %CPU, every 5 s)
+08:33:50 577
+08:33:55 175
+08:34:00 555
+08:34:05 509
+08:34:10 704
+spikes/arrow-p1/s6/run.sh: line 223: 76984 Terminated: 15          ( while :; do
+    ps -A -o pcpu= | awk -v t="$(date +%T)" '{s+=$1} END {printf "%s %.0f\n", t, s}'; sleep 5;
+done ) > "$WORK/load.txt" 2> /dev/null
+work directory: $SCRATCH/s6/work3
+exit 0
