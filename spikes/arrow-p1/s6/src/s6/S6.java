@@ -248,9 +248,12 @@ public final class S6 {
         System.out.println("EXERCISE gc: 10 System.gc() over " + garbage / 1048576 + " MiB of garbage, fetch alive="
                 + fetch.isAlive());
 
-        // 4. SIGPIPE on a Java thread: a write to a child that has exited must be an IOException, not a dead process
-        Process p = new ProcessBuilder("true").start();
-        p.waitFor();
+        // 4. SIGPIPE on a Java thread: a write to a pipe whose reader has closed it must be an IOException ("Broken
+        //    pipe": the kernel raised SIGPIPE and the handler chain ignored it), not a dead process. The child closes its
+        //    stdin and stays alive: a child that exits instead has Java close the stream itself, and the write never
+        //    reaches the pipe (the first run's exercise, 2026-12-08, answered "Stream closed" for that reason).
+        Process p = new ProcessBuilder("sh", "-c", "exec 0<&-; sleep 30").start();
+        Thread.sleep(500);
         String pipe;
         try (OutputStream o = p.getOutputStream()) {
             byte[] buf = new byte[1 << 16];
@@ -260,6 +263,7 @@ public final class S6 {
         } catch (IOException e) {
             pipe = "IOException: " + e.getMessage();
         }
+        p.destroy();
         System.out.println("EXERCISE sigpipe: " + pipe + ", fetch alive=" + fetch.isAlive());
         System.out.println("S6-EXERCISES-DONE");
         System.out.flush();

@@ -28,6 +28,8 @@
 #   S6_PHASES   which of: types signals rate cycles (default all four)
 set -euo pipefail
 HOME=${HOME:-$(eval echo "~$(id -un)")}
+# a Mac that sleeps mid-run loses its network and the run (the first run, 2026-12-08, slept from 19:25 to 03:01)
+if [ "$(uname)" = Darwin ] && [ -z "${S6_AWAKE:-}" ]; then S6_AWAKE=1 exec caffeinate -i "$0" "$@"; fi
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -158,7 +160,7 @@ signals() {   # name, preload (or -), extra JVM flags...
   [ "$rc" = 143 ] || verdict=FAIL
   [ "$hs_err" = 0 ] || verdict=FAIL
   [ "$dumps" -ge 1 ] && [ "$jcmd_rc" = 0 ] || verdict=FAIL
-  for want in 'S6-SHUTDOWN-HOOK ran' 'VALUES OK' 'npe: 1000 of 1000' 'stack-overflow: 5 of 5' 'sigpipe: IOException' \
+  for want in 'S6-SHUTDOWN-HOOK ran' 'VALUES OK' 'npe: 1000 of 1000' 'stack-overflow: 5 of 5' 'sigpipe: IOException: Broken pipe' \
               '(each released once)'; do
     grep -qF "$want" "$dir/out.log" || { echo "missing: $want"; verdict=FAIL; }
   done

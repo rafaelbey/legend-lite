@@ -24,3 +24,8 @@ theirs). That last is recorded as a finding and kept out of "released once" belo
 | Rate | recorded, PRELIMINARY: rows per second at 10M rows (median of the timed runs), time to the first batch, process CPU; against JDBC measured in the same run on the same link (one thread, and 8 threads over the result's parts), the routes interleaved. A rate from a home connection is not P4's rate: P4's is set where its lanes run | |
 | Memory | recorded: resident memory before the load, after it, after connecting, at the peak, and after each of 6 cycles in one JVM; NMT's committed total beside it (the Go heap is outside NMT) | growth on every cycle with no plateau is reported as a leak to chase |
 | Decision 6 | recorded: each column's Arrow format and field metadata with `use_high_precision` true (the default) and false | |
+
+**Correction before the second run (2026-12-09).** The first run (2026-12-08 19:19, cut short when the Mac slept at
+19:25) showed that the SIGPIPE exercise never reached a pipe: its child exited, Java closed the stream itself, and the
+write answered "Stream closed". The row's pass is unchanged; the exercise now writes to a live child that has closed
+its stdin, and the pass needs "Broken pipe". `run.sh` keeps a Mac awake (`caffeinate -i`) while it runs.
