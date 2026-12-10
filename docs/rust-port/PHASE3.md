@@ -2418,6 +2418,60 @@ done, in the order of the design's §3.
      (`port-scratch/WEEKLY_MERGE.md`); main moved past the pin during the stage (#166, #167 to `b9bc974688`; #154
      still open), none merged (ruling 53: the first weekly merge's).
 
+   **The typer slice, stage 1d: the editions' typed asks, ASK 5 and ruling 56 (2026-12-09;** the owner's rulings 55 and
+   56, [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** Ruling 44's carried batches, after main's editions
+   (#148): each item its own commit with Java tests, measured first against the frozen stores (TypedAnswers re-asked at
+   every edition, the probe v2's complete run, the engine run on the cases); every measurement and tool is in
+   `port-scratch/typer1d/` (its RESUME.md).
+
+   - *Item 0* (read and run, no commit; `typer1d/ITEM0.md`): the edition gate. ASK 5 holds at every edition, as ruled
+     (legend-engine and legend-pure both automap a receiver not exactly [1]); ASK 3 (c) went to the owner, who answered
+     with ruling 56 (below). Item 1a measured the editions' asks first (`typer1d/oracle/full`).
+   - *Item 1b* (`24555f2b27`, PLUMBING; `eaed6bb01c`): TypedAnswers asks every model and query ask again at
+     legend-engine's and legend-pure's editions, each query admitted as its door admits it (compat's
+     `TypedEditionsLine`), frozen as `typed/{models,queries}.editions.tsv.zst` from two byte-identical runs, lite's
+     files unchanged: 74,611 model and 33,484 query asks at each of ENGINE and PURE; of them, ENGINE's differ from
+     LITE's in 12,111 model and 16,066 query asks, PURE's in 10,782 and 12,055.
+   - *Item 3, ASK 5* (`a7423c632b`, ENGINE-SOURCED; register S5): a qualified property called with arguments over a
+     receiver not exactly [1] is legend-engine's automap, `map(v|$v.q(args))`, at the type-checker's three routes with
+     arguments (Typer.automap's tree, synthesized by each); a [0..1] receiver was `trustOne($v)`. The zero-argument
+     derived read keeps `trustOne` (the coordinator's condition: testQualifierWithInThroughJoin's no-guard plan; an
+     automap there failed six corpus verdicts in the lowering, measured). Moved: the typed stores' 12 answers (two
+     texts, at every edition) and the identity and plan oracles' 51 keys (I3F, the probe's complete run of the item
+     alone: counts 51, MirJson 49, test plans 34 -- the stress model's dense services at the compatibility door, 15
+     corpus differential lowerings, two host judge tests; within stage 1b's measured kind). Its test's shared model was
+     restored in `687ef9bddd` (PLUMBING: `m::H` in the new test's own model, so the six frozen identity keys of that
+     model keep their id; the probe at the item 2 head found them absent).
+   - *Item 4, StaticFold's indexOf and substring* (read and run, not landed: `typer1d/ITEM4.md`): a STOP -- folding as
+     the engine does contradicts main's fold rule by name at LITE, and ruling 45 is withdrawn (ruling 48).
+   - *Item 2, ruling 56* (`fd62502341`, ENGINE-SOURCED; register S2, S1131): at legend-engine's edition, as one edition
+     row (`EditionRows.writtenValuesAreTheDatabases`), an `in` over written values and a literal `if` of the program's
+     own function, in a row's value, are the database's as the engine plans them (run), but an `in` in a filter's
+     predicate (the engine throws) and NormalizeRequired bodies (its preeval), folded as before; LITE and PURE keep
+     main's fold rule; a constant string `+` was already `concat` there. Moved: 8 ENGINE query asks of the typed stores
+     (the IQ and Cypher islands' `in`) and the identity and plan oracles' 54 keys (counts 54, MirJson 6, test plans 6),
+     every one at the compatibility door (legend-engine's edition), none at LITE or PURE: three engine tests' test plans
+     now hold the SQL legend-engine's own tests assert (testAdvancedDerivedProperty, ...ThroughAssociation,
+     testViewPropertyFilterWithPrimaryKey), the rest UserCallInliner's fold counts. The one-seam pins rise for the row
+     alone, on the ruling (EditionRows' call sites 26 -> 28 and 151 -> 155, one more edition-row flag).
+   - *The identity and plan re-freeze* (`d792fbe951`): PLUMBING; targeted, from two complete probe runs, Z1 (24555f2b27
+     with both items' main sources, the tests as there) and Z2 (`fd62502341`), agreeing on the 105 keys they move
+     (counts 105, MirJson 55, test plans 40, execution plans none). Attributed by difference against I3F: 51 item 3's,
+     54 item 2's, none both (`identity/` and `plan/attribution-2026-12-09-typer-stage1d.tsv`, per key `-keys.tsv.zst`).
+     No key added or dropped; QualifiedPropertyLookupTest's six kept as frozen. The host archive is stage D's with 40
+     texts in and 40 out, its store written twice and checked. The probe at the re-freeze commit, ZF2, complete, on AC
+     (ZF, before it, voided: the Mac slept on battery inside its window): every one of the 295,998 frozen keys answered
+     as frozen -- MOVED 0, ABSENT 0, QualifiedPropertyLookupTest's six among them; the 20 new keys beyond the base runs'
+     are the stage's new test asks (EditionRowsTest's ROWS model 16; the model with `m::H`, t:5becf10e..., and the
+     shared model's two new asks 4).
+   - *Noted*: the stage's six rust/RETIRED_TESTS.md rows (1b's two, item 3's, item 2's, the test fix's, the
+     re-freeze's); the register's S2 corrected, S5 dated, S1131 new (ruling 56's residue at legend-engine's edition: the
+     kept `in`'s coalesce wrap, an equality over written values still folded), the port's next new row S1132; git apply
+     --check against origin/main `e1bd6659a6`: `fd62502341` applies; `a7423c632b`'s Overloads hunk with -C1 alone; 1b's
+     commits touch TypedAnswers, which main lacks; `687ef9bddd` applies only with item 3's test change; the re-freeze
+     touches no core/src. `plan-test-plans.sha256` is read-only, so the new archive's line is in
+     `plan-test-plans-2026-12-09-typer1d.sha256`. The stage's scratch (`typer1d/TEMPORARIES.md`) is not committed.
+
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
@@ -2548,10 +2602,15 @@ when that slice lands.
   SpecCompiler's return conformance (java_bugFixes_next `29e43a0fc`, for the next merge of main).~~ Done: the typer
   slice, stage 1c (above), S1006 re-ruled to PR #102's rules entire; StaticFold's string indexOf held (ruling 45, with
   substring, its own batch). Then, each its own
-  measured batch with its attributed re-freeze: ASK 5, the engine's automap for a [0..1] receiver in place of
-  `trustOne` (main's S5; the lowering that fails the spec corpus's verdicts under it fixed first); ASK 3's `in` kind
-  check and (c)'s narrowing (S2; testPrerouting34's refusal and the corpus failures understood first); StaticFold's
-  indexOf and substring (ruling 45, 2026-11-17).
+  measured batch with its attributed re-freeze: ~~ASK 5, the engine's automap for a [0..1] receiver in place of
+  `trustOne` (main's S5; the lowering that fails the spec corpus's verdicts under it fixed first)~~ Done: the typer
+  slice, stage 1d (above), item 3, for a qualified property called with arguments; the zero-argument derived read
+  keeps `trustOne` (its automap fails six corpus verdicts in the lowering, measured). ~~ASK 3's `in` kind check and
+  (c)'s narrowing (S2; testPrerouting34's refusal and the corpus failures understood first)~~ Replaced by ruling 56
+  (2026-12-09) and done in its form: stage 1d's item 2, at legend-engine's edition alone (LITE and PURE keep main's
+  fold rule; (c)'s narrowing dropped). StaticFold's indexOf and substring (ruling 45, 2026-11-17): measured by stage
+  1d's item 4 and not landed, a STOP for the owner (`port-scratch/typer1d/ITEM4.md`: folding as the engine does
+  contradicts main's fold rule by name at LITE; ruling 45 withdrawn by ruling 48).
 - **The executor (J): a driver's value its column's type does not carry, refused raw** (found by the typer slice's
   stage 1c, 2026-11-17, executing S1006's view; ruling 29's policy 2; the coordinator, 2026-11-23: carried, the code
   unchanged). A column the model declares INTEGER whose database holds a DOUBLE is refused by `JdbcDecode.refused`
