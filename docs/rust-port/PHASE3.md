@@ -2619,9 +2619,10 @@ when that slice lands.
   fixed first, then the automap, testQualifierWithInThroughJoin's no-guard plan kept. ~~ASK 3's `in` kind check and
   (c)'s narrowing (S2; testPrerouting34's refusal and the corpus failures understood first)~~ Replaced by ruling 56
   (2026-12-09) and done in its form: stage 1d's item 2, at legend-engine's edition alone (LITE and PURE keep main's
-  fold rule; (c)'s narrowing dropped). StaticFold's indexOf and substring (ruling 45, 2026-11-17): measured by stage
+  fold rule; (c)'s narrowing dropped). ~~StaticFold's indexOf and substring (ruling 45, 2026-11-17): measured by stage
   1d's item 4 and not landed, a STOP for the owner (`port-scratch/typer1d/ITEM4.md`: folding as the engine does
-  contradicts main's fold rule by name at LITE; ruling 45 withdrawn by ruling 48).
+  contradicts main's fold rule by name at LITE; ruling 45 withdrawn by ruling 48).~~ Ruled (ruling 57, 2026-12-10):
+  left as they are, reach measured 0 (`typer1d/ITEM4_OPTIONS.md`); G ports StaticFold's arms as known bugs (S1132).
 - **The executor (J): a driver's value its column's type does not carry, refused raw** (found by the typer slice's
   stage 1c, 2026-11-17, executing S1006's view; ruling 29's policy 2; the coordinator, 2026-11-23: carried, the code
   unchanged). A column the model declares INTEGER whose database holds a DOUBLE is refused by `JdbcDecode.refused`
