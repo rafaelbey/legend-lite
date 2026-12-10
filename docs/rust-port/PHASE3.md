@@ -2471,6 +2471,14 @@ done, in the order of the design's §3.
      commits touch TypedAnswers, which main lacks; `687ef9bddd` applies only with item 3's test change; the re-freeze
      touches no core/src. `plan-test-plans.sha256` is read-only, so the new archive's line is in
      `plan-test-plans-2026-12-09-typer1d.sha256`. The stage's scratch (`typer1d/TEMPORARIES.md`) is not committed.
+   - *The coordinator's checks* (2026-12-10): the lead's own calls ratified -- the narrowings of item 2 (a filter's
+     `in`, the program's own code, the recursion), the compatibility door read as ENGINE, the pins' rise read as the
+     owner's word under ruling 56, S2's correction, equality and `contains` left to S1131, the PLUMBING tags, the new
+     tests' 20 asks left unfrozen (one run answered them), the separate sha256 file. Ruling 56 in
+     [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10 records them; its `in` kind check reading is the
+     coordinator's. `a7423c632b`'s message says the re-freeze comes "from two complete runs at the final code": Z1 ran
+     at `24555f2b27` with both items' sources patched in, so the runs at committed code are Z2 and ZF2; the message is
+     not amended. ASK 5 landed in part: its zero-argument half stays carried (below).
 
 ## Carried to the slices not yet begun
 
@@ -2605,7 +2613,10 @@ when that slice lands.
   measured batch with its attributed re-freeze: ~~ASK 5, the engine's automap for a [0..1] receiver in place of
   `trustOne` (main's S5; the lowering that fails the spec corpus's verdicts under it fixed first)~~ Done: the typer
   slice, stage 1d (above), item 3, for a qualified property called with arguments; the zero-argument derived read
-  keeps `trustOne` (its automap fails six corpus verdicts in the lowering, measured). ~~ASK 3's `in` kind check and
+  keeps `trustOne` (its automap fails six corpus verdicts in the lowering, measured). **Still carried under ruling 44:
+  ASK 5's zero-argument half** (accessProperty's `trustOne`; legend-engine types that read `[0..1]` too, stage 1d's
+  item 0, `port-scratch/typer1d/engine5/ask5.out`): the lowering that fails six corpus verdicts under the automap
+  fixed first, then the automap, testQualifierWithInThroughJoin's no-guard plan kept. ~~ASK 3's `in` kind check and
   (c)'s narrowing (S2; testPrerouting34's refusal and the corpus failures understood first)~~ Replaced by ruling 56
   (2026-12-09) and done in its form: stage 1d's item 2, at legend-engine's edition alone (LITE and PURE keep main's
   fold rule; (c)'s narrowing dropped). StaticFold's indexOf and substring (ruling 45, 2026-11-17): measured by stage

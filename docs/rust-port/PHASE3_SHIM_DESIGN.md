@@ -1027,14 +1027,22 @@ Each with my recommendation first.
       enum and whole-number constants fold at every edition).
     - **The owner's answer.** At the ENGINE edition only, as one legend-engine edition row, `in`, a constant string
       `+` and a user `if` in value positions are left to SQL as the engine plans them, except in the bodies the
-      engine's preeval normalizes (NormalizeRequired; S2's correction). LITE and PURE keep main's fold rule, and with
-      it inFold's own kind check (a mixed list folds, other kinds never equal), so ruling 44's `in` kind check goes
-      too: at ENGINE the list is SQL's, at LITE and PURE main's check holds.
-    - **As landed** (typer stage 1d, `fd62502341`, ENGINE-SOURCED; register S2 corrected, S1131 new for the residue):
-      measured first against the typed oracle's new ENGINE store and the plan oracle; 8 ENGINE typed query asks and 54
-      identity and plan keys moved, every one at the compatibility door, none at LITE or PURE; re-frozen with
-      attribution (`d792fbe951`). It is offered to main through the bug-fix session, and under ruling 55 it is ported
-      by hand into the Rust edition tables at G.
+      engine's preeval normalizes (NormalizeRequired; S2's correction). LITE and PURE keep main's fold rule.
+    - **As landed** (typer stage 1d, `fd62502341`, ENGINE-SOURCED; the row `EditionRows.writtenValuesAreTheDatabases`;
+      register S2 corrected, S1131 new): an `in` over written values and a literal `if` of the program's own function,
+      in a row's value, are SQL's at ENGINE. A constant string `+` needed nothing: it was already `concat` in a row's
+      value at every edition. The lead's narrowings, ratified by the coordinator: an `in` in a filter's predicate
+      stays folded at every edition (run: legend-engine 4.145.0 does not plan it there, it throws); only the program's
+      own code (not the prelude's functions nor the platform's Pure); an `if` whose branch calls a function being
+      inlined keeps its fold (a recursion the unroll walks by its taken branch). Equality and `contains` over written
+      values are untouched, and their fold at ENGINE is S1131's residue. Measured first against the typed oracle's new
+      ENGINE store and the plan oracle: 8 ENGINE typed query asks and 54 identity and plan keys moved, every one at
+      the compatibility door, none at LITE or PURE; re-frozen with attribution (`d792fbe951`). It is offered to main
+      through the bug-fix session, and under ruling 55 it is ported by hand into the Rust edition tables at G.
+    - **The coordinator's reading, not the owner's:** ruling 44's `in` kind check goes with (c). Where the row applies
+      the `in` is SQL's; elsewhere -- LITE, PURE, and at ENGINE a filter's predicate and a NormalizeRequired body --
+      main's inFold and its own kind check hold (LiteralUnroll's spelledAlike: a mixed list folds, other kinds never
+      equal).
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
