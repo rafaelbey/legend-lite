@@ -1016,5 +1016,25 @@ Each with my recommendation first.
       `f9d7c7c530` to `d8c749b7e1`. If #163 (the placement pass, `edition/EditionPass`) lands first, the survey's
       census, `spec_calls` and `edition_rows` are re-run before G starts.
 
+56. **ASK 3 (c) at legend-engine's edition only** (2026-12-09; amending ruling 44; typer stage 1d's item 0,
+    `port-scratch/typer1d/ITEM0.md`; the owner's answer, asked alone, as recommended):
+    - **What ruling 44 said, and what main has done since.** Ruling 44's ASK 3 (c) left `in`, a constant string `+`
+      and a user `if` in value positions to the database, as legend-engine plans them (main's S2). It predates main's
+      editions (#148). Its cross-kind part (c2) is main's answer now -- at ENGINE the database's comparison as written
+      (EngineEditionRows :32-42, EngineCrossTypes), at PURE never equal (PureEditionRows :29-39), at LITE a compile
+      error (S127 as amended, ruling 48) -- and is dropped. Its folds (c1, c4) contradict main's later fold rule at
+      LITE (2026-11-26, LiteralUnroll.java :450-467, docs/records/edition-design-v3-2026-11-25.md §4: string, boolean,
+      enum and whole-number constants fold at every edition).
+    - **The owner's answer.** At the ENGINE edition only, as one legend-engine edition row, `in`, a constant string
+      `+` and a user `if` in value positions are left to SQL as the engine plans them, except in the bodies the
+      engine's preeval normalizes (NormalizeRequired; S2's correction). LITE and PURE keep main's fold rule, and with
+      it inFold's own kind check (a mixed list folds, other kinds never equal), so ruling 44's `in` kind check goes
+      too: at ENGINE the list is SQL's, at LITE and PURE main's check holds.
+    - **As landed** (typer stage 1d, `fd62502341`, ENGINE-SOURCED; register S2 corrected, S1131 new for the residue):
+      measured first against the typed oracle's new ENGINE store and the plan oracle; 8 ENGINE typed query asks and 54
+      identity and plan keys moved, every one at the compatibility door, none at LITE or PURE; re-frozen with
+      attribution (`d792fbe951`). It is offered to main through the bug-fix session, and under ruling 55 it is ported
+      by hand into the Rust edition tables at G.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
