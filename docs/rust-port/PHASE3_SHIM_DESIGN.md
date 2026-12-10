@@ -1053,16 +1053,18 @@ Each with my recommendation first.
       String receiver as a one-element list (main's arm is the same). A constant `substring` in a column name is
       refused raw ("no overload of 'col' matches"; legend-engine 4.145.0 names the column `cbc`), and at ENGINE in a
       NormalizeRequired body lite sends SQL giving 'abc' where legend-engine computes 'bc'. A census over the typed
-      run at every edition and the full probe at `47ef6d0638` (I4C, I4C2) found nothing any fix would move: the string
-      `indexOf` is reached only by testPrerouting34's two asks, where both readings agree; the three-argument
-      `indexOf` and `substring` are never reached.
+      run at every edition and the full probe at `47ef6d0638` (I4C, I4C2) found nothing any fix would move (the
+      corpus's own LITE host pass, a build action the census cannot see, covered by proxy through
+      DoorParityCorpusTest's planning at LITE and ENGINE; the run that would close it, `item4m/run3.sh`, was refused
+      for disk): the string `indexOf` is reached only by testPrerouting34's two asks, where both readings agree; the
+      three-argument `indexOf` and `substring` are never reached.
     - **The owner's answers.** Neither is fixed in Java now. The Rust typer at G ports StaticFold's arms as they are,
       the register's S1132 naming them as known bugs, to be fixed later in Java and Rust together. The measured
       options -- A, the value fixed where lite computes it; B, A with main's v3 §3.5 in row values (LITE and PURE to
       SQL, ENGINE's preeval fold alone); C, `substring` computed in a column name and at ENGINE in NormalizeRequired
       bodies -- are kept with their patches in `port-scratch/typer1d/item4m/`.
-    - Ruling 44's ASK 3 item "a string `indexOf`" fixed now is withdrawn with this; ruling 45 stays withdrawn (ruling
-      48).
+    - The coordinator's reading, not the owner's words: ruling 44's ASK 3 item "a string `indexOf`" fixed now is
+      deferred with this ("for now"), not withdrawn; ruling 45 stays withdrawn (ruling 48).
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
