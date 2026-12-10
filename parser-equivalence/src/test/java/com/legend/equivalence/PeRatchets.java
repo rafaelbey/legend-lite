@@ -313,7 +313,14 @@ public final class PeRatchets {
             "own_corpus.matched 3697/3463 -> 3775 (2026-12-08, the Rust port's merge of main at 2a35b99442, stage D"
                     + " (the owner's ruling 53), measured by //parser-equivalence:update_ratchets on the merged tree:"
                     + " both sides' models together -- the port's 3697 and main's own corpus since f9d7c7c530 (the tests'"
-                    + " models of #148 to #162) -- not the two moves added; UP)");
+                    + " models of #148 to #162) -- not the two moves added; UP)",
+            "own_corpus.matched 3775 -> 3785 (2026-12-10, the Rust port's typer slice, stage 1d, measured by"
+                    + " //parser-equivalence:update_ratchets, found by the coordinator's verify_at): ten elements of its"
+                    + " new tests' models joined and matched, none stopped matching -- EditionRowsTest's ROWS (t::P,"
+                    + " t::pick, t::isIn, t::norm, t::Db, t::M, t::Conn, t::R; ruling 56, fd62502341),"
+                    + " TypedEditionsLineTest's MODEL (t::P; 24555f2b27) and QualifiedPropertyLookupTest's m::H literal"
+                    + " (687ef9bddd); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always"
+                    + " okay\"); UP)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
