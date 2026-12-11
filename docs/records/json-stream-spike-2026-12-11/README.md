@@ -72,4 +72,47 @@ the layout). Out of scope: the test-data routes' one text (`TestDataRoutes`) and
 
 ## Verdict
 
-(Written after the measurements, below this line.)
+Measured 2026-12-11 on macOS arm64 (JDK 21, DuckDB, H2 and SQLite in process), on this branch: a0d2ceb910 and the
+spike's code, committed with this verdict. Every row's criterion is as written above, unchanged.
+
+**PASS on every row. No byte of any successful answer changed, on either door, in process or over HTTP.** Nothing here
+needs the owner's ruling on an answer's bytes; the build can proceed.
+
+| Row | Verdict | What the measurement said |
+|---|---|---|
+| **R1** lite's JSON | **PASS** | (a) 11 of 11 requests byte-identical, status and media type alike: every cell kind, a relation of no row, a value, values (quotes, backslashes, control characters, non-ASCII text, an emoji), decimals, a folded constant, a computed column, 1,000 bench rows, a graph fetch of many objects and of none, and a refusal (400). The cell-kinds request (a whole-valued Float, `-0.0`, NaN, the infinities, a Float the database carries as a decimal, an Integer beyond 64 bits, a StrictTime, a List and a structure holding a Decimal, a column name that needs escaping): 157 cells compared, 0 different. (b) Over HTTP/1.1: 6,700,316 bytes, chunked, identical; 1,082 bytes, held whole with its length, identical. Over HTTP/1.0: both identical, each with its length. (c) The shadow: see the table below. |
+| **R2** legend-engine's JSON | **PASS** | (a) 14 of 14 requests byte-identical once the run's id is masked (it is a fresh UUID each run, in the activity's comment): a relation, a relation of no row, a value, values, a folded String and a folded Boolean, a print at the end of a query, a refusal before the first byte (500), 1,000 bench rows, and five graph fetches (one object, none, a list with defects, a nested tree, a derived property). (b) Over HTTP/1.1: 8,100,801 bytes, chunked, identical; over HTTP/1.0, identical with its length. (c) The route's own tests, unchanged and green: `PureV1ApiTest` (44 tests, in `//compatibility/test-runner:tests`, 393 green), `PureV1EdgeGoldenTest` (3), `PureMeaningEngineTest` (32) and `PureV1HttpTest` (6) in `//core:core_edge_tests` (787 green), and the golden net's pure/v1 answers, diffed against their goldens (`//core:update_edge_pure_v1_tests`: both green). |
+| **R3** allocation per row | **PASS** | 100,000 bench rows, median of three after two warm-ups, on the test's thread. lite's `query/run`: whole 1,900 bytes a row and 2,836 per 100 answer bytes; streamed 1,566 and 2,338 (-18%). legend-engine's `execute`: whole 2,128 and 2,627; streamed 1,928 and 2,380 (-9%). Both answers 6,700,316 and 8,100,801 bytes, the same old and new. |
+| **R4** memory per request | **PASS** | 2,000,000 bench rows through the server over HTTP/1.1, in a 256 MB heap: status 200, 143,002,216 bytes, chunked, complete. The contrast, the old route in process in the same heap: out of memory (`Java heap space`). |
+| **R5** CSV | **PASS** | No door serves CSV (lite's `query/run` takes `json` or `arrow`; legend-engine's `execute` answers JSON or Arrow; no route makes `Output.Csv`). `CsvWriter` wrote `ID,S`, `1,a` and `2,b` after the first batch and before the second arrived. Step 1 has no CSV to build; a CSV format on a door would change an API spec, which is the owner's to rule. |
+
+**The shadow (R1 c, R2 c), suite by suite.** Each line is the suite's `test.log`; every suite green.
+
+| Suite | Answers compared | Mismatched | Skipped (past 50,000 rows) | Rows |
+|---|---|---|---|---|
+| `//core:core_tests_server` | 23 | 0 | 0 | 2,037 |
+| `//core:core_tests_exec` | 1,035 | 0 | 0 | 5,124 |
+| `//core:core_tests_integration` (DuckDB) | 2,133 | 0 | 0 | 7,805 |
+| `//core:core_tests_integration_h2` | 2,012 | 0 | 0 | 7,596 |
+| `//core:core_tests_integration_sqlite` | 2,030 | 0 | 0 | 7,642 |
+| `//test-runner:runner_tests_testexec` | 40 | 0 | 0 | 40 |
+| `//core:core_edge_tests` | 714 | 0 | 0 | 934 |
+| `//compatibility/test-runner:tests` | 1,283 | 0 | 0 | 4,339 |
+| the spike's own target, `//core:json_stream_spike_test` | 49 | 0 | 6 | 4,195 |
+
+In all, 9,319 answers compared, none different.
+
+**Found along the way, for the build.**
+
+- **A Decimal in a Float column cannot reach the writer.** Today's route spells a `BigDecimal` cell of a column that is
+  not a Float as a JSON string. A Float column's batch vector (`Batch.Doubles`) takes a `Double` or a `String`, never a
+  `BigDecimal`, so the "not a Float" half of the test never decides anything on a path that exists. The build keeps the
+  test as written, so its spelling is today's by construction.
+- **What the streamed routes keep whole, and why.** On legend-engine's door, the print at the end of a query, a folded
+  constant and a graph fetch's first object, as stated above; on lite's door, nothing but the batch in hand.
+- **The writer's buffer.** The streaming writer composes each batch's text in a reused buffer and writes it once a batch
+  (the JSON writer's commas need its frame, which writes into an `Appendable`). The batch is the unit of memory, as for
+  Arrow.
+- **A held answer is text again.** `LiteV1Api.Buffered` answers a text body as text (`Answer.json()`) when its writer
+  opened it as text, so the in-process hosts (the tests, `LiteBatteries`, the WebAssembly build's `Folded`) read the same
+  field as today.

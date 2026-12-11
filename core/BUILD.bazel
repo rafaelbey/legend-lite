@@ -1307,6 +1307,31 @@ junit_test(
     ],
 )
 
+# THE STREAMED-JSON SPIKE (scratch only, never lands): docs/records/json-stream-spike-2026-12-11/README.md
+junit_test(
+    name = "json_stream_spike_test",
+    memory_mb = 2048,
+    size = "large",
+    select = ["--select-class=com.legend.server.JsonStreamSpikeTest"],
+    tags = ["manual"],
+    runtime_deps = [
+        ":core_edge_tests_lib",
+        ":drivers",
+    ],
+)
+
+junit_test(
+    name = "json_stream_spike_heap_test",
+    memory_mb = 256,
+    size = "large",
+    select = ["--select-class=com.legend.server.JsonStreamSpikeHeapTest"],
+    tags = ["manual"],
+    runtime_deps = [
+        ":core_edge_tests_lib",
+        ":drivers",
+    ],
+)
+
 junit_test(
     name = "arrow_scorecard_heap_test",
     memory_mb = 256,

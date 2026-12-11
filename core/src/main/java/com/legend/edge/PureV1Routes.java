@@ -98,7 +98,7 @@ public final class PureV1Routes {
             case "/api/pure/v1/compilation/lambdaReturnType" -> lambdaReturnType(body, models);
             case "/api/pure/v1/execution/generatePlan" -> generatePlan(body, models);
             case "/api/pure/v1/execution/execute" -> "ARROW_IPC".equals(queryParam(rawQuery, "serializationFormat"))
-                    ? executeArrow(body, runner, models, response) : execute(body, runner, models);
+                    ? executeArrow(body, runner, models, response) : execute(body, runner, models, response);
             case "/api/pure/v1/execution/testDataGeneration/generateSeedData" ->
                     TestDataRoutes.seedData(body, runner, models);
             case "/api/pure/v1/execution/testDataGeneration/generateTestData_WithSeed" ->
@@ -318,8 +318,70 @@ public final class PureV1Routes {
         return execute(body, runner, Models.COMPILED);
     }
 
-    /** {@link #execute(String, Runner)}, a model given as text compiled by {@code models}. */
+    /** {@link #execute(String, Runner)}, a model given as text compiled by {@code models}: the answer held whole, the
+     *  streamed route writing into a buffer (#171's step 1). */
     public static Answer execute(String body, Runner runner, Models models) {
+        LiteV1Api.Buffered whole = new LiteV1Api.Buffered();
+        return whole.answer(execute(body, runner, models, whole));
+    }
+
+    /** {@link #execute(String, Runner, Models)}, its answer written to {@code response} as the run makes it (#171's step
+     *  1, the owner's ruling of 2026-12-09 on #165, one streaming mode for every answer: until then built into a string). */
+    public static Answer execute(String body, Runner runner, Models models, LiteV1Api.Response response) {
+        Answer run = answer(500, "COMPILATION", () -> {
+            Json.Obj request = request(body);
+            LambdaFunction lambda = ProtocolReader.lambda(
+                    boundParameters(request.getObj("function"), request.getArrOr("parameterValues", null)));
+            // the model compiled ONCE (leg 8 step 3; a host that holds models answers over the one it holds for the
+            // text), and the query typed once, here: the runner plans and runs it
+            return ModelInput.of(request.getObj("model")).with(models, model -> {
+                com.legend.TypedQuery query = EngineComparisons.query(model, lambda);
+                String runtime = runtimeOf(request, query);
+                // A PRINT AT THE END OF THE QUERY (step 8's part B, item 8, 2026-11-30; the user: "it's not just hard
+                // coded for tests right?"): taken off by the door, as at PCT's legend-engine lane (the print rule's
+                // items 1 to 3, and legend-engine's door's own rule, PrintedRelations.lift: a relation's toString with
+                // its replaces), the relation run by this route's runner as lite plans it, and the text written in Java
+                // at the edge from its typed rows. legend-engine answers such a query otherwise (register S448)
+                PrintedRelations.Lifted lifted = PrintedRelations.lift(query);
+                refuseAnUnliftedPrint(query);
+                try {
+                    java.io.Writer out = response.openText("application/json", Map.of());
+                    if (lifted != null) {
+                        if (lifted.written() != null) {
+                            // this door lifts a relation's print alone (lift with no values), never a literal's,
+                            // which is the one print the door writes with nothing run
+                            throw new IllegalStateException("not reached: legend-engine's door writes no print itself;"
+                                    + " it lifts a relation's, whose rows are run");
+                        }
+                        PrintedRelations.Answered printed = lifted.printed(sink -> runner.run(lifted.relation(), runtime,
+                                new com.legend.result.Output.Rows(sink)));
+                        if (printed.statement() == null || printed.execution() == null) {
+                            // the relation was run: the run tells its receiver the plan's statement and its execution
+                            // before any column, and the answer's activity reports both
+                            throw new IllegalStateException("the lifted print's run told no "
+                                    + (printed.statement() == null ? "statement" : "execution")
+                                    + ": its answer's activity reports the statement that ran and its execution");
+                        }
+                        // in the frame legend-engine answers that query in, its activity the relation's statement
+                        PureV1Writer.printed(out, printed.type(), printed.statement(), printed.execution(),
+                                printed.value());
+                    } else {
+                        runner.run(query, runtime, new com.legend.result.Output.Rows(
+                                EngineAnswers.engine(out, facts(query))));
+                    }
+                    out.flush();
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                return "";
+            });
+        });
+        return run.status() != 200 ? run : Answer.written();
+    }
+
+
+    /** The spike's reference: the route as it was at 5f086190b7, its answer built into a string. */
+    public static Answer executeWhole(String body, Runner runner, Models models) {
         return answer(500, "COMPILATION", () -> {
             Json.Obj request = request(body);
             LambdaFunction lambda = ProtocolReader.lambda(

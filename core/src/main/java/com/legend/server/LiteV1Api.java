@@ -84,22 +84,41 @@ public final class LiteV1Api {
         /** The body, opened once, under a 200, {@code contentType} and {@code headers}. */
         public abstract java.io.OutputStream open(String contentType, Map<String, String> headers)
                 throws java.io.IOException;
+
+        /** The body opened as text, in UTF-8, as {@link #open} opens it: a JSON answer's (#171's step 1). A host that
+         *  holds whole answers hands a text body back as the text it is ({@link Buffered#answer}). */
+        public java.io.Writer openText(String contentType, Map<String, String> headers) throws java.io.IOException {
+            return new java.io.OutputStreamWriter(open(contentType, headers), java.nio.charset.StandardCharsets.UTF_8);
+        }
     }
 
     /** A response held whole in memory: the answer of a host with no stream of its own (the browser's edge and the
      *  tests), its body handed back as the answer's bytes. */
     public static final class Buffered extends Response {
         private final java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
-        private @com.legend.base.Nullable String contentType;
-        private Map<String, String> headers = Map.of();
+        /** How the body was opened, once it is. */
+        private @com.legend.base.Nullable Opened opened;
+
+        /** A body's media type and headers, and whether it is text. */
+        private record Opened(String contentType, Map<String, String> headers, boolean text) {
+        }
 
         @Override
         public java.io.OutputStream open(String contentType, Map<String, String> headers) {
-            if (this.contentType != null) {
+            return opened(new Opened(contentType, headers, false));
+        }
+
+        @Override
+        public java.io.Writer openText(String contentType, Map<String, String> headers) {
+            return new java.io.OutputStreamWriter(opened(new Opened(contentType, headers, true)),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        }
+
+        private java.io.OutputStream opened(Opened how) {
+            if (opened != null) {
                 throw new IllegalStateException("an answer's body is opened once");
             }
-            this.contentType = contentType;
-            this.headers = headers;
+            opened = how;
             return body;
         }
 
@@ -107,8 +126,8 @@ public final class LiteV1Api {
          *  refusal stands (the held body dropped); a route that answered {@link Answer#written} with no body opened, or
          *  opened one and answered a body of its own too, is refused by name (G7: neither is guessed at). */
         public Answer answer(Answer routed) {
-            String type = contentType;
-            if (type == null) {
+            Opened how = opened;
+            if (how == null) {
                 if (routed.isWritten()) {
                     throw new IllegalStateException("a route answered that it wrote its body, and opened none");
                 }
@@ -120,7 +139,10 @@ public final class LiteV1Api {
             if (!routed.isWritten()) {
                 throw new IllegalStateException("a route wrote a body and answered a body of its own too");
             }
-            return new Answer(200, "", type, body.toByteArray(), headers);
+            return how.text()
+                    ? new Answer(200, body.toString(java.nio.charset.StandardCharsets.UTF_8), how.contentType(), null,
+                            how.headers())
+                    : new Answer(200, "", how.contentType(), body.toByteArray(), how.headers());
         }
     }
 

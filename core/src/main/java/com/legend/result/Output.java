@@ -43,14 +43,14 @@ public sealed interface Output
      *  whole). */
     default ResultSink writerFor(ExecutionPlan plan, java.util.UUID execution) {
         Answer answer = Answer.of(plan, execution);
-        return switch (this) {
+        return SpikeShadow.wrap(switch (this) {
             case JsonRows j -> new JsonRowsWriter(j.out(), answer.shape());
             // Pure's whole Result has no CSV form (piece 2(b), decision 2): refused by name before anything runs
             case Csv c when answer.stated() != null && answer.stated().columns() != null
                     && WholeResults.isOne(answer.stated().columns()) -> throw WholeResults.refused("CSV");
             case Csv c -> new CsvWriter(c.out(), answer.shape());
             case Rows r -> told(r.sink(), answer);
-        };
+        }, answer);
     }
 
     /** The writer of an answer of {@code shape} that no plan states (a test body's last statement, a host side's
@@ -58,11 +58,11 @@ public sealed interface Output
      *  are refused by name. */
     default ResultSink writerFor(ExecutionPlan.TdsResult.Shape shape, java.util.UUID execution) {
         Answer answer = Answer.unstated(shape, execution);
-        return switch (this) {
+        return SpikeShadow.wrap(switch (this) {
             case JsonRows j -> new JsonRowsWriter(j.out(), shape);
             case Csv c -> new CsvWriter(c.out(), shape);
             case Rows r -> told(r.sink(), answer);
-        };
+        }, answer);
     }
 
     private static ResultSink told(ResultSink sink, Answer answer) {

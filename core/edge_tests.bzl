@@ -198,6 +198,9 @@ EDGE_TEST_SRCS = [
     # the SQL text a legend-engine request asks for, after A2 (the compatibility program's stage A, 2026-11-19)
     "src/test/java/com/legend/server/PureV1SqlTextTest.java",
     "src/test/java/com/legend/server/PureV1HttpTest.java",
+    # the streamed-JSON spike (scratch only, never lands)
+    "src/test/java/com/legend/server/JsonStreamSpikeHeapTest.java",
+    "src/test/java/com/legend/server/JsonStreamSpikeTest.java",
     "src/test/java/com/legend/server/SavedQueriesTest.java",
     "src/test/java/com/legend/server/TestDataRoutesTest.java",
     "src/test/java/com/legend/sql/dialect/BinaryCollateTest.java",

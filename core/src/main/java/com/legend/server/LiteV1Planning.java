@@ -141,6 +141,31 @@ public final class LiteV1Planning {
      * path's P0, 2026-12-07; until then held whole and answered as bytes); the JSON answer is this method's.
      */
     public static Answer queryRun(String body, Runner runner, Models models, LiteV1Api.Response response) {
+        Answer answered = LiteV1Api.answer(() -> {
+            Json.Obj request = LiteV1Api.read(body, "a query/run request", Set.of("params"),
+                    "model", "query", "runtime", "format");
+            Json.Obj queryJson = LiteV1Api.object(request, "query");
+            com.legend.protocol.spec.LambdaFunction query = ProtocolReader.lambda(queryJson);
+            String runtime = LiteV1Api.text(request, "runtime");
+            Map<String, Object> values = values(queryJson,
+                    request.has("params") ? LiteV1Api.object(request, "params") : new Json.Obj(new java.util.LinkedHashMap<>()));
+            Format format = spelled(Format.class, LiteV1Api.text(request, "format"), "a query runs in the format json or arrow");
+            return models.with(LiteV1Api.text(request, "model"), ctx -> {
+                com.legend.TypedQuery typed = com.legend.Compiler.query(ctx, query);
+                Opened opened = new Opened(format, response);
+                try {
+                    runner.run(typed, runtime, values, new com.legend.result.Output.Rows(opened));
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                java.util.Objects.requireNonNull(opened.execution, "the run told its answer no execution");
+                return "";
+            });
+        });
+        return answered.status() != 200 ? answered : Answer.written();
+    }
+
+    static Answer queryRunWhole(String body, Runner runner, Models models, LiteV1Api.Response response) {
         boolean[] asArrow = {false};
         java.util.UUID[] ran = {null};
         Answer answered = LiteV1Api.answer(() -> {
@@ -284,6 +309,63 @@ public final class LiteV1Planning {
         } catch (java.time.DateTimeException e) {
             throw new com.legend.error.InvalidParameters(List.of("parameter '" + name + "': given \"" + text + "\", which is no"
                     + " DateTime: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * {@code query/run}'s ANSWER, written to the response as the run makes it, in its format (spec section 4): lite's
+     * typed rows in JSON ({@code result.TypedRowsWriter}, #171's step 1, 2026-12-11: until then held whole,
+     * {@link Answered}) or one Arrow IPC stream of typed columns ({@code result.ArrowWriter}, the plan's facts as each
+     * field's metadata, the answer's shape in the stream's metadata, {@code legend.shape}: the Arrow data path's P0,
+     * 2026-12-07). The response is opened once the run tells the answer, its id the response's header. A receiver of the
+     * run's; it decides nothing.
+     */
+    static final class Opened implements com.legend.result.ResultSink {
+        private final Format format;
+        private final LiteV1Api.Response response;
+        /** The writer, once the run tells the answer and the response is opened. */
+        private com.legend.result.@com.legend.base.Nullable ResultSink writer;
+        /** The run the answer is of, once it is told. */
+        private java.util.@com.legend.base.Nullable UUID execution;
+
+        Opened(Format format, LiteV1Api.Response response) {
+            this.format = format;
+            this.response = response;
+        }
+
+        @Override
+        public void answers(com.legend.result.Answer answer) {
+            execution = answer.execution();
+            Map<String, String> headers = Map.of(EXECUTION_HEADER, answer.execution().toString());
+            try {
+                writer = switch (format) {
+                    case JSON -> new com.legend.result.TypedRowsWriter(response.openText("application/json", headers),
+                            answer.shape());
+                    case ARROW -> new com.legend.result.ArrowWriter(response.open(ARROW, headers),
+                            Map.of("legend.shape", answer.shape().name()));
+                };
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        private com.legend.result.ResultSink writer() {
+            return java.util.Objects.requireNonNull(writer, "the run told its columns before its answer");
+        }
+
+        @Override
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns) throws java.io.IOException {
+            writer().columns(columns);
+        }
+
+        @Override
+        public void batch(com.legend.result.Batch batch) throws java.io.IOException {
+            writer().batch(batch);
+        }
+
+        @Override
+        public void end() throws java.io.IOException {
+            writer().end();
         }
     }
 
