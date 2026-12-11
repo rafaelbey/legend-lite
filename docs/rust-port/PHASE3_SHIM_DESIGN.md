@@ -1104,5 +1104,29 @@ Each with my recommendation first.
       the owner sees the size of the undo before anything is touched. Ruling 58's text stands where this does not
       narrow it.
 
+60. **Ruling 59 applied: the re-sort, and the undo stage J** (2026-12-11; the read-only re-sort
+    `port-scratch/javarevert/RESORT.md`, each of the 119 fix commits judged by what main does on the same input; the
+    owner's answer, "Keep, list each", as recommended, to the one question it left; the rest the coordinator's,
+    applying ruling 59):
+    - **The re-sort.** 27 commits kept (error-only: main fails on the input too), 74 undone (they change an answer
+      main gives or refuse input main accepts; the typed-once speed-up among them), 16 split by hunk, 3 code-level
+      calls. Java undone: about 70 files (+2,716/-544 added by the port); kept: 48 files (+935/-164). Rust changed
+      back: roughly 3,000-3,500 lines of the ~9,600 a full revert would have touched.
+    - **The owner's answer: when a crash becomes a proper error, main's own handling decides the outcome, and that is
+      kept.** Where a tolerant build now walls the bad element and answers the rest, or a strict compile defers a
+      poisoned class, or the error is raised earlier, the port keeps it and the register lists each case.
+    - **The coordinator's calls, applying ruling 59:** (1) the parser's "never looser" rulings 15-16, 18 and 20 are
+      split by main's answer, not undone wholesale as ruling 59's first wording guessed -- the 741 front asks where
+      main also errors stay (only the error's place or words differ), the 88 where main accepts the input go back to
+      accepting, with the refusals of hand-found inputs outside the question set; (2) multi-error reporting (ruling
+      23) is kept: it changes only the errors of texts main also refuses; (3) the three code-level refusals of input
+      main may answer (b08fce6b9c's cycle guard, 5ec185d050's signature bounds, eee2e98b2d's non-class association
+      end) are undone; (4) fresh names per render (`1bc11496c7`) is kept with a register row: the FFI seam's shape,
+      the Java it changed no longer runs.
+    - **Stage J** lands it at the pin `2a35b99442`, before the next merge of main: J1 the Java by hunk, J2 the stores
+      re-taken from the branch's Java after J1 with every moved key attributed, J3 the Rust crate by crate, J4 the
+      records (a register row for each bug brought back as main has it and for each error-only difference kept), J5
+      the full suite against main's baseline, moved only where a listed error-only difference says so.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
