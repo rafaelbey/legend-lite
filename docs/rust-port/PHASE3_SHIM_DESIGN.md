@@ -1128,5 +1128,30 @@ Each with my recommendation first.
       records (a register row for each bug brought back as main has it and for each error-only difference kept), J5
       the full suite against main's baseline, moved only where a listed error-only difference says so.
 
+61. **Stage J1's re-cuts, settled by main's answer** (2026-12-11; the coordinator's calls applying ruling 59, not the
+    owner's; the stage J lead's hand-back at its STOP, and a probe run unchanged at the pin `2a35b99442` and at J1's
+    end state, `port-scratch/stageJ/probe/`, `runs/probe_PIN.txt` and `runs/probe_J1.txt`: 76 lines each, differing on
+    6 inputs and only in the words of errors main raises too):
+    - **pairEndVars** takes main's pairing rule: where main pairs, main's answer (the kept body check runs under it);
+      where main refuses and the engine pairs, main's NotImplementedException; where both refuse, the engine's words,
+      kept.
+    - **M2M class-typed property with no set** (685b28f0c6's M2mRouteGuards h6 and MappingNormalizer h22-h25): main
+      refuses all nine probed bindings; J1 gives main's outcome on five and "Can't find class mapping" on the four
+      main also refuses. The new guard `tgtSet != null && !isDefault(...)` leaves main's path unchanged.
+    - **dayOfWeekNumber's week start** (f1989ca674): main and J1 accept Sunday and Monday in any case and refuse the
+      rest; J1 in the engine's words. Words only, kept.
+    - **One kept error changes its words**: the strict build of a nested ModelJoin whose two parameters share a name
+      now gives 7afe52b16e's kept refusal, not e8ac002d05's, since the deferral that reached the latter (47d13b73fe
+      (d)) is undone. An error on both sides; the one pre-approved exception to "every kept answer equals the
+      branch's".
+    - **LegendLiteGapTest h1-h3** follow the kept fbe06d3218, not the undone 47d13b73fe/ad86fa8951 as the re-sort
+      said: main compiles and answers both of its `accepts(...)` models on DuckDB exactly as J1 does. They stay.
+    - **A main test comes back only when the behaviour it pins is undone.** `OffsetDateLiteralKnownDefectTest` pins
+      main's raw DateTimeException, which the kept part of 1c99204662 fixes, so it stays deleted.
+    - **Gates:** `//rust/lite-model:update_generated_test` stays red between J1 and J3 (the generated `records.rs`
+      follows 59787797c0's undo, and the Rust using it is J3's); `//spec:update_reference_lane_test`, a manual target,
+      is red on main too (its committed report is stale at the pin). No intermediate J commit is pushed: only J5's
+      verified head is.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
