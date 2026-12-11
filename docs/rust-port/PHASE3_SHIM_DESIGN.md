@@ -1066,5 +1066,25 @@ Each with my recommendation first.
     - The coordinator's reading, not the owner's words: ruling 44's ASK 3 item "a string `indexOf`" fixed now is
       deferred with this ("for now"), not withdrawn; ruling 45 stays withdrawn (ruling 48).
 
+58. **Fix no Java: the port takes main's Java as it is, and goes back to it** (2026-12-10; the owner's words, on
+    learning that the typer slice's stages fixed Java before porting it: "we should fix NO java! We should take the
+    code as is since otherwise it will be challenging to prove this work"; then the owner's answer, "Back to main's
+    Java", as recommended, over keeping the port's changes and listing them, or offering them to main first):
+    - **From now on** no stage changes the behaviour of Java that still runs: no fix-Java-first batch, no
+      ENGINE-SOURCED change, no ruling that moves a Java answer. A difference from legend-engine is a register row,
+      ported into Rust as main's Java has it, bugs included, and fixed later (if ever) on main first. The Java the
+      port itself needs stays in scope: the FFI shim and its wiring, Java deleted because Rust replaced it, and
+      test-only tooling (the oracles, probes and guards).
+    - **What is already on the branch goes back to main's.** About 172 of the port's own commits change main's product
+      Java (28 tagged ENGINE-SOURCED; many more refusals in legend-engine's words, rulings 4, 11-13, 29, 30 and the
+      typer slice's 37-57). Wherever Java still runs it returns to exactly main's code at the merge pin, the frozen
+      oracles are re-taken from main's Java, and the Rust already written is adjusted to main's behaviour, raw
+      exceptions included. A read-only survey (`port-scratch/javarevert/`) first sorts every change into the port's
+      own and a fix, and sizes what moves; the owner sees the size before anything is reverted.
+    - **Superseded:** every ruling's part that ordered a Java behaviour change (the survey lists them), including
+      ruling 56's edition row, stage 1d's ASK 5 half and ruling 44's batches. The typer slice's stage 1e (ASK 5's
+      zero-argument half) was stopped before its first commit and shelved
+      (`port-scratch/typer1e/shelved-2026-12-10/`).
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
