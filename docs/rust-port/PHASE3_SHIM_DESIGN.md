@@ -1086,5 +1086,23 @@ Each with my recommendation first.
       zero-argument half) was stopped before its first commit and shelved
       (`port-scratch/typer1e/shelved-2026-12-10/`).
 
+59. **Ruling 58 narrowed: the error fixes kept, the behaviour changes undone** (2026-12-11; the owner's words, on the
+    survey `port-scratch/javarevert/FINDINGS.md`: "Changing error messages and preventing java leakage make sense, but
+    I'm worried we seem to have overextended the scope to engine vs lite behaviours"; then the owner's answer, "Keep
+    errors, undo behaviour", as recommended, over undoing everything and over keeping everything):
+    - **Kept:** the port's Java changes that change only an error -- a raw Java exception (a crash, Java's leakage)
+      turned into a proper error, or an error's words -- with the Rust that mirrors them. Where main crashes and the
+      port refuses, the difference is listed case by case.
+    - **Undone, back to main's code with the Rust that mirrors them:** every other change to the behaviour of Java
+      that still runs -- legend-engine's type-inference rules, the normalizer's semantics, overload choice, ASK 5,
+      ruling 56's edition row, refusals of input main accepts (the parser's "never looser" rulings 15-16, 18 and 20),
+      internal changes with no error in them (ruling 25's items), and the typed-once speed-up (`4cd35ead8f`). Answers
+      to valid queries are then exactly main's.
+    - **From now on** the only Java change a stage may make is "a crash becomes a proper error". A difference from
+      legend-engine in what lite answers is a register row, ported into Rust as main has it.
+    - **First** the survey re-sorts its 119 fix commits under this rule (by hunk where a commit mixes the two), and
+      the owner sees the size of the undo before anything is touched. Ruling 58's text stands where this does not
+      narrow it.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
