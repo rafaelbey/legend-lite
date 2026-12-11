@@ -165,8 +165,10 @@ class CompatSpellingGuardTest {
             // AssociationSynthesis, M2mRouteGuards, MappingNormalizer and MappingValidation, until then literals at their
             // sites, are catalog kinds: five sites take main's MISSING (a type, a column, an association x3), nine
             // sentences are the port's own kinds' (CompileKind's marked block, register S1105), each the literal's bytes
-            // unchanged)
-            "error/CompileKind.java | Can't find  | 15 | RULED",
+            // unchanged;
+            // 15 -> 12, 2026-12-11, the Rust port's stage J (the owner's rulings 59 and 60): the kinds MISSING_TABLE,
+            // MISSING_SCHEMA and MAIN_TABLE_UNINFERRED undone with their refusals, toward main's 6)
+            "error/CompileKind.java | Can't find  | 12 | RULED",
             "error/CompileKind.java | Default values are supported only | 1 | RULED",
             "error/CompileKind.java | Duplicated class mappings | 1 | RULED",
             "error/CompileKind.java | Duplicated element | 1 | RULED",
@@ -175,9 +177,6 @@ class CompatSpellingGuardTest {
             // duplicates say legend-pure's sentences, which this register's list does not spell)
             "error/CompileKind.java | Invalid supertype | 1 | RULED",
             "error/CompileKind.java | Invalid window frame boundary | 2 | RULED",
-            // (listed 2026-11-30, the same condition 3: MappingValidation's join-source refusal, legend-engine's
-            // validatePropertyMappings words, is the port's kind JOIN_MISSES_SOURCE_TABLE)
-            "error/CompileKind.java |  does not contain  | 1 | RULED",
             "error/CompileKind.java | arguments count ( | 1 | RULED",
             // (3 -> 4, 2026-11-21, the BE audit 3's S1: legend-pure's missing schema, checked before the table; for the
             // user's word)

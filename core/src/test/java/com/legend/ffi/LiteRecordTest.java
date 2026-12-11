@@ -69,10 +69,10 @@ class LiteRecordTest {
                 crossed("{\"class\":\"com.legend.error.ModelException\",\"phase\":\"NORMALIZE\",\"element\":null,"
                         + "\"code\":\"compile.MAIN_TABLE_UNNAMED\",\"values\":[\"P\\\"q\\nr\\ud800\",\"[T1, T2]\"]}"));
         // the port's own kinds (CompileKind's marked block) cross the same way
-        sameAs(new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MAIN_TABLE_UNINFERRED,
-                        List.of("null")),
+        sameAs(new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING_CLASS_MAPPING_ID,
+                        List.of("w_F")),
                 crossed("{\"class\":\"com.legend.error.ModelException\",\"phase\":\"MAPPING\",\"element\":null,"
-                        + "\"code\":\"compile.MAIN_TABLE_UNINFERRED\",\"values\":[\"null\"]}"));
+                        + "\"code\":\"compile.MISSING_CLASS_MAPPING_ID\",\"values\":[\"w_F\"]}"));
     }
 
     @Test

@@ -53,11 +53,11 @@ class TerminalRowsFrozenTest {
             Map.entry("error/AssertKind.java | does not contain | 1 | RULED", ASSERT_CATALOG),
             Map.entry("error/AssertKind.java | should not equal | 2 | RULED", ASSERT_CATALOG),
             // (6 -> 15, 2026-11-30: the port's engine-worded refusals are catalog kinds, the coordinator's condition 3
-            // under the owner's ruling 48; CompatSpellingGuardTest's row)
-            Map.entry("error/CompileKind.java | Can't find | 15 | RULED", ONE_CATALOG
+            // under the owner's ruling 48; CompatSpellingGuardTest's row; 15 -> 12, 2026-12-11, the Rust port's stage J,
+            // the owner's rulings 59 and 60: MISSING_TABLE, MISSING_SCHEMA and MAIN_TABLE_UNINFERRED undone with their
+            // refusals, and JOIN_MISSES_SOURCE_TABLE's row with its kind)
+            Map.entry("error/CompileKind.java | Can't find | 12 | RULED", ONE_CATALOG
                     + "; the port's own kinds, the coordinator's condition 3 under ruling 48, 2026-11-30"),
-            Map.entry("error/CompileKind.java | does not contain | 1 | RULED", ONE_CATALOG
-                    + "; the port's kind JOIN_MISSES_SOURCE_TABLE, the coordinator's condition 3 under ruling 48, 2026-11-30"),
             Map.entry("error/CompileKind.java | Default values are supported only | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated class mappings | 1 | RULED", ONE_CATALOG),
             Map.entry("error/CompileKind.java | Duplicated element | 1 | RULED", ONE_CATALOG),
