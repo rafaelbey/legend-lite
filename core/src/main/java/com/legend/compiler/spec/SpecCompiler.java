@@ -5,7 +5,6 @@ import com.legend.error.TypeInferenceException;
 import com.legend.platform.WalledBodies;
 import com.legend.platform.CoreFn;
 import com.legend.compiler.element.type.ExprType;
-import com.legend.compiler.element.type.Type;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.TypedParameter;
@@ -94,8 +93,7 @@ public final class SpecCompiler {
      *  view accessor). */
     public TypedSpec viewRelation(TypedFunction fn) {
         com.legend.base.RunScope.planning("type a spec");
-        TypedSpec body = viewBody(fn);
-        return com.legend.compiler.spec.typed.TypedViewRelation.of(fn, body, viewInfo(fn, body.info()));
+        return com.legend.compiler.spec.typed.TypedViewRelation.of(fn, viewBody(fn));
     }
 
     /** The model this compiler compiles against (the literal unroll's
@@ -299,26 +297,10 @@ public final class SpecCompiler {
                 try {
                     typer.requireConforms(stmt.info(), declaredReturn);
                 } catch (TypeInferenceException e) {
-                    // The owner's ruling 36 (LITE-ONLY; register row S1376): a lifted VIEW's function -- the lift's,
-                    // never a user's -- also conforms when each declared column its body does not take is of that
-                    // column's family, numbers or dates; the body is checked again with those columns read at their
-                    // declared types (familyRelabelled), and a refusal then names the first column of two
-                    // families, in the kernel's words, past any in-family column before it. Every other function is
-                    // refused here. The compiled body keeps its own type; an inlined view's node carries the
-                    // relabelled one (viewInfo, ruling 42's ASK 18). (2026-11-17, the typer slice's stage
-                    // 1c item 0: java_bugFixes_next 29e43a0fc's shape -- no reason returned out of a catch, the
-                    // refusal rethrown through returnRefusal -- for the next merge of main; until then a
-                    // beyondViewFamilies helper returned the reason or null)
-                    ExprType relabelled = com.legend.compiler.spec.typed.TypedViewRelation.liftedViewName(fn) == null
-                            ? null : familyRelabelled(stmt.info(), declaredReturn);
-                    if (relabelled == null) {
-                        throw returnRefusal(declaredReturn, stmt.info(), e.getMessage());
-                    }
-                    try {
-                        typer.requireConforms(relabelled, declaredReturn);
-                    } catch (TypeInferenceException again) {
-                        throw returnRefusal(declaredReturn, stmt.info(), again.getMessage());
-                    }
+                    throw new TypeInferenceException("declares return type "
+                            + simpleName(declaredReturn.type().typeName())
+                            + " but body returns " + simpleName(stmt.info().type().typeName())
+                            + " (" + e.getMessage() + ")");
                 }
             }
             typed.add(stmt);
@@ -336,83 +318,6 @@ public final class SpecCompiler {
             }
         }
         return new CompiledFunction(fn, typed);
-    }
-
-    /** The return-position refusal: it names the contract, the declared return, and the body's type. */
-    private static TypeInferenceException returnRefusal(ExprType declared, ExprType body,
-            @com.legend.base.Nullable String why) {
-        return new TypeInferenceException("declares return type " + simpleName(declared.type().typeName())
-                + " but body returns " + simpleName(body.type().typeName()) + " (" + why + ")");
-    }
-
-    /** The ONE pairing of ruling 36: {@code body}'s relation type with each column ruling 36 newly accepts -- a
-     *  declared column whose body column (paired by name as the kernel's unifyColumns pairs them) does not conform on
-     *  its own but is of the declared type's family ({@link #viewFamily}) -- read at its declared TYPE, its
-     *  multiplicity the body's (unifyColumns checks none); every other column as the body has it. Null where either
-     *  side is no relation. A column that conforms already is never relabelled (a declared Decimal over a body's
-     *  Decimal(10,2), a Number over an Integer), so a body that conforms comes back with its own columns. */
-    private @com.legend.base.Nullable ExprType familyRelabelled(ExprType body, ExprType declared) {
-        Type.RelationType want = Type.relationSchema(declared.type());
-        Type.RelationType got = Type.relationSchema(body.type());
-        if (want == null || got == null) {
-            return null;
-        }
-        List<Type.Column> read = new ArrayList<>(got.columns());
-        for (Type.Column w : want.columns()) {
-            for (int i = 0; i < read.size(); i++) {
-                Type.Column g = read.get(i);
-                if (InferenceKernel.sameColumn(g.name(), w.name())) {
-                    if (viewFamily(w.type()) != null && viewFamily(w.type()) == viewFamily(g.type())
-                            && !conformsAlone(w.type(), g.type())) {
-                        read.set(i, new Type.Column(g.name(), w.type(), g.multiplicity()));
-                    }
-                    break;
-                }
-            }
-        }
-        Type.GenericType carrier = (Type.GenericType) body.type();
-        Type rebuilt = new Type.GenericType(carrier.rawFqn(),
-                List.of(new Type.RelationType(read, got.dynamicColumns())), carrier.multArguments());
-        return new ExprType(rebuilt, body.multiplicity());
-    }
-
-    /** Whether a body column's type conforms to its declared column's on its own: the kernel's per-column unify, the
-     *  check unifyColumns makes (a declared type is concrete: nothing to solve). */
-    private boolean conformsAlone(Type declared, Type body) {
-        try {
-            typer.kernel().unify(declared, body, new Bindings());
-            return true;
-        } catch (TypeInferenceException e) {
-            return false;
-        }
-    }
-
-    /** What an inlined lifted VIEW's node carries (the owner's ruling 42, the G census's ASK 18 (ii); LITE-ONLY;
-     *  register row S1376): {@code body}, the view's inlined body's type, with only the columns ruling 36 newly accepts
-     *  read at the view's declared type ({@link #familyRelabelled}), so the plan's column type and the query's result
-     *  type agree; {@code body} itself for every other function, and for a view whose body conforms as it is. No cast
-     *  is added: the engine casts nothing either (the G census's run, r3: {@code "root".I + "root".F}). */
-    public ExprType viewInfo(TypedFunction fn, ExprType body) {
-        if (com.legend.compiler.spec.typed.TypedViewRelation.liftedViewName(fn) == null) {
-            return body;
-        }
-        ExprType relabelled = familyRelabelled(body, new ExprType(fn.returnType(), fn.returnMultiplicity()));
-        return relabelled == null ? body : relabelled;
-    }
-
-    /** Ruling 36's two families: the numbers (Integer, Float, Decimal, Number: exactly the NUMERIC primitives, a
-     *  precise decimal by its base) as NUMERIC, the dates (Date, StrictDate, DateTime) as TEMPORAL; null for every
-     *  other type, LatestDate and StrictTime too (TEMPORAL primitives the ruling's dates do not hold). */
-    private static Type.Primitive.@com.legend.base.Nullable Family viewFamily(Type t) {
-        Type base = t instanceof Type.PrecisionDecimal d ? d.basePrimitive() : t;
-        if (!(base instanceof Type.Primitive p)) {
-            return null;
-        }
-        if (p.isNumeric()) {
-            return Type.Primitive.Family.NUMERIC;
-        }
-        return p == Type.Primitive.DATE || p == Type.Primitive.STRICT_DATE || p == Type.Primitive.DATE_TIME
-                ? Type.Primitive.Family.TEMPORAL : null;
     }
 
     /**
@@ -485,12 +390,6 @@ public final class SpecCompiler {
      *  there ({@link CrossTypeRule#answersAKeptComparisonByItsTypes}). */
     boolean keptForItsTypes(TypedSpec comparison) {
         return typer.keptForItsTypes(comparison);
-    }
-
-    /** Whether the door's edition leaves written values in a row's value to the database ({@link
-     *  Typer#writtenValuesAreTheDatabases}; the owner's ruling 56): the inliner's question, answered here. */
-    boolean writtenValuesAreTheDatabases() {
-        return typer.writtenValuesAreTheDatabases();
     }
 
     /** A lambda parameter's declared type and multiplicity, as {@link #typeQueryBody} puts it in scope. */

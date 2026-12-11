@@ -258,13 +258,10 @@ public final class NameResolver {
             resolved.add(r);
             changed |= r != el;
         }
-        // every side component survives the rebuild: a resolution rewrites names, nothing else (until 2026-11-13 the
-        // six-argument form dropped the unclaimed sections and the element spans whenever a name changed -- the names
-        // fixes, item 1, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28)
         return !changed ? model
                 : new ParsedModel(resolved, model.imports(),
                         model.source(), model.elementOffsets(), model.elementImports(),
-                        model.elementSources(), model.unclaimedSections(), model.elementSpans());
+                        model.elementSources());
     }
 
     /** The platform's own type universe (native classes and enums, the
@@ -353,13 +350,8 @@ public final class NameResolver {
 
     /** The call tiers' matches for a bare name (the wildcards, the own package, the core import group over the
      *  scope's universe), EMPTY when none: what {@link #resolveCallCandidates} falls back from, and what the pointer
-     *  arm asks for a signature id's base. A qualified spelling matches no tier: it is not prefixed with a package
-     *  (until 2026-11-13 it was, {@code pkg::a::b::f} asked of the universe for every tier -- the names fixes, item 5,
-     *  docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28). */
+     *  arm asks for a signature id's base. A qualified spelling matches no tier. */
     private static List<String> callTierMatches(String name, Scope scope) {
-        if (name.contains("::")) {
-            return List.of();
-        }
         List<String> out = new ArrayList<>(2);
         for (String pkg : scope.imports().wildcards()) {
             addKnown(out, pkg + "::" + name, scope);
@@ -416,18 +408,11 @@ public final class NameResolver {
             case com.legend.model.DataDefinition dd -> dd;
             case com.legend.model.PrimitiveExtensionDefinition pe -> {
                 // base primitives (String, Integer...) pass through resolveName
-                // unchanged; an extension-of-extension base resolves via imports.
-                // Its type variables ride the rebuild and each one's declared type resolves in the element's scope
-                // (until 2026-11-13 the two-argument form dropped them and their types were never walked, so
-                // `Primitive IntCap(x:Integer[1])` used as `IntCap(2)` was refused and `IntCap()` accepted -- the
-                // engine compiles the first and refuses the second: legend-pure TestPrimitiveCompile, legend-engine
-                // CompileContext.newGenericType :756-771; the names landings, docs/rust-port/PHASE3_SHIM_DESIGN.md
-                // §10 ruling 32)
+                // unchanged; an extension-of-extension base resolves via imports
                 String base = resolveName(pe.baseTypeName(), scope);
-                List<ParameterDefinition> typeVariables = resolveParameterList(pe.typeVariables(), scope);
-                yield base.equals(pe.baseTypeName()) && typeVariables == pe.typeVariables() ? pe
+                yield base.equals(pe.baseTypeName()) ? pe
                         : new com.legend.model.PrimitiveExtensionDefinition(
-                                pe.qualifiedName(), base, typeVariables);
+                                pe.qualifiedName(), base);
             }
             case ClassDefinition cd -> resolveClass(cd, scope);
             case AssociationDefinition ad -> resolveAssociation(ad, scope);
@@ -665,20 +650,17 @@ public final class NameResolver {
         return switch (t) {
             case TypeExpression.NameRef nr -> {
                 String r = resolveName(nr.name(), scope);
-                yield r.equals(nr.name()) ? nr : new TypeExpression.NameRef(r, nr.pos());
+                yield r.equals(nr.name()) ? nr : new TypeExpression.NameRef(r);
             }
             case TypeExpression.Generic g -> {
                 String r = resolveName(g.name(), scope);
                 List<TypeExpression> args = resolveTypeList(g.arguments(), scope);
-                // the type-variable values resolve as any value specification in the element's scope (until
-                // 2026-11-13 they were not walked: the names fixes, item 4)
-                List<ValueSpecification> values = resolveVsList(g.typeVariableValues(), scope);
                 // the rebuild keeps the MULTIPLICITY arguments and the type
                 // variable values (Result<TabularDataSet|1>: dropping the |1
                 // typed every .values read of a user function's Result [*])
-                yield (r.equals(g.name()) && args == g.arguments() && values == g.typeVariableValues()) ? g
+                yield (r.equals(g.name()) && args == g.arguments()) ? g
                         : new TypeExpression.Generic(r, args, g.multiplicityArguments(),
-                                values, g.pos());
+                                g.typeVariableValues(), g.pos());
             }
             case TypeExpression.FunctionType ft -> {
                 List<TypeExpression.TypedParameter> params = resolveList(
@@ -712,7 +694,7 @@ public final class NameResolver {
             TypeExpression.Column c, Scope scope) {
         TypeExpression t = resolveType(c.type(), scope);
         return t == c.type() ? c
-                : new TypeExpression.Column(c.name(), nn(t), c.multiplicity(), c.pos());
+                : new TypeExpression.Column(c.name(), nn(t), c.multiplicity());
     }
 
     /** A user's call to one of the compiler's own natives ({@link com.legend.builtin.Pure#COMPILER_OWN}), by its full
@@ -874,21 +856,18 @@ public final class NameResolver {
         // inside the body. Push them onto the scope before resolving
         // anything that could mention them.
         Scope scope = outer.withTypeParams(cd.typeParams());
-        // its type variables' declared types resolve in its scope (until 2026-11-13 they were not walked: the names
-        // landings, ruling 32)
-        List<ParameterDefinition> typeVariables = resolveParameterList(cd.typeVariables(), scope);
         List<TypeExpression> superClasses = resolveTypeList(cd.superClasses(), scope);
         List<PropertyDefinition> properties = resolvePropertyList(cd.properties(), scope);
         List<DerivedPropertyDefinition> derived = resolveDerivedList(cd.derivedProperties(), scope);
         List<ConstraintDefinition> constraints = resolveConstraintList(cd.constraints(), scope);
         List<StereotypeApplication> stereotypes = resolveStereotypes(cd.stereotypes(), scope);
         List<TaggedValue> taggedValues = resolveTaggedValues(cd.taggedValues(), scope);
-        if (typeVariables == cd.typeVariables() && superClasses == cd.superClasses() && properties == cd.properties()
+        if (superClasses == cd.superClasses() && properties == cd.properties()
                 && derived == cd.derivedProperties() && constraints == cd.constraints()
                 && stereotypes == cd.stereotypes() && taggedValues == cd.taggedValues()) {
             return cd;
         }
-        return new ClassDefinition(cd.qualifiedName(), cd.typeParams(), typeVariables,
+        return new ClassDefinition(cd.qualifiedName(), cd.typeParams(), cd.typeVariables(),
                 superClasses, properties, derived, constraints,
                 stereotypes, taggedValues, cd.isNative(), cd.multiplicityParams());
     }
@@ -937,7 +916,7 @@ public final class NameResolver {
             ParameterDefinition p, Scope scope) {
         TypeExpression type = resolveType(p.type(), scope);
         return type == p.type() ? p
-                : new ParameterDefinition(p.name(), nn(type), p.multiplicity(), p.pos());
+                : new ParameterDefinition(p.name(), nn(type), p.multiplicity());
     }
 
     private static ConstraintDefinition resolveConstraint(
@@ -953,7 +932,7 @@ public final class NameResolver {
             return c;
         }
         return new ConstraintDefinition(c.name(), realization, message,
-                c.enforcementLevel(), c.externalId(), c.owner(), c.pos());
+                c.enforcementLevel());
     }
 
     private static AssociationDefinition resolveAssociation(
@@ -1111,7 +1090,7 @@ public final class NameResolver {
             case Realization.Ref ref -> {
                 String fqn = resolveName(ref.functionFqn(), scope);
                 yield fqn.equals(ref.functionFqn()) ? ref
-                        : new Realization.Ref(fqn, ref.source());
+                        : new Realization.Ref(fqn);
             }
             case Realization.Inline inl -> {
                 List<ValueSpecification> body = resolveList(inl.body(),
@@ -1273,7 +1252,7 @@ public final class NameResolver {
                 yield className.equals(rf.className()) && funcRef.equals(rf.funcRef())
                         ? rf
                         : new ClassMapping.RelationFunction(className, rf.setId(),
-                                rf.extendsSetId(), rf.root(), funcRef, null, rf.columns(), rf.primaryKey());
+                                rf.extendsSetId(), rf.root(), funcRef, rf.columns());
             }
             case ClassMapping.Pure p -> {
                 String className = resolveName(p.className(), scope);
@@ -1379,13 +1358,7 @@ public final class NameResolver {
                 yield db.equals(c.database()) ? c
                         : new PropertyMapping.Column(c.propertyName(), db, c.table(), c.column());
             }
-            // its operation resolves as an Expression's does (until 2026-11-13 it was not walked, so its [db]
-            // qualifiers kept their spelling: the names fixes, item 4, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28)
-            case PropertyMapping.EnumeratedExpression ee -> {
-                RelationalOperation expr = resolveRelOp(ee.expression(), scope);
-                yield expr == ee.expression() ? ee
-                        : new PropertyMapping.EnumeratedExpression(ee.propertyName(), ee.enumMappingId(), nn(expr));
-            }
+            case PropertyMapping.EnumeratedExpression ee -> ee;
             case PropertyMapping.EnumeratedColumn ec -> {
                 String db = resolveName(ec.database(), scope);
                 yield db.equals(ec.database()) ? ec
@@ -1416,11 +1389,8 @@ public final class NameResolver {
             case PropertyMapping.Embedded e -> {
                 List<PropertyMapping> subs = resolvePropertyMappingList(
                         e.propertyMappings(), scope);
-                // its ~primaryKey's operations resolve as a class mapping's do, and ride the rebuild (until
-                // 2026-11-13 the two-argument form dropped them: the names fixes, item 2)
-                List<RelationalOperation> pk = resolveRelOpList(e.primaryKey(), scope);
-                yield subs == e.propertyMappings() && pk == e.primaryKey() ? e
-                        : new PropertyMapping.Embedded(e.propertyName(), subs, pk);
+                yield subs == e.propertyMappings() ? e
+                        : new PropertyMapping.Embedded(e.propertyName(), subs);
             }
             case PropertyMapping.InlineEmbedded ie -> ie; // setId is local; no FQN inside
             case PropertyMapping.OtherwiseEmbedded oe -> {
@@ -1532,10 +1502,6 @@ public final class NameResolver {
         List<String> mappings = resolveFqnList(rd.mappings(), scope);
         // jsonConnections (List<JsonModelConnection>) carry only literal
         // JSON payloads; no element FQN inside the public record shape.
-        // two keys that name one store keep both connection lists, in order, under the first key's place: a rename
-        // never drops a connection (until 2026-11-13 the second REPLACED the first's -- the names fixes, item 3,
-        // docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28; the engine refuses several connections against one
-        // store, HelperRuntimeBuilder, a check lite makes for no runtime)
         Map<String, List<String>> bindings = new java.util.LinkedHashMap<>();
         boolean bindingsChanged = false;
         for (Map.Entry<String, List<String>> e
@@ -1544,14 +1510,7 @@ public final class NameResolver {
             List<String> conns = resolveFqnList(e.getValue(), scope);
             bindingsChanged |= !store.equals(e.getKey())
                     || conns != e.getValue();
-            List<String> prior = bindings.get(store);
-            if (prior == null) {
-                bindings.put(store, conns);
-            } else {
-                List<String> merged = new ArrayList<>(prior);
-                merged.addAll(conns);
-                bindings.put(store, List.copyOf(merged));
-            }
+            bindings.put(store, conns);
         }
         List<PackageableElement> inline = new java.util.ArrayList<>();
         boolean inlineChanged = false;
@@ -1560,17 +1519,11 @@ public final class NameResolver {
             inlineChanged |= r != el;
             inline.add(r);
         }
-        // the connection ids' stores resolve whatever else changed (until 2026-11-13 only on a rebuild: item 3)
-        Map<String, String> ids = new java.util.LinkedHashMap<>();
-        boolean idsChanged = false;
-        for (Map.Entry<String, String> e : rd.connectionIds().entrySet()) {
-            String store = resolveName(e.getValue(), scope);
-            idsChanged |= !store.equals(e.getValue());
-            ids.put(e.getKey(), store);
-        }
-        if (mappings == rd.mappings() && !bindingsChanged && !inlineChanged && !idsChanged) {
+        if (mappings == rd.mappings() && !bindingsChanged && !inlineChanged) {
             return rd;
         }
+        Map<String, String> ids = new java.util.LinkedHashMap<>();
+        rd.connectionIds().forEach((id, store) -> ids.put(id, resolveName(store, scope)));
         return new RuntimeDefinition(rd.qualifiedName(), mappings, bindings,
                 rd.jsonConnections(), inline, ids);
     }
@@ -1908,18 +1861,12 @@ public final class NameResolver {
             // its class names resolve in place, its call arguments as the
             // expressions they are
             case com.legend.protocol.spec.GraphFetchLiteral gf -> resolveGraphFetch(gf, scope);
-            // the tree resolves in the SECTIONLESS scope (the core imports, no section imports) over the same
-            // universe: the engine compiles the quoted string as a section of its own with no imports
-            // (LegendCompile.doCompileVS, `function a::f():Any[*]{ <code> }`). Until 2026-11-13 it was not walked:
-            // the names fixes, item 4
             case com.legend.protocol.spec.QuotedTreeCall q ->
                     new com.legend.protocol.spec.QuotedTreeCall(
                             (com.legend.protocol.spec.AppliedFunction)
                                     java.util.Objects.requireNonNull(
                                             resolveVs(q.original(), scope)),
-                            java.util.Objects.requireNonNull(resolveVs(q.tree(),
-                                    Scope.preludeOf(ImportScope.empty(), scope.knownFqns()))),
-                            q.pos());
+                            q.tree(), q.pos());
             // the grammar carrier's lambdas resolve in the ENCLOSING scope
             // (the payload spells its elements fully qualified; the
             // engine's native compiles it against the same model)
@@ -1941,7 +1888,7 @@ public final class NameResolver {
                 if (tilde > 0) {
                     String base = resolveName(ptr.fullPath().substring(0, tilde), scope);
                     String q = base + ptr.fullPath().substring(tilde);
-                    yield q.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(q, ptr.pos());
+                    yield q.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(q);
                 }
                 // a function referenced BY ITS SIGNATURE ID
                 // (contains(x, comparator_A_1__A_1__Boolean_1_), PCT's
@@ -1957,14 +1904,11 @@ public final class NameResolver {
                 // or qualified spelling matches no tier and comes back as it is.
                 String r = qualifyIdByBase(resolveName(ptr.fullPath(), scope), scope);
                 refuseCompilersOwn(r);
-                yield r.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(r, ptr.pos());
+                yield r.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(r);
             }
             case EnumValue ev -> {
                 String r = resolveName(ev.fullPath(), scope);
-                // the positions and the wire spelling ride the rebuild (until 2026-11-13 the two-argument form dropped
-                // both positions, and so made the value the real enumValue node: the names fixes, item 2)
-                yield r.equals(ev.fullPath()) ? ev
-                        : new EnumValue(r, ev.value(), ev.enumerationPos(), ev.pos(), ev.node());
+                yield r.equals(ev.fullPath()) ? ev : new EnumValue(r, ev.value());
             }
             case AppliedFunction af -> {
                 // IDEMPOTENT: a call carrying its record was resolved (its scope decided the names; since L7 step 2
@@ -1989,7 +1933,7 @@ public final class NameResolver {
             case AppliedProperty ap -> {
                 ValueSpecification receiver = resolveVs(ap.receiver(), scope);
                 yield receiver == ap.receiver() ? ap
-                        : new AppliedProperty(nn(receiver), ap.property(), ap.pos(), ap.ownerClass());
+                        : new AppliedProperty(nn(receiver), ap.property());
             }
             case LambdaFunction lf -> resolveLambda(lf, scope);
             case Variable v -> resolveVariable(v, scope);
@@ -2003,7 +1947,7 @@ public final class NameResolver {
                         && props == ni.properties()) {
                     yield ni;
                 }
-                yield new NewInstance(className, typeArgs, ni.typeMultiplicityArguments(), props);
+                yield new NewInstance(className, typeArgs, props);
             }
             case NewInstanceCast nic -> {
                 // Cast form ^Class($src): rewrite className (FQN
@@ -2023,12 +1967,12 @@ public final class NameResolver {
             }
             case PureCollection coll -> {
                 List<ValueSpecification> values = resolveVsList(coll.values(), scope);
-                yield values == coll.values() ? coll : new PureCollection(values, coll.pos());
+                yield values == coll.values() ? coll : new PureCollection(values);
             }
             case ColSpec cs -> resolveColSpec(cs, scope);
             case ColSpecArray csa -> {
                 List<ColSpec> out = resolveList(csa.colSpecs(), NameResolver::resolveColSpec, scope);
-                yield out == csa.colSpecs() ? csa : new ColSpecArray(out, csa.pos());
+                yield out == csa.colSpecs() ? csa : new ColSpecArray(out);
             }
             case TypeAnnotation ta -> resolveTypeAnnotation(ta, scope);
             // Explicit leaf pass-through. Listing every C-literal variant
@@ -2054,7 +1998,7 @@ public final class NameResolver {
 
     private static Variable resolveVariable(Variable v, Scope scope) {
         TypeExpression t = resolveType(v.type(), scope);
-        return t == v.type() ? v : new Variable(v.name(), t, v.multiplicity(), v.pos());
+        return t == v.type() ? v : new Variable(v.name(), t, v.multiplicity());
     }
 
     private static List<Variable> resolveVariableList(
@@ -2073,7 +2017,7 @@ public final class NameResolver {
         List<Variable> params = resolveVariableList(lf.parameters(), scope);
         List<ValueSpecification> body = resolveVsList(lf.body(), scope);
         return (params == lf.parameters() && body == lf.body()) ? lf
-                : new LambdaFunction(params, body, lf.pos());
+                : new LambdaFunction(params, body);
     }
 
     private static java.util.List<NewInstance.KeyBinding> resolveKeyBindings(
@@ -2130,8 +2074,7 @@ public final class NameResolver {
                 (x, sc) -> Objects.requireNonNull(resolveVs(x, sc), "resolveVs(x, sc)"), scope);
         return (r1 == fn1 && r2 == fn2 && ra == cs.args()) ? cs
                 : new ColSpec(cs.name(), r1, r2, cs.alias(), ra,
-                        cs.qualified(), cs.pos(), cs.colType(), cs.colTypeMult(), cs.stereotypes(),
-                        cs.taggedValues());
+                        cs.qualified());
     }
 
     private static TypeAnnotation resolveTypeAnnotation(
@@ -2139,7 +2082,7 @@ public final class NameResolver {
         return switch (ta) {
             case TypeAnnotation.Named named -> {
                 TypeExpression t = resolveType(named.type(), scope);
-                yield t == named.type() ? named : new TypeAnnotation.Named(nn(t), named.pos());
+                yield t == named.type() ? named : new TypeAnnotation.Named(nn(t));
             }
             case TypeAnnotation.Wildcard ignored -> ta;
             case TypeAnnotation.MultiplicityRef ignored -> ta;   // no names to resolve
@@ -2147,7 +2090,7 @@ public final class NameResolver {
                 List<TypeAnnotation.RelationShape.Column> out = resolveList(
                         shape.columns(), NameResolver::resolveRelationShapeColumn, scope);
                 yield out == shape.columns() ? shape
-                        : new TypeAnnotation.RelationShape(out, shape.spelledName(), shape.typeSpan(), shape.pos());
+                        : new TypeAnnotation.RelationShape(out);
             }
         };
     }

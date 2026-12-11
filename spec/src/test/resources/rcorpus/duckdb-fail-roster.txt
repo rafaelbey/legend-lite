@@ -273,6 +273,5 @@ meta::relational::tests::tds::sort::testSortQuotes
 meta::relational::tests::tds::tdsExtend::testParseDate
 meta::relational::tests::tds::tdsExtend::testStringConcatSQLGeneration
 meta::relational::tests::tds::window::routing::testExecutionPlanGeneration
-meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double
 meta::relational::tests::typeInference::testTranslateDbType
 meta::relational::transform::autogen::tests::testClassesAssociationsAndMappingFromDatabase

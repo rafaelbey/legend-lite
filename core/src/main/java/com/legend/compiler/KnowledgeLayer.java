@@ -386,16 +386,9 @@ public final class KnowledgeLayer {
         return columnKind(db, table, col, new java.util.HashSet<>());
     }
 
-    /** One step of a {@link #columnKind} walk: the column's database, table (or view) spelling and name, compared as
-     * a triple. Keyed on the joined text {@code db + "@" + table + "." + col} until 2026-11-13 (the names fixes, item 13,
-     * docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28), two triples that join alike were one step: a schema view's
-     * {@code S.V} column {@code c} and a top-level view {@code S}'s quoted column {@code V.c}. */
-    private record ColumnStep(String db, String table, String col) {
-    }
-
     private @com.legend.base.Nullable String columnKind(String db, String table, String col,
-            java.util.Set<ColumnStep> seen) {
-        if (!seen.add(new ColumnStep(db, table, col))) {
+            java.util.Set<String> seen) {
+        if (!seen.add(db + "@" + table + "." + col)) {
             return null;
         }
         DatabaseDefinition.ColumnDefinition cd = column(db, table, col).orElse(null);
@@ -490,11 +483,10 @@ public final class KnowledgeLayer {
             }
         }
         // full-arg pass-through: source/offsets/per-element imports,
-        // per-element sources, unclaimed sections and element spans all survive (the spans since 2026-11-13: the
-        // seven-argument form dropped them -- the names fixes, item 1, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 28)
+        // per-element sources and unclaimed sections all survive
         return new ParsedModel(out, parsed.imports(), parsed.source(),
                 parsed.elementOffsets(), parsed.elementImports(),
-                parsed.elementSources(), parsed.unclaimedSections(), parsed.elementSpans());
+                parsed.elementSources(), parsed.unclaimedSections());
     }
 
     /**
@@ -510,10 +502,6 @@ public final class KnowledgeLayer {
         String t1 = rawName(ad.property1().targetClass());
         String t2 = rawName(ad.property2().targetClass());
         String ret = rawName(dp.type());
-        if (t1 == null || t2 == null || ret == null) {
-            // a type with no class name (a function, relation or schema-algebra type) is no end's class
-            return Optional.empty();
-        }
         if (t1.equals(t2)) {
             return ret.equals(t1) ? Optional.of(t1) : Optional.empty();
         }
@@ -540,15 +528,11 @@ public final class KnowledgeLayer {
                 ad.qualifiedName());
     }
 
-    /** A type's class name: a name's, or a generic's head; null for a type that names no class (a function, relation
-     * or schema-algebra type). */
-    private static @com.legend.base.Nullable String rawName(TypeExpression t) {
+    private static String rawName(TypeExpression t) {
         return switch (t) {
             case TypeExpression.NameRef n -> n.name();
             case TypeExpression.Generic g -> g.name();
-            case TypeExpression.FunctionType ignored -> null;
-            case TypeExpression.RelationType ignored -> null;
-            case TypeExpression.SchemaAlgebra ignored -> null;
+            default -> t.toString();
         };
     }
 

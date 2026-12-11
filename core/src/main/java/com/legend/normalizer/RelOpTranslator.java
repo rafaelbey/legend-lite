@@ -261,14 +261,12 @@ final class RelOpTranslator {
                 yield new AppliedProperty(targetVarOrNull, tref.column());
             }
             case RelationalOperation.Literal lit -> literalToValueSpec(lit.value());
-            // one argument: md5(), and md5(a, b) whose b was dropped, fall through to the TRANSLATED refusal by name
-            // (2026-11-15, the normalizer batch, item 7, ruling 29: md5() reached a raw ArrayIndexOutOfBoundsException).
-            // The engine compiles either and refuses it when it plans a query reading it (asked of legend-engine
-            // 4.145.0: "No matched function in function registry for - md5(<UNKNOWN_TYPE>, <UNKNOWN_TYPE>)"), as the
-            // refusal here is deferred
+            // md5() with no argument falls through to the TRANSLATED refusal by name (2026-11-15, the normalizer batch,
+            // item 7, ruling 29: it reached a raw ArrayIndexOutOfBoundsException); md5(a, b) is hash(a), its b dropped, as
+            // main has it (stage J, 2026-12-11, rulings 59-60: its refusal undone, a register row)
             case RelationalOperation.FunctionCall call
                     when dyna(call) instanceof DynaFn hashed && DYNA_HASH_TYPES.containsKey(hashed)
-                    && call.args().size() == 1 ->
+                    && !call.args().isEmpty() ->
                     // SQL-lane operand: optional column reads null-
                     // propagate; hash(String[1], ...) is strict — the
                     // 'position' toOne idiom
@@ -292,17 +290,12 @@ final class RelOpTranslator {
                     // else asserts (dayOfWeekNumberH2). The pure native
                     // lowers to isodow (Monday=1), so Sunday-based forms
                     // conform by emission: mod(isodow, 7) + 1.
-                    // The week start is matched exactly, 'Monday' or 'Sunday', and
-                    // any other refused in the engine's words, as legend-engine
-                    // asserts when it plans a query reading the property (asked:
-                    // 'monday' and 'Tuesday' -- H2's "DayOfWeekNumber Function
-                    // requires either Sunday or Monday as First Day of Week. Found
-                    // monday instead.", toPostgresModel.pure:624; DuckDB's without
-                    // "Found ...", duckdbExtension.pure:465). Lite withholds the
-                    // class, so a query of it not reading the property is refused
-                    // too (register row S1387). Until 2026-11-15 matched ignoring
-                    // case, refused in lite's words (the normalizer's second batch,
-                    // item 3)
+                    // A week start other than 'Monday' or 'Sunday' (matched ignoring case) is refused in the
+                    // engine's words, as legend-engine asserts when it plans a query reading the property (asked:
+                    // 'Tuesday' -- H2's "DayOfWeekNumber Function requires either Sunday or Monday as First Day of
+                    // Week. Found Tuesday instead.", toPostgresModel.pure:624; DuckDB's without "Found ...",
+                    // duckdbExtension.pure:465); until 2026-11-15 in lite's words (the normalizer's second batch, item
+                    // 3; its exact-case match undone at stage J, 2026-12-11, rulings 59-60)
                     String weekStart = "Sunday";
                     if (call.args().size() == 2) {
                         if (!(call.args().get(1) instanceof RelationalOperation.Literal lit)
@@ -311,18 +304,18 @@ final class RelOpTranslator {
                                     "dayOfWeekNumber requires 'Sunday' or"
                                   + " 'Monday' as the week start (engine assert)");
                         }
-                        if (!(ws.equals("Monday") || ws.equals("Sunday"))) {
+                        if (!(ws.equalsIgnoreCase("Monday") || ws.equalsIgnoreCase("Sunday"))) {
                             throw new NotImplementedException("DayOfWeekNumber Function requires either Sunday or"
                                     + " Monday as First Day of Week. Found " + ws + " instead.");
                         }
-                        weekStart = ws;
+                        weekStart = (String) lit.value();
                     }
                     // SQL-lane operand (the 'position' toOne idiom):
                     // dayOfWeekNumber's real signature is strict Date[1]
                     ValueSpecification iso = Calls.platform("dayOfWeekNumber",
                             List.of(toOne(translate(call.args().get(0), tableScope,
                                     targetVarOrNull, rowBindOrNull, pipeline))));
-                    yield weekStart.equals("Monday")
+                    yield weekStart.equalsIgnoreCase("Monday")
                             ? iso
                             : Calls.infixRun("plus", List.of(
                                     Calls.platform("mod", List.of(iso,
@@ -397,14 +390,8 @@ final class RelOpTranslator {
                     // (every dialect extension spells it verbatim; parts
                     // count from 1), pure's splitPart counts from 0
                     // (splitPart.pure: 'Hello World'->splitPart(' ', 0) is
-                    // 'Hello') — conform by emission, part - 1. Empty tokens are
-                    // dropped, Pure's meaning on every dialect, as the
-                    // engine's H2 drops them (LegendH2Extensions.split_part,
-                    // StringUtils.split; asked: 'a,,b' part 2 is 'b'); the
-                    // engine's DuckDB keeps them (its native split_part: part
-                    // 2 of 'a,,b' is ''), a ruled divergence (ruling 37,
-                    // register row S1386). Until 2026-11-15 this comment said
-                    // "SQL keeps them" (the normalizer's second batch, item 3)
+                    // 'Hello') — conform by emission, part - 1. (Empty
+                    // tokens still differ: SQL keeps them, pure drops them.)
                     yield Calls.platform("splitPart", List.of(a0,
                             toOne(a1),
                             Calls.infixRun("minus", List.of(

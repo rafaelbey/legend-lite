@@ -377,8 +377,7 @@ public final class ElementAnswers {
         com.legend.compiler.ModelBuilder index = (com.legend.compiler.ModelBuilder) component(layer, "index");
         @SuppressWarnings("unchecked")
         Set<FunctionId> adopted = (Set<FunctionId>) component(layer, "adopted");
-        PureModelContext ctx = PureModelContext.from(nm, index, walls, BOOT_CHECKED.without(adopted), REGISTRATIONS,
-                dialect != com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
+        PureModelContext ctx = PureModelContext.from(nm, index, walls, BOOT_CHECKED.without(adopted), REGISTRATIONS);
         return new Built(ctx, nm);
     }
 

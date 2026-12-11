@@ -70,38 +70,6 @@ class ElementRefusalsTest {
     }
 
     @Test
-    @DisplayName("1 (b): a parameter's, a return's and an association end's bounds are checked as a property's are")
-    void inverseBoundsAreRefusedAtEverySignatureSite() {
-        // ruling 30 (census ASK 7 (c); LITE-ONLY): until 2026-11-15 the first two compiled, the bound surfacing as
-        // compileAllBodies' raw wall, and the third compiled; legend-engine 4.145.0, asked, compiles the parameter and
-        // the end and refuses the return only by its body's multiplicity check (the register row)
-        String parameter = "function w::f(x: String[2..1]): String[1]\n{\n  'a'\n}\n";
-        ModelException p = assertThrows(ModelException.class, () -> Compiler.compileModel(parameter));
-        assertEquals("w::f_String_$2_1$__String_1_", p.element());
-        assertTrue(p.getMessage().endsWith("parameter 'x' of function w::f: invalid multiplicity — " + BOUND),
-                p.getMessage());
-        String ret = "function w::g(x: String[1]): String[2..1]\n{\n  $x\n}\n";
-        ModelException r = assertThrows(ModelException.class, () -> Compiler.compileModel(ret));
-        assertEquals("w::g_String_1__String_$2_1$_", r.element());
-        assertTrue(r.getMessage().endsWith("return of function w::g: invalid multiplicity — " + BOUND), r.getMessage());
-        String end = ASSOCIATION_END;
-        ModelException a = assertThrows(ModelException.class, () -> Compiler.compileModel(end));
-        assertEquals("w::AB", a.element());
-        assertTrue(a.getMessage().endsWith("property 'a' of association w::AB: invalid multiplicity — " + BOUND),
-                a.getMessage());
-        // the control: a class property's check, its words unchanged
-        ModelException c = assertThrows(ModelException.class,
-                () -> Compiler.compileModel("Class w::C { p: String[2..1]; }\n"));
-        assertTrue(c.getMessage().endsWith("property 'p' of w::C: invalid multiplicity — " + BOUND), c.getMessage());
-        // a tolerant build walls each, under its key
-        assertEquals(Map.of("w::f_String_$2_1$__String_1_",
-                "parameter 'x' of function w::f: invalid multiplicity — " + BOUND),
-                Compiler.buildModule(Compiler.parseModel(parameter)).walls());
-        assertEquals(Map.of("w::AB", "property 'a' of association w::AB: invalid multiplicity — " + BOUND),
-                Compiler.buildModule(Compiler.parseModel(end)).walls());
-    }
-
-    @Test
     @DisplayName("a signature naming a relation column twice: refused in legend-pure's words, never a raw exception")
     void aSignatureNamingARelationColumnTwiceIsRefused() {
         // 2026-11-16 (the typer slice's stage 1b, part 1; ruling 29's policy 2): TypeClassifier's relation arm met
@@ -129,8 +97,9 @@ class ElementRefusalsTest {
                 "function w::h(x: String[1]): String[1]\n{\n  $x\n}\n"
                         + "function w::h(x: Integer[2..1]): String[1]\n{\n  'n'\n}\n"
                         + "function w::k(x: Integer[2..1]): String[1]\n{\n  'n'\n}\n"));
-        assertEquals(java.util.Set.of("w::h_Integer_$2_1$__String_1_", "w::k_Integer_$2_1$__String_1_"),
-                module.walls().keySet());
+        // no walls: a signature's bounds are checked at its first use, as main has it (5ec185d050's check of them in the
+        // integrity pass undone at stage J, 2026-12-11, rulings 59-60)
+        assertEquals(Map.of(), module.walls());
         assertEquals(1, module.context().findFunction("w::h").size());
         // the bound's refusal in the integrity pass's words since 2026-11-16 (ruling 29's policy 2, the typer slice's
         // stage 1a item 5): it was the multiplicity's raw IllegalArgumentException, BOUND alone
@@ -149,8 +118,9 @@ class ElementRefusalsTest {
         // and its first use met the multiplicity's raw IllegalArgumentException here, BOUND alone
         Compiler.BuiltModule module = Compiler.buildModule(Compiler.parseModel(
                 "function w::g(x: String[1]): String[2..1]\n{\n  $x\n}\n"));
-        assertEquals(Map.of("w::g_String_1__String_$2_1$_", "return of function w::g: invalid multiplicity — " + BOUND),
-                module.walls());
+        // (no wall since stage J, 2026-12-11, rulings 59-60: the integrity pass's check of a return's bounds, 5ec185d050,
+        // undone -- the function is refused at its first use, a strict build's too, as main has it)
+        assertEquals(Map.of(), module.walls());
         ModelException e = assertThrows(ModelException.class, () -> module.context().findFunction("w::g"));
         assertEquals("return of function w::g: invalid multiplicity — " + BOUND, e.getMessage());
         assertEquals("w::g", e.element());

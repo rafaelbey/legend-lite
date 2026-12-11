@@ -63,11 +63,6 @@ final class StaticFold {
     private final Typer typer;
     private final Env env;
 
-    /** Every name the tree being folded holds, and every name this fold's static inlinings minted (names by place, the
-     *  owner's ruling 42, ASK 2): an inlining's fresh names skip them, so a binder minted inside an outer one's lambda
-     *  never repeats the outer's (one SQL lambda inside another, two of one name). */
-    private final java.util.Set<String> held = new java.util.HashSet<>();
-
     StaticFold(Typer typer, Env env) {
         this.typer = Objects.requireNonNull(typer, "typer");
         this.env = env;
@@ -122,7 +117,6 @@ final class StaticFold {
     // =====================================================================
 
     ValueSpecification fold(ValueSpecification v) {
-        held.addAll(AlphaRename.namesIn(List.of(v)));
         return fold(v, Map.of());
     }
 
@@ -130,7 +124,6 @@ final class StaticFold {
      * TDSColumn-metadata fold ({@code X.columns->map(c|$c.name...)} asserts)
      * only rewrites when the whole computation is schema facts. */
     @com.legend.base.Nullable ValueSpecification foldToLiteral(ValueSpecification v) {
-        held.addAll(AlphaRename.namesIn(List.of(v)));
         return reify(eval(v, Map.of()));
     }
 
@@ -301,7 +294,7 @@ final class StaticFold {
         if (given.stream().allMatch(Objects::isNull)) {
             return null;
         }
-        AlphaRename.Apart apart = apart(callee, af, scope);
+        AlphaRename.Apart apart = apart(callee);
         if (apart == null) {
             return null;
         }
@@ -331,25 +324,12 @@ final class StaticFold {
      *  {@code _nr<N>}, {@link AlphaRename#apart}): a caller's variable spelled as a parameter is never captured by that
      *  parameter's binding (the second review, 2026-10-28: {@code swap(a, b)} calling {@code cat($b, $a)} answered
      *  {@code y-y} inside a generic body, {@code y-x} outside it). Null when the body has non-let statements. */
-    private AlphaRename.@com.legend.base.Nullable Apart apart(com.legend.compiler.element.TypedFunction callee,
-            AppliedFunction af, Map<String, Object> scope) {
+    private AlphaRename.@com.legend.base.Nullable Apart apart(com.legend.compiler.element.TypedFunction callee) {
         ValueSpecification single = singleBody(callee);
         if (single == null) {
             return null;
         }
-        // names by place (the owner's ruling 42, ASK 2; 2026-11-16): the fresh names skip every name the body and the
-        // call's arguments use, every name the fold's scope binds, every name its typing environment binds, and every
-        // name the folded tree holds or this fold minted ({@link #held}), so an inner inlining never captures or shadows
-        // an outer one
-        java.util.Set<String> avoid = AlphaRename.namesIn(java.util.stream.Stream.concat(
-                java.util.stream.Stream.of(single), af.parameters().stream()).toList());
-        avoid.addAll(scope.keySet());
-        avoid.addAll(env.names());
-        avoid.addAll(held);
-        AlphaRename.Apart apart = typer.renameApart(callee.parameters().stream()
-                .map(com.legend.compiler.element.TypedParameter::name).toList(), single, avoid);
-        held.addAll(AlphaRename.namesIn(List.of(apart.body())));
-        return apart;
+        return typer.renameApart(callee.parameters().stream().map(com.legend.compiler.element.TypedParameter::name).toList(), single);
     }
 
     /** The callee's body as ONE expression (its lets inlined through the shared
@@ -381,7 +361,7 @@ final class StaticFold {
             }
             given.add(v);
         }
-        AlphaRename.Apart apart = apart(callee, af, scope);
+        AlphaRename.Apart apart = apart(callee);
         if (apart == null) {
             return null;
         }
@@ -416,13 +396,8 @@ final class StaticFold {
         }
         return switch (v) {
             case CString s -> s.value();
-            // a literal beyond a long, and a float literal carrying its exact digits, stay exact: the literal itself
-            // is the value (reify writes it back as it was; no arm computes with it). Until 2026-11-17 they were
-            // longValue(), which wrapped, and the bare double, whose exact digits reify dropped (the owner's ruling 44,
-            // ASK 3 (b); the typer slice's stage 1c)
-            case CInteger i -> i.value() instanceof java.math.BigInteger big && big.bitLength() > 63
-                    ? i : (Object) i.value().longValue();
-            case com.legend.protocol.spec.CFloat f -> f.exact() != null ? f : (Object) f.value();
+            case CInteger i -> i.value().longValue();
+            case com.legend.protocol.spec.CFloat f -> f.value();
             case CBoolean b -> b.value();
             case Variable var -> scope.get(var.name());
             case PureCollection pc -> {
@@ -958,9 +933,6 @@ final class StaticFold {
                 yield new PureCollection(vs);
             }
             case LambdaFunction lf -> lf;
-            // an exact literal as it was written (eval's CInteger and CFloat arms; the owner's ruling 44, ASK 3 (b))
-            case CInteger c -> c;
-            case com.legend.protocol.spec.CFloat f -> f;
             case EnumToken t -> t.node();
             // a type, or a function by its reference, as it was written (the second review, 2026-10-28: a function
             // a helper was given and evaluates, $f->eval($s), was left unbound as an enumeration's value had been);

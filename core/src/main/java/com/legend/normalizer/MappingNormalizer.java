@@ -26,6 +26,7 @@ import com.legend.model.Function;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.MappingDefinition;
+import com.legend.model.MappingInclude;
 import com.legend.model.PackageableElement;
 import com.legend.model.PropertyMapping;
 import com.legend.protocol.Realization;
@@ -160,26 +161,10 @@ public final class MappingNormalizer {
         java.util.Map<String, LegacyMappingDefinition> legacySurfaces =
                 new java.util.LinkedHashMap<>();
         // store substitutions resolved ONCE for every mapping, include order (stamped on each)
-        // a tolerant build walls the mapping resolveAllStores refuses (a duplicated include, an include cycle's
-        // first member) and resolves the rest without it, as every other E wall; a strict build throws
-        // (2026-11-15, the normalizer batch, item 4 (b), census ASK 10: the refusal escaped a tolerant build)
-        java.util.Set<String> storeWalled = new java.util.HashSet<>();
-        java.util.Map<String, java.util.Map<String, String>> resolvedOnce;
-        while (true) {
-            try {
-                resolvedOnce = StoreSubstitutionRewrite.resolveAllStores(parsed.elements().stream()
+        java.util.Map<String, java.util.Map<String, String>> resolvedStores =
+                StoreSubstitutionRewrite.resolveAllStores(parsed.elements().stream()
                         .filter(LegacyMappingDefinition.class::isInstance)
-                        .map(LegacyMappingDefinition.class::cast)
-                        .filter(m -> !storeWalled.contains(m.qualifiedName())).toList(), model);
-                break;
-            } catch (ModelException e) {
-                if (wallSink == null || e.element() == null || !storeWalled.add(e.element())) {
-                    throw e;
-                }
-                wallSink.putIfAbsent(e.element(), String.valueOf(e.getMessage()).split("\n")[0]);
-            }
-        }
-        java.util.Map<String, java.util.Map<String, String>> resolvedStores = resolvedOnce;
+                        .map(LegacyMappingDefinition.class::cast).toList(), model);
         // EVERY mapping's pre-pass runs to completion first (JSON identity
         // sets, cycles, declared keys, extends, implicit inheritance, store
         // refs, implicit ops), then the graph-wide mapped-class fact is
@@ -189,7 +174,7 @@ public final class MappingNormalizer {
                 MappingPrePass.run(parsed, model, wallSink, views);
         for (PackageableElement el : parsed.elements()) {
             if (el instanceof LegacyMappingDefinition md) {
-                ResolvedMapping pp = storeWalled.contains(md.qualifiedName()) ? null : resolved.get(md.qualifiedName());
+                ResolvedMapping pp = resolved.get(md.qualifiedName());
                 if (pp == null) {
                     continue;   // walled by the pre-pass (tolerant build)
                 }
@@ -219,14 +204,6 @@ public final class MappingNormalizer {
                     }
                     wallSink.putIfAbsent(e.element(),
                             String.valueOf(e.getMessage()).split("\n")[0]);
-                    // a walled mapping has lifted nothing: every ModelException after its first lifted function is
-                    // caught inside normalizeMapping (per set, per class, its aggregate views, per association), and
-                    // what follows those catches refuses nothing its synthesis has not refused first (a binding's
-                    // stamp re-reads the main table the synthesis resolved, the association binding's lookup is the
-                    // one synthesizeAssociationMapping made). The truncation of its lifted functions that the
-                    // normalizer batch's item 4 (c) put here was reached by one text, an aggregate view's failure,
-                    // which poisons its class since that batch's item 4 (b): no text and no test reached it after.
-                    // Deleted as unreachable 2026-11-15 (the normalizer's second batch, item 4 (c))
                 }
             } else if (el instanceof CleanSheetMappingDefinition canonical) {
                 // Clean-sheet (Door 1/3) mapping: the pre-E surface tree is
@@ -408,22 +385,7 @@ public final class MappingNormalizer {
             lifted.add(fn);
             if (cm instanceof ClassMapping.Relational aggMain
                     && aggMain.aggregation() != null) {
-                // inside the per-class fault isolation: a view set's failure poisons the class, the class's and its
-                // views' functions and bindings withdrawn (2026-11-15, the normalizer batch, item 4 (b), census ASK 10:
-                // it walled the whole mapping)
-                int liftedAt = lifted.size() - 1;
-                int boundAt = classBindings.size();
-                try {
-                    AggregateViewLift.lift(md, aggMain, model, lifted, classBindings, declaredKeys, ledger);
-                } catch (NotImplementedException | ModelException e) {
-                    if (e instanceof ModelException) {
-                        ledger.strictErrors.add(e);
-                    }
-                    lifted.subList(liftedAt, lifted.size()).clear();
-                    classBindings.subList(boundAt, classBindings.size()).clear();
-                    ledger.poison(new PoisonKey.ForClass(cm.className()), String.valueOf(e.getMessage()));
-                    continue;
-                }
+                AggregateViewLift.lift(md, aggMain, model, lifted, classBindings, declaredKeys, ledger);
             }
             classBindings.add(cm instanceof ClassMapping.Relational rSrc
                     ? new MappingDefinition.ClassBinding.Relational(
@@ -465,13 +427,8 @@ public final class MappingNormalizer {
                 // raises the recorded reason via the poison channel.
                 // TOLERANT (module) builds only — a STRICT build must
                 // reject what the engine's compiler rejects (audit 17): the
-                // driver throws the recorded error. A NotImplementedException
-                // (a roadmap gap) defers in both, as the per-class catch has it
-                // (2026-11-15, the normalizer batch, item 4 (d), census ASK 10: it
-                // reached strictErrors too)
-                if (e instanceof ModelException) {
-                    ledger.strictErrors.add(e);
-                }
+                // driver throws the recorded error
+                ledger.strictErrors.add(e);
                 ledger.poison(new PoisonKey.ForAssociation(
                         AssociationSynthesis.resolveAssociation(model, md, am)
                                 .map(a -> a.qualifiedName())
@@ -481,18 +438,10 @@ public final class MappingNormalizer {
             }
             if (fn != null) {
                 lifted.add(fn);
-                // the binding is keyed by the association synthesis found; an association it did not find is the
-                // model's error, in MappingClosures' words for the same lookup. Until 2026-11-14 the raw spelling
-                // (`.orElse(am.associationName())`), a Phase-D fallback no text reached -- 0 of the 74,292 front-oracle
-                // asks and the slice's cases, strict and tolerant (ruling 30, the normalizer slice's measuring run)
                 assocBindings.add(new MappingDefinition.AssociationBinding(
                         AssociationSynthesis.resolveAssociation(model, md, am)
                                 .map(a -> a.qualifiedName())
-                                // (the catalog's MISSING since 2026-11-30, the same words: condition 3, ruling 48)
-                                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MAPPING,
-                                        com.legend.error.CompileKind.MISSING,
-                                        java.util.List.of("association", am.associationName()))),
-                        fn.qualifiedName()));
+                                .orElse(am.associationName()), fn.qualifiedName()));
             }
         }
         // includes survive the rewrite unchanged — one shared MappingInclude type.
@@ -584,21 +533,7 @@ public final class MappingNormalizer {
             }
         }
         return new MappingDefinition(md.qualifiedName(), md.includes(),
-                classBindings, assocBindings, cleanSheetEnumerationMappings(md, model));
-    }
-
-    /** A clean-sheet mapping's enumeration mappings with its includes', as the legacy door's {@code
-     *  enumerationMappingsWithIncludes} has them: its own, then each included legacy mapping's own and its includes',
-     *  depth-first, each mapping once (a bare include path in the includer's package first). Until 2026-11-15 its own
-     *  alone, though the compiled mapping's readers take the list as include-flattened (the normalizer's second batch,
-     *  item 1, MN:539; LITE-ONLY: the engine has no clean-sheet door). An included mapping the model has not is left
-     *  to the refusal that names it. The walk is MappingClosures' one include walk, the legacy door's (2026-11-15, the
-     *  element slice, step 0: until then this class walked the includes itself, walkIncludedEnums). */
-    private static List<EnumerationMapping> cleanSheetEnumerationMappings(CleanSheetMappingDefinition md,
-            ModelBuilder model) {
-        List<EnumerationMapping> out = new ArrayList<>(md.enumerationMappings());
-        out.addAll(MappingClosures.of(model).includedEnumerationMappings(md.qualifiedName(), md.includes()));
-        return out;
+                classBindings, assocBindings, md.enumerationMappings());
     }
 
     /** A function-REF binding's realizing body, fetched for the stamp —
@@ -795,43 +730,18 @@ public final class MappingNormalizer {
             }
             // AND/OR are commutative: the two direction lines may order
             // conjuncts differently ((eq && date) vs (date && eq) —
-            // crossMapping2); sameModuloCommutation compares them so (the
-            // direction-specific wall stays for genuinely different
-            // predicates). Until 2026-11-15 the operands were ordered here by
-            // toString, source positions included, so two equal lines written at
-            // other places could compare unequal (the normalizer batch, item 11,
-            // ruling 29's first policy, docs/SEMANTICS_REGISTER.md S1394)
+            // crossMapping2); a deterministic operand order makes pure
+            // commutation compare equal (the direction-specific wall stays
+            // for genuinely different predicates)
+            if ((com.legend.compiler.ResolvedNames.names(af, com.legend.builtin.Pure.AND__BOOLEAN_1__BOOLEAN_1.qualifiedName())
+                    || com.legend.compiler.ResolvedNames.names(af, com.legend.builtin.Pure.OR__BOOLEAN_1__BOOLEAN_1.qualifiedName()))
+                    && ps.size() == 2
+                    && ps.get(0).toString().compareTo(ps.get(1).toString()) > 0) {
+                ps = List.of(ps.get(1), ps.get(0));
+            }
             return af.withParameters(ps);
         }
         return v;
-    }
-
-    /** Two canonicalized conditions equal modulo the commutation of a binary AND or OR (2026-11-15, the normalizer batch,
-     *  item 11): an AND/OR pair's operands equal in either order, every other node by its record equality with its
-     *  parameters compared so. The verdict every operand order consistent with equality gives -- lite-normalizer's
-     *  order by Java's equality key included -- with no order to compute. */
-    static boolean sameModuloCommutation(ValueSpecification a, ValueSpecification b) {
-        if (!(a instanceof AppliedFunction fa) || !(b instanceof AppliedFunction fb)
-                || fa.parameters().size() != fb.parameters().size()) {
-            return a.equals(b);
-        }
-        // the two calls but their parameters (AppliedFunction.equals: function, parameters, referents)
-        if (!fa.withParameters(List.of()).equals(fb.withParameters(List.of()))) {
-            return false;
-        }
-        List<ValueSpecification> pa = fa.parameters();
-        List<ValueSpecification> pb = fb.parameters();
-        boolean inOrder = true;
-        for (int i = 0; i < pa.size() && inOrder; i++) {
-            inOrder = sameModuloCommutation(pa.get(i), pb.get(i));
-        }
-        if (inOrder) {
-            return true;
-        }
-        return pa.size() == 2
-                && (com.legend.compiler.ResolvedNames.names(fa, com.legend.builtin.Pure.AND__BOOLEAN_1__BOOLEAN_1.qualifiedName())
-                    || com.legend.compiler.ResolvedNames.names(fa, com.legend.builtin.Pure.OR__BOOLEAN_1__BOOLEAN_1.qualifiedName()))
-                && sameModuloCommutation(pa.get(0), pb.get(1)) && sameModuloCommutation(pa.get(1), pb.get(0));
     }
 
     private static boolean rootedAt(ValueSpecification v, String var) {
@@ -1065,14 +975,7 @@ public final class MappingNormalizer {
         }
         XStorePureEnds.XEnd endA = XStorePureEnds.xstoreEndOf(md, classA, setA, model);
         XStorePureEnds.XEnd endB = XStorePureEnds.xstoreEndOf(md, classB, setB, model);
-        // an end on a Relational set that is not its class's root set takes route A too: the column-space emission's
-        // condition reads the named set's columns, but the resolver joins the end class's ROOT source on that route,
-        // so a non-root end joined the root set's table (silently, or refused "relation has no column"), where
-        // legend-engine joins the set the line names (asked: an XStore line `people[f, p2]` over a non-root P2 set
-        // plans a join of P2's table; PropertyMappingBuilder.java:212-224 looks the line's ids up). Route A pins the
-        // sets by id. Until 2026-11-15 (the normalizer's second batch, item 1, XS:140; ENGINE-SOURCED, run)
-        if (endA.pure() || endB.pure() || endA.lossyView() || endB.lossyView()
-                || nonRootRelationalEnd(md, endA) || nonRootRelationalEnd(md, endB)) {
+        if (endA.pure() || endB.pure() || endA.lossyView() || endB.lossyView()) {
             // route A (docs/XSTORE_LEG.md): a Pure-set end has no relation
             // at normalize time — property-space emission, sets pinned by id.
             // A table-backed end whose column view is LOSSY takes the same
@@ -1133,7 +1036,7 @@ public final class MappingNormalizer {
         ValueSpecification cond = conds.get(0);
         ValueSpecification canon0 = canonicalizeEqualOperands(cond, srcRow.name());
         for (ValueSpecification c : conds) {
-            if (!sameModuloCommutation(canonicalizeEqualOperands(c, srcRow.name()), canon0)) {
+            if (!canonicalizeEqualOperands(c, srcRow.name()).equals(canon0)) {
                 throw new NotImplementedException(
                         "XStore association '" + xs.associationName()
                         + "' has direction-specific conditions; a single"
@@ -1185,16 +1088,9 @@ public final class MappingNormalizer {
         MappingValidation.requireEngineModelJoin(md, mj, ad2, model);
         // ends resolve like the XStore path: a Relation(~func) set
         // directly, or a TABLE-backED Relational set converted to its
-        // column view (the testRelational*/mixed sub-family). Each end is
-        // its class's ROOT set, as legend-engine navigates a ModelJoin
-        // (asked: two sets of the end class, the non-root one declared
-        // first, joins the root's table); until 2026-11-15 the first set of
-        // the class found in the closure (the normalizer's second batch, item
-        // 1, MN:1080; ENGINE-SOURCED, run)
-        XStorePureEnds.XEnd endA = XStorePureEnds.xstoreEndOf(md, classA,
-                XStorePureEnds.rootEndId(md, classA), model);
-        XStorePureEnds.XEnd endB = XStorePureEnds.xstoreEndOf(md, classB,
-                XStorePureEnds.rootEndId(md, classB), model);
+        // column view (the testRelational*/mixed sub-family)
+        XStorePureEnds.XEnd endA = XStorePureEnds.xstoreEndOf(md, classA, null, model);
+        XStorePureEnds.XEnd endB = XStorePureEnds.xstoreEndOf(md, classB, null, model);
         if (endA.pure() || endB.pure()) {
             throw new NotImplementedException(
                     "ModelJoin association '" + mj.associationName()
@@ -1362,12 +1258,6 @@ public final class MappingNormalizer {
         };
     }
 
-    /** Whether an XStore end names a Relational set that is not its class's root (or sole) set. */
-    private static boolean nonRootRelationalEnd(ResolvedMapping md, XStorePureEnds.XEnd end) {
-        ClassMapping set = md.set(end.setId());
-        return set instanceof ClassMapping.Relational && !md.isRootOrSole(set);
-    }
-
     private static ValueSpecification m2mPropertyValue(
             ClassMapping.Pure.PropertyBinding pb, @com.legend.base.Nullable ClassDefinition tgt,
             @com.legend.base.Nullable String srcClass,
@@ -1382,30 +1272,29 @@ public final class MappingNormalizer {
         String innerFqn = nr.name();
         if (model.knowledge().hierarchyClass(innerFqn).isEmpty()) return pb.expression();
         if (!ledger.isMapped(innerFqn)) {
-            // A class-typed property whose class has no set: legend-engine 4.145.0 accepts it when the line names the
-            // class's default set id (written or defaulted) and the transform's type is the property's type or a
-            // subtype -- "allowComplexPropertyMappingPassThrough", the value passed through
-            // (ClassMappingThirdPassBuilder.java:96-115, checkTransformTypeMatchesPropertyType :273-277) -- and
-            // otherwise refuses the mapping, "Can't find class mapping '<id>'" (asked: `firm: $src.firm` and
-            // `^w::F(...)` compile and plan, `firm: $src` of another class is "Can't find class mapping 'w_F'"). The
-            // transform's type is read here only where it can be without a typer: `$src` (the ~src class), a
-            // property path from it, a new instance; any other transform keeps lite's own refusal (register row
-            // S1395). Until 2026-11-15 every such property was refused (the normalizer's second batch, item 2)
+            // A class-typed property whose class has no set: legend-engine 4.145.0 refuses the mapping, "Can't find class
+            // mapping '<id>'", where the line names an id no set of the closure answers to, or the transform's type is
+            // not the property's type or a subtype (ClassMappingThirdPassBuilder.java:96-115,
+            // checkTransformTypeMatchesPropertyType :273-277; asked: `firm: $src` of another class is "Can't find class
+            // mapping 'w_F'"): lite's refusal in the engine's words there (register row S1395; since 2026-11-15, the
+            // normalizer's second batch, item 2). The transform's type is read only where it can be without a typer:
+            // `$src` (the ~src class), a property path from it, a new instance. Where the engine passes the value through
+            // (the class's default set id and a conforming transform), and for any other transform, lite's own refusal
+            // below, as main has it (stage J, 2026-12-11, rulings 59-60: the pass-through undone)
             String target = pb.targetSetId() != null && !pb.targetSetId().isEmpty()
                     ? pb.targetSetId() : com.legend.model.SetId.defaultFor(innerFqn);
             String valueClass = m2mValueClass(pb.expression(), srcClass, model);
+            boolean passedThrough = valueClass != null && com.legend.model.SetId.isDefault(target, innerFqn)
+                    && (valueClass.equals(innerFqn) || model.knowledge().isSubtype(valueClass, innerFqn));
             // (a line's id that names another class's set -- a subclass's, which the engine routes to -- keeps lite's
             // refusal below)
-            if ((valueClass != null || !com.legend.model.SetId.isDefault(target, innerFqn)) && md.set(target) == null) {
-                if (valueClass != null && com.legend.model.SetId.isDefault(target, innerFqn)
-                        && (valueClass.equals(innerFqn) || model.knowledge().isSubtype(valueClass, innerFqn))) {
-                    return pb.expression();
-                }
+            if ((valueClass != null || !com.legend.model.SetId.isDefault(target, innerFqn)) && md.set(target) == null
+                    && !passedThrough) {
                 // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3, ruling 48)
                 throw new ModelException(LegendCompileException.Phase.MAPPING,
                         com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(target));
             }
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+            throw new ModelException(LegendCompileException.Phase.NORMALIZE, 
                     "M2M class-typed property '" + pb.propertyName() + "' on '"
                   + tgt.qualifiedName() + "' targets unmapped class '" + innerFqn
                   + "'; map '" + innerFqn + "' or use Embedded. Mapping="
@@ -1504,15 +1393,6 @@ public final class MappingNormalizer {
             // the model told, so one table's name under two databases is told one table from two (exact, as upstream)
             LegacyMappingDefinition.TableReference inferred = inferMainTable(rcm, model);
             if (inferred == null) {
-                // a set reading no table (literals, joins alone) and extending none: the model's error, in
-                // legend-engine's words, as the engine refuses it when the mapping compiles
-                // (RelationalCompilerExtension.java:339-355, the set's id as written: 'null' for an unlabelled one;
-                // asked). Until 2026-11-15 a deferred NotImplementedException (the normalizer's second batch, item
-                // 3, register row S1390). A set extending another keeps it: the engine resolves its main table from
-                // the set it extends
-                if (rcm.extendsSetId() == null) {
-                    throw mainTableRefusal(rcm);
-                }
                 throw new NotImplementedException(
                         "Relational mapping without ~mainTable, sourceUrl, or an"
                       + " inferable column binding; class="
@@ -1667,14 +1547,6 @@ public final class MappingNormalizer {
         LegacyMappingDefinition.TableReference first = refs.get(0);
         return new LegacyMappingDefinition.TableReference(first.database(),
                 canonicalTable(first.table()));
-    }
-
-    /** legend-engine's refusal of a set whose main table it cannot infer, the set's id as written ({@code null} for an
-     *  unlabelled one): the port's kind MAIN_TABLE_UNINFERRED since 2026-11-30, the same words (the coordinator's
-     *  condition 3 under ruling 48: until then a literal here; register S1097). */
-    static ModelException mainTableRefusal(ClassMapping.Relational rcm) {
-        return new ModelException(LegendCompileException.Phase.MAPPING,
-                com.legend.error.CompileKind.MAIN_TABLE_UNINFERRED, java.util.List.of(String.valueOf(rcm.setId())));
     }
 
     /** 'default.T' and 'T' are the same table — the default-schema prefix
@@ -1912,13 +1784,10 @@ public final class MappingNormalizer {
         if (rcm.filter() instanceof FilterMapping.JoinMediated jmi
                 && jmi.joinType() != null) {
             ValueSpecification innerSrc = JoinChainEmission.innerFilteredSource(rcm, jmi, model, md, ledger);
-            // the set again, its filter removed and every other component kept (until 2026-11-15 its sourceUrl
-            // was dropped too -- never non-null here, a JSON-source set taking its own path first: the normalizer's
-            // second batch, item 1, MN:1695-1699; LITE-ONLY, lite's own record)
             ClassMapping.Relational noFilter = new ClassMapping.Relational(
                     rcm.className(), rcm.setId(), rcm.extendsSetId(), rcm.root(),
                     rcm.mainTable(), null, rcm.distinct(), rcm.groupBy(),
-                    rcm.primaryKey(), rcm.propertyMappings(), rcm.sourceUrl(),
+                    rcm.primaryKey(), rcm.propertyMappings(), null,
                     rcm.propertyTargetSets(), rcm.aggregation());
             return synthTableBackedParts(md, noFilter, model, ledger, innerSrc);
         }
@@ -2339,14 +2208,6 @@ public final class MappingNormalizer {
                     "Embedded PM '" + propName + "' on '" + ownerClassFqn
                   + "' has non-class property type; mapping=" + md.qualifiedName());
         }
-        // a primitive or an enumeration property: the model's error, in legend-engine's words (4.145.0
-        // HelperRelationalBuilder:1683-1686, asked: an embedded String and an embedded enumeration property). Until
-        // 2026-11-15 it was built as `new(@String, ...)` and refused only when a body was typed (the normalizer's
-        // second batch, item 1, MN:2111-2118; ruling 37 (b)). An Inline splice names its set's class (innerOverride).
-        if (innerOverride == null && model.knowledge().hierarchyClass(innerFqn).isEmpty()) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "only complex classes can be the target of an embedded property mapping");
-        }
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
         for (PropertyMapping sub : subPms) {
             // Join sub-PMs read the slot Pass 1 hoisted into the TOP
@@ -2571,8 +2432,7 @@ public final class MappingNormalizer {
      * multiple set IDs, .all() and every synthesized association predicate
      * anchor on the root; taking the FIRST declared set bound predicates to
      * the wrong table whenever a non-root set was declared first (audit) —
-     * else the first set's that has one; a root set with no inferable table
-     * none (since 2026-11-15, S1390). */
+     * else the first set's that has one. */
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOrNull(
             ResolvedMapping md, @com.legend.base.Nullable String classFqn) {
         LegacyMappingDefinition.TableReference first = null;
@@ -2580,12 +2440,6 @@ public final class MappingNormalizer {
             LegacyMappingDefinition.TableReference mt = rcm.mainTable() != null
                     ? rcm.mainTable() : inferMainTableQuiet(rcm);
             if (mt == null) {
-                // a ROOT set whose main table cannot be inferred anchors nothing: the class's association is withheld
-                // (its synthesis refuses), never anchored on another set's table (until 2026-11-15 it was skipped and
-                // the first non-root set's table answered, in a tolerant build: S1390)
-                if (rcm.root() && rcm.sourceUrl() == null) {
-                    return null;
-                }
                 continue;
             }
             if (rcm.root()) {
@@ -2839,19 +2693,9 @@ public final class MappingNormalizer {
                         // .id) — re-resolve so the chain flattens to the
                         // physical root. Pass-1 (onlyView) stays one-layer:
                         // its exact-name contract addresses the backing view
-                        // alone. The view's columns re-resolve in the database
-                        // that DECLARES the view, where its text was written:
-                        // legend-engine binds a view's tables when its own
-                        // database compiles (RelationalParseTreeWalker.java
-                        // :1013-1015; asked: an including database's view of
-                        // the same name is never read). Until 2026-11-15 they
-                        // re-resolved against the hop's database (the
-                        // normalizer's second batch, item 1, MN:2562-2602;
-                        // ENGINE-SOURCED, run)
-                        String viewDb = model.viewLift(crDb, cr.table())
-                                .map(ModelBuilder.ViewLift::ownerDb).orElse(crDb);
+                        // alone.
                         yield onlyView == null
-                                ? resolveViewRefsInJoin(vc.expression(), viewDb,
+                                ? resolveViewRefsInJoin(vc.expression(), db,
                                         sourceTable, model, md, backingView,
                                         null, keepTargetView, anySide)
                                 : vc.expression();

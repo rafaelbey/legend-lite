@@ -81,9 +81,8 @@ class PhaseEntriesRefusedInsideARunTest {
         // each normalization's index built outside the run (an index is phase E's and F's own entry, and asks: J5)
         ModelBuilder forNormalize = ModelBuilder.from(resolved);
         out.put("normalize a model (phase E)", () -> ModelNormalizer.normalize(resolved, forNormalize, null));
-        // at lite's grammar level, the port's typed context's (S1026; the merge of main at 4dfbb5b76, 2026-11-23)
         out.put("build a typed model (phase F)", () -> PureModelContext.from(normalized, index,
-                com.legend.lowering.PlatformRegistrations.current(), true));
+                com.legend.lowering.PlatformRegistrations.current()));
         // J5 (2026-11-14): the entries that asked nothing until the final audit of 9af16fbe58
         com.legend.protocol.Protocol.PureModelContextData records = com.legend.parser.PmcdParser.parseModel(MODEL);
         com.legend.protocol.Protocol.Element element = records.elements().get(0);

@@ -57,14 +57,10 @@ public final class PureModelContext implements ModelContext {
      * records; null on ordinary contexts. */
     private final com.legend.model.@com.legend.base.Nullable RuntimeDefinition overlayRuntime;
     private final com.legend.model.@com.legend.base.Nullable ConnectionDefinition overlayConnection;
-    /** Whether the engine's model compiler's rules hold (2026-11-23, S1026): its compile entry reads it from the level
-     *  it parsed at ({@link ModelContext#followsTheModelCompiler}). */
-    private final boolean followsTheModelCompiler;
     /** A door's connection data, every connection of this view carries it ({@link #withConnectionData}); null on
      *  ordinary contexts, each connection carrying its own. */
     private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
 
-    /** A context at lite's grammar level (the product's). */
     public PureModelContext(ModelBuilder model, com.legend.platform.Registrations registrations) {
         this(model, null, registrations);
     }
@@ -75,15 +71,14 @@ public final class PureModelContext implements ModelContext {
     public PureModelContext(ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             com.legend.platform.Registrations registrations) {
-        this(model, wallSink, null, registrations, true);
+        this(model, wallSink, null, registrations);
     }
 
     private PureModelContext(ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             @com.legend.base.Nullable CheckedLayer prior,
-            com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
+            com.legend.platform.Registrations registrations) {
         this.model = Objects.requireNonNull(model, "model");
-        this.followsTheModelCompiler = followsTheModelCompiler;
         this.registrations = Objects.requireNonNull(registrations, "registrations");
         this.classifier = new TypeClassifier(model);
         this.functions = new FunctionCompiler(model, classifier);
@@ -140,9 +135,7 @@ public final class PureModelContext implements ModelContext {
      * platform bug and throws), over the index Phase E built for it. */
     public static CheckedLayer checkLayer(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, com.legend.platform.Registrations registrations) {
-        // the boot layer, the platform's own sources (Prelude, the system metamodel): legend-pure's level, so legend-pure's
-        // rules (S1026)
-        return layerOf(from(normalized, index, registrations, false));
+        return layerOf(from(normalized, index, registrations));
     }
 
     /** {@code alone}'s elements as a layer a graph is checked over: every element its index holds, which the
@@ -178,25 +171,23 @@ public final class PureModelContext implements ModelContext {
      * {@code ParsedModel} cannot reach element compilation.
      */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
-            ModelBuilder index, com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
+            ModelBuilder index, com.legend.platform.Registrations registrations) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
-        return from(normalized, index, null, null, registrations, followsTheModelCompiler);
+        return from(normalized, index, null, null, registrations);
     }
 
     /** {@link #from} with a tolerant integrity wall sink (module compile). */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, java.util.@com.legend.base.Nullable Map<String, String> wallSink,
-            com.legend.platform.Registrations registrations, boolean followsTheModelCompiler) {
+            com.legend.platform.Registrations registrations) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
-        return from(normalized, index, wallSink, null, registrations, followsTheModelCompiler);
+        return from(normalized, index, wallSink, null, registrations);
     }
 
-    /** {@link #from} over a graph that includes an already-checked layer, whose compile entry parsed it at a level
-     *  of the engine's model compiler or not ({@link ModelContext#followsTheModelCompiler}; 2026-11-23, S1026). */
+    /** {@link #from} over a graph that includes an already-checked layer. */
     public static PureModelContext from(com.legend.model.NormalizedModel normalized,
             ModelBuilder index, java.util.@com.legend.base.Nullable Map<String, String> wallSink,
-            @com.legend.base.Nullable CheckedLayer prior, com.legend.platform.Registrations registrations,
-            boolean followsTheModelCompiler) {
+            @com.legend.base.Nullable CheckedLayer prior, com.legend.platform.Registrations registrations) {
         com.legend.base.RunScope.planning("build a typed model (phase F)");
         // THE Phase-E -> Phase-F gate (T4.1 step 2): the index Phase E read
         // gains Phase E's products — the compiled mappings (their facts
@@ -208,12 +199,7 @@ public final class PureModelContext implements ModelContext {
         // (static lineage #44) — F+ compilation never reads them
         normalized.legacySurfaces().values()
                 .forEach(index::retainLegacySurface);
-        return new PureModelContext(index, wallSink, prior, registrations, followsTheModelCompiler);
-    }
-
-    @Override
-    public boolean followsTheModelCompiler() {
-        return followsTheModelCompiler;
+        return new PureModelContext(index, wallSink, prior, registrations);
     }
 
     @Override
@@ -636,7 +622,6 @@ public final class PureModelContext implements ModelContext {
         this.overlayConnection = connection;
         this.connectionData = connectionData;
         this.registrations = base.registrations;
-        this.followsTheModelCompiler = base.followsTheModelCompiler;
     }
 
     /**

@@ -31,16 +31,10 @@ final class M2mRouteGuards {
         if (tgt == null || declared.test(pb.propertyName())) {
             return pb.propertyName();
         }
-        // `pAllVersions` is the edge-point property legend-engine generates for a property `p` whose type is a class
-        // carrying a temporal stereotype of its own (Milestoning.java:186-198, :215-223; HelperModelBuilder.java
-        // :466-470 reads the raw type's own stereotypes): only for such a p does the binding read as p's (asked: a
-        // temporal p compiles; a p of a non-temporal class, of a primitive, or of a subclass of a temporal class is
-        // refused). Until 2026-11-15 the suffix was stripped whatever p's type (the normalizer's second batch, item 3,
-        // register row S1389)
         if (pb.propertyName().endsWith("AllVersions")) {
             String base = pb.propertyName().substring(0,
                     pb.propertyName().length() - "AllVersions".length());
-            if (declared.test(base) && ownTemporalType(model.knowledge().propertyType(tgt, base), model)) {
+            if (declared.test(base)) {
                 return base;
             }
         }
@@ -57,17 +51,6 @@ final class M2mRouteGuards {
         throw new ModelException(LegendCompileException.Phase.NORMALIZE,
                 com.legend.error.CompileKind.MISSING_PROPERTY_IN_HIERARCHY,
                 java.util.List.of(pb.propertyName(), order + "Any"));
-    }
-
-    /** Whether {@code type} names a class carrying a temporal (milestoning) stereotype of its own. */
-    private static boolean ownTemporalType(@com.legend.base.Nullable TypeExpression type, ModelBuilder model) {
-        if (!(type instanceof TypeExpression.NameRef nr)) {
-            return false;
-        }
-        java.util.Optional<ClassDefinition> cd = model.knowledge().hierarchyClass(nr.name());
-        return cd.isPresent() && cd.get().stereotypes().stream().anyMatch(st ->
-                com.legend.compiler.element.MilestoningStrategy.ofStereotypeOrNull(st.profileName(),
-                        st.stereotypeName()) != null);
     }
 
     private static String simpleName(String fqn) {
@@ -121,20 +104,16 @@ final class M2mRouteGuards {
                 }
             }
             final String tgtSet = pb.targetSetId();
-            if (sets.isEmpty()) {
-                // the routed class has no set: the line's default id is the engine's pass-through, decided with the
-                // transform's type by m2mPropertyValue (S1395); any other id is the engine's refusal
-                // (ClassMappingThirdPassBuilder.java:100-107; since 2026-11-15, the normalizer's second batch, item 2)
-                if (tgtSet == null || com.legend.model.SetId.isDefault(tgtSet, routedClass)) {
-                    return;
-                }
-                // an id no set of the closure answers to; one that names another class's set (a subclass's: the
-                // engine looks a route's id up by id alone) keeps lite's refusal below
-                if (md.set(tgtSet) == null) {
-                    // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
-                    throw new ModelException(LegendCompileException.Phase.MAPPING,
-                            com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(tgtSet));
-                }
+            if (sets.isEmpty() && tgtSet != null && !com.legend.model.SetId.isDefault(tgtSet, routedClass)
+                    && md.set(tgtSet) == null) {
+                // the routed class has no set and the line's id no set of the closure answers to: the engine's refusal
+                // (ClassMappingThirdPassBuilder.java:100-107; since 2026-11-15, the normalizer's second batch, item 2),
+                // where lite refused it below as a set-routed roadmap feature; a default id, or one that names another
+                // class's set (a subclass's: the engine looks a route's id up by id alone), keeps lite's refusal below
+                // (stage J, rulings 59-60: the pass-through of a default id undone, as main has it)
+                // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
+                throw new ModelException(LegendCompileException.Phase.MAPPING,
+                        com.legend.error.CompileKind.MISSING_CLASS_MAPPING_ID, java.util.List.of(tgtSet));
             }
             ClassMapping routed = sets.stream()
                     .filter(cm -> setIdMatches(cm, tgtSet))

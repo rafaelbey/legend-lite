@@ -139,27 +139,6 @@ class RawExceptionRefusalsTest {
     }
 
     @Test
-    @DisplayName("if with a fourth argument and emptyFirst of two keys: refused in the engine's words, never dropped")
-    void anArgumentDroppedSilentlyIsRefused() {
-        // 2026-11-16 (the typer slice's stage 1b, part 1; ruling 34): IfChecker read the third argument alone and a
-        // group lambda's emptyFirst its first key alone, dropping the rest; legend-engine 4.145.0 refuses both when it
-        // compiles the lambda (run, port-scratch/typer/research/item5, 2.9 and 2.12), in these words
-        assertEquals("Can't find a match for function 'if(Boolean[1],LambdaFunction<{->Integer[1]}>[1],"
-                + "LambdaFunction<{->Integer[1]}>[1],LambdaFunction<{->Integer[1]}>[1])'.\n"
-                + "Functions that can match if number of parameters are changed:\n"
-                + "\t\tif(Boolean[1],Function<{->T[m]}>[1],Function<{->T[m]}>[1]):T[m]\n"
-                + "\t\tif(Pair<Function<{->Boolean[1]}>, Function<{->T[m]}>>[*],Function<{->T[m]}>[1]):T[m]\n",
-                typing(TypeInferenceException.class, "if(true, |1, |2, |3)"));
-        assertEquals("Can't infer the type of the function parameter within over",
-                typing(TypeInferenceException.class, "#>{t::Db.T}#->groupBy(~A, ~names:g|$g->joinStrings(~NAME, ',',"
-                        + " emptyFirst([~ID->ascending(), ~B->descending()])))->from(t::R)"));
-        // the controls: three arguments, one key
-        assertDoesNotThrow(() -> com.legend.Compiler.query(CTX, "if(true, |1, |2)").resultType());
-        assertDoesNotThrow(() -> com.legend.Compiler.query(CTX, "#>{t::Db.T}#->groupBy(~A, ~names:g|$g->joinStrings("
-                + "~NAME, ',', emptyFirst(~ID->ascending())))->from(t::R)").resultType());
-    }
-
-    @Test
     @DisplayName("a group lambda's sort list: emptyFirst([]) and an unknown NullOrder, refused by name")
     void aGroupLambdasBadSortKeyIsRefused() {
         assertEquals("emptyFirst/emptyLast in a sort list names no sort key; it takes one, asc(~col) or desc(~col)",
@@ -205,15 +184,6 @@ class RawExceptionRefusalsTest {
                 planning(NotImplementedException.class, "meta::pure::router::execute("
                         + "meta::relational::milestoning::concatenateTemporalTdsQueries([]), t::M, t::R.runtimeValue,"
                         + " []).values"));
-    }
-
-    @Test
-    @DisplayName("a spelled collection's field every element leaves empty is not folded (it was an IndexOutOfBounds)")
-    void aFieldOfEmptyElementsIsNotFolded() {
-        com.legend.TypedQuery q = com.legend.Compiler.query(CTX, "[^t::A(xs=[]), ^t::A(xs=[])].xs");
-        assertEquals("String[*]", q.resultType().type().typeName() + q.resultType().multiplicity().text());
-        RuntimeException e = assertThrows(RuntimeException.class, () -> q.executionPlan("t::R"));
-        assertTrue(!(e instanceof IndexOutOfBoundsException), String.valueOf(e));
     }
 
     /** {@code lambda}'s statements through the front door every executor resolves by (the validate desugar's door). */
@@ -314,23 +284,6 @@ class RawExceptionRefusalsTest {
         assertTrue(wallOf(walls, "test::m").endsWith("Invalid minute: 122"), walls.toString());
         assertTrue(wallOf(walls, "test::s").endsWith("Invalid second: 61"), walls.toString());
         assertTrue(walls.keySet().stream().noneMatch(k -> k.startsWith("test::ok_")), walls.toString());
-    }
-
-    @Test
-    @DisplayName("a collection of function values whose multiplicity parameters differ types, as legend-pure"
-            + " min-subsumes them, never Multiplicity.union's raw IllegalStateException")
-    void functionValuesOfDifferentMultiplicitiesHaveACommonType() {
-        // ruling 34 (the typer slice's stage 1c, item 5: TypedAnswers met it in 6 asks): legend-engine 4.145.0 compiles
-        // this collection and types it NativeFunction<{T[*], Function<{T[1]->V[1]}>[1]->V[*]}>[2] (run,
-        // port-scratch/typer1c/research/item5): a multiplicity parameter beside [*] subsumes to [*]
-        Map<String, String> walls = wallsOf("""
-                ###Pure
-                function test::f(): Function<Any>[*]
-                {
-                  [map_T_m__Function_1__V_m_, map_T_MANY__Function_1__V_MANY_]
-                }
-                """);
-        assertTrue(walls.isEmpty(), walls.toString());
     }
 
     @Test

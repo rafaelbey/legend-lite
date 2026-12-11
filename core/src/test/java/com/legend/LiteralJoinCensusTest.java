@@ -55,11 +55,7 @@ class LiteralJoinCensusTest {
             // setup SQL and CSV -- seed and setup texts, Q-D's carve-outs (13: the two folds' definitions, their
             // recursion and their calls); the edge's five calls of the fold doors beside them are compatibility's
             // (SystemLiteralJoinCensusTest, step 9's S6, count 8, 2026-11-30)
-            // 13 -> 17 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust port, measured on the merged tree): the
-            // port's context reader folds its literals at four more sites, its refusals by name of what does not fold
-            // (the owner's ruling 42, ASK 12: a setup or url text, a connection's quoteIdentifiers) and the raw helper
-            // call's overload (ruling 44, CR4), b08fce6b9 and 510fa8450 -- the same joins of literals, not a new kind
-            Map.entry("core/src/main/java/com/legend/compiler/spec/typed/ContextReading.java", 17));
+            Map.entry("core/src/main/java/com/legend/compiler/spec/typed/ContextReading.java", 13));
 
     /** {@code src} with its comments and its string literals' contents (text blocks included) removed: a scan, never
      *  a backtracking pattern (a pattern's repetition overflows the stack on a long literal). */

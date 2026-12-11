@@ -100,13 +100,6 @@ final class MappingPrePass {
         for (ClassMapping cm0 : surface.classMappings()) {
             if (cm0 instanceof ClassMapping.Relational r0) {
                 declaredKeys.put(SetKeyFacts.setKey(r0), SetKeyFacts.declaredKeysOf(r0));
-                // an AggregationAware set's aggregate views are sets too: their own key text is captured as well
-                // (2026-11-15, the normalizer batch, item 2, census ASK 13: they answered NONE always)
-                if (r0.aggregation() != null) {
-                    for (ClassMapping.AggregateView v : r0.aggregation().views()) {
-                        declaredKeys.put(SetKeyFacts.setKey(v.set()), SetKeyFacts.declaredKeysOf(v.set()));
-                    }
-                }
             }
         }
         // Pre-pass: flatten `extends [parentSetId]` by merging inherited
@@ -250,18 +243,10 @@ final class MappingPrePass {
         // `A ~src B, B ~src A` and `B ~src A, A ~src B` answered "model::B -> model::A -> model::B"), an order Rust
         // cannot reproduce (ruling 29's first policy, the normalizer slice's step 1; docs/SEMANTICS_REGISTER.md S1380;
         // MappingNormalizerTest m2mSrcChainCycle_textFollowsDeclarationOrder)
-        // A class's chain is its ROOT set's (the `*` set, the one a `~src` of that class reads through), so a root
-        // set is never replaced by a later unmarked one: until 2026-11-15 the LAST Pure set of a class stood for it
-        // whatever its mark, so a non-root set's `~src` decided a cycle its root set has not, by declaration order
-        // (`A[a1] ~src B, *A[a2] ~src S, *B ~src A` refused, the same with a1 first compiled; legend-engine 4.145.0
-        // compiles both -- it checks no ~src chain at all, register row S1380 -- the normalizer's second batch, item 1,
-        // MPP:237-240, ENGINE-SOURCED for the outcome; the refusal of a real cycle itself stays S1380's, the owner's).
-        // With no set marked, the last still stands, as before.
         Map<String, ClassMapping.Pure> pureByTarget = new LinkedHashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             if (cm instanceof ClassMapping.Pure pcm) {
-                pureByTarget.merge(pcm.className(), pcm,
-                        (earlier, later) -> earlier.root() && !later.root() ? earlier : later);
+                pureByTarget.put(pcm.className(), pcm);
             }
         }
         for (ClassMapping.Pure root : pureByTarget.values()) {

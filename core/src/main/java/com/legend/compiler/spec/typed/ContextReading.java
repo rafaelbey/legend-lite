@@ -30,8 +30,6 @@ import java.util.function.UnaryOperator;
 final class ContextReading {
     private final Function<String, List<com.legend.compiler.element.TypedFunction>> overloads;
     private final UnaryOperator<TypedSpec> bind;
-    /** The caller's binding as given; {@link #bind} is it with a re-bound let's cycle refused ({@link #refuseCycle}). */
-    private final UnaryOperator<TypedSpec> rawBind;
     private final UnaryOperator<String> canon;
     private final Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy;
 
@@ -39,38 +37,16 @@ final class ContextReading {
             UnaryOperator<TypedSpec> bind, UnaryOperator<String> canon,
             Function<TypedCopyInstance, @com.legend.base.Nullable String> dbOfCopy) {
         this.overloads = overloads;
-        this.rawBind = bind;
-        this.bind = v -> refuseCycle(v, bind.apply(v));
+        this.bind = bind;
         this.canon = canon;
         this.dbOfCopy = dbOfCopy;
     }
 
-    /** A raw helper call's bodies: each overload of the call's arity with a body, in declaration order (the database
-     *  type and an enumeration value read them all, {@link #rawDatabaseType}, {@link #rawEnumValue}). Until
-     *  2026-11-17 the chain's and the setups' collectors read the first overload with a body whatever its arity, so
-     *  {@code t::ar(1, 2)} read {@code t::ar(x)}'s body where legend-engine 4.145.0 plans {@code t::ar(x, y)}'s setup
-     *  (run, port-scratch/typer1b/research/cr4; the owner's ruling 44, the typer slice's stage 1c). */
-    private List<List<ValueSpecification>> bodiesOfArity(com.legend.protocol.spec.AppliedFunction af) {
-        return overloads.apply(af.function()).stream()
-                .filter(f -> f.parameters().size() == af.parameters().size() && f.body().isPresent())
-                .map(f -> f.body().get()).toList();
-    }
-
-    /** The raw body a collector follows for a helper call: its one overload of the call's arity with a body. Several
-     *  such overloads (told apart by their parameters' types, which the reader does not type) are refused by name
-     *  where one of them holds what the collector reads ({@code here}), as a call of several referents is
-     *  ({@link #refuseSeveralReferents}, register row S1008); where none does, the first is followed, as nothing in
-     *  any of them is read. */
-    private Optional<List<ValueSpecification>> fnBody(com.legend.protocol.spec.AppliedFunction af,
-            java.util.function.Predicate<com.legend.protocol.spec.NewInstance> here) {
-        List<List<ValueSpecification>> bodies = bodiesOfArity(af);
-        if (bodies.size() > 1 && bodies.stream().anyMatch(b -> beyondCap(b, here))) {
-            throw new NotImplementedException("a helper call '" + af.function() + "' has " + bodies.size()
-                    + " overloads of its arity (" + af.parameters().size() + ") with a body: the execution-context"
-                    + " reader reads an unchecked body by the call's arity and cannot choose one by its arguments'"
-                    + " types; give the helper one overload of that arity");
-        }
-        return bodies.isEmpty() ? Optional.empty() : Optional.of(bodies.get(0));
+    /** A helper's raw body by name: the first overload with one (the chain's, the JSON sources' and the setups'
+     *  rule; the database type reads every overload of the call's arity, {@link #rawDatabaseType}). */
+    private Optional<List<ValueSpecification>> fnBody(String fqn) {
+        return overloads.apply(fqn).stream().map(com.legend.compiler.element.TypedFunction::body)
+                .filter(Optional::isPresent).map(Optional::get).findFirst();
     }
 
     ExecutionContext read(Optional<TypedPackageableRef> mapping,
@@ -543,159 +519,6 @@ final class ContextReading {
         return b == null ? v : b;
     }
 
-    /** {@code bound}, what {@link #rawBind} chased {@code v} to, unless it reads {@code v}'s name again: a let re-bound
-     *  to a value of its own name ({@code let c = ...; let c = f($c)}), whose chase cycled or overflowed the stack, is
-     *  refused by name (the owner's ruling 42, the G census's ASK 12; 2026-11-16, run). */
-    private TypedSpec refuseCycle(TypedSpec v, TypedSpec bound) {
-        if (bound != v && bound != null && v instanceof TypedVariable tv && cyclic(tv.name(), bound)) {
-            throw new NotImplementedException("the execution context's let chase cycles: '$" + tv.name()
-                    + "' is bound to a value that reads '$" + tv.name() + "' again -- a let re-bound to a value of its"
-                    + " own name (let " + tv.name() + " = ...; let " + tv.name() + " = f($" + tv.name()
-                    + ")); rename one of them");
-        }
-        return bound;
-    }
-
-    /** Whether the value {@code bound} a variable named {@code name} chases to reads {@code name} again, through the
-     *  bindings of the variables it reads (by NAME: Lets.bound and the alias channel resolve an occurrence by its
-     *  name alone, from the prefix's end, so a let re-bound to a value of its own name chases back to itself; and
-     *  the alias channel retypes a fresh tree on every chase, so no identity set would see a node twice). A variable
-     *  an enclosing lambda binds is its parameter, never chased. One answer per name for one read. The owner's ruling
-     *  42 (the G census's ASK 12): the walks cycled or overflowed the stack (2026-11-16, run). */
-    private boolean cyclic(String name, TypedSpec bound) {
-        Boolean known = cycles.get(name);
-        if (known == null) {
-            java.util.ArrayDeque<String> stack = new java.util.ArrayDeque<>();
-            stack.push(name);
-            known = reads(bound, name, stack, java.util.Set.of());
-            cycles.put(name, known);
-        }
-        return known;
-    }
-
-    private final Map<String, Boolean> cycles = new java.util.HashMap<>();
-
-    private boolean reads(TypedSpec n, String name, java.util.ArrayDeque<String> stack, java.util.Set<String> shadows) {
-        if (n instanceof TypedVariable v) {
-            if (shadows.contains(v.name()) || lambdaBound.contains(v)) {
-                return false;
-            }
-            if (v.name().equals(name)) {
-                return true;
-            }
-            if (stack.contains(v.name())) {
-                return false;   // a cycle through another name: that name's own chase refuses it
-            }
-            TypedSpec b = rawBind.apply(v);
-            if (b == null || b == v) {
-                return false;
-            }
-            stack.push(v.name());
-            try {
-                return reads(b, name, stack, java.util.Set.of());
-            } finally {
-                stack.pop();
-            }
-        }
-        if (n instanceof TypedLambda l) {
-            java.util.Set<String> inner = new java.util.HashSet<>(shadows);
-            inner.addAll(l.parameters());
-            for (TypedSpec c : l.body()) {
-                if (reads(c, name, stack, inner)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        for (TypedSpec c : n.children()) {
-            if (reads(c, name, stack, shadows)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** A value the reader cannot read statically, refused by name (the owner's ruling 42, the G census's ASK 12;
-     *  invariant 4): until 2026-11-16 it was dropped, and the plan went on without it. */
-    private static NotImplementedException unreadable(String what) {
-        return new NotImplementedException(what + " is not statically readable: the execution-context reader folds"
-                + " string literals and '+' of them (a helper's body: and its own lets); a computed or let-bound "
-                + what + " is refused, never dropped");
-    }
-
-    /** A raw helper call whose bare name has several referents (two imports each declaring it): the reader looks an
-     *  unchecked body up by the function it names and cannot choose one, so it refuses by name where it skipped the
-     *  call (the owner's ruling 42, the G census's ASK 12): only when one of them has a body the reader would read. */
-    private void refuseSeveralReferents(com.legend.protocol.spec.AppliedFunction af) {
-        if (af.referents().size() > 1 && af.referents().stream()
-                .anyMatch(r -> overloads.apply(r).stream().anyMatch(f -> f.body().isPresent()))) {
-            throw new NotImplementedException("a helper call '" + af.function() + "' names several functions ("
-                    + String.join(", ", af.referents()) + "): the execution-context reader reads an unchecked body"
-                    + " by the function it names and cannot choose one; call it by its full name");
-        }
-    }
-
-    /** The depth cap reached with something below it, refused by name (the owner's ruling 42, the G census's ASK 12:
-     *  until 2026-11-16 the walk stopped there silently). */
-    private static NotImplementedException tooDeep(com.legend.protocol.spec.AppliedFunction af, String what) {
-        return new NotImplementedException("the runtime's helper calls nest deeper than the execution-context reader"
-                + " follows (3), and '" + af.function() + "' below the third holds " + what + ": refused, never"
-                + " dropped; build the connection nearer the query");
-    }
-
-    /** Whether {@code body}, below the depth cap, holds what {@code here} recognizes: the collector's own walk
-     *  (arguments, construction values, lambda bodies, a nested helper's body through {@link #fnBody}) with no cap,
-     *  each helper read once (a recursive helper stops). */
-    private boolean beyondCap(List<ValueSpecification> body,
-            java.util.function.Predicate<com.legend.protocol.spec.NewInstance> here) {
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (ValueSpecification b : body) {
-            if (holds(b, here, seen)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean holds(ValueSpecification v, java.util.function.Predicate<com.legend.protocol.spec.NewInstance> here,
-            java.util.Set<String> seen) {
-        return switch (v) {
-            case com.legend.protocol.spec.NewInstance ni -> here.test(ni) || ni.properties().stream()
-                    .anyMatch(k -> holds(k.expression().value(), here, seen));
-            case com.legend.protocol.spec.AppliedFunction af -> af.parameters().stream()
-                    .anyMatch(p -> holds(p, here, seen))
-                    || !com.legend.compiler.ResolvedNames.names(af,
-                            com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())
-                            && seen.add(af.function())
-                            && bodiesOfArity(af).stream().anyMatch(b -> b.stream().anyMatch(x -> holds(x, here, seen)));
-            case com.legend.protocol.spec.LambdaFunction lf -> lf.body().stream().anyMatch(b -> holds(b, here, seen));
-            case com.legend.protocol.spec.PureCollection pc -> pc.values().stream().anyMatch(e -> holds(e, here, seen));
-            default -> false;
-        };
-    }
-
-    /** A setup the setups' collector would collect or refuse: a test-data specification's testDataSetupSqls, any
-     *  construction's testDataSetupCsv. */
-    private boolean setupHere(com.legend.protocol.spec.NewInstance ni) {
-        return com.legend.model.ConnectionSpecification.isTestDataSpecificationClass(ni.className())
-                && ni.first("testDataSetupSqls") != null || ni.first("testDataSetupCsv") != null;
-    }
-
-    /** A ModelChainConnection the chain's collector would read. */
-    private boolean chainHere(com.legend.protocol.spec.NewInstance ni) {
-        return PlatformTypes.isModelChainConnection(ni.className());
-    }
-
-    /** Whether a raw setup text holds a part {@link #foldRawLiteral} cannot fold -- a call, an unbound or computed
-     *  variable -- as opposed to a collection whose parts all fold to nothing ([] or only ''), which drops nothing. */
-    private static boolean rawUnfoldable(ValueSpecification v, Map<String, ValueSpecification> lets) {
-        if (foldRawLiteral(v, lets) != null) {
-            return false;
-        }
-        return !(v instanceof com.legend.protocol.spec.PureCollection pc
-                && pc.values().stream().allMatch(e -> foldRawLiteral(e, lets) != null));
-    }
-
     // ---- chain mappings -------------------------------------------
 
     private void collectChain(TypedSpec n, List<String> out) {
@@ -760,18 +583,9 @@ final class ContextReading {
                 for (var p : af.parameters()) {
                     collectChainRaw(p, out, depth);
                 }
-                if (!com.legend.compiler.ResolvedNames.names(af,
-                        com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
-                    refuseSeveralReferents(af);
-                }
-                if (depth >= 3 && !com.legend.compiler.ResolvedNames.names(af,
-                        com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())
-                        && bodiesOfArity(af).stream().anyMatch(b -> beyondCap(b, this::chainHere))) {
-                    throw tooDeep(af, "ModelChainConnection mappings");
-                }
                 if (depth < 3 && !com.legend.compiler.ResolvedNames.names(af,
                         com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
-                    var body = fnBody(af, this::chainHere);
+                    var body = fnBody(af.function());
                     if (body.isPresent()) {
                         for (var b : body.get()) {
                             collectChainRaw(b, out, depth + 1);
@@ -813,9 +627,6 @@ final class ContextReading {
                 && PlatformTypes.JSON_MODEL_CONNECTION.equals(ni.classFqn())) {
             TypedSpec cls = ni.properties().get("class");
             String url = foldLiteral(ni.properties().get("url"));
-            if (url == null && ni.properties().get("url") != null) {
-                throw unreadable("JsonModelConnection url");
-            }
             if (cls instanceof TypedPackageableRef pr && url != null) {
                 out.put(pr.fullPath(), url);
             }
@@ -832,12 +643,6 @@ final class ContextReading {
                 if (PlatformTypes.isJsonModelConnection(ni.className())) {
                     var cls = ni.first("class");
                     var url = ni.first("url");
-                    if (url != null && !(url.value() instanceof com.legend.protocol.spec.CString)) {
-                        // ruling 42, the G census's ASK 12 (2026-11-16): it was dropped
-                        throw new NotImplementedException("JsonModelConnection url in a helper's body is not a string"
-                                + " literal: the execution-context reader reads it as written; a computed url is"
-                                + " refused, never dropped");
-                    }
                     if (cls != null && cls.value()
                             instanceof com.legend.protocol.spec.PackageableElementPtr pr
                             && url != null && url.value()
@@ -893,20 +698,12 @@ final class ContextReading {
             String db = ni.properties().get("element")
                     instanceof TypedPackageableRef el ? el.fullPath() : dbRef;
             if (com.legend.model.ConnectionSpecification.TEST_DATA_SPECIFICATION_CLASS.equals(ni.classFqn())) {
-                String s = foldSetupSqls(ni.properties().get("testDataSetupSqls"));
-                if (s == null && ni.properties().get("testDataSetupSqls") != null) {
-                    throw unreadable("testDataSetupSqls");
-                }
+                String s = foldLiteral(ni.properties().get("testDataSetupSqls"));
                 if (s != null) {
                     out.add(s);
                 }
             }
             String csvText = foldLiteral(ni.properties().get("testDataSetupCsv"));
-            if (csvText == null && ni.properties().get("testDataSetupCsv") != null
-                    && (com.legend.model.ConnectionSpecification.TEST_DATA_SPECIFICATION_CLASS.equals(ni.classFqn())
-                            || PlatformTypes.isRelationalConnectionClass(ni.classFqn()))) {
-                throw unreadable("testDataSetupCsv");
-            }
             if (csvText != null) {
                 csv.add(new ExecutionContext.CsvSetup(csvText, db));
             }
@@ -914,24 +711,6 @@ final class ContextReading {
                 collectSetups(c, out, csv, db);
             }
             return;
-        }
-        if (n instanceof TypedCopyInstance cp0 && cp0.overrides().get("testDataSetupCsv") != null
-                && foldLiteral(cp0.overrides().get("testDataSetupCsv")) == null) {
-            throw unreadable("testDataSetupCsv");
-        }
-        // a copy's testDataSetupSqls override, read as the csv override is: refused by name where it does not fold,
-        // collected where it does (invariant 4; the owner's ruling 44, the typer slice's stage 1c): until 2026-11-17
-        // the copy arm read the csv override alone and this one was dropped, the plan going on without it.
-        // legend-engine 4.145.0 cannot parse ^$s(...) (run, port-scratch/typer1b/research/cr4: a
-        // NullPointerException), so there is no plan of the engine's to match
-        if (n instanceof TypedCopyInstance cp1
-                && com.legend.model.ConnectionSpecification.TEST_DATA_SPECIFICATION_CLASS.equals(cp1.classFqn())
-                && cp1.overrides().get("testDataSetupSqls") != null) {
-            String sqls = foldSetupSqls(cp1.overrides().get("testDataSetupSqls"));
-            if (sqls == null) {
-                throw unreadable("testDataSetupSqls");
-            }
-            out.add(sqls);
         }
         if (n instanceof TypedCopyInstance cp
                 && foldLiteral(cp.overrides().get("testDataSetupCsv")) instanceof String c2) {
@@ -960,18 +739,9 @@ final class ContextReading {
                 for (var p : af.parameters()) {
                     collectSetupsRaw(p, lets, out, depth, csv, dbRef);
                 }
-                if (!com.legend.compiler.ResolvedNames.names(af,
-                        com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
-                    refuseSeveralReferents(af);
-                }
-                if (depth >= 3 && !com.legend.compiler.ResolvedNames.names(af,
-                        com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())
-                        && bodiesOfArity(af).stream().anyMatch(b -> beyondCap(b, this::setupHere))) {
-                    throw tooDeep(af, "setup texts");
-                }
                 if (depth < 3 && !com.legend.compiler.ResolvedNames.names(af,
                         com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
-                    var body = fnBody(af, this::setupHere);
+                    var body = fnBody(af.function());
                     if (body.isPresent()) {
                         Map<String, ValueSpecification> inner = new java.util.HashMap<>();
                         for (var b : body.get()) {
@@ -987,20 +757,12 @@ final class ContextReading {
                         ? ptr.fullPath() : dbRef;
                 if (com.legend.model.ConnectionSpecification.isTestDataSpecificationClass(ni.className())) {
                     var ke = ni.first("testDataSetupSqls");
-                    if (ke != null && rawUnfoldable(ke.value(), lets)) {
-                        throw unreadable("testDataSetupSqls");
-                    }
                     String s = ke == null ? null : foldRawLiteral(ke.value(), lets);
                     if (s != null) {
                         out.add(s);
                     }
                 }
                 var kc = ni.first("testDataSetupCsv");
-                if (kc != null && rawUnfoldable(kc.value(), lets)
-                        && (com.legend.model.ConnectionSpecification.isTestDataSpecificationClass(ni.className())
-                                || PlatformTypes.relationalConnectionSimpleName(ni.className()) != null)) {
-                    throw unreadable("testDataSetupCsv");
-                }
                 String c = kc == null ? null : foldRawLiteral(kc.value(), lets);
                 if (c != null) {
                     csv.add(new ExecutionContext.CsvSetup(c, db));
@@ -1082,7 +844,6 @@ final class ContextReading {
             case com.legend.protocol.spec.EnumValue ev -> ev.value();
             case com.legend.protocol.spec.Variable var -> params.apply(var.name());
             case com.legend.protocol.spec.AppliedFunction af when depth < 3 -> {
-                refuseSeveralReferents(af);
                 String agreed = null;
                 for (com.legend.compiler.element.TypedFunction f : overloads.apply(af.function())) {
                     if (f.parameters().size() != af.parameters().size() || f.body().isEmpty()
@@ -1183,7 +944,6 @@ final class ContextReading {
                         com.legend.builtin.Pure.LET_FUNCTION__STRING_1__T_m.qualifiedName())) {
             // an unchecked body names its callee, not the overload: every overload of the call's arity is read, and
             // the database is theirs only when those that declare one agree (testRuntime(db)'s four answer H2)
-            refuseSeveralReferents(af);
             RawType agreed = null;
             for (com.legend.compiler.element.TypedFunction f : overloads.apply(af.function())) {
                 if (f.parameters().size() != af.parameters().size() || f.body().isEmpty()) {
@@ -1269,29 +1029,6 @@ final class ContextReading {
             return sb.toString();
         }
         return null;
-    }
-
-    /** A test-data specification's testDataSetupSqls folded: a list of texts (not a '+' run) joined with a newline
-     *  between its parts, as the raw fold joins one ({@link #foldRawLiteral}); any other value as {@link #foldLiteral}
-     *  folds it. Until 2026-11-17 a list's texts were joined with no separator, {@code ['a', 'b']} one setup "ab"
-     *  (the owner's ruling 44, the typer slice's stage 1c; legend-engine 4.145.0 plans one setup per element, run,
-     *  port-scratch/typer1b/research/cr4 -- lite's one setup of newline-joined texts is the raw fold's, S1008). */
-    private static @com.legend.base.Nullable String foldSetupSqls(@com.legend.base.Nullable TypedSpec n) {
-        if (n instanceof TypedCollection tc && !tc.operatorRun()) {
-            StringBuilder sb = new StringBuilder();
-            for (TypedSpec a : tc.elements()) {
-                String part = foldLiteral(a);
-                if (part == null) {
-                    return null;
-                }
-                if (sb.length() > 0) {
-                    sb.append('\n');
-                }
-                sb.append(part);
-            }
-            return sb.toString();
-        }
-        return foldLiteral(n);
     }
 
     /** A raw-spec string literal folded through '+' chains, collections

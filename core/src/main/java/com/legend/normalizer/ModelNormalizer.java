@@ -132,7 +132,7 @@ public final class ModelNormalizer {
         liftConstraints(parsed, lifted);        // E.3
         liftDefaults(parsed, lifted);           // E.3b
         liftFunctionConstraints(parsed, lifted); // E.3c
-        liftServiceQueries(parsed, lifted, wallSink); // E.4
+        liftServiceQueries(parsed, lifted);     // E.4
         lifted.addAll(views.functions());       // E.5
         List<PackageableElement> elements =
                 new ArrayList<>(normalized.elements().size() + lifted.size());
@@ -164,28 +164,13 @@ public final class ModelNormalizer {
         }
         universe = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(universe));
         com.legend.model.ImportScope none = new com.legend.model.ImportScope.Builder().build();
-        // a function's import scope is keyed by its id (an overload's own), its pre- and post-conditions' owner is its
-        // name: the name of a function written once finds its key (an overloaded name, none -- each overload's text
-        // was resolved by name resolution already, in its own section). Until 2026-11-15 a PRE/POST body resolved
-        // under no imports (the normalizer's second batch, item 1, ModelNormalizer:171-172; LITE-ONLY, a no-op:
-        // resolution is idempotent and D resolved the body first)
-        Map<String, String> functionKeys = new java.util.HashMap<>();
-        for (PackageableElement el : parsed.elements()) {
-            if (el instanceof FunctionDefinition f && f.synthesizedFrom() == null) {
-                functionKeys.merge(f.qualifiedName(), ParsedModel.keyOf(f), (a, b) -> "");
-            }
-        }
         List<PackageableElement> out = new ArrayList<>(elements.size());
         for (PackageableElement el : elements) {
             if (el instanceof FunctionDefinition fd && fd.synthesizedFrom() != null) {
                 // the body was written in its OWNER's section: it resolves under
                 // the owner's imports, as the owner's own text did
-                String ownerKey = fd.synthesizedFrom().ownerFqn();
-                if (!parsed.elementImports().containsKey(ownerKey)
-                        && !functionKeys.getOrDefault(ownerKey, "").isEmpty()) {
-                    ownerKey = functionKeys.get(ownerKey);
-                }
-                com.legend.model.ImportScope scope = parsed.elementImports().getOrDefault(ownerKey, none);
+                com.legend.model.ImportScope scope = parsed.elementImports()
+                        .getOrDefault(fd.synthesizedFrom().ownerFqn(), none);
                 List<com.legend.protocol.spec.ValueSpecification> body = new ArrayList<>(fd.body().size());
                 boolean changed = false;
                 try {
@@ -196,15 +181,14 @@ public final class ModelNormalizer {
                     }
                 } catch (com.legend.error.ResolutionException e) {
                     // a name the body cannot resolve (an ambiguous import) is the error of the element whose text the
-                    // body came from: a strict build refuses the model naming it, a module build walls it and drops
-                    // the function, as every other E wall (2026-11-15, the normalizer batch, item 7c: it escaped a
-                    // module build unattributed)
-                    String owner = fd.synthesizedFrom().ownerFqn();
-                    if (wallSink == null) {
-                        throw new ModelException(LegendCompileException.Phase.RESOLVE, e.getMessage(), owner);
+                    // body came from: a strict build refuses the model naming it (2026-11-15, the normalizer batch, item
+                    // 7c). A module build's is main's, the exception escaping it (stage J, 2026-12-11, rulings 59-60: the
+                    // module build's wall and drop undone)
+                    if (wallSink != null) {
+                        throw e;
                     }
-                    wallSink.putIfAbsent(owner, String.valueOf(e.getMessage()).split("\n")[0]);
-                    continue;
+                    throw new ModelException(LegendCompileException.Phase.RESOLVE, e.getMessage(),
+                            fd.synthesizedFrom().ownerFqn());
                 }
                 out.add(changed ? new FunctionDefinition(fd.qualifiedName(), fd.typeParameters(),
                         fd.multiplicityParameters(), fd.parameters(), fd.returnType(),
@@ -468,24 +452,14 @@ public final class ModelNormalizer {
      * the body (Phase G, demand-driven), not structurally here.
      */
     private static void liftServiceQueries(
-            ParsedModel parsed, List<FunctionDefinition> lifted,
-            java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
+            ParsedModel parsed, List<FunctionDefinition> lifted) {
         for (PackageableElement el : parsed.elements()) {
             if (el instanceof ServiceDefinition sd) {
                 // Door 4: a bare-FQN query (`query: my::funcs::q`) binds the
                 // service to a user function and lifts nothing; any other query
                 // expression is the sugar form, lifted to <svc>$query.
                 if (sd.functionBody() instanceof PackageableElementPtr) continue;
-                try {
-                    lifted.add(synthServiceQuery(sd));
-                } catch (ModelException e) {
-                    // a tolerant build walls the service, as every other E wall (2026-11-15, the normalizer
-                    // batch, item 4 (b), census ASK 10: it escaped a tolerant build)
-                    if (wallSink == null) {
-                        throw e;
-                    }
-                    wallSink.putIfAbsent(sd.qualifiedName(), String.valueOf(e.getMessage()).split("\n")[0]);
-                }
+                lifted.add(synthServiceQuery(sd));
             }
         }
     }

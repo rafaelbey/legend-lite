@@ -81,26 +81,14 @@ final class ModelJoinNesting {
             String nestedCls = nad.property1().propertyName().equals(prop)
                     ? nad.property1().targetClassFqn()
                     : nad.property2().targetClassFqn();
-            // the nested hop's ModelJoin: this mapping's, else the first include's
-            // (depth-first, include order) that has one, the last of a mapping
-            // -- legend-engine compiles the include closure as one mapping and
-            // a mapping's own association mapping first (asked: the nested
-            // ModelJoin in an included mapping plans; one in both, this
-            // mapping's). Until 2026-11-15 this mapping's own alone (the
-            // normalizer's second batch, item 1, MJN:85-93; ENGINE-SOURCED, run)
             AssociationMapping.ModelJoin nmj = null;
-            for (com.legend.model.LegacyMappingDefinition m : md.closure()) {
-                for (AssociationMapping am2 : m.associationMappings()) {
-                    if (am2 instanceof AssociationMapping.ModelJoin cand
-                            && model.findAssociation(cand.associationName())
-                                    .map(x -> x.qualifiedName()
-                                            .equals(nad.qualifiedName()))
-                                    .orElse(false)) {
-                        nmj = cand;
-                    }
-                }
-                if (nmj != null) {
-                    break;
+            for (AssociationMapping am2 : md.associationMappings()) {
+                if (am2 instanceof AssociationMapping.ModelJoin cand
+                        && model.findAssociation(cand.associationName())
+                                .map(x -> x.qualifiedName()
+                                        .equals(nad.qualifiedName()))
+                                .orElse(false)) {
+                    nmj = cand;
                 }
             }
             if (nmj == null) {
@@ -111,8 +99,7 @@ final class ModelJoinNesting {
                         + " in this mapping — only ModelJoin-backed nested"
                         + " hops compose yet");
             }
-            XStorePureEnds.XEnd nEnd = XStorePureEnds.xstoreEndOf(md, nestedCls,
-                    XStorePureEnds.rootEndId(md, nestedCls), model);
+            XStorePureEnds.XEnd nEnd = XStorePureEnds.xstoreEndOf(md, nestedCls, null, model);
             ClassMapping.RelationFunction nRf = nEnd.colsView();
             // the nested end is the stock NAVIGATE step (user call:
             // "both XStore and ModelJoin are just navigate()") — the
@@ -176,47 +163,17 @@ final class ModelJoinNesting {
         return new Composed(pipeA, pipeB, nestedCols);
     }
 
-    /** The end-var pairing shared by top-level and NESTED ModelJoins, as [end A's, end B's]: legend-engine's
-     * (MappingValidation.enginePairing, the association's second property's class the source -- its first
-     * direction), in its words where it cannot pair, since 2026-11-15 (the normalizer's second batch, item 4 (e)):
-     * until then exact type FQN when the ends differ, else the property-name rule, else a NotImplementedException --
-     * a parameter typed as an end's supertype the engine pairs by subtyping, and one typed otherwise it refuses
-     * rather than reading the names. Held -- that rule kept -- for a temporal end (its milestoned property names,
-     * which the engine pairs by, lite does not hold), for ends that are not the association's own classes (a nested
-     * hop's subtype), and for parameter types not spelled as their full paths (MappingValidation.enginePairing). */
+    /** The end-var pairing shared by top-level and NESTED ModelJoins:
+     * exact type FQN when the ends differ, else the engine's
+     * property-name rule — never suffix matching. Where it pairs
+     * neither way, legend-engine's words where the engine refuses too (MappingValidation.engineRefusal; the
+     * normalizer's second batch, item 4 (e), 2026-11-15), held for a temporal end and for ends that are not the
+     * association's own classes; else lite's refusal (stage J, 2026-12-11, rulings 59-60: the engine's pairing
+     * undone, its refusals kept). */
     static String[] pairEndVars(String assocName,
             AssociationDefinition ad2, String classA, String classB,
             Variable p0, Variable p1, @com.legend.base.Nullable String t0, @com.legend.base.Nullable String t1,
             ModelBuilder model) {
-        String c1 = ad2.property1().targetClassFqn();
-        String c2 = ad2.property2().targetClassFqn();
-        boolean direct = classA.equals(c1) && classB.equals(c2);
-        boolean swapped = classA.equals(c2) && classB.equals(c1);
-        if ((direct || swapped) && !MappingValidation.temporalEnd(c1, model)
-                && !MappingValidation.temporalEnd(c2, model)) {
-            // [the source's (property2's class), the target's (property1's)]; null: held, the rule below answers
-            String[] pm1 = MappingValidation.enginePairing(ad2.property2(), ad2.property1(), p0, p1, model);
-            if (pm1 != null) {
-                // legend-engine pairs EACH direction on its own (resolveLambdaParamNames, per navigated property):
-                // pm2, the direction whose source is property1's class. The one predicate emitted here reads pm1's
-                // pairing both ways, so where pm2 is not pm1 swapped -- both parameters typed by a type both ends'
-                // classes conform to, {a: Any[1], b: Any[1] | ...}, a shared supertype -- the engine binds the
-                // source's variable to each direction's source and lite's predicate meant its direction 1 alone, a
-                // silent difference wherever the body is asymmetric (asked, legend-engine 4.145.0 on Firm_Person with
-                // both parameters Any: $a.k > $b.k is "root".K > other.K navigated either way,
-                // port-scratch/element/engine/cases/s0b). Deferred since 2026-11-15, as every association
-                // NotImplementedException is (the element slice, step 0b; correcting e8ac002d0 and 2505f9d1d; the owner's
-                // fix on java_bugFixes_next, 0bde2ada6)
-                String[] pm2 = MappingValidation.enginePairing(ad2.property1(), ad2.property2(), p0, p1, model);
-                if (pm2 != null && !(pm2[0].equals(pm1[1]) && pm2[1].equals(pm1[0]))) {
-                    throw new NotImplementedException(
-                            "ModelJoin for '" + assocName + "': lambda params ["
-                            + p0.name() + ": " + t0 + ", " + p1.name() + ": " + t1
-                            + "] pair with the association ends one way in each direction");
-                }
-                return direct ? new String[] {pm1[1], pm1[0]} : new String[] {pm1[0], pm1[1]};
-            }
-        }
         if (!classA.equals(classB) && classA.equals(t0) && classB.equals(t1)) {
             return new String[] {p0.name(), p1.name()};
         }
@@ -230,6 +187,13 @@ final class ModelJoinNesting {
         if (p1.name().equals(ad2.property1().propertyName())
                 && p0.name().equals(ad2.property2().propertyName())) {
             return new String[] {p1.name(), p0.name()};
+        }
+        String c1 = ad2.property1().targetClassFqn();
+        String c2 = ad2.property2().targetClassFqn();
+        if (((classA.equals(c1) && classB.equals(c2)) || (classA.equals(c2) && classB.equals(c1)))
+                && !MappingValidation.temporalEnd(c1, model) && !MappingValidation.temporalEnd(c2, model)) {
+            // the engine's first direction: the association's second property's class the source
+            MappingValidation.engineRefusal(ad2.property2(), ad2.property1(), p0, p1, model);
         }
         throw new NotImplementedException(
                 "ModelJoin for '" + assocName + "': lambda params ["

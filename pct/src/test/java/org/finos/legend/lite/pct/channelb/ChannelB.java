@@ -157,7 +157,7 @@ public final class ChannelB {
                         module.model().elementImports(),
                         module.model().elementSources(),
                         module.model().unclaimedSections());
-                ctx = Compiler.buildModel(pruned, com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
+                ctx = Compiler.buildModel(pruned);
                 break;
             } catch (com.legend.error.ModelException e) {
                 String el = e.element();

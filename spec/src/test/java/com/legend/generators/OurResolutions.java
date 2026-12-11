@@ -75,7 +75,7 @@ final class OurResolutions {
                     module.model().elementOffsets(), module.model().elementImports(),
                     module.model().elementSources(), module.model().unclaimedSections());
             try {
-                ctx = Compiler.buildModel(pruned, com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
+                ctx = Compiler.buildModel(pruned);
                 elementSources = module.model().elementSources();
             } catch (com.legend.error.ModelException e) {
                 String el = e.element();

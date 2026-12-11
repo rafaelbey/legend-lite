@@ -16,7 +16,6 @@ import com.legend.model.AssociationMapping;
 import com.legend.model.AssociationPropertyMapping;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
-import com.legend.model.ComparisonOp;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.JoinChainElement;
@@ -67,14 +66,10 @@ final class AssociationSynthesis {
         closure.add(md);
         closure.addAll(MappingClosures.of(model).closure(md.qualifiedName()).mappings());
         List<AssociationMapping.Relational> rels = new ArrayList<>();
-        // the mapping each association mapping is written in: its association's simple name resolves through THAT
-        // mapping's imports (2026-11-15, below)
-        List<String> relOwners = new ArrayList<>();
         for (LegacyMappingDefinition m : closure) {
             for (AssociationMapping am : m.associationMappings()) {
                 if (am instanceof AssociationMapping.Relational r) {
                     rels.add(r);
-                    relOwners.add(m.qualifiedName());
                 }
             }
         }
@@ -83,23 +78,15 @@ final class AssociationSynthesis {
         // injections (pair entries bind to their SOURCE set only)
         Map<String, List<PropertyMapping>> byClass = new LinkedHashMap<>();
         Map<String, Map<String, List<PropertyMapping>>> bySet = new LinkedHashMap<>();
-        for (int ri = 0; ri < rels.size(); ri++) {
-            AssociationMapping.Relational rel = rels.get(ri);
+        for (AssociationMapping.Relational rel : rels) {
             // an included mapping's association mapping of an association the model has not: its pre-pass refused it
             // (a strict build stops there; a module walls that mapping), but this mapping's closure still reads its
             // surface. The model's error, in legend-engine's words, as MappingClosures' same lookup says it. Until
             // 2026-11-14 the never-fired funnel's "AssociationSynthesis#1", a raw IllegalStateException from 14 of the
             // front oracle's texts, tolerant only (ruling 29, the normalizer slice's step 1; RefusalsNotCrashesTest)
-            // The name resolves as the synthesis resolves it -- exact, else through the import wildcards of the
-            // mapping the association mapping is written in -- where it was looked up exactly, so a simple name an
-            // import brings in (a mapping a tolerant build walled in name resolution keeps its text as written) was
-            // refused here first; legend-engine resolves it through the section's imports (CompileContext; asked: such
-            // an association mapping compiles). Until 2026-11-15 (the normalizer's second batch, item 1, AS:87;
-            // ENGINE-SOURCED read, the residue a tolerant build's: a strict one's name resolution qualifies the name
-            // first)
             // (the catalog's MISSING over [association, name] since 2026-11-30, the same words: the coordinator's
             // condition 3 under ruling 48)
-            AssociationDefinition ad = resolveAssociation(model, relOwners.get(ri), rel.associationName()).orElseThrow(() ->
+            AssociationDefinition ad = model.findAssociation(rel.associationName()).orElseThrow(() ->
                     new ModelException(LegendCompileException.Phase.MAPPING, com.legend.error.CompileKind.MISSING,
                             java.util.List.of("association", rel.associationName())));
             // per (source set, property): a pair group whose TARGET class
@@ -111,8 +98,6 @@ final class AssociationSynthesis {
             // composition §11 A2). Only a plain pair between two
             // anchorable classes takes the predicate path.
             Set<String> routedUnionGroups = new HashSet<>();
-            // lines that walk different joins each navigate by their own (S1384, below)
-            boolean disagree = linesDisagree(rel, model);
             for (AssociationPropertyMapping apm : rel.propertyMappings()) {
                 if (!(apm.body() instanceof PropertyMapping.Join join)
                         || apm.sourceSetId() == null) {
@@ -175,7 +160,7 @@ final class AssociationSynthesis {
                 boolean routedUnion = apm.sourceSetId() != null
                         && routedUnionGroups.contains(
                                 apm.sourceSetId() + "\u0000" + apm.propertyName());
-                if (join.joins().size() < 2 && !routedUnion && !disagree) {
+                if (join.joins().size() < 2 && !routedUnion) {
                     continue;   // single-hop -> predicate path
                 }
                 String owner = associationOwnerClass(ad, apm.propertyName());
@@ -329,11 +314,8 @@ final class AssociationSynthesis {
                         List<PropertyMapping> sub =
                                 new ArrayList<>(emb.propertyMappings());
                         sub.addAll(en.getValue());
-                        // the block keeps its own ~primaryKey, as legend-engine keeps an embedded set's declared
-                        // primary key (2026-11-15, the normalizer batch, item 2, census ASK 13, ruling 30: the
-                        // two-argument constructor dropped it)
                         pms.set(i, new PropertyMapping.Embedded(
-                                emb.propertyName(), sub, emb.primaryKey()));
+                                emb.propertyName(), sub));
                         nested = true;
                     }
                 }
@@ -396,104 +378,25 @@ final class AssociationSynthesis {
      * scope when the header spells a SIMPLE name (the engine grammar:
      * {@code Driver : Relational { AssociationMapping (...) }} inside a
      * file importing the model package). */
-    /** Whether the association mapping's plain single-hop lines (no set ids) walk joins that are not one relation:
-     *  another join whose condition differs beyond operand order and a self-join read from the other end (S1384). */
-    static boolean linesDisagree(AssociationMapping.Relational rel, ModelBuilder model) {
-        RelationalOperation first = null;
-        for (AssociationPropertyMapping apm : rel.propertyMappings()) {
-            if (!(apm.body() instanceof PropertyMapping.Join j) || j.joins().size() != 1
-                    || apm.sourceSetId() != null || apm.targetSetId() != null) {
-                continue;
-            }
-            JoinChainElement hop = j.joins().get(0);
-            java.util.Optional<DatabaseDefinition.JoinDefinition> jd = model.findJoin(
-                    hop.databaseName() != null ? hop.databaseName() : j.database(), hop.joinName());
-            if (jd.isEmpty()) {
-                return false;   // the missing join's own refusal names it
-            }
-            RelationalOperation op = jd.get().operation();
-            if (first == null) {
-                first = op;
-            } else if (!sameRelation(first, op)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean sameRelation(RelationalOperation a, RelationalOperation b) {
-        return equalModuloOrder(a, b) || equalModuloOrder(a, readFromTheOtherEnd(b));
-    }
-
-    /** Equality up to the order of an equality's, an inequality's, an AND's or an OR's two operands. */
-    private static boolean equalModuloOrder(RelationalOperation a, RelationalOperation b) {
-        if (a instanceof RelationalOperation.Group g) {
-            return equalModuloOrder(g.inner(), b);
-        }
-        if (b instanceof RelationalOperation.Group g) {
-            return equalModuloOrder(a, g.inner());
-        }
-        if (a instanceof RelationalOperation.Comparison ca && b instanceof RelationalOperation.Comparison cb
-                && ca.op() == cb.op()) {
-            boolean symmetric = ca.op() == ComparisonOp.EQ || ca.op() == ComparisonOp.NEQ;
-            return equalModuloOrder(ca.left(), cb.left()) && equalModuloOrder(ca.right(), cb.right())
-                    || symmetric && equalModuloOrder(ca.left(), cb.right()) && equalModuloOrder(ca.right(), cb.left());
-        }
-        if (a instanceof RelationalOperation.BooleanOp ba && b instanceof RelationalOperation.BooleanOp bb
-                && ba.op() == bb.op()) {
-            return equalModuloOrder(ba.left(), bb.left()) && equalModuloOrder(ba.right(), bb.right())
-                    || equalModuloOrder(ba.left(), bb.right()) && equalModuloOrder(ba.right(), bb.left());
-        }
-        return a.equals(b);
-    }
-
-    /** A self-join's condition read from its other end: its one table and {@code {target}} exchanged. */
-    private static RelationalOperation readFromTheOtherEnd(RelationalOperation op) {
-        java.util.Set<String> tables = op.tables();
-        if (tables.size() != 1 || !MappingNormalizer.containsTargetColumnRef(op)) {
-            return op;
-        }
-        String table = tables.iterator().next();
-        return swapEnds(op, table);
-    }
-
-    private static RelationalOperation swapEnds(RelationalOperation op, String table) {
-        return switch (op) {
-            case RelationalOperation.ColumnRef cr when cr.table().equals(table) ->
-                    new RelationalOperation.TargetColumnRef(cr.column());
-            case RelationalOperation.TargetColumnRef t ->
-                    new RelationalOperation.ColumnRef(null, table, t.column());
-            default -> op.mapChildren(c -> swapEnds(c, table));
-        };
-    }
-
     static java.util.Optional<AssociationDefinition> resolveAssociation(
             ModelBuilder model, ResolvedMapping md,
             AssociationMapping am) {
-        return resolveAssociation(model, md.qualifiedName(), am.associationName());
-    }
-
-    /** {@code name} as the mapping {@code mappingFqn} names it: exact, else through that mapping's import wildcards. */
-    static java.util.Optional<AssociationDefinition> resolveAssociation(
-            ModelBuilder model, String mappingFqn, String name) {
+        String name = am.associationName();
         var direct = model.findAssociation(name);
         if (direct.isPresent() || name.contains("::")) {
             return direct;
         }
-        for (String pkg : model.importsOf(mappingFqn).wildcards()) {
+        for (String pkg : model.importsOf(md.qualifiedName()).wildcards()) {
             var hit = model.findAssociation(pkg + "::" + name);
             if (hit.isPresent()) {
                 return hit;
             }
         }
-        // no same-package fallback: legend-engine resolves a simple name through the section's imports and its meta
-        // imports alone, never the element's own package (CompileContext.Builder.withSection; asked of legend-engine
-        // 4.145.0: a mapping naming an unimported association of its own package by its simple name is "Can't find
-        // association 'P_F'"), so an association found by neither is none, and its caller's refusal names it. Deleted
-        // 2026-11-15 (the normalizer batch, item 9, ruling 30, census ASK 15): it was tried on 259 strict / 277 tolerant
-        // asks of the normalizer oracle and found 0 / 0 (ruling 30's measurement, 2026-11-14) -- name resolution (D)
-        // answers such a name first, through its own-package tier
-        return java.util.Optional.empty();
+        // same-package fallback (an unimported sibling)
+        int cut = md.qualifiedName().lastIndexOf("::");
+        return cut < 0 ? java.util.Optional.empty()
+                : model.findAssociation(
+                        md.qualifiedName().substring(0, cut) + "::" + name);
     }
 
     static @com.legend.base.Nullable FunctionDefinition synthesizeAssociationMapping(ResolvedMapping md,
@@ -552,15 +455,7 @@ final class AssociationSynthesis {
         // docs/MAPPING_LEGACY_TO_FUNCTION.md §5.6.1b). A (A,B)->Boolean predicate
         // cannot bind the intermediate row, so no standalone predicate is
         // emitted — return null and let injectMultiHopAssociationPMs handle it.
-        // Each line navigates by its OWN join, as legend-engine compiles each property mapping of an association
-        // mapping on its own (RelationalCompilerExtension.java:508-521; asked: `firm: @J1, employees: @J2` over
-        // different columns navigates P.firm by J1 and F.employees by J2, whichever is written first). Lines whose
-        // joins are the same relation (one join, or two whose conditions agree up to operand order or a self-join read
-        // from the other end) keep the one predicate, row-correct for both directions; lines that walk different
-        // joins take the per-end navigation the multi-hop path injects (injectMultiHopAssociationPMs), each line on its
-        // own owner. Until 2026-11-15 the FIRST line's join was the predicate both directions read (the normalizer's
-        // second batch, item 3, register row S1384; ruling 37 (c))
-        if (firstJoin.joins().size() >= 2 || linesDisagree(rel, model)) {
+        if (firstJoin.joins().size() >= 2) {
             return null;
         }
         // First-PM-wins is RETAINED (audit 23 probed-and-reverted): a
@@ -707,13 +602,6 @@ final class AssociationSynthesis {
         LegacyMappingDefinition.TableReference b = endAnchor(md, classB, idB, model);
         if (a != null && b != null) {
             return new EndAnchors(a, b);
-        }
-        // an end whose set has no inferable table anchors nothing: the association is withheld, never anchored on the
-        // table the join derives for that end -- a derivation for an end class mapped outside the closure (since
-        // 2026-11-15, the normalizer's second batch, item 3, register row S1390; LITE-ONLY, a tolerant build: a strict
-        // one refuses the set first, in the engine's words)
-        if ((a == null && tableless(md, classA, idA)) || (b == null && tableless(md, classB, idB))) {
-            return null;
         }
         if ((a == null && b == null) || join.joins().size() != 1) {
             return null;
@@ -876,29 +764,8 @@ final class AssociationSynthesis {
             if (byId != null) {
                 return byId;
             }
-            // a named Relational set whose main table cannot be inferred anchors nothing (the association is
-            // withheld), never the class's other set's table: until 2026-11-15 it fell back to the class rule (the
-            // normalizer's second batch, item 3, register row S1390; LITE-ONLY, a tolerant build -- a strict one
-            // refuses the set first, in the engine's words)
-            if (md.set(setId) instanceof ClassMapping.Relational named && named.sourceUrl() == null) {
-                return null;
-            }
         }
         return anchorTableOf(md, classFqn, model);
-    }
-
-    /** Whether {@code classFqn}'s end set in {@code md}'s closure -- the set {@code setId} names, else the class's root
-     *  -- is a Relational set reading no inferable table (not JSON-sourced): S1390's withheld end. */
-    private static boolean tableless(ResolvedMapping md, String classFqn, @com.legend.base.Nullable String setId) {
-        if (setId != null && md.set(setId) instanceof ClassMapping.Relational named) {
-            return named.sourceUrl() == null && mainTableOfSet(named) == null;
-        }
-        for (ClassMapping.Relational rcm : md.relationalSets(classFqn)) {
-            if (rcm.root()) {
-                return rcm.sourceUrl() == null && mainTableOfSet(rcm) == null;
-            }
-        }
-        return false;
     }
 
     /** The table of the set {@code setId} names: a Relational set's

@@ -8,11 +8,8 @@ import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
-import com.legend.model.DatabaseDefinition;
-import com.legend.model.JoinChainElement;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.PropertyMapping;
-import com.legend.model.RelationalOperation;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,25 +57,11 @@ final class MappingValidation {
                     List.of(dupIds.get(0).substring(0, dupIds.get(0).indexOf(" (")), md.qualifiedName()),
                     md.qualifiedName());
         }
-        // an enumeration mapping id taken twice across the closure, in the engine's words, checked next as the engine
-        // checks it (MappingValidator.validateMappingElementIds, collectAndValidateEnumerationMappingIds: asked of
-        // legend-engine 4.145.0, "Duplicated enumeration mappings found with ID 'em' in mapping 'w::M'"). Until
-        // 2026-11-15 lite accepted the pair and a lookup by that id took the first (the normalizer batch, item 2,
-        // census ASK 13, ruling 30)
-        String dupEnumId = closure.duplicateEnumerationMappingId();
-        if (dupEnumId != null) {
-            throw new ModelException(LegendCompileException.Phase.MODEL,
-                    "Duplicated enumeration mappings found with ID '" + dupEnumId
-                    + "' in mapping '" + md.qualifiedName() + "'", md.qualifiedName());
-        }
         Map<String, ModelException> invalid = new LinkedHashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             try {
                 switch (cm) {
-                    case ClassMapping.Relational rcm -> {
-                        validatePmNames(rcm, model, md);
-                        validateJoinSources(rcm, model);
-                    }
+                    case ClassMapping.Relational rcm -> validatePmNames(rcm, model, md);
                     case ClassMapping.Pure pcm -> validateM2mRoutes(pcm, model, r);
                     case ClassMapping.Union u -> validateUnionMembers(u, r);
                     default -> { }
@@ -135,85 +118,6 @@ final class MappingValidation {
         // the port's kind MISSING_JOIN since 2026-11-30, the same words (the coordinator's condition 3, ruling 48)
         return new ModelException(LegendCompileException.Phase.NORMALIZE, com.legend.error.CompileKind.MISSING_JOIN,
                 List.of(joinName, com.legend.protocol.Protocol.splitFqn(db)[1]));
-    }
-
-    /**
-     * Every join chain a property mapping walks departs from the table it is at: the first join contains the set's
-     * main table, each next join the table the previous one lands on -- legend-engine 4.145.0's
-     * {@code HelperRelationalBuilder.validatePropertyMappings} (:1918-1937, run for every relational class mapping when
-     * the mapping compiles: the join trees of its property mappings, their dyna-function arguments, embedded blocks and
-     * otherwise fallbacks, :1880-1916) and {@code findTargetAliasFromJoinTreeNode} (:1940-1947), whose words these are,
-     * the table by its own name (asked: a chain {@code @AC} from T, "Mapping error: the join AC does not contain the
-     * source table T"). Until 2026-11-15 such a hop was refused only when the class was synthesized, deferred, as
-     * "Join 'AC' references multiple non-source tables [A, C]; multi-table joins not supported" (the normalizer's
-     * second batch, item 1, JCE:843; ruling 37 (b)). A join the database lacks, a set with no main table and a join
-     * whose landing is ambiguous are left to the refusals that already name them.
-     */
-    private static void validateJoinSources(ClassMapping.Relational rcm, ModelBuilder model) {
-        LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
-                : MappingNormalizer.inferMainTableQuiet(rcm);
-        if (main == null || rcm.sourceUrl() != null) {
-            return;
-        }
-        String start = MappingNormalizer.canonicalTable(main.table());
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            validateJoinSources(pm, start, model);
-        }
-    }
-
-    private static void validateJoinSources(PropertyMapping pm, String start, ModelBuilder model) {
-        switch (pm) {
-            case PropertyMapping.Join j -> validateChain(j.joins(), j.database(), start, model);
-            case PropertyMapping.JoinTerminalColumn j -> validateChain(j.joins(), j.database(), start, model);
-            case PropertyMapping.Expression e -> validateNavigations(e.expression(), start, model);
-            case PropertyMapping.EnumeratedExpression e -> validateNavigations(e.expression(), start, model);
-            case PropertyMapping.Embedded e -> e.propertyMappings().forEach(x -> validateJoinSources(x, start, model));
-            case PropertyMapping.OtherwiseEmbedded oe -> {
-                oe.embedded().forEach(x -> validateJoinSources(x, start, model));
-                validateJoinSources(oe.fallback(), start, model);
-            }
-            case PropertyMapping.LocalProperty lp -> validateJoinSources(lp.body(), start, model);
-            default -> { }
-        }
-    }
-
-    private static void validateNavigations(RelationalOperation op, String start, ModelBuilder model) {
-        op.descendants().forEach(o -> {
-            if (o instanceof RelationalOperation.JoinNavigation nav && nav.databaseName() != null) {
-                validateChain(nav.chain(), nav.databaseName(), start, model);
-            }
-        });
-    }
-
-    private static void validateChain(List<JoinChainElement> chain, String db, String start, ModelBuilder model) {
-        String at = start;
-        for (JoinChainElement hop : chain) {
-            String hopDb = hop.databaseName() != null ? hop.databaseName() : db;
-            java.util.Optional<DatabaseDefinition.JoinDefinition> jd = model.findJoin(hopDb, hop.joinName());
-            if (jd.isEmpty()) {
-                // the missing join's own refusal names it, when the set is synthesized
-                return;
-            }
-            java.util.Set<String> tables = new java.util.LinkedHashSet<>();
-            for (String t : jd.get().operation().tables()) {
-                tables.add(MappingNormalizer.canonicalTable(t));
-            }
-            if (!tables.contains(at)) {
-                // the port's kind JOIN_MISSES_SOURCE_TABLE since 2026-11-30, the same words (condition 3, ruling 48)
-                throw new ModelException(LegendCompileException.Phase.MAPPING,
-                        com.legend.error.CompileKind.JOIN_MISSES_SOURCE_TABLE, List.of(hop.joinName(), bareTable(at)));
-            }
-            tables.remove(at);
-            if (tables.size() > 1) {
-                return;
-            }
-            at = tables.isEmpty() ? at : tables.iterator().next();
-        }
-    }
-
-    /** A table's own name, its schema dropped (the engine prints {@code Table._name()}). */
-    private static String bareTable(String table) {
-        return table.contains(".") ? table.substring(table.lastIndexOf('.') + 1) : table;
     }
 
     /** Every routed M2M binding names a benign route. */
@@ -331,14 +235,16 @@ final class MappingValidation {
     }
 
     /**
-     * resolveLambdaParamNames (:923-980) for the direction whose source is {@code thisEnd}'s class: the two
-     * parameters as [the source's, the target's]. Typed both and the ends' classes not one: by type, a parameter
-     * taking an end whose class is its type or a subtype ({@code Type.subTypeOf}), the first parameter tried as the
-     * source first, else refused; otherwise by name, a parameter named for a property standing for that property's
-     * class; else refused -- each in the engine's words. Null (held) where the parameters are typed by a name not
-     * spelled as its full path: the engine looks the type up as spelled ({@code pureModel.getType}, no imports), so an
-     * imported bare name is "Can't find type 'X'" and a primitive's message spells it short (asked: e4e/u2-u4),
-     * which lite, reading names step D resolved, cannot write.
+     * The pairing of a ModelJoin's two parameters with the association's ends for the direction whose source is
+     * {@code thisEnd}'s class, as [the source's, the target's] -- main's rule (ModelJoinNesting.pairEndVars): typed
+     * both and the ends' classes not one, by exact type; else by name, a parameter named for a property standing for
+     * that property's class. Where it pairs neither way, legend-engine's words where the engine refuses too
+     * ({@link #engineRefusal}), else null: lite's own flow, main's refusal. Null (held) where the parameters are typed by
+     * a name not spelled as its full path: the engine looks the type up as spelled ({@code pureModel.getType}, no
+     * imports), so an imported bare name is "Can't find type 'X'" and a primitive's message spells it short (asked:
+     * e4e/u2-u4), which lite, reading names step D resolved, cannot write. Until stage J (2026-12-11, rulings 59-60)
+     * legend-engine's own pairing (e8ac002d05: by subtype), undone -- it paired inputs main refused and refused inputs
+     * main answered; its refusals kept.
      */
     static String @com.legend.base.Nullable [] enginePairing(com.legend.model.AssociationDefinition.AssociationEndDefinition thisEnd,
             com.legend.model.AssociationDefinition.AssociationEndDefinition thatEnd,
@@ -348,24 +254,14 @@ final class MappingValidation {
         boolean self = thisCls.equals(thatCls);
         String t0 = p0.type() instanceof com.legend.protocol.TypeExpression.NameRef n0 ? n0.name() : null;
         String t1 = p1.type() instanceof com.legend.protocol.TypeExpression.NameRef n1 ? n1.name() : null;
-        if (!self && t0 != null && t1 != null) {
-            if (!spelledFull(p0) || !spelledFull(p1)) {
-                return null;
-            }
-            boolean p0IsThis = subtypeOf(thisCls, t0, model);
-            boolean p1IsThat = subtypeOf(thatCls, t1, model);
-            boolean p0IsThat = subtypeOf(thatCls, t0, model);
-            boolean p1IsThis = subtypeOf(thisCls, t1, model);
-            if (p0IsThis && p1IsThat) {
-                return new String[] {p0.name(), p1.name()};
-            }
-            if (p0IsThat && p1IsThis) {
-                return new String[] {p1.name(), p0.name()};
-            }
-            throw new ModelException(LegendCompileException.Phase.MAPPING,
-                    "ModelJoin lambda parameter types do not match association property types: expected one parameter"
-                    + " of type '" + simpleName(thisCls) + "' and one of type '" + simpleName(thatCls) + "', got '"
-                    + p0.name() + ":" + t0 + "' and '" + p1.name() + ":" + t1 + "'");
+        if (!self && t0 != null && t1 != null && (!spelledFull(p0) || !spelledFull(p1))) {
+            return null;
+        }
+        if (!self && thisCls.equals(t0) && thatCls.equals(t1)) {
+            return new String[] {p0.name(), p1.name()};
+        }
+        if (!self && thisCls.equals(t1) && thatCls.equals(t0)) {
+            return new String[] {p1.name(), p0.name()};
         }
         String src = thisEnd.propertyName();
         String tgt = thatEnd.propertyName();
@@ -374,6 +270,44 @@ final class MappingValidation {
         }
         if (p0.name().equals(tgt) && p1.name().equals(src)) {
             return new String[] {p1.name(), p0.name()};
+        }
+        engineRefusal(thisEnd, thatEnd, p0, p1, model);
+        return null;
+    }
+
+    /**
+     * resolveLambdaParamNames (:923-980) where main's rule pairs neither way, for the direction whose source is
+     * {@code thisEnd}'s class: typed both and the ends' classes not one, by type, a parameter taking an end whose class
+     * is its type or a subtype ({@code Type.subTypeOf}); otherwise by name, a parameter named for a property standing
+     * for that property's class -- refused in the engine's words where it pairs neither way too (the normalizer's
+     * second batch, item 4 (e), 2026-11-15); where the engine pairs (by a supertype), nothing: main's refusal stands.
+     * Held (nothing) where the parameters are typed by a name not spelled as its full path ({@link #enginePairing}).
+     */
+    static void engineRefusal(com.legend.model.AssociationDefinition.AssociationEndDefinition thisEnd,
+            com.legend.model.AssociationDefinition.AssociationEndDefinition thatEnd,
+            com.legend.protocol.spec.Variable p0, com.legend.protocol.spec.Variable p1, ModelBuilder model) {
+        String thisCls = thisEnd.targetClassFqn();
+        String thatCls = thatEnd.targetClassFqn();
+        boolean self = thisCls.equals(thatCls);
+        String t0 = p0.type() instanceof com.legend.protocol.TypeExpression.NameRef n0 ? n0.name() : null;
+        String t1 = p1.type() instanceof com.legend.protocol.TypeExpression.NameRef n1 ? n1.name() : null;
+        if (!self && t0 != null && t1 != null) {
+            if (!spelledFull(p0) || !spelledFull(p1)) {
+                return;
+            }
+            if ((subtypeOf(thisCls, t0, model) && subtypeOf(thatCls, t1, model))
+                    || (subtypeOf(thatCls, t0, model) && subtypeOf(thisCls, t1, model))) {
+                return;
+            }
+            throw new ModelException(LegendCompileException.Phase.MAPPING,
+                    "ModelJoin lambda parameter types do not match association property types: expected one parameter"
+                    + " of type '" + simpleName(thisCls) + "' and one of type '" + simpleName(thatCls) + "', got '"
+                    + p0.name() + ":" + t0 + "' and '" + p1.name() + ":" + t1 + "'");
+        }
+        String src = thisEnd.propertyName();
+        String tgt = thatEnd.propertyName();
+        if ((p0.name().equals(src) && p1.name().equals(tgt)) || (p0.name().equals(tgt) && p1.name().equals(src))) {
+            return;
         }
         if (self) {
             throw new ModelException(LegendCompileException.Phase.MAPPING,

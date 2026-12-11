@@ -314,13 +314,12 @@ public final class PeRatchets {
                     + " (the owner's ruling 53), measured by //parser-equivalence:update_ratchets on the merged tree:"
                     + " both sides' models together -- the port's 3697 and main's own corpus since f9d7c7c530 (the tests'"
                     + " models of #148 to #162) -- not the two moves added; UP)",
-            "own_corpus.matched 3775 -> 3785 (2026-12-10, the Rust port's typer slice, stage 1d, measured by"
-                    + " //parser-equivalence:update_ratchets, found by the coordinator's verify_at): ten elements of its"
-                    + " new tests' models joined and matched, none stopped matching -- EditionRowsTest's ROWS (t::P,"
-                    + " t::pick, t::isIn, t::norm, t::Db, t::M, t::Conn, t::R; ruling 56, fd62502341),"
-                    + " TypedEditionsLineTest's MODEL (t::P; 24555f2b27) and QualifiedPropertyLookupTest's m::H literal"
-                    + " (687ef9bddd); a floor rising, the user's standing word of 2026-11-24 (\"parser bumps are always"
-                    + " okay\"); UP)");
+            "own_corpus.matched 3775 -> 3549 (2026-12-11, stage J of the Rust port, the owner's rulings 59 and 60: the"
+                    + " port's Java behaviour changes undone, their tests with them -- the undone commits' test models"
+                    + " (NormalizerBatch2Test's, ContextReadingRefusalsTest's, the other wholly undone test files', and the"
+                    + " typer slice's stage 1d's, whose 3775 -> 3785 entry of 2026-12-10 (47ef6d0638) goes with them) leave"
+                    + " the corpus; measured by //parser-equivalence:update_ratchets on the J1 tree, toward main's 3463;"
+                    + " DOWN)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

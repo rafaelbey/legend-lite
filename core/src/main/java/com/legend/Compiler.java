@@ -131,11 +131,8 @@ public final class Compiler {
                                     + " library it is compiled over", id.qualified());
                 }
             }
-            // parsed at lite's level above, so typed by the engine's model compiler's rules (S1026; the merge of main at
-            // 4dfbb5b76)
             ModelContext ctx = PureModelContext.from(layer.model(), layer.index(), null,
-                    lib.checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current(),
-                    followsTheModelCompiler(com.legend.parser.GrammarLevel.LEGEND_LITE));
+                    lib.checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current());
             com.legend.planner.PlanningObserver seen = com.legend.planner.PlanningObserver.installed();
             if (seen != null) {
                 // the one text this model is (above), so a logged query replays over the same model (the audit of step
@@ -197,11 +194,8 @@ public final class Compiler {
             PureModelContext checked;
             try {
                 layer = normalizeWithSystem(NameResolver.resolveAlongside(parsed, bootFqns(), null), null, null);
-                // parsed at lite's level above, so typed by the engine's model compiler's rules (S1026; the merge of
-                // main at 4dfbb5b76)
                 checked = PureModelContext.from(layer.model(), layer.index(), null,
-                        boot().checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current(),
-                        followsTheModelCompiler(com.legend.parser.GrammarLevel.LEGEND_LITE));
+                        boot().checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current());
             } catch (com.legend.error.ModelException e) {
                 // placed in the library's text, as compileModel places a model's (the second review, 2026-11-06)
                 java.util.Optional<String> where = e.element() == null ? java.util.Optional.empty()
@@ -402,30 +396,12 @@ public final class Compiler {
      * per-unit texts).
      */
     public static ModelContext buildModel(ParsedModel parsed) {
-        return buildModel(parsed, com.legend.parser.GrammarLevel.LEGEND_LITE);
-    }
-
-    /** {@link #buildModel(ParsedModel)} for a model its caller parsed at {@code level} (the compiled context carries
-     *  whether that level is the engine's model compiler's, {@link ModelContext#followsTheModelCompiler}: which
-     *  upstream compiler's rules the typer follows where they differ, register row S1026; 2026-11-23). A caller that
-     *  parsed its sources at the platform's level (the spec's platform files, the corpus's m2 sources) names it; the
-     *  one-argument form is lite's. */
-    public static ModelContext buildModel(ParsedModel parsed, com.legend.parser.GrammarLevel level) {
         // the system metamodel store rides EVERY build (charter §4: one
         // owner, parsed elements, no parallel lane)
         Layer layer = normalizeWithSystem(NameResolver.resolveAlongside(parsed,
                 bootFqns(), null), null);
         return PureModelContext.from(layer.model(), layer.index(), null, boot().checked().without(layer.adopted()),
-                com.legend.lowering.PlatformRegistrations.current(), followsTheModelCompiler(level));
-    }
-
-    /** Whether a model parsed at {@code level} is compiled by the engine's model compiler's rules (lite's door and
-     *  legend-engine's, LEGEND_LITE and LEGEND_ENGINE), not legend-pure's (the platform's own sources): the one fact of
-     *  the parser's level the compiled context carries (S1026; until the merge of main at {@code 8d6bc27c5} the
-     *  context carried the level itself, as a second enum). */
-    private static boolean followsTheModelCompiler(com.legend.parser.GrammarLevel level) {
-        // the parser's own partition of its levels: every level but the platform's refuses the platform's dialect
-        return Objects.requireNonNull(level, "level").refusesPlatformDialect();
+                com.legend.lowering.PlatformRegistrations.current());
     }
 
     /** A normalized layer with THE index its Phase E read (T4.1 step 2):
@@ -544,11 +520,9 @@ public final class Compiler {
             all.addAll(merged);
             // the boot layer's own index is checked and then discarded: its
             // prepared elements enter every graph's index at that graph's gate
-            // (every side component rides the rebuild, the element spans too: until 2026-11-13 the seven-argument
-            // form dropped them -- the names landings, items 1 and 2, docs/rust-port/PHASE3_SHIM_DESIGN.md §10 ruling 32)
             Layer layer = normalizeLayer(new ParsedModel(all, resolved.imports(), resolved.source(),
                     resolved.elementOffsets(), resolved.elementImports(), resolved.elementSources(),
-                    resolved.unclaimedSections(), resolved.elementSpans()), null);
+                    resolved.unclaimedSections()), null);
             java.util.Map<com.legend.model.FunctionId, com.legend.model.FunctionDefinition> byId =
                     new java.util.LinkedHashMap<>();
             for (com.legend.model.PackageableElement el : layer.model().elements()) {
@@ -618,12 +592,10 @@ public final class Compiler {
                 kept.add(el);
             }
         }
-        // (the element spans ride the rebuild: until 2026-11-13 the seven-argument form dropped them -- the names
-        // landings, items 1 and 2, ruling 32)
         return kept.size() == parsed.elements().size() ? parsed
                 : new ParsedModel(kept, parsed.imports(), parsed.source(),
                         parsed.elementOffsets(), parsed.elementImports(),
-                        parsed.elementSources(), parsed.unclaimedSections(), parsed.elementSpans());
+                        parsed.elementSources(), parsed.unclaimedSections());
     }
 
     /**
@@ -676,12 +648,9 @@ public final class Compiler {
             }
             own.add(el);
         }
-        // (the element spans ride the rebuild: until 2026-11-13 the seven-argument form dropped them -- the names
-        // landings, items 1 and 2, ruling 32)
         Layer user = normalizeLayer(adopted.isEmpty() ? graph
                 : new ParsedModel(own, graph.imports(), graph.source(), graph.elementOffsets(),
-                        graph.elementImports(), graph.elementSources(), graph.unclaimedSections(),
-                        graph.elementSpans()), walls, library);
+                        graph.elementImports(), graph.elementSources(), graph.unclaimedSections()), walls, library);
         NormalizedModel sys = boot.model();
         List<com.legend.model.PackageableElement> elements = new java.util.ArrayList<>(
                 user.model().elements().size() + library.size() + sys.elements().size());
@@ -740,18 +709,11 @@ public final class Compiler {
      * still throw — a genuine bug must fail the build.
      */
     public static BuiltModule buildModule(ParsedModel parsed) {
-        return buildModule(parsed, com.legend.parser.GrammarLevel.LEGEND_LITE);
-    }
-
-    /** {@link #buildModule(ParsedModel)} for a module its caller parsed at {@code level} (as
-     *  {@link #buildModel(ParsedModel, com.legend.parser.GrammarLevel)}; 2026-11-23, S1026). */
-    public static BuiltModule buildModule(ParsedModel parsed, com.legend.parser.GrammarLevel level) {
         java.util.Map<String, String> walls = new java.util.LinkedHashMap<>();
         Layer layer = normalizeWithSystem(NameResolver.resolveAlongside(parsed,
                 bootFqns(), walls), walls);
         PureModelContext ctx = PureModelContext.from(layer.model(), layer.index(), walls,
-                boot().checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current(),
-                followsTheModelCompiler(level));
+                boot().checked().without(layer.adopted()), com.legend.lowering.PlatformRegistrations.current());
         return new BuiltModule(ctx, walls);
     }
 

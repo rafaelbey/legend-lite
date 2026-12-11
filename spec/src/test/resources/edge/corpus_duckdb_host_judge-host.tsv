@@ -5571,7 +5571,7 @@ meta::relational::tests::tds::tdsWindow::testPercentileWindowFunction	8	meta::pu
 meta::relational::tests::tds::window::routing::testExecutionPlanGeneration	0	meta::pure::functions::asserts::assertEquals	FAIL	DataError: Catalog Error: Table with name "AccountSchema.AccountTable" does not exist because schema "AccountSchema" does not exist. | LINE 4:   FROM "AccountSchema"."AccountTable" AS t0 | ^
 meta::relational::tests::typeInference::testDynaAndOrInference	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseInference	0	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	FAIL	AssertFailed: expected: "DECIMAL(4, 1)", actual: "DOUBLE"
+meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Double	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Integer	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaCaseWithDecimalInference_Decimal_Numeric	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::typeInference::testDynaComplexInference1	0	meta::pure::functions::asserts::assertEquals	PASS

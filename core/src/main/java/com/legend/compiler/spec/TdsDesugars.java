@@ -135,7 +135,6 @@ final class TdsDesugars {
                 && af.parameters().size() == 2
                 && literalColName(af.parameters().get(1)) != null) {
             TypedSpec nrecv = synth(af.parameters().get(0), env);
-            t.typedOnce(af.parameters().get(0), nrecv, env);   // typed once (REPEAT-7): the isEmpty read or the generic route
             if (Typer.tdsReceiver(nrecv.info().type())) {
                 boolean notNull = rowGetter(af, com.legend.builtin.NativeFn.RowGetter.IS_NOT_NULL);
                 String ncol = java.util.Objects.requireNonNull(
@@ -159,7 +158,6 @@ final class TdsDesugars {
                 && rowGetter(g, com.legend.builtin.NativeFn.RowGetter.GET) && g.parameters().size() == 2
                 && g.parameters().get(1) instanceof CString gc) {
             TypedSpec grecv0 = synth(g.parameters().get(0), env);
-            t.typedOnce(g.parameters().get(0), grecv0, env);   // typed once (REPEAT-8): the desugared if or the generic route
             if (Typer.tdsReceiver(grecv0.info().type())) {
                 if (erasedRow(grecv0)) {
                     TypedSpec cell = erasedCell(grecv0, gc.value());
@@ -181,7 +179,6 @@ final class TdsDesugars {
         if (rowGetter(af, com.legend.builtin.NativeFn.RowGetter.GET) && af.parameters().size() == 2
                 && af.parameters().get(1) instanceof CString gcol) {
             TypedSpec grecv = synth(af.parameters().get(0), env);
-            t.typedOnce(af.parameters().get(0), grecv, env);   // typed once (REPEAT-9): the cell read or the generic route
             if (Typer.tdsReceiver(grecv.info().type())) {
                 if (erasedRow(grecv)) {
                     // the engine's get is Any[1] (tds.pure); the cell under the
@@ -249,18 +246,6 @@ final class TdsDesugars {
         return null;
     }
 
-    /** Whether {@code af} is the platform's form {@code form}: the call resolves to the form's full name (exactly, or
-     *  among a bare call's referents), or is a bare spelling nothing declares, read by its spelling as
-     *  {@link com.legend.compiler.ResolvedNames#form} reads one. A user's function of the form's name is never the
-     *  form: until 2026-11-17 any name ending in {@code ::<the form's name>} matched ({@code Member.matches}), so a
-     *  user's {@code my::p::union(1, 2)} was desugared to the TDS union, typed Integer[*] and planned as a dedup UNION
-     *  of 1 and 2 (run, port-scratch/typer1b/research/ask15e; the owner's ruling 44, ASK 15 (e), the typer slice's
-     *  stage 1c). */
-    static boolean isForm(com.legend.builtin.NativeFn.Member form, AppliedFunction af) {
-        List<String> refs = com.legend.compiler.ResolvedNames.referents(af);
-        return refs.isEmpty() ? form.matches(af.function()) : refs.contains(form.fqn());
-    }
-
     static String stripQuotes(String name) {
         return name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")
                 ? name.substring(1, name.length() - 1) : name;
@@ -318,7 +303,8 @@ final class TdsDesugars {
         }
         // paginated(set, page, size) — real pure collectionExtension.pure:236
         // body verbatim: slice((page-1)*size, page*size)
-        if (isForm(com.legend.builtin.NativeFn.TyperForm.PAGINATED, af) && af.parameters().size() == 3) {
+        if (com.legend.builtin.NativeFn.TyperForm.PAGINATED.matches(af.function())
+                && af.parameters().size() == 3) {
             ValueSpecification pg = af.parameters().get(1);
             ValueSpecification sz = af.parameters().get(2);
             // arithmetic in the parser's (= the engine's) COLLECTION form:
@@ -339,7 +325,7 @@ final class TdsDesugars {
         // union(a, b) — SQL UNION: distinct over the concatenation (the
         // same shape is pure's collection set-union, so both spellings
         // mean exactly this)
-        if (isForm(com.legend.builtin.NativeFn.TyperForm.UNION, af) && af.parameters().size() == 2) {
+        if (com.legend.builtin.NativeFn.TyperForm.UNION.matches(af.function()) && af.parameters().size() == 2) {
             // union(a, [b,c,d]) — the collection overload chains the
             // concatenation member by member
             ValueSpecification acc = af.parameters().get(0);
@@ -794,9 +780,7 @@ final class TdsDesugars {
             return null;    // schema unknown (executeInDb rows): the ordinary typing serves it
         }
         if (k < 0 || k >= prt.columns().size()) {
-            // ruling 29's policy 2 (2026-11-16, the typer slice's stage 1a item 5): it was a raw IllegalStateException
-            // (legend-pure's run-time words, raised at typing); a kind since main's D1.6/W7, worded by the product and,
-            // for upstream's clients, by the edge -- the same words (merged 2026-11-30)
+            // a kind, worded by the product and, for upstream's clients, by the edge (D1.6, W7)
             throw new com.legend.error.TypeInferenceException(com.legend.error.CompileKind.ELEMENT_AT_OFFSET,
                     List.of(String.valueOf(k), String.valueOf(prt.columns().size())));
         }
@@ -898,7 +882,6 @@ final class TdsDesugars {
      * loud, never a silent string. Null = arg0 not Enumeration-shaped. */
     @com.legend.base.Nullable TypedSpec extractEnumValueFold(AppliedFunction af, Env env) {
         TypedSpec e0 = synth(af.parameters().get(0), env);
-        t.typedOnce(af.parameters().get(0), e0, env);   // typed once (REPEAT-17): declined, the generic path types it again
         if (!(e0.info().type() instanceof Type.GenericType gt)
                 || !gt.rawFqn().equals(com.legend.compiler.element.type.PlatformTypes.ENUMERATION)
                 || gt.arguments().size() != 1

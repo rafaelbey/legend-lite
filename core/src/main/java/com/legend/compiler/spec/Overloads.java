@@ -194,21 +194,12 @@ final class Overloads {
         java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
         if (!(recv.info().multiplicity() instanceof Multiplicity.Bounded rb1
                 && rb1.lower() == 1)) {
-            // a [0..1] receiver at legend-engine's multiplicity (ASK 5, the typer slice's stage 1d, item 3): its
-            // automap, as the type-checker's own routes (Typer.automap); it was trustOne($v), ledger cluster 48
-            return synth(Typer.automap(af), env);
+            // the same [0..1]-runs-like-[1] conformance spelling as the
+            // main derived route (ledger cluster 48)
+            qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
+                    List.of(qargs.get(0))));
         }
         com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-owned:dot" : "qp-owned:call", simple, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
-        // typed once (REPEAT-13): the value arguments checkGeneric typed, typed again by the body call (a lambda or a
-        // function-valued helper typed against the native's signature is not a repeat: typed again, as before)
-        if (a.args().size() == af.parameters().size()) {
-            for (int i = 0; i < af.parameters().size(); i++) {
-                ValueSpecification p = af.parameters().get(i);
-                if (!DeferredArgs.deferredArg(p) && !(p instanceof AppliedFunction call && functionValuedHelperCall(call))) {
-                    t.typedOnce(p, a.args().get(i), env);
-                }
-            }
-        }
         return applyGeneric(Calls.exact(d.bodyFunctionFqn(), qargs), env);
     }
 
@@ -258,8 +249,7 @@ final class Overloads {
             if (v instanceof com.legend.compiler.spec.typed.TypedVariable tv) {
                 com.legend.protocol.spec.ValueSpecification raw = env.aliasOf(tv.name());
                 if (raw != null && !(raw instanceof com.legend.protocol.spec.Variable)) {
-                    TypedSpec atLet = t.letTyping(raw, env);   // typed once (REPEAT-15): the let's own typing
-                    return atLet != null ? atLet : t.synth(raw, env);
+                    return t.synth(raw, env);
                 }
             }
             return v;
@@ -413,13 +403,7 @@ final class Overloads {
         // `filter(r:TDSRow[1]|…)`) must never be captured by the splice.
         // and a function generic over relations renames the columns its body makes for its own use, before the
         // call's arguments are in it (ColumnHygiene; the user, 2026-10-27)
-        // names by place (the owner's ruling 42, ASK 2): the expansion's own renamer, its fresh names skipping every
-        // name the body, the call's arguments and the typing environment at the call use, so no fresh binder captures
-        // or shadows a variable in scope there
-        java.util.Set<String> avoid = AlphaRename.namesIn(java.util.stream.Stream.concat(
-                java.util.stream.Stream.of(folded.body().get(0)), af.parameters().stream()).toList());
-        avoid.addAll(env.names());
-        ValueSpecification own = new AlphaRename(avoid).apply(folded.body().get(0));
+        ValueSpecification own = alpha.apply(folded.body().get(0));
         boolean generic = RelationGenerics.of(chosen);
         ColumnHygiene.Renamed hygienic = generic
                 ? columns.apply(own, chosen.returnType(), takenColumns(af, a))
@@ -437,10 +421,6 @@ final class Overloads {
             if (hygienic.written().isEmpty() || said == null) {
                 throw e;
             }
-            // the rewrap keeps a schema invariant's class (restored): until 2026-11-17 it was demoted to a plain
-            // TypeInferenceException when the expansion renamed columns, so checkWithDeferred's loop, which stops at
-            // a SchemaInvariantException, tried the next candidate (the owner's ruling 44, ASK 1 (b'); register row
-            // S1012; the typer slice's stage 1c)
             throw restored(e, hygienic);
         } finally {
             normalizing.pop();
@@ -452,46 +432,29 @@ final class Overloads {
      *  the user wrote; any other error (no record: lite's words alone) its message restored, wrapping it (one with no
      *  message as it is). */
     private static TypeInferenceException restored(TypeInferenceException e, ColumnHygiene.Renamed hygienic) {
-        // a schema invariant keeps its class (the port's ruling 44, ASK 1 (b'), S1012; merged 2026-11-30 into main's
-        // record-keeping restore)
-        boolean invariant = e instanceof SchemaInvariantException;
         com.legend.error.ErrorRecord r = e.record();
         if (r != null) {
-            com.legend.error.ErrorRecord back = new com.legend.error.ErrorRecord(r.code(),
+            return new TypeInferenceException(new com.legend.error.ErrorRecord(r.code(),
                     r.values().stream().map(hygienic::restore).toList(), r.position(), r.frames().stream()
                             .map(f -> new com.legend.error.ErrorRecord.Frame(f.kind(),
-                                    f.values().stream().map(hygienic::restore).toList())).toList());
-            return invariant ? new SchemaInvariantException(back) : new TypeInferenceException(back);
+                                    f.values().stream().map(hygienic::restore).toList())).toList()));
         }
         String said = e.getMessage();
         // no message: nothing written to restore
-        return said == null ? e
-                : invariant ? new SchemaInvariantException(hygienic.restore(said), e)
-                : new TypeInferenceException(hygienic.restore(said), e);
+        return said == null ? e : new TypeInferenceException(hygienic.restore(said), e);
     }
 
     /** Every column name a call's tables have and its arguments name: what an expansion's fresh names avoid. */
     private static java.util.Set<String> takenColumns(AppliedFunction af, Application a) {
         java.util.Set<String> taken = new java.util.HashSet<>();
         for (TypedSpec arg : a.args()) {
-            relationColumnsIn(arg, taken);
+            Type.RelationType r = Type.schemaView(arg.info().type());
+            if (r != null) {
+                r.columns().forEach(c -> taken.add(c.name()));
+            }
         }
         af.parameters().forEach(p -> columnNamesIn(p, taken));
         return taken;
-    }
-
-    /** Every column of every relation in a typed tree (names by place, the owner's ruling 42, ASK 2; 2026-11-16): an
-     *  expansion's per-expansion counter skips them, so a fresh working column never equals a column of a relation the
-     *  call reads, an earlier expansion's working columns inside it included, and two expansions' columns never meet in
-     *  one SELECT. */
-    private static void relationColumnsIn(TypedSpec n, java.util.Set<String> into) {
-        Type.RelationType r = Type.schemaView(n.info().type());
-        if (r != null) {
-            r.columns().forEach(c -> into.add(c.name()));
-        }
-        for (TypedSpec c : n.children()) {
-            relationColumnsIn(c, into);
-        }
     }
 
     private static void columnNamesIn(ValueSpecification v, java.util.Set<String> into) {
@@ -627,24 +590,24 @@ final class Overloads {
             subst.put(chosen.parameters().get(i).name(), af.parameters().get(i));
         }
         return SourceSubst.substitute(
-                new AlphaRename(AlphaRename.namesIn(java.util.stream.Stream.concat(
-                        java.util.stream.Stream.of(folded.body().get(0)), af.parameters().stream()).toList()))
-                        .apply(folded.body().get(0)), subst);
+                alpha.apply(folded.body().get(0)), subst);
     }
 
-    /** Fresh working-column names for expanded generic bodies (names by place: a counter per expansion). */
+    /** Fresh binder names for inlined bodies (one counter per typer). */
+    private final AlphaRename alpha = new AlphaRename();
+
+    /** Fresh working-column names for expanded generic bodies (one counter per typer). */
     private final ColumnHygiene columns = new ColumnHygiene(this::functionCandidates);
 
     /** α-hygiene for a body about to be spliced under caller scope (the
      * UserCallInliner rule at source level) — shared with StaticFold's
      * user-call inlining. */
     ValueSpecification alphaRename(ValueSpecification v) {
-        return new AlphaRename(AlphaRename.namesIn(List.of(v))).apply(v);
+        return alpha.apply(v);
     }
 
-    /** {@code body} renamed apart for one static inlining, its fresh names skipping {@code avoid}. */
-    AlphaRename.Apart renameApart(List<String> parameters, ValueSpecification body, java.util.Set<String> avoid) {
-        return new AlphaRename(avoid).apart(parameters, body);
+    AlphaRename.Apart renameApart(List<String> parameters, ValueSpecification body) {
+        return alpha.apart(parameters, body);
     }
 
     /** The generic application rule without emitting a node — the CHECK
@@ -1134,14 +1097,12 @@ final class Overloads {
             // source-level let-inlining (pure lets are value bindings —
             // β-substitution is exact, and the single-expression result
             // drops nothing at lowering). Non-let intermediates stay loud.
-            // ASK 8 (b) (the owner's ruling 44, 2026-11-17; the typer slice's stage 1c): the folded lambda and its
-            // untracked let nodes from one substitution
-            SourceSubst.Folded tracked = SourceSubst.inlineLetsTracked(lam);
-            if (tracked == null) {
+            LambdaFunction folded = SourceSubst.inlineLets(lam);
+            if (folded == null) {
                 multiStatement = true;   // the shared body rule, once params are in scope
             } else {
-                untracked = tracked.untracked();
-                lam = tracked.lambda();
+                untracked = SourceSubst.untrackedLetNodes(lam);
+                lam = folded;
             }
         }
 
@@ -1190,7 +1151,6 @@ final class Overloads {
                     && lf2.parameters().size() == 2
                     && lf2.parameters().get(0) instanceof CString ln) {
                 TypedSpec val = synth(lf2.parameters().get(1), lambdaScope);
-                t.letTyped(lf2.parameters().get(1), val, lambdaScope);   // typed once (REPEAT-14/15)
                 lambdaScope = lambdaScope.withLet(ln.value(), val.info(),
                         lf2.parameters().get(1));
                 typedStmts.add(new com.legend.compiler.spec.typed.TypedLet(

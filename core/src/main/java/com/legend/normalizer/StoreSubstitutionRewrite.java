@@ -37,9 +37,6 @@ final class StoreSubstitutionRewrite {
         if (subs.isEmpty()) {
             return cm;
         }
-        // an include substituting one store twice is refused first, by resolveAllStores (legend-pure's "Store
-        // substitution error: multiple substitutions for"; since 2026-11-15, the normalizer's second batch, item 1,
-        // SSR:40-43): the merge below keeps the last only for a spelling resolveAllStores did not see
         return applyWith(cm, subs.stream().collect(Collectors.toMap(
                 MappingInclude.StoreSubstitution::originalStore,
                 MappingInclude.StoreSubstitution::replacementStore,
@@ -137,15 +134,9 @@ final class StoreSubstitutionRewrite {
                             j.enumMapped());
             case PropertyMapping.Expression e -> new PropertyMapping.Expression(
                     e.propertyName(), op(e.expression(), m));
-            // the block's declared ~primaryKey kept, its stores substituted: legend-engine keeps an embedded set's
-            // declared primary key (read: RelationalParseTreeWalker.java:1289-1290; an include's substitution rewrites
-            // no included set, MappingIncludedMappingHandler.java:39-46). Until 2026-11-15 the rebuilt block lost it
-            // (the normalizer's second batch, item 1, SSR:137; the first batch's 6419dec51 the same loss in
-            // AssociationSynthesis)
             case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(
                     e.propertyName(),
-                    e.propertyMappings().stream().map(x -> pm(x, m)).toList(),
-                    e.primaryKey().stream().map(k -> op(k, m)).toList());
+                    e.propertyMappings().stream().map(x -> pm(x, m)).toList());
             case PropertyMapping.InlineEmbedded ie -> ie;
             case PropertyMapping.OtherwiseEmbedded oe ->
                     new PropertyMapping.OtherwiseEmbedded(oe.propertyName(),
@@ -285,27 +276,6 @@ final class StoreSubstitutionRewrite {
                             com.legend.error.CompileKind.DUPLICATE_MAPPING_INCLUDE,
                             List.of(included, md.qualifiedName()), md.qualifiedName());
                 }
-                // one store substituted twice in one include is legend-pure's refusal, in its words (5.99.0
-                // MappingValidator.java:351-355, the include's substitutions keyed by the store each original resolves
-                // to). Until 2026-11-15 the last pair won (the normalizer's second batch, item 1, SSR:40-43;
-                // ENGINE-SOURCED, read: legend-engine 4.145.0's parser keeps no pair of an include that writes more
-                // than one, CorePureGrammarParser.java:504-516, as lite's engine dialect does, so the several-pair form
-                // is legend-pure's grammar, lite's own dialect). Checked once the include and the store resolve, as
-                // legend-pure checks a substitution's resolved stores: an include of a mapping the model has not keeps
-                // its own refusal ("Can't find mapping")
-                java.util.Set<String> originals = new java.util.HashSet<>();
-                for (MappingInclude.StoreSubstitution sub : inc.substitutions()) {
-                    var originalDb = model.findDatabase(sub.originalStore());
-                    if (fqn == null || originalDb.isEmpty()) {
-                        continue;
-                    }
-                    String original = originalDb.get().qualifiedName();
-                    if (!originals.add(original)) {
-                        throw new ModelException(LegendCompileException.Phase.MODEL,
-                                "Store substitution error: multiple substitutions for " + original,
-                                md.qualifiedName());
-                    }
-                }
                 if (fqn != null) {
                     incs.add(fqn);
                 }
@@ -440,11 +410,10 @@ final class StoreSubstitutionRewrite {
      * trio): a mapping spelling {@code [db]} under
      * {@code import a::b::*} means {@code a::b::db} — global
      * unique-simple-name resolution silently picks a SAME-NAMED shared
-     * store instead (the corpus's {@code tests::db}). An unqualified ref
-     * whose scope-qualified candidate is a REGISTERED database is refused
-     * (step D qualifies a mapping's store refs; since 2026-11-14 that is the
-     * model's error, no longer a rewrite to the FQN: ruling 30, no text
-     * reached it); everything else is untouched.
+     * store instead (the corpus's {@code tests::db}). Unqualified refs
+     * whose scope-qualified candidate is a REGISTERED database rewrite to
+     * the FQN; everything else is untouched (the lenient simple-name
+     * fallback still serves scope-less models).
      */
     static LegacyMappingDefinition qualifyStoreRefs(LegacyMappingDefinition md,
             com.legend.compiler.ModelBuilder model) {
@@ -454,6 +423,7 @@ final class StoreSubstitutionRewrite {
         }
         java.util.Set<String> raws = new java.util.LinkedHashSet<>();
         collectDatabases(md, raws);
+        Map<String, String> q = new java.util.LinkedHashMap<>();
         for (String r : raws) {
             if (r == null || r.contains("::") || model.hasDatabaseExact(r)) {
                 continue;
@@ -471,23 +441,21 @@ final class StoreSubstitutionRewrite {
                 String cand = w + "::" + r;
                 if (model.hasDatabaseExact(cand)) {
                     if (!cand.equals(current)) {
-                        // a store spelling step D left unqualified that an import of the mapping's section names: the
-                        // model's error, in the words of the association lookups beside this one ("XStore mapping
-                        // references unknown association", ModelJoin's: ad86fa895 called them store lookups; corrected
-                        // 2026-11-15, the normalizer batch, item 10).
-                        // Until 2026-11-14 this rewrote the spelling to the import's database, a Phase-D fallback no
-                        // text reached -- 0 rewrites over the 74,292 front-oracle asks and the slice's cases, strict
-                        // and tolerant (ruling 30, the normalizer slice's measuring run; invariant 4)
-                        throw new com.legend.error.ModelException(
-                                com.legend.error.LegendCompileException.Phase.NORMALIZE,
-                                "Mapping references unknown database '" + r + "' (name resolution left it"
-                                        + " unqualified; the import '" + w + "::*' names '" + cand + "'); mapping="
-                                        + md.qualifiedName());
+                        q.put(r, cand);
                     }
                     break;
                 }
             }
         }
-        return md;
+        if (q.isEmpty()) {
+            return md;
+        }
+        LegacyMappingDefinition out = md.withClassMappings(
+                md.classMappings().stream().map(cm -> applyWith(cm, q)).toList());
+        return new LegacyMappingDefinition(out.qualifiedName(), out.includes(),
+                out.classMappings(),
+                out.associationMappings().stream()
+                        .map(am -> applyAssoc(am, q)).toList(),
+                out.enumerationMappings());
     }
 }

@@ -265,8 +265,7 @@ public final class TypedAnswers {
         @SuppressWarnings("unchecked")
         Set<FunctionId> adopted = (Set<FunctionId>) component(layer, "adopted");
         return PureModelContext.from(nm, index, walls, BOOT_CHECKED.without(adopted),
-                LIVE_REGISTRATIONS ? com.legend.lowering.PlatformRegistrations.current() : REGISTRATIONS,
-                level != com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
+                LIVE_REGISTRATIONS ? com.legend.lowering.PlatformRegistrations.current() : REGISTRATIONS);
     }
 
     /** {@code --live-registrations}: F handed the registrations Compiler.buildModel hands it (the lowering's own

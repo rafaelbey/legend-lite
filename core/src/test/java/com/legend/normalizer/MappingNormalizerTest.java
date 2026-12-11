@@ -5532,9 +5532,7 @@ class MappingNormalizerTest {
                 Object[] args = new Object[c.getParameterCount()];
                 var ps = c.getParameterTypes();
                 for (int i = 0; i < args.length; i++) {
-                    // a long for a VARCHAR's size (2026-11-14, the normalizer batch, item 1: the size is a long)
                     args[i] = ps[i] == int.class ? 1
-                            : ps[i] == long.class ? 1L
                             : ps[i] == com.legend.model.RelationalDataType.class
                                     ? new com.legend.model.RelationalDataType.Integer_()
                                     : null;
@@ -5545,73 +5543,5 @@ class MappingNormalizerTest {
             throw new RuntimeException(v + ": " + e, e);
         }
         throw new IllegalStateException("no ctor: " + v);
-    }
-
-    // ---- the normalizer's second batch, item 1 (MN:539; ruling 37 (b)); moved here from NormalizerBatch2Test
-    // 2026-11-15, unchanged: its text is the clean-sheet (mapping-as-function) form, LITE-DESIGN-mapping-as-function,
-    // which this declared extension host carries (OwnDialectCensusTest) ----
-
-    private static final String CLEAN_SHEET_INCLUDE = """
-            ###Pure
-            Enum w::E { A, B }
-            Class w::P { e: w::E[0..1]; }
-            function w::pf(): w::P[*]
-            {
-              #>{w::Db.T}# -> map(r | ^w::P(e = if($r.CODE == 'a', |w::E.A, |w::E.B)))
-            }
-
-            ###Relational
-            Database w::Db
-            (
-              Table T (ID INTEGER PRIMARY KEY, CODE VARCHAR(20))
-            )
-
-            ###Mapping
-            Mapping w::Base
-            (
-              w::E: EnumerationMapping EM { A: 'a', B: 'b' }
-            )
-            Mapping w::M
-            (
-              include w::Base
-              *w::P: Relational { w::pf }
-            )
-            """;
-
-    @Test
-    @DisplayName("item 1 (MN:539): a clean-sheet mapping's enumeration mappings hold its includes'")
-    void aCleanSheetMappingsEnumerationMappingsHoldItsIncludes() {
-        // LITE-ONLY (the engine has no clean-sheet door): the legacy door's list is include-flattened and its readers
-        // take it so; until 2026-11-15 the clean-sheet door kept its own alone
-        com.legend.compiler.element.PureModelContext ctx =
-                (com.legend.compiler.element.PureModelContext) com.legend.Compiler.compileModel(
-                        CLEAN_SHEET_INCLUDE);
-        assertEquals(List.of("EM"), ctx.findMapping("w::M").orElseThrow().enumerationMappings().stream()
-                .map(com.legend.model.EnumerationMapping::mappingId).toList());
-    }
-
-    @Test
-    @DisplayName("step 0: a clean-sheet includer's include walk skips a mapping the model has not, the legacy door's refuses it")
-    void aCleanSheetIncludersWalkSkipsAMissingIncludeWhereTheLegacyWalkRefusesIt() {
-        // the element slice, step 0 (2026-11-15): the clean-sheet door's include walk is MappingClosures' one walk
-        // (includedEnumerationMappings), entered with the clean-sheet mapping's name and includes; an included mapping
-        // the model has not is skipped by that door, as walkIncludedEnums skipped it before (the base answers the
-        // same three texts the same way), where a legacy includer's own walk refuses it. The texts are
-        // CLEAN_SHEET_INCLUDE's, changed in place (no text block of their own: the dialect census counts them)
-        String direct = CLEAN_SHEET_INCLUDE.replace("  include w::Base\n", "  include w::Base\n  include w::Missing\n");
-        com.legend.compiler.element.PureModelContext ctx =
-                (com.legend.compiler.element.PureModelContext) com.legend.Compiler.compileModel(direct);
-        assertEquals(List.of("EM"), ctx.findMapping("w::M").orElseThrow().enumerationMappings().stream()
-                .map(com.legend.model.EnumerationMapping::mappingId).toList());
-        String nested = CLEAN_SHEET_INCLUDE.replace("Mapping w::Base\n(\n", "Mapping w::Base\n(\n  include w::Missing\n");
-        com.legend.error.ModelException e = org.junit.jupiter.api.Assertions.assertThrows(
-                com.legend.error.ModelException.class, () -> com.legend.Compiler.compileModel(nested));
-        assertEquals("w::Base", e.element());
-        assertTrue(e.getMessage().endsWith("Can't find mapping 'w::Missing'"), e.getMessage());
-        com.legend.Compiler.BuiltModule module = com.legend.Compiler.buildModule(
-                com.legend.Compiler.parseModel(nested));
-        assertEquals(java.util.Map.of("w::Base", "Can't find mapping 'w::Missing'"), module.walls());
-        assertEquals(List.of("EM"), module.context().findMapping("w::M").orElseThrow().enumerationMappings().stream()
-                .map(com.legend.model.EnumerationMapping::mappingId).toList());
     }
 }

@@ -362,8 +362,9 @@ class RefusalsNotCrashesTest {
         assertEquals(top, topModule.context().mappingAssociationPoison("t::M", "t::Firm_Person").orElseThrow());
 
         String nested = "nested ModelJoin 't::B_C' needs two distinct lambda parameter names; got [u, u]";
-        assertEquals(List.of("[10:1] Can't find property 'name' in class 't::B'"),
-                strict(NESTED_MODEL_JOIN_PARAMETERS_OF_ONE_NAME));
+        // the strict build refuses at the nested hop first, in its words above, since stage J (2026-12-11, rulings
+        // 59-60): 47d13b73f (d)'s deferral of it undone, so B_C's own refusal in the engine's words is not reached
+        assertEquals(List.of("[10:1] " + nested), strict(NESTED_MODEL_JOIN_PARAMETERS_OF_ONE_NAME));
         Compiler.BuiltModule nestedModule = module(NESTED_MODEL_JOIN_PARAMETERS_OF_ONE_NAME);
         assertEquals(Map.of(), nestedModule.walls());
         assertEquals(nested, nestedModule.context().mappingAssociationPoison("t::M", "t::A_B").orElseThrow());
@@ -372,7 +373,7 @@ class RefusalsNotCrashesTest {
 
         String pureEnd = "nested ModelJoin 't::B_C' has a Pure-set end — the property-space route covers XStore"
                 + " only so far (mapping=t::M)";
-        assertEquals(List.of(), strict(NESTED_MODEL_JOIN_TO_A_PURE_END));
+        assertEquals(List.of("[10:1] " + pureEnd), strict(NESTED_MODEL_JOIN_TO_A_PURE_END));
         Compiler.BuiltModule pureModule = module(NESTED_MODEL_JOIN_TO_A_PURE_END);
         assertEquals(Map.of(), pureModule.walls());
         assertEquals(pureEnd, pureModule.context().mappingAssociationPoison("t::M", "t::A_B").orElseThrow());
@@ -402,32 +403,6 @@ class RefusalsNotCrashesTest {
         assertEquals(List.of("[5:1] " + refusal), strict(EXTENDS_A_MISSING_CLASS));
     }
 
-    // ---- ModelNormalizer: a synthesized body's unresolvable name, in a mapping D walled (the normalizer batch, item 7) ----
-
-    private static final String SYNTHESIZED_BODY_AMBIGUOUS = """
-            Class t::Person { name: String[1]; firmId: Integer[1]; }
-            Class t::Firm { id: Integer[1]; }
-            Class u::Person { x: String[1]; }
-            ###Mapping
-            import t::*;
-            import u::*;
-            Mapping t::M (
-              Person: Pure { ~src Person name: $src.name }
-            )
-            """;
-
-    @Test
-    @DisplayName("a synthesized body's ambiguous name walls its element in a module build, not a raw ResolutionException")
-    void aSynthesizedBodysAmbiguousNameWallsItsElement() {
-        // 2026-11-15 (the normalizer batch, item 7c, LITE-ONLY): E.6's ResolutionException is attributed to the element
-        // the body came from -- the strict build refuses the model naming it, the module build walls it (D walled
-        // t::M in the same words first, so its wall stands) and drops the function; it escaped the module build
-        String ambiguous = "ambiguous reference 'Person' — matches via imports: [t::Person, u::Person]."
-                + " Use a fully qualified name.";
-        assertEquals(List.of("[7:1] " + ambiguous), strict(SYNTHESIZED_BODY_AMBIGUOUS), "D refuses it first, as before");
-        assertEquals(Map.of("t::M", ambiguous), module(SYNTHESIZED_BODY_AMBIGUOUS).walls());
-    }
-
     // ---- RelOpTranslator: a hash or convertDate at an arity its arm does not take (the normalizer batch, item 7) ----
 
     private static String hashed(String call) {
@@ -441,16 +416,13 @@ class RefusalsNotCrashesTest {
     }
 
     @Test
-    @DisplayName("md5(), md5(a, b) and convertDate() are refused by name, not an ArrayIndexOutOfBoundsException or a dropped argument")
+    @DisplayName("md5() and convertDate() are refused by name, not an ArrayIndexOutOfBoundsException")
     void aHashOrConvertDateAtAnotherArityIsRefusedByName() {
-        // 2026-11-15 (ruling 29's second policy; md5(a, b) ENGINE-SOURCED): the engine compiles each and refuses a query
-        // reading it when it plans ("No matched function in function registry for - md5(<UNKNOWN_TYPE>,
-        // <UNKNOWN_TYPE>)", asked of legend-engine 4.145.0), so the refusal defers, a poison of the class, as the
-        // TRANSLATED shape refusal beside it; md5() and convertDate() were a raw ArrayIndexOutOfBoundsException, md5(a, b)
-        // dropped b
+        // 2026-11-15 (ruling 29's second policy): the refusal defers, a poison of the class, as the TRANSLATED shape
+        // refusal beside it; md5() and convertDate() were a raw ArrayIndexOutOfBoundsException. md5(a, b) is hash(a), its
+        // b dropped, as main has it (stage J, 2026-12-11, rulings 59-60: its refusal undone)
         for (String[] c : new String[][] {
                 {"md5()", "md5", "0 arguments", "MD5"},
-                {"md5([t::DB] T.NAME, [t::DB] T.A)", "md5", "2 arguments", "MD5"},
                 {"convertDate()", "convertDate", "0 arguments", "CONVERT_DATE"}}) {
             String text = hashed(c[0]);
             assertEquals(List.of(), strict(text), c[0] + ": a deferred refusal, the class poisoned");

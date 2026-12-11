@@ -495,14 +495,6 @@ final class Typer {
         return ruleAtTheCall(comparison).answersAKeptComparisonByItsTypes();
     }
 
-    /** Whether the edition's rows leave an {@code in} over written values and a literal {@code if} of the program's
-     *  in a row's value to the database, as legend-engine plans them (the owner's ruling 56, 2026-12-09:
-     *  legend-engine's edition row, {@code EditionRules.writtenValuesAreTheDatabases}); the inliner asks it
-     *  ({@code UserCallInliner.writtenValuesAreTheDatabases}). */
-    boolean writtenValuesAreTheDatabases() {
-        return com.legend.compiler.spec.edition.EditionRules.writtenValuesAreTheDatabases(edition);
-    }
-
     /** Whether {@code n} holds the setting's answer for a comparison across types written in the query. */
     boolean holdsAQueryAnswer(TypedSpec n) {
         if (queryAnswers.isEmpty()) {
@@ -542,21 +534,6 @@ final class Typer {
         return node;
     }
 
-    /**
-     * A QUALIFIED PROPERTY OVER A RECEIVER NOT EXACTLY [1], as legend-engine types it (HelperValueSpecificationBuilder
-     * :284-316; register S5): {@code receiver->map(v|$v.q(args))}, the body's multiplicity joined with the
-     * receiver's; the caller synthesizes it. A [0..1] receiver too (ASK 5, the typer slice's stage 1d, item 3): it was
-     * {@code trustOne($v)}, the body typed at its own multiplicity (ledger cluster 48). The zero-argument derived read
-     * keeps its trustOne (accessProperty: testQualifierWithInThroughJoin's plan, engine-sourced).
-     */
-    static ValueSpecification automap(AppliedFunction af) {
-        Variable mv = new Variable("v_qam");
-        java.util.List<ValueSpecification> inner = new ArrayList<>(af.parameters());
-        inner.set(0, mv);
-        return Calls.platform("map", List.of(af.parameters().get(0),
-                new LambdaFunction(List.of(mv), List.of(af.withParameters(inner)))));
-    }
-
     /** Synthesis (inference) mode: produce the node and its intrinsic type. */
     TypedSpec synth(ValueSpecification vs, Env env) {
         // an argument of a generic call already typed, met again in the call's inlined body (Overloads.inlineNormalized):
@@ -574,71 +551,6 @@ final class Typer {
                 && callerLambdas.containsKey(written)) {
             return asItsAuthors(written, () -> synth(vs, env));
         }
-        // typing each subtree once (the owner's ruling 44, ASK 2's open half; the typer slice's stage 1c,
-        // 2026-11-17): a subtree a pure-repeat site typed already, met again in the same environment while the synth
-        // call that typed it runs, is its typing, not a second one (until then typed again, the answer the same)
-        TypedOnce once = typedOnce.isEmpty() ? null : typedOnce.get(vs);
-        if (once != null && once.env() == env) {
-            return once.typing();
-        }
-        int mark = typedOnceUndo.size();
-        try {
-            return synthOnce(vs, env);
-        } finally {
-            while (typedOnceUndo.size() > mark) {
-                Object[] undo = typedOnceUndo.remove(typedOnceUndo.size() - 1);
-                if (undo[1] == null) {
-                    typedOnce.remove((ValueSpecification) undo[0]);
-                } else {
-                    typedOnce.put((ValueSpecification) undo[0], (TypedOnce) undo[1]);
-                }
-            }
-        }
-    }
-
-    /** A subtree's typing and the environment it was typed in (typing each subtree once: the owner's ruling 44,
-     *  ASK 2's open half). */
-    record TypedOnce(TypedSpec typing, Env env) {
-    }
-
-    /** The subtrees typed at the pure-repeat sites (the typer slice's stage 1b site map, REPEAT-1 to REPEAT-17), by
-     *  node; each synth call is a frame, and what is registered while it runs lasts until it returns
-     *  ({@link #typedOnceUndo} the frames' undo log). */
-    private final java.util.IdentityHashMap<ValueSpecification, TypedOnce> typedOnce = new java.util.IdentityHashMap<>();
-    private final java.util.ArrayList<Object[]> typedOnceUndo = new java.util.ArrayList<>();
-
-    /** {@code node}, typed {@code typing} in {@code env} at a REPEAT site, is not typed again in {@code env}
-     *  until the synth call in progress returns (the route the typing decided types it again: a pure repeat). */
-    void typedOnce(ValueSpecification node, TypedSpec typing, Env env) {
-        typedOnceUndo.add(new Object[] {node, typedOnce.put(node, new TypedOnce(typing, env))});
-    }
-
-    /** the let right-hand sides typed at their lets, by node, each with its environment there (REPEAT-14,
-     *  REPEAT-15: the alias channel types a let-bound value again where it is read). */
-    private final java.util.IdentityHashMap<ValueSpecification, TypedOnce> letTyped = new java.util.IdentityHashMap<>();
-
-    /** a let's right-hand side {@code rhs}, typed {@code typing} in {@code atLet}. */
-    void letTyped(ValueSpecification rhs, TypedSpec typing, Env atLet) {
-        letTyped.put(rhs, new TypedOnce(typing, atLet));
-    }
-
-    /** the let's typing of {@code rhs}, when every variable it reads is bound in {@code env} as it was at
-     *  the let (a later let rebinding one, ASK 12's case, types it again, as before); null otherwise. */
-    @com.legend.base.Nullable TypedSpec letTyping(ValueSpecification rhs, Env env) {
-        TypedOnce at = letTyped.isEmpty() ? null : letTyped.get(rhs);
-        if (at == null) {
-            return null;
-        }
-        for (String v : SourceSubst.freeVars(rhs)) {
-            if (!env.lookup(v).equals(at.env().lookup(v))
-                    || env.exprAlias(v).orElse(null) != at.env().exprAlias(v).orElse(null)) {
-                return null;
-            }
-        }
-        return at.typing();
-    }
-
-    private TypedSpec synthOnce(ValueSpecification vs, Env env) {
         return switch (vs) {
             // Path literals normally dissolve at resolution; an unresolved one types as
             // its desugared lambda.
@@ -788,7 +700,6 @@ final class Typer {
                                 continue;
                             }
                             TypedSpec val = synth(lset.parameters().get(1), scope);
-                            letTyped(lset.parameters().get(1), val, scope);   // typed once (REPEAT-14/15)
                             scope = scope.withLet(ln.value(), val.info(),
                                     lset.parameters().get(1));
                             stmts.add(new com.legend.compiler.spec.typed.TypedLet(
@@ -923,7 +834,7 @@ final class Typer {
                         ? Calls.platform("distinct", List.of(select)) : select, env);
             }
         }
-        if (TdsDesugars.isForm(com.legend.builtin.NativeFn.TyperForm.EXTRACT_ENUM_VALUE, af)
+        if (com.legend.builtin.NativeFn.TyperForm.EXTRACT_ENUM_VALUE.matches(af.function())
                 && af.parameters().size() == 2) {
             TypedSpec folded = desugars.extractEnumValueFold(af, env);
             if (folded != null) {
@@ -950,10 +861,11 @@ final class Typer {
             Property.Derived d = rcls == null ? null
                     : qualifiedProperty(rcls, simple, af.parameters().size() - 1).orElse(null);
             if (d != null && rt.multiplicity() instanceof Multiplicity.Bounded rb && !rb.isMany()) {
-                if (rb.lower() != 1) {
-                    return synth(automap(af), env);   // a [0..1] receiver at legend-engine's multiplicity (ASK 5)
-                }
                 java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
+                if (rb.lower() != 1) {
+                    qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
+                            List.of(qargs.get(0))));
+                }
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-var:dot" : "qp-var:call", simple, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
                 return applyGeneric(Calls.exact(d.bodyFunctionFqn(), qargs), env);
             }
@@ -997,13 +909,13 @@ final class Typer {
         // candidate, toSQL(...).toSQLString(t) met toSQLString functions of its
         // arity). A call spelled with -> tries the property only when no
         // function of its arity exists (tds::join beside SchemaState.join(other);
-        // Phase 5 batch 147). The receiver typed here is the route's (typed once, REPEAT-1, since 2026-11-17: the route
-        // taken typed it again, as the generic path's auto-map probe types a dot call's receiver before its arguments;
-        // PARKED_WORK_LEDGER PARK-6, legend-pure's typing order, stays parked; Phase 3 audit S5, 2026-10-07).
+        // Phase 5 batch 147). The receiver typed here is typed again by the
+        // route taken (applyGeneric), as the generic path's own auto-map probe
+        // types a dot call's receiver before its arguments: a time cost, recorded as
+        // PARKED_WORK_LEDGER PARK-6 (type each receiver once; Phase 3 audit S5, 2026-10-07).
         if (!af.parameters().isEmpty() && (af.propertyCall() || functionCandidates(af).stream()
                 .noneMatch(f -> f.parameters().size() == af.parameters().size()))) {
             TypedSpec recv = synth(af.parameters().get(0), env);
-            typedOnce(af.parameters().get(0), recv, env);
             String classFqn = recv.info().type() instanceof Type.ClassType ct ? ct.fqn()
                     : recv.info().type() instanceof Type.GenericType g ? g.rawFqn() : null;
             // by the SIMPLE name, as the two sibling routes do: the name
@@ -1020,15 +932,33 @@ final class Typer {
             Property.Derived d = classFqn == null ? null
                     : qualifiedProperty(classFqn, qname, af.parameters().size() - 1).orElse(null);
             if (d != null) {
-                // AUTO-MAP: a qualifier call on a receiver not exactly [1] applies per element
-                // ($o.product($bd).qualifier() over a [*] milestoned read; since ASK 5 a [0..1] receiver too, which
-                // was trustOne'd): automap
-                if (!(recv.info().multiplicity() instanceof Multiplicity.Bounded rb
-                        && rb.lower() == 1 && Integer.valueOf(1).equals(rb.upper()))) {
-                    return synth(automap(af), env);
+                // AUTO-MAP: a qualifier call on a MANY receiver applies per
+                // element (engine qualified-property auto-map:
+                // $o.product($bd).qualifier() over a [*] milestoned read)
+                // — rewrite as receiver->map(v|$v.qualifier(args))
+                if (recv.info().multiplicity()
+                        instanceof Multiplicity.Bounded rb && rb.isMany()) {
+                    Variable mv = new Variable("v_qam");
+                    java.util.List<ValueSpecification> inner =
+                            new ArrayList<>(af.parameters());
+                    inner.set(0, mv);
+                    return synth(Calls.platform("map", List.of(
+                            af.parameters().get(0),
+                            new LambdaFunction(List.of(mv), List.of(
+                                    af.withParameters(inner))))),
+                            env);
                 }
+                // [0..1] receivers run like [1] (the engine's no-guard
+                // qualifier doctrine, ledger cluster 48) — spell the
+                // conformance with toOne at this synth site.
                 java.util.List<ValueSpecification> qargs =
                         new ArrayList<>(af.parameters());
+                if (!(recv.info().multiplicity()
+                        instanceof Multiplicity.Bounded rb1
+                        && rb1.lower() == 1)) {
+                    qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
+                            List.of(qargs.get(0))));
+                }
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-arity:dot" : "qp-arity:call", qname, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
                 return applyGeneric(Calls.exact(d.bodyFunctionFqn(),
                         qargs), env);
@@ -1321,8 +1251,8 @@ final class Typer {
         return overloads.alphaRename(v);
     }
 
-    AlphaRename.Apart renameApart(List<String> parameters, ValueSpecification body, java.util.Set<String> avoid) {
-        return overloads.renameApart(parameters, body, avoid);
+    AlphaRename.Apart renameApart(List<String> parameters, ValueSpecification body) {
+        return overloads.renameApart(parameters, body);
     }
 
     Application checkGeneric(AppliedFunction af, Env env) {
@@ -1692,8 +1622,8 @@ final class Typer {
             return new TypedPropertyAccess(grecv, colRef, liftedAccessor(getter,
                     grecv.info(), ExprType.one(Type.Primitive.STRING)).output());
         }
-        AppliedProperty read = new AppliedProperty(af.parameters().get(0), colRef);   // typed once (REPEAT-16): one node
-        TypedSpec cell = synth(read, env);
+        TypedSpec cell = synth(new AppliedProperty(
+                af.parameters().get(0), colRef), env);
         // getNullableString returns String[0..1] (tds.pure:82/112) —
         // the optional cell read IS the semantics, no strictening
         if (TdsDesugars.rowGetter(af, com.legend.builtin.NativeFn.RowGetter.GET_NULLABLE_STRING)
@@ -1702,8 +1632,8 @@ final class Typer {
                         && b.lower() == 1)) {
             return cell;
         }
-        typedOnce(read, cell, env);   // typed once (REPEAT-16): the cell read under trustOne is the one typed above
-        return synth(Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(read)), env);
+        return synth(Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(
+                new AppliedProperty(af.parameters().get(0), colRef))), env);
     }
 
     /** LATE-BOUND grid reads that cannot resolve statically (Phase 1c):
