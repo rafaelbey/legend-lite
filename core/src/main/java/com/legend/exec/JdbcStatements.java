@@ -618,6 +618,7 @@ final class JdbcStatements implements Statements {
      */
     private static <T, X extends Exception> T send(Connection c, PlannedSql statement, Send how, Bind bind,
             Answer<T, X> answer) throws SQLException, X {
+        DuckCJdbc.sent(c); // THE 8a SPIKE: counted, the binding's or DuckDB JDBC's
         if (how == Send.TEXT_QUERY || how == Send.TEXT_EXECUTE) {
             try (Statement st = c.createStatement()) {
                 if (how == Send.TEXT_EXECUTE) {

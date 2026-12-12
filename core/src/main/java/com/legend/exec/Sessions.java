@@ -603,7 +603,9 @@ public final class Sessions {
                     + settings.required() + ": a planner defect");
         }
         try {
-            return opened(DriverManager.getConnection(url.url()), settings);
+            // THE 8a SPIKE: the product's own DuckDB file through the C binding
+            return opened(DuckCJdbc.on() && url.url().startsWith("jdbc:duckdb:") ? DuckCJdbc.open(url.url())
+                    : DriverManager.getConnection(url.url()), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }
@@ -654,7 +656,7 @@ public final class Sessions {
     public static Session openHeld(Opening.Held held, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         com.legend.base.RunScope.opening("a session opened");
         try {
-            return opened(held.connector().openPrivate(settings), settings);
+            return opened(DuckCJdbc.privately(held.connector(), settings), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }
@@ -666,7 +668,7 @@ public final class Sessions {
     public static Session openPrivate(DatabaseType type, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         com.legend.base.RunScope.opening("a session opened");
         try {
-            return opened(Connectors.of(type).openPrivate(settings), settings);
+            return opened(DuckCJdbc.privately(Connectors.of(type), settings), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }

@@ -16,10 +16,33 @@ load("//tools/jars:defs.bzl", "file_list", "java_jars")
 load("//tools/guards:defs.bzl", "guards_package")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("//tools/runfiles:defs.bzl", "executable_of")
-load("//tools/platforms:defs.bzl", "compatible_with")
+load("//tools/platforms:defs.bzl", "compatible_with", "platform_select")
+load("//warehouse:defs.bzl", "jar_entry")
 load(":layers.bzl", "core_layer_queries")
 load(":stress.bzl", "LINKED_PROJECTS", "STRESS_GENERATED", "stress_index", "stress_layout")
 load(":edge_tests.bzl", "EDGE_TEST_SRCS", "edge_test_classes", "product_tests_closure")
+
+# THE 8a SPIKE (never merged): DuckDB's C library out of core's own DuckDB JDBC jar (1.5.6.0), read through the C binding's
+# copy in exec (DuckCJdbc) where the product opens DuckDB itself.
+_DUCKC_LIBRARY, _DUCKC_COMPATIBLE = platform_select({
+    "macos_arm64": "libduckdb_java.so_osx_universal",
+    "macos_x86_64": "libduckdb_java.so_osx_universal",
+    "linux_x86_64": "libduckdb_java.so_linux_amd64",
+    "linux_aarch64": "libduckdb_java.so_linux_arm64",
+    "windows_x86_64": "libduckdb_java.so_windows_amd64",
+}, "native library in DuckDB's JDBC jar")
+
+jar_entry(
+    name = "duckc_library",
+    entry = _DUCKC_LIBRARY,
+    jar = "@duckdb_jdbc//jar",
+)
+
+_DUCKC_FLAGS = [
+    "-Dlegend.duckc=true",
+    "-Dlegend.duckdb.library=$(rlocationpath :duckc_library)",
+    "--enable-native-access=ALL-UNNAMED",
+]
 
 # PRIVATE BY DEFAULT (Bazel workplan P1-20): a target is visible outside core only where it says to whom.
 package(default_visibility = ["//visibility:private"])
@@ -907,6 +930,8 @@ _CORE_MANUAL_PROBES = {
         ["--exclude-classname=.*CorpusDifferentialTest"] if p == "integration" else []
     ) + ["--exclude-classname=" + c for c in _CORE_MANUAL_PROBES.get(p, [])],
     exclude_tags = _CORE_TEST_EXCLUDED_TAGS,
+    data = [":duckc_library"],
+    jvm_flags = _DUCKC_FLAGS,
     runtime_deps = [
         ":core_tests_lib",
         ":drivers",
@@ -1305,6 +1330,8 @@ junit_test(
     size = "large",
     select = ["--select-class=com.legend.server.ArrowScorecardTest"],
     visibility = ["//gates:__pkg__"],
+    data = [":duckc_library"],
+    jvm_flags = _DUCKC_FLAGS,
     runtime_deps = [
         ":core_tests_lib",
         ":drivers",
@@ -1317,6 +1344,8 @@ junit_test(
     size = "large",
     select = ["--select-class=com.legend.server.ArrowScorecardHeapTest"],
     visibility = ["//gates:__pkg__"],
+    data = [":duckc_library"],
+    jvm_flags = _DUCKC_FLAGS,
     runtime_deps = [
         ":core_tests_lib",
         ":drivers",
