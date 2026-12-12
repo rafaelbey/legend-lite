@@ -48,6 +48,11 @@ final class DuckDbConnector implements DatabaseConnector {
     @Override
     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
         DatabaseConnector.noSettings(type(), settings);
+        // THE 8a SPIKE, variant B: every caller of the connector's private database (the tests' platform connection,
+        // InProcessBackend.open, among them) on the C binding
+        if (Boolean.getBoolean("legend.duckc.tests")) {
+            return DuckCJdbc.open("jdbc:duckdb:");
+        }
         return DriverManager.getConnection("jdbc:duckdb:");
     }
 

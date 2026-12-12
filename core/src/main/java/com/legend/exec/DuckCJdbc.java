@@ -330,14 +330,42 @@ final class DuckCJdbc {
             this.c = c;
         }
 
+        private java.sql.@Nullable ResultSet current;
+
         @Override
         public boolean execute(String sql) throws SQLException {
-            try (DuckCResult r = c.conn.execute(sql)) {
-                updateCount = r.changed();
-                return r.hasRows();
+            DuckCResult r;
+            try {
+                r = c.conn.execute(sql);
             } catch (DuckCException e) {
                 throw sql(e);
             }
+            updateCount = r.changed();
+            if (r.hasRows()) {
+                current = new FResultSet(c.conn, r);
+                return true;
+            }
+            r.close();
+            current = null;
+            return false;
+        }
+
+        @Override
+        public java.sql.ResultSet getResultSet() {
+            return current;
+        }
+
+        @Override
+        public boolean getMoreResults() throws SQLException {
+            if (current != null) current.close();
+            current = null;
+            updateCount = -1;
+            return false;
+        }
+
+        @Override
+        public java.sql.Connection getConnection() {
+            return c;
         }
 
         @Override
@@ -465,6 +493,37 @@ final class DuckCJdbc {
         @Override
         public void clearParameters() {
             binds.clear();
+        }
+
+        private final List<Map<Integer, Object>> batch = new ArrayList<>();
+
+        @Override
+        public void addBatch() {
+            batch.add(new TreeMap<>(binds));
+        }
+
+        @Override
+        public void clearBatch() {
+            batch.clear();
+        }
+
+        @Override
+        public int[] executeBatch() throws SQLException {
+            int[] out = new int[batch.size()];
+            for (int i = 0; i < out.length; i++) {
+                binds.clear();
+                binds.putAll(batch.get(i));
+                try (DuckCResult r = run(false)) {
+                    out[i] = (int) Math.max(0, r.changed());
+                }
+            }
+            batch.clear();
+            return out;
+        }
+
+        @Override
+        public java.sql.Connection getConnection() {
+            return c;
         }
 
         private void bind() throws SQLException {
@@ -1262,6 +1321,73 @@ final class DuckCJdbc {
         @Override
         public int getInt(int i) throws SQLException {
             return Math.toIntExact(getLong(i));
+        }
+
+        @Override
+        public boolean getBoolean(int i) throws SQLException {
+            Object v = cell(i);
+            if (v == null) return false;
+            if (v instanceof Boolean b) return b;
+            throw new SQLException("the 8a spike reads no " + v.getClass().getName() + " as a boolean");
+        }
+
+        @Override
+        public double getDouble(int i) throws SQLException {
+            Object v = cell(i);
+            if (v == null) return 0;
+            if (v instanceof Number n) return n.doubleValue();
+            throw new SQLException("the 8a spike reads no " + v.getClass().getName() + " as a double");
+        }
+
+        @Override
+        public BigDecimal getBigDecimal(int i) throws SQLException {
+            Object v = cell(i);
+            return switch (v) {
+                case null -> null;
+                case BigDecimal b -> b;
+                case Long n -> BigDecimal.valueOf(n);
+                case Integer n -> BigDecimal.valueOf(n);
+                case BigInteger n -> new BigDecimal(n);
+                default -> throw new SQLException("the 8a spike reads no " + v.getClass().getName() + " as a BigDecimal");
+            };
+        }
+
+        @Override
+        public int findColumn(String label) throws SQLException {
+            for (int c = 0; c < cols.size(); c++) {
+                if (cols.get(c).name().equalsIgnoreCase(label)) return c + 1;
+            }
+            throw new SQLException("no column " + label);
+        }
+
+        @Override
+        public Object getObject(String label) throws SQLException {
+            return getObject(findColumn(label));
+        }
+
+        @Override
+        public String getString(String label) throws SQLException {
+            return getString(findColumn(label));
+        }
+
+        @Override
+        public long getLong(String label) throws SQLException {
+            return getLong(findColumn(label));
+        }
+
+        @Override
+        public int getInt(String label) throws SQLException {
+            return getInt(findColumn(label));
+        }
+
+        @Override
+        public boolean getBoolean(String label) throws SQLException {
+            return getBoolean(findColumn(label));
+        }
+
+        @Override
+        public double getDouble(String label) throws SQLException {
+            return getDouble(findColumn(label));
         }
 
         @Override
