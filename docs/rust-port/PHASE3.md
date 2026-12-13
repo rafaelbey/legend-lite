@@ -1209,8 +1209,8 @@ done, in the order of the design's §3.
      `04dc555aa9`, `05f5682e68`, `2be83bf8de`, `371aef52e3`, `4307039aa6`, `4edba3458d`, `59f7c6a9ad`, `5d162ee911`,
      `6b98c3dfba`, `8f4c8003c0`, `96985abbb8`, `a1c8d3dbbf`, `b275440ae0`, `bbcb4da951`, `bca1e2eb33`, `bed5107ced`,
      `bf26e88e44`, `c38aee9fbc`, `c4baaca19c`, `c59296c311`, `c67d9552e6`, `cc7169c8c5`, `d46c99057c`, `d906701022`,
-     `eaa5c1a273`, `ec48897213`, `edc11a6487` wholly; in part, their crash-to-error part kept (RESORT section 6's
-     table): `b25d641018`, `eee2e98b2d`.
+     `eaa5c1a273`, `ec48897213`, `edc11a6487` wholly; in part, their error-only part kept (RESORT section 6's table):
+     `b25d641018`, `eee2e98b2d`; `eee2e98b2d` keeps words only. (Wording corrected 2026-12-12, stage J's follow-up.)
 
    **The normalizer slice: step E as `lite-normalizer` (done 2026-11-14;** [`PHASE3_CRATES.md`](PHASE3_CRATES.md)
    §9**).** E's Java made a refusal wherever a user's text reached a raw JDK exception, its one hash order declared,
@@ -1584,8 +1584,9 @@ done, in the order of the design's §3.
    - *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry below): `08bdce13ae`,
      `38b21215c5`, `3970872b32`, `3c3e8b6f2e`, `527419708f`, `59787797c0`, `6419dec517`, `749d789da1`, `847a12e7c4`,
      `ad86fa8951`, `b552326099`, `c1464bdc1f`, `d25682e95c`, `de0d0be354`, `fef8fa43ff` wholly; in part, their
-     crash-to-error part kept (RESORT section 6's table): `029a63c12a`, `1a30c54749`, `2505f9d1de`, `2ea1060856`,
-     `47d13b73fe`, `685b28f0c6`, `e8ac002d05`, `f1989ca674`, `f5a9ce042e`.
+     error-only part kept (RESORT section 6's table): `029a63c12a`, `1a30c54749`, `2505f9d1de`, `2ea1060856`,
+     `47d13b73fe`, `685b28f0c6`, `e8ac002d05`, `f1989ca674`, `f5a9ce042e`; `2ea1060856`, `685b28f0c6`, `f1989ca674`
+     keep words only. (Wording corrected 2026-12-12, stage J's follow-up.)
 
    **The element slice: step F as `lite-element` (2026-11-15;** [`PHASE3_CRATES.md`](PHASE3_CRATES.md) §10**).** E's
    carried include walk routed through one walker, a ModelJoin pairing E read one way corrected to a hold, F's Java made a
@@ -1733,8 +1734,9 @@ done, in the order of the design's §3.
      the 38 GB folder deleted, the verify worktree clean. No test source names a replaced refusal text but in a dated
      comment. Nothing held back by the stop condition.
    - *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry below): `4e13412ddf`,
-     `5930cf4db3` wholly; in part, their crash-to-error part kept (RESORT section 6's table): `2505f9d1de`,
-     `5ec185d050`, `e8ac002d05`.
+     `5930cf4db3` wholly; in part, their error-only part kept (RESORT section 6's table): `2505f9d1de`, `5ec185d050`,
+     `e8ac002d05`; `5ec185d050` keeps only a helper that `18feff3fe6`'s kept check uses. (Wording corrected
+     2026-12-12, stage J's follow-up.)
 
    **The typer slice, stage 1a: the Java batch before G's oracle freezes (2026-11-16;** the owner's ruling 42,
    [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** The G census (`port-scratch/gcensus/REPORT.md`) ruled; the
@@ -1838,8 +1840,8 @@ done, in the order of the design's §3.
      fold joins a setup collection with no separator where the raw fold uses a newline (ContextReading :1146-1156); a
      StaticFold capture of a user-written `$_nr0` (fixed by item 7's avoid-set).
    - *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry below): `9dba1053a2`,
-     `b08fce6b9c`, `c759ca7187`, `cc2f4dd41d` wholly; in part, their crash-to-error part kept (RESORT section 6's
-     table): `1291547369`.
+     `b08fce6b9c`, `c759ca7187`, `cc2f4dd41d` wholly; in part, their error-only part kept (RESORT section 6's table):
+     `1291547369`. (Wording corrected 2026-12-12, stage J's follow-up.)
 
    **The typer slice, stage 1b: G's typed oracle, and the owner's measurements (2026-11-16;** the owner's ruling 42,
    [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** Step 0, TypedAnswers frozen, and what ruling 42 had
@@ -1980,7 +1982,8 @@ done, in the order of the design's §3.
      awake -- on battery the Mac slept, caffeinate notwithstanding, and seven targets timed out (re-run awake:
      passed).
    - *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry below): `7a93fcef31` wholly;
-     in part, their crash-to-error part kept (RESORT section 6's table): `1291547369`.
+     in part, their error-only part kept (RESORT section 6's table): `1291547369`. (Wording corrected 2026-12-12,
+     stage J's follow-up.)
 
    **The typer slice, stage 1c: the Java batch before the Rust typer (2026-11-17;** the owner's ruling 44 and their
    re-ruling of S1006 the same day, [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** Each item its own commit
@@ -2446,8 +2449,8 @@ done, in the order of the design's §3.
      (`port-scratch/WEEKLY_MERGE.md`); main moved past the pin during the stage (#166, #167 to `b9bc974688`; #154
      still open), none merged (ruling 53: the first weekly merge's).
    - *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry below): `4f2e29310d`,
-     `7a93fcef31` wholly; in part, their crash-to-error part kept (RESORT section 6's table): `1291547369`,
-     `e8ac002d05`.
+     `7a93fcef31` wholly; in part, their error-only part kept (RESORT section 6's table): `1291547369`, `e8ac002d05`.
+     (Wording corrected 2026-12-12, stage J's follow-up.)
 
    **The typer slice, stage 1d: the editions' typed asks, ASK 5 and ruling 56 (2026-12-09;** the owner's rulings 55 and
    56, [`PHASE3_SHIM_DESIGN.md`](PHASE3_SHIM_DESIGN.md) §10**).** Ruling 44's carried batches, after main's editions
@@ -2537,8 +2540,9 @@ done, in the order of the design's §3.
      //rust/lite-model:update_generated_test green again, red since J1); `0919fc4c90`
      lite-builtin, lite-platform, lite-names, lite-normalizer and lite-element with their stores, five crates in one
      commit (lite-builtin alone moves platform-tables' adopt hashes, 105 lines; lite-builtin with lite-platform is
-     red on the element differential, the system source moving element's boot layer, 62 of 998 normalized lines, and
-     44 asks against the store frozen before J3; ec48897213's theme, all in lite-names, moves 53,930 normalizer and
+     red on the element differential: element's boot layer, 62 of 998 normalized lines, and 44 asks differ from the
+     store frozen before J3 -- measured at that commit; the cause within the two crates (the system source, NativeFn,
+     adopt, duplicates()) is inferred, not isolated; ec48897213's theme, all in lite-names, moves 53,930 normalizer and
      23,967 element keys, lite-names alone 55,206 and 24,282 mismatches); `5138ffd460`
      lite-front under ruling 62 (every check that refuses a text main's parser accepts undone whole; the deliberate
      list 829 -> 677; the Java pins back at main's values; the stores' 19 LEGEND_ENGINE keys and the model store's 57
@@ -2557,17 +2561,24 @@ done, in the order of the design's §3.
    - *J5*: the full `//...` once, alone, compared with `port-tools/cmp_baseline.py` against `rust/BASELINE.tsv`; the
      coordinator then runs verify_at.
    - *Noted*: recorded moves of kept answers -- the strict build of a nested ModelJoin whose parameters share a name
-     gives 7afe52b16e's refusal (ruling 61); the front's place moves (2359da5f, `import test::debug::console::*
-     nope`, main [1:32], now the end of the input; the graph-fetch decimal and sign arguments at the `document` door,
-     [1:1] -> the argument's token; the lone `\r` texts, [1:19] where main says [1:13]; three listed texts at their
+     gives 7afe52b16e's refusal (ruling 61); the front's place moves (2359da5f, `import test::debug::console::* nope`,
+     main [1:32], now the end of the input; the graph-fetch decimal and sign arguments at the `document` door, [1:1] ->
+     the argument's token; the lone `\r` texts, [1:19] where main says [1:13]; three listed texts at their
      LITE/PLATFORM rows' place, 1680d307, 72b6e615, cce1d459); two kept front commits undone in part with the checks
      they served (47d609f3cc's empty-block place with ruling 21, bcf60ed8f2's ruling 27 order with ruling 20; its
-     ruling 28 half, a refusal of texts main accepts, undone).
+     ruling 28 half, a refusal of texts main accepts, undone); J2's element attribution
+     (`rust/oracles/element/attribution-2026-12-11-stageJ-element.tsv`, per key
+     `port-scratch/stageJ/j2/cmp/ne.element.tsv`) files every bp-red key the failing log printed (25 of the 44) under
+     ec48897213's THEME bucket (definition hash only), and the element MANIFEST calls the boot files' moves the
+     theme's; at the commit of lite-builtin and lite-platform the theme was not yet undone, so that bucket and those
+     boot lines hold moves of both causes (ec48897213 and the two crates' changes). The final values are main's either
+     way (the element differential over the final store: every ask identical).
    - *Pending: the typed store* (the coordinator's answer to Q1 (a), recorded with ruling 62). `rust/oracles/typed` is
      still the store frozen before stage J. Its re-take is staged (`port-scratch/stageJ/j2/refreeze/typed`; re-asked
      with J3's front, 19 keys added: `port-scratch/stageJ/j2/typed/oracle/head3fA`) and waits on its query pairs'
-     re-key to the identity of `fdd4493ea0`; it is the first work after stage J, before any typer stage resumes (the
-     carried items below).
+     re-key to the identity of `fdd4493ea0`; it is the first work after stage J, before any typer stage resumes, with
+     the identity and plan re-probe at the tip (the coordinator's Q2 (a): no target reads those stores; the carried
+     items below).
 
 ## Carried to the slices not yet begun
 
@@ -2581,9 +2592,14 @@ when that slice lands.
   (`port-scratch/stageJ/j2/typed/oracle/head3fA`: 19 LEGEND_ENGINE model keys added, the texts main's parser reads),
   and did not land it: it is PENDING until its query pairs are re-keyed to the identity re-frozen at `4e9e3c1e6e`
   (`fdd4493ea0`, whose message says so), then lands as its own commit, every moved key attributed (the J2 attribution:
-  `port-scratch/stageJ/j2/HANDBACK_J2.txt`, its typed section). No target reads the store's contents today: the
-  `typed_*` filegroups of `rust/oracles` have no consumer until the Rust typer (lite-spec) begins, and
-  `//compatibility/test-runner:typed_editions_line` is the editions' run, a tool.
+  `port-scratch/stageJ/j2/HANDBACK_J2.txt`, its typed section). No test reads the store's contents (a `bazel query` of
+  its reverse dependencies at `4686801f6a`: only `//rust/oracles:all_files`, the repository-file guards of
+  `//tools/guards` and `//gates:local` list its files); the `typed_*` targets of `rust/oracles` wait for the Rust
+  typer (lite-spec), and `//compatibility/test-runner:typed_editions_line` is the editions' run, a tool (wording
+  corrected 2026-12-12). **The same first work re-probes identity and plan at the tip** (the coordinator's answer to
+  stage J's Q2 (a), 2026-12-12): no target reads `rust/oracles/identity` or `rust/oracles/plan`, so stage J's J5
+  (moved 0) could not show them moving, and their freeze (`fdd4493ea0`, taken at `4e9e3c1e6e`) predates J3's front; a
+  moved key re-freezes with its attribution, its own commit.
 - ~~**The normalizer's second batch (E, before F freezes; ruling 37).** In Java and Rust together, each confirmed against
   the pinned engine first (run where it is an outcome), under rulings 34 and 37 (a) -- a fix that moves a frozen answer
   lands with its attributed re-freeze, any behaviour the engine shares left and noted: the ~25 further behaviours the
@@ -2779,7 +2795,8 @@ when that slice lands.
   `Frames.bound`, the interval form's refusal kept; RawExceptionRefusalsTest's frame sized by a parameter and the typed
   oracle's frames109 moved, attributed to `fa9ecbe27`).
   *Undone by stage J* (2026-12-12; the owner's rulings 59 and 60; the stage J entry above, before this section): in
-  part, their crash-to-error part kept (RESORT section 6's table): `1291547369`.
+  part, their error-only part kept (RESORT section 6's table): `1291547369`. (Wording corrected 2026-12-12, stage J's
+  follow-up.)
 - **testplan: ASK 15 (i)** (the owner's ruling 44, 2026-11-17). VerdictQueries :63/:652/:735/:741 and
   AssertMessages :123 pick by arity whatever the types (10-20 frozen keys: assertAsPredicate's not/abs and
   lessThanEqual); pinned as Java when testplan is re-expressed, or picked by type then with the plan oracle's
