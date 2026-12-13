@@ -72,12 +72,6 @@ impl<'s> Cursor<'s> for DbCursor<'_, 's> {
 
     /// `parseIdentifier`: relational identifiers admit `"quoted"` spellings, which keep their quotes.
     fn parse_identifier(&mut self) -> R<Vec<u16>> {
-        if self.dialect.refuses_lite_extensions()
-            && self.peek() == T::QUOTED_STRING
-            && self.text().contains(&u16::from(b'\n'))
-        {
-            return Err(self.unexpected());
-        }
         if self.peek() == T::QUOTED_STRING {
             let raw = self.text().to_vec();
             self.advance()?;
@@ -312,17 +306,6 @@ impl<'t, 's> DbCursor<'t, 's> {
             };
             match head {
                 T::INCLUDE => {
-                    // `include*` before every other element, at the engine's dialect (ruling 18)
-                    if self.dialect.refuses_lite_extensions()
-                        && !(default_tables.is_empty()
-                            && default_views.is_empty()
-                            && default_tab_fns.is_empty()
-                            && schemas.is_empty()
-                            && joins.is_empty()
-                            && filters.is_empty())
-                    {
-                        return Err(self.unexpected());
-                    }
                     let s = self.pos;
                     self.advance()?;
                     let first = unquote_path_iae(&self.parse_qualified_name()?)?;
@@ -489,7 +472,6 @@ impl<'t, 's> DbCursor<'t, 's> {
                 tagged_values: Vec::new(),
                 source_information: self.span(c_s, self.pos - 1),
             }));
-            self.refuse_a_trailing_comma()?;
             if !self.match_tok(T::COMMA)? && self.peek() != T::PAREN_CLOSE {
                 return Err(self.error(jcat!("Unexpected token '", self.safe_text(), "'")));
             }
@@ -508,32 +490,6 @@ impl<'t, 's> DbCursor<'t, 's> {
 
     /// `parseTable`: `documentation? Table <<st>> {tags} name ( columns, milestoning? )` -- each column
     /// `documentation? name <<st>> {tags} TYPE (PRIMARY KEY | NOT NULL)?`, a comma between them.
-    /// A comma with no column after it, or with `milestoning`, which is no column, at the engine's dialect (ruling 18).
-    fn refuse_a_trailing_comma(&self) -> R<()> {
-        if self.dialect.refuses_lite_extensions() && self.peek() == T::COMMA {
-            match self.peek_at(1) {
-                T::PAREN_CLOSE => {
-                    return Err(crate::cursor::refused_at(
-                        self.tokens,
-                        self.pos + 1,
-                        JStr::from("Unexpected token ')'"),
-                    ));
-                }
-                T::VALID_STRING
-                    if eq(self.tokens.text(self.pos + 1), "milestoning") && self.peek_at(2) == T::PAREN_OPEN =>
-                {
-                    return Err(crate::cursor::refused_at(
-                        self.tokens,
-                        self.pos + 2,
-                        JStr::from("Unexpected token '('"),
-                    ));
-                }
-                _ => {}
-            }
-        }
-        Ok(())
-    }
-
     fn parse_table(&mut self) -> R<PDbTable> {
         let s = self.pos;
         let doc = self.parse_documentation()?;
@@ -573,7 +529,6 @@ impl<'t, 's> DbCursor<'t, 's> {
                 tagged_values: col_dec.tagged_values,
                 source_information: self.span(c_s, self.pos - 1),
             }));
-            self.refuse_a_trailing_comma()?;
             if !self.match_tok(T::COMMA)?
                 && self.peek() != T::PAREN_CLOSE
                 && !(self.peek() == T::VALID_STRING && eq(self.text(), "milestoning"))
@@ -708,26 +663,6 @@ impl<'t, 's> DbCursor<'t, 's> {
                 let key = self.parse_identifier()?;
                 key_order.push(key.clone());
                 self.expect(T::EQUAL)?;
-                // the infinity date is the engine's DATE token, read as its lexer reads it, at the engine's dialect (the
-                // user's ruling 20 of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1358)
-                if self.dialect.refuses_lite_extensions() && eq(&key, "INFINITY_DATE") {
-                    let percent = matches!(self.peek(), T::DATE | T::STRICTTIME);
-                    let (date, strict) = if percent {
-                        crate::cursor::engine_percent_rules(self.text())
-                    } else {
-                        (0, 0)
-                    };
-                    if date == 0 || strict > date {
-                        return Err(self.unexpected());
-                    }
-                    if let Some(refused) = crate::cursor::refused_percent_rest(
-                        self.tokens,
-                        self.pos,
-                        crate::cursor::PercentAt::Milestoning,
-                    ) {
-                        return Err(refused);
-                    }
-                }
                 if self.peek() == T::DATE {
                     let d_s = self.pos;
                     let raw = self.text();
@@ -946,10 +881,6 @@ impl<'t, 's> DbCursor<'t, 's> {
                 continue;
             }
             if self.peek() == T::GROUP_BY_CMD {
-                // `filter? groupBy? distinct? columns`, at the engine's dialect (ruling 18)
-                if self.dialect.refuses_lite_extensions() && distinct {
-                    return Err(self.unexpected());
-                }
                 self.advance()?;
                 group_by = Vec::new();
                 self.expect(T::PAREN_OPEN)?;

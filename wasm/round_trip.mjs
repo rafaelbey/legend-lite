@@ -30,6 +30,10 @@ const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 // frozen_module_differs.json maps each input's id to the module's whole answer, generated from the test's own
 // round-trip-diffs.jsonl. Held both ways: the module answers exactly this, and the JVM's answer differs. They go when the
 // Rust wasm32 build replaces the module.
+// 66 -> 61 inputs (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62: the front's checks that refuse
+// a text main's parser accepts undone): six the JVM answers as the module does again, and one added,
+// LegendDebugSessionTest#163's `import test::debug::console::* nope` (the module [1:32] at the engine's import
+// grammar's token, the JVM now at the end of the input, still refused); all 61 are refusals on both sides.
 const FROZEN_MODULE_DIFFERS = new Map(
   Object.entries(JSON.parse(readFileSync(runfileFromEnv('FROZEN_MODULE_DIFFERS'), 'utf8'))),
 );

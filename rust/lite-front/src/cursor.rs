@@ -162,180 +162,6 @@ pub fn refused_exponent(tokens: &TokenStream<'_>, token_pos: usize) -> JavaError
     .as_refusal()
 }
 
-/// How much of a `%` literal's text legend-engine's lexer takes: the longest of its `Date` rule, `'%' '-'? D+ ('-' D+ ('-'
-/// D+ ('T' DateTime TimeZone?)?)?)?`, and its `StrictTime` rule, `'%' D+ (':' D+ (':' D+ ('.' D+)?)?)?` (`DateTime` the same
-/// digits, a `TimeZone` a sign and four digits). Lite's lexer reads on through any digit, `-`, `:`, `T`, `.`, `+` or `Z`.
-pub fn engine_percent_literal_len(text: &[u16]) -> usize {
-    let (date, strict) = engine_percent_rules(text);
-    date.max(strict)
-}
-
-/// The lengths legend-engine's lexer's `Date` and `StrictTime` rules match of a `%` literal's text ([`engine_percent_literal_len`]),
-/// 0 where one does not: the longer is its token, a tie its `DATE`.
-pub fn engine_percent_rules(text: &[u16]) -> (usize, usize) {
-    let digit = |p: usize| {
-        text.get(p)
-            .is_some_and(|c| (u16::from(b'0')..=u16::from(b'9')).contains(c))
-    };
-    let at = |p: usize, c: u8| text.get(p) == Some(&u16::from(c));
-    let digits = |mut p: usize| {
-        while digit(p) {
-            p += 1;
-        }
-        p
-    };
-    // `D+ (':' D+ (':' D+ ('.' D+)?)?)?` from `p`, its first digit read
-    let time = |p: usize| {
-        let mut q = digits(p);
-        if at(q, b':') && digit(q + 1) {
-            q = digits(q + 1);
-            if at(q, b':') && digit(q + 1) {
-                q = digits(q + 1);
-                if at(q, b'.') && digit(q + 1) {
-                    q = digits(q + 1);
-                }
-            }
-        }
-        q
-    };
-    let strict = if digit(1) { time(1) } else { 0 };
-    let first = if at(1, b'-') { 2 } else { 1 };
-    let date = if digit(first) {
-        let mut q = digits(first);
-        if at(q, b'-') && digit(q + 1) {
-            q = digits(q + 1);
-            if at(q, b'-') && digit(q + 1) {
-                q = digits(q + 1);
-                if at(q, b'T') && digit(q + 1) {
-                    q = time(q + 1);
-                    if (at(q, b'+') || at(q, b'-')) && (1..=4).all(|k| digit(q + k)) {
-                        q += 5;
-                    }
-                }
-            }
-        }
-        q
-    } else {
-        0
-    };
-    (date, strict)
-}
-
-/// Where a `%` literal stands, for [`refused_percent_rest`].
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum PercentAt {
-    /// An expression: the rest refused where it starts, but for a sign (the engine may read arithmetic there) or a lone
-    /// `.` (it reads a property's dot), which lite's own reading is left.
-    Expression,
-    /// A relational milestoning, whose first reading takes words, dates, commas, booleans and `=`s: a word the rest begins
-    /// with is read, and the refusal is at what follows it.
-    Milestoning,
-    /// A `primitiveValue` (a service test's parameter), which no arithmetic follows: the rest refused where it starts.
-    Value,
-}
-
-/// A `%` literal lite's lexer reads further than legend-engine's ([`engine_percent_literal_len`]): the engine's parser meets
-/// the rest as its next token, refused at the engine's dialect where it stops (the user's ruling 20 of 2026-11-10,
-/// docs/rust-port/PHASE2.md section 6; register S1358), by where the literal stands. None when the engine reads the whole
-/// token.
-pub fn refused_percent_rest(tokens: &TokenStream<'_>, token_pos: usize, place: PercentAt) -> Option<JavaError> {
-    let text = tokens.text(token_pos);
-    let n = engine_percent_literal_len(text);
-    if n == 0 || n >= text.len() {
-        return None;
-    }
-    let first = text[n];
-    let mut at = n;
-    if place == PercentAt::Value {
-        // the rest is refused where it starts
-    } else if place == PercentAt::Milestoning {
-        if first < 128 && (first as u8).is_ascii_alphabetic() {
-            while at < text.len()
-                && text[at] < 128
-                && ((text[at] as u8).is_ascii_alphanumeric() || text[at] == u16::from(b'_'))
-            {
-                at += 1;
-            }
-        }
-    } else if first == u16::from(b'+') || first == u16::from(b'-') || (first == u16::from(b'.') && n + 1 == text.len())
-    {
-        return None;
-    }
-    let start = tokens.start(token_pos) + at;
-    let what = if at < text.len() {
-        text[at..].to_vec()
-    } else if token_pos + 1 < tokens.count() {
-        tokens.text(token_pos + 1).to_vec()
-    } else {
-        crate::ustr::u("<EOF>")
-    };
-    Some(
-        JavaError::parse(
-            jcat!("Unexpected token '", what, "'"),
-            tokens.line_of(start) as i32,
-            tokens.column_of(start) as i32,
-        )
-        .as_refusal(),
-    )
-}
-
-/// An element body the engine's lexer takes as an island counted by braces alone (a mapping element's, a connection's), its
-/// strings no strings to it: where that count ends the body other than where the tokens do, the refusal of what comes next
-/// (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6). `open` is the body's `{` token.
-pub fn brace_island_refusal(tokens: &TokenStream<'_>, open: usize) -> Option<JavaError> {
-    let source = tokens.source();
-    let end = tokens.input_end()?;
-    let mut depth = 0i64;
-    let mut raw_close = None;
-    for (i, &c) in source.iter().enumerate().take(end).skip(tokens.start(open)) {
-        if c == u16::from(b'{') {
-            depth += 1;
-        } else if c == u16::from(b'}') {
-            depth -= 1;
-            if depth == 0 {
-                raw_close = Some(i);
-                break;
-            }
-        }
-    }
-    let mut token_depth = 0i64;
-    let mut token_close = None;
-    for t in open..tokens.count() {
-        match tokens.ty(t) {
-            T::BRACE_OPEN => token_depth += 1,
-            T::BRACE_CLOSE => {
-                token_depth -= 1;
-                if token_depth == 0 {
-                    token_close = Some(tokens.start(t));
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    match raw_close {
-        None => {
-            let (line, column) = eof_place(tokens);
-            let at_the_end = JavaError::parse(JStr::from("Unexpected token '<EOF>'"), line, column - 1);
-            token_close.is_some().then(|| at_the_end.as_refusal())
-        }
-        Some(close) if Some(close) == token_close => None,
-        Some(close) => {
-            let rest = tokens.lex_range(close + 1, end).ok()?;
-            Some(if rest.count() > 0 {
-                JavaError::parse(
-                    jcat!("Unexpected token '", rest.text(0), "'"),
-                    tokens.line_of(rest.start(0)) as i32,
-                    tokens.column_of(rest.start(0)) as i32,
-                )
-                .as_refusal()
-            } else {
-                refused_at_eof(tokens, JStr::from("Unexpected token '<EOF>'"))
-            })
-        }
-    }
-}
-
 /// One past the text's last character: its line and column.
 pub fn eof_place(tokens: &TokenStream<'_>) -> (i32, i32) {
     let end = tokens.input_end().unwrap_or(tokens.source().len());
@@ -623,26 +449,10 @@ pub trait Cursor<'s> {
             .as_refusal()
     }
 
-    /// The separator after an item of a comma list, whether a comma was read. At lite's and the platform's dialects the
-    /// comma is optional and may trail. At the engine's the list is its grammar's `item (COMMA item)*` (the user's ruling
-    /// 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6; register S1341): a comma has an item after it, and the next
-    /// token is a comma or closes the list.
+    /// The separator after an item of a comma list, whether a comma was read: the comma is optional and may trail, at
+    /// every dialect (ruling 18's `item (COMMA item)*` at the engine's undone by stage J, rulings 59-62).
     fn match_list_comma(&mut self) -> R<bool> {
-        if !self.dialect().refuses_lite_extensions() {
-            return self.match_tok(T::COMMA);
-        }
-        let closes = |t: TokenType| matches!(t, T::BRACKET_CLOSE | T::PAREN_CLOSE | T::BRACE_CLOSE | T::ISLAND_END);
-        if self.at_end() || closes(self.peek()) {
-            return Ok(false);
-        }
-        if self.peek() != T::COMMA {
-            return Err(self.unexpected());
-        }
-        self.advance()?;
-        if closes(self.peek()) {
-            return Err(self.unexpected());
-        }
-        Ok(true)
+        self.match_tok(T::COMMA)
     }
 
     /// [`Cursor::match_list_comma`], where it does not matter whether a comma was read.
@@ -956,9 +766,6 @@ pub trait Cursor<'s> {
         while !self.at_end() && self.peek() != T::PAREN_CLOSE {
             if self.peek() == T::COMMA {
                 self.advance()?;
-                if self.dialect().refuses_lite_extensions() && self.peek() == T::PAREN_CLOSE {
-                    return Err(self.unexpected());
-                }
                 continue;
             }
             let p = self.pos();
@@ -1511,90 +1318,6 @@ pub trait Cursor<'s> {
             name_end,
             end: self.pos(),
         })
-    }
-
-    /// `~func`'s `functionIdentifier` at the engine's dialect: a name and the whole signature.
-    fn parse_engine_function_identifier(&mut self) -> R<FunctionDescriptor> {
-        let start = self.pos();
-        self.parse_qualified_name()?;
-        let name_end = self.pos();
-        self.engine_function_signature()?;
-        Ok(FunctionDescriptor {
-            start,
-            name_end,
-            end: self.pos(),
-        })
-    }
-
-    /// The rest of the engine's `functionIdentifier` past its name: `( (type multiplicity (, type multiplicity)*)? ) : type
-    /// multiplicity`, refused where its grammar stops (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
-    fn engine_function_signature(&mut self) -> R<()> {
-        if self.peek() != T::PAREN_OPEN {
-            return Err(self.unexpected());
-        }
-        self.advance()?;
-        if self.peek() != T::PAREN_CLOSE {
-            loop {
-                self.engine_typed_slot()?;
-                if self.peek() != T::COMMA {
-                    break;
-                }
-                self.advance()?;
-            }
-        }
-        if self.peek() != T::PAREN_CLOSE {
-            return Err(self.unexpected());
-        }
-        self.advance()?;
-        if self.peek() != T::COLON {
-            return Err(self.unexpected());
-        }
-        self.advance()?;
-        self.engine_typed_slot()
-    }
-
-    /// A `type multiplicity` of the engine's grammar: a refusal inside a type's arguments stands at their `<`, where its
-    /// parser's prediction gives up on the arguments, a refusal elsewhere at the token.
-    fn engine_typed_slot(&mut self) -> R<()> {
-        let start = self.pos();
-        let arguments = self.first_token_of_type_arguments(start);
-        let read = self.parse_type();
-        if read.is_err() {
-            let at = arguments.filter(|&a| a < self.tokens().count()).unwrap_or(self.pos());
-            self.set_pos(at);
-            return Err(self.unexpected());
-        }
-        if self.peek() != T::BRACKET_OPEN {
-            return Err(self.unexpected());
-        }
-        self.advance()?;
-        // `identifier | ((fromMultiplicity DOT_DOT)? toMultiplicity)`, whose numbers the engine's walker never reads here
-        if is_identifier_token(self.peek()) {
-            self.advance()?;
-        } else {
-            if self.peek() == T::INTEGER && self.peek_at(1) == T::DOT_DOT {
-                self.advance()?;
-                self.advance()?;
-            }
-            if !matches!(self.peek(), T::INTEGER | T::STAR) {
-                return Err(self.unexpected());
-            }
-            self.advance()?;
-        }
-        if self.peek() != T::BRACKET_CLOSE {
-            return Err(self.unexpected());
-        }
-        self.advance()
-    }
-
-    /// The `<` of the type arguments of the name at `from`, if it has them.
-    fn first_token_of_type_arguments(&self, from: usize) -> Option<usize> {
-        let ts = self.tokens();
-        let mut i = from;
-        while i < ts.count() && (is_fqn_segment_token(ts.ty(i)) || ts.ty(i) == T::PATH_SEPARATOR) {
-            i += 1;
-        }
-        (i < ts.count() && ts.ty(i) == T::LESS_THAN).then_some(i)
     }
 
     /// `skipTypeArgsAndMultiplicity`: `<...>` type arguments and a `[..]` multiplicity, if present.

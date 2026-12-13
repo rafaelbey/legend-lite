@@ -52,7 +52,7 @@
 # ~/.local/legend-lite/oracle-archive/element-forms-java-2026-11-16-typer-stage1a.jsonl.zst and
 # element-tags-java-2026-11-16-typer-stage1a.tsv.zst (their SHA-256s in element-texts-java.sha256). Previous SHA-256
 # of answers.tsv: 849acc611d851cdf714689d07a24696fe155071cd93de38a0ebe40633e989b36.
-answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,437 lines since stage A's supplement (74,418 before); re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,473 lines; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C: 74,473 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,473 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,473 lines, 24,972 moved; at the end)	80c782bd1bc69aadaf07870f8889702164aecd470c6c0105324561e371a7d6c5
+answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,437 lines since stage A's supplement (74,418 before); re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,473 lines; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C: 74,473 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,473 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,473 lines, 24,972 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,492 lines, the 19 keys added; at the end)	2b1842757f77c41dce7640f325cc4392585b8e9537098077edb5bf4a3294dc3e
 # BOOT: the boot layer's own answers -- the empty text's model, built as above, every boot element's cell forced (its C, N,
 # F and I lines), then the baselines every model shares (the sorted resolution universe, the classifiers' instances,
 # the tables' lists) -- and the boot layer as Compiler.boot() normalized it, one line per element (index TAB fqn TAB
@@ -190,6 +190,7 @@ attribution-2026-12-02-stageC-element.tsv	the stage C re-freeze's moved keys, by
 #   SHA-256 below)
 attribution-2026-12-08-stageD-element.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e03d3e0a65655cf88cc3c04510bbe46b8d402e5bd9efa0e0ea92c3fb5e49f702
 attribution-2026-12-11-stageJ-element.tsv	the stage J re-freeze's moved keys, by the undone commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	82ae97a6264c221cb3f964bec54c5855236d2341a5a54f1310be2b1713706159
+attribution-2026-12-11-stageJ-front-element.tsv	J3's front's added keys, by the undone front check that refused their text: file, text sha, dialect, class, commit, how (plain text: its own SHA-256)	8663f64cccad0fcf7639f7b80913077597942921867f60ed1e5e98fe0844fddc
 # STAGE J (2026-12-11), THE UNDO (begin)
 # RE-FROZEN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, parts J2
 # and J3; port-scratch/stageJ/RESUME.md). The port's Java behaviour changes undone by J1, its crash-to-error fixes
@@ -206,3 +207,14 @@ attribution-2026-12-11-stageJ-element.tsv	the stage J re-freeze's moved keys, by
 # (port-scratch/stageJ/j2/HANDBACK_J2.txt), 0 where main answers and the port refuses; main's 19 more keys are texts
 # the front refused at the engine's dialect (J3's front adds them). Lands with lite-element's J3 commit.
 # STAGE J (2026-12-11), THE UNDO (end)
+# STAGE J (2026-12-11), J3'S FRONT (begin)
+# RE-FROZEN AGAIN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md,
+# parts J2 and J3; port-scratch/stageJ/RESUME.md). The front's checks that refuse a text main's parser accepts undone
+# (rulings 13, 16, 18 part B, 20, 21, 27's order, 28; the J3 commit of lite-front). J3's front (the port WT's final
+# lite-front; its FFI library j3/bz3f/f1/liblite_ffi.dylib, sha-256 8f6cdd61...) under the same dumper and jars as the
+# J18 re-take (jars-J18d; J3 changes no Java the dumper runs). THE NUMBERS: 19 LEGEND_ENGINE keys added to
+# answers.tsv, nothing else moved or dropped: the 19 texts main's parser accepts that the front refused at the
+# engine's dialect (by the list: ruling 18 12, ruling 20 6, PARITY row 63 1), so the dumper never asked them; the key
+# set is main's now, key for key (main's Java at 2a35b99442). Their answers equal main's
+# (attribution-2026-12-11-stageJ-front-element.tsv). Lands with lite-front's J3 commit.
+# STAGE J (2026-12-11), J3'S FRONT (end)

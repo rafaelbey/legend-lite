@@ -33,9 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *       the worse failure direction) and the two quarantined rows
  *       where the ENGINE crashes with an unpositioned NPE and lite
  *       parses cleanly (F23: matching parity would mean reproducing
- *       a crash). Empty since 2026-11-10: the user's rulings 18 and 20
- *       (docs/rust-port/PHASE2.md section 6) hold the engine's dialect
- *       to the engine's order and its NPE refusal.</li>
+ *       a crash).</li>
  * </ul>
  */
 class FixtureCorpusParityTest {
@@ -44,19 +42,27 @@ class FixtureCorpusParityTest {
      *  2026-08-14 (ordering class per handoff §6.2 measurement; NPE
      *  rows from the 2026-08-12 quarantine review — its tsv was dead
      *  data and is deleted, F3.7). Shrink-only. */
+    // 0 -> 13, main's value (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62: the front's checks
+    // that refuse a text main's parser accepts undone): rulings 18 and 20's refusals of these fixtures at the engine's
+    // dialect gone, the thirteen rows back
     private static final java.util.Set<String> LENIENT_RESIDUE =
             java.util.Set.of(
                     // ordering/placement — engine encodes order in rule
                     // structure; wire is order-free (do-not-chase)
-                    // 2026-11-09 (the user's ruling 18, docs/rust-port/PHASE2.md section 6): seven rows left, the
-                    // engine's dialect refusing them as the engine does (`%latest`, an import, `~mainMapping`, `~src`,
-                    // an `include`, `milestoning` and a view's clauses, out of their place)
-                    // 2026-11-10 (the user's ruling 20, docs/rust-port/PHASE2.md section 6): the last six rows left, the
-                    // engine's dialect refusing them as the engine does, at its place: a RelationalMapper's lists, a
-                    // generation node's id and a MongoDB mapping's `~filter` out of their order, a persistence test's
-                    // keys out of theirs (register S1355, S1357), and the two engine NPE rows (F23), whose arm of a
-                    // service output's value the engine's walker takes by the output's kind (register S1356)
-                    );
+                    "neg-connection-relationalmapper-section-order.pure",
+                    "neg-core-latest-outside-milestoning.pure",
+                    "neg-diagram-import-after-elements.pure",
+                    "neg-generation-node-id-after-element.pure",
+                    "neg-mapping-aggregationaware-mainmapping-first.pure",
+                    "neg-mapping-pure-src-after-property.pure",
+                    "neg-mongodbmapping-clause-order.pure",
+                    "neg-persistence-test-field-order.pure",
+                    "neg-relational-include-after-element.pure",
+                    "neg-relational-milestoning-after-columns.pure",
+                    "ordering-view-modifiers.pure",
+                    // engine NPE crashes (lite is RIGHT — F23)
+                    "neg-persistence-graphfetch-keys-identifier.pure",
+                    "neg-persistence-tds-keys-navigation-path.pure");
 
     private static final PureGrammarParser REFEREE =
             PureGrammarParser.newInstance();

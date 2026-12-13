@@ -53,9 +53,6 @@ class OwnDialectCensusTest {
      *  test exercises extension grammar. */
     private static final java.util.Set<String> EXTENSION_TEST_HOSTS =
             java.util.Set.of(
-                    // 2026-11-09 (the user's ruling 18, docs/rust-port/PHASE2.md section 6): a service's `query:` naming
-                    // a function is lite's; the engine refuses it, LEGEND_ENGINE now refuses it too
-                    "ModelNormalizerTest.java",
                     // LITE-DESIGN-function-types-generics (§11)
                     "UserFunctionIntegrationTest.java",
                     // 2026-11-16 (ruling 29's policy 2, the typer slice's stage 1a item 5): two refusals only lite's
@@ -136,15 +133,10 @@ class OwnDialectCensusTest {
                     // platform dialect now reads legend-pure's unit literal
                     // (newUnit(M~u, n)); the engine grammar refuses it, so
                     // the row is extension grammar by definition
-                    // 1 -> 2 (2026-11-09, REVIEWED, the user's ruling 13,
-                    // docs/rust-port/PHASE2.md section 6): the instrument's
-                    // probe `#{I {product(2015-10-16){name}}}#`, which the
-                    // engine refuses: LEGEND_ENGINE now refuses it too
-                    java.util.Map.entry("ProbeWireShapes.java", 2),
-                    // 0 -> 1 (2026-11-09, REVIEWED, the user's ruling 18,
-                    // docs/rust-port/PHASE2.md section 6): `query: my::funcs::peopleQuery;`,
-                    // which the engine refuses: LEGEND_ENGINE now refuses it too
-                    java.util.Map.entry("ModelNormalizerTest.java", 1),
+                    // 2 -> 1 (2026-12-11, stage J, the owner's rulings 59 to 62): ruling 13's graph-fetch argument at
+                    // LEGEND_ENGINE undone, main's parser reads the instrument's probe; ModelNormalizerTest.java 1 ->
+                    // gone with ruling 18's `query:` naming a function (main's parser reads it), and from the set above
+                    java.util.Map.entry("ProbeWireShapes.java", 1),
                     java.util.Map.entry("CleanSheetProtocolShapeTest.java", 6),
                     // 0 -> 1 (2026-09-13, REVIEWED, composition step 1):
                     // the routed-navigate witness's one model

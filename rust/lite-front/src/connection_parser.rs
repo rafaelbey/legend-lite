@@ -105,12 +105,6 @@ pub fn parse_connection<'s>(c: &mut impl Cursor<'s>) -> R<PConnection> {
     c.advance()?;
     let qn = unquote_path_iae(&c.parse_qualified_name()?)?;
     let (pkg, name) = split_last(&qn);
-    if c.dialect().refuses_lite_extensions()
-        && c.peek() == T::BRACE_OPEN
-        && let Some(refusal) = crate::cursor::brace_island_refusal(c.tokens(), c.pos())
-    {
-        return Err(refusal);
-    }
     let value = parse_value(c, &flavor, decl_start, true)?;
     Ok(PConnection {
         pkg: JStr(pkg),
@@ -140,18 +134,6 @@ pub fn parse_island_value(
     let flavor = c.safe_text();
     let f_start = c.pos;
     c.advance()?;
-    if dialect.refuses_lite_extensions()
-        && c.peek() == T::BRACE_OPEN
-        && let Some(refusal) = crate::cursor::brace_island_refusal(&ts, c.pos)
-    {
-        // the island's own coordinates, shifted as the engine's walker shifts them
-        let (line, column) = refusal.position.unwrap_or((1, 1));
-        let at = (
-            line + base_line - 1,
-            if line == 1 { column + base_column - 1 } else { column },
-        );
-        return Err(refusal.at_place(at));
-    }
     parse_value(&mut c, &flavor, f_start, false)
 }
 

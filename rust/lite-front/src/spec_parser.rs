@@ -56,15 +56,6 @@ use ValueSpecification as VS;
 /// `SpecParser.parse(source, dialect)`: lexed, one program line, the whole input consumed.
 pub fn parse(text: &[u16], dialect: Dialect) -> Answer<ValueSpecification> {
     let tokens = tokenize(text);
-    // the engine reads an expression as the right side of a `let`: another `let` is a name, and what follows it is refused
-    // (ruling 18 of 2026-11-09)
-    if dialect.refuses_lite_extensions()
-        && tokens.count() > 1
-        && tokens.ty(0) == T::LET
-        && is_identifier_token(tokens.ty(1))
-    {
-        return Err(throw_at(&tokens, 1, jcat!("Unexpected token '", tokens.text(1), "'")));
-    }
     parse_tokens(&tokens, dialect)
 }
 
@@ -222,8 +213,6 @@ pub struct SpecParser<'t, 's> {
     owing_statement: Option<usize>,
     /// The text is a `lambda` door's: the engine's wrapper writes its closing token on the line below it.
     lambda_text: bool,
-    /// A `~[...]` column spec array is being read (its specs are followed by `,` or `]` in the engine's grammar).
-    in_col_spec_array: bool,
 }
 
 impl<'s> Cursor<'s> for SpecParser<'_, 's> {
@@ -309,31 +298,6 @@ fn is_arithmetic_op(t: TokenType) -> bool {
     )
 }
 
-/// The name of the `###` section that holds `offset` of `source` -- the last header before it at a line's start, where
-/// the lexer starts one -- or `Pure`, the engine's implicit first section (a door's expression text has no header).
-fn section_at(source: &[u16], offset: usize) -> &[u16] {
-    let hash = ch(b'#');
-    let mut i = offset.min(source.len());
-    while i > 0 {
-        i -= 1;
-        if i + 2 < source.len()
-            && source[i] == hash
-            && source[i + 1] == hash
-            && source[i + 2] == hash
-            && (i == 0 || source[i - 1] == ch(b'\n'))
-        {
-            let start = i + 3;
-            let mut end = start;
-            while end < source.len() && (is_letter_or_digit(source[end]) || source[end] == ch(b'_')) {
-                end += 1;
-            }
-            return &source[start..end];
-        }
-    }
-    // `Pure`
-    &[0x50, 0x75, 0x72, 0x65]
-}
-
 fn opens_milestoning_literal(t: TokenType) -> bool {
     t == T::LATEST_DATE || t == T::DATE || t == T::DOLLAR
 }
@@ -374,7 +338,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             const_strings: vec![HashMap::new()],
             owing_statement: None,
             lambda_text: false,
-            in_col_spec_array: false,
         }
     }
 
@@ -715,7 +678,6 @@ impl<'t, 's> SpecParser<'t, 's> {
                 self.unit_literal(VS::CInteger(Arc::new(n)))
             }
             T::FLOAT => {
-                self.refuse_a_float_without_fraction()?;
                 let n = self.parse_float()?;
                 self.unit_literal(n)
             }
@@ -856,34 +818,10 @@ impl<'t, 's> SpecParser<'t, 's> {
         crate::cursor::refused_exponent(self.tokens, tok)
     }
 
-    /// `1.` at the engine's dialect, whose lexer has no such float: an integer and a dot, the name its grammar wants after
-    /// the dot refused where it is not (the user's ruling 18 of 2026-11-09, docs/rust-port/PHASE2.md section 6).
-    fn refuse_a_float_without_fraction(&self) -> R<()> {
-        if !self.dialect.refuses_lite_extensions() || self.tokens.text(self.pos).last() != Some(&ch(b'.')) {
-            return Ok(());
-        }
-        if is_identifier_token(self.peek_at(1)) {
-            return Ok(());
-        }
-        Err(refused_at(
-            self.tokens,
-            self.pos + 1,
-            jcat!(
-                "Unexpected token '",
-                if self.pos + 1 < self.tokens.count() {
-                    self.tokens.text(self.pos + 1).to_vec()
-                } else {
-                    u("<EOF>")
-                },
-                "'"
-            ),
-        ))
-    }
-
     /// `NumberLiterals.floating`: a float, the double, on every dialect -- main's register S20 (`62e87db69`, Phase 5b,
     /// 2026-11-17; merged 2026-11-30 at `8d6bc27c5`, stage B): lite's and the platform's dialects no longer keep the
-    /// exact digits a double loses. What ruling 11 refuses at those dialects -- an infinite double, and a huge exponent
-    /// (one no BigDecimal reads) -- stays refused.
+    /// exact digits a double loses; an infinite double too, as main reads it (ruling 11's refusal at those dialects undone
+    /// by stage J, rulings 59-62).
     fn parse_float(&mut self) -> R<ValueSpecification> {
         let tok = self.pos;
         self.pos += 1;
@@ -898,23 +836,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             Ok(d) => d,
             Err(_) => return Err(self.refused_number(tok)),
         };
-        if !self.dialect.refuses_lite_extensions() {
-            // deliberately stricter than the engine, which reads a name or the float `Infinity` (the user's ruling 11 of
-            // 2026-11-09, docs/rust-port/PHASE2.md section 6; PARITY rows 7 and 8, register S1324 and S1326)
-            let refused = || {
-                refused_at(
-                    self.tokens,
-                    tok,
-                    jcat!("float literal out of range: '", self.tokens.text(tok), "'"),
-                )
-            };
-            // what the parse refused while it kept the digits (`new BigDecimal(text)`, then `BigDecimal.valueOf(d)`):
-            // ruling 11's "huge exponent" -- one no BigDecimal reads, `1.5e-99999999999` and `0e99999999999` (the double
-            // 0.0, which main reads since S20) as well as `1.5e99999999999` -- and an infinite double (`1e999`)
-            if BigDecimal::parse_units(text).is_err() || !d.is_finite() {
-                return Err(refused());
-            }
-        }
         Ok(VS::CFloat(Arc::new(CFloat {
             value: d,
             exact: None,
@@ -972,10 +893,6 @@ impl<'t, 's> SpecParser<'t, 's> {
         let raw = self.text();
         self.pos += 1;
         let at = throw_at(self.tokens, tok, JStr::default()).position.unwrap_or((0, 0));
-        if self.dialect.refuses_lite_extensions() && !crate::cursor::is_text_block(raw) {
-            // two quotes and an open one to the engine's lexer: refused at the third (ruling 18)
-            return Err(JavaError::parse(JStr::from("Unexpected token '''"), at.0, at.1 + 2).as_refusal());
-        }
         let value = crate::cursor::doc_string_value(raw, at)?;
         Ok(VS::CString(Arc::new(CString {
             value: JStr(value),
@@ -1002,13 +919,6 @@ impl<'t, 's> SpecParser<'t, 's> {
         }
         let value = &raw[1..];
         let date_pos = self.pos;
-        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S1358)
-        if self.dialect.refuses_lite_extensions()
-            && let Some(refused) =
-                crate::cursor::refused_percent_rest(self.tokens, date_pos, crate::cursor::PercentAt::Expression)
-        {
-            return Err(refused);
-        }
         self.pos += 1;
         if self.dialect.refuses_platform_dialect() && value.contains(&ch(b'Z')) {
             return Err(self.error(jcat!("Unexpected token '%", value, "'")));
@@ -1042,13 +952,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             return Err(self.error_str("malformed time literal: expected leading '%'"));
         }
         let time_pos = self.pos;
-        // the engine's lexer ends the literal sooner: its next token is refused (ruling 20, register S1358)
-        if self.dialect.refuses_lite_extensions()
-            && let Some(refused) =
-                crate::cursor::refused_percent_rest(self.tokens, time_pos, crate::cursor::PercentAt::Expression)
-        {
-            return Err(refused);
-        }
         self.pos += 1;
         let value = &raw[1..];
         let parsed = match parse_time(value) {
@@ -1234,17 +1137,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             self.pos += 1;
             if !self.at_end() {
                 let t = self.peek();
-                // the engine's walker casts the unit it read to a class and fails uncaught: its section catch-all (ruling 18)
-                if self.dialect.refuses_lite_extensions()
-                    && fqn.contains(&ch(b'~'))
-                    && matches!(t, T::ALL | T::ALL_VERSIONS | T::ALL_VERSIONS_IN_RANGE)
-                {
-                    return Err(self.section_refusal(jcat!(
-                        "a unit is not a class to read '.",
-                        self.text(),
-                        "()' from"
-                    )));
-                }
                 // the all-call families commit only when '(' follows (an enum value named 'all' is a member)
                 let called = self.peek_at(1) == T::PAREN_OPEN;
                 if t == T::ALL && called {
@@ -2133,41 +2025,7 @@ impl<'t, 's> SpecParser<'t, 's> {
         self.parse_col_spec_tail(name, cmd_tok, 1, Vec::new(), Vec::new())
     }
 
-    /// The engine's domain lexer reads `~owner`, `~externalId`, `~function`, `~message` and `~enforcementLevel`, with a
-    /// `:` after them past blanks and line breaks, as one constraint token (`DomainLexerGrammar.g4`'s `CONSTRAINT_*`),
-    /// which no column spec starts with. At the engine's dialect, where that lexer reads the text -- a `###Pure`
-    /// section, an expression door's text; a mapping's, a service's or a data quality check's expression is read by a
-    /// lexer of its own, which takes the `~` alone -- the word is refused at the `~` (the user's ruling 26 of 2026-11-10,
-    /// built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S1370). A comment between the word and the `:`, or
-    /// a blank after the `~`, keeps them apart, as that lexer does.
-    fn a_constraint_keyword_at_the_tilde(&self) -> Option<Vec<u16>> {
-        if !self.dialect.refuses_lite_extensions() || self.pos + 1 >= self.tokens.count() {
-            return None;
-        }
-        let (tilde, word) = (self.pos, self.pos + 1);
-        let text = self.tokens.text(word);
-        if self.tokens.end(tilde) != self.tokens.start(word)
-            || !["owner", "externalId", "function", "message", "enforcementLevel"]
-                .iter()
-                .any(|k| eq(text, k))
-        {
-            return None;
-        }
-        let source = self.tokens.source();
-        let mut p = self.tokens.end(word);
-        while p < source.len() && matches!(source[p], 0x20 | 0x09 | 0x0D | 0x0A) {
-            p += 1;
-        }
-        if p >= source.len() || source[p] != ch(b':') || !eq(section_at(source, self.tokens.start(tilde)), "Pure") {
-            return None;
-        }
-        Some(text.to_vec())
-    }
-
     fn parse_column_builders(&mut self) -> R<ColumnInstance> {
-        if let Some(word) = self.a_constraint_keyword_at_the_tilde() {
-            return Err(self.error(jcat!("Unexpected token '~", word, "'")).as_refusal());
-        }
         self.pos += 1;
         if !self.at_end() && self.peek() == T::BRACKET_OPEN {
             return self
@@ -2225,7 +2083,6 @@ impl<'t, 's> SpecParser<'t, 's> {
         stereotypes: Vec<Box<PStereotype>>,
         tagged_values: Vec<Box<PTaggedValue>>,
     ) -> R<ColSpec> {
-        let in_array = std::mem::take(&mut self.in_col_spec_array);
         let mut function1: Option<LambdaFunction> = None;
         let mut function2: Option<LambdaFunction> = None;
         if !self.at_end() && self.peek() == T::COLON {
@@ -2249,36 +2106,10 @@ impl<'t, 's> SpecParser<'t, 's> {
                 }
                 self.pos = colon_mark;
             }
-            // a name that starts no lambda (`x|`, `x: T[m]|`) is a type to the engine's `oneColSpec`, and the column spec
-            // ends with it: in a `~[...]` only a `,` or `]` follows it, and no second function does (the user's ruling 20
-            // of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1367)
-            let engines_type = self.dialect.refuses_lite_extensions()
-                && is_identifier_token(self.peek())
-                && !(self.pos + 1 < self.tokens.count() && self.tokens.ty(self.pos + 1) == T::PIPE)
-                && !(self.pos + 1 < self.tokens.count()
-                    && self.tokens.ty(self.pos + 1) == T::COLON
-                    && self.looks_like_typed_lambda_param()?);
-            if engines_type && in_array {
-                let at = self.pos;
-                let read = self.parse_type().and_then(|_| {
-                    if !self.at_end() && self.peek() == T::BRACKET_OPEN {
-                        self.parse_multiplicity().map(|_| ())
-                    } else {
-                        Ok(())
-                    }
-                });
-                if read.is_ok() && !(self.at_end() || matches!(self.peek(), T::COMMA | T::BRACKET_CLOSE)) {
-                    return Err(self.unexpected());
-                }
-                self.pos = at;
-            }
-            function1 = Some(self.column_lambda_at_the_engines(colon_mark)?);
+            function1 = Some(self.parse_column_lambda()?);
             if !self.at_end() && self.peek() == T::COLON {
-                if engines_type {
-                    return Err(self.unexpected());
-                }
                 self.pos += 1;
-                function2 = Some(self.column_lambda_at_the_engines(self.pos)?);
+                function2 = Some(self.parse_column_lambda()?);
             }
         }
         let pos = if function1.is_none() {
@@ -2299,26 +2130,6 @@ impl<'t, 's> SpecParser<'t, 's> {
             stereotypes: stereotypes.into_list(),
             tagged_values: tagged_values.into_list(),
         })
-    }
-
-    /// A column's lambda: at the engine's dialect `anyLambda` (`|body`, `{...}`, `x|body`, `x:T[m]|body`), and what is
-    /// neither that nor a type is refused at the `:` before it, where the engine's prediction gives up (ruling 18).
-    fn column_lambda_at_the_engines(&mut self, after_colon: usize) -> R<LambdaFunction> {
-        if self.dialect.refuses_lite_extensions() && !self.at_any_lambda() {
-            self.pos = after_colon - 1;
-            return Err(self.unexpected());
-        }
-        self.parse_column_lambda()
-    }
-
-    /// Whether a lambda of the engine's `anyLambda` starts at the cursor.
-    fn at_any_lambda(&self) -> bool {
-        let t = self.peek();
-        if t == T::PIPE || t == T::BRACE_OPEN {
-            return true;
-        }
-        // a type is read on from here too: only what starts neither is refused
-        is_identifier_token(t) || t == T::PAREN_OPEN
     }
 
     fn col_spec_span(&self, from: usize, to: usize, start_col_shift: i32) -> Span {
@@ -2411,21 +2222,6 @@ impl<'t, 's> SpecParser<'t, 's> {
         }
     }
 
-    /// A `~[...]` array's specs, each read knowing it is one (`in_col_spec_array`, which its tail takes).
-    fn parse_col_spec_array_items(&mut self, specs: &mut Vec<Arc<ColSpec>>) -> R<()> {
-        self.in_col_spec_array = true;
-        specs.push(Arc::new(self.parse_one_col_spec()?));
-        while !self.at_end() && self.peek() == T::COMMA {
-            self.pos += 1;
-            if !self.at_end() && self.peek() == T::BRACKET_CLOSE {
-                return Err(self.error_str("trailing comma in ColSpec array"));
-            }
-            self.in_col_spec_array = true;
-            specs.push(Arc::new(self.parse_one_col_spec()?));
-        }
-        Ok(())
-    }
-
     fn parse_col_spec_array(&mut self) -> R<ColSpecArray> {
         let open = self.pos;
         self.pos += 1;
@@ -2437,7 +2233,14 @@ impl<'t, 's> SpecParser<'t, 's> {
                 pos: self.span(open, self.pos - 1),
             });
         }
-        self.parse_col_spec_array_items(&mut specs)?;
+        specs.push(Arc::new(self.parse_one_col_spec()?));
+        while !self.at_end() && self.peek() == T::COMMA {
+            self.pos += 1;
+            if !self.at_end() && self.peek() == T::BRACKET_CLOSE {
+                return Err(self.error_str("trailing comma in ColSpec array"));
+            }
+            specs.push(Arc::new(self.parse_one_col_spec()?));
+        }
         self.expect_msg(T::BRACKET_CLOSE, "expected ']' to close ColSpec array")?;
         Ok(ColSpecArray {
             col_specs: specs.into_list(),

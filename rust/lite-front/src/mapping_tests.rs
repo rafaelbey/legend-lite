@@ -92,7 +92,6 @@ impl MappingCursor<'_, '_> {
         self.expect(T::BRACE_OPEN)?;
         let mut func = None;
         let mut tests = Vec::new();
-        let mut tests_spelled = false;
         let mut doc = None;
         while !self.at_end() && self.peek() != T::BRACE_CLOSE {
             let key = self.text();
@@ -121,7 +120,6 @@ impl MappingCursor<'_, '_> {
                 continue;
             }
             if eq(key, "tests") {
-                tests_spelled = true;
                 self.advance()?;
                 self.expect(T::COLON)?;
                 self.expect(T::BRACKET_OPEN)?;
@@ -137,9 +135,6 @@ impl MappingCursor<'_, '_> {
         }
         let close = self.pos;
         self.expect(T::BRACE_CLOSE)?;
-        if self.dialect.refuses_lite_extensions() && !tests_spelled {
-            return Err(throw_at(self.tokens, s_s, JStr::from("Field 'tests' is required")));
-        }
         let Some(func) = func else {
             return Err(throw_at(
                 self.tokens,
@@ -403,11 +398,6 @@ impl MappingCursor<'_, '_> {
             let ref_island = self.read_island()?;
             let mut ri = MappingCursor::at(&ref_island.tokens, 0, self.dialect);
             let data_path = unquote_path_iae(&ri.parse_qualified_name()?)?;
-            // the engine takes the island's text whole for a path (ruling 18)
-            if self.dialect.refuses_lite_extensions() && !ri.at_end() {
-                let words = crate::jcat!("Invalid identifier: ", ref_island.tokens.text(ri.pos()));
-                return Err(crate::cursor::throw_at(self.tokens, ref_tok, words).as_refusal());
-            }
             let de = PPointer {
                 r#type: JStr::from("DATA"),
                 path: JStr(data_path),
@@ -542,17 +532,6 @@ impl MappingCursor<'_, '_> {
             self.advance()?;
             let brace_tok = self.pos;
             let ri = self.read_island()?;
-            // the engine's walker reparses the island at the `#{` (ruling 20, register S1359)
-            if self.dialect.holds_to_the_engines_walk()
-                && let Some(refused) = crate::mapping_parser::relation_reparse_refusal(
-                    self.tokens,
-                    brace_tok,
-                    ri.content_start,
-                    ri.content_end,
-                )
-            {
-                return Err(refused);
-            }
             let mut rels = self.parse_relation_elements(&ri, false)?;
             if rels.len() != 1 {
                 return Err(self.error_str("Relation assertion must be ONE element"));
@@ -639,10 +618,6 @@ impl MappingCursor<'_, '_> {
         }
         let ef = inner.parse_external_format()?;
         inner.match_tok(T::SEMI_COLON)?;
-        // `expected: externalFormat;` and the end of the island, at the engine's dialect (ruling 18)
-        if self.dialect.refuses_lite_extensions() && !inner.at_end() {
-            return Err(inner.unexpected());
-        }
         Ok(PTestAssertion {
             id: JStr(assert_id),
             expected: PAssertionValue::PExternalFormatData(Box::new(ef)),

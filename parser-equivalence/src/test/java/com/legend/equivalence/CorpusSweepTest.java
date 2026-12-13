@@ -713,7 +713,9 @@ public class CorpusSweepTest {
     // 8 -> 7 (2026-10-10, the protocol program's leg 8, one parser): m2m2rExecutionPlanTests.pure's stray `)` is
     // refused at the engine's dialect now, as the engine refuses it -- the compiler's own top-level walk, which read
     // past it at every dialect, is gone (the platform dialect alone still reads past it)
-    private static final int REFUSAL_ALLOW_TOTAL = 3;   // 4 -> 3 2026-11-09 (the user's ruling 18): relationMappingSetup.pure's row left, parity fixed
+    // 3 -> 4, main's value (2026-12-11, stage J of the Rust port, the owner's rulings 59 to 62):
+    // relationMappingSetup.pure's allowlist row back, ruling 18's `~func` functionIdentifier undone
+    private static final int REFUSAL_ALLOW_TOTAL = 4;
     private static final int MODEL_REFUSE_ALLOW_TOTAL = 4;   // 2026-08-16 F3.7b: 67 stale rows pruned (the ledger predated full section parity)
 
     /** F3.7: the ledger's exact size — a new claim is a reviewed event. */

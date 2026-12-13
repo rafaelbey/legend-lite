@@ -148,3 +148,21 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # Nothing moved; no file rewritten; deliberate-differences.tsv unchanged. The floors (rust/lite-front/tests/*-floor.txt)
 # re-measured over the committed files at e2f5614132 (lite-front's three differentials, cargo release): block 80 (80), spec 22,226 (22,221 + 5 listed), lambda 46,999 (46,938 + 61 listed), pmcd 87,630 (87,083 + 547 listed), document 29,210 (28,994 + 216 listed), lambdaJson 901 (901),
 # the lexer 52,261 texts: every floor stands (a dated line in each file).
+# STAGE J (2026-12-11), THE UNDO (begin)
+# THE FRONT'S CHECKS UNDONE (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, part
+# J3; port-scratch/stageJ/RESUME.md): a check at a door that refuses any text main's parser accepts is undone whole --
+# rulings 13 and 16 at the model and expression doors, ruling 18's part B (the engine's grammar held at its dialect; part
+# A's end-of-the-input places stay), ruling 20, ruling 21's empty block, ruling 27's order, ruling 28, e02b2cb0a6's
+# looser texts and lone carriage return, 1c99204662's float past a double and its recon strategy at the model door; the
+# engine-JSON doors keep placing what main's emitter cannot write, and every crash-to-error fix stays. tokens.tsv,
+# answers.tsv, engine.tsv and schema.json UNCHANGED (main's Java at 2a35b99442 answers them; nothing re-asked).
+# deliberate-differences.tsv 829 -> 677 asks (its own dated header paragraph): 154 left, each answered now exactly as main
+# answers it (88 texts main's parser accepts that the front refused; 33 texts' engine and document rows once ruling 18
+# part B was undone); 1680d307, 72b6e615 and cce1d459's engine and document rows re-answered at their LITE/PLATFORM rows'
+# place (the column kept); 2359da5f's engine and document rows added (main [1:32] at the engine's import grammar's
+# token, the Rust [1:36] at the end of the input, as at LITE/PLATFORM: still refused, the place moved). MEASURED on the
+# port WT's final front (cargo release, port-scratch/stageJ/j3/tools/cargo_front.sh; and //rust/lite-front's Bazel
+# targets on a measure worktree): block 80 (80 identical), spec 22,226 (22,222 + 4 listed), lambda 46,999 (46,986 + 13
+# listed), pmcd 87,630 (87,135 + 495 listed), document 29,210 (29,045 + 165 listed), lambdaJson 901 (901), the lexer
+# 52,261 texts: 0 differ, no row listed yet identical; every floor (identical + listed) stands, unchanged.
+# STAGE J (2026-12-11), THE UNDO (end)

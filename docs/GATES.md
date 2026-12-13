@@ -308,6 +308,16 @@ The dated record of moved pins, rosters and ratchets (the rules: "Recording a mo
 Newest first, at most 20 lines. Seeded from the last entries of the cut log; "D<n>" is the decisions log of the
 landing's program.
 
+- 2026-12-11 to 2026-12-12 — stage J of the Rust port, the undo (the owner's rulings 58 to 62: the port changes no Java
+  behaviour, its crash-to-error fixes kept; lite-front's checks that refuse a text main's parser accepts undone):
+  parser-equivalence's pins back at main's values -- `FixtureCorpusParityTest.LENIENT_RESIDUE` 0 -> 13 rows,
+  `JsonModelDoorTest`'s engine corpus 7,084 -> 7,085, `ModelReaderParityTest`'s `MIN_OWN_MATCHED` and
+  `MIN_OWN_STRIPPED_MATCHED` 37,648 -> 37,739 and `MIN_DOCS_MATCHED` 13,512 -> 13,514, `RoundTripProofTest`'s engine
+  corpus 6,904/271 -> 6,905/270, `CorpusSweepTest.REFUSAL_ALLOW_TOTAL` 3 -> 4 with `relationMappingSetup.pure`'s row
+  back in docs/refusal-allowlist.tsv, and `OwnDialectCensusTest`'s ProbeWireShapes.java 2 -> 1 with
+  ModelNormalizerTest.java's host and pin gone; lite-front's deliberate list 829 -> 677 asks; wasm's
+  `FROZEN_MODULE_DIFFERS` 66 -> 61 inputs. Each dated beside it and in rust/RETIRED_TESTS.md. Branch
+  `worktree-rust-port-phase0`.
 - 2026-12-07 to 2026-12-08 — the merge of main at `2a35b99442` into the Rust port (the owner's ruling 53, stage D;
   ruling 54; docs/rust-port/PHASE3.md, its entry): seven rises of main's exact pins, each a ruled port change the
   coordinator accepted -- `SystemOneEditionFinishLineTest.HARNESS_PROPERTIES` gains `legend.lite.library` (2),
@@ -408,11 +418,6 @@ landing's program.
   `DatabaseOwners`' vocabulary gains the shim's reader (`ffi/FrontRe*`) and `frontoracle/` (they name every record
   as the protocol does); `tools/deps/core-layers.txt` gains `rust_parser`, `core`'s `not_layers` `front_codegen` (test
   code). Branch `worktree-rust-port-phase0`.
-- 2026-11-05 — `ArchitectureTest.callsAreBuiltOnlyByTheBuilder` and `protocolNodesAreConstructedOnlyByTheParserAndTheNormalizer`
-  exempt `com.legend.ffi.FrontRecords`, the generated reader that reads the Rust parser's answer into the records the
-  Java parser builds (a protocol reader: it builds before resolution). Invariant 12 is untouched: the reader builds no
-  opaque record. Branch `worktree-rust-port-phase0`.
-
 > Cut in the 2026-11 docs cleanup: the Maven-era chain and its log (2026-08-02 to 2026-09-22: `tools/allgates.sh`, the
 > root-flag trap, the budget decisions, the batch chain logs, the hand-kept ratchet table, the CI leg, fork policy and
 > build-once notes) and about 400 per-landing entries (2026-09-10 to 2026-11-01). Full text:
@@ -421,7 +426,9 @@ landing's program.
 > 9360a3950:docs/GATES.md`), its step B2 entry (D72, `9f44d43c`; `git show bcf60ed8f:docs/GATES.md`), step C's (D73,
 > `caa4bb8c2`; `git show ef41660f0:docs/GATES.md`), the 2026-11-01 product path entry (PR #85; `git show
 > ff44ee434:docs/GATES.md`), and on 2026-12-08 (stage D) the macOS lane's entry of 2026-11-02 (PR #85) and the Rust
-> port's two of 2026-11-05 (phase 1's guards; `ENV_FLAGS`' `LEGEND_PARSE_TAP`): `git show a5ef79d907:docs/GATES.md`.
+> port's two of 2026-11-05 (phase 1's guards; `ENV_FLAGS`' `LEGEND_PARSE_TAP`): `git show a5ef79d907:docs/GATES.md`;
+> on 2026-12-12 (stage J) its third of 2026-11-05 (`ArchitectureTest`'s `FrontRecords` exemptions): `git show
+> fdd4493ea0:docs/GATES.md`.
 > Kept by pointer at `main`'s merge into the Rust port
 > (2026-11-10): `main`'s own per-landing entries of 2026-10-30 to 2026-11-10 (the test-is-the-product
 > plan's M0 to M10c, the seam program's S1a to S4a, the walker deletion, the plan-as-data slices, the

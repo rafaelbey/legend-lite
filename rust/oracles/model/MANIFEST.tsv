@@ -43,7 +43,7 @@
 # over the whole set: their first 87,564 lines are the re-freeze's, byte for byte, and the supplement's moved nothing.
 # lite-builtin's door agrees on every ask: 87,594 of 87,594. The archived texts cover the supplement's asks. Previous
 # SHA-256 of answers.tsv: 9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085.
-answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end)	6d80b2bbd93eaf4aa87c3f4891cc80124f374aef721a8e75c93016b666e5c57d
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end)	3165dcce44242714dbc2c959d76621ddb13f789b04b1c8597c7eaedc73d36d3a
 attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	969c541d3933db3e623fae3107bfb918c1acfcd87f7639c44161747b09a3510c
 # THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
 # B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run at the head d2fa16be42 (the model package and the text's door as the merge of main at 8d6bc27c5,
@@ -84,3 +84,16 @@ attribution-2026-11-30-stageB-model.tsv	the stage B re-freeze's moved and added 
 # (41,763,506 bytes), `zstd -d --long=27`, the SHA-256 of its uncompressed text in model-texts-java-2026-12-08-stageD.sha256
 # beside it (checked by decompressing it). Previous SHA-256: answers.tsv 212db3f10b84adeb887a2b726dcfbfdf196af1373c3e71ce4108bc6e37ee6973.
 attribution-2026-12-08-stageD-model.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	5738423a1a48003a333c165c65deef0de29ca2b26ab922afb1a05040e3379167
+attribution-2026-12-11-stageJ-front-model.tsv	J3's front's moved lines, by the list row each answered and the undone front check: file, text sha, dialect, kinds, row, commit, how (plain text: its own SHA-256)	d1b404e2d7df668a92d4cf656027465c7f979954f04a771417e6844caddb26bd
+# STAGE J (2026-12-11), J3'S FRONT (begin)
+# RE-FROZEN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, parts J2
+# and J3; port-scratch/stageJ/RESUME.md). The front's checks that refuse a text main's parser accepts undone (the J3
+# commit of lite-front). ModelAnswers at 4e9e3c1e6e (jars-J18d) with J3's front (the port WT's final lite-front; its
+# FFI library j3/bz3f/f1/liblite_ffi.dylib, sha-256 8f6cdd61...) under the same dumper and jars as the J18 re-take
+# (jars-J18d; J3 changes no Java the dumper runs); J1 left it unchanged (its re-take at the J1 head, b7aaf9065a on
+# jars-J1d, equal to the file before this re-freeze). THE NUMBERS: 57 LEGEND_ENGINE lines moved, nothing at
+# LEGEND_LITE or LEGEND_PLATFORM, exactly the pmcd LEGEND_ENGINE rows the front's deliberate list lost, re-answered or
+# gained (53 rows left: 19 E -> A, 34 E -> E at main's place and words; 3 rows re-answered at their LITE/PLATFORM
+# place, 1 row added: 2359da5f's import, main [1:32], now the end of the input); 53 lines equal to main's answer
+# (main's Java at 2a35b99442), the other 4 the list's rows (attribution-2026-12-11-stageJ-front-model.tsv).
+# STAGE J (2026-12-11), J3'S FRONT (end)

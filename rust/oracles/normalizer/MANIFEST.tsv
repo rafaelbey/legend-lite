@@ -60,7 +60,7 @@ attribution-2026-11-15-normalizer-batch.tsv	the batch's re-freezes' attribution:
 #   4e: 42 asks over 14 texts -- item 4 (e) (ruling 34, ruling 29's second policy), superseding 47d13b73f (d) where legend-engine refuses at compile: a ModelJoin's parameter pairing (types 9 / 3, self-association names 9 / 3, cannot pair 9 / 3), a shared parameter name's body property 6 / 2, an XStore line's property 9 / 3 -- each in the engine's words (42 / 14, ENGINE-SOURCED, read and run)
 # RE-FROZEN BY THE NORMALIZER'S SECOND BATCH (end)
 attribution-2026-11-15-normalizer-batch2.tsv	the second batch's re-freezes' attribution: item, text sha, dialect, hash before, hash after (plain text: its own SHA-256)	f9f9314582a1384ab4d25aef294e62b3ceda0633c8502e89f136e90c06418313
-answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end)	0ac7aabea6c66e32825648615ad3f3ff7b4698f13aec06a7446c77efd69bd51d
+answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,438 lines, the 19 keys added; at the end)	025b57dfcf1c7ddc9a9f9c8a4b5672e9739975300d707fe7548be8cc58f4cdff
 # CASES: the slice's targeted model texts for the oracle-blind sites (EF_CENSUS.md §10 item 3, E's), in the front
 # oracle's question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every
 # dialect), written by port-scratch/normalizer/tools/make_cases.py: ten cases -- a view-on-view cycle mapped and alone,
@@ -156,6 +156,7 @@ attribution-2026-11-30-stageB-normalizer.tsv	the stage B re-freeze's moved and a
 # Previous SHA-256: answers.tsv bf08bb92f2897a459c9b5f2131102cd94855e7e9d3718de0af8c7b18576b95a0.
 attribution-2026-12-08-stageD-normalizer.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	f46a12fd796797e010e042219f865585125cc3e7230f0688853b7d386b46eafe
 attribution-2026-12-11-stageJ-normalizer.tsv	the stage J re-freeze's moved keys, by the undone commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	6f62547da977ebbf337ab490bc83ad8e25c8e7768e654a4692bfff48014a1250
+attribution-2026-12-11-stageJ-front-normalizer.tsv	J3's front's added keys, by the undone front check that refused their text: file, text sha, dialect, class, commit, how (plain text: its own SHA-256)	8663f64cccad0fcf7639f7b80913077597942921867f60ed1e5e98fe0844fddc
 # STAGE J (2026-12-11), THE UNDO (begin)
 # RE-FROZEN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, parts J2
 # and J3; port-scratch/stageJ/RESUME.md). The port's Java behaviour changes undone by J1, its crash-to-error fixes
@@ -171,3 +172,14 @@ attribution-2026-12-11-stageJ-normalizer.tsv	the stage J re-freeze's moved keys,
 # port-scratch/stageJ/j2/HANDBACK_J2.txt), 0 where main answers and the port refuses; main's 19 more keys are texts
 # the front refused at the engine's dialect (J3's front adds them). Lands with lite-normalizer's J3 commit.
 # STAGE J (2026-12-11), THE UNDO (end)
+# STAGE J (2026-12-11), J3'S FRONT (begin)
+# RE-FROZEN AGAIN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md,
+# parts J2 and J3; port-scratch/stageJ/RESUME.md). The front's checks that refuse a text main's parser accepts undone
+# (rulings 13, 16, 18 part B, 20, 21, 27's order, 28; the J3 commit of lite-front). J3's front (the port WT's final
+# lite-front; its FFI library j3/bz3f/f1/liblite_ffi.dylib, sha-256 8f6cdd61...) under the same dumper and jars as the
+# J18 re-take (jars-J18d; J3 changes no Java the dumper runs). THE NUMBERS: 19 LEGEND_ENGINE keys added to
+# answers.tsv, nothing else moved or dropped: the 19 texts main's parser accepts that the front refused at the
+# engine's dialect (by the list: ruling 18 12, ruling 20 6, PARITY row 63 1), so the dumper never asked them; the key
+# set is main's now, key for key (main's Java at 2a35b99442). Their answers equal main's
+# (attribution-2026-12-11-stageJ-front-normalizer.tsv). Lands with lite-front's J3 commit.
+# STAGE J (2026-12-11), J3'S FRONT (end)

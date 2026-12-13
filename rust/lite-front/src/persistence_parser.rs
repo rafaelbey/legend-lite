@@ -232,15 +232,15 @@ fn parse_persistence<'s>(c: &mut impl Cursor<'s>) -> R<PPersistence> {
             }
             "persister" => {
                 persister = Some(parse_node(c, (0, 0))?);
-                engines_semicolon(c, Some(false))?;
+                c.match_tok(T::SEMI_COLON)?;
             }
             "serviceOutputTargets" => {
                 output_targets = Some(parse_output_targets(c)?);
-                engines_semicolon(c, Some(true))?;
+                c.match_tok(T::SEMI_COLON)?;
             }
             "notifier" => {
                 notifier = Some(Box::new(parse_notifier(c, key_start)?));
-                engines_semicolon(c, Some(false))?;
+                c.match_tok(T::SEMI_COLON)?;
             }
             "tests" => tests = Some(parse_tests(c)?),
             _ => return Err(c.error(jcat!("unknown key '", key, "' inside Persistence '", qn, "'"))),
@@ -263,14 +263,7 @@ fn parse_persistence<'s>(c: &mut impl Cursor<'s>) -> R<PPersistence> {
         Some(spanned) => {
             let mut out = Vec::new();
             for t in spanned {
-                let engines_walk = c.dialect().holds_to_the_engines_walk();
-                if engines_walk {
-                    engines_graph_fetch_keys(&t.service_output)?;
-                }
                 validate_node("serviceOutput", &t.service_output)?;
-                if engines_walk {
-                    engines_service_output_arms(&t.service_output)?;
-                }
                 validate_node("target", &t.persistence_target)?;
                 out.push(Box::new(PServiceOutputTarget {
                     service_output: Box::new(wire_spans(*t.service_output, &u("serviceOutput"), false)),
@@ -297,92 +290,6 @@ fn parse_persistence<'s>(c: &mut impl Cursor<'s>) -> R<PPersistence> {
         tests,
         source_information: c.span(decl_start, c.pos() - 1),
     })
-}
-
-/// A `;` after a value, as the engine's persistence grammar spells it at its dialect (the user's ruling 20 of 2026-11-10,
-/// docs/rust-port/PHASE2.md section 6; register S1355): `Some(true)` where its rule ends with one, `Some(false)` where it
-/// has none (a `Kind { ... }` body is never followed by one), `None` where lite has not read the rule; lite's and the
-/// platform's dialects read every one as optional, as they did.
-fn engines_semicolon<'s>(c: &mut impl Cursor<'s>, required: Option<bool>) -> R<()> {
-    match required {
-        Some(true) if c.dialect().refuses_lite_extensions() => c.expect(T::SEMI_COLON),
-        Some(false) if c.dialect().refuses_lite_extensions() && !c.at_end() && c.peek() == T::SEMI_COLON => {
-            Err(c.unexpected())
-        }
-        _ => c.match_tok(T::SEMI_COLON).map(|_| ()),
-    }
-}
-
-/// The `;` after a list's `]`, by its key in the engine's grammar: `partitionFields`, `deleteValues` and a multi-flat
-/// shape's `parts` end with one, a dataset's `keys` has none.
-fn list_semicolon<'s>(c: &mut impl Cursor<'s>, key: &[u16]) -> R<()> {
-    let required = if eq(key, "keys") {
-        Some(false)
-    } else if eq(key, "partitionFields") || eq(key, "deleteValues") || eq(key, "parts") {
-        Some(true)
-    } else {
-        None
-    };
-    engines_semicolon(c, required)
-}
-
-/// The keys whose value is the engine's `serviceOutputValue`, `identifier | dslNavigationPath`: a dataset's keys, a
-/// max-version deduplication's field, a delete indicator's field, a field-based partitioning's fields.
-const SERVICE_OUTPUT_VALUES: [&str; 4] = ["keys", "versionField", "deleteField", "partitionFields"];
-
-/// A graph-fetch service output's `keys`, which the engine's walker requires as a TDS output's (lite's tables, Java's,
-/// require them of a TDS output alone), at the engine's dialect, before the output's other fields are walked (the
-/// user's ruling 20 of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1356).
-fn engines_graph_fetch_keys(n: &PPersistenceNode) -> R<()> {
-    if eq(&n.kind.0, "#path")
-        && !n.entries.iter().any(|e| eq(entry_key(e), "keys"))
-        && let Some(span) = n.source_information.as_deref()
-    {
-        return Err(JavaError::parse(
-            JStr::from("Field 'keys' is required"),
-            span.start_line,
-            span.start_column,
-        )
-        .as_refusal());
-    }
-    Ok(())
-}
-
-/// The arm of each `serviceOutputValue` the engine's walker takes by the output's kind, at the engine's dialect (the
-/// user's ruling 20 of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1356): a TDS output's `.identifier()`, a
-/// graph-fetch output's `.dslNavigationPath()`, so the other arm is null to it and the walker fails uncaught, the section
-/// catch-all's `NullPointerException` at the section's start.
-fn engines_service_output_arms(n: &PPersistenceNode) -> R<()> {
-    let graph_fetch = eq(&n.kind.0, "#path");
-    if !graph_fetch && !eq(&n.kind.0, "TDS") {
-        return Ok(());
-    }
-    fn other_arm(entries: &[PPersistenceEntry], graph_fetch: bool) -> bool {
-        entries.iter().any(|e| {
-            let value = SERVICE_OUTPUT_VALUES.iter().any(|k| eq(entry_key(e), k));
-            match e {
-                PPersistenceEntry::PPersistenceEntryPathList(x) => value && !graph_fetch && !x.specs.is_empty(),
-                PPersistenceEntry::PPersistenceEntryPathValue(_) => value && !graph_fetch,
-                PPersistenceEntry::PPersistenceEntryStrings(x) => value && graph_fetch && !x.values.is_empty(),
-                PPersistenceEntry::PPersistenceEntryScalar(_) => value && graph_fetch,
-                PPersistenceEntry::PPersistenceEntryNode(x) => {
-                    (value && graph_fetch && x.node.entries.is_empty() && x.node.head_path.is_none())
-                        || other_arm(&x.node.entries, graph_fetch)
-                }
-                PPersistenceEntry::PPersistenceEntryNodeList(x) => {
-                    x.nodes.iter().any(|nd| other_arm(&nd.entries, graph_fetch))
-                }
-                PPersistenceEntry::PPersistenceEntryPointer(_) => false,
-            }
-        })
-    }
-    if other_arm(&n.entries, graph_fetch) {
-        return Err(JavaError::refused_at_section(
-            JStr::from("An exception of type 'NullPointerException' occurred, please notify developer"),
-            (0, 0),
-        ));
-    }
-    Ok(())
 }
 
 /// `REQUIRED_FIELDS`: the engine walker's required fields per `slot/kind`, in its order.
@@ -821,19 +728,6 @@ fn with_flat_defaults(entries: Vec<PPersistenceEntry>) -> Vec<PPersistenceEntry>
     out
 }
 
-/// The persister's kinds the engine's grammar spells with a `;` alone, no body after them: `auditing: None`,
-/// `mergeStrategy: NoDeletes`, `deduplicationStrategy: None` and `AnyVersion` (`PersistenceParserGrammar.g4`'s
-/// `noAuditing`, `noDeletesMergeStrategy`, `noDeduplicationStrategy`, `anyVersionDeduplicationStrategy`). At the engine's
-/// dialect a `{` or an island after one is refused there, `Unexpected token` in lite's words (the user's ruling 26 of
-/// 2026-11-10, built 2026-11-11; docs/rust-port/PHASE2.md section 6; register S1369). The keys belong to the persister
-/// alone: inside a target's island (its entries read with the island's offsets, never `(0, 0)`) the engine's target
-/// grammar takes `auditing: None {}`, and so does lite.
-fn a_bare_kind(key: &[u16], kind: &[u16]) -> bool {
-    (eq(key, "auditing") && eq(kind, "None"))
-        || (eq(key, "mergeStrategy") && eq(kind, "NoDeletes"))
-        || (eq(key, "deduplicationStrategy") && (eq(kind, "None") || eq(kind, "AnyVersion")))
-}
-
 fn scalar(key: Vec<u16>, value: Vec<u16>, quoted: bool) -> PPersistenceEntry {
     PPersistenceEntry::PPersistenceEntryScalar(Box::new(PPersistenceEntryScalar {
         key: JStr(key),
@@ -896,7 +790,7 @@ fn parse_entries<'s>(
                         }
                     }
                     c.expect(T::BRACKET_CLOSE)?;
-                    list_semicolon(c, &key)?;
+                    c.match_tok(T::SEMI_COLON)?;
                     out.push(PPersistenceEntry::PPersistenceEntryNodeList(Box::new(
                         PPersistenceEntryNodeList { key: JStr(key), nodes },
                     )));
@@ -912,7 +806,7 @@ fn parse_entries<'s>(
                         }
                     }
                     c.expect(T::BRACKET_CLOSE)?;
-                    list_semicolon(c, &key)?;
+                    c.match_tok(T::SEMI_COLON)?;
                     out.push(PPersistenceEntry::PPersistenceEntryPathList(Box::new(
                         PPersistenceEntryPathList { key: JStr(key), specs },
                     )));
@@ -932,7 +826,7 @@ fn parse_entries<'s>(
                     }
                 }
                 c.expect(T::BRACKET_CLOSE)?;
-                list_semicolon(c, &key)?;
+                c.match_tok(T::SEMI_COLON)?;
                 out.push(PPersistenceEntry::PPersistenceEntryStrings(Box::new(
                     PPersistenceEntryStrings {
                         key: JStr(key),
@@ -961,10 +855,6 @@ fn parse_entries<'s>(
                     head.extend(c.parse_identifier()?);
                 }
                 if c.peek() == T::BRACE_OPEN || is_island(c.peek()) {
-                    if off == (0, 0) && c.dialect().refuses_lite_extensions() && a_bare_kind(&key, &head) {
-                        return Err(c.unexpected());
-                    }
-                    let braced = c.peek() == T::BRACE_OPEN;
                     c.set_pos(key_start);
                     c.parse_identifier()?;
                     c.expect(T::COLON)?;
@@ -978,7 +868,7 @@ fn parse_entries<'s>(
                             node: Box::new(n),
                         },
                     )));
-                    engines_semicolon(c, braced.then_some(false))?;
+                    c.match_tok(T::SEMI_COLON)?;
                 } else if eq(&key, "database") || eq(&key, "binding") {
                     c.expect(T::SEMI_COLON)?;
                     out.push(PPersistenceEntry::PPersistenceEntryPointer(Box::new(
@@ -1107,27 +997,8 @@ fn parse_tests<'s>(c: &mut impl Cursor<'s>) -> R<Vec<Box<PPersistenceTest>>> {
         let mut graph_fetch_path = None;
         let mut seen: HashSet<Vec<u16>> = HashSet::new();
         let mut spelled = false;
-        let mut previous: Option<Vec<u16>> = None;
         while !c.at_end() && c.peek() != T::BRACE_CLOSE {
-            let key_start = c.pos();
             let key = c.parse_identifier()?;
-            // `(testBatches isTestDataFromServiceOutput? graphFetchPath?)*`, at the engine's dialect (the user's ruling 20
-            // of 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1355): a key out of its group's order is refused
-            if c.dialect().refuses_lite_extensions() {
-                let after = |k: &str| previous.as_deref().is_some_and(|p| eq(p, k));
-                let in_order = if eq(&key, "isTestDataFromServiceOutput") {
-                    after("testBatches")
-                } else if eq(&key, "graphFetchPath") {
-                    after("testBatches") || after("isTestDataFromServiceOutput")
-                } else {
-                    true
-                };
-                if !in_order {
-                    c.set_pos(key_start);
-                    return Err(c.unexpected());
-                }
-            }
-            previous = Some(key.clone());
             c.expect(T::COLON)?;
             if !seen.insert(key.clone()) {
                 return Err(c.error(jcat!("Field '", key, "' should be specified only once")));
@@ -1357,7 +1228,7 @@ fn parse_context<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceContext> {
             "platform" => platform = Some(Box::new(parse_platform(c)?)),
             "serviceParameters" => {
                 parse_ctx_params(c, &mut params)?;
-                engines_semicolon(c, Some(true))?;
+                c.match_tok(T::SEMI_COLON)?;
             }
             "sinkConnection" => {
                 sink_connection = Some(if is_island(c.peek()) {
@@ -1370,7 +1241,7 @@ fn parse_context<'s>(c: &mut impl Cursor<'s>) -> R<PPersistenceContext> {
                         source_information: c.span(vs, c.pos() - 1),
                     }))
                 });
-                engines_semicolon(c, Some(true))?;
+                c.match_tok(T::SEMI_COLON)?;
             }
             _ => return Err(c.error(jcat!("unknown key '", key, "' inside PersistenceContext '", qn, "'"))),
         }

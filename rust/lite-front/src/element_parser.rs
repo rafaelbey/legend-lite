@@ -209,12 +209,6 @@ impl<'s> ElementCursor<'_, 's> {
                 let mut st = self.parse_type()?;
                 let span = self.span(st_tok, self.pos - 1);
                 if self.dialect.refuses_lite_extensions()
-                    && let TypeExpression::TypeExpressionNameRef(n) = &st
-                    && n.name.units().contains(&u16::from(b'~'))
-                {
-                    return Err(self.section_refusal(JStr::from("a unit is not a class to extend")));
-                }
-                if self.dialect.refuses_lite_extensions()
                     && let TypeExpression::TypeExpressionGeneric(g) = &st
                 {
                     st = name_ref(g.name.clone(), span.clone());
@@ -358,245 +352,6 @@ impl<'s> ElementCursor<'_, 's> {
     }
 
     /// `parseDerivedProperty`: `<<st>> {tags} name(params) { body }: Type[mult];`.
-    /// The first token of a property's default at the engine's dialect, and of each element of an array of defaults, by
-    /// its grammar's `defaultValueExpression`: a reference, `^new`, a literal or `[...]` (ruling 18 of 2026-11-09).
-    fn refuse_a_default_the_engines_grammar_has_no_rule_for(&self) -> R<()> {
-        if !self.dialect.refuses_lite_extensions() {
-            return Ok(());
-        }
-        let starts = |t: TokenType| {
-            is_identifier_token(t)
-                || matches!(
-                    t,
-                    T::NEW_SYMBOL
-                        | T::INTEGER
-                        | T::FLOAT
-                        | T::DECIMAL
-                        | T::DATE
-                        | T::STRICTTIME
-                        | T::TRUE
-                        | T::FALSE
-                        | T::BOOLEAN
-                        | T::DOC_STRING
-                        | T::BRACKET_OPEN
-                        | T::PATH_SEPARATOR
-                )
-        };
-        let mut p = self.pos;
-        let mut depth = 0i64;
-        let mut at_element = true;
-        while p < self.tokens.count() {
-            let t = self.tokens.ty(p);
-            if depth == 0 && t == T::SEMI_COLON {
-                break;
-            }
-            if at_element && !starts(t) && !(depth > 0 && t == T::BRACKET_CLOSE) {
-                return Err(ElementCursor::at(self.tokens, p, self.dialect).unexpected());
-            }
-            at_element = (t == T::BRACKET_OPEN && (depth == 0 || at_element)) || (t == T::COMMA && depth == 1);
-            if t == T::BRACKET_OPEN {
-                depth += 1;
-            } else if t == T::BRACKET_CLOSE {
-                depth -= 1;
-            } else if depth == 0 {
-                break;
-            }
-            p += 1;
-        }
-        Ok(())
-    }
-
-    /// Where a property's default stops at the engine's dialect, by its grammar's `defaultValueExpression`
-    /// (`instanceReference propertyExpression | expressionInstance | instanceLiteralToken | [ ... ]`) and the `;` after it:
-    /// a reference's required `.name`, what follows an element (the user's ruling 20 of 2026-11-10, docs/rust-port/PHASE2.md
-    /// section 6, register S1366). None where it reads to the `;`, or stops at the end of the input, which lite's own
-    /// reading places.
-    fn where_the_engines_default_stops(&self) -> Option<usize> {
-        if !self.dialect.refuses_lite_extensions() {
-            return None;
-        }
-        let ty = |p: usize| (p < self.tokens.count()).then(|| self.tokens.ty(p));
-        // past the group that opens at `p` (its brackets balanced), or the stream's end
-        let past_group = |mut p: usize| {
-            let mut depth = 0i64;
-            while let Some(t) = ty(p) {
-                if opens(t) {
-                    depth += 1;
-                } else if closes(t) {
-                    depth -= 1;
-                    if depth == 0 {
-                        return p + 1;
-                    }
-                }
-                p += 1;
-            }
-            p
-        };
-        fn value(
-            p: usize,
-            ty: &dyn Fn(usize) -> Option<TokenType>,
-            past_group: &dyn Fn(usize) -> usize,
-        ) -> Result<usize, usize> {
-            match ty(p) {
-                Some(T::BRACKET_OPEN) => {
-                    let mut q = p + 1;
-                    if ty(q) != Some(T::BRACKET_CLOSE) {
-                        loop {
-                            q = value(q, ty, past_group)?;
-                            if ty(q) != Some(T::COMMA) {
-                                break;
-                            }
-                            q += 1;
-                        }
-                    }
-                    if ty(q) != Some(T::BRACKET_CLOSE) {
-                        return Err(q);
-                    }
-                    Ok(q + 1)
-                }
-                // `expressionInstance`: `^` a variable or a name, its `<...>` and a name, then its `(...)` (a first one
-                // its type variable values when a second follows): the expression parser reads the inside
-                Some(T::NEW_SYMBOL) => {
-                    let mut q = p + 1;
-                    if ty(q) == Some(T::DOLLAR) {
-                        q += 2;
-                    } else {
-                        q += 1;
-                        while ty(q) == Some(T::PATH_SEPARATOR) && ty(q + 1).is_some_and(is_identifier_token) {
-                            q += 2;
-                        }
-                        // a `::` the name's grammar has read, refused at what follows it (ruling 27 of 2026-11-11)
-                        if ty(q) == Some(T::PATH_SEPARATOR) {
-                            return Err(q + 1);
-                        }
-                    }
-                    if ty(q) == Some(T::LESS_THAN) {
-                        let mut depth = 0i64;
-                        loop {
-                            match ty(q) {
-                                None => return Err(q),
-                                Some(T::LESS_THAN) => depth += 1,
-                                Some(T::GREATER_THAN) => depth -= 1,
-                                _ => {}
-                            }
-                            q += 1;
-                            if depth == 0 {
-                                break;
-                            }
-                        }
-                    }
-                    if ty(q).is_some_and(is_identifier_token) {
-                        q += 1;
-                    }
-                    if ty(q) != Some(T::PAREN_OPEN) {
-                        return Err(q);
-                    }
-                    q = past_group(q);
-                    if ty(q) == Some(T::PAREN_OPEN) {
-                        q = past_group(q);
-                    }
-                    Ok(q)
-                }
-                Some(
-                    T::STRING
-                    | T::INTEGER
-                    | T::FLOAT
-                    | T::DECIMAL
-                    | T::DATE
-                    | T::STRICTTIME
-                    | T::TRUE
-                    | T::FALSE
-                    | T::BOOLEAN
-                    | T::DOC_STRING,
-                ) => Ok(p + 1),
-                Some(t) if t == T::PATH_SEPARATOR || is_identifier_token(t) => {
-                    // `instanceReference`: `::`, or a qualified name (a unit's `~name` after it), `allOrFunction?`
-                    let mut q = p + 1;
-                    if t != T::PATH_SEPARATOR {
-                        while ty(q) == Some(T::PATH_SEPARATOR) && ty(q + 1).is_some_and(is_identifier_token) {
-                            q += 2;
-                        }
-                        // a `::` the name's grammar has read, refused at what follows it (ruling 27 of 2026-11-11)
-                        if ty(q) == Some(T::PATH_SEPARATOR) {
-                            return Err(q + 1);
-                        }
-                        if ty(q) == Some(T::TILDE) && ty(q + 1).is_some_and(is_identifier_token) {
-                            q += 2;
-                        }
-                    }
-                    if let Some(keyword @ (T::ALL | T::ALL_VERSIONS | T::ALL_VERSIONS_IN_RANGE)) = ty(q + 1)
-                        && ty(q) == Some(T::DOT)
-                        && ty(q + 2) == Some(T::PAREN_OPEN)
-                    {
-                        // `.all(...)` is the `allOrFunction` when a `.name` follows it and its arguments are that rule's,
-                        // else the `.name` itself, the `propertyExpression`, after which nothing may follow: `x.all(1 +
-                        // 2).y` refused at the second `.` (the user's ruling 29 of 2026-11-11, docs/rust-port/PHASE2.md
-                        // section 6; register S1375)
-                        let past = past_group(q + 2);
-                        if ty(past) != Some(T::DOT) || !all_or_function(keyword, q + 3, past - 1, ty) {
-                            return Ok(past);
-                        }
-                        q = past;
-                    } else if ty(q) == Some(T::PAREN_OPEN) {
-                        q = past_group(q);
-                    }
-                    // `propertyExpression`, required: `.name` and its arguments, if any
-                    if ty(q) != Some(T::DOT) {
-                        return Err(q);
-                    }
-                    if !ty(q + 1).is_some_and(is_identifier_token) {
-                        return Err(q + 1);
-                    }
-                    q += 2;
-                    if ty(q) == Some(T::PAREN_OPEN) {
-                        q = past_group(q);
-                    }
-                    Ok(q)
-                }
-                _ => Err(p),
-            }
-        }
-        // whether `.all(...)`'s arguments, `from` to its `)` at `close`, are its `allOrFunction`'s: none or one or two
-        // dates for `all` (`allFunction`, `allFunctionWithMilestoning`), none for `allVersions` (`allVersionsFunction`),
-        // two for `allVersionsInRange` (`allVersionsInRangeFunction`); a date its `buildMilestoningVariableExpression`,
-        // `%latest`, a date or a variable
-        fn all_or_function(
-            keyword: TokenType,
-            from: usize,
-            close: usize,
-            ty: &dyn Fn(usize) -> Option<TokenType>,
-        ) -> bool {
-            let (mut p, mut dates) = (from, 0);
-            while p < close {
-                match ty(p) {
-                    Some(T::LATEST_DATE | T::DATE) => p += 1,
-                    Some(T::DOLLAR) if ty(p + 1).is_some_and(is_identifier_token) => p += 2,
-                    _ => return false,
-                }
-                dates += 1;
-                if ty(p) != Some(T::COMMA) {
-                    break;
-                }
-                p += 1;
-                if p == close {
-                    return false;
-                }
-            }
-            p == close
-                && match keyword {
-                    T::ALL => dates <= 2,
-                    T::ALL_VERSIONS => dates == 0,
-                    _ => dates == 2,
-                }
-        }
-        let stop = match value(self.pos, &ty, &past_group) {
-            Ok(end) if ty(end) == Some(T::SEMI_COLON) => return None,
-            Ok(end) => end,
-            Err(at) => at,
-        };
-        (stop < self.tokens.count()).then_some(stop)
-    }
-
     fn parse_derived_property(&mut self) -> R<DerivedPropertyDefinition> {
         let decl_start = self.pos;
         let doc = self.parse_documentation()?;
@@ -627,10 +382,6 @@ impl<'s> ElementCursor<'_, 's> {
                 if depth > 0 {
                     self.advance()?;
                 }
-            }
-            // `BRACE_OPEN codeBlock BRACE_CLOSE`, a code block being at least one line (ruling 18)
-            if self.dialect.refuses_lite_extensions() && body_start == self.pos && !self.at_end() {
-                return Err(self.unexpected());
             }
             body = self.slice_block(body_start, self.pos)?;
             self.expect(T::BRACE_CLOSE)?;
@@ -1795,39 +1546,11 @@ impl<'s> ElementCursor<'_, 's> {
         self.expect(T::ISLAND_END)?;
         let source = self.tokens.source();
         let (from, to) = (self.tokens.end(open_tok), self.tokens.start(end_tok));
-        // the engine's `RelationElementsData` grammar over the island, as the engine's walk reads it (the user's ruling 20 of
-        // 2026-11-10, docs/rust-port/PHASE2.md section 6; register S1359): an assertion's reparsed at the `#{`, test data's
-        // where it stands; behind a later syntax error of the section
-        if self.dialect.holds_to_the_engines_walk() {
-            if assertion_spans {
-                if let Some(refused) = crate::mapping_parser::relation_reparse_refusal(self.tokens, open_tok, from, to)
-                {
-                    return Err(refused);
-                }
-            } else if let Some(at) = crate::mapping_parser::relation_elements_stop(source, from, to) {
-                return Err(crate::doors::JavaError::parse(
-                    JStr::from("Unexpected token"),
-                    self.tokens.line_of(at) as i32,
-                    self.tokens.column_of(at) as i32,
-                )
-                .as_refusal());
-            }
-        }
         let assert_span = if assertion_spans {
             Some(self.island_reparse_span(source, from, to, open_tok))
         } else {
             None
         };
-        // the reading for a later syntax error passes the island by, as the engine's section parse takes it whole
-        // (ruling 20): one block of the whole text, which nothing reads
-        if self.dialect.reads_for_syntax() {
-            return Ok(vec![Box::new(self.relation_block(
-                source,
-                from,
-                to,
-                assert_span.as_ref(),
-            ))]);
-        }
         let mut out = Vec::new();
         let mut block_start = from;
         let mut in_quotes = false;
@@ -1974,13 +1697,6 @@ impl<'s> ElementCursor<'_, 's> {
         let mut default_value = None;
         if self.match_tok(T::EQUAL)? {
             let def_start = self.pos;
-            // the engine's `defaultValueExpression` is read in its one parse of the section: of a default's refusals -- an
-            // element's first token, where that grammar stops, lite's own reading -- the one placed first is the engine's,
-            // ties in this order (the user's ruling 27 of 2026-11-11, docs/rust-port/PHASE2.md section 6; register S1366)
-            let first_token = self.refuse_a_default_the_engines_grammar_has_no_rule_for().err();
-            let engines_stop = self
-                .where_the_engines_default_stops()
-                .map(|stop| ElementCursor::at(self.tokens, stop, self.dialect).unexpected());
             let mut depth = 0i64;
             let mut scanned = Ok(());
             while !self.at_end() {
@@ -1998,15 +1714,7 @@ impl<'s> ElementCursor<'_, 's> {
                     break;
                 }
             }
-            let read = scanned.and_then(|()| self.slice_spec(def_start, self.pos));
-            let refused = [first_token, read.as_ref().err().cloned(), engines_stop]
-                .into_iter()
-                .flatten()
-                .reduce(crate::doors::JavaError::or_earlier);
-            if let Some(refused) = refused {
-                return Err(refused);
-            }
-            let value = read?;
+            let value = scanned.and_then(|()| self.slice_spec(def_start, self.pos))?;
             if matches!(value, VS::LambdaFunction(_)) {
                 return Err(self.error_str("a lambda is not a legal property default value"));
             }
