@@ -1153,5 +1153,27 @@ Each with my recommendation first.
       is red on main too (its committed report is stale at the pin). No intermediate J commit is pushed: only J5's
       verified head is.
 
+62. **Stage J's remaining calls, and its result** (2026-12-11/12; the coordinator's calls applying ruling 59, not the
+    owner's; the stage J lead's hand-backs, `port-scratch/stageJ/RESUME.md`):
+    - **18feff3fe6 narrowed to its crash** (`4e9e3c1e6e`): it had made every association-end lookup refuse duplicate
+      end names, which main answers (the last end). Now the end is found as main finds it and the association is
+      looked up only to name the refusal of inverted bounds, where main crashes. A pin-versus-head probe showed main's
+      answer back on the 6 element keys and the crash fix kept.
+    - **A front check that refuses any input main accepts is undone wholesale**, even where it also placed errors on
+      input main refuses: the 741 kept front asks are an allowance, not an obligation. Hard condition: wherever main
+      errors, the Rust still errors; the place and words may move, each move listed. No new mechanism, neither main's
+      code nor the branch's, keeps a placement.
+    - **A commit that cannot pass alone is merged with the commit it waits on** (as stage J1's Java groups were):
+      lite-builtin and lite-platform went in with lite-names, lite-normalizer and lite-element. Every commit was green
+      on its own clean checkout, bar the manual `//spec:update_reference_lane_test`, red on main too.
+    - **The typed store's re-take is pending**, with its query pairs' re-key and a re-probe of the identity and plan
+      stores (no build target reads any of the three): the first work after stage J, before any typer stage resumes.
+    - **Records:** one register row per undone legend-engine alignment (S1142-S1156), beside the bugs kept as main has
+      them (S1133-S1141) and the error-only differences kept (S1157-S1166); dated notes, not rewrites, on lite-front's
+      `PARITY.md` and PHASE2.md section 6.
+    - **Result:** the full suite at `4686801f6a` against main's baseline at the pin moved 0 targets (new 43, gone 3,
+      as before stage J), the stage lead's run and the coordinator's own verify alike. The port's Java now differs
+      from main's only by turning crashes into proper errors and in errors' words, each listed.
+
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
