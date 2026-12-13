@@ -3464,7 +3464,7 @@ impl Codec for RelationalDataTypeVarbinary {
 /// `com.legend.model.RelationalDataType$Varchar`
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RelationalDataTypeVarchar {
-    pub size: i64,
+    pub size: i32,
 }
 
 impl Codec for RelationalDataTypeVarchar {
@@ -3472,7 +3472,7 @@ impl Codec for RelationalDataTypeVarchar {
         w.raw("{");
         if !exact { w.raw("\"@\":"); w.raw("\"model.RelationalDataType$Varchar\""); w.raw(","); }
         w.raw("\"size\":");
-        { let v = &self.size; w.int(*v); }
+        { let v = &self.size; w.int(i64::from(*v)); }
         w.raw("}");
     }
 }

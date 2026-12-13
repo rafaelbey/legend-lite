@@ -70,7 +70,7 @@ fn is_char_or_varchar(t: &T) -> bool {
     matches!(t, T::RelationalDataTypeChar_(_) | T::RelationalDataTypeVarchar(_))
 }
 
-fn varchar(size: i64) -> T {
+fn varchar(size: i32) -> T {
     T::RelationalDataTypeVarchar(Arc::new(RelationalDataTypeVarchar { size }))
 }
 
@@ -174,7 +174,7 @@ fn infer_in<'a>(
                 // type (S1378, ruling 32)
                 "substring" | "left" | "right" | "trim" | "ltrim" | "rtrim" => match first(expanding)? {
                     Some(T::RelationalDataTypeVarchar(v)) => Some(varchar(v.size)),
-                    Some(T::RelationalDataTypeChar_(c)) => Some(varchar(i64::from(c.size))),
+                    Some(T::RelationalDataTypeChar_(c)) => Some(varchar(c.size)),
                     _ => None,
                 },
                 // toUpper and toLower keep their first argument's type (:1793-1801, :1843-1851); upper and lower have no
@@ -212,13 +212,13 @@ fn infer_in<'a>(
                 "concat" => match every_type(&f.args, db, ctx, expanding)? {
                     None => None,
                     Some(types) => {
-                        let mut size: i64 = 0;
+                        let mut size: i32 = 0;
                         let mut fixed = true;
                         for t in types.iter() {
                             let w = if is_char_or_varchar(t) || matches!(t, T::RelationalDataTypeOther(_)) {
                                 size_of(t)
                             } else {
-                                i64::from(text_width(t))
+                                text_width(t)
                             };
                             if w < 0 {
                                 fixed = false;
@@ -366,16 +366,14 @@ fn infer_in<'a>(
                 // Integer.parseInt, and past a VARCHAR's size, no type)
                 "lpad" => match f.args.get(1) {
                     Some(Op::RelationalOperationLiteral(l)) => match &l.value {
-                        JValue::Integer(i) => Some(varchar(i64::from(*i))),
-                        JValue::Long(g) => i32::try_from(*g).ok().map(|i| varchar(i64::from(i))),
+                        JValue::Integer(i) => Some(varchar(*i)),
+                        JValue::Long(g) => i32::try_from(*g).ok().map(varchar),
                         _ => None,
                     },
                     _ => None,
                 },
-                // replace is a VARCHAR of twice its first argument's CHAR or VARCHAR size (:1489-1497); another first
-                // argument, or none, no type. A size is an i64, as the engine's Integer, which does not wrap (2026-11-14,
-                // the normalizer batch, item 1, ruling 34: until then Java's int doubling, a size past 2^30 wrapped, as
-                // concat's and add's sums did; S1378)
+                // replace is a VARCHAR of twice its first argument's CHAR or VARCHAR size (:1489-1497), Java's int
+                // doubling; another first argument, or none, no type
                 "replace" => match first(expanding)? {
                     Some(at) if is_char_or_varchar(&at) => Some(varchar(size(&at).wrapping_mul(2))),
                     _ => None,
@@ -399,7 +397,7 @@ fn infer_in<'a>(
         }
         Op::RelationalOperationGroup(g) => infer_in(&g.inner, db, ctx, expanding)?,
         Op::RelationalOperationLiteral(l) => match &l.value {
-            JValue::String(s) => Some(varchar(s.0.len() as i64)),
+            JValue::String(s) => Some(varchar(s.0.len() as i32)),
             JValue::Integer(_) => Some(integer()),
             JValue::Long(_) => Some(integer()),
             // a float literal is FLOAT (relationalExtension.pure:148); until 2026-11-13 DOUBLE (S1378, ruling 34)
@@ -597,7 +595,7 @@ fn text_width(t: &T) -> i32 {
 }
 
 /// A CHAR's, VARCHAR's or OTHER's size (concat's string operands), as `size` reads it.
-fn size_of(t: &T) -> i64 {
+fn size_of(t: &T) -> i32 {
     size(t)
 }
 
@@ -725,12 +723,10 @@ fn safe_type_of(types: impl IntoIterator<Item = Option<T>>) -> Option<T> {
 }
 
 /// A CHAR's or VARCHAR's size, an OTHER's 0 (getSafeType's own rule); no other kind meets a CHAR or VARCHAR safe type
-/// (only CHAR, VARCHAR and OTHER list them), as Java's `size` refuses. An i64, the engine's Integer (getSize,
-/// :2005-2011): every sum, product and maximum of sizes is taken in it (2026-11-14, the normalizer batch, item 1, ruling
-/// 34; until then an i32, Java's int).
-fn size(t: &T) -> i64 {
+/// (only CHAR, VARCHAR and OTHER list them), as Java's `size` refuses.
+fn size(t: &T) -> i32 {
     match t {
-        T::RelationalDataTypeChar_(c) => i64::from(c.size),
+        T::RelationalDataTypeChar_(c) => c.size,
         T::RelationalDataTypeVarchar(v) => v.size,
         T::RelationalDataTypeOther(_) => 0,
         _ => unreachable!("a kind other than CHAR, VARCHAR or OTHER met a CHAR or VARCHAR safe type"),

@@ -99,7 +99,7 @@ mod tests {
         T::RelationalDataTypeInteger_(Arc::new(RelationalDataTypeInteger_ {}))
     }
 
-    fn varchar(size: i64) -> T {
+    fn varchar(size: i32) -> T {
         T::RelationalDataTypeVarchar(Arc::new(RelationalDataTypeVarchar { size }))
     }
 
