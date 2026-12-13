@@ -1,5 +1,18 @@
 # Front-end parity: the parser's doors (2026-11-05)
 
+**Stage J (2026-12-12; the owner's rulings 59 and 60, the coordinator's ruling 62; `5138ffd460`).** The port changes no
+Java behaviour, so every check this document describes at a door that refuses a text main's parser accepts is undone
+whole: the commits `858ab909bc` (ruling 11's huge float exponent at lite's and the platform's levels), `8a42a84af8`
+(ruling 47's line break in a quoted Relational name), `cedfd8feab` (ruling 26) and `18296bec62` (ruling 29) reversed; by
+hand, the checks of rulings 13 and 16 held at the engine's dialect, ruling 18's part B (every check gated on
+`refuses_lite_extensions` that refused a text lite reads), ruling 20's looser texts and its lone `\r` in a line comment,
+rulings 21 and 24's empty block, ruling 27's order and ruling 28's data-space executables, and `1c99204662`'s float past
+a double at lite's and the platform's dialects. Kept: the placed refusals of texts main's parser also refuses or crashes
+on (register S1164, each place move recorded there), ruling 18's part A (the end-of-input places), ruling 23's further
+errors (ruling 60's Q2) and the engine-JSON doors' refusals of what main's emitter cannot write. The deliberate list
+went from 829 to 677 rows (its stage J paragraph); the register rows of the undone rulings carry each change (S1339 to
+S1375, S1088, S1095). The sections below describe the front before stage J where they name an undone check.
+
 `lite-front`'s expression parser (docs/rust-port/PHASE2.md §4 step 3) and its model parser (steps 4a to 4d),
 held to core/'s `com.legend.parser.SpecParser` and `PmcdParser` on the front oracle (`//rust/oracles:front_questions`,
 Java's answers `//core:front_answers`, frozen since step 6a as `rust/oracles/front/answers.tsv.zst`, its
@@ -8,7 +21,7 @@ Java's answers `//core:front_answers`, frozen since step 6a as `rust/oracles/fro
 compared by SHA-256 in `tests/front_parser_differential.rs`. The lexer under them is held separately
 (`tests/front_lexer_differential.rs`, every text's token stream). Since 2026-11-10 a line comment ends at a lone `\r` as well
 as at a `\n`, at every dialect, as legend-pure's and legend-engine's lexers end it (ruling 20, register S1354; Java's read to the
-`\n`); no frozen text holds a lone `\r` in a comment, so no token stream moved. The protocol emitter (step 5) is held at the two
+`\n`); no frozen text holds a lone `\r` in a comment, so no token stream moved. **Undone 2026-12-12 (stage J; register S1354):** a line comment runs as main's lexer runs it (`Lexer.java`:287-291) at every dialect. The protocol emitter (step 5) is held at the two
 doors whose answer is legend-engine's JSON (`tests/front_engine_differential.rs`, below).
 
 ## The numbers

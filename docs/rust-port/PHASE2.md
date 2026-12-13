@@ -1272,6 +1272,20 @@ exists, and the committed oracle after.
 
 ## 6. Rulings at the phase's end (the user, 2026-11-09)
 
+**Stage J (2026-12-12; the owner's rulings 59 and 60, the coordinator's ruling 62; the Rust port's front commit
+`5138ffd460`).** The port changes no Java behaviour, so every check these rulings added at a door that refuses a text
+main's parser accepts is undone whole: the commits `858ab909bc` (ruling 11's huge float exponent at lite's and the
+platform's levels), `8a42a84af8` (ruling 47's line break in a quoted Relational name), `cedfd8feab` (ruling 26) and
+`18296bec62` (ruling 29) reversed; by hand, the checks of rulings 13 and 16 held at the engine's dialect, ruling 18's
+part B (every check gated on `refuses_lite_extensions` that refused a text lite reads), ruling 20's looser texts and
+its lone `\r` in a line comment, rulings 21 and 24's empty block, ruling 27's order and ruling 28's data-space
+executables, and `1c99204662`'s float past a double at lite's and the platform's dialects. Kept: the placed refusals
+of texts main's parser also refuses or crashes on (register S1164, each place move recorded there), ruling 18's part A
+(the end-of-input places), ruling 23's further errors (ruling 60's Q2) and the engine-JSON doors' refusals of what
+main's emitter cannot write. The deliberate list went from 829 to 677 rows (its stage J paragraph); the register rows
+of the undone rulings carry each change (S1339 to S1375, S1088, S1095). The rulings below read as they were ruled,
+before stage J.
+
 1. **`own_corpus.matched` 3009 → 2943: ratified.** A denominator change: 46 snippets left with the tests step 6b
    retired; none joined; the parity differences are 0 before and after (6b's entry in §4).
 2. **`ArchitectureTest`'s rule 6i is widened to `PmcdParser`**, so both text doors are pinned to the parse-entry
