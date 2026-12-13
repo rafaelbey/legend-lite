@@ -14,7 +14,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use lite_error::{CompileKind, Phase};
 use lite_model::linked::{LinkedMap, list};
 use lite_model::{
     AssociationMapping, ClassMapping, ClassMappingRelational, FunctionDefinition, JStr, LegacyMappingDefinition,
@@ -66,25 +65,7 @@ pub fn normalize(
             _ => None,
         })
         .collect();
-    // a tolerant build walls the mapping resolve_all_stores refuses and resolves the rest without it (2026-11-15, the
-    // normalizer batch, item 4 (b))
-    let mut store_walled: HashSet<JStr> = HashSet::new();
-    let resolved_stores = loop {
-        let left: Vec<Arc<LegacyMappingDefinition>> = legacy
-            .iter()
-            .filter(|m| !store_walled.contains(&m.qualified_name))
-            .cloned()
-            .collect();
-        match store_substitution_rewrite::resolve_all_stores(&left, model) {
-            Ok(r) => break r,
-            Err(e) => match (wall_sink.as_deref_mut(), e.element()) {
-                (Some(sink), Some(element)) if e.is_model() && store_walled.insert(element.clone()) => {
-                    sink.put_if_absent(element, e.first_line());
-                }
-                _ => return Err(e),
-            },
-        }
-    };
+    let resolved_stores = store_substitution_rewrite::resolve_all_stores(&legacy, model)?;
     // EVERY mapping's pre-pass runs to completion first, then the graph-wide mapped-class fact is fixed -- a mapping's
     // synthesis never depends on which mappings normalized before it
     let closures = MappingClosures::new(model);
@@ -93,9 +74,6 @@ pub fn normalize(
     for el in parsed.elements.iter() {
         match el {
             PackageableElement::LegacyMappingDefinition(md) => {
-                if store_walled.contains(&md.qualified_name) {
-                    continue; // walled by resolve_all_stores (tolerant build)
-                }
                 let Some(pp) = resolved.get(&md.qualified_name) else {
                     continue; // walled by the pre-pass (tolerant build)
                 };
@@ -116,9 +94,6 @@ pub fn normalize(
                 });
                 match normalized {
                     Ok(m) => out.push(PackageableElement::MappingDefinition(Arc::new(m))),
-                    // a walled mapping has lifted nothing (`MappingNormalizer.normalize`'s note): the truncation the
-                    // normalizer batch's item 4 (c) put here was unreachable, deleted 2026-11-15 (the normalizer's
-                    // second batch, item 4 (c))
                     Err(e) if e.is_model() => wall(wall_sink.as_deref_mut(), e)?,
                     Err(e) => return Err(e),
                 }
@@ -128,7 +103,7 @@ pub fn normalize(
                 // here -- inline bodies lambda-lift, ref bindings keep the user's FQN, and EVERY relational binding
                 // stamps its source
                 match with_element(&canonical.qualified_name, || {
-                    clean_sheet_to_canonical(canonical, &closures, &mut lifted)
+                    clean_sheet_to_canonical(canonical, model, &mut lifted)
                 }) {
                     Ok(m) => out.push(PackageableElement::MappingDefinition(Arc::new(m))),
                     Err(e) if e.is_model() => wall(wall_sink.as_deref_mut(), e)?,
@@ -256,27 +231,11 @@ pub fn normalize_mapping(
             Err(e) => return Err(e),
         };
         lifted.push(f.clone());
-        // inside the per-class fault isolation: a view set's failure poisons the class, the class's and its views'
-        // functions and bindings withdrawn (2026-11-15, the normalizer batch, item 4 (b): it walled the whole mapping)
+        // outside the per-class catch (Java's order: the views' functions and bindings before the main binding)
         if let ClassMapping::ClassMappingRelational(agg_main) = cm
             && agg_main.aggregation.is_some()
         {
-            let lifted_at = lifted.len() - 1;
-            let bound_at = class_bindings.len();
-            match aggregate_view_lift::lift(&md, agg_main, model, lifted, &mut class_bindings, declared_keys, ledger) {
-                Ok(()) => {}
-                Err(e) if e.is_model_or_not_implemented() => {
-                    let reason = e.message_or_null();
-                    if e.is_model() {
-                        ledger.strict_errors.push(e);
-                    }
-                    lifted.truncate(lifted_at);
-                    class_bindings.truncate(bound_at);
-                    ledger.poison(class_key(cm.class_name()), reason);
-                    continue;
-                }
-                Err(e) => return Err(e),
-            }
+            aggregate_view_lift::lift(&md, agg_main, model, lifted, &mut class_bindings, declared_keys, ledger)?;
         }
         let binding = class_binding(
             cm,
@@ -299,14 +258,10 @@ pub fn normalize_mapping(
             // "TOLERANT (module) builds only"; a strict build throws the recorded error, an NIE included)
             Err(e) if e.is_model_or_not_implemented() => {
                 let reason = e.message_or_null();
-                // a NotImplementedException defers in both builds, as the per-class catch has it (2026-11-15, the
-                // normalizer batch, item 4 (d): it reached strictErrors too)
-                if e.is_model() {
-                    ledger.strict_errors.push(e);
-                }
+                ledger.strict_errors.push(e);
                 // the poison key's `.orElse(am.associationName())` (MN:432), a Phase-D fallback ruling 30's measuring
                 // run found reached (2026-11-14): 207 strict and 218 tolerant asks of the front oracle's; ported
-                // verbatim, the owner's to rule (its sibling at the binding, MN:441, reached by none, is a refusal)
+                // verbatim, as its sibling at the binding (MN:441)
                 let name = association_synthesis::resolve_association(model, &md, am)
                     .map(|a| a.qualified_name.clone())
                     .unwrap_or_else(|| am.association_name().clone());
@@ -318,9 +273,9 @@ pub fn normalize_mapping(
         if let Some(f) = f {
             let f = Arc::new(f);
             lifted.push(f.clone());
-            // the binding is keyed by the association synthesis found; one it did not find is the model's error, in
-            // MappingClosures' words for the same lookup
-            let association_fqn = association_name(&md, am, model)?;
+            // the binding is keyed by the association synthesis found, else by the spelling (`.orElse(am
+            // .associationName())`, as main's: stage J, 2026-12-11, rulings 59-60, ad86fa895's refusal undone)
+            let association_fqn = association_name(&md, am, model);
             assoc_bindings.push(Arc::new(MappingDefinitionAssociationBinding {
                 association_fqn,
                 predicate_function_fqn: f.qualified_name.clone(),
@@ -339,19 +294,11 @@ pub fn normalize_mapping(
     ))
 }
 
-/// The association a binding is keyed by: the one synthesis resolved, else "Can't find association" (:438-442).
-fn association_name(md: &ResolvedMapping<'_>, am: &AssociationMapping, model: &ModelIndex) -> Result<JStr, Thrown> {
+/// The association a binding is keyed by: the one synthesis resolved, else the mapping's spelling (:441-444).
+fn association_name(md: &ResolvedMapping<'_>, am: &AssociationMapping, model: &ModelIndex) -> JStr {
     association_synthesis::resolve_association(model, md, am)
         .map(|a| a.qualified_name.clone())
-        // the catalog's MISSING since 2026-11-30, the same words (condition 3 under ruling 48)
-        .ok_or_else(|| {
-            Thrown::model_kind(
-                Phase::Mapping,
-                CompileKind::Missing,
-                vec![JStr::from("association"), am.association_name().clone()],
-                None,
-            )
-        })
+        .unwrap_or_else(|| am.association_name().clone())
 }
 
 /// The class binding of a lifted set (:321-344 for a non-root set, :387-407 otherwise): Relational for a Relational
@@ -447,6 +394,7 @@ fn association_key(association_fqn: JStr) -> PoisonKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lite_error::Phase;
     use lite_model::text::j;
 
     #[test]

@@ -58,7 +58,7 @@ pub fn normalize(
     lift_constraints(parsed, &mut lifted)?; // E.3
     lift_defaults(parsed, &mut lifted)?; // E.3b
     lift_function_constraints(parsed, &mut lifted)?; // E.3c
-    lift_service_queries(parsed, &mut lifted, walls.as_deref_mut())?; // E.4
+    lift_service_queries(parsed, &mut lifted)?; // E.4
     lifted.extend(views.functions()); // E.5
     let mut elements: Vec<PackageableElement> = Vec::with_capacity(normalized.elements.len() + lifted.len());
     elements.extend(normalized.elements.iter().cloned());
@@ -130,7 +130,7 @@ fn same_statement(a: &p::ValueSpecification, b: &p::ValueSpecification) -> bool 
 pub fn resolve_synthesized(
     parsed: &ParsedModel,
     elements: Vec<PackageableElement>,
-    mut walls: Option<&mut LinkedMap<JStr, JStr>>,
+    walls: Option<&mut LinkedMap<JStr, JStr>>,
 ) -> Result<Vec<PackageableElement>, Thrown> {
     // THE UNIVERSE ONCE per normalization, not once per statement
     let mut universe = SynthesizedUniverse {
@@ -146,21 +146,6 @@ pub fn resolve_synthesized(
     for (key, scope) in parsed.element_imports.iter() {
         element_imports.entry(key).or_insert(scope);
     }
-    // a function's import scope is keyed by its id, its pre- and post-conditions' owner is its name: the name of a
-    // function written once finds its key, an overloaded one none (since 2026-11-15, the normalizer's second batch,
-    // item 1, ModelNormalizer:171-172)
-    let mut function_keys: HashMap<JStr, Option<JStr>> = HashMap::new();
-    for el in parsed.elements.iter() {
-        if let PackageableElement::FunctionDefinition(f) = el
-            && f.synthesized_from.is_none()
-        {
-            let key = ParsedModel::key_of(el);
-            function_keys
-                .entry(f.qualified_name.clone())
-                .and_modify(|k| *k = None)
-                .or_insert(Some(key));
-        }
-    }
     let mut out: Vec<PackageableElement> = Vec::with_capacity(elements.len());
     for el in elements {
         let PackageableElement::FunctionDefinition(fd) = &el else {
@@ -172,12 +157,8 @@ pub fn resolve_synthesized(
             continue;
         };
         // the body was written in its OWNER's section: it resolves under the owner's imports, as the owner's own
-        // text did (a PRE/POST body's owner is the function's name: its key when the name is written once)
-        let owner_key = match function_keys.get(&from.owner_fqn) {
-            Some(Some(key)) if !element_imports.contains_key(&from.owner_fqn) => key,
-            _ => &from.owner_fqn,
-        };
-        let scope = element_imports.get(owner_key).copied().unwrap_or(&none);
+        // text did (a PRE/POST body's owner is the function's name, not its key: `none`, as in Java -- census H4 §1)
+        let scope = element_imports.get(&from.owner_fqn).copied().unwrap_or(&none);
         let mut body: Vec<p::ValueSpecification> = Vec::with_capacity(fd.body.len());
         let mut changed = false;
         let mut unresolved: Option<Thrown> = None;
@@ -194,24 +175,17 @@ pub fn resolve_synthesized(
             body.push(resolved);
         }
         if let Some(e) = unresolved {
-            // a ResolutionException is the error of the element the body came from: strict, the model's error naming
-            // it; tolerant, a wall and the function dropped (2026-11-15, the normalizer batch, item 7c)
-            if !e.is_resolution() {
+            // a ResolutionException is the error of the element the body came from: a strict build refuses the model
+            // naming it (2026-11-15, the normalizer batch, item 7c). A module build's is main's, the exception escaping
+            // it (stage J, 2026-12-11, rulings 59-60: the module build's wall and drop undone)
+            if !e.is_resolution() || walls.is_some() {
                 return Err(e);
             }
-            match walls.as_deref_mut() {
-                None => {
-                    return Err(Thrown::model(
-                        Phase::Resolve,
-                        e.message_or_null(),
-                        Some(&from.owner_fqn),
-                    ));
-                }
-                Some(w) => {
-                    w.put_if_absent(from.owner_fqn.clone(), e.first_line());
-                    continue;
-                }
-            }
+            return Err(Thrown::model(
+                Phase::Resolve,
+                e.message_or_null(),
+                Some(&from.owner_fqn),
+            ));
         }
         if changed {
             // Java's ten-argument constructor (no constraints block; a synthesized function has none)
@@ -559,11 +533,7 @@ pub fn synth_constraint_msg_function(
 
 /// `ModelNormalizer.liftServiceQueries` (:441): E.4, each service's query lifted (a bare-FQN query binds a user
 /// function and lifts nothing).
-pub fn lift_service_queries(
-    parsed: &ParsedModel,
-    lifted: &mut Vec<Arc<FunctionDefinition>>,
-    mut walls: Option<&mut LinkedMap<JStr, JStr>>,
-) -> Result<(), Thrown> {
+pub fn lift_service_queries(parsed: &ParsedModel, lifted: &mut Vec<Arc<FunctionDefinition>>) -> Result<(), Thrown> {
     for el in parsed.elements.iter() {
         let PackageableElement::ServiceDefinition(sd) = el else {
             continue;
@@ -573,16 +543,7 @@ pub fn lift_service_queries(
         if matches!(sd.function_body, p::ValueSpecification::PackageableElementPtr(_)) {
             continue;
         }
-        match synth_service_query(sd) {
-            Ok(f) => lifted.push(Arc::new(f)),
-            // a tolerant build walls the service, as every other E wall (2026-11-15, the normalizer batch, item 4 (b))
-            Err(e) if e.is_model() && walls.is_some() => {
-                if let Some(w) = walls.as_deref_mut() {
-                    w.put_if_absent(sd.qualified_name.clone(), e.first_line());
-                }
-            }
-            Err(e) => return Err(e),
-        }
+        lifted.push(Arc::new(synth_service_query(sd)?));
     }
     Ok(())
 }
@@ -794,7 +755,7 @@ mod tests {
     fn a_service_query_lifts_unless_it_names_a_function() {
         let parsed = model(SERVICES);
         let mut lifted = Vec::new();
-        lift_service_queries(&parsed, &mut lifted, None).unwrap();
+        lift_service_queries(&parsed, &mut lifted).unwrap();
         assert_eq!(names(&lifted), vec![j("my::Bare$query"), j("my::Typed$query")]);
         assert!(lifted[0].parameters.is_empty());
         assert_eq!(type_name(&lifted[0].return_type), j("meta::pure::metamodel::type::Any"));
@@ -835,39 +796,6 @@ mod tests {
                 "Service 'my::Typed' query parameter 'n' must be typed (name: Type[mult]) to externalize into \
                  my::Typed$query"
             ))
-        );
-        // a tolerant build walls that service and lifts the others; a strict one throws (2026-11-15, the normalizer
-        // batch, item 4 (b): it escaped a tolerant build)
-        let with_untyped = ParsedModel {
-            elements: list(
-                parsed
-                    .elements
-                    .iter()
-                    .map(|e| match e {
-                        PackageableElement::ServiceDefinition(s) if s.qualified_name == j("my::Typed") => {
-                            PackageableElement::ServiceDefinition(untyped.clone())
-                        }
-                        _ => e.clone(),
-                    })
-                    .collect(),
-            ),
-            ..parsed.clone()
-        };
-        let mut walls = LinkedMap::new();
-        let mut lifted = Vec::new();
-        lift_service_queries(&with_untyped, &mut lifted, Some(&mut walls)).unwrap();
-        assert_eq!(names(&lifted), vec![j("my::Bare$query")]);
-        assert_eq!(
-            walls.get(&j("my::Typed")),
-            Some(&j(
-                "Service 'my::Typed' query parameter 'n' must be typed (name: Type[mult]) to externalize into \
-                 my::Typed$query"
-            ))
-        );
-        assert!(
-            lift_service_queries(&with_untyped, &mut Vec::new(), None)
-                .unwrap_err()
-                .is_model()
         );
     }
 

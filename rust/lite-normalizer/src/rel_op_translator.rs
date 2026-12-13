@@ -26,9 +26,10 @@
 //!   :720's TRANSLATED arm a `NotImplementedException` now); `literalToValueSpec`'s text names the literal's Java class
 //!   (`JValue::java_class`).
 //!
-//! The hash arm takes one argument and `convertDate` one or two (2026-11-15, the normalizer batch, item 7, ruling 29):
-//! another shape falls through to the TRANSLATED refusal by name; `md5()` and `convertDate()` were a raw
-//! `ArrayIndexOutOfBoundsException`, and `md5(a, b)` dropped `b`.
+//! The hash arm takes one argument or more and `convertDate` one or two (2026-11-15, the normalizer batch, item 7, ruling
+//! 29): `md5()` and `convertDate()` fall through to the TRANSLATED refusal by name, where they were a raw
+//! `ArrayIndexOutOfBoundsException`; `md5(a, b)` is `hash(a)`, its `b` dropped, as main has it (stage J, 2026-12-11,
+//! rulings 59-60: its refusal undone).
 
 use std::sync::Arc;
 
@@ -48,7 +49,7 @@ use lite_names::model_index::java_list;
 
 use crate::dyna_fn::{Arm, arm};
 use crate::error::{Thrown, require};
-use crate::jdk::LinkedSet;
+use crate::jdk::{LinkedSet, equals_ignore_case};
 use crate::mapping_normalizer;
 use crate::pipeline::{Pipeline, PipelineView};
 
@@ -298,10 +299,10 @@ pub fn translate(
             // the armed rewrites, in Java's arm order (translate's :247-390, then translateTail's :404-544); none is
             // an arm whose guard did not match, or a name with no arm: the generic arm below
             let rewritten: Option<p::ValueSpecification> = match dyna(call).and_then(arm) {
-                // DYNA_HASH_TYPES.containsKey (:248), one argument (module note). SQL-lane operand: hash(String[1],
-                // ...) is strict -- the 'position' toOne idiom
+                // DYNA_HASH_TYPES.containsKey (:248), an argument or more (module note). SQL-lane operand:
+                // hash(String[1], ...) is strict -- the 'position' toOne idiom
                 Some(a @ (Arm::Md5 | Arm::Sha1 | Arm::Sha256)) => {
-                    if n == 1 {
+                    if n >= 1 {
                         let operand = to_one(&tr(at(args, 0)?)?);
                         let hash_type = require(a.hash_type(), None)?;
                         Some(platform(
@@ -329,15 +330,16 @@ pub fn translate(
                 Some(Arm::DayOfWeekNumber) => {
                     if n == 1 || n == 2 {
                         let mut week_start = JStr::from("Sunday");
-                        // the week start matched exactly, any other refused in the engine's words (since 2026-11-15,
-                        // the normalizer's second batch, item 3, S1387: it was matched ignoring case)
+                        // a week start other than 'Monday' or 'Sunday' (matched ignoring case) is refused in the
+                        // engine's words (since 2026-11-15, the normalizer's second batch, item 3, S1387; its exact-case
+                        // match undone at stage J, 2026-12-11, rulings 59-60)
                         if n == 2 {
                             let Some(ws) = string_literal(&args[1]) else {
                                 return Err(Thrown::not_implemented(JStr::from(
                                     "dayOfWeekNumber requires 'Sunday' or 'Monday' as the week start (engine assert)",
                                 )));
                             };
-                            if !(ws.eq_str("Monday") || ws.eq_str("Sunday")) {
+                            if !(ignore_case_is(ws, "Monday") || ignore_case_is(ws, "Sunday")) {
                                 return Err(Thrown::not_implemented(cat!(
                                     "DayOfWeekNumber Function requires either Sunday or Monday as First Day of Week. Found ",
                                     ws,
@@ -349,7 +351,7 @@ pub fn translate(
                         // SQL-lane operand (the 'position' toOne idiom): dayOfWeekNumber's real signature is strict
                         // Date[1]
                         let iso = platform("dayOfWeekNumber", vec![to_one(&tr(&args[0])?)]);
-                        Some(if week_start.eq_str("Monday") {
+                        Some(if ignore_case_is(&week_start, "Monday") {
                             iso
                         } else {
                             infix_run("plus", vec![platform("mod", vec![iso, cinteger(7)]), cinteger(1)])
@@ -425,9 +427,8 @@ pub fn translate(
                 }
                 // a string-typed part index conforms by EMISSION (cast(@Integer)); token/part are strict [1] (the
                 // 'position' toOne idiom; a0 stays bare: pure's first param is [0..1]); SQL's split_part counts parts
-                // from 1, pure's splitPart from 0 -- part - 1. Empty tokens are dropped, Pure's meaning on every
-                // dialect, as the engine's H2 drops them; the engine's DuckDB keeps them, a ruled divergence (ruling
-                // 37, S1386; until 2026-11-15 this comment said "SQL keeps them")
+                // from 1, pure's splitPart from 0 -- part - 1 (empty tokens still differ: SQL keeps them, pure drops
+                // them)
                 Some(Arm::SplitPart) => {
                     if n == 3 {
                         let a0 = tr(&args[0])?;
@@ -890,6 +891,12 @@ fn at<T>(list: &[T], i: usize) -> Result<&T, Thrown> {
     })
 }
 
+/// `s.equalsIgnoreCase(lit)`.
+fn ignore_case_is(s: &JStr, lit: &str) -> bool {
+    let lit: Vec<u16> = lit.encode_utf16().collect();
+    equals_ignore_case(&s.0, &lit)
+}
+
 /// `op instanceof Literal lit && lit.value() instanceof String s`: `s`.
 fn string_literal(op: &RelationalOperation) -> Option<&JStr> {
     match op {
@@ -1250,21 +1257,18 @@ mod tests {
     }
 
     #[test]
-    fn the_hash_arms_spell_the_hash_type_at_one_argument_and_refuse_another_shape_by_name() {
+    fn the_hash_arms_spell_the_hash_type_and_refuse_no_argument_by_name() {
         assert_eq!(
             shown(&call("md5", vec![s("a")])),
             format!("hash({T1}('a'), meta::pure::functions::hash::HashType.MD5)")
         );
-        // another arity falls through to the TRANSLATED refusal by name (2026-11-15, the normalizer batch, item 7,
-        // RefusalsNotCrashesTest's twin): two arguments dropped the second, none was a raw
-        // ArrayIndexOutOfBoundsException
-        let e = tr(&call("sha256", vec![s("a"), s("b")])).unwrap_err();
-        assert!(e.is_not_implemented());
+        // extra arguments are ignored, as main's (stage J, 2026-12-11: their refusal undone)
         assert_eq!(
-            message(&e),
-            "engine dynafunction 'sha256' is not supported by this platform yet in this shape (2 arguments; \
-             DynaFn.SHA256: no translator arm rewrites it)"
+            shown(&call("sha256", vec![s("a"), s("b")])),
+            format!("hash({T1}('a'), meta::pure::functions::hash::HashType.SHA256)")
         );
+        // no argument falls through to the TRANSLATED refusal by name (2026-11-15, the normalizer batch, item 7,
+        // RefusalsNotCrashesTest's twin): it was a raw ArrayIndexOutOfBoundsException
         let e = tr(&call("md5", vec![])).unwrap_err();
         assert!(e.is_not_implemented());
         assert_eq!(
@@ -1315,18 +1319,12 @@ mod tests {
             format!("plus!([mod(dayOfWeekNumber({T1}('d')), 7), 1])")
         );
         assert_eq!(
-            shown(&call("dayOfWeekNumber", vec![s("d"), s("Monday")])),
+            shown(&call("dayOfWeekNumber", vec![s("d"), s("mONDAY")])),
             format!("dayOfWeekNumber({T1}('d'))")
         );
-        // matched exactly, refused in the engine's words (until 2026-11-15 `mONDAY` was 'Monday' and 'Tuesday' was
-        // "dayOfWeekNumber requires 'Sunday' or 'Monday' as the week start (engine assert)": the normalizer's second
-        // batch, item 3, S1387)
-        let e = tr(&call("dayOfWeekNumber", vec![tcol("D"), s("mONDAY")])).unwrap_err();
-        assert!(e.is_not_implemented());
-        assert_eq!(
-            message(&e),
-            "DayOfWeekNumber Function requires either Sunday or Monday as First Day of Week. Found mONDAY instead."
-        );
+        // matched ignoring case (stage J, 2026-12-11: the exact-case match undone); any other refused in the engine's
+        // words (until 2026-11-15 "dayOfWeekNumber requires 'Sunday' or 'Monday' as the week start (engine assert)": the
+        // normalizer's second batch, item 3, S1387)
         let e = tr(&call("dayOfWeekNumber", vec![tcol("D"), s("Tuesday")])).unwrap_err();
         assert!(e.is_not_implemented());
         assert_eq!(

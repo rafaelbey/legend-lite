@@ -272,8 +272,7 @@ family! {
 by_id!(LowererForm);
 
 impl LowererForm {
-    /// `isBivariateMap(id)`: rowMapper / wavgRowMapper -- the bi-variate aggregate map bodies. The invariant (2026-11-12,
-    /// the owner's ruling): a resolved callee's id, never none -- Java refuses a null, and `&FunctionId` cannot be one.
+    /// `isBivariateMap(id)`: rowMapper / wavgRowMapper -- the bi-variate aggregate map bodies.
     pub fn is_bivariate_map(id: &FunctionId) -> bool {
         matches!(
             LowererForm::by_id().get(id),
@@ -337,9 +336,7 @@ family! {
     /// `NativeFn.GroupAggregate`: the group-lambda aggregates (engine core_functions_relation joinStrings.pure,
     /// 4.145.0) -- `relation::joinStrings(rel, col|f, separator[, sortInfos])`, written over the group inside a
     /// groupBy/aggregate FuncColSpec and desugared by GroupLambdaAggs to the map/reduce aggregate form whose reducer is
-    /// the ordered `string_agg`; never lowered as a call. No `BY_ID` and no `of`, by design (2026-11-12, the owner's
-    /// ruling): no resolved callee is dispatched through it -- GroupLambdaAggs reads the call by its resolved name, the
-    /// lowering reads its overloads as `AT_RELATION_JOIN_STRINGS`; a test holds the member to that list.
+    /// the ordered `string_agg`; never lowered as a call. Java gives it no `BY_ID` and no `of`.
     GroupAggregate {
         JOIN_STRINGS("meta::pure::functions::relation::joinStrings",
             JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1, JOIN_STRINGS__RELATION_1__COL_SPEC_1__STRING_1__SORT_INFO_MANY,
@@ -483,8 +480,7 @@ by_id!(JavaRoutine);
 
 impl JavaRoutine {
     /// The qualified property this routine implements, as Java's constructor takes it (`derivedOwner`,
-    /// `derivedProperty`, given together or not at all: Java refuses half of one since 2026-11-12, the owner's ruling,
-    /// and this form cannot spell half), with its lifted FQN
+    /// `derivedProperty`; Java sets neither unless both are given), with its lifted FQN
     /// (`DerivedPropertyNames.lifted(owner, property)`, spelled out: a unit test holds it to the model's spelling).
     fn derived(self) -> Option<(&'static str, &'static str, &'static str)> {
         match self {
@@ -779,17 +775,15 @@ impl OperatorRun {
     }
 }
 
-/// `OperatorRun.byId()`: [`index_by_id`]'s rule -- an identity in two different runs panics, a run naming one overload
-/// twice is the same mapping (2026-11-12, the owner's ruling on slice 1b's report: Java refused a repeat within one run
-/// too, under a message that was then false; both sides changed).
-fn operator_runs_by_id<R: Copy + PartialEq>(
+/// `OperatorRun.byId()`: stricter than [`index_by_id`] -- any identity seen twice panics, even within one run.
+fn operator_runs_by_id<R: Copy>(
     runs: &[R],
     overloads: fn(R) -> &'static [NativeId],
 ) -> HashMap<&'static FunctionId, R> {
     let mut out = HashMap::new();
     for &r in runs {
         for o in overloads(r) {
-            if out.insert(o.id(), r).is_some_and(|prior| prior != r) {
+            if out.insert(o.id(), r).is_some() {
                 panic!("{} in two operator runs", o.def().qualified_name);
             }
         }
@@ -1122,11 +1116,7 @@ impl RowGetter {
         &BY_PROPERTY
     }
 
-    /// `of(appliedName)`: the accessor an applied (bare) name spells -- the name after its last `::` -- or none. The
-    /// invariant (2026-11-12, the owner's ruling): an applied spelling, never a lifted FQN, which is [`of_lifted`]'s and
-    /// answers none here (its callers pass an applied function's name; lifted names are made after parsing).
-    ///
-    /// [`of_lifted`]: RowGetter::of_lifted
+    /// `of(appliedName)`: the accessor an applied (bare) name spells -- the name after its last `::` -- or none.
     pub fn of(applied_name: Option<&str>) -> Option<RowGetter> {
         let applied = applied_name?;
         let key = applied.rfind("::").map_or(applied, |cut| &applied[cut + 2..]);
@@ -1165,8 +1155,8 @@ impl Member for RowGetter {
     }
 }
 
-/// The families, in `NativeFn.families()`'s order, each once (2026-11-12, the owner's ruling: Java put `RowGetter`
-/// twice, the second put a no-op its `LinkedHashMap` kept at the first place; the second is gone).
+/// The families, in `NativeFn.families()`'s order (Java puts `RowGetter` twice; a `LinkedHashMap` keeps its first
+/// place).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Family {
     Calendar,
@@ -1343,12 +1333,11 @@ mod tests {
     }
 
     #[test]
-    fn an_overload_in_two_operator_runs_is_javas_initialization_error() {
-        // indexById's rule (2026-11-12): one run naming one overload twice is the same mapping, two runs are refused
-        on_parse_stack(|| assert_eq!(operator_runs_by_id(&[Clash::First], Clash::overloads).len(), 1));
+    fn an_operator_run_refuses_any_repeated_identity() {
+        // stricter than indexById: one run naming one overload twice is refused too
         assert_eq!(
             panic_text(|| {
-                operator_runs_by_id(&[Clash::First, Clash::Second], Clash::overloads);
+                operator_runs_by_id(&[Clash::First], Clash::overloads);
             }),
             "meta::pure::functions::date::calendar::cw in two operator runs"
         );
@@ -1400,40 +1389,6 @@ mod tests {
         assert_eq!(RowGetter::of_lifted(Some("$prop$get")), None);
         assert!(RowGetter::is_owner(EXECUTE_ROW_OWNER));
         assert!(!RowGetter::is_owner("meta::pure::tds::TabularDataSet"));
-    }
-
-    #[test]
-    fn the_group_aggregate_is_the_lowerings_overloads() {
-        // GroupAggregate has no `of`: the lowering reads its overloads as AT_RELATION_JOIN_STRINGS (2026-11-12, the
-        // owner's ruling; Java's NativeRegistryGovernanceTest holds the same, and the desugar's name)
-        on_parse_stack(|| {
-            let ours: HashSet<&FunctionId> = GroupAggregate::JOIN_STRINGS
-                .overloads()
-                .iter()
-                .map(|o| o.id())
-                .collect();
-            let lowering: HashSet<&FunctionId> = natives::AT_RELATION_JOIN_STRINGS.iter().map(|o| o.id()).collect();
-            assert_eq!(ours, lowering);
-        });
-        assert_eq!(GroupAggregate::VALUES, &[GroupAggregate::JOIN_STRINGS]);
-        assert_eq!(
-            GroupAggregate::JOIN_STRINGS.fqn(),
-            "meta::pure::functions::relation::joinStrings"
-        );
-    }
-
-    #[test]
-    fn each_row_getter_lookup_reads_its_own_spelling() {
-        // the invariant pinned for every getter (2026-11-12, the owner's ruling; Java's NativeRegistryGovernanceTest
-        // holds the same): of reads an applied spelling, of_lifted a lifted FQN, neither answers the other's
-        for &g in RowGetter::VALUES {
-            let qualified = format!("{}::{}", g.owner(), g.property());
-            assert_eq!(RowGetter::of(Some(g.property())), Some(g));
-            assert_eq!(RowGetter::of(Some(&qualified)), Some(g));
-            assert_eq!(RowGetter::of_lifted(Some(g.fqn())), Some(g));
-            assert_eq!(RowGetter::of(Some(g.fqn())), None);
-            assert_eq!(RowGetter::of_lifted(Some(g.property())), None);
-        }
     }
 
     #[test]

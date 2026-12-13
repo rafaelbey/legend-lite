@@ -45,11 +45,8 @@ pub fn synth_relational(
     if rcm.main_table.is_none() {
         // the model told, so one table's name under two databases is told one table from two (exact, as upstream)
         let Some(inferred) = infer_main_table_told(&rcm, Some(model))? else {
-            // a set reading no table and extending none: the model's error, in the engine's words (since 2026-11-15,
-            // S1390); a set extending another keeps the deferred refusal
-            if rcm.extends_set_id.is_none() {
-                return Err(main_table_refusal(&rcm));
-            }
+            // main's deferred NotImplementedException for every set (stage J, 2026-12-11, rulings 59-60: de0d0be354's
+            // refusal of a set reading no table and extending none, in the engine's words, undone as Java's J1 undid it)
             return Err(Thrown::not_implemented(cat!(
                 "Relational mapping without ~mainTable, sourceUrl, or an inferable column binding; class=",
                 &rcm.class_name,
@@ -216,23 +213,6 @@ fn class_simple_name(rcm: &ClassMappingRelational) -> Result<JStr, Thrown> {
     lite_front::protocol::split_fqn(&rcm.class_name.0)
         .map(|(_, name)| JStr(name))
         .map_err(|_| Thrown::illegal_argument(JStr::from(lite_front::escapes::SHORT_UNICODE_ESCAPE)))
-}
-
-/// `MappingNormalizer.mainTableRefusal`: legend-engine's refusal of a set reading no table and extending none, the set's
-/// id as written (`null` for an unlabelled one): the port's refusal by name, kept by the owner's ruling 48 where main
-/// throws a raw NotImplementedException (register row S1097, proposed) -- the port's kind MAIN_TABLE_UNINFERRED over
-/// `String.valueOf(setId)` since 2026-11-30, the same words (the coordinator's condition 3 under ruling 48).
-pub fn main_table_refusal(rcm: &ClassMappingRelational) -> Thrown {
-    Thrown::model_kind(
-        Phase::Mapping,
-        CompileKind::MainTableUninferred,
-        vec![or_null_id(rcm.set_id.as_ref())],
-        None,
-    )
-}
-
-fn or_null_id(id: Option<&JStr>) -> JStr {
-    id.cloned().unwrap_or_else(|| JStr::from("null"))
 }
 
 /// `MappingNormalizer.canonicalTable` (:1463): `KnowledgeLayer.canonicalTable` (lite-names').

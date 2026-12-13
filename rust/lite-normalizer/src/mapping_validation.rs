@@ -20,7 +20,7 @@ use lite_model::linked::LinkedMap;
 use lite_model::{
     AssociationDefinition, AssociationDefinitionAssociationEndDefinition, AssociationMappingCross,
     AssociationMappingModelJoin, ClassDefinition, ClassMapping, ClassMappingPure, ClassMappingRelational,
-    ClassMappingUnion, JStr, JoinChainElement, LegacyMappingDefinition, PropertyMapping, RelationalOperation, cat,
+    ClassMappingUnion, JStr, LegacyMappingDefinition, PropertyMapping, cat,
 };
 use lite_names::{MilestoningStrategy, ModelIndex};
 
@@ -57,27 +57,10 @@ pub fn run(r: &ResolvedMapping<'_>, model: &ModelIndex) -> Result<LinkedMap<JStr
             Some(&md.qualified_name),
         ));
     }
-    // an enumeration mapping id taken twice across the closure, in the engine's words, checked next as the engine checks
-    // it (MappingValidator.collectAndValidateEnumerationMappingIds; 2026-11-15, the normalizer batch, item 2, ASK 13)
-    if let Some(dup) = closure.duplicate_enumeration_mapping_id()? {
-        return Err(Thrown::model(
-            Phase::Model,
-            cat!(
-                "Duplicated enumeration mappings found with ID '",
-                &dup,
-                "' in mapping '",
-                &md.qualified_name,
-                "'"
-            ),
-            Some(&md.qualified_name),
-        ));
-    }
     let mut invalid: LinkedMap<JStr, Thrown> = LinkedMap::new();
     for cm in md.class_mappings.iter() {
         let checked = match cm {
-            ClassMapping::ClassMappingRelational(rcm) => {
-                validate_pm_names(rcm, model, md).and_then(|()| validate_join_sources(rcm, model))
-            }
+            ClassMapping::ClassMappingRelational(rcm) => validate_pm_names(rcm, model, md),
             ClassMapping::ClassMappingPure(pcm) => validate_m2m_routes(pcm, model, r),
             ClassMapping::ClassMappingUnion(u) => validate_union_members(u, r),
             // Java's `default -> { }`: the two kinds nothing here validates
@@ -161,106 +144,6 @@ pub fn join_not_found(join_name: &JStr, db: &JStr) -> Thrown {
         vec![join_name.clone(), lite_names::view_signatures::db_name(db)],
         None,
     )
-}
-
-/// `MappingValidation.validateJoinSources`: every join chain a property mapping walks departs from the table it is
-/// at -- the first join contains the set's main table, each next join the table the previous one lands on
-/// (legend-engine 4.145.0 `HelperRelationalBuilder.validatePropertyMappings`, its words: "Mapping error: the join J does
-/// not contain the source table T", the table by its own name). Since 2026-11-15 (the normalizer's second batch, item
-/// 1, JCE:843); a join the database lacks, a set with no main table and an ambiguous landing are left to the refusals
-/// that already name them.
-pub fn validate_join_sources(rcm: &ClassMappingRelational, model: &ModelIndex) -> Result<(), Thrown> {
-    let main = match &rcm.main_table {
-        Some(m) => Some(m.clone()),
-        None => mapping_normalizer::infer_main_table_quiet(rcm)?,
-    };
-    let Some(main) = main else {
-        return Ok(());
-    };
-    if rcm.source_url.is_some() {
-        return Ok(());
-    }
-    let start = mapping_normalizer::canonical_table(&main.table);
-    for pm in rcm.property_mappings.iter() {
-        validate_pm_join_sources(pm, &start, model)?;
-    }
-    Ok(())
-}
-
-fn validate_pm_join_sources(pm: &PropertyMapping, start: &JStr, model: &ModelIndex) -> Result<(), Thrown> {
-    match pm {
-        PropertyMapping::PropertyMappingJoin(j) => validate_chain(&j.joins, &j.database, start, model),
-        PropertyMapping::PropertyMappingJoinTerminalColumn(j) => validate_chain(&j.joins, &j.database, start, model),
-        PropertyMapping::PropertyMappingExpression(e) => validate_navigations(&e.expression, start, model),
-        PropertyMapping::PropertyMappingEnumeratedExpression(e) => validate_navigations(&e.expression, start, model),
-        PropertyMapping::PropertyMappingEmbedded(e) => {
-            for x in e.property_mappings.iter() {
-                validate_pm_join_sources(x, start, model)?;
-            }
-            Ok(())
-        }
-        PropertyMapping::PropertyMappingOtherwiseEmbedded(oe) => {
-            for x in oe.embedded.iter() {
-                validate_pm_join_sources(x, start, model)?;
-            }
-            validate_pm_join_sources(&oe.fallback, start, model)
-        }
-        PropertyMapping::PropertyMappingLocalProperty(lp) => validate_pm_join_sources(&lp.body, start, model),
-        _ => Ok(()),
-    }
-}
-
-fn validate_navigations(op: &RelationalOperation, start: &JStr, model: &ModelIndex) -> Result<(), Thrown> {
-    for o in op.descendants() {
-        if let RelationalOperation::RelationalOperationJoinNavigation(nav) = o
-            && let Some(db) = &nav.database_name
-        {
-            validate_chain(&nav.chain, db, start, model)?;
-        }
-    }
-    Ok(())
-}
-
-fn validate_chain(chain: &[Arc<JoinChainElement>], db: &JStr, start: &JStr, model: &ModelIndex) -> Result<(), Thrown> {
-    let mut at = start.clone();
-    for hop in chain.iter() {
-        let hop_db = hop.database_name.as_ref().unwrap_or(db);
-        let Some(jd) = model.find_join(Some(hop_db), &hop.join_name) else {
-            return Ok(());
-        };
-        let mut tables: Vec<JStr> = Vec::new();
-        for t in jd.operation.tables() {
-            let c = mapping_normalizer::canonical_table(&t);
-            if !tables.contains(&c) {
-                tables.push(c);
-            }
-        }
-        if !tables.contains(&at) {
-            // the port's kind JOIN_MISSES_SOURCE_TABLE since 2026-11-30, the same words (condition 3 under ruling 48)
-            return Err(Thrown::model_kind(
-                Phase::Mapping,
-                CompileKind::JoinMissesSourceTable,
-                vec![hop.join_name.clone(), bare_table(&at)],
-                None,
-            ));
-        }
-        tables.retain(|t| t != &at);
-        if tables.len() > 1 {
-            return Ok(());
-        }
-        if let Some(next) = tables.first() {
-            at = next.clone();
-        }
-    }
-    Ok(())
-}
-
-/// A table's own name, its schema dropped (the engine prints `Table._name()`).
-fn bare_table(table: &JStr) -> JStr {
-    match lite_model::text::last_index_of(&table.0, &[u16::from(b'.')]) {
-        Some(dot) => JStr::from(&table.0[dot + 1..]),
-        None => table.clone(),
-    }
 }
 
 /// `MappingValidation.validateM2mRoutes` (:107): every routed M2M binding names a benign route.
@@ -393,11 +276,13 @@ pub fn require_engine_xstore(
     Ok(())
 }
 
-/// `MappingValidation.enginePairing`: `resolveLambdaParamNames` for the direction whose source is `this_end`'s class --
-/// the parameters as (the source's, the target's); typed both and the classes not one: by type (a class its type or a
-/// subtype), the first parameter tried as the source first, else refused; otherwise by name; else refused -- each in the
-/// engine's words. None (held) where the parameters are typed by a name not spelled as its full path (the engine looks
-/// it up as spelled).
+/// `MappingValidation.enginePairing`: the pairing of a ModelJoin's two parameters with the association's ends for the
+/// direction whose source is `this_end`'s class, as (the source's, the target's) -- main's rule
+/// (`ModelJoinNesting.pairEndVars`): typed both and the ends' classes not one, by exact type; else by name. Where it
+/// pairs neither way, legend-engine's words where the engine refuses too ([`engine_refusal`]), else none: lite's own
+/// flow, main's refusal. None (held) where the parameters are typed by a name not spelled as its full path (the engine
+/// looks it up as spelled). Until stage J (2026-12-11, rulings 59-60) legend-engine's own pairing (e8ac002d05: by
+/// subtype), undone -- it paired inputs main refused and refused inputs main answered; its refusals kept.
 pub fn engine_pairing(
     this_end: &AssociationDefinitionAssociationEndDefinition,
     that_end: &AssociationDefinitionAssociationEndDefinition,
@@ -410,19 +295,52 @@ pub fn engine_pairing(
     let is_self = this_cls == that_cls;
     let t0 = p0.r#type.as_ref().and_then(mapping_normalizer::name_ref_or_null);
     let t1 = p1.r#type.as_ref().and_then(mapping_normalizer::name_ref_or_null);
+    if !is_self && t0.is_some() && t1.is_some() && (!spelled_full(p0) || !spelled_full(p1)) {
+        return Ok(None);
+    }
+    if !is_self && t0 == Some(&this_cls) && t1 == Some(&that_cls) {
+        return Ok(Some((p0.name.clone(), p1.name.clone())));
+    }
+    if !is_self && t1 == Some(&this_cls) && t0 == Some(&that_cls) {
+        return Ok(Some((p1.name.clone(), p0.name.clone())));
+    }
+    let src = &this_end.property_name;
+    let tgt = &that_end.property_name;
+    if &p0.name == src && &p1.name == tgt {
+        return Ok(Some((p0.name.clone(), p1.name.clone())));
+    }
+    if &p0.name == tgt && &p1.name == src {
+        return Ok(Some((p1.name.clone(), p0.name.clone())));
+    }
+    engine_refusal(this_end, that_end, p0, p1, model)?;
+    Ok(None)
+}
+
+/// `MappingValidation.engineRefusal`: `resolveLambdaParamNames` where main's rule pairs neither way, for the direction
+/// whose source is `this_end`'s class: typed both and the ends' classes not one, by type (a class its type or a
+/// subtype); otherwise by name -- refused in the engine's words where it pairs neither way too (the normalizer's second
+/// batch, item 4 (e), 2026-11-15); where the engine pairs (by a supertype), nothing: main's refusal stands. Held
+/// (nothing) where the parameters are typed by a name not spelled as its full path.
+pub fn engine_refusal(
+    this_end: &AssociationDefinitionAssociationEndDefinition,
+    that_end: &AssociationDefinitionAssociationEndDefinition,
+    p0: &p::Variable,
+    p1: &p::Variable,
+    model: &ModelIndex,
+) -> Result<(), Thrown> {
+    let this_cls = model_join_nesting::target_class_fqn(this_end)?;
+    let that_cls = model_join_nesting::target_class_fqn(that_end)?;
+    let is_self = this_cls == that_cls;
+    let t0 = p0.r#type.as_ref().and_then(mapping_normalizer::name_ref_or_null);
+    let t1 = p1.r#type.as_ref().and_then(mapping_normalizer::name_ref_or_null);
     if !is_self && let (Some(t0), Some(t1)) = (t0, t1) {
         if !spelled_full(p0) || !spelled_full(p1) {
-            return Ok(None);
+            return Ok(());
         }
-        let p0_is_this = subtype_of(&this_cls, t0, model);
-        let p1_is_that = subtype_of(&that_cls, t1, model);
-        let p0_is_that = subtype_of(&that_cls, t0, model);
-        let p1_is_this = subtype_of(&this_cls, t1, model);
-        if p0_is_this && p1_is_that {
-            return Ok(Some((p0.name.clone(), p1.name.clone())));
-        }
-        if p0_is_that && p1_is_this {
-            return Ok(Some((p1.name.clone(), p0.name.clone())));
+        if (subtype_of(&this_cls, t0, model) && subtype_of(&that_cls, t1, model))
+            || (subtype_of(&that_cls, t0, model) && subtype_of(&this_cls, t1, model))
+        {
+            return Ok(());
         }
         return Err(Thrown::model(
             Phase::Mapping,
@@ -447,11 +365,8 @@ pub fn engine_pairing(
     }
     let src = &this_end.property_name;
     let tgt = &that_end.property_name;
-    if &p0.name == src && &p1.name == tgt {
-        return Ok(Some((p0.name.clone(), p1.name.clone())));
-    }
-    if &p0.name == tgt && &p1.name == src {
-        return Ok(Some((p1.name.clone(), p0.name.clone())));
+    if (&p0.name == src && &p1.name == tgt) || (&p0.name == tgt && &p1.name == src) {
+        return Ok(());
     }
     if is_self {
         return Err(Thrown::model(
@@ -903,54 +818,6 @@ Mapping m::Top
                     j("u"),
                     Some(j("Can't find class mapping 'gone' in mapping 'm::Top'")),
                     Some(Phase::Mapping)
-                ),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_join_that_leaves_the_table_its_chain_is_at_is_the_engines_refusal() {
-        // legend-engine 4.145.0's validatePropertyMappings, asked: "Mapping error: the join AC does not contain the
-        // source table T" (the normalizer's second batch, item 1, JCE:843, 2026-11-15)
-        let text = r#"
-###Pure
-Class w::P { name: String[0..1]; b: w::B[0..1]; }
-Class w::B { name: String[0..1]; }
-###Relational
-Database w::Db
-(
-  Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), BID INTEGER)
-  Table A (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), CID INTEGER)
-  Table C (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
-  Join TA(T.BID = A.ID)
-  Join AC(A.CID = C.ID)
-  Join TC(T.BID = C.ID)
-)
-###Mapping
-Mapping w::M
-(
-  w::P[a]: Relational { ~mainTable [w::Db]T name: [w::Db]T.NAME, b: [w::Db]@AC }
-  w::P[b]: Relational { ~mainTable [w::Db]T name: [w::Db]T.NAME, b: [w::Db]@TA > @TC }
-  w::P[c]: Relational { ~mainTable [w::Db]T name: [w::Db]T.NAME, b: [w::Db]@TA > @AC }
-  w::B: Relational { ~mainTable [w::Db]C name: [w::Db]C.NAME }
-)
-"#;
-        let parsed = model(text);
-        let idx = index(&parsed);
-        let closures = MappingClosures::new(&idx);
-        let views = LiftedViews::new(&parsed, &idx);
-        let invalid = run(&resolved(mapping(&parsed, "w::M"), &closures, &views), &idx).unwrap();
-        let reasons: Vec<(JStr, Option<JStr>)> = invalid.iter().map(|(id, e)| (id.clone(), e.message())).collect();
-        assert_eq!(
-            reasons,
-            vec![
-                (
-                    j("a"),
-                    Some(j("Mapping error: the join AC does not contain the source table T"))
-                ),
-                (
-                    j("b"),
-                    Some(j("Mapping error: the join TC does not contain the source table A"))
                 ),
             ]
         );

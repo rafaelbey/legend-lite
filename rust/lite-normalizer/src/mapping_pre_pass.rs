@@ -114,13 +114,6 @@ pub fn pre_pass<'a>(
     for cm0 in surface.class_mappings.iter() {
         if let ClassMapping::ClassMappingRelational(r0) = cm0 {
             declared_keys.insert(set_key(r0), declared_keys_of(r0));
-            // an AggregationAware set's aggregate views' own key text too (2026-11-15, the normalizer batch, item 2,
-            // ASK 13: they answered NONE always)
-            if let Some(agg) = &r0.aggregation {
-                for v in agg.views.iter() {
-                    declared_keys.insert(set_key(&v.set), declared_keys_of(&v.set));
-                }
-            }
         }
     }
     // ONE construction (B3.3): every step rewrites the record under construction and asks its closure questions of
@@ -283,17 +276,11 @@ pub fn flatten_extends(
 /// `MappingPrePass.detectM2MCycles` (:229): loud for an M2M `~src` cycle (`A ~src B`, `B ~src A`, or longer).
 pub fn detect_m2m_cycles(md: &LegacyMappingDefinition) -> Result<(), Thrown> {
     // the walk starts from each target class in DECLARATION order (a later Pure set of the same class replaces the
-    // value, its slot kept: register row S1380) -- but a ROOT set is never replaced by a later unmarked one, a class's
-    // chain being its root set's (since 2026-11-15, the normalizer's second batch, item 1, MPP:237-240)
+    // value, its slot kept): register row S1380
     let mut pure_by_target: LinkedMap<JStr, Arc<ClassMappingPure>> = LinkedMap::new();
     for cm in md.class_mappings.iter() {
         if let ClassMapping::ClassMappingPure(pcm) = cm {
-            let keep_earlier = pure_by_target
-                .get(&pcm.class_name)
-                .is_some_and(|earlier| earlier.root && !pcm.root);
-            if !keep_earlier {
-                pure_by_target.put(pcm.class_name.clone(), pcm.clone());
-            }
+            pure_by_target.put(pcm.class_name.clone(), pcm.clone());
         }
     }
     for (_, root) in pure_by_target.iter() {

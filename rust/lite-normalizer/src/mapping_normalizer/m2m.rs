@@ -212,22 +212,24 @@ pub fn m2m_property_value(
         return Ok(pb.expression.clone());
     }
     if !ledger.is_mapped(inner_fqn) {
-        // a class-typed property whose class has no set: the engine's pass-through when the line names the class's
-        // default id and the transform's type conforms, else "Can't find class mapping '<id>'"; a transform this reads
-        // no type of keeps lite's refusal (since 2026-11-15, the normalizer's second batch, item 2, S1395)
+        // a class-typed property whose class has no set: "Can't find class mapping '<id>'" where the line names an id
+        // no set of the closure answers to, or the transform's type does not conform (since 2026-11-15, the
+        // normalizer's second batch, item 2, S1395). Where the engine passes the value through (the class's default id
+        // and a conforming transform), and for a transform this reads no type of, lite's refusal below, as main has it
+        // (stage J, 2026-12-11, rulings 59-60: the pass-through undone)
         let target = match &pb.target_set_id {
             Some(id) if !id.is_empty() => id.clone(),
             _ => default_set_id(inner_fqn),
         };
         let value_class = m2m_value_class(&pb.expression, src_class, model)?;
+        let passed_through = value_class.as_ref().is_some_and(|vc| {
+            is_default_set_id(&target, inner_fqn) && (vc == inner_fqn || model.knowledge().is_subtype(vc, inner_fqn))
+        });
         // (a line's id naming another class's set -- a subclass's -- keeps lite's refusal below)
-        if (value_class.is_some() || !is_default_set_id(&target, inner_fqn)) && md.set(Some(&target))?.is_none() {
-            if let Some(vc) = &value_class
-                && is_default_set_id(&target, inner_fqn)
-                && (vc == inner_fqn || model.knowledge().is_subtype(vc, inner_fqn))
-            {
-                return Ok(pb.expression.clone());
-            }
+        if (value_class.is_some() || !is_default_set_id(&target, inner_fqn))
+            && md.set(Some(&target))?.is_none()
+            && !passed_through
+        {
             // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3 under ruling 48)
             return Err(Thrown::model_kind(
                 Phase::Mapping,

@@ -35,6 +35,7 @@ use lite_model::{
 use lite_types::Primitive;
 
 use crate::error::Thrown;
+use crate::java_string;
 use crate::model_index::{ModelIndex, StoreLookups};
 use crate::{relational_kinds, relational_type_inference};
 
@@ -346,17 +347,16 @@ impl<'m> Knowledge<'m> {
         self.column_kind_in(db, table, col, &mut HashSet::new())
     }
 
-    /// One step of the walk is the (database, table or view spelling, column) triple, compared as a triple: keyed on the
-    /// joined text `db@table.col` until 2026-11-13 (the names fixes, item 13, ruling 28), two triples that joined alike
-    /// were one step (a schema view `S.V`'s column `c` and a top-level view `S`'s quoted column `V.c`).
+    /// One step of the walk is keyed on the joined text `db@table.col`, as main's (stage J, 2026-12-11, rulings 59-60:
+    /// b25d641018's item 13, the triple key, undone; two triples that join alike are one step again).
     fn column_kind_in(
         &self,
         db: &JStr,
         table: &JStr,
         col: &JStr,
-        seen: &mut HashSet<(JStr, JStr, JStr)>,
+        seen: &mut HashSet<JStr>,
     ) -> Result<Option<&'static str>, Thrown> {
-        if !seen.insert((db.clone(), table.clone(), col.clone())) {
+        if !seen.insert(cat!(db, "@", table, ".", col)) {
             return Ok(None);
         }
         if let Some(cd) = self.column(Some(db), Some(table), col) {
@@ -397,8 +397,8 @@ pub fn canonical_table(table: &JStr) -> JStr {
 /// `adoptAssociationQualifiedProperties(parsed, walls)`: association qualified properties adopt into the class that
 /// owns them (the end opposite the one the property returns). A property naming no unique owning end is a model error:
 /// strict (`walls` `None`) throws it; tolerant records the association's first line in `walls` and adopts nothing from
-/// it. The rebuilt model keeps its source, offsets, imports, sources, unclaimed sections and element spans (the spans
-/// since 2026-11-13: Java's seven-argument `ParsedModel` dropped them -- the names fixes, item 1).
+/// it. The rebuilt model keeps its source, offsets, imports, sources and unclaimed sections, and drops its element spans
+/// (Java's seven-argument `ParsedModel` constructor).
 pub fn adopt_association_qualified_properties(
     parsed: &ParsedModel,
     mut walls: Option<&mut LinkedMap<JStr, JStr>>,
@@ -473,17 +473,18 @@ pub fn adopt_association_qualified_properties(
         element_imports: parsed.element_imports.clone(),
         element_sources: parsed.element_sources.clone(),
         unclaimed_sections: parsed.unclaimed_sections.clone(),
-        element_spans: parsed.element_spans.clone(),
+        element_spans: Arc::default(),
     })
 }
 
 /// `qualifiedPropertyOwner(ad, dp)`: the class that owns an association's qualified property -- the end opposite the
 /// one it returns; a self-association owns its qualified properties itself; `None` when no unique end is identified.
+/// A type that names no class is compared by its Java `toString()`, as main's `rawName` spells it (stage J,
+/// 2026-12-11, rulings 59-60: eee2e98b2d's no-owner for such a type undone; its refusal's words kept, `spelled`).
 pub fn qualified_property_owner(ad: &AssociationDefinition, dp: &p::DerivedPropertyDefinition) -> Option<JStr> {
-    // a type with no class name (a function, relation or schema-algebra type) is no end's class
-    let t1 = raw_name(&ad.property1.target_class)?;
-    let t2 = raw_name(&ad.property2.target_class)?;
-    let ret = raw_name(&dp.r#type)?;
+    let t1 = raw_name(&ad.property1.target_class);
+    let t2 = raw_name(&ad.property2.target_class);
+    let ret = raw_name(&dp.r#type);
     if t1 == t2 {
         return if ret == t1 { Some(t1) } else { None };
     }
@@ -520,15 +521,12 @@ fn owner_or_throw(ad: &AssociationDefinition, dp: &p::DerivedPropertyDefinition)
     ))
 }
 
-/// `rawName(t)`: a type's class name, a name's or a generic's head; `None` for a type that names no class (a function,
-/// relation or schema-algebra type).
-fn raw_name(t: &p::TypeExpression) -> Option<JStr> {
+/// `rawName(t)`: a name's or a generic's head, else the type's Java `toString()` (`java_string::type_expression`).
+fn raw_name(t: &p::TypeExpression) -> JStr {
     match t {
-        p::TypeExpression::TypeExpressionNameRef(n) => Some(n.name.clone()),
-        p::TypeExpression::TypeExpressionGeneric(g) => Some(g.name.clone()),
-        p::TypeExpression::TypeExpressionFunctionType(_)
-        | p::TypeExpression::TypeExpressionRelationType(_)
-        | p::TypeExpression::TypeExpressionSchemaAlgebra(_) => None,
+        p::TypeExpression::TypeExpressionNameRef(n) => n.name.clone(),
+        p::TypeExpression::TypeExpressionGeneric(g) => g.name.clone(),
+        other => java_string::type_expression(other),
     }
 }
 

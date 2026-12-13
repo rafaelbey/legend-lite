@@ -11,10 +11,10 @@
 //! `mappings()` excludes `md`'s own name, so only index 0 can be `md`). The texts holding
 //! `getClass().getSimpleName()` (:441) spell each kind's Java simple name (`Join`, `Column`, ...); :418's unknown
 //! XStore / ModelJoin association is the engine's "Can't find association" (2026-11-15, the normalizer batch, item 2).
-//! `withInjectedPMs` keeps an embedded block's `~primaryKey` (2026-11-15, the normalizer batch, item 2: it dropped it,
-//! ASK 13); `resolveAssociation`'s import wildcards stay as Java has them (:387-397, ASK 15); its same-package
-//! fallback is deleted (2026-11-15, the normalizer batch, item 9). Not ported (census §3, AS-4): the 8-argument
-//! `buildAssocPredicateBody` (:564-573) and `anchorNameOf` (:795-801), each called only by the other.
+//! `withInjectedPMs` drops an embedded block's `~primaryKey` (:308-309, ASK 13; lite-model's two-argument
+//! `PropertyMappingEmbedded::new`); `resolveAssociation`'s import wildcards and same-package fallback (:387-397,
+//! ASK 15) stay as Java has them. Not ported (census §3, AS-4): the 8-argument `buildAssocPredicateBody` (:564-573)
+//! and `anchorNameOf` (:795-801), each called only by the other.
 //!
 //! Every hash set here is membership-only (census H3: `routedUnionGroups`, `ownClasses`, `ownMapped`, `ownSetIds`,
 //! `hoisted`, `seen`, `have`); `byClass` / `bySet` are iterated (the appended PMs' order), so they are `LinkedMap`s.
@@ -33,9 +33,6 @@ use lite_model::{
     FunctionDefinitionParameterDefinition, FunctionDefinitionSynthesized, JStr, LegacyMappingDefinition,
     LegacyMappingDefinitionTableReference as TableRef, PoisonKey, PoisonKeyForAssociation, PropertyMapping,
     PropertyMappingEmbedded, PropertyMappingJoin, SynthHat, cat,
-};
-use lite_model::{
-    ComparisonOp, RelationalOperation as Op, RelationalOperationColumnRef, RelationalOperationTargetColumnRef,
 };
 use lite_names::{ModelIndex, calls, synth_fqn};
 
@@ -66,12 +63,11 @@ pub fn inject_multi_hop_association_pms(
     let mut closure: Vec<Arc<LegacyMappingDefinition>> = Vec::new();
     closure.push(md.clone());
     closure.extend(included.mappings().iter().cloned());
-    // each with the mapping it is written in: its association's simple name resolves through THAT mapping's imports
-    let mut rels: Vec<(Arc<AssociationMappingRelational>, JStr)> = Vec::new();
+    let mut rels: Vec<Arc<AssociationMappingRelational>> = Vec::new();
     for m in &closure {
         for am in m.association_mappings.iter() {
             if let AssociationMapping::AssociationMappingRelational(r) = am {
-                rels.push((r.clone(), m.qualified_name.clone()));
+                rels.push(r.clone());
             }
         }
     }
@@ -82,13 +78,12 @@ pub fn inject_multi_hop_association_pms(
     // SOURCE set only)
     let mut by_class: LinkedMap<JStr, Vec<PropertyMapping>> = LinkedMap::new();
     let mut by_set: LinkedMap<JStr, LinkedMap<JStr, Vec<PropertyMapping>>> = LinkedMap::new();
-    for (rel, rel_owner) in &rels {
+    for rel in &rels {
         // an included mapping's association mapping of an association the model has not: the model's error, in
-        // legend-engine's words, as MappingClosures' same lookup says it (AS:82-89). The name resolves as the synthesis
-        // resolves it, exact else through the import wildcards of the mapping it is written in (until 2026-11-15
-        // exact only: the normalizer's second batch, item 1, AS:87)
+        // legend-engine's words, as MappingClosures' same lookup says it (AS:82-89); the name exact, as main's (stage J,
+        // 2026-12-11, rulings 59-60: c1464bdc1f's import-wildcard resolution undone)
         // (the catalog's MISSING over [association, name] since 2026-11-30, the same words: condition 3, ruling 48)
-        let resolved = resolve_association_name(model, rel_owner, &rel.association_name).ok_or_else(|| {
+        let ad = model.find_association(&rel.association_name).ok_or_else(|| {
             Thrown::model_kind(
                 Phase::Mapping,
                 CompileKind::Missing,
@@ -96,13 +91,10 @@ pub fn inject_multi_hop_association_pms(
                 None,
             )
         })?;
-        let ad: &AssociationDefinition = &resolved;
         // per (source set, property): a pair group whose TARGET class is union- or inheritance-mapped (or cannot
         // anchor a predicate) is a ROUTED group -- ALL its entries, single-hop included, inject as target-stamped
         // Join PMs on their source set. Only a plain pair between two anchorable classes takes the predicate path.
         let mut routed_union_groups: HashSet<JStr> = HashSet::new();
-        // lines that walk different joins each navigate by their own (S1384)
-        let disagree = lines_disagree(rel, model)?;
         for apm in rel.property_mappings.iter() {
             let PropertyMapping::PropertyMappingJoin(join) = &apm.body else {
                 continue;
@@ -146,7 +138,7 @@ pub fn inject_multi_hop_association_pms(
                 .source_set_id
                 .as_ref()
                 .is_some_and(|s| routed_union_groups.contains(&group_key(s, apm.property_name())));
-            if join.joins.len() < 2 && !routed_union && !disagree {
+            if join.joins.len() < 2 && !routed_union {
                 continue; // single-hop -> predicate path
             }
             let Some(owner) = association_owner_class(ad, apm.property_name()) else {
@@ -305,14 +297,12 @@ pub fn with_injected_pms(
                 {
                     let mut sub: Vec<PropertyMapping> = emb.property_mappings.to_vec();
                     sub.extend(entries.iter().cloned());
-                    // the block keeps its own ~primaryKey, as legend-engine keeps an embedded set's declared primary
-                    // key (2026-11-15, the normalizer batch, item 2, census ASK 13, ruling 30: Java's two-argument
-                    // `new Embedded(name, sub)` dropped it)
-                    *slot = PropertyMapping::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded {
-                        property_name: emb.property_name.clone(),
-                        property_mappings: list(sub),
-                        primary_key: emb.primary_key.clone(),
-                    }));
+                    // Java's two-argument `new Embedded(name, sub)`: the block's own ~primaryKey is DROPPED here
+                    // (AS:315-316, census note 3 / ASK 13), ported as Java has it
+                    *slot = PropertyMapping::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded::new(
+                        emb.property_name.clone(),
+                        list(sub),
+                    )));
                     nested = true;
                 }
             }
@@ -382,122 +372,30 @@ pub fn association_owner_class<'d>(ad: &'d AssociationDefinition, prop_name: &JS
     None
 }
 
-/// `AssociationSynthesis.linesDisagree`: whether the association mapping's plain single-hop lines (no set ids) walk
-/// joins that are not one relation (S1384).
-pub fn lines_disagree(rel: &AssociationMappingRelational, model: &ModelIndex) -> Result<bool, Thrown> {
-    let mut first: Option<Op> = None;
-    for apm in rel.property_mappings.iter() {
-        let PropertyMapping::PropertyMappingJoin(j) = &apm.body else {
-            continue;
-        };
-        if j.joins.len() != 1 || apm.source_set_id.is_some() || apm.target_set_id.is_some() {
-            continue;
-        }
-        let hop = &j.joins[0];
-        let db = hop.database_name.as_ref().unwrap_or(&j.database);
-        let Some(jd) = model.find_join(Some(db), &hop.join_name) else {
-            // the missing join's own refusal names it
-            return Ok(false);
-        };
-        let op = jd.operation.clone();
-        match &first {
-            None => first = Some(op),
-            Some(f) => {
-                if !same_relation(f, &op)? {
-                    return Ok(true);
-                }
-            }
-        }
-    }
-    Ok(false)
-}
-
-fn same_relation(a: &Op, b: &Op) -> Result<bool, Thrown> {
-    Ok(equal_modulo_order(a, b) || equal_modulo_order(a, &read_from_the_other_end(b)?))
-}
-
-/// Equality up to the order of an equality's, an inequality's, an AND's or an OR's two operands.
-fn equal_modulo_order(a: &Op, b: &Op) -> bool {
-    if let Op::RelationalOperationGroup(g) = a {
-        return equal_modulo_order(&g.inner, b);
-    }
-    if let Op::RelationalOperationGroup(g) = b {
-        return equal_modulo_order(a, &g.inner);
-    }
-    match (a, b) {
-        (Op::RelationalOperationComparison(ca), Op::RelationalOperationComparison(cb)) if ca.op == cb.op => {
-            let symmetric = matches!(ca.op, ComparisonOp::EQ | ComparisonOp::NEQ);
-            equal_modulo_order(&ca.left, &cb.left) && equal_modulo_order(&ca.right, &cb.right)
-                || symmetric && equal_modulo_order(&ca.left, &cb.right) && equal_modulo_order(&ca.right, &cb.left)
-        }
-        (Op::RelationalOperationBooleanOp(ba), Op::RelationalOperationBooleanOp(bb)) if ba.op == bb.op => {
-            equal_modulo_order(&ba.left, &bb.left) && equal_modulo_order(&ba.right, &bb.right)
-                || equal_modulo_order(&ba.left, &bb.right) && equal_modulo_order(&ba.right, &bb.left)
-        }
-        _ => a == b,
-    }
-}
-
-/// A self-join's condition read from its other end: its one table and `{target}` exchanged.
-fn read_from_the_other_end(op: &Op) -> Result<Op, Thrown> {
-    let tables = op.tables();
-    if tables.len() != 1 || !contains_target_column_ref(op)? {
-        return Ok(op.clone());
-    }
-    Ok(swap_ends(op, &tables[0]).unwrap_or_else(|| op.clone()))
-}
-
-fn swap_ends(op: &Op, table: &JStr) -> Option<Op> {
-    match op {
-        Op::RelationalOperationColumnRef(cr) if &cr.table == table => Some(Op::RelationalOperationTargetColumnRef(
-            Arc::new(RelationalOperationTargetColumnRef {
-                column: cr.column.clone(),
-            }),
-        )),
-        Op::RelationalOperationTargetColumnRef(t) => Some(Op::RelationalOperationColumnRef(Arc::new(
-            RelationalOperationColumnRef {
-                database_name: None,
-                table: table.clone(),
-                column: t.column.clone(),
-            },
-        ))),
-        _ => op.map_children(|c| swap_ends(c, table)),
-    }
-}
-
 /// `AssociationSynthesis.resolveAssociation` (:379): the association an association mapping names -- exact, else
-/// through the mapping's import wildcards (the own-package fallback after them deleted 2026-11-15, the normalizer
-/// batch, item 9, as the engine has none).
+/// through the mapping's import wildcards, else the mapping's own package (ASK 15's Phase-D fallback, as Java has it).
 pub fn resolve_association(
     model: &ModelIndex,
     md: &ResolvedMapping<'_>,
     am: &AssociationMapping,
 ) -> Option<Arc<AssociationDefinition>> {
-    resolve_association_name(model, md.qualified_name(), am.association_name())
-}
-
-/// `AssociationSynthesis.resolveAssociation(model, mappingFqn, name)`: `name` as the mapping `mapping_fqn` names it --
-/// exact, else through that mapping's import wildcards.
-pub fn resolve_association_name(
-    model: &ModelIndex,
-    mapping_fqn: &JStr,
-    name: &JStr,
-) -> Option<Arc<AssociationDefinition>> {
+    let name = am.association_name();
     let direct = model.find_association(name);
     if direct.is_some() || lite_model::text::contains(&name.0, "::") {
         return direct.cloned();
     }
     // 2026-11-14 (ruling 30's measurement, the normalizer slice): the import-wildcard fallback is REACHED -- tried on
     // 241 strict / 265 tolerant asks, found 0 / 6 (the slice's own case texts); ported verbatim
-    for pkg in model.imports_of(mapping_fqn).wildcards.iter() {
+    for pkg in model.imports_of(md.qualified_name()).wildcards.iter() {
         if let Some(hit) = model.find_association(&cat!(pkg, "::", name)) {
             return Some(hit.clone());
         }
     }
-    // no same-package fallback: the engine resolves a simple name through the section's imports alone (asked of
-    // legend-engine 4.145.0: "Can't find association 'P_F'"). Deleted 2026-11-15 (the normalizer batch, item 9, ruling 30,
-    // census ASK 15): tried on 259 strict / 277 tolerant asks, found 0 / 0 (ruling 30's measurement, 2026-11-14)
-    None
+    // same-package fallback (an unimported sibling). 2026-11-14 (ruling 30's measurement): tried on 259 strict / 277
+    // tolerant asks, found 0 / 0; ported verbatim
+    let fqn = md.qualified_name();
+    let cut = lite_model::text::last_index_of(&fqn.0, &JStr::from("::").0)?;
+    model.find_association(&cat!(&fqn.0[..cut], "::", name)).cloned()
 }
 
 /// `AssociationSynthesis.synthesizeAssociationMapping` (:400): the association's predicate function; none for a
@@ -576,10 +474,8 @@ pub fn synthesize_association_mapping(
         )));
     };
     // multi-hop association: realized as per-end navigation injected into the class realizing functions (Option A);
-    // a (A,B)->Boolean predicate cannot bind the intermediate row. Lines that walk different joins take the same
-    // per-end navigation, each by its own join, as the engine navigates them (since 2026-11-15, the normalizer's
-    // second batch, item 3, S1384: the first line's join was the predicate both directions read)
-    if first_join.joins.len() >= 2 || lines_disagree(rel, model)? {
+    // a (A,B)->Boolean predicate cannot bind the intermediate row
+    if first_join.joins.len() >= 2 {
         return Ok(None);
     }
     // ENGINE RULE: an end written with a set id (prop[sourceId, targetId]) anchors on THAT set; an end without one
@@ -771,11 +667,6 @@ pub fn end_anchors(
             a: a.clone(),
             b: b.clone(),
         }));
-    }
-    // an end whose set has no inferable table anchors nothing: the association withheld, never anchored on the table the
-    // join derives for that end (since 2026-11-15, the normalizer's second batch, item 3, S1390)
-    if (a.is_none() && tableless(md, class_a, id_a)?) || (b.is_none() && tableless(md, class_b, id_b)?) {
-        return Ok(None);
     }
     if (a.is_none() && b.is_none()) || join.joins.len() != 1 {
         return Ok(None);
@@ -981,17 +872,10 @@ pub fn end_anchor(
     set_id: Option<&JStr>,
     model: &ModelIndex,
 ) -> Result<Option<Arc<TableRef>>, Thrown> {
-    if let Some(set_id) = set_id {
-        if let Some(by_id) = anchor_of_set(md, set_id)? {
-            return Ok(Some(by_id));
-        }
-        // a named Relational set whose main table cannot be inferred anchors nothing (the association withheld), never
-        // the class's other set's table (since 2026-11-15, the normalizer's second batch, item 3, S1390)
-        if let Some(ClassMapping::ClassMappingRelational(named)) = md.set(Some(set_id))?
-            && named.source_url.is_none()
-        {
-            return Ok(None);
-        }
+    if let Some(set_id) = set_id
+        && let Some(by_id) = anchor_of_set(md, set_id)?
+    {
+        return Ok(Some(by_id));
     }
     anchor_table_of(md, class_fqn, model)
 }
@@ -1025,22 +909,6 @@ pub fn anchor_of_set(md: &ResolvedMapping<'_>, set_id: &JStr) -> Result<Option<A
 }
 
 /// `AssociationSynthesis.mainTableOfSet` (:787): a set's main table, declared or inferred quietly.
-/// `AssociationSynthesis.tableless`: whether the class's end set in the closure -- the set `set_id` names, else the
-/// class's root -- is a Relational set reading no inferable table (not JSON-sourced): S1390's withheld end.
-fn tableless(md: &ResolvedMapping<'_>, class_fqn: &JStr, set_id: Option<&JStr>) -> Result<bool, Thrown> {
-    if let Some(set_id) = set_id
-        && let Some(ClassMapping::ClassMappingRelational(named)) = md.set(Some(set_id))?
-    {
-        return Ok(named.source_url.is_none() && main_table_of_set(&named)?.is_none());
-    }
-    for rcm in md.relational_sets(Some(class_fqn)) {
-        if rcm.root {
-            return Ok(rcm.source_url.is_none() && main_table_of_set(&rcm)?.is_none());
-        }
-    }
-    Ok(false)
-}
-
 pub fn main_table_of_set(rcm: &ClassMappingRelational) -> Result<Option<Arc<TableRef>>, Thrown> {
     match &rcm.main_table {
         Some(mt) => Ok(Some(mt.clone())),
@@ -1267,7 +1135,7 @@ Mapping a::Plain
     }
 
     #[test]
-    fn injected_pms_follow_the_lineage_and_nest_into_an_embedded_block_keeping_its_key() {
+    fn injected_pms_follow_the_lineage_and_nest_into_an_embedded_block_dropping_its_key() {
         let key = RelationalOperation::RelationalOperationColumnRef(Arc::new(RelationalOperationColumnRef {
             database_name: None,
             table: j("FIRM"),
@@ -1310,10 +1178,9 @@ Mapping a::Plain
             panic!("the embedded block")
         };
         assert_eq!(names(&emb.property_mappings), vec![j("city"), j("loc")]);
-        assert_eq!(
-            emb.primary_key.len(),
-            1,
-            "the block keeps its ~primaryKey (2026-11-15, the normalizer batch, item 2)"
+        assert!(
+            emb.primary_key.is_empty(),
+            "Java's two-argument Embedded drops the block's ~primaryKey"
         );
         // nothing to inject: none; a non-Relational set: none
         let none: LinkedMap<JStr, LinkedMap<JStr, Vec<PropertyMapping>>> = LinkedMap::new();
@@ -1355,7 +1222,7 @@ Mapping a::Plain
     }
 
     #[test]
-    fn an_association_resolves_exactly_then_by_import() {
+    fn an_association_resolves_exactly_then_by_import_then_by_package() {
         let f = fixture();
         let closures = MappingClosures::new(&f.idx);
         let views = LiftedViews::new(&f.parsed, &f.idx);
@@ -1364,11 +1231,9 @@ Mapping a::Plain
             resolve_association(&f.idx, &top, &relational_am(name, Vec::new())).map(|a| a.qualified_name.clone())
         };
         assert_eq!(fqn("a::PF"), Some(j("a::PF")));
-        // a simple name: the mapping's import wildcards, and no own-package fallback after them (2026-11-15, the
-        // normalizer batch, item 9: the engine refuses an unimported sibling, "Can't find association 'PF'"; it
-        // resolved to a::PF)
+        // a simple name: the mapping's import wildcards, then its own package
         assert_eq!(fqn("Q"), Some(j("b::Q")));
-        assert_eq!(fqn("PF"), None);
+        assert_eq!(fqn("PF"), Some(j("a::PF")));
         // a qualified name that misses has no fallback
         assert_eq!(fqn("c::PF"), None);
         assert_eq!(fqn("Nope"), None);
@@ -1381,9 +1246,7 @@ Mapping a::Plain
         let views = LiftedViews::new(&f.parsed, &f.idx);
         let top = resolved(mapping(&f.parsed, "a::Top"), &closures, &views);
         let mut ledger = MappingLedger::new(HashSet::new());
-        // a simple name the mapping's imports resolve (2026-11-15, the normalizer batch, item 9: it was "PF", resolved
-        // through the own-package fallback the item deleted)
-        record_withheld(&top, &relational_am("Q", Vec::new()), &f.idx, &mut ledger, &j("why")).unwrap();
+        record_withheld(&top, &relational_am("PF", Vec::new()), &f.idx, &mut ledger, &j("why")).unwrap();
         record_withheld(&top, &relational_am("Nope", Vec::new()), &f.idx, &mut ledger, &j("why")).unwrap();
         let poisons: Vec<(JStr, JStr)> = ledger
             .poisons
@@ -1394,7 +1257,7 @@ Mapping a::Plain
             })
             .collect();
         let reason = j("no predicate binding was emitted: why; mapping=a::Top");
-        assert_eq!(poisons, vec![(j("b::Q"), reason.clone()), (j("Nope"), reason)]);
+        assert_eq!(poisons, vec![(j("a::PF"), reason.clone()), (j("Nope"), reason)]);
     }
 
     #[test]

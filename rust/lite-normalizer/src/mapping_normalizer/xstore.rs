@@ -11,12 +11,13 @@
 //! ([`XStoreReads`](crate::xstore_pure_ends::XStoreReads)). The two differ only in the read rewrite, the predicate's
 //! two end arguments, and where the empty-lines check sits (with no lines both throw the identical text).
 //!
-//! `canonicalizeEqualOperands` orders AND/OR operands, compare-only (never emitted), by the text of the components
-//! Java's `equals` reads ([`p::ValueSpecification::equality_key`], lite-front's), whose ties are Java's equality: any
-//! total order consistent with equality gives one agree/disagree verdict, two lines' conditions equal modulo the
-//! commutation of AND/OR -- the comparison Java makes directly since 2026-11-15 (`MappingNormalizer
-//! .sameModuloCommutation`; the normalizer batch, item 11, S1394), where it ordered by `toString()`, source positions
-//! included (census §4's hedge).
+//! `canonicalizeEqualOperands` orders AND/OR operands by Java's record `toString()`, compare-only (never emitted):
+//! [`lite_names::java_string::value_specification`], the records' default spelling, source positions and every flag
+//! included. Not any order consistent with equality (the census §4's hedge): `toString` reads components `equals` does
+//! not, so two equal conditions laid out at other positions can order their operands differently and be refused as
+//! direction-specific, as main refuses them. Until stage J (2026-12-11, rulings 59-60) the order here was the text of
+//! the components `equals` reads (`equality_key`), and from 527419708f (2026-11-15) Java compared modulo commutation;
+//! both undone, main's order written here (it never had it).
 
 use std::sync::Arc;
 
@@ -25,8 +26,8 @@ use lite_builtin::pure::{NativeId, lite};
 use lite_error::Phase;
 use lite_front::records as p;
 use lite_model::linked::LinkedMap;
-use lite_model::{AssociationMappingCross, AssociationMappingModelJoin, ClassMapping, FunctionDefinition, JStr, cat};
-use lite_names::{ModelIndex, resolved_names};
+use lite_model::{AssociationMappingCross, AssociationMappingModelJoin, FunctionDefinition, JStr, cat};
+use lite_names::{ModelIndex, java_string, resolved_names};
 
 use crate::error::{Thrown, require};
 use crate::mapping_validation;
@@ -67,10 +68,10 @@ pub fn canonicalize_equal_operands(v: &p::ValueSpecification, src_var: &JStr) ->
     {
         ps.swap(0, 1);
     }
-    // the order of the module note: Java compares modulo commutation instead (sameModuloCommutation), one verdict
+    // `ps.get(0).toString().compareTo(ps.get(1).toString()) > 0` (module note): UTF-16 units, as `compareTo` orders
     if (names_native(af, AND__BOOLEAN_1__BOOLEAN_1) || names_native(af, OR__BOOLEAN_1__BOOLEAN_1))
         && ps.len() == 2
-        && ps[0].equality_key() > ps[1].equality_key()
+        && java_string::value_specification(&ps[0]).0 > java_string::value_specification(&ps[1]).0
     {
         ps.swap(0, 1);
     }
@@ -140,30 +141,13 @@ pub fn synthesize_xstore_mapping(
     let end_a = xstore_pure_ends::xstore_end_of(md, class_a, set_a, model)?;
     let end_b = xstore_pure_ends::xstore_end_of(md, class_b, set_b, model)?;
     // route A (docs/XSTORE_LEG.md): a Pure-set end, or a table-backed end whose column view is LOSSY, takes the
-    // property-space emission, sets pinned by id; an exact view keeps the column-space emission. An end on a
-    // Relational set that is not its class's root set takes route A too (since 2026-11-15, the normalizer's second
-    // batch, item 1, XS:140: the column-space route joined the root set's table)
-    let reads = if end_a.pure
-        || end_b.pure
-        || end_a.lossy_view
-        || end_b.lossy_view
-        || non_root_relational_end(md, &end_a)?
-        || non_root_relational_end(md, &end_b)?
-    {
+    // property-space emission, sets pinned by id; an exact view keeps the column-space emission
+    let reads = if end_a.pure || end_b.pure || end_a.lossy_view || end_b.lossy_view {
         XStoreReads::PropertySpace
     } else {
         XStoreReads::ColumnSpace
     };
     xstore_pure_ends::synthesize(md, xs, ad, class_a, class_b, &end_a, &end_b, model, reads)
-}
-
-/// `MappingNormalizer.nonRootRelationalEnd`: whether an XStore end names a Relational set that is not its class's root
-/// (or sole) set.
-fn non_root_relational_end(md: &ResolvedMapping<'_>, end: &xstore_pure_ends::XEnd) -> Result<bool, Thrown> {
-    Ok(match md.set(Some(&end.set_id))? {
-        Some(set @ ClassMapping::ClassMappingRelational(_)) => !md.is_root_or_sole(&set),
-        _ => false,
-    })
 }
 
 /// `MappingNormalizer.synthesizeModelJoinMapping` (:1069): a ModelJoin association's predicate function (the lambda's
@@ -193,12 +177,9 @@ pub fn synthesize_model_join_mapping(
     // normalizer's second batch, item 4 (e))
     mapping_validation::require_engine_model_join(md, mj, ad2, model)?;
     // ends resolve like the XStore path: a Relation(~func) set directly, or a TABLE-BACKED Relational set converted to
-    // its column view; each its class's ROOT set (until 2026-11-15 the class's first set found in the closure: the
-    // normalizer's second batch, item 1, MN:1080)
-    let root_a = xstore_pure_ends::root_end_id(md, class_a);
-    let root_b = xstore_pure_ends::root_end_id(md, class_b);
-    let end_a = xstore_pure_ends::xstore_end_of(md, class_a, root_a.as_ref(), model)?;
-    let end_b = xstore_pure_ends::xstore_end_of(md, class_b, root_b.as_ref(), model)?;
+    // its column view
+    let end_a = xstore_pure_ends::xstore_end_of(md, class_a, None, model)?;
+    let end_b = xstore_pure_ends::xstore_end_of(md, class_b, None, model)?;
     if end_a.pure || end_b.pure {
         return Err(Thrown::not_implemented(cat!(
             "ModelJoin association '",
@@ -266,4 +247,80 @@ pub fn synthesize_model_join_mapping(
     let pipe_b = require(nh.pipe_b, None)?;
     // the ModelJoin's predicate is the relational mapping language's translation (MN:1257, `ofRelationalLanguage()`)
     xstore_pure_ends::predicate_function(md, name, class_a, class_b, pipe_a, pipe_b, src_row, tgt_row, cond, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn var(name: &str) -> p::ValueSpecification {
+        p::ValueSpecification::Variable(Arc::new(p::Variable {
+            name: JStr::from(name),
+            r#type: None,
+            multiplicity: None,
+            pos: None,
+        }))
+    }
+
+    /// `new AppliedProperty(new Variable(receiver), property, new SourceInfo("m.pure", 1, at, 1, at + 5), null)`.
+    fn read(receiver: &str, property: &str, at: i32) -> p::ValueSpecification {
+        p::ValueSpecification::AppliedProperty(Arc::new(p::AppliedProperty {
+            receiver: var(receiver),
+            property: JStr::from(property),
+            pos: Some(Box::new(p::SourceInfo {
+                source_id: JStr::from("m.pure"),
+                start_line: 1,
+                start_column: at,
+                end_line: 1,
+                end_column: at + 5,
+            })),
+            owner_class: None,
+        }))
+    }
+
+    /// `new AppliedFunction(f, ps, List.of())`: the builder's exact call (no record, no position, no flag).
+    fn call(f: NativeId, ps: Vec<p::ValueSpecification>) -> p::ValueSpecification {
+        p::ValueSpecification::AppliedFunction(Arc::new(lite_names::calls::exact(&f.def().qualified_name, ps)))
+    }
+
+    #[test]
+    fn and_or_operands_are_ordered_by_javas_to_string_its_positions_included() {
+        // `$src.fid == $tgt.<q>`, the left read at column `at`, the right at `at + 10`
+        let fid_is = |q: &str, at: i32| {
+            call(
+                EQUAL__ANY_MANY__ANY_MANY,
+                vec![read("src", "fid", at), read("tgt", q, at + 10)],
+            )
+        };
+        // two equal conditions whose conjuncts share a first operand at other columns: toString reads that operand's
+        // position (startColumn=10 before 40; 70 before 99) before the second operand's property, so the two canonical
+        // forms keep their written orders -- [id, alt] and [alt, id] -- and differ, as main's (asked of the base's
+        // jars at 527419708f, port-scratch/normbatch/i11check/OldOrder.java); the association is direction-specific
+        let line1 = call(AND__BOOLEAN_1__BOOLEAN_1, vec![fid_is("id", 10), fid_is("alt", 40)]);
+        let line2 = call(AND__BOOLEAN_1__BOOLEAN_1, vec![fid_is("alt", 70), fid_is("id", 99)]);
+        let (c1, c2) = (
+            canonicalize_equal_operands(&line1, &j("src")),
+            canonicalize_equal_operands(&line2, &j("src")),
+        );
+        assert!(c1.java_equals(&line1) && c2.java_equals(&line2));
+        assert!(!c1.java_equals(&c2));
+        // where the position does not decide, the order is the text's: `alt` before `id`
+        let line3 = call(AND__BOOLEAN_1__BOOLEAN_1, vec![fid_is("id", 10), fid_is("alt", 10)]);
+        let c3 = canonicalize_equal_operands(&line3, &j("src"));
+        assert!(c3.java_equals(&call(
+            AND__BOOLEAN_1__BOOLEAN_1,
+            vec![fid_is("alt", 10), fid_is("id", 10)]
+        )));
+        // a column's digits compare as text: startColumn=9 after startColumn=10
+        let line4 = call(AND__BOOLEAN_1__BOOLEAN_1, vec![fid_is("id", 9), fid_is("alt", 10)]);
+        let c4 = canonicalize_equal_operands(&line4, &j("src"));
+        assert!(c4.java_equals(&call(
+            AND__BOOLEAN_1__BOOLEAN_1,
+            vec![fid_is("alt", 10), fid_is("id", 9)]
+        )));
+    }
+
+    fn j(s: &str) -> JStr {
+        JStr::from(s)
+    }
 }

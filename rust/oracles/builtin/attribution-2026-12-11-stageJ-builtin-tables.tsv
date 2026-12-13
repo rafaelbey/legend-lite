@@ -1,0 +1,3 @@
+# stage J (2026-12-11): builtin-tables.tsv re-taken after the undo of ruling 25's nine items (J1 undid their Java, J3 their Rust)
+# Columns: item, commit (undone by stage J), oracle file, lines, what moved, how measured.
+5f88f8bb81	5f88f8bb81	builtin/builtin-tables.tsv	2,765 diff lines	the system metamodel as main prints it: its source (1 line), its 62 elements, its source lines (1,317 -> 1,322)	BuiltinAnswers at the J1 head b7aaf9065a (jars-J1d), two runs byte-identical, equal to main's at 2a35b99442

@@ -3,10 +3,8 @@
 
 //! MappingNormalizer family 3 (EF_CENSUS §1.1): the clean-sheet door -- every binding of the pre-E surface
 //! (`CleanSheetMappingDefinition`) becomes a canonical binding; inline bodies lambda-lift, ref bindings keep the user's
-//! FQN, every relational binding stamps its source. The 5-argument `MappingDefinition` constructor is
-//! `MappingDefinition::common`; its enumeration mappings are the mapping's own, then its includes' (since 2026-11-15,
-//! the normalizer's second batch, item 1, MN:539), by `MappingClosures`' one include walk (since 2026-11-15, the
-//! element slice, step 0).
+//! FQN, every relational binding stamps its source. The 5-argument `MappingDefinition` constructor (enumeration
+//! mappings not flattened with includes, unlike the legacy path) is `MappingDefinition::common`.
 //!
 //! An inline class body is lifted (into `lifted`) BEFORE its source is stamped, so a stamp that walls the mapping in a
 //! tolerant build leaves the lifted function behind (an orphan, ASK 10): as Java has it.
@@ -20,25 +18,23 @@ use lite_model::linked::{empty, list};
 use lite_model::{
     AssociationDefinitionAssociationEndDefinition, CleanSheetMappingDefinition,
     CleanSheetMappingDefinitionAssociationBinding, CleanSheetMappingDefinitionClassBinding,
-    CleanSheetMappingDefinitionKind, EnumerationMapping, Function, FunctionDefinition,
-    FunctionDefinitionParameterDefinition, FunctionDefinitionSynthesized, JStr, MappingDefinition,
-    MappingDefinitionAssociationBinding, MappingDefinitionClassBinding, MappingDefinitionClassBindingDeclaredKeys,
-    MappingDefinitionClassBindingPure, MappingDefinitionClassBindingRelational, MappingDefinitionRelationalSource,
-    MappingDefinitionRelationalSourceTable, SynthHat, cat,
+    CleanSheetMappingDefinitionKind, Function, FunctionDefinition, FunctionDefinitionParameterDefinition,
+    FunctionDefinitionSynthesized, JStr, MappingDefinition, MappingDefinitionAssociationBinding,
+    MappingDefinitionClassBinding, MappingDefinitionClassBindingDeclaredKeys, MappingDefinitionClassBindingPure,
+    MappingDefinitionClassBindingRelational, MappingDefinitionRelationalSource, MappingDefinitionRelationalSourceTable,
+    SynthHat, cat,
 };
 use lite_names::{ModelIndex, synth_fqn};
 
 use crate::error::{ILLEGAL_STATE, Thrown};
-use crate::mapping_closures::MappingClosures;
 
 /// `MappingNormalizer.cleanSheetToCanonical` (:482): the clean-sheet mapping's binding table; its inline lifts
 /// appended to `lifted`.
 pub fn clean_sheet_to_canonical(
     md: &Arc<CleanSheetMappingDefinition>,
-    closures: &MappingClosures<'_>,
+    model: &ModelIndex,
     lifted: &mut Vec<Arc<FunctionDefinition>>,
 ) -> Result<MappingDefinition, Thrown> {
-    let model = closures.model();
     let mut class_bindings: Vec<MappingDefinitionClassBinding> = Vec::with_capacity(md.class_bindings.len());
     for cb in md.class_bindings.iter() {
         let fn_fqn: JStr;
@@ -118,22 +114,8 @@ pub fn clean_sheet_to_canonical(
         md.includes.clone(),
         list(class_bindings),
         list(assoc_bindings),
-        clean_sheet_enumeration_mappings(md, closures)?,
+        md.enumeration_mappings.clone(),
     ))
-}
-
-/// `MappingNormalizer.cleanSheetEnumerationMappings`: a clean-sheet mapping's enumeration mappings with its includes',
-/// as the legacy door has them (its own, then each included legacy mapping's own and its includes', depth-first, each
-/// once; since 2026-11-15, the normalizer's second batch, item 1, MN:539 -- its own alone before), through
-/// `MappingClosures`' one include walk (since 2026-11-15, the element slice, step 0: until then `walk_included_enums`
-/// here, the same lookups).
-fn clean_sheet_enumeration_mappings(
-    md: &CleanSheetMappingDefinition,
-    closures: &MappingClosures<'_>,
-) -> Result<Arc<[Arc<EnumerationMapping>]>, Thrown> {
-    let mut out: Vec<Arc<EnumerationMapping>> = md.enumeration_mappings.iter().cloned().collect();
-    out.extend(closures.included_enumeration_mappings(&md.qualified_name, &md.includes)?);
-    Ok(list(out))
 }
 
 /// `MappingNormalizer.refBody` (:546): a function-REF binding's realizing body, fetched for the stamp; loud when the
@@ -459,12 +441,7 @@ Mapping acme::Refs
         let parsed = model(DOOR);
         let idx = index(&parsed);
         let mut lifted = Vec::new();
-        let m = clean_sheet_to_canonical(
-            &clean_sheet(&parsed, "acme::M"),
-            &MappingClosures::new(&idx),
-            &mut lifted,
-        )
-        .expect("the table");
+        let m = clean_sheet_to_canonical(&clean_sheet(&parsed, "acme::M"), &idx, &mut lifted).expect("the table");
         assert_eq!(lifted.len(), 2);
         let class_fn = &lifted[0];
         assert_eq!(class_fn.qualified_name, j("acme::M$class$model::Person"));
@@ -516,12 +493,7 @@ Mapping acme::Refs
         let parsed = model(DOOR);
         let idx = index(&parsed);
         let mut lifted = Vec::new();
-        let m = clean_sheet_to_canonical(
-            &clean_sheet(&parsed, "acme::Refs"),
-            &MappingClosures::new(&idx),
-            &mut lifted,
-        )
-        .expect("the table");
+        let m = clean_sheet_to_canonical(&clean_sheet(&parsed, "acme::Refs"), &idx, &mut lifted).expect("the table");
         assert!(lifted.is_empty(), "a ref binding lifts nothing");
         let MappingDefinitionClassBinding::MappingDefinitionClassBindingRelational(b) = &m.class_bindings[0] else {
             panic!("a Relational binding");

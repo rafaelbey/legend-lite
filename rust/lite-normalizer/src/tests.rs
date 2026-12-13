@@ -267,35 +267,11 @@ fn the_shared_model_normalizes_with_every_body_ported() {
     );
 }
 
-/// An enumeration mapping id taken twice across a mapping's closure is refused in the engine's words, and a value the
-/// enumeration has not is the engine's "Can't find enum value" (2026-11-15, the normalizer batch, item 2, census ASK 13;
-/// NormalizerBatchTest's twin).
+/// A value the enumeration has not is the engine's "Can't find enum value" (2026-11-15, the normalizer batch, item 2,
+/// census ASK 13; NormalizerBatchTest's twin). Its first half, an enumeration mapping id taken twice refused, went with
+/// stage J (2026-12-11, rulings 59-60: 2ea1060856's refusal undone, main answers those mappings).
 #[test]
 fn enumeration_mappings_are_refused_in_the_engines_words() {
-    let twice = model(concat!(
-        "Enum w::E { A, B }\n",
-        "Class w::P { e: w::E[0..1]; }\n",
-        "###Relational\n",
-        "Database w::Db ( Table T (ID INTEGER PRIMARY KEY, C VARCHAR(5)) )\n",
-        "###Mapping\n",
-        "Mapping w::Base ( w::E: EnumerationMapping em { A: 'a', B: 'b' } )\n",
-        "###Mapping\n",
-        "Mapping w::M (\n",
-        "  include w::Base\n",
-        "  w::E: EnumerationMapping em { A: 'x', B: 'y' }\n",
-        "  w::P: Relational { ~mainTable [w::Db]T e: EnumerationMapping em: [w::Db]T.C }\n",
-        ")\n"
-    ));
-    let e = crate::normalize(&twice, &index(&twice), None).unwrap_err();
-    assert!(e.is_model());
-    assert_eq!(e.phase(), Some(Phase::Model));
-    assert_eq!(e.element(), Some(j("w::M")));
-    assert_eq!(
-        e.message(),
-        Some(j(
-            "Duplicated enumeration mappings found with ID 'em' in mapping 'w::M'"
-        ))
-    );
     let value = model(concat!(
         "Enum w::E { A, B }\n",
         "Class w::P { e: w::E[0..1]; }\n",
@@ -329,111 +305,4 @@ fn a_views_missing_join_is_the_engines_refusal() {
     let e = crate::normalize(&m, &index(&m), None).unwrap_err();
     assert!(e.is_model());
     assert_eq!(e.message(), Some(j("Can't find join 'Nope' in database 'Db'")));
-}
-
-/// The clean-sheet door's include walk is `MappingClosures`' one walk (2026-11-15, the element slice, step 0): an
-/// included mapping the model has not is skipped by that door, where a legacy includer's walk refuses it -- the answers
-/// the base gave (MappingNormalizerTest's `aCleanSheetIncludersWalkSkipsAMissingIncludeWhereTheLegacyWalkRefusesIt`).
-#[test]
-fn a_clean_sheet_includers_walk_skips_a_missing_include_where_the_legacy_walk_refuses_it() {
-    let text = |base_include: &str, own_include: &str| {
-        let mut s = String::from(concat!(
-            "Enum w::E { A, B }\n",
-            "Class w::P { e: w::E[0..1]; }\n",
-            "function w::pf(): w::P[*]\n",
-            "{\n",
-            "  #>{w::Db.T}# -> map(r | ^w::P(e = if($r.CODE == 'a', |w::E.A, |w::E.B)))\n",
-            "}\n",
-            "###Relational\n",
-            "Database w::Db ( Table T (ID INTEGER PRIMARY KEY, CODE VARCHAR(20)) )\n",
-            "###Mapping\n",
-            "Mapping w::Base (\n",
-        ));
-        s.push_str(base_include);
-        s.push_str("  w::E: EnumerationMapping EM { A: 'a', B: 'b' }\n)\nMapping w::M (\n  include w::Base\n");
-        s.push_str(own_include);
-        s.push_str("  *w::P: Relational { w::pf }\n)\n");
-        model(&s)
-    };
-    let enums_of_m = |nm: &lite_model::NormalizedModel| -> Vec<JStr> {
-        nm.elements
-            .iter()
-            .find_map(|el| match el {
-                lite_model::PackageableElement::MappingDefinition(m) if m.qualified_name == j("w::M") => Some(
-                    m.enumeration_mappings
-                        .iter()
-                        .map(|em| em.mapping_id.clone().expect("an id"))
-                        .collect(),
-                ),
-                _ => None,
-            })
-            .expect("w::M compiled")
-    };
-    let direct = text("", "  include w::Missing\n");
-    let nm =
-        crate::normalize(&direct, &index(&direct), None).expect("a clean-sheet includer's missing include skipped");
-    assert_eq!(enums_of_m(&nm), vec![j("EM")]);
-    let nested = text("  include w::Missing\n", "");
-    let e = crate::normalize(&nested, &index(&nested), None).unwrap_err();
-    assert!(e.is_model());
-    assert_eq!(e.element(), Some(j("w::Base")));
-    assert_eq!(e.message(), Some(j("Can't find mapping 'w::Missing'")));
-    let mut walls: LinkedMap<JStr, JStr> = LinkedMap::new();
-    let nm = crate::normalize(&nested, &index(&nested), Some(&mut walls)).expect("tolerant");
-    assert_eq!(walls.get(&j("w::Base")), Some(&j("Can't find mapping 'w::Missing'")));
-    assert_eq!(enums_of_m(&nm), vec![j("EM")]);
-}
-
-/// A ModelJoin whose parameters pair one way in each direction -- both typed Any, so legend-engine binds `$a` to each
-/// direction's source (resolveLambdaParamNames per direction) -- is deferred, the association poisoned, where the one
-/// predicate read the first direction's pairing both ways (2026-11-15, the element slice, step 0b; NormalizerBatch2Test's
-/// `aModelJoinPairedOneWayInEachDirectionIsDeferred`; java_bugFixes_next's 0bde2ada6).
-#[test]
-fn a_model_join_paired_one_way_in_each_direction_is_deferred() {
-    let any = "meta::pure::metamodel::type::Any";
-    let deferred = format!(
-        "ModelJoin for 't::Firm_Person': lambda params [a: {any}, b: {any}] pair with the association ends one way in \
-         each direction"
-    );
-    for body in ["$a.k > $b.k", "$a.k == $b.k"] {
-        let m = model(&format!(
-            "Class t::Person {{ name: String[1]; firmId: Integer[1]; k: Integer[1]; }}\n\
-             Class t::Firm {{ id: Integer[1]; k: Integer[1]; }}\n\
-             Association t::Firm_Person {{ firm: t::Firm[0..1]; employees: t::Person[*]; }}\n\
-             ###Relational\n\
-             Database t::DB ( Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER) \
-             Table FIRM (ID INTEGER PRIMARY KEY) )\n\
-             ###Mapping\n\
-             Mapping t::M (\n\
-               t::Person: Relational {{ ~mainTable [t::DB] PERSON name: [t::DB] PERSON.NAME, firmId: [t::DB] \
-             PERSON.FIRM_ID, k: [t::DB] PERSON.FIRM_ID }}\n\
-               t::Firm: Relational {{ ~mainTable [t::DB] FIRM id: [t::DB] FIRM.ID, k: [t::DB] FIRM.ID }}\n\
-               t::Firm_Person: ModelJoin {{ {{a: {any}[1], b: {any}[1]|{body}}} }}\n\
-             )\n"
-        ));
-        for tolerant in [false, true] {
-            let mut walls: LinkedMap<JStr, JStr> = LinkedMap::new();
-            let nm = crate::normalize(&m, &index(&m), if tolerant { Some(&mut walls) } else { None })
-                .expect("a strict and a tolerant build compile, the association poisoned");
-            assert!(walls.is_empty(), "{body}");
-            let poison = nm
-                .elements
-                .iter()
-                .find_map(|el| match el {
-                    lite_model::PackageableElement::MappingDefinition(md) => {
-                        md.facts.poisons.iter().find_map(|(k, v)| match k {
-                            lite_model::PoisonKey::PoisonKeyForAssociation(a)
-                                if a.association_fqn == j("t::Firm_Person") =>
-                            {
-                                Some(v.clone())
-                            }
-                            _ => None,
-                        })
-                    }
-                    _ => None,
-                })
-                .expect("the association poisoned");
-            assert_eq!(poison, j(&deferred), "{body}");
-        }
-    }
 }

@@ -7,12 +7,10 @@
 //! view columns (`inferRelationalType` over `columnMappings`):
 //! - a plain column carries its table column's Pure type and its NOT NULL / PRIMARY KEY multiplicity (the table lookup
 //!   is the index's, include closure); a plain column of an inner VIEW carries that view's signature column
-//!   (view-on-view); a column the operation reads that its database does not have (plain or nested, a join
-//!   navigation's terminal once its joins resolve) is refused in the engine's words, as the engine refuses it when the
-//!   database compiles (S1376, 2026-11-13, rulings 32 and 34: it was `Any[0..1]`);
-//! - an aggregate column, at any arity, carries its reducer's Pure result over the argument's store type (`count`
-//!   `Integer[1]`; `sum` and `average` `[1]`; `max` / `min` `[0..1]`; Integer, Float and the dates keep their type, every
-//!   other number is Number);
+//!   (view-on-view); a plain column found nowhere is `Any[0..1]`;
+//! - an aggregate column (one argument, its name lower-cased) carries its reducer's Pure result over the argument's
+//!   store type (`count` `Integer[1]`; `sum` and `average` `[1]`; `max` / `min` `[0..1]`; Integer, Float and the dates
+//!   keep their type, every other number is Number);
 //! - any other expression carries the engine's inferred relational type at `[0..1]`, or `Any` when the engine's own rule
 //!   has none;
 //! - a column the view declares PRIMARY KEY is `[1]` whatever its source.
@@ -22,11 +20,15 @@
 //! `PrecisionDecimal`'s. The views being expanded are an identity set, as Java's `IdentityHashMap` set is (step 0's
 //! census, `expanding`: two equal views in two schemas are two views). A column's name is the record's, its UTF-16
 //! read as UTF-8 for the type family's `&str` (a lone surrogate would not survive: none is met).
+//!
+//! Stage J (2026-12-11, rulings 59-60): main's rules again, as Java's J1 restored them -- S1376's refusals of a column,
+//! table or schema the database lacks (4307039aa6, edc11a6487, bbcb4da951), the aggregate at any arity and matched
+//! exactly (96985abbb8) and the untyped sum (5b0646ebcc) undone; the duplicate-column refusal kept (029a63c12a).
 
 use std::sync::Arc;
 
 use lite_base::{Alloc, IdSet};
-use lite_error::{CompileKind, Phase};
+use lite_error::Phase;
 use lite_model::{
     DatabaseDefinition, DatabaseDefinitionViewDefinition, DatabaseDefinitionViewDefinitionViewColumnMapping, JStr,
     RelationalOperation as Op, cat,
@@ -34,6 +36,7 @@ use lite_model::{
 use lite_types::{Column, Family, Multiplicity, Primitive, RelationType, Type, platform};
 
 use crate::error::Thrown;
+use crate::java_string;
 use crate::model_index::StoreLookups;
 use crate::relational_type_inference;
 use crate::store_compiler;
@@ -130,10 +133,6 @@ fn column<'a, A: Alloc>(
 ) -> Result<Column<'a>, Thrown> {
     let name = arena.alloc_str(&cm.name.lossy());
     let expr = &cm.expression;
-    // every column the operation reads exists, or the view is refused in the engine's words, as the engine refuses it
-    // when the database compiles (HelperRelationalBuilder.java:160-165, :284-293); until 2026-11-13 a plain column found
-    // nowhere was `Any[0..1]` and a nested one read as no type (S1376, ruling 32)
-    require_columns(store, db_fqn, expr)?;
     if let Op::RelationalOperationColumnRef(cr) = expr {
         let src_db = cr.database_name.clone().unwrap_or_else(|| db_fqn.clone());
         if let Some(td) = store.find_table_definition(&src_db, &cr.table) {
@@ -163,18 +162,13 @@ fn column<'a, A: Alloc>(
                 }
             }
         }
-        return Err(cant_find_column(&cr.column));
+        return Ok(any(name));
     }
-    // an aggregate at any arity, typed as the engine's inferRelationalType types it (count BIGINT and average DOUBLE
-    // whatever their arguments; sum by its first; max and min over several the safe type when one exists, else the
-    // first's); until 2026-11-13 at exactly one argument only (S1376, ruling 32)
-    // the name matched exactly, as the engine's map get matches it: COUNT or Sum is no aggregate, no rule; until
-    // 2026-11-14 lower-cased first (S1378, the names batch, item 3, ruling 34)
-    if let Op::RelationalOperationFunctionCall(fc) = expr {
-        let function = String::from_utf16(&fc.name.0).unwrap_or_default();
-        // a sum its rule does not type (over a VARCHAR, a BIT, a DATE) is Any as every untyped column is, never its
-        // argument's type (the owner's ruling of 2026-11-17 on register row S1006, PR #102's rules, its row S501)
-        let untyped_sum = function == "sum" && relational_type_inference::infer(expr, db, Some(store))?.is_none();
+    if let Op::RelationalOperationFunctionCall(fc) = expr
+        && fc.args.len() == 1
+    {
+        let lowered = java_string::to_lower_root(&fc.name.0);
+        let function = String::from_utf16(&lowered).unwrap_or_default();
         match function.as_str() {
             "count" => {
                 return Ok(Column {
@@ -190,15 +184,11 @@ fn column<'a, A: Alloc>(
                     multiplicity: Multiplicity::ONE,
                 });
             }
-            "sum" | "max" | "min" if !fc.args.is_empty() && !untyped_sum => {
+            "sum" | "max" | "min" => {
                 // Pure's reducer overloads: Integer and Float keep their type; every other number (Decimal, Number)
                 // is Number; max / min over a date keep the date type, over anything else the generic collection
                 // reducer keeps the element type
-                let arg = if function == "sum" || fc.args.len() == 1 {
-                    inferred(&fc.args[0], db, store)?
-                } else {
-                    inferred(expr, db, store)?
-                };
+                let arg = inferred(&fc.args[0], db, store)?;
                 let numeric = matches!(arg, Type::PrecisionDecimal(_))
                     || matches!(arg, Type::Primitive(p) if p.family() == Family::Numeric);
                 let out = if arg == Type::Primitive(Primitive::Integer)
@@ -238,107 +228,7 @@ fn inferred(expr: &Op, db: Option<&DatabaseDefinition>, store: &dyn StoreLookups
     }
 }
 
-/// `requireColumns(store, dbFqn, op)`: every column reference of `op` (a function's arguments, a comparison's and a
-/// boolean's sides, a group, a null test, an array literal, a lambda's body, a join navigation's terminal once its joins
-/// resolve) names a table or view of its database and a column of it.
-fn require_columns(store: &dyn StoreLookups, db_fqn: &JStr, op: &Op) -> Result<(), Thrown> {
-    match op {
-        Op::RelationalOperationColumnRef(cr) => {
-            let src_db = cr.database_name.clone().unwrap_or_else(|| db_fqn.clone());
-            if let Some(td) = store.find_table_definition(&src_db, &cr.table) {
-                return if td.columns.iter().any(|c| c.name == cr.column) {
-                    Ok(())
-                } else {
-                    Err(cant_find_column(&cr.column))
-                };
-            }
-            if let Some(view) = store.find_view(&src_db, &cr.table) {
-                return if view.column_mappings.iter().any(|c| c.name == cr.column) {
-                    Ok(())
-                } else {
-                    Err(cant_find_column(&cr.column))
-                };
-            }
-            // the engine's getRelation validates the schema before it looks for the table (validateSchemaExists,
-            // HelperRelationalBuilder.java:348-354, called at :286): a schema neither the database nor an included one
-            // declares is refused in its own words; until 2026-11-14 refused as a missing table (S1376, the names batch,
-            // item 6, ruling 34)
-            let schema = schema_of(&cr.table);
-            Err(if schema_missing(store, &src_db, &schema) {
-                cant_find_schema(&schema, &src_db)
-            } else {
-                cant_find_table(&cr.table, &src_db)
-            })
-        }
-        Op::RelationalOperationFunctionCall(f) => f.args.iter().try_for_each(|a| require_columns(store, db_fqn, a)),
-        Op::RelationalOperationComparison(c) => {
-            require_columns(store, db_fqn, &c.left)?;
-            require_columns(store, db_fqn, &c.right)
-        }
-        Op::RelationalOperationBooleanOp(b) => {
-            require_columns(store, db_fqn, &b.left)?;
-            require_columns(store, db_fqn, &b.right)
-        }
-        Op::RelationalOperationIsNull(n) => require_columns(store, db_fqn, &n.operand),
-        Op::RelationalOperationIsNotNull(n) => require_columns(store, db_fqn, &n.operand),
-        Op::RelationalOperationGroup(g) => require_columns(store, db_fqn, &g.inner),
-        Op::RelationalOperationArrayLiteral(a) => a.elements.iter().try_for_each(|e| require_columns(store, db_fqn, e)),
-        Op::RelationalOperationLambda(l) => require_columns(store, db_fqn, &l.body),
-        // a join navigation's terminal is compiled as any other operation, after the navigation's joins (the engine's
-        // HelperRelationalBuilder.java:1181-1186, :1255, :167-192, :1170-1171; a {target} column a self-join's,
-        // unchecked), in the database of the navigation's last join, which the model writes relative to the navigation's
-        // own: refused in the same words once every join resolves, a missing join refused first by the lift. Until
-        // 2026-11-13 the terminal was not checked (S1376's join terminal, the names follow-ups, ruling 34; Java's
-        // comment says more)
-        Op::RelationalOperationJoinNavigation(j) => {
-            let nav_db = j.database_name.clone().unwrap_or_else(|| db_fqn.clone());
-            match &j.terminal {
-                Some(terminal)
-                    if j.chain.iter().all(|hop| {
-                        store
-                            .find_join(Some(hop.database_name.as_ref().unwrap_or(&nav_db)), &hop.join_name)
-                            .is_some()
-                    }) =>
-                {
-                    require_columns(store, &nav_db, terminal)
-                }
-                _ => Ok(()),
-            }
-        }
-        Op::RelationalOperationTargetColumnRef(_)
-        | Op::RelationalOperationLiteral(_)
-        | Op::RelationalOperationLambdaParam(_) => Ok(()),
-    }
-}
-
-/// The engine's `getColumn` refusal (HelperRelationalBuilder.java:160-165): the catalog's MISSING over [column, c], the
-/// same words (2026-11-30, the coordinator's condition 3 under ruling 48).
-fn cant_find_column(column: &JStr) -> Thrown {
-    Thrown::model_kind(
-        Phase::Model,
-        CompileKind::Missing,
-        vec![JStr::from("column"), column.clone()],
-        None,
-    )
-}
-
-/// The engine's `getRelation` refusal (HelperRelationalBuilder.java:284-293): the table, its schema (`default` when
-/// unwritten) and the database's own name -- the port's kind MISSING_TABLE (2026-11-30, condition 3 under ruling 48).
-fn cant_find_table(spelled: &JStr, db_fqn: &JStr) -> Thrown {
-    let units = &spelled.0;
-    let (schema, table) = match units.iter().rposition(|&u| u == u16::from(b'.')) {
-        Some(dot) => (JStr::from(&units[..dot]), JStr::from(&units[dot + 1..])),
-        None => (JStr::from("default"), spelled.clone()),
-    };
-    Thrown::model_kind(
-        Phase::Model,
-        CompileKind::MissingTable,
-        vec![table, schema, db_name(db_fqn)],
-        None,
-    )
-}
-
-/// A database's own name: what follows its path's last `::`.
+/// A database's own name: what follows its path's last `::` (MISSING_JOIN's words, `mapping_validation::join_not_found`).
 pub fn db_name(db_fqn: &JStr) -> JStr {
     let db = &db_fqn.0;
     match db.windows(2).rposition(|w| w == [u16::from(b':'), u16::from(b':')]) {
@@ -347,47 +237,11 @@ pub fn db_name(db_fqn: &JStr) -> JStr {
     }
 }
 
-/// A spelled relation's schema: what precedes its last dot, `default` when there is none.
-fn schema_of(spelled: &JStr) -> JStr {
-    let units = &spelled.0;
-    match units.iter().rposition(|&u| u == u16::from(b'.')) {
-        Some(dot) => JStr::from(&units[..dot]),
-        None => JStr::from("default"),
+/// `any(name)`: `name:Any[0..1]`.
+fn any(name: &str) -> Column<'_> {
+    Column {
+        name,
+        r#type: Type::ClassType(platform::ANY),
+        multiplicity: Multiplicity::ZERO_ONE,
     }
-}
-
-/// The engine's `validateSchemaExists` refusal (HelperRelationalBuilder.java:348-354): the database written as its own
-/// name (asked of the engine, 2026-11-14, the names batch): the port's kind MISSING_SCHEMA (2026-11-30, condition 3).
-fn cant_find_schema(schema: &JStr, db_fqn: &JStr) -> Thrown {
-    Thrown::model_kind(
-        Phase::Model,
-        CompileKind::MissingSchema,
-        vec![schema.clone(), db_name(db_fqn)],
-        None,
-    )
-}
-
-/// Whether the engine's `schemaExists` is false (HelperRelationalBuilder.java:369-379): not `default`, the database
-/// known, and neither it nor a database it includes, transitively (each once), declares the schema; Java's
-/// `schemaMissing`.
-fn schema_missing(store: &dyn StoreLookups, db_fqn: &JStr, schema: &JStr) -> bool {
-    if schema.eq_str("default") || store.find_database(Some(db_fqn)).is_none() {
-        return false;
-    }
-    let mut seen: Vec<JStr> = Vec::new();
-    let mut todo: Vec<JStr> = vec![db_fqn.clone()];
-    while let Some(fqn) = todo.pop() {
-        if seen.contains(&fqn) {
-            continue;
-        }
-        seen.push(fqn.clone());
-        let Some(db) = store.find_database(Some(&fqn)) else {
-            continue;
-        };
-        if db.schemas.iter().any(|s| &s.name == schema) {
-            return false;
-        }
-        todo.extend(db.includes.iter().rev().cloned());
-    }
-    true
 }

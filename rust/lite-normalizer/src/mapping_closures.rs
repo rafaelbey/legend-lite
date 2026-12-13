@@ -35,7 +35,6 @@ use std::sync::Arc;
 
 use lite_error::{CompileKind, Phase};
 use lite_model::linked::{LinkedMap, empty, list};
-use lite_model::names::set_id_of;
 use lite_model::text::{contains, last_index_of};
 use lite_model::{
     AssociationMapping, ClassMapping, ClassMappingInheritance, ClassMappingRelational, ClassMappingUnion,
@@ -110,60 +109,6 @@ impl<'m> MappingClosures<'m> {
     /// `MappingClosures.surfaceOf(path)` (:94).
     fn surface_of(&self, path: &JStr) -> Option<Arc<LegacyMappingDefinition>> {
         self.model.find_legacy_mapping(path).map(|m| self.surface(m))
-    }
-
-    /// `MappingClosures.includedEnumerationMappings(includer, includes)`: a CLEAN-SHEET mapping's enumeration mappings
-    /// through its includes (its own are the caller's), by the one walk the legacy door's
-    /// [`Closure::enumeration_mappings`] takes, entered with the clean-sheet mapping's name and includes (the closures
-    /// are keyed by a legacy mapping); an included mapping the model has not is skipped, as that door always skipped
-    /// it. Until 2026-11-15 the clean-sheet door walked its includes itself (`walk_included_enums`); one walk for both
-    /// doors since (the element slice, step 0), no answer moved.
-    pub fn included_enumeration_mappings(
-        &self,
-        includer: &JStr,
-        includes: &[Arc<MappingInclude>],
-    ) -> Result<Vec<Arc<EnumerationMapping>>, Thrown> {
-        let mut out = Vec::new();
-        let mut seen: HashSet<JStr> = HashSet::new();
-        seen.insert(includer.clone());
-        self.walk_enums(includer, includes, &mut out, &mut seen, false)?;
-        Ok(out)
-    }
-
-    /// `MappingClosures.walkEnums(includer, includes, out, seen, refuseMissing)`: the enumeration mappings
-    /// `includer`'s `includes` reach, depth-first, each mapping once; a bare include path resolves in the includer's
-    /// own package first. An include the model has not is refused (`refuse_missing`, the legacy door) or skipped (the
-    /// clean-sheet door).
-    fn walk_enums(
-        &self,
-        includer: &JStr,
-        includes: &[Arc<MappingInclude>],
-        out: &mut Vec<Arc<EnumerationMapping>>,
-        seen: &mut HashSet<JStr>,
-        refuse_missing: bool,
-    ) -> Result<(), Thrown> {
-        for inc in includes.iter() {
-            let mut path = inc.mapping_path.clone();
-            if !contains(&path.0, "::") && contains(&includer.0, "::") {
-                let cut = last_index_of(&includer.0, &JStr::from("::").0).expect("contains `::`");
-                let in_pkg = cat!(&includer.0[..cut], "::", &path);
-                if self.model.find_legacy_mapping(&in_pkg).is_some() {
-                    path = in_pkg;
-                }
-            }
-            if !seen.insert(path.clone()) {
-                continue;
-            }
-            let Some(included) = self.surface_of(&path) else {
-                if refuse_missing {
-                    return Err(missing_mapping(&path));
-                }
-                continue;
-            };
-            out.extend(included.enumeration_mappings.iter().cloned());
-            self.walk_enums(&included.qualified_name, &included.includes, out, seen, refuse_missing)?;
-        }
-        Ok(())
     }
 
     /// `MappingClosures.withJsonIdentitySets(md)` (:98).
@@ -509,52 +454,6 @@ impl<'a> Closure<'a> {
         }
     }
 
-    /// `MappingClosures.Closure.duplicateEnumerationMappingId()`: the first enumeration mapping id taken twice across this
-    /// mapping's closure -- by two mappings, or twice within one (an include's includes first, then its own, then this
-    /// mapping's own, each mapping once) -- by the effective id; none when none. The engine's
-    /// `collectAndValidateEnumerationMappingIds` (MappingValidator.java:197-229; 2026-11-15, the normalizer batch, item 2).
-    pub fn duplicate_enumeration_mapping_id(&self) -> Result<Option<JStr>, Thrown> {
-        let mut owner: LinkedMap<JStr, JStr> = LinkedMap::new();
-        let mut seen: HashSet<JStr> = HashSet::new();
-        self.walk_enumeration_ids(&self.state.fqn, &mut owner, &mut seen)
-    }
-
-    /// `MappingClosures.Closure.walkEnumerationIds`.
-    fn walk_enumeration_ids(
-        &self,
-        mapping_fqn: &JStr,
-        owner: &mut LinkedMap<JStr, JStr>,
-        seen: &mut HashSet<JStr>,
-    ) -> Result<Option<JStr>, Thrown> {
-        if !seen.insert(mapping_fqn.clone()) {
-            return Ok(None);
-        }
-        let md = self
-            .owner
-            .surface_of(mapping_fqn)
-            .ok_or_else(|| missing_mapping(mapping_fqn))?;
-        for inc in md.includes.iter() {
-            if let Some(dup) = self.walk_enumeration_ids(&inc.mapping_path, owner, seen)? {
-                return Ok(Some(dup));
-            }
-        }
-        let mut own: HashSet<JStr> = HashSet::new();
-        for em in md.enumeration_mappings.iter() {
-            let id = set_id_of(em.mapping_id.as_ref(), &em.enum_name);
-            let other = match owner.get(&id) {
-                Some(prev) => prev != mapping_fqn,
-                None => {
-                    owner.put(id.clone(), mapping_fqn.clone());
-                    false
-                }
-            };
-            if other || !own.insert(id.clone()) {
-                return Ok(Some(id));
-            }
-        }
-        Ok(None)
-    }
-
     /// `MappingClosures.Closure.enumerationMappings()` (:355): enumeration mappings through the includes, transitively; a bare include path
     /// resolves in the mapping's own package first. Loud for an include the model has not.
     pub fn enumeration_mappings(&self) -> Result<&[Arc<EnumerationMapping>], Thrown> {
@@ -565,10 +464,35 @@ impl<'a> Closure<'a> {
         let mut seen: HashSet<JStr> = HashSet::new();
         seen.insert(self.state.fqn.clone());
         if let Some(m) = self.owner.surface_of(&self.state.fqn) {
-            self.owner
-                .walk_enums(&m.qualified_name, &m.includes, &mut out, &mut seen, true)?;
+            self.walk_enums(&m, &mut out, &mut seen)?;
         }
         Ok(self.state.enums.get_or_init(|| list(out)))
+    }
+
+    /// `MappingClosures.Closure.walkEnums` (:368).
+    fn walk_enums(
+        &self,
+        md: &LegacyMappingDefinition,
+        out: &mut Vec<Arc<EnumerationMapping>>,
+        seen: &mut HashSet<JStr>,
+    ) -> Result<(), Thrown> {
+        for inc in md.includes.iter() {
+            let mut path = inc.mapping_path.clone();
+            if !contains(&path.0, "::") && contains(&md.qualified_name.0, "::") {
+                let cut = last_index_of(&md.qualified_name.0, &JStr::from("::").0).expect("contains `::`");
+                let in_pkg = cat!(&md.qualified_name.0[..cut], "::", &path);
+                if self.owner.model.find_legacy_mapping(&in_pkg).is_some() {
+                    path = in_pkg;
+                }
+            }
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let included = self.owner.surface_of(&path).ok_or_else(|| missing_mapping(&path))?;
+            out.extend(included.enumeration_mappings.iter().cloned());
+            self.walk_enums(&included, out, seen)?;
+        }
+        Ok(())
     }
 
     /// `MappingClosures.Closure.pairEntries(classFqn)` (:393): per-pair association entries for `class_fqn` (or a subclass of the end's owner)

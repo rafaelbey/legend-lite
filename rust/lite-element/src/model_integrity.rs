@@ -152,8 +152,10 @@ pub fn check(
     Ok(())
 }
 
-/// `check`'s association lambda (:73-88): both ends' types classified and their arguments counted, both ends' bounds
-/// (18feff3fe's, :78), then the annotations -- the association's, each end's, each derived property's.
+/// `check`'s association lambda (:73-84 at J1): both ends' types classified and their arguments counted, then the
+/// annotations -- the association's, each end's, each derived property's. An end's bounds are not checked here, as main
+/// has it (5ec185d050's check of them undone at stage J, 2026-12-11, rulings 59-60): an inverted end is refused at its
+/// lookup ([`crate::Model::find_property`]).
 fn check_association(
     a: &AssociationDefinition,
     classifier: &TypeClassifier<'_>,
@@ -164,8 +166,6 @@ fn check_association(
     classifier.classify(scratch, &a.property2.target_class, &[])?;
     classifier.require_arguments(&a.property1.target_class, &[])?;
     classifier.require_arguments(&a.property2.target_class, &[])?;
-    require_valid_bounds(&a.property1.multiplicity, &association_end_site(&a.property1, a))?;
-    require_valid_bounds(&a.property2.multiplicity, &association_end_site(&a.property2, a))?;
     require_annotations(&a.stereotypes, &a.tagged_values, model)?;
     require_annotations(&a.property1.stereotypes, &a.property1.tagged_values, model)?;
     require_annotations(&a.property2.stereotypes, &a.property2.tagged_values, model)?;
@@ -569,8 +569,10 @@ fn check_duplicate_signatures(
     Ok(())
 }
 
-/// `checkFunction(f, classifier, model)` (:362): annotations; each parameter and the return classified, their
-/// arguments counted unless the function is synthesized, their bounds valid. Types in `scratch`.
+/// `checkFunction(f, classifier, model)` (:359 at J1): annotations; each parameter and the return classified, their
+/// arguments counted unless the function is synthesized. Types in `scratch`. Their bounds are not checked here, as main
+/// has it (5ec185d050's check of them undone at stage J, 2026-12-11, rulings 59-60): a broken bound is refused at the
+/// function's first use (`function_compiler`'s compile, FC:106).
 fn check_function(
     f: &Function,
     classifier: &TypeClassifier<'_>,
@@ -586,19 +588,12 @@ fn check_function(
         if declared {
             classifier.require_arguments(&pp.r#type, type_params)?;
         }
-        require_valid_bounds(
-            &pp.multiplicity,
-            &cat!("parameter '", &pp.name, "' of function ", f.qualified_name()),
-        )?;
     }
     classifier.classify(scratch, f.return_type(), type_params)?;
     if declared {
         classifier.require_arguments(f.return_type(), type_params)?;
     }
-    require_valid_bounds(
-        f.return_multiplicity(),
-        &cat!("return of function ", f.qualified_name()),
-    )
+    Ok(())
 }
 
 /// `checkMapping(md, model, classifier, functions)` (:391): includes' substituted stores exist; each class binding
@@ -1659,55 +1654,28 @@ mod tests {
     }
 
     #[test]
-    fn inverse_bounds_are_refused_at_every_signature_site() {
-        // ElementRefusalsTest.inverseBoundsAreRefusedAtEverySignatureSite
+    fn the_pass_checks_a_class_propertys_bounds_but_not_a_signatures_or_an_association_ends() {
+        // ElementRefusalsTest.inverseBoundsAreRefusedAtEverySignatureSite's texts, the test gone with 5ec185d050's checks
+        // (stage J, 2026-12-11, rulings 59-60): a parameter's, a return's and an association end's inverted bounds pass
+        // the integrity pass, as main has it -- refused at the function's first use (function_compiler) and at the end's
+        // lookup (Model::find_property)
         let parameter = index("function w::f(x: String[2..1]): String[1]\n{\n  'a'\n}\n");
-        assert_eq!(
-            refusal(strict(&parameter)),
-            (
-                format!("parameter 'x' of function w::f: invalid multiplicity — {BOUND}"),
-                Some("w::f_String_$2_1$__String_1_".to_owned())
-            )
-        );
         let ret = index("function w::g(x: String[1]): String[2..1]\n{\n  $x\n}\n");
-        assert_eq!(
-            refusal(strict(&ret)),
-            (
-                format!("return of function w::g: invalid multiplicity — {BOUND}"),
-                Some("w::g_String_1__String_$2_1$_".to_owned())
-            )
-        );
         let end = index(
             "Class w::A { name: String[1]; }\nClass w::B { name: String[1]; }\nAssociation w::AB { a: w::A[2..1]; b: \
              w::B[*]; }\n",
         );
-        assert_eq!(
-            refusal(strict(&end)),
-            (
-                format!("property 'a' of association w::AB: invalid multiplicity — {BOUND}"),
-                Some("w::AB".to_owned())
-            )
-        );
+        for idx in [&parameter, &ret, &end] {
+            assert_eq!(strict(idx), Ok(()));
+            assert_eq!(tolerant(idx), vec![]);
+        }
+        // the control: a class property's check, its words unchanged
         assert_eq!(
             refusal(strict(&index("Class w::C { p: String[2..1]; }\n"))),
             (
                 format!("property 'p' of w::C: invalid multiplicity — {BOUND}"),
                 Some("w::C".to_owned())
             )
-        );
-        assert_eq!(
-            tolerant(&parameter),
-            vec![(
-                "w::f_String_$2_1$__String_1_".to_owned(),
-                format!("parameter 'x' of function w::f: invalid multiplicity — {BOUND}")
-            )]
-        );
-        assert_eq!(
-            tolerant(&end),
-            vec![(
-                "w::AB".to_owned(),
-                format!("property 'a' of association w::AB: invalid multiplicity — {BOUND}")
-            )]
         );
     }
 

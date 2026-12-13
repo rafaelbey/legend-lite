@@ -52,14 +52,14 @@
 # ~/.local/legend-lite/oracle-archive/element-forms-java-2026-11-16-typer-stage1a.jsonl.zst and
 # element-tags-java-2026-11-16-typer-stage1a.tsv.zst (their SHA-256s in element-texts-java.sha256). Previous SHA-256
 # of answers.tsv: 849acc611d851cdf714689d07a24696fe155071cd93de38a0ebe40633e989b36.
-answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,437 lines since stage A's supplement (74,418 before); re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,473 lines; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C: 74,473 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,473 lines; at the end)	600cb117c23d5b2bdf3b11482770c18dcb2cc8ad0a1690d609574d1c6e7aaf1f
+answers.tsv.zst	ElementAnswers: text sha TAB dialect TAB hash, 74,437 lines since stage A's supplement (74,418 before); re-frozen 2026-11-16 (the typer slice's stage 1a, item 5); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,473 lines; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C: 74,473 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,473 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,473 lines, 24,972 moved; at the end)	80c782bd1bc69aadaf07870f8889702164aecd470c6c0105324561e371a7d6c5
 # BOOT: the boot layer's own answers -- the empty text's model, built as above, every boot element's cell forced (its C, N,
 # F and I lines), then the baselines every model shares (the sorted resolution universe, the classifiers' instances,
 # the tables' lists) -- and the boot layer as Compiler.boot() normalized it, one line per element (index TAB fqn TAB
 # the SHA-256 of its record-codec text), then its imports', legacy surfaces' and whole NormalizedModel's: what the Rust
 # boot is held to before F's answers can be (1,013 elements).
-boot.txt.zst	ElementAnswers' boot answers and baselines (answers.tsv.boot.txt); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-frozen 2026-12-01 (stage B; at the end); re-frozen 2026-12-02 (stage C; at the end); re-frozen 2026-12-08 (stage D; at the end)	cc105eac9ff76d70d890e40822c92b58af8c105bf9e6adb41cc1f45fde7291c7
-boot-normalized.tsv	the boot layer's NormalizedModel, per element (answers.tsv.boot-normalized.tsv; plain text: its own SHA-256) (re-frozen 2026-12-01, stage B, and 2026-12-08, stage D; at the end)	30ef0d99098ad24dcd730a65fdaa7f5b3fa4177305b17580e7ab6d6297f94f36
+boot.txt.zst	ElementAnswers' boot answers and baselines (answers.tsv.boot.txt); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-frozen 2026-12-01 (stage B; at the end); re-frozen 2026-12-02 (stage C; at the end); re-frozen 2026-12-08 (stage D; at the end); re-frozen 2026-12-11 (stage J, the undo: 582 lines moved; at the end)	7e5cce17313087243e69d0189bd5bce58c7962230033c64808ed08c12cae0ae3
+boot-normalized.tsv	the boot layer's NormalizedModel, per element (answers.tsv.boot-normalized.tsv; plain text: its own SHA-256) (re-frozen 2026-12-01, stage B, and 2026-12-08, stage D; at the end); re-frozen 2026-12-11 (stage J, the undo: 661 lines moved; at the end)	c20f537c1170c4555d5f5057fc79b424e9b472e4ba1d14bb101c01717227298c
 # CASES: the slice's targeted model texts (EF_CENSUS.md §10 item 3, F's; the brief's step 2), in the front oracle's
 # question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every dialect), written
 # by port-scratch/element/tools/make_cases.py: the [2..1] bounds (a function parameter, a return, an association end, a
@@ -189,3 +189,20 @@ attribution-2026-12-02-stageC-element.tsv	the stage C re-freeze's moved keys, by
 #   file's boot-universe row name; c0dc609c1c moves is out of the prelude. The attribution file's rows unchanged (its
 #   SHA-256 below)
 attribution-2026-12-08-stageD-element.tsv	the stage D re-freeze's moved keys, by the commit that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	e03d3e0a65655cf88cc3c04510bbe46b8d402e5bd9efa0e0ea92c3fb5e49f702
+attribution-2026-12-11-stageJ-element.tsv	the stage J re-freeze's moved keys, by the undone commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	82ae97a6264c221cb3f964bec54c5855236d2341a5a54f1310be2b1713706159
+# STAGE J (2026-12-11), THE UNDO (begin)
+# RE-FROZEN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, parts J2
+# and J3; port-scratch/stageJ/RESUME.md). The port's Java behaviour changes undone by J1, its crash-to-error fixes
+# kept; 18feff3fe6 narrowed to its crash (the coordinator's Q1 (a)). MEASURED on stage D's jar list, each run with the
+# Rust parser of its commit, over the committed question set (707931bc): the dumper at 4e9e3c1e6e (J1's Java,
+# b7aaf9065a, with 18feff3fe6 narrowed to its crash; jars-J18d, port-scratch/stageJ/j2/jars-J18d.sha256), two runs (A,
+# B --texts) byte-identical. THE NUMBERS: 24,972 keys moved (23,967 definition hashes, the theme of ec48897213,
+# undone; 945 by the same key's normalizer attribution; 42 a resolved reference in a property's default value with its
+# span null again, the same theme; 12 the strict build's function and association-end bounds refusal gone,
+# 5ec185d050's undone part; 6 the narrowing's keys, each now main's answer); boot.txt's definition hashes on 582 of
+# its 1,336 lines and boot-normalized's on 661 of its 998 (the theme; both byte-identical to main's); no key added or
+# dropped; every moved key attributed (attribution-2026-12-11-stageJ-element.tsv). ASKED OF MAIN (main's Java at
+# 2a35b99442): 74,413 keys, 73,287 equal, 1,126 not: 919 error-only, 207 where main refuses with a java.* crash
+# (port-scratch/stageJ/j2/HANDBACK_J2.txt), 0 where main answers and the port refuses; main's 19 more keys are texts
+# the front refused at the engine's dialect (J3's front adds them). Lands with lite-element's J3 commit.
+# STAGE J (2026-12-11), THE UNDO (end)

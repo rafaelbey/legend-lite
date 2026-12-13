@@ -51,8 +51,9 @@ fn from_adopt(e: AdoptError) -> Thrown {
     }
 }
 
-/// A rebuilt `ParsedModel`: `elements` with every side component of `like` (Java's eight-argument constructor; the
-/// element spans ride the rebuild since 2026-11-13, ruling 32).
+/// A rebuilt `ParsedModel`: `elements` with every side component of `like` but its element spans (Java's
+/// seven-argument constructor, as main's Compiler rebuilds: the spans' ride, ec48897213's, undone at stage J,
+/// 2026-12-11, rulings 59-60).
 fn rebuilt(elements: Vec<PackageableElement>, like: &ParsedModel) -> ParsedModel {
     ParsedModel {
         elements: elements.into(),
@@ -62,7 +63,7 @@ fn rebuilt(elements: Vec<PackageableElement>, like: &ParsedModel) -> ParsedModel
         element_imports: like.element_imports.clone(),
         element_sources: like.element_sources.clone(),
         unclaimed_sections: like.unclaimed_sections.clone(),
-        element_spans: like.element_spans.clone(),
+        element_spans: empty(),
     }
 }
 

@@ -471,9 +471,10 @@ impl<'m> Model<'m> {
     }
 
     /// `findProperty(classFqn, name)` (PMC:416, with its path, :428): the most derived declaration of `name` on the
-    /// class or a superclass, else an association end injected onto the class (classified at lookup, in `arena`, its
-    /// bounds checked in `ModelIntegrity`'s words under its association: `require_valid_bounds_at`); a class met again
-    /// on its own path an "Inheritance cycle" refusal attributed to the class the walk starts from.
+    /// class or a superclass, else an association end injected onto the class (classified at lookup, in `arena`; an
+    /// end whose bounds are inverted refused in `ModelIntegrity`'s words under its association:
+    /// `require_valid_bounds_at`); a class met again on its own path an "Inheritance cycle" refusal attributed to the
+    /// class the walk starts from.
     pub fn find_property<'a, A: Alloc>(
         &'a self,
         arena: &'a A,
@@ -488,8 +489,9 @@ impl<'m> Model<'m> {
     /// met again on its own path is the "Inheritance cycle" refusal (a `ModelException`, MODEL, attributed to the
     /// path's first class); a class met twice on two paths (a diamond) is walked again. The order: the class's own
     /// declarations, then each supertype's whole lookup (its association ends included), then the ends injected onto
-    /// the class itself -- the target classified first, then its association (none is Java's
-    /// `IllegalStateException`), then its bounds (`require_valid_bounds_at`), then its multiplicity.
+    /// the class itself -- the target classified first, then its multiplicity; only when that is refused as an
+    /// `IllegalArgumentException`, its association (none is Java's `IllegalStateException`), then its bounds
+    /// (`require_valid_bounds_at`), then the multiplicity's own refusal rethrown.
     fn find_property_along<'a, A: Alloc>(
         &'a self,
         arena: &'a A,
@@ -531,21 +533,36 @@ impl<'m> Model<'m> {
             return Ok(None);
         };
         let target = self.classifier().classify(arena, &end.target_class, &[])?;
-        // a tolerant build keeps a walled association whose end's bounds are inverted: the integrity check's refusal,
-        // in its words and under its element (PMC:456-465)
-        let association = self.index.find_association_of(class_fqn, name)?.ok_or_else(|| {
-            Thrown::illegal_state(cat!("an association end with no association: ", class_fqn, ".", name))
-        })?;
-        model_integrity::require_valid_bounds_at(
-            &end.multiplicity,
-            &model_integrity::association_end_site(end, association),
-            &association.qualified_name,
-        )?;
-        Ok(Some(Property::Stored(PropertyStored::new(
-            end.property_name.clone(),
-            target,
-            TypeClassifier::multiplicity(arena, &end.multiplicity)?,
-        ))))
+        match TypeClassifier::multiplicity(arena, &end.multiplicity) {
+            Ok(multiplicity) => Ok(Some(Property::Stored(PropertyStored::new(
+                end.property_name.clone(),
+                target,
+                multiplicity,
+            )))),
+            // `catch (IllegalArgumentException invalidBounds)` (PMC:471-486 at J1): an end whose bounds are inverted
+            // (the integrity pass no longer refuses its association, as main has it) is the bounds check's refusal, in
+            // its words and under its element, where it was the raw IllegalArgumentException. The association is
+            // looked up on this path only: the end is found as main finds it, so an end name two associations inject
+            // answers main's last end (stage J, rulings 59-61: 18feff3fe6 narrowed to its crash, 4e9e3c1e6e)
+            // (Java's catch takes the class and its subclass NumberFormatException)
+            Err(invalid_bounds)
+                if matches!(
+                    invalid_bounds.java_class(),
+                    lite_names::error::ILLEGAL_ARGUMENT | lite_names::error::NUMBER_FORMAT
+                ) =>
+            {
+                let association = self.index.find_association_of(class_fqn, name)?.ok_or_else(|| {
+                    Thrown::illegal_state(cat!("an association end with no association: ", class_fqn, ".", name))
+                })?;
+                model_integrity::require_valid_bounds_at(
+                    &end.multiplicity,
+                    &model_integrity::association_end_site(end, association),
+                    &association.qualified_name,
+                )?;
+                Err(invalid_bounds)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     // ---- P5: the name universe ----
@@ -1146,11 +1163,6 @@ impl StoreLookups for Model<'_> {
 
     fn find_view(&self, db_fqn: &JStr, name: &JStr) -> Option<&Arc<DatabaseDefinitionViewDefinition>> {
         Model::find_view(self, db_fqn, name)
-    }
-
-    /// `findJoin` (ModelContext:341): `findJoinDefinition`, relayed.
-    fn find_join(&self, db_fqn: Option<&JStr>, join_name: &JStr) -> Option<&Arc<DatabaseDefinitionJoinDefinition>> {
-        Model::find_join_definition(self, db_fqn, join_name)
     }
 }
 
@@ -2169,6 +2181,9 @@ mod tests {
         let arena = ModelArena::new();
         let mut walls: LinkedMap<JStr, JStr> = LinkedMap::new();
         let model = tolerant(&arena, ASSOCIATION_END, &mut walls).expect("a tolerant build answers");
+        // (no wall since stage J, 2026-12-11, rulings 59-60: the integrity pass's check of an end's bounds, 5ec185d050,
+        // undone -- the association is refused at the end's lookup, a strict build's too, as main has it)
+        assert!(walls.is_empty(), "{walls:?}");
         let query = QueryArena::new();
         let e = model.find_property(&query, &j("w::B"), &j("a")).unwrap_err();
         assert!(e.is_model());
@@ -2181,6 +2196,60 @@ mod tests {
             Some("w::AB")
         );
         assert_eq!(found(&model, "w::A", "b").as_deref(), Some("b"));
+    }
+
+    /// The stage's probe's two associations injecting one end name, `prop`, onto `Class1` (StageJ18feProbeTest's
+    /// `TWO_ASSOC`; the element store's ea3f763f.. text at `*`/`*`), each end's bounds given.
+    fn two_associations(first: &str, last: &str) -> String {
+        format!(
+            "Class Class1 {{ }}\nClass Class2 {{ }}\nAssociation Association12 {{ prop: Class2[{first}]; prop2: Class1[1]; }}\n\
+             Association Association21 {{ prop: Class2[{last}]; prop3: Class1[1]; }}\n"
+        )
+    }
+
+    #[test]
+    fn an_end_is_found_as_main_finds_it_and_only_an_inverted_one_looks_its_association_up() {
+        // 18feff3fe6 narrowed to its crash (stage J, rulings 59-61, 4e9e3c1e6e; the J1 Java's answers, its probe's
+        // runs/p18_J.txt): a strict build compiles an end whose bounds are inverted, the end refused at its lookup
+        let arena = ModelArena::new();
+        let model = context(&arena, ASSOCIATION_END).expect("a strict build compiles an inverted end");
+        let query = QueryArena::new();
+        let e = model.find_property(&query, &j("w::B"), &j("a")).unwrap_err();
+        assert_eq!(
+            (
+                e.message().unwrap().lossy(),
+                compile_error(&e).element.clone().map(|u| JStr(u).lossy())
+            ),
+            (
+                "property 'a' of association w::AB: invalid multiplicity \u{2014} upper (1) must be >= lower (2)"
+                    .to_owned(),
+                Some("w::AB".to_owned())
+            )
+        );
+        // an end name two associations inject, each end's bounds whole: main's last end, never the ambiguity refusal
+        for (first, last) in [("*", "0..1"), ("0..1", "*")] {
+            let arena = ModelArena::new();
+            let model = context(&arena, &two_associations(first, last)).expect("it compiles");
+            let prop = model
+                .find_property(&query, &j("Class1"), &j("prop"))
+                .expect("the lookup answers")
+                .expect("the end");
+            let expected = if last == "*" {
+                Multiplicity::ZERO_MANY
+            } else {
+                Multiplicity::ZERO_ONE
+            };
+            assert_eq!(prop.multiplicity(), expected, "{first}/{last}");
+        }
+        // the last end inverted: the refusal's path looks the association up, and the end's name is ambiguous
+        let arena = ModelArena::new();
+        let model = context(&arena, &two_associations("*", "2..1")).expect("it compiles");
+        let e = model.find_property(&query, &j("Class1"), &j("prop")).unwrap_err();
+        assert_eq!(
+            e.message().unwrap().lossy(),
+            "property 'prop' is injected onto class 'Class1' by 2 associations (Association12, Association21); \
+             duplicate association-end names are ambiguous"
+        );
     }
 
     #[test]
@@ -2196,9 +2265,9 @@ mod tests {
             &mut walls,
         )
         .expect("a tolerant build answers");
-        let mut keys: Vec<String> = walls.iter().map(|(k, _)| k.lossy()).collect();
-        keys.sort();
-        assert_eq!(keys, ["w::h_Integer_$2_1$__String_1_", "w::k_Integer_$2_1$__String_1_"]);
+        // no walls: a signature's bounds are checked at its first use, as main has it (5ec185d050's check of them in the
+        // integrity pass undone at stage J, 2026-12-11, rulings 59-60)
+        assert!(walls.is_empty(), "{walls:?}");
         assert_eq!(model.find_function(&j("w::h")).unwrap().len(), 1);
         // the integrity pass's refusal since 2026-11-16 (ruling 29's policy 2, the typer slice's stage 1a item 5)
         assert_eq!(

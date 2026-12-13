@@ -1,0 +1,5 @@
+# stage J (2026-12-11): platform-tables.tsv re-taken after the undo of ruling 25's nine items (J1 undid their Java, J3 their Rust)
+# Columns: item, commit (undone by stage J), oracle file, lines, what moved, how measured.
+f206e51fa3	f206e51fa3	builtin/platform-tables.tsv	210 diff lines (105 rows)	the platform pure's adopt section as main prints it	BuiltinAnswers at the J1 head b7aaf9065a (jars-J1d), two runs byte-identical, equal to main's at 2a35b99442
+declarations.id	f206e51fa3	builtin/platform-tables.tsv	70 diff lines (35 rows)	the declaration table's ids as main numbers them	BuiltinAnswers at the J1 head b7aaf9065a (jars-J1d), two runs byte-identical, equal to main's at 2a35b99442
+d64f9a4c65	d64f9a4c65	builtin/platform-tables.tsv	2 diff lines (1 row)	a duplicate declaration as main keeps it	BuiltinAnswers at the J1 head b7aaf9065a (jars-J1d), two runs byte-identical, equal to main's at 2a35b99442

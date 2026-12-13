@@ -8,19 +8,19 @@
 //!
 //! RE-EXPRESSED (census §4): the rewrite takes a STORE MAPPER (`m`: a store's name -> its replacement, Java's
 //! `m.getOrDefault(db, db)`), and `collectDatabases` runs it with a recording mapper (Java abused an `AbstractMap`
-//! as the visitor); `qualifyStoreRefs` drops `current` (`findDatabase` is exact-only now: `current` is always none;
-//! at ad86fa895 the method refuses an unqualified store an import names rather than rewriting it). `storeFqn` is
+//! as the visitor); `qualifyStoreRefs` drops `current` (`findDatabase` is exact-only now: `current` is always none)
+//! and rewrites an unqualified store an import names to the import's database, as main's (stage J, 2026-12-11,
+//! rulings 59-60: ad86fa895's refusal of it undone; this Rust was written from main's Java, as it never had the
+//! rewrite). `storeFqn` is
 //! ported as Java writes it (`resolveAllStores` calls it; the identity on every input, so either form answers alike).
 //! PARK-26 (an include under two spellings refused as a cycle: `pending` counted list entries) is settled by the
 //! engine's answer, asked first (2026-11-15, the normalizer batch, item 3): one mapping included twice, however spelled,
 //! is "Duplicated mapping include" by its resolved name; an include cycle is named by its members alone (item 2).
 //!
 //! The mapper is called in Java's evaluation order (a constructor's arguments left to right), so the order
-//! `collectDatabases` records the stores in -- which `qualifyStoreRefs` refuses first -- is Java's. The `Embedded`
-//! rebuild keeps the block's `~primaryKey`, its stores substituted after the block's property mappings (Java's
-//! three-argument constructor; until 2026-11-15 the two-argument one dropped it: the normalizer's second batch, item 1,
-//! SSR:137). One store substituted twice in one include is refused by `resolve_all_stores` in legend-pure's words
-//! ("Store substitution error: multiple substitutions for <store>", since 2026-11-15, SSR:40-43).
+//! `collectDatabases` records the stores in is Java's. Java's
+//! `Embedded` rebuild (:137-139) uses the two-argument constructor, so the block's `~primaryKey` is dropped and
+//! never visited; kept.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -51,7 +51,7 @@ use crate::jdk::LinkedSet;
 pub type StoreMapper<'f> = dyn FnMut(&JStr) -> JStr + 'f;
 
 /// `StoreSubstitutionRewrite.apply` (:35): `cm` with an include's substitutions applied (the last substitution of a
-/// store wins only for a spelling `resolve_all_stores` did not see: it refuses one store substituted twice first).
+/// store wins).
 pub fn apply(cm: &ClassMapping, subs: &[Arc<MappingIncludeStoreSubstitution>]) -> ClassMapping {
     if subs.is_empty() {
         return cm.clone();
@@ -234,14 +234,10 @@ pub fn pm(p: &PropertyMapping, m: &mut StoreMapper<'_>) -> PropertyMapping {
         }
         // Java's two-argument constructor: the block's `~primaryKey` is dropped (the module's note)
         PropertyMapping::PropertyMappingEmbedded(e) => {
-            // Java's three-argument constructor, its arguments in order: the block's mappings, then its ~primaryKey
-            let property_mappings = list(e.property_mappings.iter().map(|x| pm(x, m)).collect());
-            let primary_key = list(e.primary_key.iter().map(|k| op(k, m)).collect());
-            PropertyMapping::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded {
-                property_name: e.property_name.clone(),
-                property_mappings,
-                primary_key,
-            }))
+            PropertyMapping::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded::new(
+                e.property_name.clone(),
+                list(e.property_mappings.iter().map(|x| pm(x, m)).collect()),
+            )))
         }
         PropertyMapping::PropertyMappingInlineEmbedded(_) => p.clone(),
         PropertyMapping::PropertyMappingOtherwiseEmbedded(oe) => {
@@ -396,27 +392,6 @@ pub fn resolve_all_stores(
                     Some(&md.qualified_name),
                 ));
             }
-            // one store substituted twice in one include: legend-pure's refusal, in its words (5.99.0
-            // MappingValidator.java:351-355; since 2026-11-15, the normalizer's second batch, item 1, SSR:40-43)
-            // checked once the include and the store resolve (an include of a mapping the model has not keeps its
-            // own refusal)
-            let mut originals: HashSet<JStr> = HashSet::new();
-            for sub in inc.substitutions.iter() {
-                let Some(original_db) = model.find_database(&sub.original_store) else {
-                    continue;
-                };
-                if fqn.is_none() {
-                    continue;
-                }
-                let original = original_db.qualified_name.clone();
-                if !originals.insert(original.clone()) {
-                    return Err(Thrown::model(
-                        Phase::Model,
-                        cat!("Store substitution error: multiple substitutions for ", &original),
-                        Some(&md.qualified_name),
-                    ));
-                }
-            }
             if let Some(fqn) = fqn {
                 incs.push(fqn);
             }
@@ -569,8 +544,9 @@ pub fn store_fqn(path: &JStr, model: &ModelIndex) -> JStr {
         .map_or_else(|| path.clone(), |d| d.qualified_name.clone())
 }
 
-/// `StoreSubstitutionRewrite.qualifyStoreRefs` (:362): the mapping unchanged, or the refusal of an unqualified store
-/// reference one of its import wildcards names (the module's note).
+/// `StoreSubstitutionRewrite.qualifyStoreRefs` (:362): the mapping with every unqualified store reference that one of
+/// its import wildcards names rewritten to that database's FQN (the first wildcard naming one wins); unchanged, the
+/// very mapping, when there is none (the module's note).
 pub fn qualify_store_refs(
     md: &Arc<LegacyMappingDefinition>,
     model: &ModelIndex,
@@ -581,37 +557,39 @@ pub fn qualify_store_refs(
     }
     let mut raws: LinkedSet<JStr> = LinkedSet::new();
     collect_databases(md, &mut raws);
+    let mut q: HashMap<JStr, JStr> = HashMap::new();
     for r in raws.iter() {
         if contains(&r.0, "::") || model.has_database_exact(r) {
             continue;
         }
-        // RE-EXPRESSED (census §4): Java's `current` (`findDatabase(r)`, the same exact lookup `hasDatabaseExact`
-        // just answered none) is always none here, so `!cand.equals(current)` always holds
+        // RE-EXPRESSED (census §4): Java's `current` (`findDatabase(r)`, the same exact lookup `hasDatabaseExact` just
+        // answered none) is always none here, so `!cand.equals(current)` always holds
         for w in scope.wildcards.iter() {
             let cand = cat!(w, "::", r);
             if model.has_database_exact(&cand) {
-                // a store spelling step D left unqualified that an import of the mapping's section names: the
-                // model's error, in the words of the association lookups beside this one ("XStore mapping references
-                // unknown association", ModelJoin's: ad86fa895 called them store lookups, corrected 2026-11-15); until
-                // 2026-11-14 a rewrite to the import's database no text reached (ruling 30)
-                return Err(Thrown::model(
-                    Phase::Normalize,
-                    cat!(
-                        "Mapping references unknown database '",
-                        r,
-                        "' (name resolution left it unqualified; the import '",
-                        w,
-                        "::*' names '",
-                        &cand,
-                        "'); mapping=",
-                        &md.qualified_name
-                    ),
-                    None,
-                ));
+                q.insert(r.clone(), cand);
+                break;
             }
         }
     }
-    Ok(md.clone())
+    if q.is_empty() {
+        return Ok(md.clone());
+    }
+    // Java's `m.getOrDefault(db, db)`; `withClassMappings`, then the association mappings, the five-component record
+    let mut m = |db: &JStr| q.get(db).cloned().unwrap_or_else(|| db.clone());
+    let class_mappings: Vec<ClassMapping> = md.class_mappings.iter().map(|cm| apply_with(cm, &mut m)).collect();
+    let association_mappings: Vec<AssociationMapping> = md
+        .association_mappings
+        .iter()
+        .map(|am| apply_assoc(am, &mut m))
+        .collect();
+    Ok(Arc::new(LegacyMappingDefinition {
+        qualified_name: md.qualified_name.clone(),
+        includes: md.includes.clone(),
+        class_mappings: list(class_mappings),
+        association_mappings: list(association_mappings),
+        enumeration_mappings: md.enumeration_mappings.clone(),
+    }))
 }
 
 #[cfg(test)]
@@ -687,40 +665,6 @@ mod tests {
             e.message(),
             Some(j("Duplicated mapping include 'w::A' in mapping 'w::AA'"))
         );
-    }
-
-    #[test]
-    fn one_store_substituted_twice_in_one_include_is_legend_pures_refusal() {
-        // legend-pure 5.99.0 MappingValidator.java:351-355 (the normalizer's second batch, item 1, SSR:40-43,
-        // 2026-11-15): checked once the include and the store resolve
-        let parsed = model(
-            r#"
-###Relational
-Database w::Db1 ( Table T (ID INTEGER PRIMARY KEY) )
-Database w::Db2 ( include w::Db1 )
-Database w::Db3 ( include w::Db1 )
-"#,
-        );
-        let idx = index(&parsed);
-        let base = with_includes("w::Base", Vec::new());
-        let m = with_includes(
-            "w::M",
-            vec![include("w::Base", &[("w::Db1", "w::Db2"), ("w::Db1", "w::Db3")])],
-        );
-        let e = resolve_all_stores(&[base.clone(), m], &idx).unwrap_err();
-        assert!(e.is_model());
-        assert_eq!(e.element(), Some(j("w::M")));
-        assert_eq!(
-            e.message(),
-            Some(j("Store substitution error: multiple substitutions for w::Db1"))
-        );
-        // an include of a mapping the model has not, or a store it has not: no refusal here
-        let n = with_includes(
-            "w::N",
-            vec![include("w::Nope", &[("w::Db1", "w::Db2"), ("w::Db1", "w::Db3")])],
-        );
-        let o = with_includes("w::O", vec![include("w::Base", &[("x", "w::Db2"), ("x", "w::Db3")])]);
-        assert!(resolve_all_stores(&[base, n, o], &idx).is_ok());
     }
 
     #[test]
@@ -841,8 +785,7 @@ Database w::Db3 ( include w::Db1 )
     fn the_stores_are_collected_in_javas_reading_order() {
         let mut out = LinkedSet::new();
         collect_databases(&every_place(), &mut out);
-        // the embedded block's `~primaryKey` is read after its property mappings (until 2026-11-15 Java's two-argument
-        // rebuild dropped it, never read: the normalizer's second batch, item 1, SSR:137)
+        // the embedded block's `~primaryKey` is dropped by Java's two-argument rebuild: never read
         assert_eq!(
             out.to_vec(),
             vec![
@@ -855,7 +798,6 @@ Database w::Db3 ( include w::Db1 )
                 j("joinDb"),
                 j("hopDb"),
                 j("db"),
-                j("embeddedPkDb"),
             ]
         );
     }
@@ -890,16 +832,11 @@ Database w::Db3 ( include w::Db1 )
         };
         assert!(lite_base::same(&before.joins[1], &jn.joins[1]));
         assert!(!lite_base::same(&before.joins[0], &jn.joins[0]));
-        // the embedded block keeps its primary key, its store substituted where a pair names it (until 2026-11-15 the
-        // key was dropped, Java's two-argument constructor: the normalizer's second batch, item 1, SSR:137)
+        // the embedded block lost its primary key (Java's two-argument constructor)
         let PropertyMapping::PropertyMappingEmbedded(e) = &r.property_mappings[1] else {
             unreachable!()
         };
-        let PropertyMapping::PropertyMappingEmbedded(e0) = &orig.property_mappings[1] else {
-            unreachable!()
-        };
-        assert_eq!(e.primary_key.len(), 1);
-        assert_eq!(e.primary_key[0], e0.primary_key[0]);
+        assert!(e.primary_key.is_empty());
         // no substitutions: the very set back
         let ClassMapping::ClassMappingRelational(kept) = apply(&md.class_mappings[0], &[]) else {
             unreachable!()
@@ -925,7 +862,7 @@ Database w::Db3 ( include w::Db1 )
     }
 
     #[test]
-    fn an_unqualified_store_an_import_names_is_refused() {
+    fn an_unqualified_store_an_import_names_is_rewritten_to_it() {
         let parsed = model(
             "###Pure\nClass a::P\n{\n  name: String[1];\n}\n\n###Relational\nDatabase a::db\n(\n  Table T (NAME \
              VARCHAR(20))\n)\n\n###Mapping\nimport a::*;\nMapping a::M\n(\n  a::P: Relational\n  {\n    ~mainTable \
@@ -933,7 +870,7 @@ Database w::Db3 ( include w::Db1 )
         );
         let idx = index(&parsed);
         let authored = crate::test_support::mapping(&parsed, "a::M");
-        // step D qualified the store: nothing to refuse, the very mapping back
+        // step D qualified the store: nothing to rewrite, the very mapping back
         assert!(lite_base::same(
             &qualify_store_refs(&authored, &idx).unwrap(),
             &authored
@@ -954,17 +891,15 @@ Database w::Db3 ( include w::Db1 )
             ))]),
             ..(*authored).clone()
         });
-        let e = qualify_store_refs(&bare, &idx).unwrap_err();
-        assert!(e.is_model());
-        assert_eq!(e.phase(), Some(Phase::Normalize));
-        assert_eq!(e.element(), None);
-        assert_eq!(
-            e.message(),
-            Some(j(
-                "Mapping references unknown database 'db' (name resolution left it unqualified; the import 'a::*' \
-                 names 'a::db'); mapping=a::M"
-            ))
-        );
+        // rewritten to the import's database, as main's (stage J, 2026-12-11, rulings 59-60: ad86fa895 refused it)
+        let out = qualify_store_refs(&bare, &idx).unwrap();
+        let ClassMapping::ClassMappingRelational(r) = &out.class_mappings[0] else {
+            panic!("a Relational set")
+        };
+        let PropertyMapping::PropertyMappingColumn(c) = &r.property_mappings[0] else {
+            panic!("a column")
+        };
+        assert_eq!(c.database, j("a::db"));
         // a bare spelling no import names stays
         let nowhere = Arc::new(LegacyMappingDefinition {
             class_mappings: list(vec![cm(relational(

@@ -12,8 +12,8 @@ use lite_model::protocol as p;
 use lite_model::*;
 
 use super::values::{
-    arc_list, constraint, derived_property, fqn_list, name, opt_name, or, parameter, realization, resolve_type,
-    resolve_vs, stereotypes, tagged_values, type_list, vs_list,
+    arc_list, constraint, derived_property, fqn_list, name, opt_name, or, realization, resolve_type, resolve_vs,
+    stereotypes, tagged_values, type_list, vs_list,
 };
 use super::{Rs, Scope, resolve_name};
 use crate::error::Thrown;
@@ -26,24 +26,14 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
     Ok(match el {
         // opaque overlay elements carry extension-owned payloads; a data element is data
         E::OpaqueElementDefinition(_) | E::DataDefinition(_) => None,
-        // its type variables ride the rebuild and each one's declared type resolves in the element's scope (until
-        // 2026-11-13 Java's two-argument form dropped them and their types were never walked: the names landings,
-        // ruling 32)
-        E::PrimitiveExtensionDefinition(pe) => {
-            let base = name(&pe.base_type_name, scope)?;
-            let type_variables = arc_list(&pe.type_variables, |pd| Ok(parameter(pd, scope)?.map(Box::new)))?;
-            if base.is_none() && type_variables.is_none() {
-                None
-            } else {
-                Some(E::PrimitiveExtensionDefinition(Arc::new(
-                    PrimitiveExtensionDefinition {
-                        qualified_name: pe.qualified_name.clone(),
-                        base_type_name: or(&base, &pe.base_type_name),
-                        type_variables: or(&type_variables, &pe.type_variables),
-                    },
-                )))
-            }
-        }
+        E::PrimitiveExtensionDefinition(pe) => name(&pe.base_type_name, scope)?.map(|base| {
+            // Java's two-argument PrimitiveExtensionDefinition: the type variables are not carried
+            E::PrimitiveExtensionDefinition(Arc::new(PrimitiveExtensionDefinition {
+                qualified_name: pe.qualified_name.clone(),
+                base_type_name: base,
+                type_variables: Arc::default(),
+            }))
+        }),
         E::ClassDefinition(cd) => class(cd, scope)?.map(E::ClassDefinition),
         E::AssociationDefinition(ad) => association(ad, scope)?.map(E::AssociationDefinition),
         E::FunctionDefinition(fd) => function(fd, scope)?.map(E::FunctionDefinition),
@@ -135,8 +125,6 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
 fn class(cd: &ClassDefinition, outer: &Scope<'_>) -> Rs<Arc<ClassDefinition>> {
     // class type parameters shadow imports inside the body
     let scope = outer.with_type_params(&cd.type_params);
-    // its type variables' declared types resolve in its scope (not walked until 2026-11-13: the names landings, ruling 32)
-    let type_variables = arc_list(&cd.type_variables, |pd| Ok(parameter(pd, &scope)?.map(Box::new)))?;
     let supers = type_list(&cd.super_classes, &scope)?;
     let properties = arc_list(&cd.properties, |pd| property(pd, &scope))?;
     let derived = arc_list(&cd.derived_properties, |dp| {
@@ -145,8 +133,7 @@ fn class(cd: &ClassDefinition, outer: &Scope<'_>) -> Rs<Arc<ClassDefinition>> {
     let constraints = arc_list(&cd.constraints, |c| Ok(constraint(c, &scope)?.map(Box::new)))?;
     let st = stereotypes(&cd.stereotypes, &scope)?;
     let tv = tagged_values(&cd.tagged_values, &scope)?;
-    if type_variables.is_none()
-        && supers.is_none()
+    if supers.is_none()
         && properties.is_none()
         && derived.is_none()
         && constraints.is_none()
@@ -158,7 +145,7 @@ fn class(cd: &ClassDefinition, outer: &Scope<'_>) -> Rs<Arc<ClassDefinition>> {
     Ok(Some(Arc::new(ClassDefinition {
         qualified_name: cd.qualified_name.clone(),
         type_params: cd.type_params.clone(),
-        type_variables: or(&type_variables, &cd.type_variables),
+        type_variables: cd.type_variables.clone(),
         super_classes: or(&supers, &cd.super_classes),
         properties: or(&properties, &cd.properties),
         derived_properties: or(&derived, &cd.derived_properties),
@@ -595,7 +582,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                     if class_name.is_none() && func_ref.is_none() {
                         None
                     } else {
-                        // no inline source; the primary key rides the rebuild (since 2026-11-13: item 2)
+                        // Java's six-argument RelationFunction: no inline source, and the primary key is not carried
                         Some(C::ClassMappingRelationFunction(Arc::new(
                             ClassMappingRelationFunction {
                                 class_name: or(&class_name, &rf.class_name),
@@ -605,7 +592,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                                 func_ref: Some(or(&func_ref, f)),
                                 inline_source: None,
                                 columns: rf.columns.clone(),
-                                primary_key: rf.primary_key.clone(),
+                                primary_key: Arc::default(),
                             },
                         )))
                     }
@@ -715,14 +702,8 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
                 column: c.column.clone(),
             }))
         }),
-        // its operation resolves as an Expression's does (not walked until 2026-11-13: the names fixes, item 4)
-        P::PropertyMappingEnumeratedExpression(ee) => rel_op(&ee.expression, scope)?.map(|expr| {
-            P::PropertyMappingEnumeratedExpression(Arc::new(lite_model::PropertyMappingEnumeratedExpression {
-                property_name: ee.property_name.clone(),
-                enum_mapping_id: ee.enum_mapping_id.clone(),
-                expression: expr,
-            }))
-        }),
+        // ported as Java has it: an enumerated expression's relational operation is not walked
+        P::PropertyMappingEnumeratedExpression(_) => None,
         P::PropertyMappingEnumeratedColumn(ec) => name(&ec.database, scope)?.map(|db| {
             P::PropertyMappingEnumeratedColumn(Arc::new(PropertyMappingEnumeratedColumn {
                 property_name: ec.property_name.clone(),
@@ -771,21 +752,14 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
                 expression: expr,
             }))
         }),
-        P::PropertyMappingEmbedded(e) => {
-            // its ~primaryKey's operations resolve as a class mapping's do, and ride the rebuild (since 2026-11-13: the
-            // names fixes, item 2; the two-argument form dropped them)
-            let subs = property_mapping_list(&e.property_mappings, scope)?;
-            let pk = rel_op_list(&e.primary_key, scope)?;
-            if subs.is_none() && pk.is_none() {
-                None
-            } else {
-                Some(P::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded {
-                    property_name: e.property_name.clone(),
-                    property_mappings: or(&subs, &e.property_mappings),
-                    primary_key: or(&pk, &e.primary_key),
-                })))
-            }
-        }
+        P::PropertyMappingEmbedded(e) => property_mapping_list(&e.property_mappings, scope)?.map(|subs| {
+            // Java's two-argument Embedded: the primary key is not carried
+            P::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded {
+                property_name: e.property_name.clone(),
+                property_mappings: subs,
+                primary_key: Arc::default(),
+            }))
+        }),
         // set ids are local; no FQN inside
         P::PropertyMappingInlineEmbedded(_) => None,
         P::PropertyMappingOtherwiseEmbedded(oe) => {
@@ -931,20 +905,14 @@ fn view(v: &DatabaseDefinitionViewDefinition, scope: &Scope<'_>) -> Rs<View> {
 
 fn runtime(rd: &RuntimeDefinition, scope: &Scope<'_>) -> Rs<Arc<RuntimeDefinition>> {
     let mappings = fqn_list(&rd.mappings, scope)?;
-    // the bindings rebuilt as Java's LinkedHashMap; two keys that name one store keep both connection lists, in order,
-    // under the first key's place (until 2026-11-13 the second replaced the first's: the names fixes, item 3, ruling 28)
+    // the bindings rebuilt as Java's LinkedHashMap: a store two keys resolve to keeps its first slot, its last value
     let mut bindings: LinkedMap<JStr, Arc<[JStr]>> = LinkedMap::new();
     let mut bindings_changed = false;
     for (store, conns) in rd.connection_bindings.iter() {
         let s = resolve_name(store, scope)?;
         let c = fqn_list(conns, scope)?;
         bindings_changed |= &s != store || c.is_some();
-        let conns = c.unwrap_or_else(|| conns.clone());
-        let merged: Arc<[JStr]> = match bindings.get(&s) {
-            None => conns,
-            Some(prior) => prior.iter().chain(conns.iter()).cloned().collect(),
-        };
-        bindings.put(s, merged);
+        bindings.put(s, c.unwrap_or_else(|| conns.clone()));
     }
     let mut inline: Vec<PackageableElement> = Vec::with_capacity(rd.inline_connections.len());
     let mut inline_changed = false;
@@ -957,16 +925,13 @@ fn runtime(rd: &RuntimeDefinition, scope: &Scope<'_>) -> Rs<Arc<RuntimeDefinitio
             None => inline.push(el.clone()),
         }
     }
-    // the connection ids' stores resolve whatever else changed (until 2026-11-13 only on a rebuild: item 3)
-    let mut ids: LinkedMap<JStr, JStr> = LinkedMap::new();
-    let mut ids_changed = false;
-    for (id, store) in rd.connection_ids.iter() {
-        let s = resolve_name(store, scope)?;
-        ids_changed |= &s != store;
-        ids.put(id.clone(), s);
-    }
-    if mappings.is_none() && !bindings_changed && !inline_changed && !ids_changed {
+    if mappings.is_none() && !bindings_changed && !inline_changed {
         return Ok(None);
+    }
+    // ported as Java has it: the connection ids' stores resolve only when something else changed
+    let mut ids: LinkedMap<JStr, JStr> = LinkedMap::new();
+    for (id, store) in rd.connection_ids.iter() {
+        ids.put(id.clone(), resolve_name(store, scope)?);
     }
     Ok(Some(Arc::new(RuntimeDefinition {
         qualified_name: rd.qualified_name.clone(),

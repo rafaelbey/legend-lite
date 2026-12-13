@@ -10,7 +10,7 @@ use lite_error::{CompileKind, Phase};
 use lite_front::records as p;
 use lite_model::names::is_default_set_id;
 use lite_model::{ClassDefinition, ClassMapping, ClassMappingPure, ClassMappingPurePropertyBinding, JStr, cat, text};
-use lite_names::{MilestoningStrategy, ModelIndex};
+use lite_names::ModelIndex;
 
 use crate::error::Thrown;
 use crate::resolved_mapping::ResolvedMapping;
@@ -30,12 +30,12 @@ pub fn m2m_binding_key(
     if declared(&pb.property_name)? {
         return Ok(pb.property_name.clone());
     }
-    // `pAllVersions` reads as p's binding only for a p whose type is a class carrying a temporal stereotype of its own,
-    // the edge-point property legend-engine generates (since 2026-11-15, the normalizer's second batch, item 3, S1389)
+    // `pAllVersions` reads as p's binding for any declared p, as main's (stage J, 2026-12-11, rulings 59-60:
+    // 685b28f0c6's temporal-type condition undone)
     let suffix = "AllVersions";
     if text::ends_with(&pb.property_name.0, suffix) {
         let base = JStr::from(&pb.property_name.0[..pb.property_name.len() - suffix.len()]);
-        if declared(&base)? && own_temporal_type(model.knowledge().property_type(Some(tgt), &base)?.as_ref(), model) {
+        if declared(&base)? {
             return Ok(base);
         }
     }
@@ -53,19 +53,6 @@ pub fn m2m_binding_key(
         vec![pb.property_name.clone(), cat!(&JStr::from(order.as_str()), "Any")],
         None,
     ))
-}
-
-/// `M2mRouteGuards.ownTemporalType`: whether `type` names a class carrying a temporal (milestoning) stereotype of its
-/// own.
-fn own_temporal_type(r#type: Option<&p::TypeExpression>, model: &ModelIndex) -> bool {
-    let Some(p::TypeExpression::TypeExpressionNameRef(nr)) = r#type else {
-        return false;
-    };
-    model.knowledge().hierarchy_class(Some(&nr.name)).is_some_and(|cd| {
-        cd.stereotypes
-            .iter()
-            .any(|st| MilestoningStrategy::of_stereotype_or_null(&st.profile_name, &st.stereotype_name).is_some())
-    })
 }
 
 /// A qualified name's last segment.
@@ -128,25 +115,22 @@ pub fn require_benign_route(
                 }
             }
         }
-        // the routed class has no set: the line's default id is the engine's pass-through, decided with the
-        // transform's type by m2m_property_value (S1395); any other id is the engine's refusal (since 2026-11-15, the
-        // normalizer's second batch, item 2)
-        if sets.is_empty() {
-            match &pb.target_set_id {
-                None => return Ok(()),
-                Some(id) if is_default_set_id(id, routed_class) => return Ok(()),
-                // an id no set of the closure answers to; one naming another class's set keeps lite's refusal below
-                Some(id) if md.set(Some(id))?.is_none() => {
-                    // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
-                    return Err(Thrown::model_kind(
-                        Phase::Mapping,
-                        CompileKind::MissingClassMappingId,
-                        vec![id.clone()],
-                        None,
-                    ));
-                }
-                Some(_) => {}
-            }
+        // the routed class has no set and the line's id no set of the closure answers to: the engine's refusal (since
+        // 2026-11-15, the normalizer's second batch, item 2), where lite refused it below as a set-routed roadmap
+        // feature; a default id, or one that names another class's set, keeps lite's refusal below (stage J,
+        // 2026-12-11, rulings 59-60: the pass-through of a default id undone, as main has it)
+        if sets.is_empty()
+            && let Some(id) = &pb.target_set_id
+            && !is_default_set_id(id, routed_class)
+            && md.set(Some(id))?.is_none()
+        {
+            // the port's kind MISSING_CLASS_MAPPING_ID since 2026-11-30, the same words (condition 3)
+            return Err(Thrown::model_kind(
+                Phase::Mapping,
+                CompileKind::MissingClassMappingId,
+                vec![id.clone()],
+                None,
+            ));
         }
         // a set id that matches nothing falls through to the refusal (`MissProbe.miss`)
         let routed = sets.iter().find(|cm| set_id_matches(cm, pb.target_set_id.as_ref()));
@@ -367,9 +351,9 @@ Mapping a::M
                 "M2M binding 'firm[q, null]' names source set 'q' but is declared inside set 'null'; mapping=a::M"
             ))
         );
-        // the binding key: the declared name, the base of an AllVersions spelling of a temporal class's property, else
-        // the engine's refusal (since 2026-11-15, the normalizer's second batch, item 3, S1389: `nameAllVersions` read as
-        // `name`, a String, and an undeclared name was lite's "M2M PropertyBinding 'x' is not declared on class
+        // the binding key: the declared name, the base of an AllVersions spelling (any declared property's, as main's:
+        // stage J, 2026-12-11, 685b28f0c6's temporal-type condition undone), else the engine's refusal (since
+        // 2026-11-15, S1389: an undeclared name was lite's "M2M PropertyBinding 'x' is not declared on class
         // 'a::Person'; mapping=a::M")
         let declared = |n: &JStr| Ok::<bool, Thrown>(n.eq_str("name"));
         let key = |prop: &str| {
@@ -381,10 +365,7 @@ Mapping a::M
             )
         };
         assert_eq!(key("name"), Ok(j("name")));
-        assert_eq!(
-            key("nameAllVersions").unwrap_err().message(),
-            Some(j("Can't find property 'nameAllVersions' in [Person, Any]"))
-        );
+        assert_eq!(key("nameAllVersions"), Ok(j("name")));
         assert_eq!(
             key("x").unwrap_err().message(),
             Some(j("Can't find property 'x' in [Person, Any]"))

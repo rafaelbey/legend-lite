@@ -25,7 +25,7 @@ use crate::mapping_normalizer::name_ref_or_null;
 use crate::mapping_validation;
 use crate::relation_reads;
 use crate::resolved_mapping::ResolvedMapping;
-use crate::xstore_pure_ends::{root_end_id, variable, xstore_end_of};
+use crate::xstore_pure_ends::{variable, xstore_end_of};
 
 use p::ValueSpecification as V;
 
@@ -90,22 +90,15 @@ pub fn compose(
         } else {
             target_class_fqn(&nad.property2)?
         };
-        // the nested association's ModelJoin: this mapping's, else the first include's (depth-first, include order)
-        // that has one, the last of a mapping (until 2026-11-15 this mapping's own alone: the normalizer's second
-        // batch, item 1, MJN:85-93)
+        // the last ModelJoin of this mapping over the nested association (no break: the last match wins)
         let mut nmj: Option<Arc<AssociationMappingModelJoin>> = None;
-        for m in md.closure() {
-            for am2 in m.association_mappings.iter() {
-                if let AssociationMapping::AssociationMappingModelJoin(cand) = am2
-                    && model
-                        .find_association(&cand.association_name)
-                        .is_some_and(|x| x.qualified_name == nad.qualified_name)
-                {
-                    nmj = Some(cand.clone());
-                }
-            }
-            if nmj.is_some() {
-                break;
+        for am2 in md.association_mappings().iter() {
+            if let AssociationMapping::AssociationMappingModelJoin(cand) = am2
+                && model
+                    .find_association(&cand.association_name)
+                    .is_some_and(|x| x.qualified_name == nad.qualified_name)
+            {
+                nmj = Some(cand.clone());
             }
         }
         let Some(nmj) = nmj else {
@@ -121,7 +114,7 @@ pub fn compose(
                 "' which has no ModelJoin in this mapping — only ModelJoin-backed nested hops compose yet"
             )));
         };
-        let n_end = xstore_end_of(md, &nested_cls, root_end_id(md, &nested_cls).as_ref(), model)?;
+        let n_end = xstore_end_of(md, &nested_cls, None, model)?;
         let n_rf = n_end.cols_view.clone();
         // the nested end is the stock NAVIGATE step ("both XStore and ModelJoin are just navigate()") -- the
         // ColSpec-join spelling every @Join property emission uses, so demand / materialization / prefixing are the
@@ -235,10 +228,12 @@ pub fn compose(
     })
 }
 
-/// `ModelJoinNesting.pairEndVars` (:169): which lambda parameter is end A's and which end B's (Java's `String[2]`):
-/// legend-engine's pairing ([`mapping_validation::engine_pairing`], its first direction) since 2026-11-15 (the
-/// normalizer's second batch, item 4 (e)); held -- the exact-type-then-name rule kept -- for a temporal end, ends that are
-/// not the association's own classes, and parameter types not spelled as their full paths.
+/// `ModelJoinNesting.pairEndVars` (:173): which lambda parameter is end A's and which end B's (Java's `String[2]`):
+/// exact type FQN when the ends differ, else the engine's property-name rule -- never suffix matching. Where it pairs
+/// neither way, legend-engine's words where the engine refuses too ([`mapping_validation::engine_refusal`]; the
+/// normalizer's second batch, item 4 (e), 2026-11-15), held for a temporal end and for ends that are not the
+/// association's own classes; else lite's refusal (stage J, 2026-12-11, rulings 59-60: the engine's pairing undone,
+/// its refusals kept).
 #[allow(clippy::too_many_arguments)]
 pub fn pair_end_vars(
     assoc_name: &JStr,
@@ -251,43 +246,6 @@ pub fn pair_end_vars(
     t1: Option<&JStr>,
     model: &ModelIndex,
 ) -> Result<(JStr, JStr), Thrown> {
-    let c1 = target_class_fqn(&ad2.property1)?;
-    let c2 = target_class_fqn(&ad2.property2)?;
-    let direct = class_a == &c1 && class_b == &c2;
-    let swapped = class_a == &c2 && class_b == &c1;
-    if (direct || swapped)
-        && !mapping_validation::temporal_end(&c1, model)?
-        && !mapping_validation::temporal_end(&c2, model)?
-    {
-        // (the source's: property2's class, the target's: property1's); none: held, the rule below answers
-        if let Some((src, tgt)) = mapping_validation::engine_pairing(&ad2.property2, &ad2.property1, p0, p1, model)? {
-            // legend-engine pairs EACH direction on its own (resolveLambdaParamNames): pm2, the direction whose source
-            // is property1's class; where it is not pm1 swapped (both parameters typed by a type both ends' classes
-            // conform to: Any, a shared supertype) the one predicate emitted here would mean the engine's direction 1
-            // alone -- deferred since 2026-11-15, as every association NotImplementedException is (the element slice,
-            // step 0b; correcting e8ac002d0 and 2505f9d1d; java_bugFixes_next's 0bde2ada6)
-            if let Some((src2, tgt2)) =
-                mapping_validation::engine_pairing(&ad2.property1, &ad2.property2, p0, p1, model)?
-                && !(src2 == tgt && tgt2 == src)
-            {
-                let null = j("null");
-                return Err(Thrown::not_implemented(cat!(
-                    "ModelJoin for '",
-                    assoc_name,
-                    "': lambda params [",
-                    &p0.name,
-                    ": ",
-                    t0.unwrap_or(&null),
-                    ", ",
-                    &p1.name,
-                    ": ",
-                    t1.unwrap_or(&null),
-                    "] pair with the association ends one way in each direction"
-                )));
-            }
-            return Ok(if direct { (tgt, src) } else { (src, tgt) });
-        }
-    }
     // exact type FQN when the ends differ, else the engine's property-name rule -- never suffix matching
     let distinct = class_a != class_b;
     if distinct && t0 == Some(class_a) && t1 == Some(class_b) {
@@ -301,6 +259,15 @@ pub fn pair_end_vars(
     }
     if p1.name == ad2.property1.property_name && p0.name == ad2.property2.property_name {
         return Ok((p1.name.clone(), p0.name.clone()));
+    }
+    let c1 = target_class_fqn(&ad2.property1)?;
+    let c2 = target_class_fqn(&ad2.property2)?;
+    if ((class_a == &c1 && class_b == &c2) || (class_a == &c2 && class_b == &c1))
+        && !mapping_validation::temporal_end(&c1, model)?
+        && !mapping_validation::temporal_end(&c2, model)?
+    {
+        // the engine's first direction: the association's second property's class the source
+        mapping_validation::engine_refusal(&ad2.property2, &ad2.property1, p0, p1, model)?;
     }
     let null = j("null");
     Err(Thrown::not_implemented(cat!(
