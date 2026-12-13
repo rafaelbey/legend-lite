@@ -143,21 +143,13 @@ compile_kinds! {
 
     // ---- THE PORT'S OWN KINDS (2026-11-30: the coordinator's condition 3 under the owner's ruling 48; register row
     // S1105): Java's CompileKind's marked block, mirrored -- refusals the port raises in legend-engine's words where
-    // main raises none, each its site's literal until the merge of main at 8d6bc27c5, its bytes unchanged. ----
+    // main raises none, each its site's literal until the merge of main at 8d6bc27c5, its bytes unchanged. Stage J
+    // (2026-12-11, rulings 59-60): MISSING_TABLE, MISSING_SCHEMA, JOIN_MISSES_SOURCE_TABLE and MAIN_TABLE_UNINFERRED gone
+    // with the refusals J1 undid (Java's b7aaf9065a), main's behaviour back at their sites. ----
 
-    /// A table a view's join or filter names that the view's schema does not have: the table, its schema, the
-    /// database's own name (lite-names' view signatures, register S1376).
-    MissingTable = "MISSING_TABLE", "Can't find table '%1$s' in schema '%2$s' and database '%3$s'", Compiling;
-    /// A schema a view's join or filter names that the database and its includes do not declare: the schema, the
-    /// database's own name (lite-names' view signatures, register S1376).
-    MissingSchema = "MISSING_SCHEMA", "Can't find schema '%1$s' in database '%2$s'", Compiling;
     /// A join a view or a mapping names that its database does not have: the join, the database's own name
     /// (lite-normalizer's mapping validation, register S1376).
     MissingJoin = "MISSING_JOIN", "Can't find join '%1$s' in database '%2$s'", Compiling;
-    /// A property mapping's join chain whose hop does not depart from the table it is at: the join, the table
-    /// (lite-normalizer's mapping validation, ruling 37 (b)).
-    JoinMissesSourceTable = "JOIN_MISSES_SOURCE_TABLE",
-        "Mapping error: the join %1$s does not contain the source table %2$s", Compiling;
     /// A ModelJoin body's or an XStore line's property its receiver's class does not have: the property, the class
     /// (lite-normalizer's mapping validation).
     MissingPropertyInClass = "MISSING_PROPERTY_IN_CLASS", "Can't find property '%1$s' in class '%2$s'", Compiling;
@@ -168,11 +160,6 @@ compile_kinds! {
     MissingClassMappingId = "MISSING_CLASS_MAPPING_ID", "Can't find class mapping '%1$s'", Compiling;
     /// An enumeration mapping's value its enumeration does not declare: the value, the enumeration's path.
     MissingEnumValue = "MISSING_ENUM_VALUE", "Can't find enum value '%1$s' in enumeration '%2$s'", Compiling;
-    /// A relational set reading no table and extending none: the set's id as written, `null` for an unlabelled one
-    /// (register S1097).
-    MainTableUninferred = "MAIN_TABLE_UNINFERRED",
-        "Can't find the main table for class '%1$s'. Please specify a main table using the ~mainTable directive.",
-        Compiling;
     /// A call no overload takes: the call with its arguments' types, then the candidates' sections (the typer's,
     /// Java's alone until G is ported; register S1007).
     NoMatchingFunction = "NO_MATCHING_FUNCTION", "Can't find a match for function '%1$s'.\n%2$s", Compiling;
