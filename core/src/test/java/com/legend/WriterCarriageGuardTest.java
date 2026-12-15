@@ -217,6 +217,21 @@ class WriterCarriageGuardTest {
                     // DateTime with its precision, a class's path) and a decimal's own digits' sign
                     Map.entry("startsWith(\"\")", 3),
                     Map.entry("contains(\"\")", 1))),
+            // the typed batch in Arrow's layout (2026-12-15, phase 5.1's spike of the serving path, never merged:
+            // docs/records/serving-path-5-1-batch-spike-2026-12-14/PROOF.md, proofs 1 to 3; until then the batch held
+            // one Java array a column and stood at zero): Arrow's representation of a value held whole, as
+            // ArrowWriter's -- a decimal at its column's scale (scale read once, to decide whether the cell is held
+            // beside the column) and the 64- and 128-bit fits (bitLength), its unscaled digits back into the carrier it
+            // came as (new BigInteger, new BigDecimal, a long that fits read as one: longValue); an instant as a count of
+            // its column's unit since the epoch and back (Math.multiplyExact, addExact: exact, an overflow held beside
+            // the column, never cut; floorDiv, floorMod: the count's own seconds and fraction)
+            Map.entry("Batch.java", Map.ofEntries(
+                    Map.entry("scale", 1),
+                    Map.entry("bitLength", 3),
+                    Map.entry("new BigInteger", 1),
+                    Map.entry("new BigDecimal", 1),
+                    Map.entry("longValue", 1),
+                    Map.entry("Math.", 4))),
             Map.entry("RowDecode.java", Map.ofEntries(
                     // a decode's carrier reads (the plan path program's step 6; moved here 2026-10-27): a JSON token as
                     // the number its slot says, one conversion each, nothing computed -- a long or a double from a

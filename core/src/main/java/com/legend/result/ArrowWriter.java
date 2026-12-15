@@ -174,6 +174,17 @@ public final class ArrowWriter implements ResultSink {
     /** The kind {@code c} is written as: by its slot, or where it has none (or a JSON one) by its Pure type -- the
      *  decoders' own rule ({@link RowDecode#cell}). */
     public static Kind kind(ExecutionPlan.Column c) {
+        Kind kind = kindIfAny(c);
+        if (kind == null) {
+            throw new com.legend.error.NotImplementedException("column '" + c.name() + "' (" + c.type() + ", slot "
+                    + c.slot() + "): no Arrow type for it yet");
+        }
+        return kind;
+    }
+
+    /** {@link #kind}, or null for a column this writer has no Arrow type for (the batch's layout reads it: such a
+     *  column is held an object a cell, and refused here only if it is written as Arrow). */
+    static @com.legend.base.Nullable Kind kindIfAny(ExecutionPlan.Column c) {
         String word = RowDecode.slotWord(c.slot());
         if (NUMERIC_SLOTS.contains(word) && !RowDecode.numericPure(c.type())) {
             // the decoders' rule (RowDecode.cell, JdbcDecode.cell): a non-numeric Pure type over a numeric slot (a
@@ -205,7 +216,7 @@ public final class ArrowWriter implements ResultSink {
      *  ({@link RowDecode#cell}); a variant's value is the JSON text the database built, carried as it is; a class's
      *  (or Any's: a struct's field, a map's slot) is the object the decoder read, written as the JSON route writes it
      *  ({@link CellText#pureJson}, compact) -- Arrow has no object type (the track A audit, finding 11). */
-    private static Kind byPureType(ExecutionPlan.Column c) {
+    private static @com.legend.base.Nullable Kind byPureType(ExecutionPlan.Column c) {
         String type = c.type();
         if (type.equals("Integer")) {
             return Kind.INT64;
@@ -240,8 +251,7 @@ public final class ArrowWriter implements ResultSink {
         if (type.contains("::")) {
             return Kind.JSON_TEXT;
         }
-        throw new com.legend.error.NotImplementedException("column '" + c.name() + "' (" + type + ", slot "
-                + c.slot() + "): no Arrow type for it yet");
+        return null;
     }
 
     private Enc encoder(ExecutionPlan.Column c, String name, Map<String, String> metadata) {
@@ -285,7 +295,7 @@ public final class ArrowWriter implements ResultSink {
     }
 
     /** {@code DECIMAL(p,s)}'s p and s ({@code DECIMAL(p)} SQL's scale of zero), or null for a bare {@code DECIMAL}. */
-    private static int @com.legend.base.Nullable [] precisionAndScale(@com.legend.base.Nullable String slot) {
+    static int @com.legend.base.Nullable [] precisionAndScale(@com.legend.base.Nullable String slot) {
         if (slot == null) {
             return null;
         }

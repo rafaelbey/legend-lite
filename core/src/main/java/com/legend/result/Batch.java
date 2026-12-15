@@ -4,26 +4,126 @@
 package com.legend.result;
 
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.values.PureDateLiteral;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Rows of a typed result, held column by column (docs/RESULT_BOUNDARY_PROGRAM_2026_10_26.md R8 and §8 item 4, ruled
- * 2026-10-26): one typed array per plan column with a null mask, behind ONE accessor, so no writer knows the
- * representation. A column of Pure type {@code Integer} is held as {@code long}s, {@code Float} as {@code double}s,
- * {@code Boolean} as {@code boolean}s, every other kind as the cell the session decoded (an exact {@code BigDecimal},
- * a date literal, a text, a structure's map or list); an Integer past 63 bits is held exactly beside the {@code long}s.
- * Each cell is the session's carrier ({@code exec.Statements#rows}), carried as it is: nothing here converts a value.
- * A tagged column's cell arrives as a {@link TaggedCell}, the slot index beside the slot's carrier (track F,
- * 2026-10-29): {@link #get} is the carrier, {@link #tag} the slot.
+ * Rows of a typed result, held column by column in ARROW'S LAYOUT (phase 5.1's spike of the serving path, 2026-12-14:
+ * the design's "one batch", V9 (ii) ruled 2026-12-15, "Batch okay"; until then one typed Java array per column, the
+ * ruling of 2026-10-26, docs/RESULT_BOUNDARY_PROGRAM_2026_10_26.md R8). A column's layout is the answer's Arrow kind,
+ * read once from the plan's facts ({@link #layoutOf}): a scalar column holds primitives and bytes as Arrow lays them
+ * out, each with its validity (a bit a value, least significant first; zeros under a null slot) -- an int64, a float64,
+ * a bool, a decimal128 at the column's scale, a date32, a timestamp in the column's own unit (D20), and text as
+ * offsets and UTF-8 bytes. A structure, a tagged cell, a bare Decimal, a written temporal, a time and a JSON or class
+ * value stay an object a cell, as before ({@link Layout#OBJECT}, {@link Layout#TAGGED}).
+ *
+ * <p>Two reads: a cell's ({@link #get}, {@link #isNull}, {@link #tag}), the session's carrier exactly as it was handed
+ * in, for the judges, the tests and the writers that spell a cell; and a whole column's ({@link #validity},
+ * {@link #values}, {@link #offsets}), read-only, for a writer that frames the column as it is. A cell that is not its
+ * column's exact form (an integer past 64 bits under an int64 column, a decimal at another scale than its column's, a
+ * timestamp finer than its column's unit or past its range, a text Java holds no UTF-8 for, a carrier of another kind)
+ * is HELD BESIDE the column, exactly as it came ({@link #held}): its bytes in the column are zero, its cell read is the
+ * carrier, and a writer that frames the column reads such a column a cell at a time. Nothing here rounds, cuts or
+ * converts a value: an epoch day, a count of the unit since the epoch and a decimal's unscaled digits at the column's
+ * scale are Arrow's representation of the value held whole.
  *
  * <p>A batch is immutable once built ({@link Builder#build}).
  */
 public final class Batch {
+
+    /** How a column is held. */
+    public enum Layout {
+        /** int64: 8 bytes a value. */
+        INT64(8),
+        /** float64: 8 bytes a value. */
+        FLOAT64(8),
+        /** bool: a bit a value. */
+        BOOL(0),
+        /** decimal128(p, s): 16 bytes a value, the unscaled digits at the column's scale, two's complement. */
+        DECIMAL128(16),
+        /** date32: 4 bytes a value, days since 1970-01-01. */
+        DATE32(4),
+        /** timestamp in the column's unit: 8 bytes a value, that unit since 1970-01-01T00:00 UTC. */
+        TIMESTAMP(8),
+        /** utf8: offsets (n + 1 int32s) and the bytes. */
+        UTF8(0),
+        /** the session's carrier a cell. */
+        OBJECT(0),
+        /** a tagged cell's carrier a cell, and its slot ({@link TaggedCell}). */
+        TAGGED(0);
+
+        private final int width;
+
+        Layout(int width) {
+            this.width = width;
+        }
+
+        /** The bytes a value takes in a fixed-width column; 0 for a bit, a text or an object. */
+        public int width() {
+            return width;
+        }
+    }
+
+    /** A timestamp column's unit, as its database answers it (D20, ruled 2026-12-15: the column's own). */
+    public enum Unit {
+        SECOND(1L),
+        MILLI(1_000L),
+        MICRO(1_000_000L),
+        NANO(1_000_000_000L);
+
+        private final long perSecond;
+
+        Unit(long perSecond) {
+            this.perSecond = perSecond;
+        }
+
+        /** How many of the unit make a second. */
+        public long perSecond() {
+            return perSecond;
+        }
+
+        /** How many nanoseconds make one of the unit. */
+        long nanos() {
+            return 1_000_000_000L / perSecond;
+        }
+    }
+
+    /** The layout {@code c} is held in: a tagged column's and a many-valued column's own; else the answer's Arrow
+     *  kind ({@link ArrowWriter#kindIfAny}), its scalar kinds in Arrow's layout and the rest an object a cell. */
+    public static Layout layoutOf(ExecutionPlan.Column c) {
+        if (RowDecode.slotWord(c.slot()).equals("TAGGED")) {
+            return Layout.TAGGED;
+        }
+        if (c.multiplicity().upper() == null || c.multiplicity().upper() > 1) {
+            return Layout.OBJECT;
+        }
+        ArrowWriter.Kind kind = ArrowWriter.kindIfAny(c);
+        if (kind == null) {
+            return Layout.OBJECT;
+        }
+        return switch (kind) {
+            case INT64 -> Layout.INT64;
+            case FLOAT64 -> Layout.FLOAT64;
+            case BOOLS -> Layout.BOOL;
+            case DECIMAL128, HUGEINT -> Layout.DECIMAL128;
+            case DATE32 -> Layout.DATE32;
+            case TIMESTAMP -> Layout.TIMESTAMP;
+            case TEXT -> Layout.UTF8;
+            case DIGITS, PURE_TEXT, TIME64, LIST, STRUCT, MAP, UNION, JSON_TEXT -> Layout.OBJECT;
+        };
+    }
 
     private final List<ExecutionPlan.Column> columns;
     private final Vector[] vectors;
@@ -48,6 +148,77 @@ public final class Batch {
     /** How many columns. */
     public int width() {
         return vectors.length;
+    }
+
+    /** How column {@code column} is held. */
+    public Layout layout(int column) {
+        return vectors[column].layout();
+    }
+
+    /** A timestamp column's unit; refused by name on any other column. */
+    public Unit unit(int column) {
+        if (vectors[column] instanceof Timestamps t) {
+            return t.unit;
+        }
+        throw notA(column, "timestamp");
+    }
+
+    /** A decimal128 column's precision and scale ({@code [p, s]}); refused by name on any other column. */
+    public int[] decimal(int column) {
+        if (vectors[column] instanceof Decimals d) {
+            return new int[] {d.precision, d.scale};
+        }
+        throw notA(column, "decimal128");
+    }
+
+    /** How many cells of column {@code column} are null. */
+    public int nullCount(int column) {
+        return vectors[column].nulls;
+    }
+
+    /** Whether a cell of column {@code column} is held beside the column ({@link Batch}'s rule): such a column is
+     *  framed a cell at a time, never as it is. */
+    public boolean held(int column) {
+        return vectors[column] instanceof Fixed f && f.heldCount > 0;
+    }
+
+    /** Column {@code column}'s validity bitmap, read-only and little-endian: {@code ceil(n / 8)} bytes, a set bit a
+     *  value; empty where nothing is null. Refused by name on an object column. */
+    public ByteBuffer validity(int column) {
+        if (vectors[column] instanceof Fixed f) {
+            return f.nulls == 0 ? ByteBuffer.allocate(0).asReadOnlyBuffer()
+                    : view(f.validity, Fixed.bitBytes(size));
+        }
+        throw notA(column, "scalar column");
+    }
+
+    /** Column {@code column}'s values, read-only and little-endian: a fixed-width column's {@code n} values (a bool's
+     *  bits), a text column's bytes. Refused by name on an object column. */
+    public ByteBuffer values(int column) {
+        return switch (vectors[column]) {
+            case Bits b -> view(b.values, Fixed.bitBytes(size));
+            case Texts t -> view(t.data, t.offsetAt(size));
+            case Fixed f -> view(f.values, f.layout().width() * size);
+            default -> throw notA(column, "scalar column");
+        };
+    }
+
+    /** A text column's offsets, read-only and little-endian: {@code n + 1} int32s. Refused by name on any other. */
+    public ByteBuffer offsets(int column) {
+        if (vectors[column] instanceof Texts t) {
+            return view(t.offsets, 4 * (size + 1));
+        }
+        throw notA(column, "text column");
+    }
+
+    private static ByteBuffer view(byte[] bytes, int length) {
+        return ByteBuffer.wrap(bytes, 0, length).slice().asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
+    }
+
+    private IllegalStateException notA(int column, String what) {
+        ExecutionPlan.Column c = columns.get(column);
+        return new IllegalStateException("column '" + c.name() + "' (" + c.type() + ", slot " + c.slot() + ") is held as "
+                + vectors[column].layout() + ", not a " + what);
     }
 
     /** Whether row {@code row}'s cell of column {@code column} is null. */
@@ -85,9 +256,33 @@ public final class Batch {
         }
     }
 
-    /** A batch of {@code columns} being filled, up to {@code capacity} rows. */
+    /**
+     * A batch of {@code columns} being filled from carriers a host or a test makes, up to {@code capacity} rows: a
+     * timestamp column in nanoseconds, the precision of the carrier's nine subsecond digits (a session's batch takes
+     * the unit its database answers: {@link #builder(List, List, int)}).
+     */
     public static Builder builder(List<ExecutionPlan.Column> columns, int capacity) {
-        return new Builder(columns, capacity);
+        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(columns.size());
+        for (ExecutionPlan.Column c : columns) {
+            units.add(layoutOf(c) == Layout.TIMESTAMP ? Unit.NANO : null);
+        }
+        return new Builder(columns, units, capacity);
+    }
+
+    /** A batch of {@code columns} being filled, up to {@code capacity} rows, each timestamp column in the unit
+     *  {@code units} names at its index (null at every other). */
+    public static Builder builder(List<ExecutionPlan.Column> columns, List<@com.legend.base.Nullable Unit> units,
+            int capacity) {
+        return new Builder(columns, units, capacity);
+    }
+
+    /** A batch of {@code like}'s columns and units being filled, up to {@code capacity} rows. */
+    public static Builder builderLike(Batch like, int capacity) {
+        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(like.width());
+        for (int i = 0; i < like.width(); i++) {
+            units.add(like.vectors[i] instanceof Timestamps t ? t.unit : null);
+        }
+        return new Builder(like.columns, units, capacity);
     }
 
     /** Fills a batch row by row; {@link #build} hands it over and the builder is spent. */
@@ -98,15 +293,18 @@ public final class Batch {
         private int size;
         private boolean built;
 
-        private Builder(List<ExecutionPlan.Column> columns, int capacity) {
+        private Builder(List<ExecutionPlan.Column> columns, List<@com.legend.base.Nullable Unit> units, int capacity) {
             if (capacity < 1) {
                 throw new IllegalArgumentException("a batch holds at least one row: capacity " + capacity);
+            }
+            if (units.size() != columns.size()) {
+                throw new IllegalArgumentException(units.size() + " units for " + columns.size() + " columns");
             }
             this.columns = List.copyOf(columns);
             this.capacity = capacity;
             this.vectors = new Vector[this.columns.size()];
             for (int i = 0; i < vectors.length; i++) {
-                vectors[i] = Vector.of(this.columns.get(i), capacity);
+                vectors[i] = Vector.of(this.columns.get(i), units.get(i), capacity);
             }
         }
 
@@ -145,35 +343,40 @@ public final class Batch {
         }
     }
 
-    /** One column's cells: a typed array with a null mask. */
-    private abstract static sealed class Vector permits Longs, Doubles, Booleans, Cells, TaggedCells {
-        final boolean[] nulls;
+    // ---- the columns ----------------------------------------------------------------------------------------------
 
-        Vector(int capacity) {
-            nulls = new boolean[capacity];
-        }
+    /** One column's cells. */
+    private abstract static sealed class Vector permits Fixed, Cells, TaggedCells {
+        int nulls;
 
-        static Vector of(ExecutionPlan.Column c, int capacity) {
-            if (RowDecode.slotWord(c.slot()).equals("TAGGED")) {
-                // a tagged column: the carrier and the tag apart (TaggedCell; track F, 2026-10-29)
-                return new TaggedCells(capacity);
+        static Vector of(ExecutionPlan.Column c, @com.legend.base.Nullable Unit unit, int capacity) {
+            Layout layout = layoutOf(c);
+            if (unit != null && layout != Layout.TIMESTAMP) {
+                throw new IllegalArgumentException("column '" + c.name() + "' (" + c.type() + ", slot " + c.slot()
+                        + ") is held as " + layout + " and takes no unit: " + unit);
             }
-            if (c.multiplicity().upper() == null || c.multiplicity().upper() > 1) {
-                // a many-valued column (an ARRAY slot): each cell a list of its element type's carriers (track A,
-                // 2026-10-29: the Arrow writer's gate holds one; an Integer[*] column refused its lists here)
-                return new Cells(capacity);
-            }
-            return switch (c.type()) {
-                case "Integer" -> new Longs(capacity);
-                case "Float" -> new Doubles(capacity);
-                case "Boolean" -> new Booleans(capacity);
-                default -> new Cells(capacity);
+            return switch (layout) {
+                case INT64 -> new Longs(capacity);
+                case FLOAT64 -> new Doubles(capacity);
+                case BOOL -> new Bits(capacity);
+                case DECIMAL128 -> {
+                    int[] ps = ArrowWriter.kindIfAny(c) == ArrowWriter.Kind.HUGEINT ? new int[] {38, 0}
+                            : java.util.Objects.requireNonNull(ArrowWriter.precisionAndScale(c.slot()),
+                                    "a decimal128 column's declared precision and scale");
+                    yield new Decimals(capacity, ps[0], ps[1], ArrowWriter.kindIfAny(c) == ArrowWriter.Kind.HUGEINT);
+                }
+                case DATE32 -> new Days(capacity);
+                case TIMESTAMP -> new Timestamps(capacity, java.util.Objects.requireNonNull(unit, () -> "column '"
+                        + c.name() + "' is held as a timestamp, and its unit was not given"));
+                case UTF8 -> new Texts(capacity);
+                case OBJECT -> new Cells(capacity);
+                case TAGGED -> new TaggedCells(capacity);
             };
         }
 
-        boolean isNull(int row) {
-            return nulls[row];
-        }
+        abstract Layout layout();
+
+        abstract boolean isNull(int row);
 
         abstract @com.legend.base.Nullable Object get(int row);
 
@@ -183,106 +386,379 @@ public final class Batch {
             throw new IllegalStateException("column '" + c.name() + "' (" + c.type() + ", slot " + c.slot()
                     + ") carries no tag: it is no tagged column");
         }
-
-        static IllegalArgumentException refused(@com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
-            return new IllegalArgumentException("column '" + c.name() + "' (" + c.type() + ", slot " + c.slot()
-                    + "): a cell " + (cell == null ? "null" : cell.getClass().getSimpleName() + " " + cell)
-                    + " is not its type's carrier");
-        }
     }
 
-    /** An Integer column: {@code long}s, and the exact value of a cell past 63 bits beside them; a text the database
-     *  holds under an Integer column (the session's rule: {@code JdbcDecode}) is carried as the text. */
-    private static final class Longs extends Vector {
-        private final long[] values;
-        private Object @com.legend.base.Nullable [] other;
+    /** A scalar column in Arrow's layout: its validity, its values, and the cells held beside it. */
+    private abstract static sealed class Fixed extends Vector permits Longs, Doubles, Bits, Decimals, Days, Timestamps,
+            Texts {
+        final byte[] validity;
+        final byte[] values;
+        final ByteBuffer buffer;
+        private Object @com.legend.base.Nullable [] held;
+        int heldCount;
 
-        Longs(int capacity) {
-            super(capacity);
-            values = new long[capacity];
+        Fixed(int capacity, int valueBytes) {
+            validity = new byte[bitBytes(capacity)];
+            values = new byte[valueBytes];
+            buffer = ByteBuffer.wrap(values).order(ByteOrder.LITTLE_ENDIAN);
+        }
+
+        static int bitBytes(int n) {
+            return (n + 7) >>> 3;
         }
 
         @Override
-        @com.legend.base.Nullable Object get(int row) {
-            if (nulls[row]) {
+        boolean isNull(int row) {
+            return (validity[row >>> 3] & (1 << (row & 7))) == 0;
+        }
+
+        @Override
+        final @com.legend.base.Nullable Object get(int row) {
+            if (isNull(row)) {
                 return null;
             }
-            return other != null && other[row] != null ? other[row] : (Object) values[row];
+            Object[] h = held;
+            return h != null && h[row] != null ? h[row] : value(row);
         }
+
+        /** Row {@code row}'s value, read from the column: present and not held. */
+        abstract Object value(int row);
 
         @Override
-        void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
-            switch (cell) {
-                case null -> nulls[row] = true;
-                case Long l -> values[row] = l;
-                case BigInteger b -> held(row, b);
-                case String s -> held(row, s);
-                default -> throw refused(cell, c);
+        final void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
+            if (cell == null) {
+                nulls++;
+                skip(row);
+                return;
             }
-        }
-
-        private void held(int row, Object cell) {
-            if (other == null) {
-                other = new Object[values.length];
-            }
-            other[row] = cell;
-        }
-    }
-
-    /** A Float column: {@code double}s, bit for bit; a text the database holds under a Float column carried as it is. */
-    private static final class Doubles extends Vector {
-        private final double[] values;
-        private Object @com.legend.base.Nullable [] other;
-
-        Doubles(int capacity) {
-            super(capacity);
-            values = new double[capacity];
-        }
-
-        @Override
-        @com.legend.base.Nullable Object get(int row) {
-            if (nulls[row]) {
-                return null;
-            }
-            return other != null && other[row] != null ? other[row] : (Object) values[row];
-        }
-
-        @Override
-        void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
-            switch (cell) {
-                case null -> nulls[row] = true;
-                case Double d -> values[row] = d;
-                case String s -> {
-                    if (other == null) {
-                        other = new Object[values.length];
-                    }
-                    other[row] = s;
+            validity[row >>> 3] |= (byte) (1 << (row & 7));
+            if (!put(row, cell)) {
+                if (held == null) {
+                    held = new Object[validity.length * 8];
                 }
-                default -> throw refused(cell, c);
+                held[row] = cell;
+                heldCount++;
             }
+        }
+
+        /** {@code cell} into row {@code row} of the column where it is the column's exact form; false to hold it. */
+        abstract boolean put(int row, Object cell);
+
+        /** Row {@code row} is null: nothing to write but what a layout keeps for every row (a text's offset). */
+        void skip(int row) {
         }
     }
 
-    /** A Boolean column. */
-    private static final class Booleans extends Vector {
-        private final boolean[] values;
-
-        Booleans(int capacity) {
-            super(capacity);
-            values = new boolean[capacity];
+    private static final class Longs extends Fixed {
+        Longs(int capacity) {
+            super(capacity, 8 * capacity);
         }
 
         @Override
-        @com.legend.base.Nullable Object get(int row) {
-            return nulls[row] ? null : (Object) values[row];
+        Layout layout() {
+            return Layout.INT64;
         }
 
         @Override
-        void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
-            switch (cell) {
-                case null -> nulls[row] = true;
-                case Boolean b -> values[row] = b;
-                default -> throw refused(cell, c);
+        Object value(int row) {
+            return buffer.getLong(8 * row);
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            if (cell instanceof Long l) {
+                buffer.putLong(8 * row, l);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private static final class Doubles extends Fixed {
+        Doubles(int capacity) {
+            super(capacity, 8 * capacity);
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.FLOAT64;
+        }
+
+        @Override
+        Object value(int row) {
+            return buffer.getDouble(8 * row);
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            if (cell instanceof Double d) {
+                buffer.putDouble(8 * row, d);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private static final class Bits extends Fixed {
+        Bits(int capacity) {
+            super(capacity, bitBytes(capacity));
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.BOOL;
+        }
+
+        @Override
+        Object value(int row) {
+            return (values[row >>> 3] & (1 << (row & 7))) != 0;
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            if (cell instanceof Boolean b) {
+                if (b) {
+                    values[row >>> 3] |= (byte) (1 << (row & 7));
+                }
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /** decimal128(p, s): a cell AT THE COLUMN'S SCALE and within its precision, as its unscaled digits; a HUGEINT
+     *  column's (38, 0) holds the integral carriers its decode gives (a {@code long}, a {@code BigInteger} past 63
+     *  bits). A cell at another scale is held, so its cell read keeps its scale. */
+    private static final class Decimals extends Fixed {
+        final int precision;
+        final int scale;
+        private final boolean integral;
+
+        Decimals(int capacity, int precision, int scale, boolean integral) {
+            super(capacity, 16 * capacity);
+            this.precision = precision;
+            this.scale = scale;
+            this.integral = integral;
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.DECIMAL128;
+        }
+
+        @Override
+        Object value(int row) {
+            byte[] big = new byte[16];
+            for (int k = 0; k < 16; k++) {
+                big[k] = values[16 * row + 15 - k];
+            }
+            BigInteger unscaled = new BigInteger(big);
+            if (!integral) {
+                return new BigDecimal(unscaled, scale);
+            }
+            return unscaled.bitLength() <= 63 ? (Object) unscaled.longValue() : unscaled;
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            BigInteger unscaled;
+            int digits;
+            if (integral) {
+                switch (cell) {
+                    case Long l -> unscaled = BigInteger.valueOf(l);
+                    // a BigInteger the decode gives is one past 63 bits; one within them is another carrier's form
+                    case BigInteger b when b.bitLength() > 63 -> unscaled = b;
+                    default -> {
+                        return false;
+                    }
+                }
+                String text = unscaled.toString();
+                digits = text.charAt(0) == '-' ? text.length() - 1 : text.length();
+            } else {
+                if (!(cell instanceof BigDecimal d) || d.scale() != scale) {
+                    return false;
+                }
+                unscaled = d.unscaledValue();
+                digits = d.precision();
+            }
+            if (unscaled.bitLength() > 127 || digits > precision) {
+                return false;
+            }
+            byte[] big = unscaled.toByteArray();
+            for (int k = 0; k < big.length; k++) {
+                values[16 * row + k] = big[big.length - 1 - k];
+            }
+            if (big[0] < 0) {
+                // two's complement: a negative value's sign extended to 16 bytes
+                for (int k = big.length; k < 16; k++) {
+                    values[16 * row + k] = -1;
+                }
+            }
+            return true;
+        }
+    }
+
+    /** date32: a day as days since 1970-01-01. */
+    private static final class Days extends Fixed {
+        Days(int capacity) {
+            super(capacity, 4 * capacity);
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.DATE32;
+        }
+
+        @Override
+        Object value(int row) {
+            return PureDateLiteral.fromLocalDate(LocalDate.ofEpochDay(buffer.getInt(4 * row)));
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            if (cell instanceof PureDateLiteral.StrictDate d) {
+                long day = LocalDate.of(d.year(), d.month(), d.day()).toEpochDay();
+                if (day < Integer.MIN_VALUE || day > Integer.MAX_VALUE) {
+                    return false;
+                }
+                buffer.putInt(4 * row, (int) day);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /** A timestamp in the column's unit since 1970-01-01T00:00 UTC: a cell of the form a database's timestamp
+     *  decodes to (nine subsecond digits, {@code PureDateLiteral.fromDatabaseTimestamp}), within the unit's range
+     *  and with no digit finer than it; any other is held. */
+    private static final class Timestamps extends Fixed {
+        final Unit unit;
+
+        Timestamps(int capacity, Unit unit) {
+            super(capacity, 8 * capacity);
+            this.unit = unit;
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.TIMESTAMP;
+        }
+
+        @Override
+        Object value(int row) {
+            long v = buffer.getLong(8 * row);
+            long seconds = Math.floorDiv(v, unit.perSecond());
+            long nanos = Math.floorMod(v, unit.perSecond()) * unit.nanos();
+            return PureDateLiteral.fromDatabaseTimestamp(LocalDateTime.ofEpochSecond(seconds, (int) nanos,
+                    ZoneOffset.UTC));
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            if (!(cell instanceof PureDateLiteral.DateWithSubsecond s) || s.subsecond().length() != 9) {
+                return false;
+            }
+            long nanos = 0;
+            for (int i = 0; i < 9; i++) {
+                int digit = s.subsecond().charAt(i) - '0';
+                if (digit < 0 || digit > 9) {
+                    return false;
+                }
+                nanos = nanos * 10 + digit;
+            }
+            if (nanos % unit.nanos() != 0) {
+                return false;
+            }
+            long seconds = LocalDateTime.of(s.year(), s.month(), s.day(), s.hour(), s.minute(), s.second())
+                    .toEpochSecond(ZoneOffset.UTC);
+            try {
+                buffer.putLong(8 * row, Math.addExact(Math.multiplyExact(seconds, unit.perSecond()),
+                        nanos / unit.nanos()));
+            } catch (ArithmeticException outside) {
+                return false;
+            }
+            return true;
+        }
+    }
+
+    /** utf8: a text's UTF-8 bytes, end to end, and n + 1 offsets. A text with an unpaired surrogate, which no UTF-8
+     *  holds, is held. */
+    private static final class Texts extends Fixed {
+        final byte[] offsets;
+        private final ByteBuffer offsetBuffer;
+        byte[] data;
+        private int end;
+
+        Texts(int capacity) {
+            super(capacity, 0);
+            offsets = new byte[4 * (capacity + 1)];
+            offsetBuffer = ByteBuffer.wrap(offsets).order(ByteOrder.LITTLE_ENDIAN);
+            data = new byte[capacity < 4 ? 64 : 16 * capacity];
+        }
+
+        @Override
+        Layout layout() {
+            return Layout.UTF8;
+        }
+
+        int offsetAt(int row) {
+            return offsetBuffer.getInt(4 * row);
+        }
+
+        @Override
+        Object value(int row) {
+            int from = offsetAt(row);
+            return new String(data, from, offsetAt(row + 1) - from, StandardCharsets.UTF_8);
+        }
+
+        @Override
+        boolean put(int row, Object cell) {
+            // every row's end offset is written as the row is set (a null or a held text spans nothing): set is
+            // called for each row in order, so the next row starts where this one ends
+            boolean fits = cell instanceof String s && encode(s);
+            offsetBuffer.putInt(4 * (row + 1), end);
+            return fits;
+        }
+
+        @Override
+        void skip(int row) {
+            offsetBuffer.putInt(4 * (row + 1), end);
+        }
+
+        /** {@code s}'s UTF-8 bytes appended; false, and nothing appended, for a text with an unpaired surrogate. */
+        private boolean encode(String s) {
+            int n = s.length();
+            ensure(end + 3 * n);
+            int at = end;
+            for (int i = 0; i < n; i++) {
+                char ch = s.charAt(i);
+                if (ch < 0x80) {
+                    data[at++] = (byte) ch;
+                } else if (ch < 0x800) {
+                    data[at++] = (byte) (0xC0 | (ch >> 6));
+                    data[at++] = (byte) (0x80 | (ch & 0x3F));
+                } else if (Character.isSurrogate(ch)) {
+                    if (!Character.isHighSurrogate(ch) || i + 1 == n || !Character.isLowSurrogate(s.charAt(i + 1))) {
+                        return false;
+                    }
+                    int cp = Character.toCodePoint(ch, s.charAt(++i));
+                    data[at++] = (byte) (0xF0 | (cp >> 18));
+                    data[at++] = (byte) (0x80 | ((cp >> 12) & 0x3F));
+                    data[at++] = (byte) (0x80 | ((cp >> 6) & 0x3F));
+                    data[at++] = (byte) (0x80 | (cp & 0x3F));
+                } else {
+                    data[at++] = (byte) (0xE0 | (ch >> 12));
+                    data[at++] = (byte) (0x80 | ((ch >> 6) & 0x3F));
+                    data[at++] = (byte) (0x80 | (ch & 0x3F));
+                }
+            }
+            end = at;
+            return true;
+        }
+
+        private void ensure(int bytes) {
+            if (bytes > data.length) {
+                data = Arrays.copyOf(data, bytes > 2 * data.length ? bytes : 2 * data.length);
             }
         }
     }
@@ -292,19 +768,28 @@ public final class Batch {
         private final Object[] values;
 
         Cells(int capacity) {
-            super(capacity);
             values = new Object[capacity];
         }
 
         @Override
+        Layout layout() {
+            return Layout.OBJECT;
+        }
+
+        @Override
+        boolean isNull(int row) {
+            return values[row] == null;
+        }
+
+        @Override
         @com.legend.base.Nullable Object get(int row) {
-            return nulls[row] ? null : values[row];
+            return values[row];
         }
 
         @Override
         void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
             if (cell == null) {
-                nulls[row] = true;
+                nulls++;
             } else {
                 values[row] = cell;
             }
@@ -318,20 +803,29 @@ public final class Batch {
         private final int[] tags;
 
         TaggedCells(int capacity) {
-            super(capacity);
             values = new Object[capacity];
             tags = new int[capacity];
         }
 
         @Override
+        Layout layout() {
+            return Layout.TAGGED;
+        }
+
+        @Override
+        boolean isNull(int row) {
+            return values[row] == null;
+        }
+
+        @Override
         @com.legend.base.Nullable Object get(int row) {
-            return nulls[row] ? null : values[row];
+            return values[row];
         }
 
         @Override
         void set(int row, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
             switch (cell) {
-                case null -> nulls[row] = true;
+                case null -> nulls++;
                 case TaggedCell t -> {
                     values[row] = t.value();
                     tags[row] = t.slot();
@@ -344,7 +838,7 @@ public final class Batch {
 
         @Override
         int tag(int row, ExecutionPlan.Column c) {
-            return nulls[row] ? -1 : tags[row];
+            return values[row] == null ? -1 : tags[row];
         }
     }
 
