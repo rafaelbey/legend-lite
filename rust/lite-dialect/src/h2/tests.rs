@@ -806,9 +806,10 @@ fn a_cast_to_json_parses_and_a_boolean_cast_to_text_spells_the_references_words(
         render(&cast(col("A"), SqlType::Scalar(Scalar::Time))),
         "CAST(\"t0\".A AS TIME(9))"
     );
+    // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (was NUMERIC(38))
     assert_eq!(
         render(&cast(col("A"), SqlType::Scalar(Scalar::Hugeint))),
-        "CAST(\"t0\".A AS NUMERIC(38))"
+        "CAST(\"t0\".A AS NUMERIC(39))"
     );
     let st = SqlType::Struct {
         fields: vec![StructField {

@@ -67,7 +67,8 @@ impl MariaDb {
         match s {
             Scalar::Boolean => self.boolean_column(),
             Scalar::Integer | Scalar::Bigint => "BIGINT",
-            Scalar::Hugeint => "DECIMAL(38,0)",
+            // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+            Scalar::Hugeint => "DECIMAL(39,0)",
             Scalar::Double => "DOUBLE",
             Scalar::Date => "DATE",
             Scalar::Timestamp | Scalar::Timestamptz => "DATETIME(6)",
@@ -115,7 +116,8 @@ impl MariaDb {
                 Some(
                     match s {
                         Scalar::Integer | Scalar::Bigint => "SIGNED",
-                        Scalar::Hugeint => "DECIMAL(38,0)",
+                        // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+                        Scalar::Hugeint => "DECIMAL(39,0)",
                         Scalar::Double => "DOUBLE",
                         Scalar::Date => "DATE",
                         Scalar::Timestamp | Scalar::Timestamptz => "DATETIME(6)",
@@ -906,7 +908,8 @@ impl MariaDb {
                     cast("SIGNED")
                 }
             }
-            Scalar::Hugeint => cast("DECIMAL(38,0)"),
+            // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+            Scalar::Hugeint => cast("DECIMAL(39,0)"),
             Scalar::Double => cast("DOUBLE"),
             Scalar::Date => cast("DATE"),
             Scalar::Timestamp => {
@@ -1074,7 +1077,8 @@ pub(super) fn cast_target(d: &MariaDb, t: Option<&SqlType>) -> Option<String> {
         Some(SqlType::Scalar(s)) => Some(
             match s {
                 Scalar::Boolean | Scalar::Integer | Scalar::Bigint => "SIGNED",
-                Scalar::Hugeint => "DECIMAL(38,0)",
+                // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+                Scalar::Hugeint => "DECIMAL(39,0)",
                 Scalar::Double => "DOUBLE",
                 Scalar::Date => "DATE",
                 Scalar::Timestamp | Scalar::Timestamptz => "DATETIME(6)",

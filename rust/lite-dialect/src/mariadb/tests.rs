@@ -464,7 +464,8 @@ fn the_literals_are_each_databases_own() {
     assert_eq!(maria.date_lit("2024-01-02").unwrap(), "DATE '2024-01-02'");
     let big = BigDecimal::parse("9223372036854775898").unwrap();
     assert_eq!(maria.huge_int_literal(&big), "9223372036854775898");
-    assert_eq!(my.huge_int_literal(&big), "CAST(9223372036854775898 AS DECIMAL(38,0))");
+    // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (was DECIMAL(38,0))
+    assert_eq!(my.huge_int_literal(&big), "CAST(9223372036854775898 AS DECIMAL(39,0))");
     // every identifier quoted; a quoted declaration its own spelling
     assert_eq!(maria.ident("name"), "\"name\"");
     assert_eq!(maria.ident("\"Na\"\"me\""), "\"Na\"\"me\"");

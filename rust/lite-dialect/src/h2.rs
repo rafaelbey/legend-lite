@@ -933,7 +933,8 @@ impl AnsiSqlRenderer for H2 {
             Scalar::Boolean => "BOOLEAN",
             Scalar::Integer => "INTEGER",
             Scalar::Bigint => "BIGINT",
-            Scalar::Hugeint => "NUMERIC(38)",
+            // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+            Scalar::Hugeint => "NUMERIC(39)",
             Scalar::Double => "DOUBLE PRECISION",
             Scalar::Varchar | Scalar::TemporalText => "VARCHAR",
             Scalar::Date => "DATE",

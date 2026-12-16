@@ -1654,8 +1654,11 @@ impl AnsiSqlRenderer for MariaDb {
 
     fn huge_int_literal(&self, v: &BigDecimal) -> String {
         if self.mysql {
-            // a HUGEINT literal is a DECIMAL, as MariaDB delivers it (a bare one is a BIGINT UNSIGNED on MySQL)
-            return format!("CAST({} AS DECIMAL(38,0))", crate::java::big_decimal_plain(v.as_str()));
+            // a HUGEINT literal is a DECIMAL, as MariaDB delivers it (a bare one is a BIGINT UNSIGNED on MySQL), of HUGEINT's
+            // own type, 39 digits (main's #197, merged 2026-12-16 at `5947f98e7b`: the DECIMAL(38,0) written here clipped
+            // 2^127 - 1 to 10^38 - 1)
+            let t = self.scalar_type_name(Scalar::Hugeint).expect("HUGEINT's name");
+            return format!("CAST({} AS {t})", crate::java::big_decimal_plain(v.as_str()));
         }
         ansi::huge_int_literal(v)
     }
@@ -1990,7 +1993,8 @@ impl AnsiSqlRenderer for MariaDb {
     fn scalar_type_name(&self, s: Scalar) -> Result<String, Refusal> {
         Ok(match s {
             Scalar::Boolean | Scalar::Integer | Scalar::Bigint => "SIGNED",
-            Scalar::Hugeint => "DECIMAL(38,0)",
+            // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (a Pure Integer runs to 2^127 - 1)
+            Scalar::Hugeint => "DECIMAL(39,0)",
             Scalar::Double => "DOUBLE",
             Scalar::Varchar | Scalar::Json | Scalar::TemporalText => "CHAR",
             Scalar::Date => "DATE",

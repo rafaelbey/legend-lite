@@ -1212,7 +1212,8 @@ fn the_ddl_and_the_store_writes() {
 #[test]
 fn the_type_tables() {
     let d = Postgres::new();
-    assert_eq!(d.scalar_type_name(Scalar::Hugeint), Ok("NUMERIC(38)".into()));
+    // main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits (was NUMERIC(38))
+    assert_eq!(d.scalar_type_name(Scalar::Hugeint), Ok("NUMERIC(39)".into()));
     assert_eq!(d.scalar_type_name(Scalar::Json), Ok("JSONB".into()));
     assert_eq!(d.scalar_type_name(Scalar::Time), Ok("TIME".into()));
     assert_eq!(

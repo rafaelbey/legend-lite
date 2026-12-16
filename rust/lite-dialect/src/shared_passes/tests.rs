@@ -413,7 +413,8 @@ fn a_root_columns_numeric_type_is_stated() {
         scale: 18,
     };
     assert!(!written(&RootNumericTypes.rewrite_root(query(s)).unwrap()).contains("CAST"));
-    // a HUGEINT root column is a NUMERIC(38); a DISTINCT select's sort key that was the cast column is the cast one
+    // a HUGEINT root column is a NUMERIC(39) (main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits; was NUMERIC(38)); a DISTINCT select's sort key that
+    // was the cast column is the cast one
     let n = col("t0", "id", t(Scalar::Bigint));
     let sum = build::call(SqlFn::Plus, vec![n.clone(), n.clone()]);
     let mut s = select_of(vec![proj(sum.clone(), "s")], trades("t0"));
@@ -422,8 +423,8 @@ fn a_root_columns_numeric_type_is_stated() {
     s.order_by = vec![key(sum)];
     assert_eq!(
         written(&RootNumericTypes.rewrite_root(query(s)).unwrap()),
-        "SELECT DISTINCT CAST(\"t0\".id + \"t0\".id AS NUMERIC(38)) AS \"s\"\nFROM trades AS \"t0\"\nORDER BY \
-         CAST(\"t0\".id + \"t0\".id AS NUMERIC(38)) NULLS LAST"
+        "SELECT DISTINCT CAST(\"t0\".id + \"t0\".id AS NUMERIC(39)) AS \"s\"\nFROM trades AS \"t0\"\nORDER BY \
+         CAST(\"t0\".id + \"t0\".id AS NUMERIC(39)) NULLS LAST"
     );
     // a union's branches are roots too, the union rebuilt
     let branch = || {

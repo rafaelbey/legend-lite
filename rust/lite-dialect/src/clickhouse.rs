@@ -54,6 +54,11 @@ pub const SETTINGS: &str = "SETTINGS join_use_nulls = 1, union_default_mode = 'D
 pub const CORRELATED: &str = ", allow_experimental_correlated_subqueries = 1";
 pub const UNCORRELATED: &str = ", allow_experimental_correlated_subqueries = 0";
 
+/// A statement that holds a recursion (`WITH RECURSIVE`) lifts ClickHouse's depth of one, 1,000 steps by default, to a
+/// ceiling past any line's rows (Java's `RECURSION_DEPTH`, main's #247, merged 2026-12-16 at `5947f98e7b`: the #TS
+/// library's ewmaRecursive takes a step a value). Past it, ClickHouse's own error.
+pub const RECURSION_DEPTH: &str = ", max_recursive_cte_evaluation_depth = 100000000";
+
 /// The ClickHouse dialect: one per render, as Java's `new ClickHouse()`.
 #[derive(Debug, Default)]
 pub struct ClickHouse {
@@ -65,6 +70,9 @@ pub struct ClickHouse {
     nesting: Cell<usize>,
     /// Java's `correlatedExists`: whether the root statement being written holds a correlated subquery.
     correlated_exists: Cell<bool>,
+    /// Java's `recursion` (main's #247, merged 2026-12-16 at `5947f98e7b`): whether the root statement being written
+    /// holds a recursion ([`RECURSION_DEPTH`]).
+    recursion: Cell<bool>,
     /// Java's `lambdas` (main's b87d3e789a, merged 2026-11-30): how deep the writer is in a lambda's body, where
     /// ClickHouse evaluates every branch of a CASE for every element, so a branch's raise carries its own guard.
     lambdas: Cell<usize>,
@@ -1133,6 +1141,12 @@ impl AnsiSqlRenderer for ClickHouse {
         let root = self.nesting.get() == 0;
         if root {
             self.correlated_exists.set(false);
+            self.recursion.set(false);
+        }
+        if let SqlQuery::With(with) = q
+            && with.recursive
+        {
+            self.recursion.set(true);
         }
         self.nesting.set(self.nesting.get() + 1);
         let written = ansi::query(self, w, q, depth);
@@ -1140,11 +1154,13 @@ impl AnsiSqlRenderer for ClickHouse {
         written?;
         if root {
             self.nl(w, 0);
-            w.append(SETTINGS).append(if self.correlated_exists.get() {
-                CORRELATED
-            } else {
-                UNCORRELATED
-            });
+            w.append(SETTINGS)
+                .append(if self.correlated_exists.get() {
+                    CORRELATED
+                } else {
+                    UNCORRELATED
+                })
+                .append(if self.recursion.get() { RECURSION_DEPTH } else { "" });
         }
         Ok(())
     }

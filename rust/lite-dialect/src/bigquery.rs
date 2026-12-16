@@ -321,6 +321,73 @@ fn exact_number(e: &SqlExpr) -> Result<bool, Refusal> {
 
 /// A value NULL by its shape: a list's element, min or max over the NULL list, or a COALESCE of NULLs (Java's
 /// `nullValued`).
+/// Below the root, a value NULL by its shape is the NULL of its own projection's declared type (Java's `ownNulls`, main's
+/// C2 at `5947f98e7b`, merged 2026-12-16): a CTE's body and a derived table alike; left as written, a projection with no
+/// declared type, a numeric one and a JSON one (`null_as`).
+fn own_nulls(s: SqlSelect) -> Result<SqlSelect, Refusal> {
+    let types: Vec<Option<SqlType>> = s
+        .projections
+        .iter()
+        .map(|p| p.out.as_ref().and_then(|out| null_as(&out.r#type)))
+        .collect();
+    nulls_as(s, &types)
+}
+
+/// The type a NULL-shaped value below the root is cast to, or none to leave it as written (Java's `nullAs`): a numeric
+/// type is left (an INT64 NULL already coerces to every number), and a JSON one (its cast is TO_JSON).
+fn null_as(t: &SqlType) -> Option<SqlType> {
+    if *t == SqlType::Scalar(Scalar::Json) || numeric(t) {
+        None
+    } else {
+        Some(t.clone())
+    }
+}
+
+/// `branch` with each NULL-shaped projection declared as its union's column `outs` (Java's `unionDeclared`).
+fn union_declared(branch: &SqlSelect, outs: &[OutputCol]) -> Result<SqlSelect, Refusal> {
+    if !branch.projections.iter().any(|p| null_valued(&p.expr)) {
+        return Ok(branch.clone());
+    }
+    let mut ps = Vec::with_capacity(branch.projections.len());
+    for (k, p) in branch.projections.iter().enumerate() {
+        ps.push(if null_valued(&p.expr) {
+            Projection {
+                expr: p.expr.clone(),
+                alias: p.alias.clone(),
+                out: Some(outs[k].clone()),
+            }
+        } else {
+            p.clone()
+        });
+    }
+    build::with_projections(branch.clone(), ps)
+}
+
+/// Java's `numeric(t)` of `ownNulls`: a Decimal, an INTEGER, a BIGINT, a HUGEINT or a DOUBLE.
+fn numeric(t: &SqlType) -> bool {
+    matches!(
+        t,
+        SqlType::Decimal { .. } | SqlType::Scalar(Scalar::Integer | Scalar::Bigint | Scalar::Hugeint | Scalar::Double)
+    )
+}
+
+/// `s` with each projection NULL by its shape written as `CAST(NULL AS <type i>)`, where a type is given for its place
+/// (none: as written) (Java's `nullsAs`).
+fn nulls_as(s: SqlSelect, types: &[Option<SqlType>]) -> Result<SqlSelect, Refusal> {
+    if !s.projections.iter().any(|p| null_valued(&p.expr)) {
+        return Ok(s);
+    }
+    let mut ps = Vec::with_capacity(s.projections.len());
+    for (i, p) in s.projections.iter().enumerate() {
+        let t = if null_valued(&p.expr) { types[i].clone() } else { None };
+        ps.push(match t {
+            None => p.clone(),
+            Some(t) => build::projection(build::cast(build::null_lit(), t), p.alias.clone(), p.out.clone())?,
+        });
+    }
+    build::select(SqlSelect { projections: ps, ..s })
+}
+
 fn null_valued(e: &SqlExpr) -> bool {
     null_over_null_list(e)
         || matches!(e, SqlExpr::Call { r#fn: SqlFn::Coalesce, args, .. }
@@ -904,28 +971,22 @@ impl BigQuery {
         Ok(())
     }
 
-    /// At the root, a value NULL by its shape is its label's NULL (Java's `rootNulls`).
-    fn root_nulls(&self, s: SqlSelect, depth: usize) -> Result<SqlSelect, Refusal> {
+    /// A value NULL by its shape as a NULL of its column's type (Java's `labeledNulls`, main's C2 at `5947f98e7b`, merged
+    /// 2026-12-16; until then `rootNulls`, the root's alone): at depth 0 the statement's labels; below it its own
+    /// projection's declared type (`own_nulls`; a union's branch below the root is its union's column, typed in `query`).
+    fn labeled_nulls(&self, s: SqlSelect, depth: usize) -> Result<SqlSelect, Refusal> {
+        if depth != 0 {
+            return own_nulls(s);
+        }
         let labels = self.roots.borrow().last().cloned();
         let Some(labels) = labels else {
             return Ok(s);
         };
-        if depth != 0 || labels.len() != s.projections.len() || !s.projections.iter().any(|p| null_valued(&p.expr)) {
+        if labels.len() != s.projections.len() {
             return Ok(s);
         }
-        let mut ps = Vec::with_capacity(s.projections.len());
-        for (i, p) in s.projections.iter().enumerate() {
-            ps.push(if null_valued(&p.expr) {
-                build::projection(
-                    build::cast(build::null_lit(), labels[i].r#type.clone()),
-                    p.alias.clone(),
-                    p.out.clone(),
-                )?
-            } else {
-                p.clone()
-            });
-        }
-        build::select(SqlSelect { projections: ps, ..s })
+        let types: Vec<Option<SqlType>> = labels.iter().map(|l| Some(l.r#type.clone())).collect();
+        nulls_as(s, &types)
     }
 
     /// `s` with each star over a FROM holding a marker spelled out (Java's `starsSpelled`).
@@ -1324,6 +1385,17 @@ impl AnsiSqlRenderer for BigQuery {
 
     /// UNION is UNION ALL or UNION DISTINCT; a branch with its own ORDER BY or LIMIT, or a union, is parenthesized.
     fn query(&self, w: &mut SqlWriter, q: &SqlQuery, depth: usize) -> Result<(), Refusal> {
+        if let SqlQuery::With(with) = q
+            && with.recursive
+            && depth != 0
+        {
+            // a recursion lowered in place (a derived table: the #TS library's ewmaRecursive, a Cypher walk), where
+            // BigQuery takes WITH RECURSIVE at a statement's top alone: refused by name (main's #247, merged 2026-12-16
+            // at `5947f98e7b`)
+            return Err(Refusal::capability(
+                "a WITH RECURSIVE inside a query reached BigQuery, which takes one at a statement's top alone",
+            ));
+        }
         let SqlQuery::Union(u) = q else {
             return ansi::query(self, w, q, depth);
         };
@@ -1334,6 +1406,16 @@ impl AnsiSqlRenderer for BigQuery {
                 w.append(op);
                 self.nl(w, depth);
             }
+            // below the root a branch's NULL-shaped value is declared as its union's column (main's C2, merged
+            // 2026-12-16 at `5947f98e7b`), which `own_nulls` then types -- or leaves, a number's or JSON's
+            let declared;
+            let b = match b {
+                SqlQuery::Select(branch) if depth != 0 && branch.projections.len() == u.outputs.len() => {
+                    declared = SqlQuery::Select(Box::new(union_declared(branch, &u.outputs)?));
+                    &declared
+                }
+                _ => b,
+            };
             let wrap = match b {
                 SqlQuery::Select(s) => !s.order_by.is_empty() || s.limit.is_some() || s.offset.is_some(),
                 _ => true,
@@ -1399,7 +1481,7 @@ impl AnsiSqlRenderer for BigQuery {
         let mut scope = Vec::new();
         laterals_of(&s.from, &mut scope)?;
         let spelled = if scope.is_empty() { s } else { self.stars_spelled(s)? };
-        let spelled = self.root_nulls(spelled, depth)?;
+        let spelled = self.labeled_nulls(spelled, depth)?;
         self.laterals.borrow_mut().push(scope);
         self.mode_counts.borrow_mut().push(counts);
         let written = (|| {
