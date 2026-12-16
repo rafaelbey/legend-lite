@@ -2578,14 +2578,42 @@ done, in the order of the design's §3.
      with J3's front, 19 keys added: `port-scratch/stageJ/j2/typed/oracle/head3fA`) and waits on its query pairs'
      re-key to the identity of `fdd4493ea0`; it is the first work after stage J, before any typer stage resumes, with
      the identity and plan re-probe at the tip (the coordinator's Q2 (a): no target reads those stores; the carried
-     items below).
+     items below). *Landed by stage K* (2026-12-16, `d6f4c9288f`; the stage K entry below).
+
+   **Stage K, the typed store landed and the re-probe at the tip (2026-12-16;** the carried item below; the brief
+   `port-scratch/brief_stageK.md`, the record `port-scratch/stageK/` (its RESUME.md)**).** At the tip `a4a763ddef`, the
+   pin `2a35b99442`; no Java change.
+
+   - *K1, identity and plan re-probed* (no commit: nothing moved): stage J's probe chain at the tip, two complete runs
+     (KA, KB) and main at the pin (MAINK), none VOID. Re-frozen dry from KA and KB with no disposition, the three
+     frozen files come out byte for byte as committed (`fdd4493ea0`: hits 295,854 lines, mir-ids, plan-ids): no key
+     moved, dropped or added, no stop; MirJson and plan ids named, none new. Main against the head: of the 295,854
+     frozen keys main answers 295,724 alike and 124 not at all (stage J's 121, RefusalsNotCrashesTest's counts key and
+     TypedEditionsLineTest's two, tests main lacks); 6 otherwise, S1113's test plan ids. S1113's seventh key answered
+     as the head in MAINK: main's two texts for it (MAINJ, MAINK) differ only in which SQLite CSE is `__cse2` and which
+     `__cse3`, S1113's own class (main's numbering varies run to run, the head's does not).
+   - *K2, the query pairs re-keyed* (no names commit: nothing moved): NameAnswers at the tip twice (A --live, B
+     --texts), byte-identical to each other and to the committed names store in all five files, its 33,251 query
+     pairs each line as committed; the typed pairs the same 33,251 (33,484 with the cases'). Between the identity
+     the re-take was asked over (`b7aaf9065a`'s) and `fdd4493ea0`'s, 60 (t: query, t: model) pairs went and 1 came,
+     none with a question-set model: both hold the same 34,474 such pairs.
+   - *K3, the typed store* (`d6f4c9288f`): stage J's re-take landed, re-asked at the tip through
+     `compat.TypedEditionsLine` twice (A, B --texts), byte-identical to each other and to J3's re-ask: models.tsv
+     24,807 keys moved by J1 and 19 LEGEND_ENGINE keys added by J3's front, queries.tsv 636 moved, models.editions.tsv
+     49,614 and 38, queries.editions.tsv 1,280; nothing dropped; every moved key attributed (J2's attribution, by
+     theme), every added key by the front check that refused its text. Main against the head, where they differ:
+     an error-words-only difference or main's refusal or crash, but t::tdsLongRow's 6 keys (the ruled Q3 (c)). Gated on
+     its own clean checkout (the guards, //gates:local, //rust/oracles:all_files).
+   - *K4, the records* (this entry's commit): this entry, the carried item below struck, the RETIRED_TESTS row
+     (with K3's commit).
+   - *K5*: the full `//...` once, alone, compared with `port-tools/cmp_baseline.py` against `rust/BASELINE.tsv`.
 
 ## Carried to the slices not yet begun
 
 Work an earlier slice found and ruled for a later one; each item names the ruling and the register row, and is done
 when that slice lands.
 
-- **First after stage J, before any typer stage resumes: the typed store** (the coordinator's answer to stage J's Q1
+- ~~**First after stage J, before any typer stage resumes: the typed store** (the coordinator's answer to stage J's Q1
   (a), 2026-12-12, recorded with ruling 62). `rust/oracles/typed` still holds the store frozen before stage J (the
   typer slice's stage 1d). Stage J re-took it from the branch's Java after J1
   (`port-scratch/stageJ/j2/refreeze/typed`) and re-asked it with J3's front
@@ -2599,7 +2627,9 @@ when that slice lands.
   corrected 2026-12-12). **The same first work re-probes identity and plan at the tip** (the coordinator's answer to
   stage J's Q2 (a), 2026-12-12): no target reads `rust/oracles/identity` or `rust/oracles/plan`, so stage J's J5
   (moved 0) could not show them moving, and their freeze (`fdd4493ea0`, taken at `4e9e3c1e6e`) predates J3's front; a
-  moved key re-freezes with its attribution, its own commit.
+  moved key re-freezes with its attribution, its own commit.~~ Done by stage K, 2026-12-16 (the stage K entry above):
+  the typed store landed, its query pairs re-keyed with none moved (`d6f4c9288f`); identity and plan re-probed at the
+  tip `a4a763ddef`, re-frozen byte for byte as committed (no commit).
 - ~~**The normalizer's second batch (E, before F freezes; ruling 37).** In Java and Rust together, each confirmed against
   the pinned engine first (run where it is an outcome), under rulings 34 and 37 (a) -- a fix that moves a frozen answer
   lands with its attributed re-freeze, any behaviour the engine shares left and noted: the ~25 further behaviours the
