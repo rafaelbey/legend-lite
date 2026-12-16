@@ -655,8 +655,10 @@ impl SqlRewriter for QualifyToSubselect {
 /// The dialect delivers the platform's type facts on its wire, here at the statement's boundary (Java's
 /// `RootNumericTypes`): a root column the platform types DECIMAL(p,s) or HUGEINT, which Postgres would deliver as an
 /// unsized numeric (a computed numeric keeps no precision, and there is no 128-bit integer), is cast to its type --
-/// NUMERIC(p,s), HUGEINT's NUMERIC(38). Root only: a union's branches and a WITH's body are roots too; nothing inside
-/// the statement is read. A DISTINCT select's sort key that was a cast column's expression is the cast one.
+/// NUMERIC(p,s), HUGEINT's NUMERIC(39), 2^127 - 1's 39 digits (main's #197, merged 2026-12-16 at `5947f98e7b`). Root
+/// only: a union's branches and a WITH's body are roots too; nothing inside the statement is read, but for the labels
+/// of a subselect the root reads, one level down (main's #249). A DISTINCT select's sort key that was a cast column's
+/// expression is the cast one.
 #[derive(Debug, Default)]
 pub struct RootNumericTypes;
 
@@ -667,8 +669,9 @@ const UNBOUNDED_DECIMAL: SqlType = SqlType::Decimal {
 };
 
 /// The type a root column is cast to: its label's DECIMAL(p,s) or HUGEINT, unless the label is the unbounded Decimal
-/// (which states no scale of its own) or the column is already that (a cast to it, or a table's own column).
-fn numeric(e: &SqlExpr, label: Option<&SqlType>) -> Option<SqlType> {
+/// (which states no scale of its own) or the column is already that (a cast to it, a table's own column, or a
+/// subselect's label that passes a table's own column on unchanged).
+fn numeric(e: &SqlExpr, passed: &HashMap<&str, HashMap<&str, &SqlExpr>>, label: Option<&SqlType>) -> Option<SqlType> {
     let label = label?;
     if !(matches!(label, SqlType::Decimal { .. }) || *label == SqlType::Scalar(Scalar::Hugeint)) {
         return None;
@@ -676,9 +679,56 @@ fn numeric(e: &SqlExpr, label: Option<&SqlType>) -> Option<SqlType> {
     if *label == UNBOUNDED_DECIMAL {
         return None;
     }
+    // a table's own column is held as its store declares it (the StoredReads premise), precision and all; so is a
+    // subselect's label that passes one on unchanged (a star the lowering narrowed to the columns read: each is the
+    // subselect's own label, and its reads are spelled so -- main's #249, merged 2026-12-16 at `5947f98e7b`)
     let as_declared = matches!(e, SqlExpr::Cast { target, .. } if target == label)
-        || matches!(e, SqlExpr::Column(c) if c.origin != Some(Origin::Derived));
+        || matches!(e, SqlExpr::Column(c) if stored(c) || c.table.as_deref().is_some_and(|t| {
+            matches!(passed.get(t).and_then(|by| by.get(c.name.as_str())), Some(SqlExpr::Column(inner)) if stored(inner))
+        }));
     if as_declared { None } else { Some(label.clone()) }
+}
+
+/// A read of a table's own column, not of a name the query made.
+fn stored(c: &lite_sql::Column) -> bool {
+    c.origin != Some(Origin::Derived)
+}
+
+/// Each subselect's labelled expressions under `from`, by its alias and label: what a root read of a label reads, one
+/// level down (Java's `labelled`, main's #249, merged 2026-12-16 at `5947f98e7b`; Java's HashMaps: a repeated alias the
+/// last subselect's, a repeated label its first projection's).
+fn labelled<'a>(from: &'a SqlSource, into: &mut HashMap<&'a str, HashMap<&'a str, &'a SqlExpr>>) {
+    // a table, a CTE and the other sources hold no labels of their own to look through
+    match from {
+        SqlSource::Join { left, right, .. } => {
+            labelled(left, into);
+            labelled(right, into);
+        }
+        SqlSource::Subselect { inner, alias, .. } => {
+            if let SqlQuery::Select(inner) = inner.as_ref() {
+                let mut by_label: HashMap<&str, &SqlExpr> = HashMap::new();
+                for p in &inner.projections {
+                    if let Some(name) = projection_name(p) {
+                        by_label.entry(name).or_insert(&p.expr);
+                    }
+                }
+                into.insert(alias.as_str(), by_label);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `output_name` borrowed: a projection's alias, else the name of the column it reads.
+fn projection_name(p: &Projection) -> Option<&str> {
+    if let Some(alias) = &p.alias {
+        return Some(alias);
+    }
+    match &p.expr {
+        SqlExpr::Column(c) => Some(&c.name),
+        SqlExpr::StoredRead { column, .. } => Some(&column.name),
+        _ => None,
+    }
 }
 
 fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
@@ -687,6 +737,8 @@ fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
     for o in &s.outputs {
         labels.insert(&o.name, &o.r#type);
     }
+    let mut passed = HashMap::new();
+    labelled(&s.from, &mut passed);
     let mut ps = Vec::with_capacity(s.projections.len());
     // Java's HashMap<SqlExpr, SqlExpr> (by equality, a repeated key's last value): only looked up
     let mut cast: Vec<(SqlExpr, SqlExpr)> = Vec::new();
@@ -697,7 +749,7 @@ fn typed(s: SqlSelect) -> Result<SqlSelect, Refusal> {
             lite_sql::TypeFact::Typed { r#type, .. } => Some(r#type),
             _ => None,
         };
-        match numeric(&p.expr, label.or(fallback)) {
+        match numeric(&p.expr, &passed, label.or(fallback)) {
             None => ps.push(p.clone()),
             Some(t) => {
                 let c = build::cast(p.expr.clone(), t);

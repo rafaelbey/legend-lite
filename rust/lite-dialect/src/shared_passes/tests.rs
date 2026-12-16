@@ -413,8 +413,8 @@ fn a_root_columns_numeric_type_is_stated() {
         scale: 18,
     };
     assert!(!written(&RootNumericTypes.rewrite_root(query(s)).unwrap()).contains("CAST"));
-    // a HUGEINT root column is a NUMERIC(39) (main's #197 (merged 2026-12-16 at `5947f98e7b`): HUGEINT's own 39 digits; was NUMERIC(38)); a DISTINCT select's sort key that
-    // was the cast column is the cast one
+    // a HUGEINT root column is a NUMERIC(39) (main's #197, merged 2026-12-16 at `5947f98e7b`: HUGEINT's own 39 digits;
+    // was NUMERIC(38)); a DISTINCT select's sort key that was the cast column is the cast one
     let n = col("t0", "id", t(Scalar::Bigint));
     let sum = build::call(SqlFn::Plus, vec![n.clone(), n.clone()]);
     let mut s = select_of(vec![proj(sum.clone(), "s")], trades("t0"));
@@ -439,6 +439,56 @@ fn a_root_columns_numeric_type_is_stated() {
     let text = written(&RootNumericTypes.rewrite_root(union).unwrap());
     assert_eq!(text.matches("AS DECIMAL(9, 1)").count(), 2, "{text}");
     let _ = string_lit("unused");
+}
+
+/// main's #249 (merged 2026-12-16 at `5947f98e7b`; the Rust twin of main's `NarrowedStarReadsTest.
+/// aStoredDecimalReadThroughTheNarrowedStarIsNotCastAtTheRoot`): a root read of a subselect's label that passes a
+/// table's own column on unchanged is held as declared, one level down only; a computed label is cast as before.
+#[test]
+fn a_subselects_label_passing_a_stored_column_is_read_as_declared() {
+    let d = |p, s| SqlType::Decimal { precision: p, scale: s };
+    let px = col("t0", "px", d(18, 6));
+    let times = build::call(SqlFn::Times, vec![px.clone(), int_lit(2)]);
+    let inner = select_of(vec![proj(px.clone(), "px"), proj(times, "p2")], trades("t0"));
+    let read = |table: &str, name: &str| {
+        SqlExpr::Column(Column {
+            table: Some(table.into()),
+            name: name.into(),
+            r#type: TypeFact::Typed {
+                r#type: d(18, 6),
+                nullable: true,
+            },
+            origin: Some(Origin::Derived),
+        })
+    };
+    let root = |from: SqlSource, table: &str| {
+        let mut s = select_of(vec![proj(read(table, "px"), "px"), proj(read(table, "p2"), "p2")], from);
+        s.outputs[0].r#type = d(10, 2);
+        s.outputs[1].r#type = d(10, 2);
+        query(s)
+    };
+    let sub = |q: SqlSelect, alias: &str| SqlSource::Subselect {
+        inner: Box::new(query(q)),
+        alias: alias.into(),
+        frame_name: None,
+    };
+    let one = root(sub(inner.clone(), "s"), "s");
+    assert_eq!(
+        written(&RootNumericTypes.rewrite_root(one).unwrap()),
+        "SELECT \"s\".\"px\" AS \"px\", CAST(\"s\".\"p2\" AS DECIMAL(10, 2)) AS \"p2\"\nFROM (\n  SELECT \"t0\".px AS \
+         \"px\", \"t0\".px * 2 AS \"p2\"\n  FROM trades AS \"t0\"\n) AS \"s\""
+    );
+    // two levels down is not looked through: the middle subselect's label reads a name the query made
+    let middle = select_of(
+        vec![proj(read("s", "px"), "px"), proj(read("s", "p2"), "p2")],
+        sub(inner, "s"),
+    );
+    let two = root(sub(middle, "m"), "m");
+    let text = written(&RootNumericTypes.rewrite_root(two).unwrap());
+    assert!(
+        text.starts_with("SELECT CAST(\"m\".\"px\" AS DECIMAL(10, 2)) AS \"px\", CAST("),
+        "{text}"
+    );
 }
 
 // ---- PivotAsGroupBy
