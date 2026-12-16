@@ -89,8 +89,12 @@ final class ArrowScorecardTest {
             // ratios pinned at the plan's targets, 10 and 25, not at what macOS measured (2026-12-07, the P0 audit's
             // SHOULD-FIX 2): how far the server writes ahead and when its first byte lands depend on the platform's
             // socket buffers (Linux's loopback autotunes to 4 MB of send buffer) -- PLATFORM_BOUND.
-            "arrow.alloc_bytes_per_row", 1398,
-            "arrow.alloc_x100_per_answer_byte", 2573,
+            // Moved 2026-12-16 on phase 5.1's spike branch (claude/serving-5-1-batch-spike, never merged: the owner's
+            // phase 5 PRs pin their own), by step 3's batch (JDBC fills the columns as it reads each row, ArrowWriter
+            // frames them as they are), measured on macOS arm64 beside main's base on the same machine (1397, 2570):
+            // 791 and 1455. The planted copies no longer cleared the old pins' limit (theCardBitesAPlantedCopy).
+            "arrow.alloc_bytes_per_row", 791,
+            "arrow.alloc_x100_per_answer_byte", 1455,
             "arrow.first_byte_x100", 10,
             "arrow.run_ahead_x100", 25
             // The timed rows (speed and concurrency: neither is pinned now, below), pinned 2026-12-07 at the worst of
