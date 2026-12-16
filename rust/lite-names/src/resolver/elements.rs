@@ -12,8 +12,8 @@ use lite_model::protocol as p;
 use lite_model::*;
 
 use super::values::{
-    arc_list, constraint, derived_property, fqn_list, name, opt_name, or, realization, resolve_type, resolve_vs,
-    stereotypes, tagged_values, type_list, vs_list,
+    arc_list, constraint, derived_property, fqn_list, name, opt_name, or, parameter, realization, resolve_type,
+    resolve_vs, stereotypes, tagged_values, type_list, vs_list,
 };
 use super::{Rs, Scope, resolve_name};
 use crate::error::Thrown;
@@ -26,14 +26,24 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
     Ok(match el {
         // opaque overlay elements carry extension-owned payloads; a data element is data
         E::OpaqueElementDefinition(_) | E::DataDefinition(_) => None,
-        E::PrimitiveExtensionDefinition(pe) => name(&pe.base_type_name, scope)?.map(|base| {
-            // Java's two-argument PrimitiveExtensionDefinition: the type variables are not carried
-            E::PrimitiveExtensionDefinition(Arc::new(PrimitiveExtensionDefinition {
-                qualified_name: pe.qualified_name.clone(),
-                base_type_name: base,
-                type_variables: Arc::default(),
-            }))
-        }),
+        // its type variables ride the rebuild and each one's declared type resolves in the element's scope, after the
+        // base (main's #183, `41d0f921fb`: until then Java's two-argument form dropped them and their types were never
+        // walked)
+        E::PrimitiveExtensionDefinition(pe) => {
+            let base = name(&pe.base_type_name, scope)?;
+            let type_variables = arc_list(&pe.type_variables, |pd| Ok(parameter(pd, scope)?.map(Box::new)))?;
+            if base.is_none() && type_variables.is_none() {
+                None
+            } else {
+                Some(E::PrimitiveExtensionDefinition(Arc::new(
+                    PrimitiveExtensionDefinition {
+                        qualified_name: pe.qualified_name.clone(),
+                        base_type_name: or(&base, &pe.base_type_name),
+                        type_variables: or(&type_variables, &pe.type_variables),
+                    },
+                )))
+            }
+        }
         E::ClassDefinition(cd) => class(cd, scope)?.map(E::ClassDefinition),
         E::AssociationDefinition(ad) => association(ad, scope)?.map(E::AssociationDefinition),
         E::FunctionDefinition(fd) => function(fd, scope)?.map(E::FunctionDefinition),
@@ -133,19 +143,23 @@ fn class(cd: &ClassDefinition, outer: &Scope<'_>) -> Rs<Arc<ClassDefinition>> {
     let constraints = arc_list(&cd.constraints, |c| Ok(constraint(c, &scope)?.map(Box::new)))?;
     let st = stereotypes(&cd.stereotypes, &scope)?;
     let tv = tagged_values(&cd.tagged_values, &scope)?;
+    // its own type variables' declared types resolve in its scope, last, as a primitive extension's do (main's #191,
+    // `833cb8ccd8`: passed through as written until then)
+    let type_variables = arc_list(&cd.type_variables, |pd| Ok(parameter(pd, &scope)?.map(Box::new)))?;
     if supers.is_none()
         && properties.is_none()
         && derived.is_none()
         && constraints.is_none()
         && st.is_none()
         && tv.is_none()
+        && type_variables.is_none()
     {
         return Ok(None);
     }
     Ok(Some(Arc::new(ClassDefinition {
         qualified_name: cd.qualified_name.clone(),
         type_params: cd.type_params.clone(),
-        type_variables: cd.type_variables.clone(),
+        type_variables: or(&type_variables, &cd.type_variables),
         super_classes: or(&supers, &cd.super_classes),
         properties: or(&properties, &cd.properties),
         derived_properties: or(&derived, &cd.derived_properties),
@@ -582,7 +596,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                     if class_name.is_none() && func_ref.is_none() {
                         None
                     } else {
-                        // Java's six-argument RelationFunction: no inline source, and the primary key is not carried
+                        // no inline source; the primary key rides the rebuild as written (main's #191)
                         Some(C::ClassMappingRelationFunction(Arc::new(
                             ClassMappingRelationFunction {
                                 class_name: or(&class_name, &rf.class_name),
@@ -592,7 +606,7 @@ fn class_mapping(cm: &ClassMapping, scope: &Scope<'_>) -> Rs<ClassMapping> {
                                 func_ref: Some(or(&func_ref, f)),
                                 inline_source: None,
                                 columns: rf.columns.clone(),
-                                primary_key: Arc::default(),
+                                primary_key: rf.primary_key.clone(),
                             },
                         )))
                     }
@@ -753,11 +767,11 @@ fn property_mapping(pm: &PropertyMapping, scope: &Scope<'_>) -> Rs<PropertyMappi
             }))
         }),
         P::PropertyMappingEmbedded(e) => property_mapping_list(&e.property_mappings, scope)?.map(|subs| {
-            // Java's two-argument Embedded: the primary key is not carried
+            // the primary key rides the rebuild as written, unresolved (main's #191)
             P::PropertyMappingEmbedded(Arc::new(PropertyMappingEmbedded {
                 property_name: e.property_name.clone(),
                 property_mappings: subs,
-                primary_key: Arc::default(),
+                primary_key: e.primary_key.clone(),
             }))
         }),
         // set ids are local; no FQN inside

@@ -82,8 +82,66 @@ fn a_models_names_resolve_through_its_imports_its_package_and_the_core_group() {
         // the M3 primitive, spelled by the prelude
         let ty = &class(&r, "app::D").properties[0].r#type;
         assert_eq!(ty.raw_class_name().unwrap(), &j("meta::pure::metamodel::type::String"));
-        // a resolved model loses its element spans and unclaimed sections (Java's six-argument ParsedModel)
+        // the parsed model has no element spans (a text's) and no unclaimed sections: the resolved one keeps them so
         assert!(r.unclaimed_sections.is_empty() && r.element_spans.is_empty());
+    });
+}
+
+/// A rebuilt record keeps every component but the names it resolved (main's #191, `833cb8ccd8`, replayed at stage E;
+/// first landed as the port's own `ec48897213`, undone at stage J): a resolved model its unclaimed sections; a name
+/// reference, a collection and an enum value their positions, the enum value its wire spelling too. Java's convenience
+/// constructors dropped each (and the enum value became the real `enumValue` node).
+#[test]
+fn a_rebuilt_record_keeps_every_component_but_its_names() {
+    on_parse_stack(|| {
+        // the platform's dialect leaves a section no grammar claims unclaimed (lite's refuses it)
+        let units: Vec<u16> = concat!(
+            "import app::*;\n",
+            "Class app::A { b: B[1]; }\n",
+            "Class app::B { b: String[0..1]; }\n",
+            "Enum app::E { x }\n",
+            "function app::g():Any[*] { [E.x, E.x] }\n",
+            "###Unknown\nwhatever\n",
+        )
+        .encode_utf16()
+        .collect();
+        let m = lite_builtin::door::parse(&units, Dialect::LegendPlatform).expect("the model parses");
+        assert_eq!(m.unclaimed_sections.len(), 1);
+        let r = resolver::resolve(&m).unwrap();
+        assert_eq!(
+            r.unclaimed_sections, m.unclaimed_sections,
+            "a resolved model keeps its unclaimed sections"
+        );
+        let a = class(&r, "app::A");
+        let lite_model::protocol::TypeExpression::TypeExpressionNameRef(nr) = &a.properties[0].r#type else {
+            panic!("a name reference")
+        };
+        assert_eq!(nr.name, j("app::B"));
+        assert!(nr.pos.is_some(), "a rebuilt name reference keeps its position");
+        let body = r
+            .elements
+            .iter()
+            .find_map(|e| match e {
+                PackageableElement::FunctionDefinition(f) if f.qualified_name == "app::g" => Some(f.body[0].clone()),
+                _ => None,
+            })
+            .expect("the function");
+        let VS::PureCollection(coll) = body else {
+            panic!("a collection")
+        };
+        assert!(coll.pos.is_some(), "a rebuilt collection keeps its position");
+        let VS::EnumValue(ev) = &coll.values[0] else {
+            panic!("an enum value")
+        };
+        assert_eq!(ev.full_path, j("app::E"));
+        assert!(
+            ev.pos.is_some() && ev.enumeration_pos.is_some(),
+            "a rebuilt enum value keeps its positions"
+        );
+        assert!(
+            !ev.node,
+            "and its wire spelling: a property on an element pointer, not the enumValue node"
+        );
     });
 }
 
@@ -720,5 +778,61 @@ fn a_specification_is_spelled_as_javas_record_to_string() {
             let v = lite_front::doors::spec(&units, Dialect::LegendLite).unwrap();
             assert_eq!(crate::java_string::value_specification(&v).lossy(), *expected, "{text}");
         }
+    });
+}
+
+/// A primitive extension's type variables, fully (main's #183, `41d0f921fb`, and #191, `833cb8ccd8`, replayed at
+/// stage E; first landed as the port's own `c38aee9fbc`, undone at stage J): a rebuilt primitive extension keeps them
+/// (Java's two-argument form dropped them), and every type variable's declared type -- a primitive extension's and a
+/// class's -- resolves in the element's scope (neither was walked), its name, multiplicity and position kept. Whether a
+/// value fits its variable is F's (Java's TypeClassifier, held to the engine's cases by NameResolverTest's twin).
+#[test]
+fn a_primitive_extensions_type_variables_ride_the_rebuild_and_their_types_resolve() {
+    on_parse_stack(|| {
+        let units: Vec<u16> = concat!(
+            "import a::*;\n",
+            "Primitive a::P(x:C[1]) extends a::Base\n",
+            "Primitive a::Base extends Integer\n",
+            "Class a::C\n",
+            "{\n",
+            "  x : Integer[1];\n",
+            "}\n",
+            "Class a::K(k:C[1])\n",
+            "{\n",
+            "}\n",
+        )
+        .encode_utf16()
+        .collect();
+        let m = lite_builtin::door::parse(&units, Dialect::LegendPlatform).expect("the model parses");
+        let r = resolver::resolve(&m).unwrap();
+        let pe = r
+            .elements
+            .iter()
+            .find_map(|e| match e {
+                PackageableElement::PrimitiveExtensionDefinition(pe) if pe.qualified_name == "a::P" => Some(pe.clone()),
+                _ => None,
+            })
+            .expect("the extension");
+        assert_eq!(pe.base_type_name, j("a::Base"), "its base resolves");
+        assert_eq!(
+            pe.type_variables.len(),
+            1,
+            "the rebuilt extension keeps its type variable"
+        );
+        let text = lite_front::codec::write(&pe.type_variables[0].r#type, false);
+        assert!(
+            text.contains("\"a::C\""),
+            "and its type resolves in the element's scope: {text}"
+        );
+        let k = class(&r, "a::K");
+        assert_eq!(k.type_variables.len(), 1, "a class keeps its type variable");
+        let tv = &k.type_variables[0];
+        assert_eq!(tv.name, j("k"));
+        assert!(tv.pos.is_some(), "with its position");
+        let text = lite_front::codec::write(&tv.r#type, false);
+        assert!(
+            text.contains("\"a::C\""),
+            "and a class's own type variable resolves in its scope: {text}"
+        );
     });
 }
