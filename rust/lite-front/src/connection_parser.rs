@@ -657,7 +657,8 @@ fn relational_key<'s>(c: &mut impl Cursor<'s>, key: &[u16], k_s: usize, b: &mut 
             c.expect(T::SEMI_COLON)?;
         }
         "queryTimeOutInSeconds" => {
-            b.query_time_out = Some(c.consume_long()?);
+            // an int's range, refused above it by name (main's #300, 31a9da0871: `consumeBoundedInt`)
+            b.query_time_out = Some(i64::from(c.consume_bounded_int("queryTimeOutInSeconds")?));
             c.expect(T::SEMI_COLON)?;
         }
         "queryGenerationConfigs" => {
@@ -2256,6 +2257,28 @@ mod tests {
         assert_eq!(
             refusal(&es("wrong url")),
             ("[5:26] URL is not valid".to_owned(), Some((5, 26)))
+        );
+    }
+
+    #[test]
+    fn a_query_timeout_is_an_int_and_refused_above_it_by_name() {
+        // main's #300 (31a9da0871): `consumeBoundedInt("queryTimeOutInSeconds")`, as ConnectionWireTest asserts it
+        let timed = |seconds: &str| {
+            format!(
+                "###Connection\nRelationalDatabaseConnection c::C\n{{\n  store: s::DB;\n  type: H2;\n  \
+                 specification: LocalH2 {{}};\n  auth: DefaultH2;\n  queryTimeOutInSeconds: {seconds};\n}}\n"
+            )
+        };
+        assert!(
+            parse(&u(&timed("2147483647")), Dialect::LegendLite).is_ok(),
+            "an int's largest"
+        );
+        assert_eq!(
+            refusal(&timed("2147483648")),
+            (
+                "[8:26] queryTimeOutInSeconds out of range: 2147483648".to_owned(),
+                Some((8, 26))
+            )
         );
     }
 }

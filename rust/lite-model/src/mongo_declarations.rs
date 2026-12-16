@@ -79,6 +79,8 @@ pub fn to_connection(qualified_name: JStr, c: &p::PMongoDbConnection) -> Result<
         authentication: auth,
         // `new ConnectionDefinition(...)`'s five-component form: no post-processor maps a MongoDB connection's tables
         row_mappers: crate::linked::list(Vec::new()),
+        // the five-component form declares no query timeout (main's #300, 66f421d677: null where none is declared)
+        query_time_out_in_seconds: None,
     })
 }
 

@@ -619,8 +619,9 @@ pub fn to_runtime_element(r: &p::PRuntime) -> Result<RuntimeDefinition, Thrown> 
                     let mut cd = to_relational_connection(s.clone(), rc)?;
                     if cd.store_name.is_none() {
                         // an inline island may omit store: the outer binding names it. Java rebuilds the record with
-                        // its five-component constructor here, which declares no row mappers: the island's own
-                        // mappers are not carried (FromProtocol's inline relational arm, main's 5e25dba58)
+                        // no row mappers, its data and its query timeout kept: the island's own mappers are not
+                        // carried (FromProtocol's inline relational arm, main's 5e25dba58; the timeout main's #300,
+                        // 66f421d677, carried here by the record's other components)
                         cd.store_name = Some(store.clone());
                         cd.row_mappers = list(Vec::new());
                     }
@@ -1111,6 +1112,9 @@ fn to_relational_connection(
         specification: spec,
         authentication: auth,
         row_mappers: list(row_mappers),
+        // its query timeout as declared, a bound on a run that reaches it; what it means is exec's (main's #300,
+        // 66f421d677, FromProtocol's eight-component constructor; the merge of main at 5947f98e7b, stage E)
+        query_time_out_in_seconds: r.query_time_out_in_seconds,
     })
 }
 

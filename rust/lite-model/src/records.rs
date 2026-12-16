@@ -919,6 +919,7 @@ pub struct ConnectionDefinition {
     pub authentication: AuthenticationSpec,
     pub row_mappers: Arc<[JStr]>,
     pub data: Arc<ConnectionData>,
+    pub query_time_out_in_seconds: Option<i64>,
 }
 
 impl Codec for ConnectionDefinition {
@@ -939,6 +940,8 @@ impl Codec for ConnectionDefinition {
         { let v = &self.row_mappers; { w.raw("["); for (i, x) in v.iter().enumerate() { if i > 0 { w.raw(","); } w.string(x); } w.raw("]"); } }
         w.raw(",\"data\":");
         { let v = &self.data; v.write(w, true); }
+        w.raw(",\"queryTimeOutInSeconds\":");
+        match &self.query_time_out_in_seconds { None => w.raw("null"), Some(v) => { w.int(*v); } }
         w.raw("}");
     }
 }

@@ -69,6 +69,8 @@ pub(super) fn resolve_element(el: &PackageableElement, scope: &Scope<'_>) -> Rs<
                 // its data kept: the name an object reference gives it is where it was declared (main's #161,
                 // 2026-12-06; the merge of main at 2a35b99442, stage D, 2026-12-08)
                 data: cd.data.clone(),
+                // its query timeout kept through the store retarget (main's #300, 66f421d677)
+                query_time_out_in_seconds: cd.query_time_out_in_seconds,
             }))
         }),
         E::DataSpaceDefinition(ds) => data_space(ds, scope)?.map(E::DataSpaceDefinition),
