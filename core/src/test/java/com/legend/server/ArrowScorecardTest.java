@@ -93,8 +93,10 @@ final class ArrowScorecardTest {
             // phase 5 PRs pin their own), by step 3's batch (JDBC fills the columns as it reads each row, ArrowWriter
             // frames them as they are), measured on macOS arm64 beside main's base on the same machine (1397, 2570):
             // 791 and 1455. The planted copies no longer cleared the old pins' limit (theCardBitesAPlantedCopy).
-            "arrow.alloc_bytes_per_row", 791,
-            "arrow.alloc_x100_per_answer_byte", 1455,
+            // Moved again the same day by the spike's step 4 (the framer writes each buffer from the batch's own array,
+            // no message body assembled and no frame copied): 508 and 935.
+            "arrow.alloc_bytes_per_row", 508,
+            "arrow.alloc_x100_per_answer_byte", 935,
             "arrow.first_byte_x100", 10,
             "arrow.run_ahead_x100", 25
             // The timed rows (speed and concurrency: neither is pinned now, below), pinned 2026-12-07 at the worst of
@@ -226,6 +228,36 @@ final class ArrowScorecardTest {
         assertEquals(new java.util.TreeSet<>(rowsOfThisCard()), new java.util.TreeSet<>(card.keySet()),
                 "the PR's card measures every pinned row but the timing rows, and the same answer");
         report("arrow-scorecard", card);
+    }
+
+    /** Phase 5.1's spike: what the raw JDBC read alone allocates a row, the floor's own getters (a getter per cell,
+     *  ArrowScorecardTimingTest's raw read), so the answer's allocation splits into the driver's objects and lite's.
+     *  Printed, not gated. */
+    @Test
+    void theRawReadsAllocation() throws Exception {
+        long[] allocated = new long[3];
+        for (int run = -2; run < allocated.length; run++) {
+            long before = Bench.allocatedHere();
+            long n = 0;
+            try (Connection c = com.legend.testbackend.TestBackends.platformFile(dir.resolve("bench.duckdb"));
+                    Statement s = c.createStatement();
+                    java.sql.ResultSet r = s.executeQuery("SELECT ID, NAME, AMOUNT, TS, BUCKET FROM BENCH ORDER BY ID")) {
+                while (r.next()) {
+                    r.getLong(1);
+                    r.getString(2);
+                    r.getBigDecimal(3);
+                    r.getObject(4, java.time.LocalDateTime.class);
+                    r.getInt(5);
+                    n++;
+                }
+            }
+            assertEquals(ROWS, n);
+            if (run >= 0) {
+                allocated[run] = Bench.allocatedHere() - before;
+            }
+        }
+        System.out.println("[scorecard] the raw JDBC read alone (the floor's getters): " + median(allocated) / ROWS
+                + " bytes a row");
     }
 
     /** The PR card's rows: every pinned row but {@link #TIMED}, and the same answer. */

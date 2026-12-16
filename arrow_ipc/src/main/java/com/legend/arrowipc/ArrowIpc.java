@@ -110,6 +110,50 @@ public final class ArrowIpc {
         return frame(message(b, RECORD_BATCH, batch, body.size(), md), body.toByteArray());
     }
 
+    /** Eight zeros: a buffer's or the metadata's padding to 8 bytes. */
+    private static final byte[] ZEROS = new byte[8];
+
+    /**
+     * {@link #recordBatch}'s message written to {@code out} as it is made, the same bytes: its head and metadata, then
+     * each buffer straight from the layout's own array, padded to 8 bytes -- no body assembled and no frame copied
+     * (phase 5.1's spike of lite's serving path, step 4: the framer without its copies). The caller flushes.
+     */
+    public static void writeRecordBatch(java.io.OutputStream out, long rows, Layout layout,
+            Map<String, String> metadata) throws java.io.IOException {
+        int n = layout.buffers.size();
+        long[] offsets = new long[n], lengths = new long[n];
+        long bodyLength = 0;
+        for (int i = 0; i < n; i++) {
+            offsets[i] = bodyLength;
+            lengths[i] = layout.lengths.get(i);
+            bodyLength += pad8(lengths[i]);
+        }
+        int m = layout.nodes.size();
+        long[] nl = new long[m], nn = new long[m];
+        for (int i = 0; i < m; i++) {
+            nl[i] = layout.nodes.get(i)[0];
+            nn[i] = layout.nodes.get(i)[1];
+        }
+        FlatBuilder b = new FlatBuilder();
+        int nv = b.longPairs(nl, nn), bv = b.longPairs(offsets, lengths);
+        b.startTable(5);
+        b.fieldLong(0, rows);
+        b.fieldOffset(1, nv);
+        b.fieldOffset(2, bv);
+        int batch = b.endTable();
+        int md = metadata.isEmpty() ? 0 : keyValues(b, metadata);
+        byte[] message = message(b, RECORD_BATCH, batch, bodyLength, md);
+        int padded = (int) pad8(8 + message.length) - 8;
+        out.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(-1).putInt(padded).array());
+        out.write(message);
+        out.write(ZEROS, 0, padded - message.length);
+        for (int i = 0; i < n; i++) {
+            int length = (int) lengths[i];
+            out.write(layout.buffers.get(i), 0, length);
+            out.write(ZEROS, 0, (int) (pad8(length) - length));
+        }
+    }
+
     // -- the schema ----------------------------------------------------------------------
 
     private static int field(FlatBuilder b, ArrowField f) {

@@ -118,7 +118,8 @@ public final class ArrowWriter implements ResultSink {
                 enc.layout(n, row -> batch.get(row, column), layout);
             }
         }
-        out.write(ArrowIpc.recordBatch(n, layout, Map.of()));
+        // written as it is made (phase 5.1's spike, step 4): no body assembled, no frame copied
+        ArrowIpc.writeRecordBatch(out, n, layout, Map.of());
         out.flush();
     }
 
