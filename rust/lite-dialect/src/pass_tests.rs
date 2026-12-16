@@ -285,6 +285,30 @@ fn a_truncation_to_a_day_grained_part_is_a_date() {
 }
 
 #[test]
+fn a_nullif_is_its_first_operands_type_and_may_be_null() {
+    // main's #250 (SqlTyping at 5947f98e7b, merged 2026-12-16): NULLIF(x, y) is x's type, NULL where x equals y -- so
+    // nullable though neither operand is; an empty call has no fact, a bottom first operand is bottom
+    let x = SqlExpr::Column(column(Some("t0"), "X", Scalar::Bigint, false));
+    let s = SqlExpr::Column(column(Some("t0"), "S", Scalar::Varchar, false));
+    assert_eq!(
+        typing::call_type(SqlFn::Nullif, &[x.clone(), int_lit(0)]),
+        fact(Scalar::Bigint, true)
+    );
+    assert_eq!(
+        typing::call_type(SqlFn::Nullif, &[s, string_lit("")]),
+        fact(Scalar::Varchar, true)
+    );
+    assert_eq!(typing::call_type(SqlFn::Nullif, &[]), TypeFact::Unknown);
+    assert_eq!(
+        typing::call_type(SqlFn::Nullif, &[build::null_lit(), int_lit(0)]),
+        TypeFact::Bottom
+    );
+    // NullGuards' divisor: x / NULLIF(x, 0) may be NULL
+    let q = call(SqlFn::Divide, vec![x.clone(), call(SqlFn::Nullif, vec![x, int_lit(0)])]);
+    assert!(matches!(q.r#type(), TypeFact::Typed { nullable: true, .. }), "{q:?}");
+}
+
+#[test]
 fn arithmetic_promotes_as_probed() {
     let lit = |p: i32, s: i32| SqlExpr::DecimalLit {
         value: BigDecimal::parse("1").unwrap(),
