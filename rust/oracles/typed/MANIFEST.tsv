@@ -41,8 +41,8 @@
 # ask's own tree, 7,972 a source node outside it, 3,533 synthesized tokens.
 # Timing (a cheap timing mode, never hashed: each phase's wall time per ask in the tags): D-E-F 120 s, G over every body
 # 670 s (strict and tolerant), a query's G 22 s, G-half 232 s, programFacts 27 s, summed over the four JVMs.
-models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5))	234abc976d8a81e74554ecbb6616ff82210df4754c42f2947d1452587dc04cf4
-queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); RE-KEYED 2026-12-07 to the identity re-frozen at stage C: 33,485 lines (below); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); RE-KEYED 2026-12-08 to the identity re-frozen at stage D: 33,484 lines (below)	a0b13c376993df7cba458ee2c01f1d3b4ddde7fc244586138ed274ffbd6aeaab
+models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 74,630 lines (below)	ab248dd4a6b76c31f6f4ed8fd487a29bb3e920da4246948145594f5f0cd8d6d5
+queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); RE-KEYED 2026-12-07 to the identity re-frozen at stage C: 33,485 lines (below); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); RE-KEYED 2026-12-08 to the identity re-frozen at stage D: 33,484 lines (below); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 33,484 lines (below)	dc7cc872cedd9a19157d68140011d4943897f0cdef811e1e7c86638f738fc2cd
 # CASES: the typer's own (port-scratch/typer1b/tools/gen_typed_cases.py; JSON per line, the element cases' form with
 # "queries", "site", "note" and, where the owner ruled it, "status"): ruling 36's 74 one-view models (r36.c00-c73, each
 # with the bare view and a select of its column), item6's nine relational spellings (generated from the i6 template with
@@ -379,8 +379,8 @@ attribution-2026-12-08-stageD-rekey-typed.tsv	the query pairs' re-key to the ide
 # checks run A's and run B's editions files byte-identical, and (3) keeps two lines per line of queries.tsv, its key,
 # in its order (a dropped pair drops its two, an added pair adds two), its row re-set beside queries.tsv's
 # (port-scratch/typer1d/tools/install_rekey_e.py: stage D's install_rekey_d.py with the three changes).
-models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5))	2db203089d9cca226c2ab606d0503788e5cd450242ff8449d2d652b8881a19a9
-queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 2 (the owner's ruling 56))	2b34d27cb463a8109a1ec1522a8c2a0d35959c68bc6afd7925637ed785b76346
+models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 149,260 lines (below)	f301a68cf39b733fb54d6d8330a7a28dafbfae7c90b9a9874ee8a13d478f59d4
+queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 2 (the owner's ruling 56)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 66,968 lines (below)	79630fd2c8810bd0fe89c54a157e8e7b3546de3b730ce396233367fd51a20a76
 attribution-2026-12-09-typer-stage1d-editions.tsv	the editions' asks added (the typer slice's stage 1d, 1b): per oracle file and edition, the asks, how many differ from LITE's and how (plain text: its own SHA-256)	143ad299ab79c670e57d309bd7a5ffc7cd743d85e9e65d310867d1e3729b0f80
 # THE TYPER SLICE'S STAGE 1D, ITEM 3 (2026-12-09; ASK 5, ruling 44; register S5; docs/rust-port/PHASE3.md, the typer
 # slice's stage 1d): a qualified property over a receiver not exactly [1] is legend-engine's automap,
@@ -417,3 +417,53 @@ attribution-2026-12-09-typer-stage1d-ask5.tsv	the typer slice's stage 1d, item 3
 # every other answer byte for byte the committed stores'. Previous SHA-256: queries.editions.tsv
 # 0362b0621324d6b9b40196b4c344a51b26724192cfd36fda45584dd0bcaffd30.
 attribution-2026-12-09-typer-stage1d-ruling56.tsv	the typer slice's stage 1d, item 2 (the owner's ruling 56): every re-frozen answer -- kind, key, edition, the frozen hash, the new one (plain text: its first line the run's title)	3e4b558e88c6b25b6165e6bd70f17ebcf64def49ef9c4e408202045eb1fda4e2
+attribution-2026-12-11-stageJ-typed.tsv	the stage J re-take's moved keys, by the undone commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	f0c0c3ffdaeff2f25746613c6822270612e97ad60387dbd6bdccf16b3b611c96
+attribution-2026-12-11-stageJ-front-typed.tsv	J3's front's added keys, by the undone front check that refused their text: file, text sha, dialect, [edition,] class, commit, how (plain text: its own SHA-256)	a5181af1ba67184062df5f31b8a2f96244a49a639669704812491e6ff45bdccc
+# STAGE J (2026-12-11), THE UNDO (begin)
+# RE-TAKEN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md, parts J2
+# and J3; port-scratch/stageJ/RESUME.md). The port's Java behaviour changes undone by J1, its crash-to-error fixes
+# kept. MEASURED through the test runner's entry (compat.TypedEditionsLine answers) on the typed entry's closure at
+# the J1 head b7aaf9065a (jars-T1), over the committed question set (707931bc) and the cases, two runs (A, B --texts)
+# byte-identical, and at 4e9e3c1e6e (jars-T18) byte-identical to them. THE NUMBERS: models.tsv 24,807 keys moved,
+# queries.tsv 636, models.editions.tsv 49,614, queries.editions.tsv 1,280 (8 of them ruling 56's ENGINE asks back at
+# their old hashes: fd62502341 undone); no key added or dropped by J1; every moved key attributed
+# (attribution-2026-12-11-stageJ-typed.tsv: ec48897213's theme, a rebuilt record's spans null again, then the same
+# key's element attribution, the relational type inference's family, 1acbf3a134, b08fce6b9c with 510fa8450f,
+# c759ca7187, a7423c632b, 41f1d867f7, 5ec185d050, 7a93fcef31 and 1291547369's LiteralUnroll hunk). Crashes J1 brought
+# back, each ruled undo: 4 model keys (41f1d867f7: main's IllegalStateException, cannot union multiplicities) and 2
+# queries (b08fce6b9c's cycle guard: main's StackOverflowError; 1291547369's LiteralUnroll hunk: main's
+# IndexOutOfBoundsException), port-scratch/stageJ/j2/HANDBACK_J2.txt's typed section.
+# STAGE J (2026-12-11), THE UNDO (end)
+# STAGE J (2026-12-11), J3'S FRONT (begin)
+# RE-TAKEN AGAIN, ATTRIBUTED (the owner's rulings 58-60, and 61-62 given under them; port-scratch/brief_stageJ.md,
+# parts J2 and J3; port-scratch/stageJ/RESUME.md). The front's checks that refuse a text main's parser accepts undone
+# (the J3 commit of lite-front, 5138ffd460). J3's front's FFI library (sha-256 8f6cdd61...) with jars-T18's class
+# path. THE NUMBERS: 19 LEGEND_ENGINE keys added to models.tsv and 38 to models.editions.tsv, nothing else moved or
+# dropped: the 19 texts main's parser accepts that the front refused at the engine's dialect (by the list: ruling 18
+# 12, ruling 20 6, PARITY row 63 1), so the dumper never asked them; the key set is main's now
+# (attribution-2026-12-11-stageJ-front-typed.tsv).
+# STAGE J (2026-12-11), J3'S FRONT (end)
+# STAGE K (2026-12-16), LANDED (begin)
+# THE RE-TAKE LANDED, ITS QUERY PAIRS RE-KEYED (port-scratch/brief_stageK.md, parts K2 and K3;
+# port-scratch/stageK/RESUME.md). RE-ASKED at the tip a4a763ddef (jars-KT: every jar jars-T18's but the FFI jar, whose
+# one differing entry is the embedded library; the library J3's, 8f6cdd61...) over the identity oracle's hits as
+# frozen at stage J (rust/oracles/identity/hits.tsv 526f845c..., fdd4493ea0; the stage K re-probe at the tip moved
+# none of them): two runs (A, B --texts) byte-identical, and byte-identical to J3's re-ask on all four files. THE
+# QUERY PAIRS' RE-KEY: 33,251 pairs (33,484 with the cases' 233), every one the staged re-take's (asked over
+# b7aaf9065a's identity), each line as staged and in the same order: none dropped, none added -- between the two
+# identities 60 (t: query, t: model) pairs went and 1 came, none of them with a question-set model, so both hold the
+# same 34,474 pairs whose model is a question-set text. Lines: models.tsv 74,630 (74,570 keys; a text both a question
+# and a case is asked twice), queries.tsv 33,484, models.editions.tsv 149,260, queries.editions.tsv 66,968. ASKED OF
+# MAIN (main's Java at 2a35b99442 on its own jars, J1's entry compiled against them: the models stage J's main B run,
+# the queries re-asked over the same pairs at stage K), read form by form where main's hash differs from the head's:
+# models ERR-ONLY 1,424, MAIN-ANSWERS 1, MAIN-REFUSES 208; queries ERR-ONLY 41, MAIN-ANSWERS 1; models.editions
+# ERR-ONLY 2,848, MAIN-ANSWERS 2, MAIN-REFUSES 416; queries.editions ERR-ONLY 82, MAIN-ANSWERS 2 (ERR-ONLY: the sides
+# differ only in error words or classes; MAIN-REFUSES: main refuses or crashes where the head answers or refuses
+# otherwise; MAIN-ANSWERS: only t::tdsLongRow's model, '#TDS a 1,2#' (374d4e08bc34): 6 keys (models 1, models.editions
+# 2, queries 1, queries.editions 2), the ruled Q3 (c) (RESORT section 6; ruling 60): main types the query and crashes
+# at plan, the port refuses at typing (1291547369's TdsChecker, kept)). No test reads this store yet (the Rust typer,
+# lite-spec, will). Previous SHA-256s: models.tsv 234abc976d8a81e74554ecbb6616ff82210df4754c42f2947d1452587dc04cf4,
+# queries.tsv a0b13c376993df7cba458ee2c01f1d3b4ddde7fc244586138ed274ffbd6aeaab, models.editions.tsv
+# 2db203089d9cca226c2ab606d0503788e5cd450242ff8449d2d652b8881a19a9, queries.editions.tsv
+# 2b34d27cb463a8109a1ec1522a8c2a0d35959c68bc6afd7925637ed785b76346.
+# STAGE K (2026-12-16), LANDED (end)
