@@ -710,7 +710,11 @@ fn merged(s: &SqlSelect, bare: BareLabel, queried: Queried) -> Result<Option<Sql
 /// 2026-11-04, #169): a chain of selects each over the one below that keep every row is a set of values over the
 /// bottom's rows, each defined once and computed at the lowest level its reads allow, the chain written again as those
 /// levels -- only for a chain with windows, where it has fewer levels than it had and no more than twice its nodes.
-/// Not on the engine-text printers.
+/// A level's WHERE that only checks (each conjunct TRUE or a raise, which drops no row: the #TS library's check once a
+/// line) keeps the chain going, the check written again as a WHERE where its reads are; and a chain's top whose QUALIFY
+/// holds a check beside its other filters is laid out with the check read as a WHERE and those filters as its WHERE
+/// above every window, its ORDER BY kept, at as many levels as it had (main's #289, the plan's step C2, merged
+/// 2026-12-16 at `5947f98e7b`). Not on the engine-text printers.
 #[derive(Debug)]
 pub struct SelectLayers {
     bare: BareLabel,
@@ -728,11 +732,154 @@ impl SqlRewriter for SelectLayers {
     }
 
     fn select(&mut self, s: SqlSelect) -> Result<Rw<SqlQuery>, Refusal> {
-        match laid_out(&s, self.bare)? {
+        let mut out = laid_out(&s, self.bare, false)?;
+        if out.is_none() && s.qualify.is_some() && s.r#where.is_none() {
+            out = checked_where_its_reads_are(&s, self.bare)?;
+        }
+        match out {
             Some(out) => Ok(Rw::New(build::query(out))),
             None => same(s),
         }
     }
+}
+
+/// A chain's top whose QUALIFY holds a check ([`checks_only`]: TRUE or a raise on every row, a window in its condition
+/// -- the #TS library's check once a line) and other filters that read no window (the answer's own), laid out as though
+/// the check were its WHERE: the check's window a value of the level its reads allow and the check a WHERE above it,
+/// never at the top over every column the statement computes; each other filter stays the top's, a WHERE above every
+/// window the chain computes (Java's `checkedWhereItsReadsAre`, main's #289, the plan's step C2, merged 2026-12-16 at
+/// `5947f98e7b`). Exact: the check drops no row, so every level of the chain holds the top's rows. Its ORDER BY is
+/// kept, each key one of the top's columns read by its name; none where it is anything else, or where the chain does
+/// not lay out. Any select's QUALIFY is a top's here, at any depth of the statement.
+fn checked_where_its_reads_are(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> {
+    let Some(check) = &top.qualify else {
+        return Ok(None);
+    };
+    if top.distinct || !top.group_by.is_empty() || top.having.is_some() || top.limit.is_some() || top.offset.is_some() {
+        return Ok(None);
+    }
+    // its conjuncts: at least one check, and every other a filter that reads no window (it stays the top's, a WHERE
+    // above every window the chain computes)
+    let parts = conjuncts(check);
+    if !parts.iter().any(|c| checks_only(c)) || parts.iter().any(|c| !checks_only(c) && windowed(c)) {
+        return Ok(None);
+    }
+    let mut key_names = Vec::with_capacity(top.order_by.len());
+    for k in &top.order_by {
+        // Java's loop: the first projection of the key's expression, its output name
+        match top.projections.iter().find(|p| p.expr == k.expr).and_then(output_name) {
+            Some(name) => key_names.push(name),
+            None => return Ok(None),
+        }
+    }
+    // laid out even with no fewer levels: what it saves is the window over the whole statement
+    let staged = build::select(SqlSelect {
+        qualify: None,
+        order_by: Vec::new(),
+        r#where: Some(check.clone()),
+        ..top.clone()
+    })?;
+    let Some(laid) = laid_out(&staged, bare, true)? else {
+        return Ok(None);
+    };
+    let mut keys = Vec::with_capacity(key_names.len());
+    for (i, name) in key_names.iter().enumerate() {
+        let Some(p) = laid
+            .projections
+            .iter()
+            .find(|p| output_name(p).as_deref() == Some(name.as_str()))
+        else {
+            return Ok(None);
+        };
+        let k = &top.order_by[i];
+        keys.push(SortKey {
+            expr: p.expr.clone(),
+            ascending: k.ascending,
+            null_order: k.null_order,
+            output_name: k.output_name.clone(),
+        });
+    }
+    Ok(Some(if keys.is_empty() {
+        laid
+    } else {
+        build::select(SqlSelect { order_by: keys, ..laid })?
+    }))
+}
+
+/// `e`'s conjuncts, each parenthesis and AND opened (Java's `Conditions.conjuncts`, main's, merged 2026-12-16 at
+/// `5947f98e7b`).
+fn conjuncts(e: &SqlExpr) -> Vec<&SqlExpr> {
+    fn bare<'a>(e: &'a SqlExpr, out: &mut Vec<&'a SqlExpr>) {
+        match e {
+            SqlExpr::Group { inner, .. } => bare(inner, out),
+            SqlExpr::Call {
+                r#fn: SqlFn::And, args, ..
+            } => args.iter().for_each(|a| bare(a, out)),
+            _ => out.push(e),
+        }
+    }
+    let mut out = Vec::new();
+    bare(e, &mut out);
+    out
+}
+
+/// Whether `w` keeps every row: each of its conjuncts a CASE whose arms are each TRUE or a raise (the #TS library's
+/// checks once a line, `CASE WHEN n > 1 THEN <raise> ELSE TRUE END`; Java's `checksOnly`, main's #289, merged
+/// 2026-12-16 at `5947f98e7b`). Such a WHERE drops no row; a row it does not keep it refuses.
+fn checks_only(w: &SqlExpr) -> bool {
+    conjuncts(w).into_iter().all(|c| {
+        let SqlExpr::Case {
+            whens,
+            otherwise: Some(otherwise),
+            ..
+        } = c
+        else {
+            return false;
+        };
+        whens
+            .iter()
+            .map(|x| &x.then)
+            .chain(std::iter::once(otherwise.as_ref()))
+            .all(|a| {
+                let bare = match a {
+                    SqlExpr::Group { inner, .. } => inner.as_ref(),
+                    _ => a,
+                };
+                matches!(bare, SqlExpr::BoolLit { value: true, .. }) || matches!(bare.r#type(), TypeFact::Raises)
+            })
+    })
+}
+
+/// Whether the top's filter `d` is read at the top, `levels`, as the column of a value the chain computes below it -- a
+/// column of the bottom's source, a window, a value of its own -- never its expression written again there (Java's
+/// `readAsAColumn`, main's #289, merged 2026-12-16 at `5947f98e7b`).
+fn read_as_a_column(d: &Def, levels: i64) -> bool {
+    (d.base || d.own()) && d.level.max(1) < levels
+}
+
+/// `e`, a value of `level`, with each of its reads the value `below` names for it; none where it reads anything but a
+/// column of the level's one subselect (Java's `Resolve.read`).
+fn resolve_read(e: SqlExpr, level: &SqlSelect, below: &HashMap<String, usize>) -> Result<Option<SqlExpr>, Refusal> {
+    let alias = subselect_alias(level)?;
+    let mut refused = false;
+    let out = walk(e, |x| {
+        let SqlExpr::Column(c) = &x else {
+            return Ok(Rw::Same(x));
+        };
+        let d = if c.table.as_deref() == Some(alias) {
+            below.get(&c.name)
+        } else {
+            None
+        };
+        match d {
+            Some(&d) => Ok(Rw::New(reference(d))),
+            None => {
+                refused = true;
+                Ok(Rw::Same(x))
+            }
+        }
+    })?;
+    Ok(if refused { None } else { Some(out) })
 }
 
 /// The table of a value's read inside this pass: no SQL name.
@@ -1073,8 +1220,8 @@ fn plain(e: &SqlExpr) -> bool {
     }
 }
 
-/// Whether `s` is a level of a chain: it keeps its source's rows (a WHERE only where `bottom`), and every value of it
-/// is a named, qualified reading that raises nothing.
+/// Whether `s` is a level of a chain: it keeps its source's rows (a WHERE only where `bottom`, or one that only checks:
+/// [`checks_only`], main's #289), and every value of it is a named, qualified reading that raises nothing.
 fn keeps_rows(s: &SqlSelect, bottom: bool) -> bool {
     if s.projections.is_empty()
         || s.distinct
@@ -1084,7 +1231,7 @@ fn keeps_rows(s: &SqlSelect, bottom: bool) -> bool {
         || !s.order_by.is_empty()
         || s.limit.is_some()
         || s.offset.is_some()
-        || (s.r#where.is_some() && !bottom)
+        || s.r#where.as_ref().is_some_and(|w| !bottom && !checks_only(w))
     {
         return false;
     }
@@ -1108,17 +1255,32 @@ fn subselect_alias(s: &SqlSelect) -> Result<&str, Refusal> {
 }
 
 /// `top` and the chain below it laid out again, or none where it is not a chain or has no fewer levels (Java's
-/// `laidOut`).
-fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refusal> {
-    // the chain, top first: levels each over the next as its one subselect, keeping its rows
-    if !keeps_rows(top, false) {
+/// `laidOut`; `top_checked`, a top whose QUALIFY [`checked_where_its_reads_are`] reads as its WHERE: no more levels, an
+/// equal number allowed -- main's #289, merged 2026-12-16 at `5947f98e7b`).
+fn laid_out(top: &SqlSelect, bare: BareLabel, top_checked: bool) -> Result<Option<SqlSelect>, Refusal> {
+    // the chain, top first: levels each over the next as its one subselect, keeping its rows (a top checked: its WHERE
+    // its QUALIFY, checks and the filters that stay its own)
+    let kept = if top_checked {
+        keeps_rows(
+            &SqlSelect {
+                r#where: None,
+                ..top.clone()
+            },
+            false,
+        )
+    } else {
+        keeps_rows(top, false)
+    };
+    if !kept {
         return Ok(None);
     }
     let mut chain: Vec<&SqlSelect> = vec![top];
     let mut at = top;
     loop {
-        let next = match (&at.r#where, &at.from) {
-            (None, SqlSource::Subselect { inner, .. }) => match inner.as_ref() {
+        // Java's `at == top`: the chain's first step alone, from the top
+        let below_too = (chain.len() == 1 && top_checked) || at.r#where.as_ref().is_none_or(checks_only);
+        let next = match &at.from {
+            SqlSource::Subselect { inner, .. } if below_too => match inner.as_ref() {
                 SqlQuery::Select(inn) if keeps_rows(inn, true) => Some(inn.as_ref()),
                 _ => None,
             },
@@ -1139,32 +1301,51 @@ fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refus
     // each value once, bottom up: each level's columns by name, each read of the level below its value
     let mut v = Defs::default();
     let mut below: Option<HashMap<String, usize>> = None;
-    for level in chain.iter().rev() {
+    let mut checks: Vec<usize> = Vec::new();
+    let mut top_filters: Vec<usize> = Vec::new();
+    for i in (0..chain.len()).rev() {
+        let level = chain[i];
+        if let Some(w) = level.r#where.as_ref().filter(|_| i == 0 && top_checked) {
+            // the top's QUALIFY: each check read where its reads are, each other conjunct the top's own filter
+            let at = below
+                .as_ref()
+                .ok_or_else(|| Refusal::null_pointer("a checked top with no level below"))?;
+            for part in conjuncts(w) {
+                let Some(c) = resolve_read(part.clone(), level, at)? else {
+                    return Ok(None);
+                };
+                let d = v.intern(c)?;
+                let into = if checks_only(part) {
+                    &mut checks
+                } else {
+                    &mut top_filters
+                };
+                if !into.contains(&d) {
+                    into.push(d);
+                }
+            }
+        } else if let Some(w) = level.r#where.as_ref().filter(|_| i < chain.len() - 1) {
+            // a check of a level above the bottom: TRUE on every row, or a raise -- the rows it is read on are the
+            // level's, which are the bottom's, so it is the same check read again as a WHERE where its reads are
+            let at = below
+                .as_ref()
+                .ok_or_else(|| Refusal::null_pointer("a checked level with no level below"))?;
+            let Some(c) = resolve_read(w.clone(), level, at)? else {
+                return Ok(None);
+            };
+            let check = v.intern(c)?;
+            // the same check read at two levels is one check, written once
+            if !checks.contains(&check) {
+                checks.push(check);
+            }
+        }
         let mut mine = HashMap::new();
         for p in &level.projections {
             let mut e = p.expr.clone();
             if let Some(below) = &below {
-                let alias = subselect_alias(level)?;
-                let mut refused = false;
-                e = walk(e, |x| {
-                    let SqlExpr::Column(c) = &x else {
-                        return Ok(Rw::Same(x));
-                    };
-                    let d = if c.table.as_deref() == Some(alias) {
-                        below.get(&c.name)
-                    } else {
-                        None
-                    };
-                    match d {
-                        Some(&d) => Ok(Rw::New(reference(d))),
-                        None => {
-                            refused = true;
-                            Ok(Rw::Same(x))
-                        }
-                    }
-                })?;
-                if refused {
-                    return Ok(None);
+                match resolve_read(e, level, below)? {
+                    Some(read) => e = read,
+                    None => return Ok(None),
                 }
             } else if reads_table(&e, REF) {
                 return Ok(None);
@@ -1194,7 +1375,7 @@ fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refus
     }
     // the values the top reads, each one's readers counted; each one's size where written into its reader
     let mut reached = HashSet::new();
-    for &d in &tops {
+    for &d in tops.iter().chain(&checks).chain(&top_filters) {
         v.defs[d].uses += 1;
         v.reach(d, &mut reached);
     }
@@ -1222,25 +1403,57 @@ fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refus
         v.defs[d].level = l;
     }
     let mut levels: i64 = 1;
-    for &d in &tops {
+    for &d in tops.iter().chain(&checks) {
         levels = levels.max(v.defs[d].level.max(1));
+    }
+    // the top's own filter: a WHERE above every window of the chain (it read their values, the check's count among
+    // them, over every row)
+    if !top_filters.is_empty() {
+        for d in 0..v.defs.len() {
+            if v.defs[d].window && reached.contains(&d) {
+                levels = levels.max(v.defs[d].level + 1);
+            }
+        }
+        for &d in &top_filters {
+            levels = levels.max(v.defs[d].level.max(1));
+        }
     }
     // a value that may raise is computed whoever reads it, on every row, as its level computed it before: below the
     // top, whose columns are the chain's
     let mut raising = Vec::new();
     for d in 0..v.defs.len() {
-        if v.defs[d].raises && !tops.contains(&d) {
+        if v.defs[d].raises && !tops.contains(&d) && !checks.contains(&d) && !top_filters.contains(&d) {
             raising.push(d);
             levels = levels.max(v.defs[d].level + 1);
         }
     }
-    // written again only where it has fewer levels
-    if levels >= chain.len() as i64 {
+    // written again only where it has fewer levels; a checked top at as many levels too, which takes the check's
+    // window off the statement's top (main's #289, C2)
+    let chain_levels = chain.len() as i64;
+    if if top_checked {
+        levels > chain_levels
+    } else {
+        levels >= chain_levels
+    } {
         return Ok(None);
     }
     for &d in &raising {
         let at = v.defs[d].level + 1;
         v.read(d, at);
+    }
+    // each check a WHERE of the lowest level its reads allow, never a column (an unread column an engine may skip)
+    for &d in &checks {
+        let at = v.defs[d].level.max(1);
+        v.compute_at(d, at);
+    }
+    // a filter that is a value of the chain (a column of the bottom's source, a window, a value of its own) is read as
+    // that value's column, never written again at the top: its expression reads the levels below
+    for &d in &top_filters {
+        if read_as_a_column(&v.defs[d], levels) {
+            v.read(d, levels);
+        } else {
+            v.compute_at(d, levels);
+        }
     }
     // which values are columns, and up to which level each is carried
     for &d in &tops {
@@ -1355,11 +1568,31 @@ fn laid_out(top: &SqlSelect, bare: BareLabel) -> Result<Option<SqlSelect>, Refus
                 None,
             ),
         };
+        let mut level_where = if k == 1 { bottom.r#where.clone() } else { None };
+        let and = |w: Option<SqlExpr>, c: SqlExpr| match w {
+            None => c,
+            Some(w) => build::call(SqlFn::And, vec![w, c]),
+        };
+        for &d in &checks {
+            if v.defs[d].level.max(1) == k {
+                level_where = Some(and(level_where, v.write(d, k, alias)?));
+            }
+        }
+        if k == levels {
+            for &d in &top_filters {
+                let c = if read_as_a_column(&v.defs[d], levels) {
+                    v.column_of(d, alias)?
+                } else {
+                    v.write(d, k, alias)?
+                };
+                level_where = Some(and(level_where, c));
+            }
+        }
         out = Some(select_of(
             ps,
             false,
             source,
-            if k == 1 { bottom.r#where.clone() } else { None },
+            level_where,
             Vec::new(),
             None,
             None,
