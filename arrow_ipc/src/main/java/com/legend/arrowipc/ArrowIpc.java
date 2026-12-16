@@ -110,9 +110,6 @@ public final class ArrowIpc {
         return frame(message(b, RECORD_BATCH, batch, body.size(), md), body.toByteArray());
     }
 
-    /** Eight zeros: a buffer's or the metadata's padding to 8 bytes. */
-    private static final byte[] ZEROS = new byte[8];
-
     /**
      * {@link #recordBatch}'s message written to {@code out} as it is made, the same bytes: its head and metadata, then
      * each buffer straight from the layout's own array, padded to 8 bytes -- no body assembled and no frame copied
@@ -144,13 +141,14 @@ public final class ArrowIpc {
         int md = metadata.isEmpty() ? 0 : keyValues(b, metadata);
         byte[] message = message(b, RECORD_BATCH, batch, bodyLength, md);
         int padded = (int) pad8(8 + message.length) - 8;
+        byte[] zeros = new byte[8];   // a buffer's or the metadata's padding to 8 bytes (no static array: mutable state)
         out.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(-1).putInt(padded).array());
         out.write(message);
-        out.write(ZEROS, 0, padded - message.length);
+        out.write(zeros, 0, padded - message.length);
         for (int i = 0; i < n; i++) {
             int length = (int) lengths[i];
             out.write(layout.buffers.get(i), 0, length);
-            out.write(ZEROS, 0, (int) (pad8(length) - length));
+            out.write(zeros, 0, (int) (pad8(length) - length));
         }
     }
 

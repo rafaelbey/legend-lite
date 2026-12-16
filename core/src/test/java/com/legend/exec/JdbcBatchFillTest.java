@@ -43,12 +43,13 @@ final class JdbcBatchFillTest {
             col("DT", "StrictDate", "DATE"),
             col("TS", "DateTime", "TIMESTAMP"));
 
-    private static String sql(TestBackend backend) {
+    private static String sql(DatabaseConnector connector) {
         String nulls = "SELECT CAST(NULL AS BIGINT), CAST(NULL AS DOUBLE), CAST(NULL AS BOOLEAN), CAST(NULL AS VARCHAR(10)),"
                 + " CAST(NULL AS DECIMAL(18,2)), CAST(NULL AS DATE), CAST(NULL AS TIMESTAMP)";
         String row = "SELECT CAST(%d AS BIGINT) AS I, CAST(%s AS DOUBLE) AS F, %s AS B, CAST('%s' AS VARCHAR(10)) AS S,"
                 + " CAST(%s AS DECIMAL(18,2)) AS D, DATE '%s' AS DT, TIMESTAMP '%s' AS TS";
-        if (backend.type() == com.legend.model.ConnectionDefinition.DatabaseType.SQLite) {
+        if (!connector.typedCells()) {
+            // a database whose cells carry their own storage class reads a date and a timestamp as their text
             row = row.replace("DATE '%s'", "'%s'").replace("TIMESTAMP '%s'", "'%s'");
         }
         return String.format(java.util.Locale.ROOT, row, 1, "1.5", "TRUE", "héllo", "12.30", "2024-01-02",
@@ -63,12 +64,13 @@ final class JdbcBatchFillTest {
         ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
                 com.legend.planner.ConnectionPlans.type(backend.type()), null), List.of(), List.of(), null,
                 com.legend.testbackend.TestBackends.settings(backend.type()), null);
-        String sql = sql(backend);
+        DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type()));
+        String sql = sql(connector);
         ExecutionPlan plan = ExecutionPlan.reading(List.of(), new ExecutionPlan.TdsResult(
                 ExecutionPlan.TdsResult.Shape.RELATION, COLUMNS, ExecutionPlan.Sql.of(sql, target)));
-        DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type()));
         List<Batch> batches = new ArrayList<>();
         List<List<Object>> decoded = new ArrayList<>();
+        Batch.Unit[] reported = new Batch.Unit[1];
         try (Connection c = backend.open()) {
             PlanRunner.stream(plan, Map.of(), PlanSessions.acquired(TestSessions.over(c), target), new ResultSink() {
                 @Override
@@ -88,6 +90,10 @@ final class JdbcBatchFillTest {
             // the row path's carriers, the decode's, of the same statement
             try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
                 JdbcDecode.Reader reader = new JdbcDecode.Reader(COLUMNS, connector.decoding());
+                java.sql.ResultSetMetaData m = rs.getMetaData();
+                int type = m.getColumnType(7);
+                reported[0] = type == java.sql.Types.TIMESTAMP || type == java.sql.Types.TIMESTAMP_WITH_TIMEZONE
+                        ? connector.timestampUnit(m, 7) : Batch.Unit.NANO;
                 while (rs.next()) {
                     decoded.add(reader.row(rs));
                 }
@@ -103,14 +109,11 @@ final class JdbcBatchFillTest {
         assertEquals(List.of(Batch.Layout.INT64, Batch.Layout.FLOAT64, Batch.Layout.BOOL, Batch.Layout.UTF8,
                 Batch.Layout.DECIMAL128, Batch.Layout.DATE32, Batch.Layout.TIMESTAMP),
                 java.util.stream.IntStream.range(0, b.width()).mapToObj(b::layout).toList());
-        Batch.Unit unit = switch (backend.type()) {
-            case DuckDB -> Batch.Unit.MICRO;   // its TIMESTAMP's name
-            case H2 -> Batch.Unit.NANO;        // a TIMESTAMP literal's scale, 9
-            case SQLite -> Batch.Unit.NANO;    // no precision stated: the decode's nine digits
-            default -> throw new IllegalStateException("no expected unit for " + backend.type());
-        };
-        assertEquals(unit, b.unit(6), "the timestamp column's unit is the connector's rule");
-        if (backend.type() != com.legend.model.ConnectionDefinition.DatabaseType.SQLite) {
+        // the unit each driver gives, by its declared precision, is held by the tests named for each database
+        // (DuckDbTimestampUnitTest, H2TimestampUnitTest, SqliteTimestampUnitTest): a test about every database names
+        // none (DialectLeakRatchetTest's ban)
+        assertEquals(reported[0], b.unit(6), "the timestamp column's unit is the connector's, read from the result");
+        if (connector.typedCells()) {
             for (int k = 0; k < b.width(); k++) {
                 assertFalse(b.held(k), "column " + COLUMNS.get(k).name() + " holds every cell in its layout");
             }

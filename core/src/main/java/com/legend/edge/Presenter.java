@@ -351,7 +351,8 @@ public final class Presenter {
                 writer.batch(batch);
                 return;
             }
-            com.legend.result.Batch.Builder out = com.legend.result.Batch.builderLike(batch, batch.size());
+            com.legend.result.Batch.Builder out = com.legend.result.Batch.builder(batch.columns(), batch.units(),
+                    batch.size());
             for (int row = 0; row < batch.size(); row++) {
                 List<Object> cells = new java.util.ArrayList<>(columns.size());
                 for (int i = 0; i < columns.size(); i++) {

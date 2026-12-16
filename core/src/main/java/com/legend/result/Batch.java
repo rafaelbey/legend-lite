@@ -334,11 +334,6 @@ public final class Batch {
         return new Builder(columns, units, capacity);
     }
 
-    /** A batch of {@code like}'s columns and units being filled, up to {@code capacity} rows. */
-    public static Builder builderLike(Batch like, int capacity) {
-        return new Builder(like.columns, like.units(), capacity);
-    }
-
     /** Fills a batch row by row; {@link #build} hands it over and the builder is spent. */
     public static final class Builder {
         private final List<ExecutionPlan.Column> columns;

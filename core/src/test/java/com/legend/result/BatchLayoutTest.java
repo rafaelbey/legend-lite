@@ -268,7 +268,8 @@ class BatchLayoutTest {
         Batch b = host.build();
         assertEquals(Batch.Unit.NANO, b.unit(0), "a host's carriers hold nine digits: nanoseconds");
         assertFalse(b.held(0));
-        assertEquals(Batch.Unit.NANO, Batch.builderLike(b, 1).build().unit(0), "a builder like a batch keeps its units");
+        assertEquals(Batch.Unit.NANO, Batch.builder(b.columns(), b.units(), 1).build().unit(0),
+                "a builder of a batch's units keeps them");
         assertThrows(IllegalStateException.class, () -> b.unit(1));
     }
 }
