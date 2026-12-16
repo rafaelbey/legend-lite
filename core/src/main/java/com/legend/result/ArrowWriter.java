@@ -65,12 +65,24 @@ public final class ArrowWriter implements ResultSink {
         this(out, columns -> schemaMetadata);
     }
 
+    /** {@inheritDoc} A host's batches: each timestamp column in nanoseconds ({@link Batch#hostUnits}). */
     @Override
     public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+        columns(columns, Batch.hostUnits(columns));
+    }
+
+    /** {@inheritDoc} Each timestamp column's field in the unit its session answers (D20: the column's own). */
+    @Override
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.@com.legend.base.Nullable Unit> units)
+            throws IOException {
+        if (units.size() != columns.size()) {
+            throw new IllegalArgumentException(units.size() + " units for " + columns.size() + " columns");
+        }
         List<Enc> encs = new ArrayList<>(columns.size());
         List<ArrowField> fields = new ArrayList<>(columns.size());
-        for (ExecutionPlan.Column c : columns) {
-            Enc e = encoder(c, c.name(), facts(c));
+        for (int i = 0; i < columns.size(); i++) {
+            ExecutionPlan.Column c = columns.get(i);
+            Enc e = encoder(c, c.name(), facts(c), units.get(i));
             encs.add(e);
             fields.add(e.field());
         }
@@ -78,6 +90,9 @@ public final class ArrowWriter implements ResultSink {
         out.write(ArrowIpc.schema(fields, new LinkedHashMap<>(metadata.apply(columns))));
     }
 
+    /** {@inheritDoc} A scalar column the batch holds in Arrow's layout, every cell in it, is framed as it is: its own
+     *  validity, offsets and values, read by no cell and copied into no array of the writer's (phase 5.1's proof 6);
+     *  every other column is written a cell at a time, as before. */
     @Override
     public void batch(Batch batch) throws IOException {
         ArrowIpc.Layout layout = new ArrowIpc.Layout();
@@ -85,7 +100,19 @@ public final class ArrowWriter implements ResultSink {
         for (int i = 0; i < encoders.size(); i++) {
             int column = i;
             Enc enc = encoders.get(i);
-            if (enc instanceof UnionOf u) {
+            if (enc instanceof Timestamps t && batch.layout(i) == Batch.Layout.TIMESTAMP && batch.unit(i) != t.unit) {
+                throw new IllegalStateException("column '" + t.column.name() + "': a batch in " + batch.unit(i)
+                        + " for a stream whose field is in " + t.unit + " (the units are the session's, told with the"
+                        + " columns)");
+            }
+            if (enc.framesAsIs(batch, i)) {
+                layout.node(n, batch.nullCount(i));
+                layout.buffer(batch.validityArray(i), batch.validityLength(i));
+                if (enc instanceof Text) {
+                    layout.buffer(batch.offsetsArray(i), 4 * (n + 1));
+                }
+                layout.buffer(batch.valuesArray(i), batch.valuesLength(i));
+            } else if (enc instanceof UnionOf u) {
                 u.layout(n, row -> batch.get(row, column), row -> batch.tag(row, column), layout);
             } else {
                 enc.layout(n, row -> batch.get(row, column), layout);
@@ -254,7 +281,10 @@ public final class ArrowWriter implements ResultSink {
         return null;
     }
 
-    private Enc encoder(ExecutionPlan.Column c, String name, Map<String, String> metadata) {
+    /** {@code c}'s encoder; {@code unit} a top-level timestamp column's, its session's (a nested one's cells are a
+     *  structure's carriers, nine digits: nanoseconds). */
+    private Enc encoder(ExecutionPlan.Column c, String name, Map<String, String> metadata,
+            Batch.@com.legend.base.Nullable Unit unit) {
         return switch (kind(c)) {
             case INT64 -> new Int64(name, metadata, c);
             case HUGEINT -> new Decimal128(name, metadata, c, 38, 0);
@@ -267,27 +297,29 @@ public final class ArrowWriter implements ResultSink {
             case BOOLS -> new Bools(name, metadata, c);
             case TEXT -> new Text(name, metadata, c, Text.Form.TEXT);
             case DATE32 -> new Date32(name, metadata, c);
-            case TIMESTAMP -> new TimestampNanos(name, metadata, c);
+            case TIMESTAMP -> new Timestamps(name, metadata, c, java.util.Objects.requireNonNull(unit,
+                    () -> "column '" + c.name() + "' is a timestamp, and its unit was not told"));
             case PURE_TEXT -> new Text(name, metadata, c, Text.Form.PURE);
             case TIME64 -> new Time64(name, metadata, c);
             case JSON_TEXT -> new Text(name, metadata, c, Text.Form.JSON);
-            case LIST -> new ListOf(name, metadata, c, encoder(RowDecode.element(c), "item", Map.of()));
+            case LIST -> new ListOf(name, metadata, c, encoder(RowDecode.element(c), "item", Map.of(), Batch.Unit.NANO));
             case STRUCT -> {
                 List<Enc> fields = new ArrayList<>();
                 for (ExecutionPlan.Column f : RowDecode.fields(c)) {
-                    fields.add(encoder(f, f.name(), Map.of()));
+                    fields.add(encoder(f, f.name(), Map.of(), Batch.Unit.NANO));
                 }
                 yield new StructOf(name, metadata, c, fields);
             }
             case MAP -> {
                 ExecutionPlan.Column[] kv = RowDecode.mapSlots(c);
-                yield new MapOf(name, metadata, c, encoder(kv[0], "key", Map.of()), encoder(kv[1], "value", Map.of()));
+                yield new MapOf(name, metadata, c, encoder(kv[0], "key", Map.of(), Batch.Unit.NANO),
+                        encoder(kv[1], "value", Map.of(), Batch.Unit.NANO));
             }
             case UNION -> {
                 List<ExecutionPlan.Column> slots = RowDecode.taggedSlots(c);
                 List<Enc> members = new ArrayList<>(slots.size());
                 for (ExecutionPlan.Column s : slots) {
-                    members.add(encoder(s, s.type(), Map.of("legend.kind", s.type())));
+                    members.add(encoder(s, s.type(), Map.of("legend.kind", s.type()), Batch.Unit.NANO));
                 }
                 yield new UnionOf(name, metadata, c, members);
             }
@@ -318,7 +350,7 @@ public final class ArrowWriter implements ResultSink {
     // ---- the encoders: one per Arrow type this writer emits -----------------------------------------------------
 
     /** One array's encoder: its field, and the layout of {@code n} values read by {@code cells} (null for a null). */
-    private abstract static sealed class Enc permits Int64, Float64, Bools, Decimal128, Text, Date32, TimestampNanos,
+    private abstract static sealed class Enc permits Int64, Float64, Bools, Decimal128, Text, Date32, Timestamps,
             Time64, ListOf, StructOf, MapOf, UnionOf {
         final ArrowField field;
         final ExecutionPlan.Column column;
@@ -333,6 +365,17 @@ public final class ArrowWriter implements ResultSink {
         }
 
         abstract void layout(int n, IntFunction<Object> cells, ArrowIpc.Layout out);
+
+        /** Whether {@code batch}'s column {@code i} is framed as it is: held in this array's own layout, every cell in
+         *  it (none held beside it). */
+        boolean framesAsIs(Batch batch, int i) {
+            return false;
+        }
+
+        /** Whether {@code batch} holds column {@code i} as {@code layout}, every cell in it. */
+        static boolean heldAs(Batch batch, int i, Batch.Layout layout) {
+            return batch.layout(i) == layout && !batch.held(i);
+        }
 
         /** The node and the validity buffer of {@code n} values. */
         static void nullable(int n, IntFunction<Object> cells, ArrowIpc.Layout out) {
@@ -350,6 +393,11 @@ public final class ArrowWriter implements ResultSink {
     private static final class Int64 extends Enc {
         Int64(String name, Map<String, String> metadata, ExecutionPlan.Column c) {
             super(new ArrowField(name, new ArrowType.Int(64, true), true, List.of(), metadata), c);
+        }
+
+        @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return heldAs(batch, i, Batch.Layout.INT64);
         }
 
         @Override
@@ -375,6 +423,11 @@ public final class ArrowWriter implements ResultSink {
         }
 
         @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return heldAs(batch, i, Batch.Layout.FLOAT64);
+        }
+
+        @Override
         void layout(int n, IntFunction<Object> cells, ArrowIpc.Layout out) {
             nullable(n, cells, out);
             double[] v = new double[n];
@@ -393,6 +446,11 @@ public final class ArrowWriter implements ResultSink {
     private static final class Bools extends Enc {
         Bools(String name, Map<String, String> metadata, ExecutionPlan.Column c) {
             super(new ArrowField(name, new ArrowType.Bool(), true, List.of(), metadata), c);
+        }
+
+        @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return heldAs(batch, i, Batch.Layout.BOOL);
         }
 
         @Override
@@ -418,6 +476,15 @@ public final class ArrowWriter implements ResultSink {
             super(new ArrowField(name, new ArrowType.Decimal(precision, scale, 128), true, List.of(), metadata), c);
             this.precision = precision;
             this.scale = scale;
+        }
+
+        @Override
+        boolean framesAsIs(Batch batch, int i) {
+            if (!heldAs(batch, i, Batch.Layout.DECIMAL128)) {
+                return false;
+            }
+            int[] ps = batch.decimal(i);
+            return ps[0] == precision && ps[1] == scale;
         }
 
         @Override
@@ -477,6 +544,11 @@ public final class ArrowWriter implements ResultSink {
         Text(String name, Map<String, String> metadata, ExecutionPlan.Column c, Form form) {
             super(new ArrowField(name, new ArrowType.Utf8(), true, List.of(), metadata), c);
             this.form = form;
+        }
+
+        @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return form == Form.TEXT && heldAs(batch, i, Batch.Layout.UTF8);
         }
 
         @Override
@@ -557,6 +629,11 @@ public final class ArrowWriter implements ResultSink {
         }
 
         @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return heldAs(batch, i, Batch.Layout.DATE32);
+        }
+
+        @Override
         void layout(int n, IntFunction<Object> cells, ArrowIpc.Layout out) {
             nullable(n, cells, out);
             int[] v = new int[n];
@@ -572,14 +649,27 @@ public final class ArrowWriter implements ResultSink {
         }
     }
 
-    /** timestamp[ns, UTC]: a time-bearing date as nanoseconds since the epoch (Arrow's representation of the instant;
-     *  lite's DateTime holds nine digits). A date of no time of day is refused by name (nothing here invents
-     *  midnight); an instant outside the 64-bit nanosecond range (years before 1678 or after 2261) is refused by
-     *  name. */
-    private static final class TimestampNanos extends Enc {
-        TimestampNanos(String name, Map<String, String> metadata, ExecutionPlan.Column c) {
-            super(new ArrowField(name, new ArrowType.Timestamp(ArrowType.TimeUnit.NANOSECOND, "UTC"), true,
-                    List.of(), metadata), c);
+    /** timestamp[unit, UTC]: a time-bearing date as a count of the column's unit since the epoch (Arrow's
+     *  representation of the instant; the unit the column's own, D20, its session's -- nanoseconds, lite's DateTime's
+     *  nine digits, until phase 5.1's spike). A date of no time of day is refused by name (nothing here invents
+     *  midnight); an instant finer than the unit, or outside the 64-bit range of its unit (for nanoseconds, years
+     *  before 1678 or after 2261), is refused by name: a value is never cut. */
+    private static final class Timestamps extends Enc {
+        final Batch.Unit unit;
+
+        Timestamps(String name, Map<String, String> metadata, ExecutionPlan.Column c, Batch.Unit unit) {
+            super(new ArrowField(name, new ArrowType.Timestamp(switch (unit) {
+                case SECOND -> ArrowType.TimeUnit.SECOND;
+                case MILLI -> ArrowType.TimeUnit.MILLISECOND;
+                case MICRO -> ArrowType.TimeUnit.MICROSECOND;
+                case NANO -> ArrowType.TimeUnit.NANOSECOND;
+            }, "UTC"), true, List.of(), metadata), c);
+            this.unit = unit;
+        }
+
+        @Override
+        boolean framesAsIs(Batch batch, int i) {
+            return heldAs(batch, i, Batch.Layout.TIMESTAMP) && batch.unit(i) == unit;
         }
 
         @Override
@@ -621,11 +711,17 @@ public final class ArrowWriter implements ResultSink {
                 }
                 long seconds = java.time.LocalDateTime.of(year(d), month(d), day(d), hour, minute, second)
                         .toEpochSecond(java.time.ZoneOffset.UTC);
+                long perUnit = 1_000_000_000L / unit.perSecond();   // nanoseconds a unit
+                if (nanos % perUnit != 0) {
+                    throw new IllegalStateException("column '" + column.name() + "': " + d + " is finer than the"
+                            + " column's unit, " + unit + ", and a value is never cut");
+                }
                 try {
-                    v[i] = Math.addExact(Math.multiplyExact(seconds, 1_000_000_000L), nanos);
+                    v[i] = Math.addExact(Math.multiplyExact(seconds, unit.perSecond()), nanos / perUnit);
                 } catch (ArithmeticException outside) {
                     throw new IllegalStateException("column '" + column.name() + "': " + d
-                            + " is outside the range a nanosecond timestamp holds (1678 to 2261)");
+                            + " is outside the range a timestamp in " + unit + " holds"
+                            + (unit == Batch.Unit.NANO ? " (1678 to 2261)" : ""));
                 }
             }
             out.buffer(ArrowIpc.int64s(v, n));

@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,11 +57,18 @@ class ArrowWriterTest {
 
     /** Both writers over the same columns and batches; the comparator's verdict. */
     private static void matches(List<ExecutionPlan.Column> columns, List<Batch> batches) throws Exception {
+        matches(columns, Batch.hostUnits(columns), batches);
+    }
+
+    /** Both writers over the same columns and batches, each timestamp column in the unit {@code units} names; the
+     *  comparator's verdict and its report. */
+    private static String matches(List<ExecutionPlan.Column> columns, List<Batch.Unit> units, List<Batch> batches)
+            throws Exception {
         ByteArrayOutputStream arrow = new ByteArrayOutputStream();
         StringWriter json = new StringWriter();
         ArrowWriter aw = new ArrowWriter(arrow, Map.of("legend.test", "round trip"));
         JsonRowsWriter jw = new JsonRowsWriter(json, ExecutionPlan.TdsResult.Shape.RELATION);
-        aw.columns(columns);
+        aw.columns(columns, units);
         jw.columns(columns);
         for (Batch b : batches) {
             aw.batch(b);
@@ -79,6 +87,45 @@ class ArrowWriterTest {
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(p.waitFor(120, TimeUnit.SECONDS), "the comparator did not finish");
         assertEquals(0, p.exitValue(), out);
+        return out;
+    }
+
+    /** Phase 5.1's proof 6: a session's batch, its scalar columns framed as they are and its timestamp column in the
+     *  column's own unit (microseconds, D20), reads back as the same values as its JSON rows, and the field's unit is
+     *  the column's. */
+    @Test
+    void aSessionsBatchIsFramedAsItIsInTheColumnsOwnUnit() throws Exception {
+        List<ExecutionPlan.Column> columns = List.of(
+                col("i", "Integer", "BIGINT", null),
+                col("f", "Float", "DOUBLE", null),
+                col("d", "Decimal", "DECIMAL(10,2)", null),
+                col("b", "Boolean", "BOOLEAN", null),
+                col("s", "String", "VARCHAR", null),
+                col("day", "StrictDate", "DATE", ExecutionPlan.Precision.DAY),
+                col("at", "DateTime", "TIMESTAMP", ExecutionPlan.Precision.INSTANT));
+        List<Batch.Unit> units = Arrays.asList(null, null, null, null, null, null, Batch.Unit.MICRO);
+        Batch.Builder b = Batch.builder(columns, units, 3);
+        b.add(row(1L, 1.5, new BigDecimal("12.30"), true, "h\u00e9llo", PureDateLiteral.fromLocalDate(
+                java.time.LocalDate.of(2024, 1, 2)), PureDateLiteral.fromDatabaseTimestamp(
+                java.time.LocalDateTime.parse("2024-01-01T10:30:00.123456"))));
+        b.add(row(null, null, null, null, null, null, null));
+        b.add(row(-7L, -0.25, new BigDecimal("-0.01"), false, "", PureDateLiteral.fromLocalDate(
+                java.time.LocalDate.of(1969, 12, 31)), PureDateLiteral.fromDatabaseTimestamp(
+                java.time.LocalDateTime.parse("1969-12-31T23:59:59"))));
+        Batch batch = b.build();
+        for (int c = 0; c < batch.width(); c++) {
+            assertFalse(batch.held(c), "column " + c + " is framed as it is");
+        }
+        String report = matches(columns, units, List.of(batch));
+        assertTrue(report.contains("column at: timestamp[us, tz=UTC]"), report);
+        // a batch in another unit than the stream was told is refused by name, never re-counted
+        ArrowWriter w = new ArrowWriter(new ByteArrayOutputStream(), Map.of());
+        w.columns(List.of(columns.get(6)), List.of(Batch.Unit.NANO));
+        Batch.Builder micros = Batch.builder(List.of(columns.get(6)), List.of(Batch.Unit.MICRO), 1);
+        micros.add(row(PureDateLiteral.fromDatabaseTimestamp(java.time.LocalDateTime.parse("2024-01-01T00:00:00"))));
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> w.batch(micros.build()));
+        assertTrue(refused.getMessage().contains("a batch in MICRO for a stream whose field is in NANO"),
+                refused.getMessage());
     }
 
     private static List<Object> row(Object... cells) {

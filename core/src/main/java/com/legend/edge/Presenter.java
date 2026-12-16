@@ -334,9 +334,15 @@ public final class Presenter {
 
         @Override
         public void columns(List<ExecutionPlan.Column> columns) throws java.io.IOException {
+            columns(columns, com.legend.result.Batch.hostUnits(columns));
+        }
+
+        @Override
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units)
+                throws java.io.IOException {
             this.columns = columns;
             this.respells = columns.stream().anyMatch(Presenter::holdsText);
-            writer.columns(columns);
+            writer.columns(columns, units);
         }
 
         @Override

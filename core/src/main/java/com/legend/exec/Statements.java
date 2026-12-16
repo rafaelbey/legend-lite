@@ -149,6 +149,7 @@ public interface Statements {
     default void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
             List<ExecutionPlan.Column> columns, Batches batches) throws IOException {
         com.legend.result.Batch.Builder[] open = {com.legend.result.Batch.builder(columns, batches.capacity())};
+        batches.units(com.legend.result.Batch.hostUnits(columns));
         rows(statement, slots, values, columns, cells -> {
             open[0].add(cells);
             if (open[0].full()) {
@@ -165,6 +166,11 @@ public interface Statements {
     interface Batches {
         /** How many rows a batch holds. */
         int capacity();
+
+        /** Each timestamp column's unit as the session answers it (null at every other column), told once the
+         *  statement has answered and before any batch: what a sink frames a column in, a result of no row
+         *  included. */
+        void units(List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units);
 
         /** A batch of the query's rows, in order. */
         void batch(com.legend.result.Batch batch) throws IOException;

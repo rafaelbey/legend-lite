@@ -192,6 +192,11 @@ public final class ProgramRunner {
         }
 
         @Override
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units) throws IOException {
+            sink.columns(columns, units);
+        }
+
+        @Override
         public void batch(com.legend.result.Batch batch) throws IOException {
             sink.batch(batch);
         }

@@ -180,6 +180,9 @@ class CodeShapeGuardrailTest {
             // made at its first such cell, and a text column's end of bytes -- each scoped to one batch's fill; the
             // JDBC fill's open batch, scoped to one result's read (the Batcher.builder shape)
             "Batch.held", "Batch.end", "JdbcFill.batch",
+            // the units a result's sink was told, its session's (2026-12-16, the same spike, step 3): the batcher's,
+            // held to check each batch, and the runner's stream's, kept until the sink starts -- scoped to one result
+            "Batcher.units", "PlanRunner.units",
             // (Collector.columns, Collector.ended: the collector moved to the test runner, step 9's S11, 2026-11-30 --
             // their rows are compatibility's system guard's, SystemCodeShapeGuardrailTest)
             "PlanRunner.started", "PlanRunner.streamed",

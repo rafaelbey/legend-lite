@@ -26,6 +26,8 @@ public final class Batcher {
     private Batch.Builder builder;
     private boolean started;
     private boolean ended;
+    /** The units told the sink ({@link #start(List)}), null at a column of none. */
+    private List<Batch.@com.legend.base.Nullable Unit> units = List.of();
 
     public Batcher(List<ExecutionPlan.Column> columns, ResultSink sink, int capacity) {
         this.columns = List.copyOf(columns);
@@ -34,13 +36,19 @@ public final class Batcher {
         this.builder = Batch.builder(this.columns, capacity);
     }
 
-    /** The columns, to the sink, before any row. */
+    /** The columns, to the sink, before any row: a host's batches ({@link Batch#hostUnits}). */
     public void start() throws IOException {
+        start(Batch.hostUnits(columns));
+    }
+
+    /** The columns, to the sink, before any batch, with each timestamp column's unit as its session answers it. */
+    public void start(List<Batch.@com.legend.base.Nullable Unit> units) throws IOException {
         if (started) {
             throw new IllegalStateException("a result is started once");
         }
         started = true;
-        sink.columns(columns);
+        this.units = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(units));
+        sink.columns(columns, units);
     }
 
     /** One row, its cells in column order. */
@@ -63,6 +71,9 @@ public final class Batcher {
         }
         if (builder.size() > 0) {
             throw new IllegalStateException("a filled batch after " + builder.size() + " rows added one at a time");
+        }
+        if (!batch.units().equals(units)) {
+            throw new IllegalArgumentException("a batch in units " + batch.units() + " for a result told " + units);
         }
         if (!batch.columns().equals(columns)) {
             throw new IllegalArgumentException("a batch of columns " + batch.columns().stream()

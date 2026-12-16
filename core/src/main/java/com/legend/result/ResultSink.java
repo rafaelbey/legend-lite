@@ -34,6 +34,15 @@ public interface ResultSink {
     /** The result's columns, in order, before any batch. */
     void columns(List<ExecutionPlan.Column> columns) throws IOException;
 
+    /** The result's columns, in order, before any batch, with each timestamp column's unit as its session answers it
+     *  (phase 5.1's spike of the serving path, D20: a column's own; null at every other column). A writer that frames a
+     *  column as it is ({@link ArrowWriter}) takes them; a writer of each cell's carrier needs none (this default), and
+     *  a receiver that hands its calls on hands this one on as it is. */
+    default void columns(List<ExecutionPlan.Column> columns, List<Batch.@com.legend.base.Nullable Unit> units)
+            throws IOException {
+        columns(columns);
+    }
+
     /** The next rows of the result, in its order; a batch holds at least one row. */
     void batch(Batch batch) throws IOException;
 

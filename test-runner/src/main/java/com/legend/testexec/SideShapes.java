@@ -143,6 +143,12 @@ public final class SideShapes {
         }
 
         @Override
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units)
+                throws java.io.IOException {
+            sink.columns(columns, units);
+        }
+
+        @Override
         public void batch(com.legend.result.Batch batch) throws java.io.IOException {
             rows += batch.size();
             if (atMostOne && rows > 1) {

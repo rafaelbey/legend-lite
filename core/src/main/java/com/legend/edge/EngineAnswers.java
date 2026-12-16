@@ -158,6 +158,11 @@ public final class EngineAnswers {
         }
 
         @Override
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units) throws IOException {
+            writer().columns(columns, units);
+        }
+
+        @Override
         public void batch(Batch batch) throws IOException {
             writer().batch(batch);
         }

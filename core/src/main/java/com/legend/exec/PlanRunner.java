@@ -286,6 +286,8 @@ public final class PlanRunner {
         private final Batcher batcher;
         private final int capacity;
         private boolean started;
+        /** The session's units, once its statement answered ({@link #units}); null until then, and on a path of rows. */
+        private @Nullable List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units;
 
         Streamed(List<ExecutionPlan.Column> columns, ResultSink sink, int capacity) {
             this.batcher = new Batcher(columns, sink, capacity);
@@ -298,10 +300,15 @@ public final class PlanRunner {
         }
 
         @Override
+        public void units(List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units) {
+            this.units = units;
+        }
+
+        @Override
         public void batch(com.legend.result.Batch batch) throws IOException {
             if (!started) {
                 started = true;
-                batcher.start();
+                batcher.start(batch.units());
             }
             batcher.batch(batch);
         }
@@ -317,7 +324,13 @@ public final class PlanRunner {
         void end() throws IOException {
             if (!started) {
                 started = true;
-                batcher.start();
+                // a result of no row: the units its session told, else a host's (a path of rows)
+                List<com.legend.result.Batch.@Nullable Unit> told = units;
+                if (told != null) {
+                    batcher.start(told);
+                } else {
+                    batcher.start();
+                }
             }
             batcher.end();
         }

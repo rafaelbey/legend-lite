@@ -126,7 +126,9 @@ def raw_values(array, t, field):
     each out of its member at the member's own precision."""
     if pa.types.is_timestamp(t) or pa.types.is_time64(t):
         tag = "timestamp" if pa.types.is_timestamp(t) else "time"
-        return [None if x is None else (tag, x) for x in array.cast(pa.int64()).to_pylist()]
+        # a count of the field's own unit, as nanoseconds (phase 5.1's spike: a timestamp's unit is its column's, D20)
+        scale = {"s": 1_000_000_000, "ms": 1_000_000, "us": 1_000, "ns": 1}[t.unit]
+        return [None if x is None else (tag, x * scale) for x in array.cast(pa.int64()).to_pylist()]
     if pa.types.is_union(t):
         union = array.combine_chunks() if isinstance(array, pa.ChunkedArray) else array
         codes = union.type_codes.to_pylist()
@@ -175,6 +177,9 @@ def main():
         if "legend.type" not in meta:
             print(f"column {f.name}: no legend.type in its metadata")
             differences += 1
+    for f in table.schema:
+        if pa.types.is_timestamp(f.type):
+            print(f"column {f.name}: {f.type}")
     print(f"{len(table.schema)} columns, {table.num_rows} rows, {differences} differences")
     sys.exit(1 if differences else 0)
 

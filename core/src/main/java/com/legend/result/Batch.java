@@ -220,6 +220,59 @@ public final class Batch {
         throw notA(column, "text column");
     }
 
+    /** Each column's unit: a timestamp column's, null at every other. */
+    public List<@com.legend.base.Nullable Unit> units() {
+        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(vectors.length);
+        for (Vector v : vectors) {
+            units.add(v instanceof Timestamps t ? t.unit : null);
+        }
+        return Collections.unmodifiableList(units);
+    }
+
+    /** The units of a host's batch of {@code columns}: nanoseconds at each timestamp column, the precision of a
+     *  carrier's nine subsecond digits ({@link #builder(List, int)}); null at every other. */
+    public static List<@com.legend.base.Nullable Unit> hostUnits(List<ExecutionPlan.Column> columns) {
+        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(columns.size());
+        for (ExecutionPlan.Column c : columns) {
+            units.add(layoutOf(c) == Layout.TIMESTAMP ? Unit.NANO : null);
+        }
+        return Collections.unmodifiableList(units);
+    }
+
+    // ---- the writer's read of a column as it is (ArrowWriter, this package): the column's own arrays and how much of
+    // each the batch fills, never copied and never written -- the public reads above are their read-only views ----
+
+    /** Column {@code column}'s validity array, its first {@link #validityLength} bytes the batch's. */
+    byte[] validityArray(int column) {
+        return ((Fixed) vectors[column]).validity;
+    }
+
+    /** How many bytes of column {@code column}'s validity the batch fills: none where nothing is null. */
+    int validityLength(int column) {
+        return vectors[column].nulls == 0 ? 0 : Fixed.bitBytes(size);
+    }
+
+    /** Column {@code column}'s values array (a text column's bytes), its first {@link #valuesLength} bytes the
+     *  batch's. */
+    byte[] valuesArray(int column) {
+        return vectors[column] instanceof Texts t ? t.data : ((Fixed) vectors[column]).values;
+    }
+
+    /** How many bytes of column {@code column}'s values the batch fills. */
+    int valuesLength(int column) {
+        return switch (vectors[column]) {
+            case Bits b -> Fixed.bitBytes(size);
+            case Texts t -> t.offsetAt(size);
+            case Fixed f -> f.layout().width() * size;
+            default -> throw notA(column, "scalar column");
+        };
+    }
+
+    /** A text column's offsets array, its first {@code 4 * (n + 1)} bytes the batch's. */
+    byte[] offsetsArray(int column) {
+        return ((Texts) vectors[column]).offsets;
+    }
+
     private static ByteBuffer view(byte[] bytes, int length) {
         return ByteBuffer.wrap(bytes, 0, length).slice().asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
     }
@@ -271,11 +324,7 @@ public final class Batch {
      * the unit its database answers: {@link #builder(List, List, int)}).
      */
     public static Builder builder(List<ExecutionPlan.Column> columns, int capacity) {
-        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(columns.size());
-        for (ExecutionPlan.Column c : columns) {
-            units.add(layoutOf(c) == Layout.TIMESTAMP ? Unit.NANO : null);
-        }
-        return new Builder(columns, units, capacity);
+        return new Builder(columns, hostUnits(columns), capacity);
     }
 
     /** A batch of {@code columns} being filled, up to {@code capacity} rows, each timestamp column in the unit
@@ -287,11 +336,7 @@ public final class Batch {
 
     /** A batch of {@code like}'s columns and units being filled, up to {@code capacity} rows. */
     public static Builder builderLike(Batch like, int capacity) {
-        List<@com.legend.base.Nullable Unit> units = new ArrayList<>(like.width());
-        for (int i = 0; i < like.width(); i++) {
-            units.add(like.vectors[i] instanceof Timestamps t ? t.unit : null);
-        }
-        return new Builder(like.columns, units, capacity);
+        return new Builder(like.columns, like.units(), capacity);
     }
 
     /** Fills a batch row by row; {@link #build} hands it over and the builder is spent. */

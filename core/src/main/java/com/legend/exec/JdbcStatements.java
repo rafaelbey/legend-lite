@@ -452,6 +452,7 @@ final class JdbcStatements implements Statements {
                 ResultSet rs = rowsOf(a);
                 List<ExecutionPlan.Column> read = typedColumns(rs, columns, driver);
                 JdbcFill fill = new JdbcFill(columns, read, connector, rs.getMetaData(), batches.capacity());
+                batches.units(fill.units());
                 while (rs.next()) {
                     fill.row(rs);
                     if (fill.full()) {

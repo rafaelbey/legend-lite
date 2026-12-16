@@ -43,6 +43,7 @@ public final class ArrowIpc {
     public static final class Layout {
         private final java.util.ArrayList<long[]> nodes = new java.util.ArrayList<>();
         private final java.util.ArrayList<byte[]> buffers = new java.util.ArrayList<>();
+        private final java.util.ArrayList<Integer> lengths = new java.util.ArrayList<>();
 
         /** The next array's node: its values and how many are null. */
         public void node(long length, long nulls) {
@@ -51,7 +52,17 @@ public final class ArrowIpc {
 
         /** The next buffer; an empty array where the layout needs none (no nulls: an empty validity buffer). */
         public void buffer(byte[] bytes) {
+            buffer(bytes, bytes.length);
+        }
+
+        /** The next buffer: the first {@code length} bytes of {@code bytes}, as they are (a batch's own column,
+         *  framed without a copy of its own: phase 5.1's spike of lite's serving path). */
+        public void buffer(byte[] bytes, int length) {
+            if (length < 0 || length > bytes.length) {
+                throw new IllegalArgumentException("a buffer of " + length + " bytes of an array of " + bytes.length);
+            }
             buffers.add(bytes);
+            lengths.add(length);
         }
     }
 
@@ -78,8 +89,8 @@ public final class ArrowIpc {
         for (int i = 0; i < n; i++) {
             byte[] buffer = layout.buffers.get(i);
             offsets[i] = body.size();
-            lengths[i] = buffer.length;
-            put(body, buffer);
+            lengths[i] = layout.lengths.get(i);
+            body.write(buffer, 0, (int) lengths[i]);
             put(body, new byte[(int) (pad8(lengths[i]) - lengths[i])]);
         }
         int m = layout.nodes.size();

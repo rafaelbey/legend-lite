@@ -168,6 +168,11 @@ final class JdbcFill {
         batch.setNull(i);
     }
 
+    /** Each timestamp column's unit, read from the result's metadata (null at every other column). */
+    List<Batch.@com.legend.base.Nullable Unit> units() {
+        return units;
+    }
+
     /** Whether the batch holds its capacity. */
     boolean full() {
         return batch.full();
