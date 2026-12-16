@@ -364,6 +364,132 @@ impl H2 {
         ansi::infix(self, w, SqlFn::Equal, a, parent_prec)
     }
 
+    /// DuckDB's time_bucket with its origins (1970-01-01; weeks the Monday 1969-12-29), which H2 has no function for
+    /// (Java's `timeBucket`, main's #212, merged 2026-12-16 at `5947f98e7b`): a fixed unit floors the microseconds since
+    /// the origin to the bucket's multiple (a floored modulo); months and years the month index since 1970-01. Only an
+    /// integer LITERAL quantity of at least 1 is spelled, and a unit from YEARS down to SECONDS; any other refused by
+    /// name.
+    fn time_bucket(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
+        let unit = part(arg(a, 0)?)?;
+        let n = arg(a, 1)?;
+        let SqlExpr::IntLit { value: q, .. } = n else {
+            return Err(Refusal::capability(
+                "a time bucket of a quantity that is not an integer literal reached H2: its spelling takes an integer \
+                 literal quantity of at least 1 (Pure raises \"Unsupported duration quantity\" below 1, which the \
+                 floored modulo would answer)",
+            ));
+        };
+        if *q < 1 {
+            return Err(Refusal::capability(format!(
+                "a time bucket of quantity {q} reached H2: Pure's timeBucket takes a quantity of at least 1 \
+                 (\"Unsupported duration quantity\")"
+            )));
+        }
+        if matches!(unit, DatePart::Millisecond | DatePart::Microsecond) {
+            return Err(Refusal::capability(format!(
+                "a {unit} time bucket reached H2: Pure's timeBucket takes YEARS down to SECONDS (\"Unsupported \
+                 duration unit\"; PR #212's third audit, 2026-12-11)"
+            )));
+        }
+        let t = arg(a, 2)?;
+        if let Some(micros) = bucket_micros(unit) {
+            let origin = if unit == DatePart::Week {
+                "TIMESTAMP '1969-12-29 00:00:00'"
+            } else {
+                "TIMESTAMP '1970-01-01 00:00:00'"
+            };
+            let size = |v: &mut SqlWriter| -> Result<(), Refusal> {
+                v.append("(CAST(")
+                    .expr(self, n, 0)?
+                    .append(&format!(" AS BIGINT) * {micros})"));
+                Ok(())
+            };
+            let m = |v: &mut SqlWriter| -> Result<(), Refusal> {
+                v.append(&format!("DATEDIFF(MICROSECOND, {origin}, "))
+                    .expr(self, t, 0)?
+                    .append(")");
+                Ok(())
+            };
+            w.append("DATEADD(MICROSECOND, ")
+                .piece(&m)?
+                .append(" - MOD(MOD(")
+                .piece(&m)?
+                .append(", ")
+                .piece(&size)?
+                .append(") + ")
+                .piece(&size)?
+                .append(", ")
+                .piece(&size)?
+                .append(&format!("), {origin})"));
+            return Ok(());
+        }
+        let months = match unit {
+            DatePart::Month => 1,
+            DatePart::Year => 12,
+            _ => 0,
+        };
+        if months == 0 {
+            return Err(Refusal::capability(format!("a {unit} time bucket has no H2 spelling")));
+        }
+        let k = |v: &mut SqlWriter| -> Result<(), Refusal> {
+            v.append("((EXTRACT(YEAR FROM ")
+                .expr(self, t, 0)?
+                .append(") - 1970) * 12 + EXTRACT(MONTH FROM ")
+                .expr(self, t, 0)?
+                .append(") - 1)");
+            Ok(())
+        };
+        let size = |v: &mut SqlWriter| -> Result<(), Refusal> {
+            v.append("(CAST(")
+                .expr(self, n, 0)?
+                .append(&format!(" AS BIGINT) * {months})"));
+            Ok(())
+        };
+        w.append("DATEADD(MONTH, ")
+            .piece(&k)?
+            .append(" - MOD(MOD(")
+            .piece(&k)?
+            .append(", ")
+            .piece(&size)?
+            .append(") + ")
+            .piece(&size)?
+            .append(", ")
+            .piece(&size)?
+            .append("), TIMESTAMP '1970-01-01 00:00:00')");
+        Ok(())
+    }
+
+    /// `maxBy`/`minBy` (SQL's ARG_MAX/ARG_MIN, which H2 has neither of; Java's `argExtreme`, main's #212, merged
+    /// 2026-12-16 at `5947f98e7b`): the value at the first place of the group's values ordered by the key, the rows whose
+    /// key or value is NULL left out; over a window, the window's `OVER` on the array's aggregate, inside its first
+    /// place's read.
+    fn arg_extreme(
+        &self,
+        w: &mut SqlWriter,
+        direction: &str,
+        r: &Reducer,
+        window: Option<(&[SqlExpr], &[SortKey], Option<&lite_sql::Frame>)>,
+    ) -> Result<(), Refusal> {
+        if r.args.len() != 2 || r.distinct || !r.order_by.is_empty() {
+            return Err(Refusal::capability(format!("{} of this shape reached H2", r.r#fn)));
+        }
+        w.append("ARRAY_GET(ARRAY_AGG(")
+            .expr(self, &r.args[0], 0)?
+            .append(" ORDER BY ")
+            .expr(self, &r.args[1], 0)?
+            .append(direction)
+            .append(") FILTER (WHERE ")
+            .expr(self, &r.args[1], 4)?
+            .append(" IS NOT NULL AND ")
+            .expr(self, &r.args[0], 4)?
+            .append(" IS NOT NULL)");
+        if let Some((partition_by, order_by, frame)) = window {
+            ansi::over(self, w, partition_by, order_by, frame)?;
+        }
+        w.append(", 1)");
+        Ok(())
+    }
+
     /// date_diff: `DATEDIFF(UNIT, a, b)`.
     fn date_diff_arm(&self, w: &mut SqlWriter, a: &[SqlExpr]) -> Result<(), Refusal> {
         w.append("DATEDIFF(")
@@ -915,6 +1041,27 @@ impl AnsiSqlRenderer for H2 {
     /// main's #179, merged 2026-12-16 at `5947f98e7b`); a list that is no literal refused by name.
     fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
         ansi::literal_rows_source(self, w, le)
+    }
+
+    /// maxBy and minBy as windows (Java's `windowCall`, main's #212, merged 2026-12-16 at `5947f98e7b`): `arg_extreme`'s
+    /// read of the first place wraps the aggregate, so the window is written inside it.
+    fn window_call(
+        &self,
+        w: &mut SqlWriter,
+        r#fn: &lite_sql::SqlAgg,
+        partition_by: &[SqlExpr],
+        order_by: &[SortKey],
+        frame: Option<&lite_sql::Frame>,
+    ) -> Result<(), Refusal> {
+        if let lite_sql::SqlAgg::Reducer(r) = r#fn {
+            if r.r#fn == AggFn::ArgMax {
+                return self.arg_extreme(w, " DESC", r, Some((partition_by, order_by, frame)));
+            }
+            if r.r#fn == AggFn::ArgMin {
+                return self.arg_extreme(w, " ASC", r, Some((partition_by, order_by, frame)));
+            }
+        }
+        ansi::window_call(self, w, r#fn, partition_by, order_by, frame)
     }
 
     fn product(&self) -> &'static str {
@@ -1535,9 +1682,8 @@ impl AnsiSqlRenderer for H2 {
             F::DecodeBase64 => Err(Refusal::capability(
                 "decodeBase64 reached H2, which has no from_base64()",
             )),
-            F::TimeBucket => Err(Refusal::capability(
-                "a time bucket reached H2, which has no time_bucket()",
-            )),
+            // main's #212 (merged 2026-12-16 at `5947f98e7b`): DuckDB's time_bucket spelled with its origins
+            F::TimeBucket => self.time_bucket(w, a),
         }
     }
 
@@ -1663,8 +1809,9 @@ impl AnsiSqlRenderer for H2 {
             AggFn::Corr => self.h2_aggregate(w, "CORR", r),
             AggFn::CovarSamp => self.h2_aggregate(w, "COVAR_SAMP", r),
             AggFn::CovarPop => self.h2_aggregate(w, "COVAR_POP", r),
-            AggFn::ArgMax => self.h2_aggregate(w, "ARG_MAX", r),
-            AggFn::ArgMin => self.h2_aggregate(w, "ARG_MIN", r),
+            // main's #212 (merged 2026-12-16 at `5947f98e7b`): H2 has neither ARG_MAX nor ARG_MIN
+            AggFn::ArgMax => self.arg_extreme(w, " DESC", r, None),
+            AggFn::ArgMin => self.arg_extreme(w, " ASC", r, None),
             AggFn::BoolAnd => self.h2_aggregate(w, "BOOL_AND", r),
             AggFn::BoolOr => self.h2_aggregate(w, "BOOL_OR", r),
             AggFn::Variance => self.h2_aggregate(w, "VARIANCE", r),
@@ -2289,5 +2436,25 @@ pub(crate) fn database_settings(required: &[(String, String)]) -> crate::dialect
     crate::dialect::DatabaseSettings {
         required,
         read_back: sql,
+    }
+}
+
+/// A fixed-length unit's length in microseconds, from a week down to a second (Java's `bucketMicros`, main's #212,
+/// merged 2026-12-16 at `5947f98e7b`); none for a calendar one, and for one below a second.
+fn bucket_micros(unit: DatePart) -> Option<i64> {
+    match unit {
+        DatePart::Week => Some(7 * 86_400_000_000),
+        DatePart::Day => Some(86_400_000_000),
+        DatePart::Hour => Some(3_600_000_000),
+        DatePart::Minute => Some(60_000_000),
+        DatePart::Second => Some(1_000_000),
+        DatePart::Year
+        | DatePart::Quarter
+        | DatePart::Month
+        | DatePart::Millisecond
+        | DatePart::Microsecond
+        | DatePart::Nanosecond
+        | DatePart::DayOfYear
+        | DatePart::IsoDayOfWeek => None,
     }
 }

@@ -332,9 +332,41 @@ fn h2_refuses_what_it_cannot_spell_by_name() {
             call(SqlFn::MapEmpty, vec![]),
             capability("an empty map reached H2, which has no map type"),
         ),
+        // main's #212 (merged 2026-12-16 at `5947f98e7b`): a time bucket is spelled (`a_time_bucket_and_maxby_are_spelled_as_
+        // mains`; until then refused, "a time bucket reached H2, which has no time_bucket()"); what it still refuses, in
+        // main's words
         (
-            call(SqlFn::TimeBucket, vec![]),
-            capability("a time bucket reached H2, which has no time_bucket()"),
+            call(SqlFn::TimeBucket, vec![part(DatePart::Minute), col("A"), col("D")]),
+            capability(
+                "a time bucket of a quantity that is not an integer literal reached H2: its spelling takes an integer \
+                 literal quantity of at least 1 (Pure raises \"Unsupported duration quantity\" below 1, which the \
+                 floored modulo would answer)",
+            ),
+        ),
+        (
+            call(SqlFn::TimeBucket, vec![part(DatePart::Minute), int_lit(0), col("D")]),
+            capability(
+                "a time bucket of quantity 0 reached H2: Pure's timeBucket takes a quantity of at least 1 \
+                 (\"Unsupported duration quantity\")",
+            ),
+        ),
+        (
+            call(
+                SqlFn::TimeBucket,
+                vec![part(DatePart::Millisecond), int_lit(1), col("D")],
+            ),
+            capability(
+                "a MILLISECOND time bucket reached H2: Pure's timeBucket takes YEARS down to SECONDS (\"Unsupported \
+                 duration unit\"; PR #212's third audit, 2026-12-11)",
+            ),
+        ),
+        (
+            call(SqlFn::TimeBucket, vec![part(DatePart::Quarter), int_lit(1), col("D")]),
+            capability("a QUARTER time bucket has no H2 spelling"),
+        ),
+        (
+            reducer(AggFn::ArgMax, vec![col("A"), col("B")], true, vec![]),
+            capability("ARG_MAX of this shape reached H2"),
         ),
         // the base's refusals: no list, bit-op, hash or unnest encoding here
         (
@@ -357,6 +389,69 @@ fn h2_refuses_what_it_cannot_spell_by_name() {
     for (e, want) in cases {
         assert_eq!(refusal(&e), want);
     }
+}
+
+/// main's #212 (merged 2026-12-16 at `5947f98e7b`; main's answers on the stage's jar snapshot, the dialect helper's
+/// arms/t5-arms.jsonl, its columns spelled as this file's): a fixed unit floors the microseconds since the origin (a
+/// week's the Monday 1969-12-29), a calendar one the month index since 1970-01; maxBy/minBy the first place of the
+/// values ordered by the key, the rows whose key or value is NULL left out, a window's OVER inside the read.
+#[test]
+fn a_time_bucket_and_maxby_are_spelled_as_mains() {
+    let d = col("D");
+    let bucket = |p: DatePart, n: i64| call(SqlFn::TimeBucket, vec![part(p), int_lit(n), d.clone()]);
+    assert_eq!(
+        render(&bucket(DatePart::Minute, 5)),
+        "DATEADD(MICROSECOND, DATEDIFF(MICROSECOND, TIMESTAMP '1970-01-01 00:00:00', \"t0\".D) - \
+         MOD(MOD(DATEDIFF(MICROSECOND, TIMESTAMP '1970-01-01 00:00:00', \"t0\".D), (CAST(5 AS BIGINT) * 60000000)) + \
+         (CAST(5 AS BIGINT) * 60000000), (CAST(5 AS BIGINT) * 60000000)), TIMESTAMP '1970-01-01 00:00:00')"
+    );
+    assert_eq!(
+        render(&bucket(DatePart::Week, 1)),
+        "DATEADD(MICROSECOND, DATEDIFF(MICROSECOND, TIMESTAMP '1969-12-29 00:00:00', \"t0\".D) - \
+         MOD(MOD(DATEDIFF(MICROSECOND, TIMESTAMP '1969-12-29 00:00:00', \"t0\".D), (CAST(1 AS BIGINT) * 604800000000)) \
+         + (CAST(1 AS BIGINT) * 604800000000), (CAST(1 AS BIGINT) * 604800000000)), TIMESTAMP '1969-12-29 00:00:00')"
+    );
+    assert_eq!(
+        render(&bucket(DatePart::Month, 5)),
+        "DATEADD(MONTH, ((EXTRACT(YEAR FROM \"t0\".D) - 1970) * 12 + EXTRACT(MONTH FROM \"t0\".D) - 1) - \
+         MOD(MOD(((EXTRACT(YEAR FROM \"t0\".D) - 1970) * 12 + EXTRACT(MONTH FROM \"t0\".D) - 1), (CAST(5 AS BIGINT) * \
+         1)) + (CAST(5 AS BIGINT) * 1), (CAST(5 AS BIGINT) * 1)), TIMESTAMP '1970-01-01 00:00:00')"
+    );
+    assert_eq!(
+        render(&reducer(AggFn::ArgMax, vec![col("P"), col("Q")], false, vec![])),
+        "ARRAY_GET(ARRAY_AGG(\"t0\".P ORDER BY \"t0\".Q DESC) FILTER (WHERE \"t0\".Q IS NOT NULL AND \"t0\".P IS NOT \
+         NULL), 1)"
+    );
+    // a boolean value built with AND and OR is one operand of its IS NOT NULL; over a window, the OVER inside the read
+    let value = call(
+        SqlFn::Or,
+        vec![
+            call(
+                SqlFn::And,
+                vec![col("K"), call(SqlFn::Equal, vec![col("Q"), int_lit(1)])],
+            ),
+            call(SqlFn::Equal, vec![col("S"), int_lit(1)]),
+        ],
+    );
+    let min_by = crate::build::reducer(AggFn::ArgMin, vec![value, col("Q")], false, vec![]);
+    let frame = lite_sql::Frame {
+        kind: lite_sql::FrameKind::Rows,
+        from: lite_sql::Bound::UnboundedPreceding,
+        to: lite_sql::Bound::CurrentRow,
+        checked: false,
+    };
+    let window = crate::build::window_call(
+        lite_sql::SqlAgg::Reducer(min_by),
+        vec![col("S")],
+        vec![key(col("T"), true, None)],
+        Some(frame),
+    );
+    assert_eq!(
+        render(&window),
+        "ARRAY_GET(ARRAY_AGG(\"t0\".K AND \"t0\".Q = 1 OR \"t0\".S = 1 ORDER BY \"t0\".Q ASC) FILTER (WHERE \"t0\".Q IS \
+         NOT NULL AND (\"t0\".K AND \"t0\".Q = 1 OR \"t0\".S = 1) IS NOT NULL) OVER (PARTITION BY \"t0\".S ORDER BY \
+         \"t0\".T NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 1)"
+    );
 }
 
 #[test]
