@@ -4,8 +4,12 @@
 #
 # Nothing here installs Java, Maven or the upstream checkouts: Bazel fetches the
 # pinned JDK, the jar pools and the legend-engine / legend-pure release archives
-# itself (MODULE.bazel), from their lock files and sha256s. The cache below only
-# saves the downloads between runs; a cold cache gives the same answer.
+# itself (MODULE.bazel), from their lock files and sha256s, through BuildBuddy's remote
+# downloader (below), which keeps each pinned file by its sha256: a run with BuildBuddy's
+# key fetches through it, and a run without (a fork's PR) reads it with the public
+# read-only key (.bazelrc's `cache_read`), which BuildBuddy serves only files a run with
+# the key already fetched; Bazel fetches the rest from their sources. No Actions cache
+# holds the downloads (CI where Bazel judges, PR 4, 2026-12-10: measured, then deleted).
 name: gates (run)
 
 on:
@@ -20,21 +24,70 @@ on:
         required: true
         type: string
       gates:
-        description: "Comma-separated lane keys to run (empty = all)."
+        description: "Comma-separated lane keys to run (empty = all the platform's map holds). Lanes mode only."
         default: ""
         type: string
+      mode:
+        description: >-
+          "lanes": one job per lane of gates/BUILD.bazel (bazel test //gates:<lane>), the product job beside them.
+          "shards": the PR shard map (tools/ci/shards.json: test shards packed by measured time, and the lanes kept whole;
+          the CI clean sheet, 2026-12-07, phase 1). "builds": the build stage the shards wait for (2026-12-08): the
+          product job, and the heavy pieces many shards read, each built once.
+        default: lanes
+        type: string
+      wait-for:
+        description: >-
+          A job-name prefix of this run (e.g. "linux-build /"): each job first analyses its targets, then waits until
+          every job of the run whose name starts with it has succeeded, and fails if one did not (the late shards,
+          2026-12-08: started with the build stage, they analyse while it builds).
+        default: ""
+        type: string
+      stage:
+        description: >-
+          "shards" mode: "early" (the shards none of whose tests reads a piece of the build stage), "late" (the rest,
+          and the whole lanes), or "" (all).
+        default: ""
+        type: string
+      nightly:
+        description: "Every test afresh (--config=nightly): the nightly's runs."
+        default: false
+        type: boolean
+      suites:
+        description: >-
+          "suites" mode: comma-separated suites of gates/BUILD.bazel, one job each (`bazel test --keep_going //gates:<suite>`):
+          the nightly's cloud jobs.
+        default: ""
+        type: string
+      map:
+        description: >-
+          "shards" mode: the shard map to read (the nightly redesign, 2026-12-08: tools/ci/shards-linux-nightly.json, the
+          night's extra lanes); empty: the platform's own map, or the PR map where it has none.
+        default: ""
+        type: string
+      test-jobs:
+        description: "Tests at once in a job (--local_test_jobs, and --jobs with it: tools/ci/lane-flags.sh); 0: Bazel's own. The cloud's tests wait on the database, not the runner."
+        default: 0
+        type: number
+      step-timeout:
+        description: "Minutes for the Bazel step (the cloud jobs may run longer: each Snowflake island shard's timeout is an hour)."
+        default: 70
+        type: number
+      job-timeout:
+        description: "Minutes for the job, above the step's."
+        default: 90
+        type: number
+      max-parallel:
+        description: >-
+          The most jobs of this call's matrix at once (the nightly redesign, 2026-12-08: the night's share of the
+          account's ~60 runners, split by platform, so a PR opened during the night still finds runners).
+        default: 256
+        type: number
       low-memory:
         description: >-
           The 7 GB macOS runner: one test JVM at a time (--config=ci-small). The
           PCT suites are one target per suite on every runner (P3-09).
         default: false
         type: boolean
-      linux-only-tests:
-        description: >-
-          What macOS and Windows do with the tests tagged ci-linux-only (the browser harnesses): "ci-policy" skips
-          them, as every push does; "everywhere" runs them, for a throwaway run that measures them on every platform.
-        default: ci-policy
-        type: string
 
 jobs:
   setup:
@@ -43,49 +96,125 @@ jobs:
     outputs:
       lanes: ${{ steps.pick.outputs.lanes }}
     steps:
+      # the shard map alone (tools/ci/shards.json), for the shards mode
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: true
+          persist-credentials: false
       - id: pick
         env:
           WANT: ${{ inputs.gates }}
           PLATFORM: ${{ inputs.platform }}
+          MODE: ${{ inputs.mode }}
+          SUITES: ${{ inputs.suites }}
+          STAGE: ${{ inputs.stage }}
+          MAP: ${{ inputs.map }}
         run: |
           set -euo pipefail
+          # "noc": the lane builds no C, so it runs with --config=no-c (tools/ci/lane-flags.sh; the CI clean sheet,
+          # 2026-12-07, step 3). checks, warehouse, datacube and ui reach a native image (//warehouse:server_native,
+          # //native:engine), whose rule asks for the C toolchain at analysis, so they keep it
           # every lane is `bazel test //gates:<key>` (gates/BUILD.bazel says what each holds); the product job builds
           # the product, then analyses everything and checks that every test has a lane (below)
           all=$(jq -nc '[
             {"key":"product",            "cmd":"build", "name":"the product compiles: the servers, the web bundles, the WebAssembly, the native image, the sites, the app"},
-            {"key":"core",               "cmd":"test",  "name":"core: the compiler, spec parity, json, protocol, the engine-runner launchers"},
+            {"key":"core",               "cmd":"test", "noc":true,  "name":"core: the compiler, spec parity, json, protocol, the engine-runner launchers"},
             {"key":"checks",             "cmd":"test",  "name":"checks: generated files, the model projects, the guards, the pins, the corpus ratchets"},
-            {"key":"corpus_duckdb",      "cmd":"test",  "name":"the relational corpus on DuckDB, the legend-engine door, the host judge alone"},
-            {"key":"corpus_h2",          "cmd":"test",  "name":"the relational corpus on H2, the legend-engine door, the host judge alone"},
-            {"key":"pct_duckdb",         "cmd":"test",  "name":"PCT on DuckDB"},
-            {"key":"pct_h2",             "cmd":"test",  "name":"PCT on H2, and channel B at the lite door (Relation)"},
-            {"key":"pct_postgres",       "cmd":"test",  "name":"PCT on Postgres 16, and channel B at the lite door"},
-            {"key":"pct_channel_b",      "cmd":"test",  "name":"PCT Channel B, the dual verdict"},
-            {"key":"edge_net",           "cmd":"test",  "name":"the edge golden net: PCT and pure/v1 against their goldens"},
-            {"key":"parser_equivalence", "cmd":"test",  "name":"parser equivalence"},
-            {"key":"stress",             "cmd":"test",  "name":"the stress corpus"},
+            {"key":"corpus_duckdb",      "cmd":"test", "noc":true,  "name":"the relational corpus on DuckDB, the legend-engine door, the host judge alone"},
+            {"key":"corpus_h2",          "cmd":"test", "noc":true,  "name":"the relational corpus on H2, the legend-engine door, the host judge alone"},
+            {"key":"pct_duckdb",         "cmd":"test", "noc":true,  "name":"PCT on DuckDB"},
+            {"key":"pct_h2",             "cmd":"test", "noc":true,  "name":"PCT on H2, and channel B at the lite door (Relation)"},
+            {"key":"pct_postgres",       "cmd":"test", "noc":true,  "name":"PCT on Postgres 16, and channel B at the lite door"},
+            {"key":"pct_channel_b",      "cmd":"test", "noc":true,  "name":"PCT Channel B, the dual verdict"},
+            {"key":"edge_net",           "cmd":"test", "noc":true,  "name":"the edge golden net: PCT and pure/v1 against their goldens"},
+            {"key":"parser_equivalence", "cmd":"test", "noc":true,  "name":"parser equivalence"},
+            {"key":"stress",             "cmd":"test", "noc":true,  "name":"the stress corpus"},
+            {"key":"perf",               "cmd":"test", "noc":true,  "name":"the Arrow scorecard: the outcomes of the data path that repeat, each held to its pin"},
             {"key":"warehouse",          "cmd":"test",  "name":"the warehouse (on the JVM, as a native image, its launcher, live Postgres) and the legend-lite compiler as a native library"},
             {"key":"datacube",           "cmd":"test",  "name":"DataCube, and the planner in WebAssembly"},
             {"key":"ui",                 "cmd":"test",  "name":"Studio, Query, the saved-query store"},
-            {"key":"sdlc",               "cmd":"test",  "name":"the model home: SDLC and Depot, server and page"}
+            {"key":"sdlc",               "cmd":"test", "noc":true,  "name":"the model home: SDLC and Depot, server and page"},
+            {"key":"servers",            "cmd":"test", "noc":true,  "name":"the embedded server databases: PCT channels A and B on MariaDB, MySQL, ClickHouse, MongoDB and Trino, and their own tests"},
+            {"key":"pct_more",           "cmd":"test", "noc":true,  "name":"PCT on SQLite, channel B at the legend-engine door on H2, Postgres and SQLite and twice, the LITE-PCT lane, the #TS replay on Postgres"},
+            {"key":"corpora",            "cmd":"test",  "name":"the corpora and the oracles: door parity, the reference lane, the censuses, the warehouse corpus, legend-engine re-asked"},
+            {"key":"browser",            "cmd":"test",  "name":"the browser harnesses of DataCube, Query, Studio and the site, and the workflows linter"}
           ]')
-          if [ -n "${WANT:-}" ]; then
-            lanes=$(printf '%s' "$all" | jq -c --arg w ",$WANT," '[.[] | . as $e | select($w | contains("," + $e.key + ","))]')
+          # each entry's targets: a lane's suite
+          all=$(printf '%s' "$all" | jq -c '[.[] | .targets = "//gates:" + .key]')
+          if [ "$MODE" = suites ]; then
+            # the nightly's heavy groups (gates/BUILD.bazel; //tools/ci:heavy_groups_test): one job a suite. A cloud
+            # group's job reads its credentials (the cloud step below); the C toolchain stays on (a heavy group's members
+            # are not measured without it yet)
+            lanes=$(jq -nc --arg s "$SUITES" '[$s | split(",")[] | select(. != "")
+              | {key: ., cmd: "test", noc: false, targets: ("//gates:" + .), name: ("the suite " + .)}]')
+          elif [ "$MODE" = builds ]; then
+            # THE BUILD STAGE (the CI clean sheet, 2026-12-08: the user, "Let's start optimizing"): the product job, and
+            # each group of tools/ci/builds.json, which says why and what. A PR that changes the core rebuilt the same
+            # heavy pieces in every shard that read one, all at once (run 47966414173: the WebAssembly pages in up to 11
+            # jobs, the corpus's and PCT's generators piled on one shard for 26 minutes); here each is built once and
+            # uploaded. A JVM action's key is its command and inputs, the same with or without the C toolchain, so a
+            # generator built with --config=no-c serves both kinds of shard. Not so for the WebAssembly pages (CI where
+            # Bazel judges, PR 6, 2026-12-11): the product job's, built with the C toolchain, did not serve the no-C
+            # late shard, which built //wasm:engine_planner itself for 135 s (run 48744527459); so a group also builds
+            # its cache_only, another job's pieces in its own configuration (builds.json says which and why)
+            lanes=$(jq -c --argjson all "$all" '[$all[] | select(.key == "product")]
+              + [.builds[] | {key, cmd: "build", noc, name, targets: ((.targets + (.cache_only // [])) | join(" "))}]' tools/ci/builds.json)
+          elif [ "$MODE" = shards ]; then
+            # A PLATFORM'S OWN MAP (the nightly redesign, 2026-12-08): tools/ci/shards-<platform>.json, packed from that
+            # platform's measured times (macOS runs one test at a time); Linux x86's PR map where it has none
+            map=${MAP:-tools/ci/shards-$PLATFORM.json}
+            [ -f "$map" ] || map=tools/ci/shards.json
+            echo "the shard map: $map"
+            # THE PLATFORM'S SHARDS (tools/ci/shards.json for Linux x86-64, shards-<platform>.json for the others,
+            # packed by measured time by tools/ci/shards.py; //tools/ci:shards_test holds each map to exactly its
+            # platform suite's tests, tools/ci/platform_suites.bzl, each in one job): the lanes kept whole, then the
+            # shards (the product job is the build stage's since 2026-12-08)
+            # Since 2026-12-08 a shard is EARLY (none of its tests reads a piece of the build stage: started with the
+            # stage, by gate.yml's linux-early) or LATE (started after it, by gate.yml's linux); STAGE picks one, or
+            # both when empty. The product's checks are early; a whole lane is late (the warehouse reads the images).
+            # A WHOLE LANE'S JOBS (CI where Bazel judges, PR 6, 2026-12-11): the map's whole_lanes, each the lane's
+            # entry above with the map's key and targets -- the lane's suite, or the part of it the map names
+            # (tools/ci/shards.py's WHOLE_LANE_PARTS: the warehouse lane's DataCube tests, warehouse_datacube)
+            # product_checks once a platform: with its PR map's early shards, not again with a map of its own (the night's
+            # extra lanes; the second audit, 2026-12-09)
+            lanes=$(jq -c --argjson all "$all" --arg stage "$STAGE" --arg own "${MAP:-}" '
+              (if $stage != "late" and $own == "" then [{key: "product_checks", cmd: "check", noc: false, targets: "", name: "the product: everything analysed, every test in a lane"}] else [] end)
+              + (if $stage != "early" then [.whole_lanes[] as $w | $all[] | select(.key == ($w.lane // $w.key))
+                  | . + {key: $w.key, targets: ($w.targets | join(" ")), waits: (($w.waits_for // []) | join(" ")),
+                         tz: (["warehouse", "datacube", "ui", "browser"] | index($w.lane // $w.key) != null)}]
+                else [] end)
+              + [.shards[] | select($stage == "" or .stage == $stage) | {key, title, cmd: "test", noc, targets: (.targets | join(" ")), waits: ((.waits_for // []) | join(" ")),
+                  tz: ((.lanes // {}) | has("datacube") or has("ui") or has("warehouse") or has("browser")),
+                  name: ("\(.targets | length) tests, about \(.est_s) s of test time")}]' "$map")
           else
-            lanes=$all
+            # THE LANES MODE (a `run-platforms` PR's macOS, Windows and Linux arm64 jobs, a dispatch): the product and
+            # the lanes of the platform's suite (CI where Bazel judges, PR 5, 2026-12-11: tools/ci/platform_suites.bzl,
+            # Linux x86-64 every lane, the others //gates:lanes_every_platform's), read from the platform's map as the
+            # shards mode reads it (//tools/ci:shards_test holds a map's lanes to its suite's), so no list here says it
+            map=tools/ci/shards-$PLATFORM.json
+            [ -f "$map" ] || map=tools/ci/shards.json
+            all=$(jq -c --argjson all "$all" '.lanes as $held
+              | [$all[] | select(.key == "product" or (.key as $k | $held | has($k)))]' "$map")
+            if [ -n "${WANT:-}" ]; then
+              lanes=$(printf '%s' "$all" | jq -c --arg w ",$WANT," '[.[] | . as $e | select($w | contains("," + $e.key + ","))]')
+            else
+              lanes=$all
+            fi
           fi
           [ "$(printf '%s' "$lanes" | jq 'length')" -gt 0 ] || {
-            echo "::error ::no lane matches gates='${WANT:-}' — valid keys: product,core,checks,corpus_duckdb,corpus_h2,pct_duckdb,pct_h2,pct_postgres,pct_channel_b,edge_net,parser_equivalence,stress,warehouse,datacube,ui,sdlc"
+            echo "::error ::no lane matches gates='${WANT:-}' on $PLATFORM — valid keys: $(printf '%s' "$all" | jq -r '[.[].key] | join(",")')"
             exit 1
           }
           echo "lanes=$lanes" >> "$GITHUB_OUTPUT"
-          echo "$lanes" | jq -r '.[] | "lane: \(.key) -> bazel \(.cmd) (\(.name))"'
+          echo "$lanes" | jq -r '.[] | "job: \(.key) -> bazel \(.cmd) \(.targets | .[0:120]) (\(.name))"'
 
   lanes:
-    name: ${{ matrix.lane.key }} (${{ inputs.platform }})
+    # a shard is named by the lanes it holds (tools/ci/shards.py: "shard-07: datacube 36, ui 2")
+    name: ${{ matrix.lane.title || matrix.lane.key }} (${{ inputs.platform }})
     needs: [setup]
     runs-on: ${{ inputs.runs-on }}
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.job-timeout }}
     defaults:
       run:
         shell: bash
@@ -99,6 +228,7 @@ jobs:
       MSYS2_ARG_CONV_EXCL: "//"
     strategy:
       fail-fast: false
+      max-parallel: ${{ inputs.max-parallel }}
       matrix:
         lane: ${{ fromJSON(needs.setup.outputs.lanes) }}
     steps:
@@ -107,49 +237,43 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
           git config --global core.longpaths true
+      # no credential kept (zizmor's artipacked): no later step calls git
       - uses: actions/checkout@v4
-      # THE PRODUCT'S DOWNLOADS ONLY (docs/build-inventory/program/evidence/phase8/CI_LANES_2026_10_07.md §4 and §8):
-      # Bazel's repository cache as the product build leaves it (the JDK, the product's jars, GraalVM, esbuild, Node
-      # and the bundles' npm packages), one entry per platform shared by every lane, keyed by every pin (the lock
-      # files, the product jars' table and MODULE.bazel's own archives, which no lock file records). Not in the key:
-      # the runner image's version (GitHub rotates images run to run, so such a key almost never matched twice), and
-      # the separator is '=' so one platform's prefix cannot match another's (linux matched linux-arm once). Not
-      # cached: build outputs (GitHub keeps 10 GB per repository), and the test pools' jars (the product job saves
-      # right after the product build, before its analysis of //... fetches every pool: that cache was 19 GB). Every
-      # lane restores the entry; only the product job saves it, since actions/cache never adds to an existing key.
-      # linux-arm has no product job, so its one lane (warehouse) saves at its end. What is saved is the downloads folder
-      # itself, `content_addressable/`, and not `contents/` beside it: Bazel 9's repo contents cache, the UNPACKED
-      # repositories (13 of Linux's 16 GB in L1c's run, evidence §10). A negated pattern (`!~/.cache/bazel-repo/contents`)
-      # was tried first and saved everything (L1e's warm run: Linux 6.28 GB again, evidence §11): `path` matches entries,
-      # not trees, so the folder's own entry matched and tar archived everything beneath it, and the negation had nothing
-      # to remove; a positive path has nothing to get wrong. Bazel keeps using its contents cache during the job: the first cut of L1d
-      # disabled it instead, and on Windows the product job's `--config=bazel10` command, whose incompatible flags make
-      # Bazel refetch every repository, then re-extracted the JDK over its own java.dll, held open by a worker
-      # ("Permission denied", the cold run of L1e, 2026-10-07); re-linking from the contents cache has no such step.
-      - name: Bazel downloads, keyed by the pins
-        id: repo
-        uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/bazel-repo/content_addressable
-          key: bazel-repo-${{ inputs.platform }}=${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_*_install.json', 'tools/deps/jars*.bzl', '.bazelversion', '**/pnpm-lock.yaml', 'tools/python/requirements_lock.txt', 'tools/postgres/postgres.bzl') }}
-          restore-keys: |
-            bazel-repo-${{ inputs.platform }}=
-      - name: a zone that is not UTC (the Windows warehouse, datacube and ui lanes)
+          persist-credentials: false
+      # (the diagnostics -- the runner's received bytes, its CPU, the downloads folder's `du` -- went with CI where Bazel
+      # judges, PR 4, 2026-12-10: BuildBuddy's page for each invocation shows its timings and bytes)
+      # THE BAZEL BINARY (step 0): bazelisk fetches Bazel itself from GitHub's releases on every job, one download a
+      # job that failed once in 21 days (PLAN.md section 1.3). Cached by .bazelversion, in one folder on every platform.
+      - name: the Bazel binary's folder
+        # in Windows' own form there (cygpath): bazelisk.exe reads the variable itself, and an MSYS '/c/...' is no path to it
+        run: |
+          home=$HOME
+          if command -v cygpath > /dev/null 2>&1; then home=$(cygpath -m "$HOME"); fi
+          echo "BAZELISK_HOME=$home/.cache/bazelisk" >> "$GITHUB_ENV"
+      - name: the Bazel binary, cached by its version
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazelisk
+          key: bazelisk-${{ inputs.platform }}=${{ hashFiles('.bazelversion') }}
+      - name: a zone that is not UTC (the Windows warehouse, datacube, ui and browser lanes)
         # The hosted runners are UTC, which hides a test that reads the machine's zone where it should set its
         # own: on Windows DuckDB reads the system zone and ignores TZ (WarehouseJdbcTest's reference session,
         # found on an Eastern-time desk, 2026-10-02). These lanes (the old app lane's members) run in Eastern time
         # so that fix is exercised (review of neema2/legend-lite#14, 2026-10-03).
-        if: inputs.platform == 'windows' && (matrix.lane.key == 'warehouse' || matrix.lane.key == 'datacube' || matrix.lane.key == 'ui')
+        # a shard holding one of those lanes' tests too (its `tz`; the nightly redesign, 2026-12-08: a shard's key is
+        # shard-NN, and the zone would have stopped being exercised when Windows moved to shards). And the browser lane,
+        # datacube's and ui's harnesses until 2026-12-11 (CI where Bazel judges, PR 5), should Windows run it again
+        if: inputs.platform == 'windows' && (matrix.lane.key == 'warehouse' || matrix.lane.key == 'datacube' || matrix.lane.key == 'ui' || matrix.lane.key == 'browser' || matrix.lane.tz)
         shell: pwsh
         run: |
           tzutil /s "Eastern Standard Time"
           tzutil /g
-      - name: Linux host prerequisites of the hermetic toolchain (D7) and bazelisk where the image has none
+      # (libxml2 for LLVM's prebuilt ld.lld, D7, went 2026-12-07: the slim LLVM is static, MODULE.bazel)
+      - name: bazelisk where the image has none
         if: startsWith(inputs.platform, 'linux')
         run: |
           set -euo pipefail
-          # LLVM's prebuilt ld.lld links libxml2.so.2: the C toolchain's one recorded host library (MODULE.bazel)
-          ldconfig -p | grep -q 'libxml2\.so\.2' || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxml2; }
           # the arm64 image may carry no bazelisk: the pinned one, by sha256 (spike S3's)
           if ! command -v bazel >/dev/null 2>&1; then
             case "$(uname -m)" in
@@ -166,7 +290,17 @@ jobs:
       # (gate.yml passes the secrets through); it goes into the runner's own ~/.bazelrc with the `remote` config
       # (.bazelrc), never onto a command line or into a log; on both the cache's and the event service's headers. CI's rc
       # also turns uploads on: the `remote` config itself uploads nothing, so only CI writes to the cache. Without the
-      # secret (a fork, a desk) Bazel builds as before.
+      # secret (a fork's PR: no secret reaches it) the job reads the cache with the public read-only key, .bazelrc's
+      # `cache_read` config (docs/designs/2026-12-13-public-read-only-cache.md): it downloads what our CI built and
+      # uploads nothing, so a fork's PR no longer builds everything on its own runners (24.6 minutes, the median of
+      # 2026-12-11 to 13, against 9.0 for a same-repo PR that changes core). With the cache, a fork's test job can end
+      # on a cache failure (exit 39, .bazelrc's `test:remote`), and auto-rerun.yml never reruns a fork's run
+      # (tools/ci/rerun.py's owned()): a maintainer reruns that job by hand.
+      # What the fork's own change rebuilds, its build stage cannot upload, so the run shares it itself
+      # (docs/designs/2026-12-13-fork-run-sharing.md): FORK_CACHE, set below, has each job of the stage upload its disk
+      # cache (.bazelrc's --disk_cache) as an artifact of the run, and each late shard download those of the jobs it
+      # waits for (the two steps `a fork's run: ...`). A simulated fork's PR that changes core took 8.2 minutes so,
+      # against 25.2 without (runs 49147318284, 49141054037).
       - name: the remote cache (BuildBuddy)
         env:
           BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
@@ -175,20 +309,36 @@ jobs:
           if [ -n "$BUILDBUDDY_API_KEY" ]; then
             printf 'common --config=remote\ncommon --remote_header=x-buildbuddy-api-key=%s\ncommon --bes_header=x-buildbuddy-api-key=%s\ncommon --remote_upload_local_results\n' \
               "$BUILDBUDDY_API_KEY" "$BUILDBUDDY_API_KEY" >> "$HOME/.bazelrc"
+            # EVERY JOB'S DOWNLOADS (the CI clean sheet, 2026-12-07, step 0): BuildBuddy's remote downloader fetches each
+            # pinned URL once and keeps the file by its sha256, so a host that times out (archive.mariadb.org, 7 failed
+            # jobs in 21 days, no public mirror holds 11.4.13: checked 2026-12-07) is not asked again. Bazel still checks
+            # the sha256 its pin records; when BuildBuddy cannot serve a file, Bazel downloads it itself. The one cache of
+            # the downloads: the test jobs dropped their Actions caches, measured faster without (2026-12-07), and the
+            # product job its own, about 8 s faster, deleted on the user's word (CI where Bazel judges: PLAN.md 6.7).
+            printf 'common --experimental_remote_downloader=grpcs://remote.buildbuddy.io\ncommon --experimental_remote_downloader_local_fallback\n' >> "$HOME/.bazelrc"
             echo "the remote cache is on (BuildBuddy)"
           else
-            echo "::warning ::no BUILDBUDDY_API_KEY secret: building without the remote cache"
+            echo 'common --config=cache_read' >> "$HOME/.bazelrc"
+            echo "no BUILDBUDDY_API_KEY secret: reading the remote cache with the public read-only key (cache_read)"
+            # the disk cache .bazelrc already writes (build --disk_cache), shared within the run (above)
+            echo "FORK_CACHE=$HOME/.cache/bazel-disk" >> "$GITHUB_ENV"
           fi
       # THE PRODUCT (docs/BUILD_REBUILD_DESIGN_2026_10_05.md §4.1): the compile targets and the app's packaging, nothing
-      # else; //tools/guards:compile_only_test holds them to compiles and file plumbing. A step of its own, so the
-      # downloads cache is saved right after it (below), before the analysis of everything fetches every pool.
+      # else; //tools/guards:compile_only_test holds them to compiles and file plumbing. A step of its own (until CI
+      # where Bazel judges, PR 4, the downloads cache was saved right after it); the product's checks follow, in the
+      # job's own Bazel step below when the workflow runs lanes (a `run-platforms` PR's macOS and Windows jobs, a
+      # dispatch), and in the `product_checks` job when it runs builds (every PR's Linux jobs, and every night).
       - name: bazel build product
+        # well under the job's 90 minutes: Bazel hung after its last test 4 times in 21 days (PLAN.md 1.3); a timed-out
+        # step is an infrastructure failure the auto-rerun workflow retries
+        timeout-minutes: 70
         if: matrix.lane.key == 'product'
         # what tools/ci/lane-flags.sh reads, as every step that sources it is given it
         env:
+          MODE: ${{ inputs.mode }}
           LOW_MEMORY: ${{ inputs.low-memory }}
-          PLATFORM: ${{ inputs.platform }}
-          LINUX_ONLY_TESTS: ${{ inputs.linux-only-tests }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          NIGHTLY: ${{ inputs.nightly }}
         run: |
           set -euo pipefail
           # the lane's Bazel flags, one file for every step (tools/ci/lane-flags.sh)
@@ -198,20 +348,127 @@ jobs:
           # //:native: it builds where COMPILER_LIBRARY_PLATFORMS says (not Windows on Arm), and an incompatible member
           # would make //:native, and so the warehouse's image, skipped there; --skip_incompatible_explicit_targets
           # skips the library alone
-          bazel build "${flags[@]}" --skip_incompatible_explicit_targets //:java //:web //:wasm //:native //:sites \
-            //datacube:app //datacube:app_package //native:compiler
-          # the folder, what is saved (content_addressable/, the downloads: 3.1 GB on Linux, about 1 GB on macOS and Windows in
-          # the cold run of L1e, under the 10 GB cap) and what is not (contents/, the unpacked repositories)
-          du -sh "$HOME/.cache/bazel-repo" "$HOME/.cache/bazel-repo/content_addressable" "$HOME/.cache/bazel-repo/contents" 2>/dev/null || true
-      # the downloads saved once per platform and pin hash, by the product job once the product is built (above);
-      # the lanes never save (actions/cache never adds to an existing key: the first saver would fix the content)
-      - name: Bazel downloads, saved by the product job
-        if: matrix.lane.key == 'product' && steps.repo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+          # The native images are not here on a PR (2026-12-08): the build stage builds each on a job of its own, and the
+          # warehouse lane, which tests them, builds them on every platform; two WebAssembly modules no tier names are
+          # (their tests read them: built once here, not in every shard)
+          if [ "$MODE" = builds ]; then
+            bazel build "${flags[@]}" --skip_incompatible_explicit_targets //:java //:web //:wasm //:sites \
+              //datacube:app //datacube:app_package //warehouse:sqlapi_wasm //wasm:conformance_module || bazel_exit $?
+          else
+            bazel build "${flags[@]}" --skip_incompatible_explicit_targets //:java //:web //:wasm //:native //:sites \
+              //datacube:app //datacube:app_package //native:compiler || bazel_exit $?
+          fi
+      # THE LATE SHARDS' HEAD START (the CI clean sheet, 2026-12-08; the user: "I do really like the late shard idea"): a
+      # late shard starts with the build stage, not after it. Bazel's analysis of its targets -- 1-3 minutes, a third of
+      # a late shard's job in run 47997140713 -- runs here, with the test step's flags (the event log's and --keep_going
+      # change no configuration: the analysis is reused, run 48522461623), so that step finds it done in the same Bazel
+      # server; then the job waits for the stage. It fails, closed, when a job of the stage did
+      # not succeed (gate.yml's needs: linux-build did that before).
+      # `bazel build --nobuild` (CI where Bazel judges, PR 3, 2026-12-10): analysis alone, exit 0 when it succeeds, so the
+      # step is Bazel's exit code, recorded when it fails as every build's is (lane-flags.sh's bazel_exit). Until then
+      # `bazel test --nobuild`, which exits 1 by design after a good analysis ("Couldn't start the build. Unable to run
+      # tests"), and a grep of its console told the two apart. Its reuse, measured on PR #208's run (job 149482741490):
+      # this step analysed 39 targets, 48,846 configured, in 67.6 s; the test step after it loaded no package and
+      # configured 477, in about 1 s (a build reads .bazelrc's `build` lines and not its `test` ones).
+      - name: the shard's analysis, while the build stage builds
+        if: inputs.wait-for != '' && matrix.lane.cmd == 'test'
+        timeout-minutes: 30
+        env:
+          LOW_MEMORY: ${{ inputs.low-memory }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          NIGHTLY: ${{ inputs.nightly }}
+          LANE_TARGETS: ${{ matrix.lane.targets }}
+        run: |
+          set -euo pipefail
+          . tools/ci/lane-flags.sh
+          # shellcheck disable=SC2086
+          bazel build "${tflags[@]}" --remote_download_minimal --skip_incompatible_explicit_targets --nobuild $LANE_TARGETS || bazel_exit $?
+      - name: wait for the build stage
+        if: inputs.wait-for != ''
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          PREFIX: ${{ inputs.wait-for }}
+          # the build jobs this shard's tests read (tools/ci/shards.json's waits_for; knob 1, 2026-12-08); none named,
+          # every job of the stage
+          WAITS: ${{ matrix.lane.waits }}
+        # The decision is tools/ci/stage_wait.py's (//tools/ci:stage_wait_test; the landing audit's SHOULD-FIX 4,
+        # 2026-12-08): go, wait or fail, closed. One read a poll (a second page past 100 jobs), every 30 s; an API error
+        # is retried, and 10 in a row fail the shard as "could not be read". auto-rerun.yml (tools/ci/rerun.py) reruns
+        # a shard whose wait ran out its 60 minutes, or failed beside a failed stage job (that job's verdict decides);
+        # one that failed alone and sooner (the stage unread, a stale map) is left for a person.
+        run: |
+          set -euo pipefail
+          echo "waiting for: ${WAITS:-every job of the stage}"
+          url="repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100"
+          read_jobs() {
+            gh api "$url&page=1" > "$RUNNER_TEMP/jobs1.json" || return 1
+            total=$(jq -e .total_count "$RUNNER_TEMP/jobs1.json") || return 1
+            if [ "$total" -gt 100 ]; then
+              gh api "$url&page=2" > "$RUNNER_TEMP/jobs2.json" || return 1
+              jq -s '{jobs: (.[0].jobs + .[1].jobs)}' "$RUNNER_TEMP/jobs1.json" "$RUNNER_TEMP/jobs2.json" \
+                > "$RUNNER_TEMP/jobs.json" || return 1
+            else
+              cp "$RUNNER_TEMP/jobs1.json" "$RUNNER_TEMP/jobs.json"
+            fi
+          }
+          start=$(date +%s)
+          failures=0
+          while true; do
+            if read_jobs; then
+              failures=0
+              verdict=$(python3 -I tools/ci/stage_wait.py "$RUNNER_TEMP/jobs.json" "$PREFIX" "$WAITS" "$(( $(date +%s) - start ))")
+              case "$verdict" in
+                go:*) echo "$verdict"; break ;;
+                fail:*) echo "::error ::${verdict#fail: }"; exit 1 ;;
+                *) echo "$(date -u +%H:%M:%S) $verdict" ;;
+              esac
+            else
+              failures=$(( failures + 1 ))
+              echo "$(date -u +%H:%M:%S) the run's jobs could not be read ($failures in a row)"
+              if [ "$failures" -ge 10 ]; then echo "::error ::the build stage could not be read"; exit 1; fi
+            fi
+            sleep 30
+          done
+      # A FORK'S RUN: THE BUILD STAGE'S DISK CACHES (docs/designs/2026-12-13-fork-run-sharing.md; the cache step above
+      # sets FORK_CACHE). The artifacts of the jobs this shard waited for, merged into its disk cache before its tests,
+      # so its Bazel finds there what the stage built (in the trial, shard-32's test step: 30 s, 468 disk cache hits,
+      # against 1145 s without; each download 5 to 9 s). Merging several is safe: a file of cas/ is named by its
+      # content, and one of ac/ by its action's key, where any job's entry is a valid result (the last written wins).
+      # A download that fails costs the shard its time, never its verdict: Bazel builds what it does not find
+      # (continue-on-error), and a file cut short fails the digest Bazel checks on reading it
+      # (--remote_verify_downloads, on by default: Bazel 9's DiskCacheClient). Only the run's own artifacts are read
+      # (no run-id), so a fork's run reads only what it built itself; a run with the key never sets FORK_CACHE.
+      - name: "a fork's run: which build jobs' disk caches to read"
+        id: fork-cache
+        if: env.FORK_CACHE != '' && inputs.wait-for != ''
+        env:
+          WAITS: ${{ matrix.lane.waits }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          # the artifacts' names: fork-cache=<platform>=<build job's key>; a glob of one name has no braces
+          read -ra keys <<< "$WAITS"
+          if [ "${#keys[@]}" -eq 0 ]; then p="fork-cache=$PLATFORM=*"
+          elif [ "${#keys[@]}" -eq 1 ]; then p="fork-cache=$PLATFORM=${keys[0]}"
+          else p="fork-cache=$PLATFORM={$(IFS=,; echo "${keys[*]}")}"; fi
+          echo "reading: $p"
+          echo "pattern=$p" >> "$GITHUB_OUTPUT"
+      - name: "a fork's run: the build jobs' disk caches"
+        if: env.FORK_CACHE != '' && inputs.wait-for != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
         with:
-          path: ~/.cache/bazel-repo/content_addressable
-          key: bazel-repo-${{ inputs.platform }}=${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_*_install.json', 'tools/deps/jars*.bzl', '.bazelversion', '**/pnpm-lock.yaml', 'tools/python/requirements_lock.txt', 'tools/postgres/postgres.bzl') }}
-      - name: the warehouse lane's two native images, built before its tests
+          pattern: ${{ steps.fork-cache.outputs.pattern }}
+          path: ${{ env.FORK_CACHE }}
+          merge-multiple: true
+      - name: the warehouse lane's three native images, built before its tests
+        # well under the job's 90 minutes: Bazel hung after its last test 4 times in 21 days (PLAN.md 1.3); a timed-out
+        # step is an infrastructure failure the auto-rerun workflow retries
+        timeout-minutes: 70
         # TWO NATIVE IMAGES in this lane, the warehouse's and the compiler's (//native:compiler, for //python's tests):
         # each is a whole-machine build, so they are built first, one after the other, and the tests run after. A test
         # beside an image build timed out (//warehouse:tests_native, run 37830923226, 2026-10-08), and two images at
@@ -219,31 +476,93 @@ jobs:
         # (COMPILER_LIBRARY_PLATFORMS: not Windows on Arm). A step of its own: inside the lane step's script, shellcheck never finished on Windows
         # (//tools/guards:workflows_test timed out, probe run 37848560951). Its flags are the lane's, one file for both
         # steps (tools/ci/lane-flags.sh), so the tests reuse what is built here.
-        if: matrix.lane.key == 'warehouse'
+        # NOT WHERE THE JOB WAITED FOR THIS RUN'S BUILD STAGE (CI where Bazel judges, PR 6, 2026-12-11: the Linux jobs
+        # of a PR, the merge queue and main): the stage's jobs image_compiler, image_engine and image_server built the
+        # three images and uploaded them, and the job waited for them (its waits_for), so the step only downloaded
+        # every output of the lane's tests, the images among them, for 56 to 74 s on a change to core (runs
+        # 48734590961, 48737832037; every action a cache hit), and no step read them: the test step downloads what a
+        # test it runs reads (--remote_download_minimal, as every shard's does) and nothing for a test answered from
+        # the cache. The night (no wait: its late jobs need the stage), the lanes mode (no stage) and every other
+        # platform keep the step. Its targets are the job's (LANE_TARGETS): the lane's suite, or the warehouse job's
+        # part where the map splits the lane (tools/ci/shards.py's WHOLE_LANE_PARTS)
+        if: matrix.lane.key == 'warehouse' && inputs.wait-for == ''
         env:
           LOW_MEMORY: ${{ inputs.low-memory }}
-          PLATFORM: ${{ inputs.platform }}
-          LINUX_ONLY_TESTS: ${{ inputs.linux-only-tests }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          NIGHTLY: ${{ inputs.nightly }}
+          LANE_TARGETS: ${{ matrix.lane.targets }}
         run: |
           set -euo pipefail
           . tools/ci/lane-flags.sh
-          bazel build "${tflags[@]}" --skip_incompatible_explicit_targets //native:compiler
-          bazel build "${tflags[@]}" --build_tests_only //gates:warehouse
+          if [ "$LOW_MEMORY" = true ]; then
+            bazel build "${tflags[@]}" --skip_incompatible_explicit_targets //native:compiler || bazel_exit $?
+            # shellcheck disable=SC2086
+            bazel build "${tflags[@]}" --build_tests_only --skip_incompatible_explicit_targets $LANE_TARGETS \
+              || bazel_exit $?
+          else
+            # one build on a 16 GB runner (the CI clean sheet's profile C, 2026-12-07: three images -- //native:compiler,
+            # //warehouse:server_native and //native:engine -- peak about 3.1 GB each, and built one after another they
+            # cost about 100 s more on a PR that changes them); the 7 GB macOS runner keeps them one at a time (above)
+            # shellcheck disable=SC2086
+            bazel build "${tflags[@]}" --skip_incompatible_explicit_targets //native:compiler $LANE_TARGETS \
+              || bazel_exit $?
+          fi
+      # THE CLOUD DATABASES' CREDENTIALS (the CI clean sheet, 2026-12-07: "Nightly run should do cloud dbs"): a cloud
+      # group reads its database's secret from AWS Secrets Manager with the repository's AWS key, as the session lanes do
+      # (tools/cloud-lane-credentials.sh: it writes ~/.legendlite/cloud-pct.properties at 0600 and prints no secret).
+      # The nightly reaches this step, and a PR's run only with the label run-cloud (gate.yml's cloud job, 2026-12-09).
+      - name: the cloud database's credentials
+        if: startsWith(matrix.lane.key, 'cloud_')
+        env:
+          DB_AWS_ACCESS_KEY_ID: ${{ secrets.DB_AWS_ACCESS_KEY_ID }}
+          DB_AWS_SECRET_ACCESS_KEY: ${{ secrets.DB_AWS_SECRET_ACCESS_KEY }}
+          KEY: ${{ matrix.lane.key }}
+        run: |
+          set -euo pipefail
+          for v in DB_AWS_ACCESS_KEY_ID DB_AWS_SECRET_ACCESS_KEY; do
+            if [ -n "${!v:-}" ]; then echo "$v is set"; else echo "::error ::the repository secret $v is not set"; exit 1; fi
+          done
+          # the database is the key's word after `cloud_` (cloud_snowflake_ts: snowflake; the cloud trial of 2026-12-08,
+          # 48180468834: the whole remainder, snowflake_island, was no database the script knows)
+          db=${KEY#cloud_}
+          db=${db%%_*}
+          # its output on the log: the secrets' key names, never a value, and in CI each value's mask (`::add-mask::`),
+          # which must reach the runner (the simple nightly's security review, 2026-12-09)
+          tools/cloud-lane-credentials.sh "$db"
+          echo "LEGENDLITE_PCT_CLOUD_PROPERTIES=$HOME/.legendlite/cloud-pct.properties" >> "$GITHUB_ENV"
       - name: bazel ${{ matrix.lane.cmd }} ${{ matrix.lane.key }}
+        # well under the job's 90 minutes: Bazel hung after its last test 4 times in 21 days (PLAN.md 1.3); a timed-out
+        # step is an infrastructure failure the auto-rerun workflow retries (the cloud groups: their own, longer)
+        timeout-minutes: ${{ inputs.step-timeout }}
+        # REPORT-ONLY, BY WHAT IT RUNS (CI where Bazel judges, 2026-12-10): a job of gates/BUILD.bazel's known-red suites
+        # alone -- tests known to fail -- has its step's result recorded (results.json) and stays green; every other job is
+        # judged by Bazel's exit code. Derived from the suite, never set by a caller (the second audit of PR #188: an input
+        # any job could set was a second way to tag a known failure).
+        continue-on-error: ${{ inputs.mode == 'suites' && (inputs.suites == 'known_red' || inputs.suites == 'cloud_bigquery_known_red') }}
         env:
           LOW_MEMORY: ${{ inputs.low-memory }}
-          PLATFORM: ${{ inputs.platform }}
-          LINUX_ONLY_TESTS: ${{ inputs.linux-only-tests }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          MODE: ${{ inputs.mode }}
+          NIGHTLY: ${{ inputs.nightly }}
+          TEST_JOBS: ${{ inputs.test-jobs }}
+          LANE_TARGETS: ${{ matrix.lane.targets }}
+          LANE_KEY: ${{ matrix.lane.key }}
+          LANE_CMD: ${{ matrix.lane.cmd }}
         run: |
           set -euo pipefail
           # the lane's Bazel flags -- flags, qflags (the queries'), tflags (the builds' and tests') -- one file for every
           # step (tools/ci/lane-flags.sh says what each holds and why)
           . tools/ci/lane-flags.sh
-          if [ "${{ matrix.lane.key }}" = product ]; then
-            # the product is built (the step above); here everything is analysed, and every test's lane checked
+          if { [ "$LANE_KEY" = product ] && [ "$MODE" != builds ]; } || [ "$LANE_KEY" = product_checks ]; then
+            # the product is built (the step above); here everything is analysed, and every test's lane checked. In the
+            # build stage the product job only builds: these checks hold up nothing the shards need, so they are a job
+            # of the shards' stage, product_checks (2026-12-08: a typical PR's stage waited a minute on them)
             # G14 (Bazel workplan P6-14): every target still analyzes under Bazel 10's incompatible flags (.bazelrc);
             # the manual hand targets by name, since //... leaves them out and no lane reaches them
-            bazel build --nobuild --config=bazel10 "${flags[@]}" //... //:update_generated //tools/census:render_census //tools/census:lanes_diff //tools/junit:compare_testcases //wasm:startup
+            # (the nightly's alone since 2026-12-07, the CI clean sheet: about 5 minutes of every PR's product job)
+            if [ "$NIGHTLY" = true ]; then
+              bazel build --nobuild --config=bazel10 "${flags[@]}" //... //:update_generated //tools/census:render_census //tools/census:lanes_diff //tools/junit:compare_testcases //wasm:startup || bazel_exit $?
+            fi
             # A25 (Bazel workplan P1-19, tools/platforms/BUILD.bazel): every non-test target of the native packages
             # analyzes for a platform none of them supports, the platform-specific ones skipped as incompatible
             S='//warehouse/... + //pct/... + //datacube/...'
@@ -253,29 +572,190 @@ jobs:
             [ -n "$list" ] || { echo "A25: the query returned no targets"; exit 1; }
             unlisted=()  # a read loop, not mapfile: macOS's bash is 3.2
             while IFS= read -r t; do unlisted+=("$t"); done <<< "$list"
-            bazel build --nobuild --skip_incompatible_explicit_targets --platforms=//tools/platforms:unlisted_test "${flags[@]}" "${unlisted[@]}"
+            bazel build --nobuild --skip_incompatible_explicit_targets --platforms=//tools/platforms:unlisted_test "${flags[@]}" "${unlisted[@]}" || bazel_exit $?
             # THE LANE GUARD (gates/BUILD.bazel): every test of the repository is in some lane, or in `heavy` (a
-            # query's //... includes manual targets, unlike a build's): a new test goes into a suite, never nowhere
+            # query's //... includes manual targets, unlike a build's): a new test goes into a suite, never nowhere. With
+            # //tools/ci:heavy_groups_test (`heavy` is exactly its groups: the by-hand tests, the night's measurements and
+            # scale tests, the cloud databases, the known reds), every other test is in a lane, which every PR runs, the
+            # heavy correctness tests too (CI where Bazel judges, PR 5, 2026-12-10). Bazel would still skip a lane test
+            # incompatible with Linux x86-64, as it skipped //tools/guards:classpath_test until 2026-12-11, when it ran
+            # again (classpath_test runs again)
             unlaned=$(bazel query "${qflags[@]}" 'tests(//...) except tests(//gates:lanes) except tests(//gates:heavy)')
             [ -z "$unlaned" ] || { echo "::error ::tests in no lane of gates/BUILD.bazel:"; echo "$unlaned"; exit 1; }
+          elif [ "$LANE_KEY" = product ]; then
+            echo "the build stage's product job: built in the step above; its checks are product_checks, beside the shards"
+          elif [ "$LANE_CMD" = build ]; then
+            # the build stage's pieces (mode builds): built and uploaded to the remote cache, kept nowhere here. The build
+            # flags, not the tests' (until 2026-12-10 tflags carried --build_tests_only on macOS and Windows, under which
+            # `bazel build` of an image or a generator builds nothing: the nightly redesign, 2026-12-08); either way an
+            # action's key is the same, so the shards find these in the cache
+            # shellcheck disable=SC2086
+            # the 7 GB macOS runner builds a native image with two actions at most beside it (the trial night, 48151257590:
+            # macOS's image_engine, cold, lost its runner after 45 minutes -- "starves it for CPU/Memory")
+            jobs=()
+            if [ "$LOW_MEMORY" = true ]; then jobs=(--jobs=2); fi
+            # shellcheck disable=SC2086
+            bazel build "${flags[@]}" ${jobs[@]+"${jobs[@]}"} --remote_download_minimal --skip_incompatible_explicit_targets $LANE_TARGETS || bazel_exit $?
           else
-            bazel test "${tflags[@]}" "//gates:${{ matrix.lane.key }}"
-            if [ "${{ matrix.lane.key }}" = warehouse ]; then
-              # L1c (2026-10-07): the native server started by `bazel run` itself, with no script between, keeps an
-              # argument holding '&' and a space intact, on every platform (PHASE_8.md U-6; what the launcher test
-              # judged before the launcher went): the server's own refusal quotes the argument back, and exits 2
+            targets="$LANE_TARGETS"
+            # a lane's suite, or a shard's targets (word-split on purpose: Bazel labels hold no spaces). A suite skips a
+            # member incompatible with the platform; named one by one, Bazel refuses it unless told to skip it as the suite
+            # would (the first phase-1 trial, 2026-12-07: //tools/guards:classpath_test, shard-04). Skipped so, a test
+            # incompatible with the platform costs nothing, and Bazel exits 0 even when it skips every test of the job
+            # (probed with Bazel 9.3.3, 2026-12-10). Until then a tag filter on macOS and Windows could leave a browser
+            # shard no test at all, Bazel exited 4, and a check of its console greened that (CI where Bazel judges, PR 3:
+            # the filter and the check are gone; a test's platforms are its own target_compatible_with)
+            # BAZEL JUDGES (CI where Bazel judges, 2026-12-10: docs/records/ci-bazel-judges-2026-12-10/PLAN.md): the step's
+            # result is Bazel's own exit code, on every job -- a PR's, its labelled heavy and cloud jobs', the nightly's --
+            # with one console read left, a stated exception: the warehouse's launch check, a step of its own below, a
+            # `bazel run` that greps the server's refusal (PLAN.md 6.6; the user, 2026-12-10: "Keep the bazel run
+            # check"). A known red is never in a gating job: gates/BUILD.bazel's known-red suites run
+            # in report-only jobs (the step's continue-on-error, above). Bazel's event log, read by tools/ci/bep.py into the
+            # job's results.json and summary, only describes. Its paths stay local (--nobuild_event_json_file_path_conversion):
+            # converting them uploads the files it names to the remote cache, and a cache that cannot be reached then fails
+            # the command (exit 38) with every test passed (the probes of 2026-12-10: tools/ci/testdata/bep/README.md).
+            # --keep_going everywhere: one test that does not build no longer hides the rest of the round.
+            extra=(--keep_going --build_event_json_file="$RUNNER_TEMP/bep.json" --nobuild_event_json_file_path_conversion)
+            # --remote_download_minimal (the CI clean sheet, 2026-12-07): a PR's test job keeps no output, so it downloads
+            # only what an action it runs needs -- with the default (top-level outputs) a DataCube shard whose every test
+            # was answered from the cache still pulled 4-8 GB of test binaries and runfiles
+            if [ "$NIGHTLY" != true ]; then extra+=(--remote_download_minimal); fi
+            # THE NIGHT'S BUILD FIRST, FROM THE CACHE (the simple nightly, 2026-12-09: the night fills the cache): the night's
+            # tests read no cached result (.bazelrc's test:nightly, --noremote_accept_cached), a flag of the whole command,
+            # so a `bazel test` alone would build every action again on this runner. Built here first, with the same flags
+            # and in the same Bazel server, the test command finds the build done and runs only the tests, afresh,
+            # uploading their results (the spike of 2026-12-09). A target that does not build fails its tests below, where
+            # it is judged: this build's exit is shown, not judged.
+            if [ "$NIGHTLY" = true ]; then
               set +e
-              said=$(bazel run "${flags[@]}" //warehouse:serve -- --port 'x&y z' 2>&1)
-              code=$?
+              # shellcheck disable=SC2086
+              bazel build "${tflags[@]}" --skip_incompatible_explicit_targets --keep_going $targets
+              echo "the night's build (from the cache) exited $?; its tests are judged below"
               set -e
-              printf '%s\n' "$said" | tail -2
-              [ "$code" = 2 ] || { echo "::error ::bazel run //warehouse:serve exited $code, not 2 (the refusal)"; exit 1; }
-              printf '%s\n' "$said" | grep -F "takes a number, not 'x&y z'" > /dev/null \
-                || { echo "::error ::the argument did not reach the server intact"; exit 1; }
             fi
+            # ONCE, AND ITS EXIT IS THE STEP'S (CI where Bazel judges, PR 2: tools/ci/bazel-retry.sh is gone, whose
+            # second run replaced the first's exit and log). Infrastructure is prevented where Bazel can (.bazelrc's
+            # `remote` config: an unreachable cache falls back to building here, a lost input is rebuilt in place); a job
+            # that still fails on it is rerun whole, once, by auto-rerun.yml, judged from its results.json and GitHub's
+            # own job and step results (tools/ci/rerun.py). A flaky test's second try is Bazel's own
+            # (--flaky_test_attempts=2), named FLAKY in the job's summary. (Its console was kept for the exit-4 check alone,
+            # gone with the tag filter in the plan's PR 3.)
+            set +e
+            # shellcheck disable=SC2086
+            bazel test "${tflags[@]}" "${extra[@]}" --skip_incompatible_explicit_targets $targets
+            code=$?
+            set -e
+            echo "bazel test exited $code"
+            exit "$code"
           fi
+      # THE WAREHOUSE'S TWO STEPS AFTER ITS TESTS, each of its own and named `bazel ...` (CI where Bazel judges, PR 6's
+      # audit, 2026-12-11, its S1): the launch check and the wheel, after a green test step only (a step's default
+      # `if`), in that order. Inside the test step until then, an exit of Bazel's own from them (34: the cache
+      # unreachable) after green tests was judged by the tests' results.json alone, and never rerun; and where the
+      # images step does not run (above), they download what it did, the server's image and the 78 MB wheel. A step of
+      # its own is judged by tools/ci/rerun.py by the exit it records (lane-flags.sh's bazel_exit), as the images step
+      # is; its timeout-minutes is the rule's for a Bazel step (rerun.py's BAZEL_MINUTES).
+      # L1c (2026-10-07): the native server started by `bazel run` itself, with no script between, keeps an argument
+      # holding '&' and a space intact, on every platform (PHASE_8.md U-6; what the launcher test judged before the
+      # launcher went): the server's own refusal quotes the argument back, and exits 2. A STATED EXCEPTION to the plan's
+      # principle 4, "no test is written in YAML or shell around Bazel" (CI where Bazel judges, PR 3): OD-2(2), the
+      # user's decision of 2026-10-07, is that "the warehouse lane proves U-6 on every platform, every run", and U-6 asks
+      # it of `bazel run`, which no Bazel test can run; the user, 2026-12-10: "Keep the bazel run check".
+      # //warehouse:launch_test, a test of the lane, checks the executable itself.
+      - name: bazel run //warehouse:serve, the launch check
+        if: matrix.lane.key == 'warehouse'
+        timeout-minutes: 70
+        env:
+          LOW_MEMORY: ${{ inputs.low-memory }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          NIGHTLY: ${{ inputs.nightly }}
+        run: |
+          set -euo pipefail
+          . tools/ci/lane-flags.sh
+          set +e
+          said=$(bazel run "${flags[@]}" //warehouse:serve -- --port 'x&y z' 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$said" | tail -2
+          if [ "$code" != 2 ]; then
+            echo "::error ::bazel run //warehouse:serve exited $code, not 2 (the refusal)"
+            # recorded as a build's exit is: Bazel's own where it started no server (one of its infrastructure exits
+            # reruns the job), else the server's, which exits 2 on a refusal and 1 on an error, never one of those
+            bazel_exit "$code" || exit $?
+            exit 1
+          fi
+          printf '%s\n' "$said" | grep -F "takes a number, not 'x&y z'" > /dev/null \
+            || { echo "::error ::the argument did not reach the server intact"; exit 1; }
+      # THE WHEEL THE JOB KEEPS (`the legend-lite wheel`, below), on disk (CI where Bazel judges, PR 6): the images step
+      # put it there with every output of the lane's tests; where that step does not run (above), the test step
+      # downloads it only if a test that reads it ran, so it is built here alone, from the cache (a wheel that does not
+      # build failed //python:wheel_test already)
+      - name: bazel build //python:wheel, the wheel the job keeps
+        if: matrix.lane.key == 'warehouse'
+        timeout-minutes: 70
+        env:
+          LOW_MEMORY: ${{ inputs.low-memory }}
+          NO_C: ${{ matrix.lane.noc && 'true' || 'false' }}
+          NIGHTLY: ${{ inputs.nightly }}
+        run: |
+          set -euo pipefail
+          . tools/ci/lane-flags.sh
+          bazel build "${flags[@]}" --skip_incompatible_explicit_targets //python:wheel || bazel_exit $?
+      # A FORK'S RUN: A BUILD JOB'S DISK CACHE, for the late shards that wait for it (the steps after the wait, above):
+      # what the job built and the cache entries it read, zipped (compression-level 1: most of it is jars and images,
+      # already compressed): 50 MB for a native image, 199 MB for the product, 480 MB for the stage in the trial; kept
+      # a day, as long as a run's reruns need it. Only after a green build (the step's default `if`): a stage job that
+      # failed fails its shards anyway. Named by the platform too, so two platforms' stages in one run never share a
+      # name.
+      - name: "a fork's run: the build job's disk cache"
+        if: env.FORK_CACHE != '' && inputs.mode == 'builds'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-cache=${{ inputs.platform }}=${{ matrix.lane.key }}
+          path: |
+            ${{ env.FORK_CACHE }}/ac
+            ${{ env.FORK_CACHE }}/cas
+          retention-days: 1
+          compression-level: 1
+          overwrite: true
+          if-no-files-found: ignore
+      # THE JOB'S RESULTS (CI where Bazel judges, 2026-12-10): tools/ci/bep.py's description of Bazel's event log, every
+      # test job's, PR or night, for the job's summary, the night's report (tools/ci/night_report.py) and later the rerun
+      # rule. A step of its own, after the Bazel step whatever it did, even cut by its timeout (the audit of PR #188,
+      # 2026-12-10): it reads as far as Bazel wrote, and with no log at all writes a results.json that says so. Neither
+      # it nor the upload ever colours the job (continue-on-error): that is Bazel's exit code alone.
+      - name: the job's results, read from Bazel's event log
+        if: always() && matrix.lane.cmd == 'test'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          python3 -I tools/ci/bep.py "$RUNNER_TEMP/bep.json" "$RUNNER_TEMP/results/results.json" "$GITHUB_STEP_SUMMARY"
+      # named by the run's attempt, so a rerun's upload never replaces the first's, and the report reads each job's own
+      - name: upload the job's results
+        if: always() && matrix.lane.cmd == 'test'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: results=${{ inputs.platform }}=${{ matrix.lane.key }}=${{ github.run_attempt }}
+          path: ${{ runner.temp }}/results/results.json
+          if-no-files-found: ignore
+          retention-days: 30
+      # A FAILED BUILD'S EXIT (CI where Bazel judges, PR 2): a `bazel build` writes no event log, so the one that failed
+      # wrote its exit code (tools/ci/lane-flags.sh's bazel_exit), for the rerun rule (tools/ci/rerun.py: one of Bazel's
+      # infrastructure exits reruns the job). Named by the run's attempt, as the results are; never colours the job.
+      - name: upload a failed build's Bazel exit
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: exit=${{ inputs.platform }}=${{ matrix.lane.key }}=${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bazel-exit/exit
+          if-no-files-found: ignore
+          retention-days: 30
+      # not the cloud lanes': anyone can download a public repository's artifacts, and a cloud test's log may hold what its
+      # credentials let it see (the simple nightly's security review, 2026-12-09)
       - name: test logs
-        if: always()
+        if: always() && !startsWith(matrix.lane.key, 'cloud')
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.platform }}-lane-${{ matrix.lane.key }}
@@ -300,11 +780,3 @@ jobs:
           name: legend-lite-wheel-${{ inputs.platform }}
           path: bazel-bin/python/legend_lite-*.whl
           if-no-files-found: ignore
-      # linux-arm has no product job: its one lane (warehouse) saves the downloads at its end, even after a red test
-      # (the downloads are the pins', not the tests')
-      - name: Bazel downloads, saved by the linux-arm lane
-        if: always() && inputs.platform == 'linux-arm' && steps.repo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/bazel-repo/content_addressable
-          key: bazel-repo-${{ inputs.platform }}=${{ hashFiles('MODULE.bazel', 'MODULE.bazel.lock', 'maven_*_install.json', 'tools/deps/jars*.bzl', '.bazelversion', '**/pnpm-lock.yaml', 'tools/python/requirements_lock.txt', 'tools/postgres/postgres.bzl') }}

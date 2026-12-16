@@ -16,12 +16,16 @@ import java.math.BigInteger;
  * 4c+2, 4c-1 below a power of two), and from Clinger, "How to read floating point numbers accurately" (PLDI 1990) for
  * the one fast case of reading (an integer and a power of ten, each exactly a double, combined by one correctly rounded
  * operation). No implementation's code was read or used. The error messages are the JDK's as observed from outside (its
- * behaviour, not its source).
+ * behaviour, not its source). The scaled route (2026-12-15) is this file's own arithmetic over the same interval: it
+ * uses no table and no bound from the paper or from any implementation -- its powers of ten are computed here, and it
+ * proves nothing about how many bits suffice: it checks, value by value, that the bits it dropped cannot matter, and
+ * hands the value to the exact route where they could.
  *
  * <p>WRITING. The specification's choice: of the decimals that round to v, those of the least length n (n &gt;= 2), or
  * of length 1 or 2 when the least is 1; of these the one closest to v; on a tie, the one whose least significant
- * digit is even. Two routes: a fast one for a normal double whose shortest decimal has at most 15 digits (one
- * correctly rounded operation decides whether a candidate rounds to v), and an exact one over integers for the rest.
+ * digit is even. Two routes: a scaled one in constant time ({@link #scaled}: the interval's ends and the value
+ * multiplied by a power of ten held to 127 bits, taken only where the bits dropped cannot change an answer), and an
+ * exact one over big integers for what the scaled one cannot say.
  *
  * <p>READING. The text's digits and exponent, then the nearest value by integer arithmetic (a quotient with three
  * guard bits and a sticky remainder), or Clinger's fast case.
@@ -45,11 +49,13 @@ public final class ExactDecimal {
 
     private static final double LOG10_2 = 0.30102999566398120;
 
-    /** The most digits the fast route writes (below 10^15 a candidate is the only one at its scale); longer
-     *  decimals take the exact route (PARK-23: a faster route for 16 and 17 digits raises this). */
-    static final int FAST_DIGITS = 15;
+    /** log10(3/4): with q x log10(2), the scale of the narrowest interval a value c x 2^q can have. */
+    private static final double LOG10_3_4 = -0.12493873660829995;
 
-    private static final double FAST_LIMIT = POW10[FAST_DIGITS];
+    /** Below this significand (a subnormal's alone) the least length can be 1 with a decimal of two digits nearer
+     *  the value (the least double is 4.9E-324): the exact route's. From 128 up the interval is narrower than 0.4% of
+     *  the value either side, and a decimal of two digits other than the one-digit one is at least 1% away. */
+    static final long SMALL = 128;
 
     // ================================================================ writing
 
@@ -58,12 +64,12 @@ public final class ExactDecimal {
         long bits = Double.doubleToRawLongBits(v);
         int biased = (int) (bits >>> 52) & 0x7FF;
         long fraction = bits & 0xFFFFFFFFFFFFFL;
-        if (biased != 0 && fast(v, out)) {
-            return;
-        }
         long c = biased == 0 ? fraction : fraction | (1L << 52);
         int q = biased == 0 ? -1074 : biased - 1075;
-        exact(c, q, biased > 1 && fraction == 0, out);
+        boolean irregular = biased > 1 && fraction == 0;
+        if (!scaled(c, q, irregular, out)) {
+            exact(c, q, irregular, out);
+        }
     }
 
     /** The decimal {@code Float.toString} writes for {@code v}, finite and positive. */
@@ -73,35 +79,238 @@ public final class ExactDecimal {
         int fraction = bits & 0x7FFFFF;
         long c = biased == 0 ? fraction : fraction | (1 << 23);
         int q = biased == 0 ? -149 : biased - 150;
-        exact(c, q, biased > 1 && fraction == 0, out);
+        boolean irregular = biased > 1 && fraction == 0;
+        if (!scaled(c, q, irregular, out)) {
+            exact(c, q, irregular, out);
+        }
     }
 
     /**
-     * A normal double whose shortest decimal has at most 15 digits. At each scale 10^-j, coarsest first, the integer
-     * nearest v x 10^j is the only candidate there (below 10^15, one step of it is wider than the whole interval that
-     * rounds to v), and one correctly rounded division or multiplication (both operands exact: the integer below
-     * 2^53, the power of ten at most 10^22) says whether it rounds to v. The first scale with a candidate holds the
-     * shortest decimal, and it is the only one of its length; a coarser one shows as trailing zeros, stripped.
+     * 10^-e for every scale e the scaled route asks for, as {@code m x 2^b} with m of 127 bits (2^126 &lt;= m &lt; 2^127),
+     * the bits below dropped: m's two words, b, and whether nothing was dropped. Computed here, once, from big
+     * integers (the first value written by the scaled route makes them; a module that writes none never does).
      */
-    private static boolean fast(double v, Decimal out) {
-        int e10 = (int) Math.floor(Math.log10(v));
-        for (int j = -e10 - 2; j <= 16 - e10; j++) {
-            if (j < -22 || j > 22) {
-                continue;
+    private static final class Powers {
+        static final int LOW = -330;
+        static final int HIGH = 300;
+        static final long[] HIGH_WORD = new long[HIGH - LOW + 1];
+        static final long[] LOW_WORD = new long[HIGH - LOW + 1];
+        static final int[] EXPONENT = new int[HIGH - LOW + 1];
+        static final boolean[] EXACT = new boolean[HIGH - LOW + 1];
+
+        static {
+            BigInteger power = BigInteger.ONE;
+            for (int e = 0; e >= LOW; e--) {
+                // 10^-e is the integer `power`
+                int b = power.bitLength() - 127;
+                put(e, b <= 0 ? power.shiftLeft(-b) : power.shiftRight(b), b, b <= 0 || power.getLowestSetBit() >= b);
+                power = power.multiply(BigInteger.TEN);
             }
-            double d = Math.rint(j >= 0 ? v * POW10[j] : v / POW10[-j]);
-            if (d == 0) {
-                continue;
-            }
-            if (d >= FAST_LIMIT) {
-                return false;
-            }
-            if ((j >= 0 ? d / POW10[j] : d * POW10[-j]) == v) {
-                set(out, (long) d, -j);
-                return true;
+            power = BigInteger.TEN;
+            for (int e = 1; e <= HIGH; e++) {
+                // 10^-e is 1 / `power`: never exactly m x 2^b (its denominator holds a 5)
+                int b = -(126 + power.bitLength());
+                put(e, BigInteger.ONE.shiftLeft(-b).divide(power), b, false);
+                power = power.multiply(BigInteger.TEN);
             }
         }
-        return false;
+
+        private static void put(int e, BigInteger m, int b, boolean exact) {
+            HIGH_WORD[e - LOW] = m.shiftRight(64).longValue();
+            LOW_WORD[e - LOW] = m.longValue();
+            EXPONENT[e - LOW] = b;
+            EXACT[e - LOW] = exact;
+        }
+    }
+
+    /**
+     * A value {@code c x 2^q} in constant time, or false where this route cannot say (the exact route's then). The
+     * interval is {@link #exact}'s: in units of 2^(q-2), from 4c-2 (4c-1 when irregular) to 4c+2, the ends included
+     * when c is even.
+     *
+     * <p>THE SCALE. e is the greatest scale with 10^e at most 3/4 x 2^q, the interval's least width, so a multiple of
+     * 10^e lies in it (the estimate is a double's; were it one off, the shift below or the empty range refuses and the
+     * exact route answers). The two ends and the value are each multiplied by 2^(q-2) / 10^e, giving a whole part
+     * (below 2^62) and a fraction of 128 bits: the multiples of 10^e in the interval are the integers from the low
+     * end's ceiling to the high end's floor. A coarser scale is tried by dividing that range by ten, while it still
+     * holds an integer: the greatest scale with a multiple in the interval is the least length.
+     *
+     * <p>THE BITS DROPPED. 10^-e is held as m x 2^b with m of 127 bits, so a product n x m stands for a true product
+     * in [n x m, n x m + n): where m is exact that is n x m itself; where it is not, the true product is strictly
+     * above n x m, and the whole part is certain, and the product certainly no integer, exactly when the fraction
+     * plus n stays below 1 ({@link #spills} says where it does not: refused). The comparison of the value with the
+     * half-way point between two candidates is made the same way ({@link #half}).
+     *
+     * <p>ONE DIGIT. Where the least length is 1 the specification also takes the decimals of two digits; from
+     * {@link #SMALL} up none but the one-digit decimal itself lies in the interval (see SMALL), and below it this
+     * route refuses.
+     */
+    static boolean scaled(long c, int q, boolean irregular, Decimal out) {
+        if (c < SMALL) {
+            return false;
+        }
+        int e = (int) Math.floor(q * LOG10_2 + LOG10_3_4);
+        if (e < Powers.LOW || e > Powers.HIGH) {
+            return false;
+        }
+        int at = e - Powers.LOW;
+        boolean exactPower = Powers.EXACT[at];
+        // n x 2^(q-2) x m x 2^b as (n << shift) x m / 2^128: the product's third word is the whole part
+        int shift = 126 + q + Powers.EXPONENT[at];
+        if (shift < 0 || shift > 6) {
+            return false;
+        }
+        long mh = Powers.HIGH_WORD[at];
+        long ml = Powers.LOW_WORD[at];
+        long nLow = (irregular ? 4 * c - 1 : 4 * c - 2) << shift;
+        long nMid = (4 * c) << shift;
+        long nHigh = (4 * c + 2) << shift;
+        // each product's three words: w0 = n x ml's low word; w1 = its high word + n x mh's low word; w2 = n x mh's
+        // high word + the carry
+        long low0 = nLow * ml;
+        long lowCarried = multiplyHigh(nLow, ml);
+        long low1 = lowCarried + nLow * mh;
+        long low2 = multiplyHigh(nLow, mh) + (below(low1, lowCarried) ? 1 : 0);
+        long mid0 = nMid * ml;
+        long midCarried = multiplyHigh(nMid, ml);
+        long mid1 = midCarried + nMid * mh;
+        long mid2 = multiplyHigh(nMid, mh) + (below(mid1, midCarried) ? 1 : 0);
+        long high0 = nHigh * ml;
+        long highCarried = multiplyHigh(nHigh, ml);
+        long high1 = highCarried + nHigh * mh;
+        long high2 = multiplyHigh(nHigh, mh) + (below(high1, highCarried) ? 1 : 0);
+        boolean lowWhole;
+        boolean midWhole;
+        boolean highWhole;
+        if (exactPower) {
+            lowWhole = (low1 | low0) == 0;
+            midWhole = (mid1 | mid0) == 0;
+            highWhole = (high1 | high0) == 0;
+        } else {
+            // the true product is strictly above the one computed, by less than n. It is an integer exactly where
+            // 10^e divides n x 2^(q-2) (a large value that is a round number): the one computed is then just under
+            // that integer, and spills; a product that spills and is no integer is the one this route cannot say
+            lowWhole = divides(irregular ? 4 * c - 1 : 4 * c - 2, q - 2, e);
+            midWhole = divides(4 * c, q - 2, e);
+            highWhole = divides(4 * c + 2, q - 2, e);
+            if (spills(low1, low0, nLow) != lowWhole || spills(mid1, mid0, nMid) != midWhole
+                    || spills(high1, high0, nHigh) != highWhole) {
+                return false;
+            }
+            if (lowWhole) {
+                low2++;
+            }
+            if (midWhole) {
+                mid2++;
+                mid1 = 0;
+                mid0 = 0;
+            }
+            if (highWhole) {
+                high2++;
+            }
+        }
+        boolean ends = (c & 1) == 0;
+        long dlo = lowWhole && ends ? low2 : low2 + 1;
+        long dhi = highWhole && !ends ? high2 - 1 : high2;
+        if (dlo > dhi) {
+            return false;
+        }
+        long step = 1;
+        while (true) {
+            long coarserLow = (dlo + 9) / 10;
+            long coarserHigh = dhi / 10;
+            if (coarserLow > coarserHigh) {
+                break;
+            }
+            dlo = coarserLow;
+            dhi = coarserHigh;
+            step *= 10;
+            e++;
+        }
+        // of dlo..dhi (in steps of `step` at the first scale), the one nearest the value, a tie to the even one
+        long under = mid2 / step;
+        long over = under + 1;
+        long d;
+        if (under < dlo) {
+            d = over;
+        } else if (over > dhi) {
+            d = under;
+        } else {
+            int side;
+            if (step == 1) {
+                side = half(mid1, mid0, nMid, exactPower || midWhole);
+                if (side == UNSURE) {
+                    return false;
+                }
+            } else {
+                long rest = mid2 - under * step;
+                long halfStep = step / 2;
+                // at the half-way point exactly only where the value's product is an integer
+                side = rest < halfStep ? -1 : rest > halfStep ? 1 : midWhole ? 0 : 1;
+            }
+            d = side < 0 ? under : side > 0 ? over : (under & 1) == 0 ? under : over;
+        }
+        if (d < dlo || d > dhi) {
+            return false;
+        }
+        set(out, d, e);
+        return true;
+    }
+
+    private static final int UNSURE = 2;
+
+    /** 5^0 to 5^27, the powers of five a long holds. */
+    private static final long[] FIVES = new long[28];
+
+    static {
+        FIVES[0] = 1;
+        for (int i = 1; i < FIVES.length; i++) {
+            FIVES[i] = FIVES[i - 1] * 5;
+        }
+    }
+
+    /** Whether 10^e divides n x 2^a, for a scale e above zero (a is then above zero too): 5^e divides n, and n x 2^a
+     *  holds e twos. A power of five past a long's divides no n. */
+    private static boolean divides(long n, int a, int e) {
+        return e > 0 && e < FIVES.length && n % FIVES[e] == 0 && Long.numberOfTrailingZeros(n) + a >= e;
+    }
+
+    /** The high word of the unsigned product of {@code x} and {@code y}, by halves (no wider multiply is assumed of
+     *  the machine). */
+    private static long multiplyHigh(long x, long y) {
+        long x0 = x & 0xFFFFFFFFL;
+        long x1 = x >>> 32;
+        long y0 = y & 0xFFFFFFFFL;
+        long y1 = y >>> 32;
+        long p01 = x0 * y1;
+        long middle = x1 * y0 + ((x0 * y0) >>> 32) + (p01 & 0xFFFFFFFFL);
+        return x1 * y1 + (middle >>> 32) + (p01 >>> 32);
+    }
+
+    /** {@code x < y}, both unsigned. */
+    private static boolean below(long x, long y) {
+        return (x ^ Long.MIN_VALUE) < (y ^ Long.MIN_VALUE);
+    }
+
+    /** Whether the fraction {@code (f1, f0)} of 128 bits plus {@code n} reaches 1: the true product, anywhere up to
+     *  n above the one computed, could then have another whole part, or be an integer. */
+    private static boolean spills(long f1, long f0, long n) {
+        return f1 == -1L && below(f0 + n, f0);
+    }
+
+    /** The true fraction against one half: -1 below, 0 at it, 1 above, or {@link #UNSURE}. */
+    private static int half(long f1, long f0, long n, boolean exactPower) {
+        if (exactPower) {
+            return f1 >= 0 ? -1 : f1 == Long.MIN_VALUE && f0 == 0 ? 0 : 1;
+        }
+        if (f1 < 0) {
+            // the fraction computed is a half or more, and the true one strictly above it
+            return 1;
+        }
+        long sum0 = f0 + n;
+        long sum1 = f1 + (below(sum0, f0) ? 1 : 0);
+        // the true fraction is strictly below the computed one plus n
+        return sum1 >= 0 || sum1 == Long.MIN_VALUE && sum0 == 0 ? -1 : UNSURE;
     }
 
     /**
@@ -112,7 +321,7 @@ public final class ExactDecimal {
      * multiple of 10^(E+1) lies there, so does one of 10^E: searched by halving between a scale that surely has one
      * and one that surely has none).
      */
-    private static void exact(long c, int q, boolean irregular, Decimal out) {
+    static void exact(long c, int q, boolean irregular, Decimal out) {
         BigInteger lo = BigInteger.valueOf(irregular ? 4 * c - 1 : 4 * c - 2);
         BigInteger mid = BigInteger.valueOf(4 * c);
         BigInteger hi = BigInteger.valueOf(4 * c + 2);

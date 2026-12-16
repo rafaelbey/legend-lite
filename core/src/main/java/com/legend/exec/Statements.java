@@ -88,30 +88,42 @@ public interface Statements {
     }
 
     /**
-     * The plan's statement, each slot bound as {@link #query} binds it, and each row's TYPED CELLS handed to
-     * {@code cells} in order, one list per row, each cell read by the plan's column (the typed method of
-     * docs/PLAN_AND_RESULT_MODEL_2026_10_18.md §3; the decode of its §4, slot first; the plan path program's step 7,
-     * 2026-10-18): the statement answers {@code columns} in their order, and a cell is the carrier its column's slot
-     * and Pure type say -- an integral slot a {@code long} (a {@code BigInteger} past 63 bits), a floating slot a
-     * {@code double}, a decimal slot an exact {@code BigDecimal}, a date or timestamp slot a {@code PureDateLiteral},
-     * a time slot a {@code PureTimeLiteral}, a text slot a {@code String}, a structure its map or list, a null a
-     * null. The session CONVERTS the driver's value to the carrier and computes nothing (Charter C1.2; the Z2
-     * ruling's carrier-decode bridge, docs/TENET_CHARTER.md Clause 2c); a cell no rule reads is refused by name,
-     * never guessed (AGENTS.md invariant 4).
+     * The plan's statement, each slot bound as {@link #query} binds it, and its rows' TYPED CELLS handed to
+     * {@code batches} in order, as batches of up to {@code capacity} rows of {@code columns} (the typed method of
+     * docs/PLAN_AND_RESULT_MODEL_2026_10_18.md §3; the decode of its §4, slot first; the serving path's phase 5,
+     * 2026-12-15: the one read of typed rows, a batch at a time, no reader a row at a time beside it): the statement
+     * answers {@code columns} in their order, and a cell is the carrier its column's slot and Pure type say -- an
+     * integral slot a {@code long} (a {@code BigInteger} past 63 bits), a floating slot a {@code double}, a decimal
+     * slot an exact {@code BigDecimal}, a date or timestamp slot a {@code PureDateLiteral}, a time slot a
+     * {@code PureTimeLiteral}, a text slot a {@code String}, a structure its map or list, a null a null. A session
+     * that reads its driver's typed values fills each column's buffer as it reads each row, no object a cell
+     * ({@code result.Batch}); the read of a cell ({@code Batch.get}) answers the carrier either way. The session
+     * CONVERTS the driver's value and computes nothing (Charter C1.2; the Z2 ruling's carrier-decode bridge,
+     * docs/TENET_CHARTER.md Clause 2c); a cell no rule reads is refused by name, never guessed (AGENTS.md
+     * invariant 4). A timestamp column the session's database names a unit for is held in that unit, the column's
+     * own (ruling D20): the batch's column says which. A session that fills typed columns hands on AT LEAST ONE
+     * batch -- an answer of no rows is one batch of none, which says how its columns are held -- so a caller takes a
+     * batch of no rows.
      */
-    void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            List<ExecutionPlan.Column> columns, Cells cells) throws IOException;
+    void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException;
+
+    /** Where a query's typed rows go, a batch at a time. */
+    @FunctionalInterface
+    interface Batches {
+        void batch(com.legend.result.Batch batch) throws IOException;
+    }
 
     /**
      * {@code statement}'s rows with the columns its RESULT reports (the planner-driver seam program's S3c, 2026-10-30):
      * a raw grid's, whose columns the program never named, read from the real run as the engine reads a raw result
-     * set. {@code columns} receives them before any row -- each its label, the Pure type the wire table names for the
-     * SQL type JDBC reports (Any where it names none, the cell then the driver's own kind), that type's slot, nullable
-     * as reported -- and each row's cells are read by them as {@link #rows} reads a plan's. Nothing is read at
-     * planning; the plan declared no column ({@code ExecutionPlan.TdsResult}: a relation of no column).
+     * set. {@code columns} receives them before any batch -- each its label, the Pure type the wire table names for
+     * the SQL type JDBC reports (Any where it names none, the cell then the driver's own kind), that type's slot,
+     * nullable as reported -- and each row's cells are read by them as {@link #batches} reads a plan's. Nothing is
+     * read at planning; the plan declared no column ({@code ExecutionPlan.TdsResult}: a relation of no column).
      */
-    void reportedRows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            ReportedColumns columns, Cells cells) throws IOException;
+    void reportedBatches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            ReportedColumns columns, int capacity, Batches batches) throws IOException;
 
     /** Where a result's reported columns go, before its rows. */
     @FunctionalInterface
@@ -131,12 +143,6 @@ public interface Statements {
     @FunctionalInterface
     interface Work {
         void run() throws IOException;
-    }
-
-    /** Where a query's typed rows go. */
-    @FunctionalInterface
-    interface Cells {
-        void row(List<Object> cells) throws IOException;
     }
 
     /** The statement origin this session's statements are counted under ({@link StatementOrigin}): the mark the
@@ -204,15 +210,16 @@ public interface Statements {
         }
 
         @Override
-        public void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-                List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
-            inner.rows(statement, slots, values, columns, cells);
+        public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+                List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
+            inner.batches(statement, slots, values, columns, capacity, batches);
         }
 
         @Override
-        public void reportedRows(PlannedSql statement, List<ExecutionPlan.Slot> slots,
-                List<PlanParameters.Checked> values, ReportedColumns columns, Cells cells) throws IOException {
-            inner.reportedRows(statement, slots, values, columns, cells);
+        public void reportedBatches(PlannedSql statement, List<ExecutionPlan.Slot> slots,
+                List<PlanParameters.Checked> values, ReportedColumns columns, int capacity, Batches batches)
+                throws IOException {
+            inner.reportedBatches(statement, slots, values, columns, capacity, batches);
         }
 
         @Override

@@ -5,15 +5,13 @@ import com.legend.Compiler;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,12 +57,12 @@ class RuntimeTypeDispatchTest {
             Runtime rt::RT { mappings: [rt::M]; }
             """.formatted(INHERITANCE_OP);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE CAR (ID INTEGER, NAME VARCHAR, ENGINE VARCHAR)");
             st.execute("INSERT INTO CAR VALUES (1, 'Sedan', 'V8'), (3, 'Hatch', 'electric')");
             st.execute("CREATE TABLE BIKE (ID INTEGER, NAME VARCHAR, GEARS INTEGER)");
@@ -73,33 +71,38 @@ class RuntimeTypeDispatchTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    /** The kind of the site {@code e} raised, read through {@code statement}'s sites as exec reads it. */
-    private static com.legend.sql.RaiseKind raisedKind(SQLException e,
-            com.legend.sql.dialect.RenderedStatement statement) {
-        var raised = (com.legend.exec.RaisedErrors.Raised) com.legend.exec.RaisedErrors.unwrapped(e,
-                com.legend.planner.PlanMaker.sites(statement.sites()));
-        return raised.kind();
+    /** The kind of the site the refusal names: the raise exec read through the statement's sites. */
+    private static com.legend.sql.RaiseKind raisedKind(com.legend.error.DataError e) {
+        return ((com.legend.exec.RaisedErrors.Raised) e.getCause()).kind();
+    }
+
+    /** {@code statement}'s one row, sent with its sites as a plan's statement is. */
+    private void raises(com.legend.sql.dialect.RenderedStatement statement) {
+        try (com.legend.testbackend.Fixture st = com.legend.testbackend.Fixture.on(conn)) {
+            st.read(com.legend.testbackend.Unplanned.sql(statement.sql(),
+                    com.legend.planner.PlanMaker.sites(statement.sites())));
+        }
     }
 
     private static String sqlOf(String query) {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         sb.append('|');
                     }
-                    sb.append(rs.getString(i));
+                    sb.append(rs.text(i));
                 }
                 rows.add(sb.toString());
             }
@@ -112,7 +115,7 @@ class RuntimeTypeDispatchTest {
 
     @Test
     @DisplayName("match: value arms dispatch per row on the type column")
-    void matchValueArms() throws SQLException {
+    void matchValueArms() {
         String sql = sqlOf("|rt::Vehicle.all()->project([v|$v.id, v|$v->match(["
                 + "c:rt::Car[1]|$c.engineType,"
                 + " b:rt::Bicycle[1]|'gears:' + $b.gears->toString()])],"
@@ -123,7 +126,7 @@ class RuntimeTypeDispatchTest {
 
     @Test
     @DisplayName("match: a catch-all arm at the input's class is the ELSE")
-    void matchCatchAllArm() throws SQLException {
+    void matchCatchAllArm() {
         String sql = sqlOf("|rt::Vehicle.all()->project([v|$v.id, v|$v->match(["
                 + "c:rt::Car[1]|$c.engineType, v:rt::Vehicle[1]|$v.name])],"
                 + " ['id', 'label'])" + FROM);
@@ -135,15 +138,15 @@ class RuntimeTypeDispatchTest {
     void matchNoArmRaises() {
         var statement = ResolvedSql.statement(MODEL, "|rt::Vehicle.all()->project([v|$v->match(["
                 + "c:rt::Car[1]|$c.engineType])], ['e'])" + FROM);
-        SQLException e = assertThrows(SQLException.class, () -> exec(statement.sql()));
+        com.legend.error.DataError e = assertThrows(com.legend.error.DataError.class, () -> raises(statement));
         // the product's raise is its kind (W7, 2026-11-16), read through the statement's sites as exec reads it (phase
         // D's Phase 2: the database raises the site's token); legend-pure's "Match failure" sentence is the edge's
-        assertEquals(com.legend.sql.RaiseKind.MATCH_FAILURE, raisedKind(e, statement));
+        assertEquals(com.legend.sql.RaiseKind.MATCH_FAILURE, raisedKind(e));
     }
 
     @Test
     @DisplayName("instanceOf in a filter: the row's type column decides")
-    void instanceOfFilter() throws SQLException {
+    void instanceOfFilter() {
         String sql = sqlOf("|rt::Vehicle.all()->filter(v|$v->instanceOf(rt::Car))"
                 + "->project([v|$v.name], ['n'])" + FROM);
         assertEquals(List.of("Hatch", "Sedan"), exec(sql), sql);
@@ -151,7 +154,7 @@ class RuntimeTypeDispatchTest {
 
     @Test
     @DisplayName("instanceOf as a value: one boolean per row; the input's own class is true")
-    void instanceOfValue() throws SQLException {
+    void instanceOfValue() {
         String sql = sqlOf("|rt::Vehicle.all()->project([v|$v.id,"
                 + " v|$v->instanceOf(rt::Bicycle), v|$v->instanceOf(rt::Vehicle)],"
                 + " ['id', 'bike', 'vehicle'])" + FROM);
@@ -161,7 +164,7 @@ class RuntimeTypeDispatchTest {
 
     @Test
     @DisplayName("cast(@Sub).prop reads the narrowed row where the type holds")
-    void castNarrowedRead() throws SQLException {
+    void castNarrowedRead() {
         String sql = sqlOf("|rt::Vehicle.all()->filter(v|$v->instanceOf(rt::Car))"
                 + "->project([v|$v->cast(@rt::Car).engineType], ['e'])" + FROM);
         assertEquals(List.of("V8", "electric"), exec(sql), sql);
@@ -170,13 +173,13 @@ class RuntimeTypeDispatchTest {
     @Test
     @DisplayName("cast(@Sub) over a row of another type raises like pure")
     void castMismatchRaises() {
-        String sql = sqlOf("|rt::Vehicle.all()"
+        var statement = ResolvedSql.statement(MODEL, "|rt::Vehicle.all()"
                 + "->project([v|$v->cast(@rt::Car).engineType], ['e'])" + FROM);
-        SQLException e = assertThrows(SQLException.class, () -> exec(sql));
+        com.legend.error.DataError e = assertThrows(com.legend.error.DataError.class, () -> raises(statement));
         // the product's raise: its kind and where (W5 of docs/records/d-plan-2026-11-16.md); legend-pure's "Cast
         // exception: ... cannot be cast to ..." is the edge's (edge.PureMessages)
         // (phase D's Phase 2, 2026-11-16: the database raises the site's bare token; its kind and where are the plan's)
-        assertTrue(e.getMessage().contains(com.legend.sql.RaiseKind.TOKEN), e.getMessage());
+        assertTrue(e.getCause() instanceof com.legend.exec.RaisedErrors.Raised, String.valueOf(e.getCause()));
     }
 
     /** A Bicycle row cast to Car: legend-pure prints the ROW's class ("Bicycle cannot be cast to Car", Cast.java's

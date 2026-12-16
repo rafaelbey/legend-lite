@@ -3,14 +3,14 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -29,11 +29,11 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
 
 
     @BeforeEach
-    void setUp() throws SQLException {
+    void setUp() {
         // every text here is the product's (stage B's B2b S5b, 2026-11-25: until then the edge's, and the session the
         // edge's database, the audit's J22)
-        connection = backend().open();
-        try (Statement st = connection.createStatement()) {
+        connection = backend().openSession();
+        try (Fixture st = Fixture.on(connection)) {
             st.execute("CREATE TABLE T_PERSON (ID INTEGER, NAME VARCHAR,"
                     + " NICK VARCHAR, DOB DATE)");
             st.execute("INSERT INTO T_PERSON VALUES"
@@ -43,8 +43,8 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -69,12 +69,12 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
 
     /** A relation's text in the product: lite's own, computed by the database (stage B's B2b S5a and S5b; until then
      *  the edge's, each text here planned in the edge's style). */
-    private String csv(String query) throws SQLException {
+    private String csv(String query) {
         return Lean.run(MODEL, query, "test::RT", connection).one().toString();
     }
 
     @Test
-    void aTdsCsvIsLitesCsvAsToCsvWritesIt() throws SQLException {
+    void aTdsCsvIsLitesCsvAsToCsvWritesIt() {
         // the user's ruling of 2026-11-25, ".csv in product, yes same as toCSV" (register S405): a TDS's csv, over a
         // stored relation cast to a TDS or a #TDS literal, is lite's own CSV computed by the database, exactly as
         // toCSV(t) writes it (refused by name from stage B's B2b S5c until the ruling; a last step's csv at
@@ -113,14 +113,14 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
      *  inside a cell stay as they are (a table's text quotes no cell but a braced one), an empty cell is null, a
      *  StrictDate its day. */
     @Test
-    void aStoredRelationsToStringIsLitesOwnTextComputedByTheDatabase() throws SQLException {
+    void aStoredRelationsToStringIsLitesOwnTextComputedByTheDatabase() {
         assertEquals("#TDS\n   id,name,nick,dob\n   1,Ann,The, Ann,2001-02-03\n   2,Bob \"B\",null,1999-12-31\n#",
                 csv("|test::Person.all()->project([p | $p.id, p | $p.name, p | $p.nick, p | $p.dob],"
                         + " ['id', 'name', 'nick', 'dob'])->sort(asc('id'))->meta::pure::functions::relation::toString()"));
     }
 
     @Test
-    void csvTextIsBuiltByTheDatabase() throws SQLException {
+    void csvTextIsBuiltByTheDatabase() {
         // sorted rows; a comma-bearing cell quotes; a quote-bearing cell
         // doubles its quotes; NULL renders empty; dates spell yyyy-MM-dd
         assertEquals("""
@@ -140,7 +140,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
      *  {@code 1e-05}, H2's {@code 1.0E-5}, SQLite's {@code 1.0e-05}), and every one reads back as the very double --
      *  until then S311's six decimals ({@code 0.00001}). */
     @Test
-    void csvTextPrintsAFloatCellAsTheDatabasesExactText() throws SQLException {
+    void csvTextPrintsAFloatCellAsTheDatabasesExactText() {
         String got = csv("|test::Person.all()->project([p | $p.id->toFloat() / 100000.0], ['x'])->sort(asc('x'))"
                 + "->meta::relational::tests::csv::toCSV()");
         String[] lines = got.split("\n");
@@ -158,7 +158,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
     /** The flag in the product (the user's ruling of 2026-11-25, register S420): a null the word null, every String
      *  quoted; legend-engine's TDSNull is its doors' (edge.PrintedRelations). */
     @Test
-    void renderTdsNullFlagWritesLitesExplicitNull() throws SQLException {
+    void renderTdsNullFlagWritesLitesExplicitNull() {
         assertEquals("""
                 id,nick
                 1,"The, Ann"
@@ -170,7 +170,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void tdsToStringIsBuiltByTheDatabase() throws SQLException {
+    void tdsToStringIsBuiltByTheDatabase() {
         // engine toString.pure: '#TDS' + 3-space header + 3-space rows
         assertEquals("""
                 #TDS
@@ -184,7 +184,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void tdsToStringEmptyRelation() throws SQLException {
+    void tdsToStringEmptyRelation() {
         assertEquals("#TDS\n   id\n\n#",
                 csv("|test::Person.all()->filter(p | $p.id > 99)"
                         + "->project([p | $p.id], ['id'])"
@@ -192,7 +192,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void emptyRelationRendersTheHeaderLineAlone() throws SQLException {
+    void emptyRelationRendersTheHeaderLineAlone() {
         // lite's CSV: every row ends with its own newline, so no rows is the header line alone (the user's ruling of
         // 2026-11-25, Q-C, "Okay to both csv ones"; register S420) -- where legend-engine's helper writes a second
         // newline (joinStrings('', '\n', '\n') over zero rows is '\n')

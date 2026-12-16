@@ -1,0 +1,82 @@
+{
+ "generated_by": "tools/ci/shards.py",
+ "count": 2,
+ "count_late": 1,
+ "parallel": 2.0,
+ "parallel_c": 2.0,
+ "c_lanes": [
+  "nightly_reports"
+ ],
+ "shards": [
+  {
+   "key": "extra-01",
+   "title": "extra-01: nightly_scale 2",
+   "stage": "early",
+   "noc": true,
+   "est_s": 1172,
+   "waits_for": [],
+   "lanes": {
+    "nightly_scale": 2
+   },
+   "targets": [
+    "//core:ts_scale_measure",
+    "//core:ts_scale_measure_postgres"
+   ]
+  },
+  {
+   "key": "extra-02",
+   "title": "extra-02: nightly_reports 3",
+   "stage": "early",
+   "noc": false,
+   "est_s": 551,
+   "waits_for": [],
+   "lanes": {
+    "nightly_reports": 3
+   },
+   "targets": [
+    "//core:arrow_scorecard_timing_test",
+    "//core:seam_benchmark",
+    "//core:seam_benchmark_small_heap"
+   ]
+  },
+  {
+   "key": "extra-03",
+   "title": "extra-03: nightly_reports 4",
+   "stage": "late",
+   "noc": false,
+   "est_s": 331,
+   "waits_for": [
+    "generators_corpus_h2",
+    "product"
+   ],
+   "lanes": {
+    "nightly_reports": 4
+   },
+   "targets": [
+    "//datacube:model_scale_measure",
+    "//datacube:timeseries_sql_measure",
+    "//datacube:tour_test",
+    "//datacube:ts_examples_measure"
+   ]
+  }
+ ],
+ "whole_lanes": [],
+ "lanes": {
+  "nightly_reports": [
+   "//core:arrow_scorecard_timing_test",
+   "//core:seam_benchmark",
+   "//core:seam_benchmark_small_heap",
+   "//datacube:model_scale_measure",
+   "//datacube:timeseries_sql_measure",
+   "//datacube:tour_test",
+   "//datacube:ts_examples_measure"
+  ],
+  "nightly_scale": [
+   "//core:ts_scale_measure",
+   "//core:ts_scale_measure_postgres"
+  ]
+ },
+ "unmeasured": [
+  "//core:arrow_scorecard_timing_test"
+ ]
+}

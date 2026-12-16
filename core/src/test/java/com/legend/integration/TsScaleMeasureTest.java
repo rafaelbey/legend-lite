@@ -20,9 +20,6 @@ import org.junit.jupiter.api.TestMethodOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -82,11 +79,16 @@ class TsScaleMeasureTest {
             Map.entry("daily, every line", new long[] {100, 1_884}),
             Map.entry("wide, 20 items", new long[] {500, 47_105}),
             Map.entry("wide, 100 lines", new long[] {2_000, 447_306}),
-            Map.entry("sampled, 1w", new long[] {100, 3_684}),
-            Map.entry("sampled, 1mo", new long[] {100, 3_688}),
+            // 2026-12-09 (the user: "okay SQL pins"): the time model's D8 tie check (last/first under SAMPLE BY at one moment
+            // raises, 2026-11-09/10) came after this measure; its measure of 2026-12-09, 3,972 bytes, plus 5%
+            Map.entry("sampled, 1w", new long[] {100, 4_171}),
+            // 2026-12-09, D8's tie check as above: 3,975 bytes measured, plus 5% (hidden on CI behind 1w's failure, the same
+            // test method)
+            Map.entry("sampled, 1mo", new long[] {100, 4_174}),
             Map.entry("a basket of 500", new long[] {2_000, 350_773}),
             Map.entry("intraday, one line", new long[] {100, 1_802}),
-            Map.entry("intraday, one line by day", new long[] {100, 647}),
+            // 2026-12-09, D8's tie check as above: 1,092 bytes measured, plus 5%
+            Map.entry("intraday, one line by day", new long[] {100, 1_147}),
             Map.entry("as-of lag, one line", new long[] {100, 1_713}),
             Map.entry("as-of lag, every line", new long[] {100, 1_768}));
 
@@ -111,7 +113,7 @@ class TsScaleMeasureTest {
             + " SELECT count(*) AS n FROM s";
 
     private static TestBackend backend;
-    private static Connection session;
+    private static com.legend.exec.Sessions.Session session;
     private static ModelContext model;
     private static String prices;
     private static String symbol;
@@ -137,7 +139,7 @@ class TsScaleMeasureTest {
                 Runtime ts::RT { mappings: [ ]; connections: [ ts::DB: [ c: ts::Conn ] ]; }
                 """.formatted(backend.connectionBody()), library);
         System.out.printf("the model over the library: %d ms%n", (System.nanoTime() - t0) / 1_000_000);
-        session = backend.inProcess() ? backend.open() : backend.openWorkspace();
+        session = backend.inProcess() ? backend.openSession() : backend.openWorkspaceSession();
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(STORE).elements()
                 .stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
@@ -148,7 +150,7 @@ class TsScaleMeasureTest {
         symbol = dialect.storedName(pc.get(0).name(), pc.get(0).quoted());
         day = dialect.storedName(pc.get(1).name(), pc.get(1).quoted());
         close = dialect.storedName(pc.get(2).name(), pc.get(2).quoted());
-        try (Statement s = session.createStatement()) {
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session)) {
             for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
                 s.execute(dialect.render(com.legend.setup.Ddl.createTable(t, null)));
             }
@@ -247,11 +249,11 @@ class TsScaleMeasureTest {
         long t = System.nanoTime();
         String rows;
         String ms;
-        try (Statement s = session.createStatement(); ResultSet r = s.executeQuery(sql)) {
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session); com.legend.testbackend.Fixture.Read r = s.read(sql)) {
             r.next();
-            rows = String.valueOf(r.getLong(1));
+            rows = String.valueOf(r.integer(1));
             ms = String.valueOf((System.nanoTime() - t) / 1_000_000);
-        } catch (java.sql.SQLException e) {
+        } catch (com.legend.error.DataError e) {
             if (!timedOut(e)) {
                 throw e;
             }
@@ -265,20 +267,20 @@ class TsScaleMeasureTest {
      *  else its plan alone. */
     private static void explain(String name, String sql) throws Exception {
         EXPLAINED.append("== ").append(name).append("\n").append(sql).append("\n\n");
-        try (Statement s = session.createStatement()) {
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session)) {
             List<String> lines = new ArrayList<>();
-            try (ResultSet r = s.executeQuery("EXPLAIN (ANALYZE, BUFFERS) " + sql)) {
+            try (com.legend.testbackend.Fixture.Read r = s.read("EXPLAIN (ANALYZE, BUFFERS) " + sql)) {
                 while (r.next()) {
-                    lines.add(r.getString(1));
+                    lines.add(r.text(1));
                 }
-            } catch (java.sql.SQLException e) {
+            } catch (com.legend.error.DataError e) {
                 if (!timedOut(e)) {
                     throw e;
                 }
                 lines.add("(past " + TIMEOUT + "s: the plan alone)");
-                try (ResultSet r = s.executeQuery("EXPLAIN " + sql)) {
+                try (com.legend.testbackend.Fixture.Read r = s.read("EXPLAIN " + sql)) {
                     while (r.next()) {
-                        lines.add(r.getString(1));
+                        lines.add(r.text(1));
                     }
                 }
             }
@@ -390,7 +392,7 @@ class TsScaleMeasureTest {
         }
         // the index the experts' form reads: (key, date)
         long t = System.nanoTime();
-        try (Statement s = session.createStatement()) {
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session)) {
             s.execute("SET statement_timeout = 0");
             s.execute("CREATE INDEX prices_symbol_day ON " + prices + " (" + symbol + ", " + day + ")");
             s.execute("ANALYZE " + prices);

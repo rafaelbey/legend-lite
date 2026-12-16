@@ -7,6 +7,7 @@ import com.legend.Compiler;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.dialect.SqlDialect;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -80,9 +82,33 @@ class DataSourceServersTest {
     void aPayloadReadsBackOnEachSqlServer() throws Exception {
         for (DatabaseType type : java.util.List.of(DatabaseType.MariaDB, DatabaseType.MySQL, DatabaseType.Trino,
                 DatabaseType.ClickHouse)) {
-            try (java.sql.Connection c = TestBackends.of(type).open()) {
+            try (Sessions.Session c = TestBackends.of(type).openSession()) {
                 com.legend.integration.JsonPayloadFormsTest.assertReadsBack(type, c);
             }
+        }
+    }
+
+    /** A Pure Integer up to 2^127 - 1 (39 digits) reads back exactly on MariaDB, MySQL, H2 and Postgres, alone and in a
+     *  list (2026-12-10, the heavy-failures program's follow-up to C3, PR #197): MySQL wrote a HUGEINT literal as
+     *  {@code CAST(v AS DECIMAL(38,0))}, MariaDB read a computed list's HUGEINT through a DECIMAL(38,0) column, and
+     *  Postgres cast a root HUGEINT column to NUMERIC(38) (RootNumericTypes), each clipping or refusing a 39-digit
+     *  value (measured). H2 passed before as after, kept as the in-process witness. MySQL's computed list is not
+     *  asserted: its ordered array is GROUP_CONCAT text read back as JSON, which makes a double of any integer past
+     *  2^64 and of any decimal (measured on 8.4.11), a separate defect recorded in
+     *  docs/records/heavy-failures-2026-12-10/C3-root-cause.md. */
+    @Test
+    void aThirtyNineDigitIntegerIsExactOnMariaDbMySqlH2AndPostgres() throws Exception {
+        String max = "170141183460469231731687303715884105727";
+        for (DatabaseType type : java.util.List.of(DatabaseType.MariaDB, DatabaseType.MySQL, DatabaseType.H2,
+                DatabaseType.Postgres)) {
+            assertEquals("[{\"value\":" + max + "}]", rows(type, "|" + max), type + ": the value alone");
+            assertEquals("[{\"value\":-" + max + "}]", rows(type, "|-" + max), type + ": its negative");
+            assertEquals("[{\"value\":1},{\"value\":" + max + "}]", rows(type, "|[1, " + max + "]"),
+                    type + ": in a list");
+        }
+        for (DatabaseType type : java.util.List.of(DatabaseType.MariaDB, DatabaseType.Postgres)) {
+            assertEquals("[{\"value\":1},{\"value\":" + max + "}]",
+                    rows(type, "|[1, " + max + "]->map(x | $x + 0)"), type + ": in a computed list");
         }
     }
 
@@ -113,7 +139,7 @@ class DataSourceServersTest {
     @Test
     void clickHouseNamesEachColumnExactlyAsWritten() throws Exception {
         var backend = TestBackends.of(DatabaseType.ClickHouse);
-        try (java.sql.Connection c = backend.open(); java.sql.Statement s = c.createStatement()) {
+        try (Sessions.Session c = backend.openSession(); Fixture s = Fixture.on(c)) {
             // the test's own table, its two columns declared with a backslash (ClickHouse's own spelling of them)
             s.execute("DROP TABLE IF EXISTS IDENTS");
             s.execute("CREATE TABLE IDENTS (ID Int64, \"a\\\\b\" Int64, \"e\\\\\" Int64) ENGINE = Memory");
@@ -139,14 +165,128 @@ class DataSourceServersTest {
         for (Map.Entry<String, List<String>> a : asked.entrySet()) {
             ExecutionPlan plan = Compiler.query(Compiler.compileModel(model), a.getKey()).executionPlan("s::RT");
             StringWriter out = new StringWriter();
-            try (java.sql.Connection c = backend.open()) {
-                PlanRunner.stream(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+            try (Sessions.Session c = backend.openSession()) {
+                PlanRunner.stream(plan, Map.of(), PlanSessions.of(c),
                         PlanCases.Written.JSON.writer(out, plan.answerShape()), java.util.UUID.randomUUID());
             }
             var rows = ((com.legend.json.Json.Arr) com.legend.json.Json.parse(out.toString())).items();
             assertEquals(1, rows.size(), a.getKey() + ": " + out);
             assertEquals(a.getValue(), List.copyOf(((com.legend.json.Json.Obj) rows.get(0)).fields().keySet()),
                     a.getKey() + ": its columns, each named exactly as written, and no other: " + out);
+        }
+    }
+
+    /**
+     * A MARIADB ANSWER IS READ AS A CURSOR (the serving path's step 4, PR #275: {@code MariaDbConnector.fetchRows},
+     * 1,000 rows a fetch, set where {@code JdbcStatements} reads; its audit asked for this test, since no other reads
+     * past a first fetch there). The first rows reach the sink before the database has computed the rest, and a raise met
+     * past the first fetch still arrives typed, its kind read back by the plan's declared read of
+     * {@code @legend_raise}. Were the answer fetched whole, no row would reach the sink: the failure would come at the
+     * statement's execution.
+     */
+    @Test
+    void aMariaDbAnswerIsReadAsACursor_aLateRaiseArrivingTypedAfterItsFirstRows() throws Exception {
+        var backend = TestBackends.of(DatabaseType.MariaDB);
+        try (Sessions.Session c = backend.openSession(); Fixture s = Fixture.on(c)) {
+            // 10,000 generated rows, which no model's data says; row 5,000's divisor zero: lite's guarded division
+            // raises there, past the first fetch's 1,000 rows
+            s.execute("CREATE OR REPLACE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL)"
+                    + " SELECT seq AS ID, CASE WHEN seq = 5000 THEN 0 ELSE 1 END AS D FROM seq_1_to_10000");
+        }
+        String model = """
+                ###Relational
+                Database s::DB ( Table LATE ( ID BIGINT PRIMARY KEY, D BIGINT NOT NULL ) )
+                ###Connection
+                RelationalDatabaseConnection s::Conn { store: s::DB; %s }
+                ###Runtime
+                Runtime s::RT { mappings: [ ]; connections: [ s::DB: [ c1: s::Conn ] ]; }
+                """.formatted(backend.connectionBody());
+        ExecutionPlan plan = Compiler.query(Compiler.compileModel(model),
+                "|#>{s::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)").executionPlan("s::RT");
+        int[] reached = {0};
+        com.legend.result.ResultSink counting = new com.legend.result.ResultSink() {
+            @Override
+            public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) {
+            }
+
+            @Override
+            public void batch(com.legend.result.Batch batch) {
+                reached[0] += batch.size();
+            }
+
+            @Override
+            public void end() {
+            }
+        };
+        com.legend.error.DataError raised;
+        try (Sessions.Session c = backend.openSession()) {
+            raised = org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.DataError.class, () ->
+                    PlanRunner.stream(plan, Map.of(), PlanSessions.of(c), counting, java.util.UUID.randomUUID()));
+        }
+        assertEquals(com.legend.error.ErrorKind.DIVIDE_BY_ZERO, raised.kind(), raised.getMessage());
+        assertTrue(reached[0] >= 1_000 && reached[0] < 5_000,
+                "the rows before the raise reached the sink, read a fetch at a time: " + reached[0]);
+    }
+
+    /**
+     * A POSTGRESQL ANSWER IS READ AS A CURSOR, IN A TRANSACTION OF ITS OWN (the serving path's step 4, D10, ruled
+     * 2026-12-13: {@code PostgresConnector.fetchRows}, 1,000 rows a fetch, and {@code fetchesInTransaction}, since
+     * pgjdbc uses a fetch size only with autocommit off). The first rows reach the sink before the database has
+     * computed the rest, and a division by zero met past the first fetch still arrives typed; the read's transaction
+     * is rolled back and the session handed back in autocommit, usable. A whole read is committed, the session in
+     * autocommit after it. Were the answer fetched whole, no row would reach the sink before the failure.
+     */
+    @Test
+    void aPostgresAnswerIsReadAsACursorInItsOwnTransaction_aLateRaiseArrivingTypedAfterItsFirstRows()
+            throws Exception {
+        var backend = TestBackends.of(DatabaseType.Postgres);
+        String model = """
+                ###Relational
+                Database s::DB ( Table LATE ( ID BIGINT PRIMARY KEY, D BIGINT NOT NULL ) )
+                ###Connection
+                RelationalDatabaseConnection s::Conn { store: s::DB; %s }
+                ###Runtime
+                Runtime s::RT { mappings: [ ]; connections: [ s::DB: [ c1: s::Conn ] ]; }
+                """.formatted(backend.connectionBody());
+        var compiled = Compiler.compileModel(model);
+        ExecutionPlan late = Compiler.query(compiled, "|#>{s::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)")
+                .executionPlan("s::RT");
+        ExecutionPlan whole = Compiler.query(compiled, "|#>{s::DB.LATE}#->select(~ID)").executionPlan("s::RT");
+        int[] reached = {0};
+        com.legend.result.ResultSink counting = new com.legend.result.ResultSink() {
+            @Override
+            public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) {
+            }
+
+            @Override
+            public void batch(com.legend.result.Batch batch) {
+                reached[0] += batch.size();
+            }
+
+            @Override
+            public void end() {
+            }
+        };
+        try (Sessions.Session c = backend.openSession()) {
+            // 10,000 generated rows, which no model's data says, the session's own (gone with it); row 5,000's
+            // divisor zero: the division raises there, past the first fetch's 1,000 rows (unquoted, as lite's SQL
+            // names it)
+            Fixture.on(c).execute("CREATE TEMPORARY TABLE LATE AS SELECT CAST(g AS BIGINT) AS ID, CAST(CASE WHEN g = 5000"
+                    + " THEN 0 ELSE 1 END AS BIGINT) AS D FROM generate_series(1, 10000) AS g");
+            com.legend.error.DataError raised = org.junit.jupiter.api.Assertions.assertThrows(
+                    com.legend.error.DataError.class, () -> PlanRunner.stream(late, Map.of(),
+                            PlanSessions.of(c), counting, java.util.UUID.randomUUID()));
+            assertEquals(com.legend.error.ErrorKind.DIVIDE_BY_ZERO, raised.kind(), raised.getMessage());
+            assertTrue(reached[0] >= 1_000 && reached[0] < 5_000,
+                    "the rows before the raise reached the sink, read a fetch at a time: " + reached[0]);
+            assertFalse(com.legend.testbackend.TestSessions.transactionOpen(c),
+                    "the read's own transaction ended, the session handed back in autocommit");
+
+            reached[0] = 0;
+            PlanRunner.stream(whole, Map.of(), PlanSessions.of(c), counting, java.util.UUID.randomUUID());
+            assertEquals(10_000, reached[0], "a whole read after the failed one, on the same session");
+            assertFalse(com.legend.testbackend.TestSessions.transactionOpen(c),
+                    "the whole read's transaction committed, the session in autocommit");
         }
     }
 
@@ -160,8 +300,8 @@ class DataSourceServersTest {
             PlanRunner.stream(plan, Map.of(), PlanSessions.shared(), PlanCases.Written.JSON.writer(out,
                     plan.answerShape()), java.util.UUID.randomUUID());
         } else {
-            try (java.sql.Connection c = backend.open()) {
-                PlanRunner.stream(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+            try (Sessions.Session c = backend.openSession()) {
+                PlanRunner.stream(plan, Map.of(), PlanSessions.of(c),
                         PlanCases.Written.JSON.writer(out, plan.answerShape()), java.util.UUID.randomUUID());
             }
         }

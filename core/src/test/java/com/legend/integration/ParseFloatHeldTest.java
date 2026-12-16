@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,19 +20,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ParseFloatHeldTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
     }
 
-    private Object one(String query) throws SQLException {
+    private Object one(String query) {
         return executeRelation(query).rows().get(0).get(0);
     }
 
@@ -52,7 +51,7 @@ class ParseFloatHeldTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("parseFloat of an infinity is that infinity; of a number, that number")
-    void infinitiesAndNumbers() throws SQLException {
+    void infinitiesAndNumbers() {
         assertEquals(Double.POSITIVE_INFINITY, ((Number) one("|'Infinity'->parseFloat()")).doubleValue());
         assertEquals(Double.NEGATIVE_INFINITY, ((Number) one("|'-Infinity'->parseFloat()")).doubleValue());
         assertEquals(1.5, ((Number) one("|'1.5'->parseFloat()")).doubleValue());
@@ -75,7 +74,7 @@ class ParseFloatHeldTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("parseFloat of a number is that number, or refused by name where SQLite's test cannot read it")
-    void numbersAreExactOrRefusedByName() throws SQLException {
+    void numbersAreExactOrRefusedByName() {
         java.util.Map<String, Double> numbers = new java.util.LinkedHashMap<>();
         numbers.put("1", 1.0);
         numbers.put("-0.5", -0.5);

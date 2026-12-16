@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,13 +28,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class GroupByCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -49,7 +48,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum: single group, single agg")
-        void testGroupBySingleSum() throws SQLException {
+        void testGroupBySingleSum() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -65,7 +64,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("count via plus()")
-        void testGroupByCount() throws SQLException {
+        void testGroupByCount() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -82,7 +81,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("min aggregate")
-        void testGroupByMin() throws SQLException {
+        void testGroupByMin() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -100,7 +99,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("max aggregate")
-        void testGroupByMax() throws SQLException {
+        void testGroupByMax() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -118,7 +117,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("average aggregate")
-        void testGroupByAverage() throws SQLException {
+        void testGroupByAverage() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -134,7 +133,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single row per group")
-        void testGroupBySingleRowGroups() throws SQLException {
+        void testGroupBySingleRowGroups() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -160,7 +159,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("two group columns + sum")
-        void testTwoGroupColumns() throws SQLException {
+        void testTwoGroupColumns() {
             var result = executeRelation("""
                     |#TDS
                     grp1, grp2, val
@@ -175,7 +174,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("three group columns + sum")
-        void testThreeGroupColumns() throws SQLException {
+        void testThreeGroupColumns() {
             var result = executeRelation("""
                     |#TDS
                     a, b, c, val
@@ -190,7 +189,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single group column passed as array ~[col]")
-        void testSingleGroupAsArray() throws SQLException {
+        void testSingleGroupAsArray() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -212,7 +211,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum + count")
-        void testSumAndCount() throws SQLException {
+        void testSumAndCount() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -234,7 +233,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum + min + max")
-        void testSumMinMax() throws SQLException {
+        void testSumMinMax() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -255,7 +254,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum + average (mixed types)")
-        void testSumAndAverage() throws SQLException {
+        void testSumAndAverage() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -271,7 +270,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("three aggregates on same source column")
-        void testThreeAggsOnSameColumn() throws SQLException {
+        void testThreeAggsOnSameColumn() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -294,7 +293,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fn1 = multiplication expression")
-        void testFn1Multiplication() throws SQLException {
+        void testFn1Multiplication() {
             var result = executeRelation("""
                     |#TDS
                     grp, price, qty
@@ -311,7 +310,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fn1 = addition expression")
-        void testFn1Addition() throws SQLException {
+        void testFn1Addition() {
             var result = executeRelation("""
                     |#TDS
                     grp, a, b
@@ -328,7 +327,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fn1 = literal 1 (count pattern)")
-        void testFn1LiteralCount() throws SQLException {
+        void testFn1LiteralCount() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -345,7 +344,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fn1 = string column access + count")
-        void testFn1StringColumnCount() throws SQLException {
+        void testFn1StringColumnCount() {
             var result = executeRelation("""
                     |#TDS
                     dept, name
@@ -372,7 +371,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("wavg: weighted average")
-        void testWavg() throws SQLException {
+        void testWavg() {
             var result = executeRelation("""
                     |#TDS
                     grp, quantity, weight
@@ -392,7 +391,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple wavg on same TDS")
-        void testMultipleWavg() throws SQLException {
+        void testMultipleWavg() {
             var result = executeRelation("""
                     |#TDS
                     grp, qty, w1, w2
@@ -411,7 +410,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("maxBy: name with highest employeeNumber")
-        void testMaxBy() throws SQLException {
+        void testMaxBy() {
             var result = executeRelation("""
                     |#TDS
                     grp, name, employeeNumber
@@ -429,7 +428,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("minBy: name with lowest employeeNumber")
-        void testMinBy() throws SQLException {
+        void testMinBy() {
             var result = executeRelation("""
                     |#TDS
                     grp, name, employeeNumber
@@ -447,7 +446,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("corr: correlation of two columns")
-        void testCorr() throws SQLException {
+        void testCorr() {
             var result = executeRelation("""
                     |#TDS
                     grp, a, b
@@ -468,7 +467,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("covarSample: sample covariance")
-        void testCovarSample() throws SQLException {
+        void testCovarSample() {
             var result = executeRelation("""
                     |#TDS
                     grp, a, b
@@ -485,7 +484,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("covarPopulation: population covariance")
-        void testCovarPopulation() throws SQLException {
+        void testCovarPopulation() {
             var result = executeRelation("""
                     |#TDS
                     grp, a, b
@@ -511,7 +510,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDev: standard deviation")
-        void testStdDev() throws SQLException {
+        void testStdDev() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -530,7 +529,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDevSample: sample standard deviation")
-        void testStdDevSample() throws SQLException {
+        void testStdDevSample() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -551,7 +550,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDevPopulation: population standard deviation")
-        void testStdDevPopulation() throws SQLException {
+        void testStdDevPopulation() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -567,7 +566,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variance: variance (population)")
-        void testVariance() throws SQLException {
+        void testVariance() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -587,7 +586,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("varianceSample: sample variance")
-        void testVarianceSample() throws SQLException {
+        void testVarianceSample() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -603,7 +602,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variancePopulation: population variance")
-        void testVariancePopulation() throws SQLException {
+        void testVariancePopulation() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -619,7 +618,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("combined: sum + stdDev + variance in one query")
-        void testCombinedStatAggs() throws SQLException {
+        void testCombinedStatAggs() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -633,8 +632,111 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
         }
 
         @Test
+        @DisplayName("a statistic rounded to a screen's places: the reducer under toOne, cast and round")
+        void testRoundedStatistics() {
+            // Pure's statistics are Number (corr Number[0..1]) and round with a scale takes Float[1], so a screen's
+            // rounded statistic is the reducer under a toOne, a cast and the round: one SQL aggregate inside the scalars
+            // (a trader screen's dispersion and correlation, 2026-10-25; before, the cast had no lowering over a reducer)
+            var result = executeRelation("""
+                    |#TDS
+                    grp, px, qty
+                    1, 10.0, 1.0
+                    1, 20.0, 3.0
+                    1, 40.0, 2.0
+                    2, 100.0, 5.0
+                    2, 200.0, 1.0
+                    #->groupBy(~grp, ~[sd:x|$x.px:y|$y->stdDevSample()->cast(@Float)->round(3),
+                        c:x|meta::pure::functions::math::mathUtility::rowMapper($x.px, $x.qty):y|$y->corr()->toOne()->cast(@Float)->round(4)])""");
+            assertEquals(2, result.rowCount());
+            var sd = CheckerResults.collect(result, "grp", "sd");
+            assertEquals(15.275, ((Number) sd.get(1L)).doubleValue(), 0.0, "sd of [10, 20, 40] = 15.2752...");
+            assertEquals(70.711, ((Number) sd.get(2L)).doubleValue(), 0.0, "sd of [100, 200] = 70.7106...");
+            var corr = CheckerResults.collect(result, "grp", "c");
+            assertEquals(0.3273, ((Number) corr.get(1L)).doubleValue(), 0.0, "corr = 0.32732...");
+            assertEquals(-1.0, ((Number) corr.get(2L)).doubleValue(), 0.0, "two points lie on a falling line");
+        }
+
+        @Test
+        @DisplayName("a reducer beside an if over reducers, under a scalar: answers as before the cast's arm")
+        void testReducerBesideAnIfOverReducers() {
+            // the shapes an earlier version of the cast's fix broke (PR #213's audit, 2026-12-10): one reducer reached
+            // through scalars, another under an if -- every reducer is this reduce's, the if's arms included
+            var result = executeRelation("""
+                    |#TDS
+                    grp, val
+                    1, 10
+                    1, 20
+                    1, 30
+                    2, 40
+                    #->groupBy(~grp, ~[s:x|$x.val:y|($y->sum() / if($y->count() == 0, |1, |$y->count()))->round(2),
+                        d:x|$x.val:y|($y->sum() - if($y->count() > 2, |1, |0))->abs()])""");
+            assertEquals(2, result.rowCount());
+            var s = CheckerResults.collect(result, "grp", "s");
+            assertEquals(20.0, ((Number) s.get(1L)).doubleValue(), 0.0, "60 / 3");
+            assertEquals(40.0, ((Number) s.get(2L)).doubleValue(), 0.0, "40 / 1");
+            var d = CheckerResults.collect(result, "grp", "d");
+            assertEquals(59L, ((Number) d.get(1L)).longValue(), "60 - 1");
+            assertEquals(40L, ((Number) d.get(2L)).longValue(), "40 - 0");
+        }
+
+        @Test
+        @DisplayName("the same reduce body over a window: each row its group's answer")
+        void testReducerBesideAnIfOverReducersInAWindow() {
+            var result = executeRelation("""
+                    |#TDS
+                    grp, val
+                    1, 10
+                    1, 20
+                    1, 30
+                    2, 40
+                    #->extend(over(~grp), ~s:{p,w,r|$r.val}:y|($y->sum() / if($y->count() == 0, |1, |$y->count()))->round(2))
+                    ->select(~[grp, s])->distinct()""");
+            assertEquals(2, result.rowCount(), "every row of a group holds its group's one answer");
+            var s = CheckerResults.collect(result, "grp", "s");
+            assertEquals(20.0, ((Number) s.get(1L)).doubleValue(), 0.0, "60 / 3 on each of group 1's rows");
+            assertEquals(40.0, ((Number) s.get(2L)).doubleValue(), 0.0, "40 / 1");
+        }
+
+        @Test
+        @DisplayName("two reducers, each under a toOne and a cast: a range rounded")
+        void testTwoCastReducers() {
+            var result = executeRelation("""
+                    |#TDS
+                    grp, val
+                    1, 10.0
+                    1, 20.0
+                    1, 30.0
+                    2, 40.0
+                    #->groupBy(~grp, ~r:x|$x.val:y|($y->max()->toOne()->cast(@Float) - $y->min()->toOne()->cast(@Float))->round(2))""");
+            assertEquals(2, result.rowCount());
+            var r = CheckerResults.collect(result, "grp", "r");
+            assertEquals(20.0, ((Number) r.get(1L)).doubleValue(), 0.0, "30 - 10");
+            assertEquals(0.0, ((Number) r.get(2L)).doubleValue(), 0.0, "40 - 40");
+        }
+
+        @Test
+        @DisplayName("A cast that reads no row, beside a reducer, keeps the scalar rule")
+        void testRowlessCastBesideAReducer() {
+            // ('a' + 'b') reads no row: it lowers by the scalar rule, whose +
+            // on strings is a concatenation, never this reduce's reducer
+            // (2026-12-11: a cast arm over every cast took the + for plus)
+            var result = executeRelation("""
+                    |#TDS
+                    grp, val
+                    1, 10
+                    1, 20
+                    1, 30
+                    2, 40
+                    #->groupBy(~grp, ~s:x|$x.val:y|if($y->count() > 2, |$y->sum()->toString(), |('a' + 'b')->cast(@String)))""");
+            assertEquals(2, result.rowCount());
+            var r = CheckerResults.collect(result, "grp", "s");
+            assertEquals("60", r.get(1L));
+            assertEquals("ab", r.get(2L));
+        }
+
+        @Test
         @DisplayName("stdDev + average: analytics pattern")
-        void testStdDevAndAverage() throws SQLException {
+        void testStdDevAndAverage() {
             var result = executeRelation("""
                     |#TDS
                     dept, salary
@@ -662,7 +764,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate: sum entire table")
-        void testAggregateSum() throws SQLException {
+        void testAggregateSum() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -676,7 +778,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate: count entire table")
-        void testAggregateCount() throws SQLException {
+        void testAggregateCount() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -691,7 +793,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate: multiple aggregates")
-        void testAggregateMultiple() throws SQLException {
+        void testAggregateMultiple() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -705,7 +807,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate: expression fn1")
-        void testAggregateExpressionFn1() throws SQLException {
+        void testAggregateExpressionFn1() {
             var result = executeRelation("""
                     |#TDS
                     price, qty
@@ -729,7 +831,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→filter: filter aggregated results")
-        void testGroupByThenFilter() throws SQLException {
+        void testGroupByThenFilter() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -746,7 +848,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→sort: sort by aggregated column")
-        void testGroupByThenSort() throws SQLException {
+        void testGroupByThenSort() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -765,7 +867,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→groupBy: filter source before grouping")
-        void testFilterThenGroupBy() throws SQLException {
+        void testFilterThenGroupBy() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -783,7 +885,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate→filter: filter full-table aggregate")
-        void testAggregateThenFilter() throws SQLException {
+        void testAggregateThenFilter() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -797,7 +899,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→filter→sort chain")
-        void testGroupByFilterSort() throws SQLException {
+        void testGroupByFilterSort() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -826,7 +928,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string group column + sum")
-        void testStringGroupColumn() throws SQLException {
+        void testStringGroupColumn() {
             var result = executeRelation("""
                     |#TDS
                     dept, salary
@@ -844,7 +946,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string + integer group columns")
-        void testMixedTypeGroupColumns() throws SQLException {
+        void testMixedTypeGroupColumns() {
             var result = executeRelation("""
                     |#TDS
                     dept, level, salary
@@ -868,7 +970,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum of float values")
-        void testFloatSum() throws SQLException {
+        void testFloatSum() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -884,7 +986,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("average of float values")
-        void testFloatAverage() throws SQLException {
+        void testFloatAverage() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -910,7 +1012,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("many groups — 5 groups with varying sizes")
-        void testManyGroups() throws SQLException {
+        void testManyGroups() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -938,7 +1040,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("all rows in one group")
-        void testSingleGroupAllRows() throws SQLException {
+        void testSingleGroupAllRows() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -964,7 +1066,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("output columns = group + agg")
-        void testOutputColumnsGroupAndAgg() throws SQLException {
+        void testOutputColumnsGroupAndAgg() {
             var result = executeRelation("""
                     |#TDS
                     grp, val, extra
@@ -979,7 +1081,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("aggregate only — no group columns in output")
-        void testAggregateOutputNoGroupCols() throws SQLException {
+        void testAggregateOutputNoGroupCols() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -992,7 +1094,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple group + multiple agg column order")
-        void testColumnOrder() throws SQLException {
+        void testColumnOrder() {
             var result = executeRelation("""
                     |#TDS
                     a, b, val
@@ -1012,7 +1114,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→select: pick only aggregate column")
-        void testGroupByThenSelect() throws SQLException {
+        void testGroupByThenSelect() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1028,7 +1130,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→select multiple columns")
-        void testGroupByThenSelectMultiple() throws SQLException {
+        void testGroupByThenSelectMultiple() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1045,7 +1147,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→rename: rename aggregate column")
-        void testGroupByThenRename() throws SQLException {
+        void testGroupByThenRename() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1062,7 +1164,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→rename→filter: rename then filter on new name")
-        void testGroupByRenameThenFilter() throws SQLException {
+        void testGroupByRenameThenFilter() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1077,7 +1179,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→groupBy: group on computed column")
-        void testExtendThenGroupBy() throws SQLException {
+        void testExtendThenGroupBy() {
             var result = executeRelation("""
                     |#TDS
                     grp, price, qty
@@ -1094,7 +1196,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→sort→groupBy: multi-step preprocessing")
-        void testFilterSortGroupBy() throws SQLException {
+        void testFilterSortGroupBy() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1115,7 +1217,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→sort→limit (top-N pattern)")
-        void testGroupBySortLimit() throws SQLException {
+        void testGroupBySortLimit() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1136,7 +1238,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→filter→sort→select pipeline")
-        void testGroupByFilterSortSelect() throws SQLException {
+        void testGroupByFilterSortSelect() {
             var result = executeRelation("""
                     |#TDS
                     dept, salary
@@ -1158,7 +1260,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→distinct (no-op since groups are unique)")
-        void testGroupByThenDistinct() throws SQLException {
+        void testGroupByThenDistinct() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1172,7 +1274,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy with multiple aggs→select one agg")
-        void testMultiAggThenSelectOne() throws SQLException {
+        void testMultiAggThenSelectOne() {
             var result = executeRelation("""
                     |#TDS
                     grp, val
@@ -1189,7 +1291,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→extend→groupBy→sort: full pipeline")
-        void testFullPipeline() throws SQLException {
+        void testFullPipeline() {
             var result = executeRelation("""
                     |#TDS
                     grp, price, qty, active
@@ -1220,7 +1322,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy: group by lastName, sum age")
-        void testProjectGroupBySum() throws SQLException {
+        void testProjectGroupBySum() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1233,7 +1335,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy: count per group")
-        void testProjectGroupByCount() throws SQLException {
+        void testProjectGroupByCount() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1246,7 +1348,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy→filter: filter grouped results")
-        void testProjectGroupByFilter() throws SQLException {
+        void testProjectGroupByFilter() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1257,7 +1359,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→project→groupBy: filter people then group")
-        void testFilterProjectGroupBy() throws SQLException {
+        void testFilterProjectGroupBy() {
             var result = executeRelation("""
                     model::Person.all()
                     ->filter(p|$p.age > 25)
@@ -1268,7 +1370,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy: average age per lastName")
-        void testProjectGroupByAverage() throws SQLException {
+        void testProjectGroupByAverage() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1281,7 +1383,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy: min and max age")
-        void testProjectGroupByMinMax() throws SQLException {
+        void testProjectGroupByMinMax() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1295,7 +1397,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy→sort→limit: top-N pattern from class")
-        void testProjectGroupBySortLimit() throws SQLException {
+        void testProjectGroupBySortLimit() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1309,7 +1411,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→aggregate: full-table sum from class")
-        void testProjectAggregate() throws SQLException {
+        void testProjectAggregate() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[age:p|$p.age])
@@ -1320,7 +1422,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project many cols→groupBy on one→select subset")
-        void testProjectManyGroupBySelect() throws SQLException {
+        void testProjectManyGroupBySelect() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[fn:p|$p.firstName, ln:p|$p.lastName, age:p|$p.age])
@@ -1332,7 +1434,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→groupBy→rename→sort: full class pipeline")
-        void testProjectGroupByRenameSort() throws SQLException {
+        void testProjectGroupByRenameSort() {
             var result = executeRelation("""
                     model::Person.all()
                     ->project(~[lastName:p|$p.lastName, age:p|$p.age])
@@ -1359,7 +1461,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy with single agg (not array)")
-        void testSingleAggNotArray() throws SQLException {
+        void testSingleAggNotArray() {
             // ~agg:x|...:y|... (single, not wrapped in ~[...])
             var result = executeRelation("""
                     |#TDS
@@ -1372,7 +1474,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy with single group col (not array)")
-        void testSingleGroupNotArray() throws SQLException {
+        void testSingleGroupNotArray() {
             // ~grp (single, not wrapped in ~[...])
             var result = executeRelation("""
                     |#TDS
@@ -1385,7 +1487,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy preserves group column values exactly")
-        void testGroupColumnValues() throws SQLException {
+        void testGroupColumnValues() {
             var result = executeRelation("""
                     |#TDS
                     name, val
@@ -1401,7 +1503,7 @@ public class GroupByCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy then distinct is no-op")
-        void testGroupByThenDistinct() throws SQLException {
+        void testGroupByThenDistinct() {
             var result = executeRelation("""
                     |#TDS
                     grp, val

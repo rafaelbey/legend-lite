@@ -88,6 +88,17 @@ class CodeShapeGuardrailTest {
             // query's minted stamp, JdbcStatements.reserved and ExecutionTrace.reserved, went with C1, 2026-11-12: the
             // database receives exactly the plan's text, the execution id the runner's bound value.)
             "JdbcStatements.driver", "Sessions.version",
+            // 2026-12-15, the serving path's phase 2.2 (the one place that waits): a turn's holder and how many times it
+            // took the turn, a synchronizer's own state as a ReentrantLock's is, written and read only inside its
+            // Wait's guard; one turn a kept session or the system catalog (Wait.Turn, reported by the nested class's
+            // outer name)
+            "Wait.holder", "Wait.holds",
+            // 2026-12-15, the serving path's phase 3 (the keeper on the one wait; first counted 2026-12-13, PR #276's
+            // step 6, D12 and D35): how many loans are out on a kept in-memory database and when the last came back,
+            // and how many places of a server database's pool are taken; each written and read only inside its Wait's
+            // guard (Wait.change, Wait.read, Wait.until's ready), as a turn's holder is; one Kept a kept database, one
+            // Pool a server database (reported by the nested classes' outer name)
+            "Keeper.loans", "Keeper.idleSince", "Keeper.open",
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))
@@ -95,6 +106,9 @@ class CodeShapeGuardrailTest {
             // 2026-11-10, the A checkpoint's tenets audit (2): the session's checked target's connector, learned at
             // check as the driver's decoding is, whose facts (a transaction taken, an error aborting it) a run acts on
             "JdbcStatements.declared",
+            // 2026-12-14, the serving path's step 8 (PR #276): the same two facts in JdbcStatements' twin over DuckDB's
+            // C library, learned at check as they are there
+            "DuckDbStatements.driver", "DuckDbStatements.declared",
             "Lowerer.dbTimeZone",
             // 2026-11-08, the plan-as-data design's step 3 (docs/PLAN_AS_DATA_2026_11_07.md 2.8): the open program's end, set once when the program ends (its reads refused after it), and the
             // test run's handing of the program's reader to the judges, once at the first callback
@@ -182,10 +196,12 @@ class CodeShapeGuardrailTest {
             // a typed result streamed to its sink (2026-10-27, the result boundary program's R8): the batch being
             // filled (its row count, built once), the batcher's open batch, the collector's end, and the runner's
             // columns-sent cursor -- each scoped to one result's stream, the Json.awaitingFieldValue shape
-            "Batch.size", "Batch.built", "Batcher.builder", "Batcher.started", "Batcher.ended",
+            // (Batcher.builder, PlanRunner.started: gone 2026-12-15, the serving path's phase 5 -- the batcher holds
+            // no open batch, a reader hands it whole ones, and the columns-sent cursor is the batcher's alone)
+            "Batch.size", "Batch.built", "Batcher.started", "Batcher.ended",
             // (Collector.columns, Collector.ended: the collector moved to the test runner, step 9's S11, 2026-11-30 --
             // their rows are compatibility's system guard's, SystemCodeShapeGuardrailTest)
-            "PlanRunner.started", "PlanRunner.streamed",
+            "PlanRunner.streamed",
             "PlanRunner.columns",
             // the writers at the edge (2026-10-27, the result boundary program's phase 2): each sink's columns as the
             // stream announced them, and the cursor of what it has written (the first row's comma, the row count, a
@@ -413,6 +429,20 @@ class CodeShapeGuardrailTest {
             // receivers' run, told with the answer before any column and read once the run is over, to answer it as
             // the route's header (LiteV1Planning.EXECUTION_HEADER); one answer each, as the columns are
             "LiteV1Planning.execution",
+            // 2026-12-07 (the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 4): the streamed
+            // answer's state, one answer each -- query/run's Arrow receiver's writer, made when the run tells the answer
+            // and the response is opened (LiteV1Planning.ShapedArrow); the server's response's body once opened, and its
+            // body's held bytes' count and the exchange's stream once the answer has gone (LegendHttpServer.Streamed and
+            // Body); a held whole answer's media type and headers once opened (LiteV1Api.Buffered). Six entries added,
+            // accepted by the owner 2026-12-09 with the guard changes of P0's pull request.
+            // 2026-12-13 (the serving path's step 7, D15): LiteV1Planning.writer became LiteV1Planning.opened, the
+            // body and its writer together, which the answer's status is written onto after the stream
+            "LiteV1Planning.opened", "LegendHttpServer.body", "LegendHttpServer.count", "LegendHttpServer.raw",
+            "LiteV1Api.contentType", "LiteV1Api.headers",
+            // 2026-12-13 (the serving path's step 7, D15: every answer ends by saying whether it is whole): query/run's
+            // Arrow receiver's rows written and how far its stream went, the status written after the stream from
+            // them once the run ends or fails; one answer each, as the writer is
+            "LiteV1Planning.rows", "LiteV1Planning.stage",
             // 2026-10-17 (docs/MONGODB_PLAN_2026_10_16.md §5.1): the MongoDb pipeline writer's stage counter -- Stages
             // IS the frame object, one per pipeline level, scoped to one render() as the renderer's cursor is: it
             // puts the comma before every stage but the first

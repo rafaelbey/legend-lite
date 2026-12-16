@@ -7,14 +7,14 @@ import com.legend.Compiler;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.testdoor.TestExecution;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.setup.CsvSeed;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testplan.PlanningOptions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -103,8 +103,8 @@ class GeneratedTestDataPrintingTest {
             com.legend.testing.Lean.Door door)
             throws Exception {
         List<String> verdicts = new ArrayList<>();
-        try (Connection c = backend.open(door.opens())) {   // the door's connection data's database (the audit's J22)
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = backend.openSession(door.opens())) {   // the door's connection data's database (the audit's J22)
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(CSV, "t::DB", ctx, backend.dialect())) {
                     s.execute(sql);
                 }
@@ -119,7 +119,7 @@ class GeneratedTestDataPrintingTest {
             try {
                 TestExecution.runProgram(GeneratorFixtures.typed(ctx, body, door),
                         "t::RT",
-                        com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), listener,
+                        com.legend.exec.SessionSource.given(c), listener,
                         // the run's hook goes with its style (census C1, 2026-11-17): the edge's for the edge's
                         door == com.legend.testing.Lean.Door.LITE
                                 ? com.legend.testexec.NoEdgeRun.NONE : com.legend.compat.AppealRun.with(null), options);

@@ -8,7 +8,6 @@ import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 
@@ -43,8 +42,8 @@ class SessionStatementsOnceH2Test {
 
     @Test
     void aTargetsSessionStatementsRunOncePerConnection_andAgainAfterARollback() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            PlanSessions.Source on = PlanSessions.of(com.legend.testbackend.TestSessions.over(c));
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
+            PlanSessions.Source on = PlanSessions.of(c);
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null),
                     SESSION, List.of(), null, com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null);
             ExecutionPlan read = plan(target, "SELECT CAST(@legend_session AS VARCHAR)");
@@ -62,7 +61,7 @@ class SessionStatementsOnceH2Test {
             // a rollback on the session (the seam's own bracket, as a failed effect segment rolls back): the memo
             // forgets, and the next statement for each target runs its list again
             IllegalStateException failed = assertThrows(IllegalStateException.class,
-                    () -> com.legend.testbackend.TestSessions.over(c).inTransaction(() -> {
+                    () -> c.inTransaction(() -> {
                         throw new IllegalStateException("the work failed");
                     }));
             assertEquals("the work failed", failed.getMessage());
@@ -75,20 +74,19 @@ class SessionStatementsOnceH2Test {
 
     @Test
     void insideATransactionTheCallerHolds_theListRunsBeforeEveryStatement_andIsNotRemembered() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            PlanSessions.Source on = PlanSessions.of(com.legend.testbackend.TestSessions.over(c));
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
+            PlanSessions.Source on = PlanSessions.of(c);
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null),
                     SESSION, List.of(), null, com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null);
             ExecutionPlan read = plan(target, "SELECT CAST(@legend_session AS VARCHAR)");
             long before = sessionStatements();
             // the caller holds a transaction: what a session statement sets there goes with the caller's rollback
             // (Postgres), which the memo cannot see, so the list runs before every statement, as it always did
-            c.setAutoCommit(false);
+            com.legend.testbackend.TestSessions.begin(c);
             assertEquals("1", PlanRunnerTest.run(read, on));
             assertEquals("1", PlanRunnerTest.run(read, on));
             assertEquals(READ_BACK + 2, sessionStatements() - before, "inside the caller's transaction: every statement");
-            c.rollback();
-            c.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(c);
             // the caller's transaction over: the memo holds nothing from it, so the list runs once more, then not
             assertEquals("1", PlanRunnerTest.run(read, on));
             assertEquals("1", PlanRunnerTest.run(read, on));
@@ -101,8 +99,8 @@ class SessionStatementsOnceH2Test {
      *  the list -- H2's non-keywords on every plan -- was sent before every statement of the transaction). */
     @Test
     void insideTheSeamsOwnTransaction_theListRunsOnce() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            Sessions.Session over = com.legend.testbackend.TestSessions.over(c);
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
+            Sessions.Session over = c;
             PlanSessions.Source on = PlanSessions.of(over);
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
                     com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null), SESSION, List.of(), null,
@@ -127,11 +125,11 @@ class SessionStatementsOnceH2Test {
 
     @Test
     void aTargetWithNoSessionStatementsSendsNone() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null),
                     List.of(), List.of(), null, com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null);
             long before = sessionStatements();
-            assertEquals("1", PlanRunnerTest.run(plan(target, "SELECT '1'"), Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c))));
+            assertEquals("1", PlanRunnerTest.run(plan(target, "SELECT '1'"), Map.of(), PlanSessions.of(c)));
             assertEquals(READ_BACK, sessionStatements() - before, "the settings read-back alone");
         }
     }

@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
-import java.sql.Connection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,14 +52,14 @@ class FrameBoundaryTest {
             """.formatted(com.legend.database.Databases.PLATFORM.name());
 
     /** A session on the platform's database; the model's connection loads its one row, (1, 'a'). */
-    private static Connection seeded() throws Exception {
-        return TestBackends.platform().open();
+    private static Sessions.Session seeded() throws Exception {
+        return TestBackends.platform().openSession();
     }
 
     /** {@code body} as legend-engine's runners read it ({@code UpstreamTestBodies.admitted}: its code typed in
      *  legend-engine's edition), planned with legend-engine's connection data and judged by the host judge, whatever door
      *  this run of the edge's tests is (no door named: the harness's doors are pinned, SystemOneEditionFinishLineTest). */
-    private static Program.Report atLegendEnginesDoor(Connection c, String body) {
+    private static Program.Report atLegendEnginesDoor(Sessions.Session c, String body) {
         return Program.run(MODEL, body, "m::RT", c, com.legend.testdoor.ExecuteOptions.NONE
                         .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.HOST),
                 com.legend.compat.AppealRun.with(null), com.legend.compat.UpstreamTestBodies::admitted);
@@ -73,7 +73,7 @@ class FrameBoundaryTest {
     @Test
     @DisplayName("toOne() of an empty frame's values raises, as Pure's does")
     void toOneOfAnEmptyFrameRaises() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             // the frame holds the row: the body passes
             assertTrue(atLegendEnginesDoor(c, "{|" + frame("$p.id == 1")
                     + " assertEquals('a', $r.values->toOne().name);}").passed());
@@ -91,7 +91,7 @@ class FrameBoundaryTest {
     @Test
     @DisplayName("a comparison across types around a frame's row is Pure's: 1 == 1.0 is false")
     void aComparisonAcrossTypesAroundAFrameIsPures() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(atLegendEnginesDoor(c, "{|" + frame("$p.id == 1")
                     + " assertFalse($r.values->toOne().id == 1.0);}").passed());
         }
@@ -100,7 +100,7 @@ class FrameBoundaryTest {
     @Test
     @DisplayName("a frame read through a let, and read twice in one statement, is still a frame")
     void aFrameReadThroughALetOrTwiceIsStillAFrame() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(atLegendEnginesDoor(c, "{|" + frame("$p.id == 1")
                     + " let one = $r.values->toOne(); assertFalse($one.id == 1.0);}").passed());
             assertTrue(atLegendEnginesDoor(c, "{|" + frame("$p.id == 1")
@@ -126,12 +126,12 @@ class FrameBoundaryTest {
     private static java.util.List<java.util.List<Object>> productAnswer(String query) throws Exception {
         com.legend.executionplan.ExecutionPlan plan = EngineComparisons.asTheDatabases(com.legend.Compiler.query(
                 com.legend.Compiler.compileModel(MODEL), query)).executionPlan("m::RT", java.util.Set.of());
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             return com.legend.testexec.Rows.of(plan, java.util.Map.of(),
                     plan.sendsTheAnswer()
-                            ? com.legend.exec.PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c),
+                            ? com.legend.exec.PlanSessions.acquired(c,
                                     plan.answerSql().target())
-                            : com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                            : com.legend.exec.PlanSessions.of(c),
                     java.util.UUID.randomUUID()).rows();
         }
     }
@@ -151,7 +151,7 @@ class FrameBoundaryTest {
     @DisplayName("a query's own ->from(...) is not a boundary: the database's meaning after it, as legend-engine's router")
     void aQuerysOwnFromIsTheStoresAsLegendEnginesRouterPlacesIt() throws Exception {
         String own = "m::P.all()->filter(p|$p.id == 1)->from(m::M, m::RT.runtimeValue)->toOne().id == 1.0";
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(atLegendEnginesDoor(c, "{| assert(" + own + ");}").passed());
         }
         org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(java.util.List.of(true)),
@@ -164,7 +164,7 @@ class FrameBoundaryTest {
     @Test
     @DisplayName("the code around a toSQLString call is Pure's")
     void theCodeAroundToSqlStringIsPures() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(atLegendEnginesDoor(c, "{| assertFalse(meta::relational::functions::sqlstring::toSQLString("
                     + "|m::P.all()->project([p|$p.name], ['n']), m::M, meta::relational::runtime::DatabaseType.H2,"
                     + " [])->size() == 1.0);}").passed());

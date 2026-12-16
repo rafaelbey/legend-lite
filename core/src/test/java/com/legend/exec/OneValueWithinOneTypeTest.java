@@ -10,7 +10,6 @@ import com.legend.testing.Lean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class OneValueWithinOneTypeTest {
 
     private static List<String> values(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.run(StorelessRuntime.with("", Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c);
             if (!(r.value() instanceof List<?> col)) {
                 throw new IllegalStateException("expected a collection frame for " + query + ", got " + r);
@@ -74,7 +73,7 @@ class OneValueWithinOneTypeTest {
         for (var backend : TestBackends.inProcess()) {
             for (String one : List.of("|%1973 == date(1973)", "|date(1973, 11) == %1973-11",
                     "|%1973-11 == %1973-11->datePart()", "|%1973 == date(1974)")) {
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     Lean.Result r = Lean.run(StorelessRuntime.with("", backend.type()), one, StorelessRuntime.RUNTIME, c);
                     assertEquals(List.of(List.of(!one.contains("1974"))), r.rows(), backend.type() + ": " + one);
                 }

@@ -203,6 +203,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * for per-schema views.
      */
     private final Map<Integer, Map<String, IndexedView>> viewsByDb = new HashMap<>();
+    /** Every key of every map in {@link #viewsByDb}: a name no database declares a view by is no database's view,
+     *  answered without the include walk ({@link #indexedView}). Most names asked are tables': the walk through every
+     *  included database for each was a measured share of reading a large model in the browser's module
+     *  (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/). Only ever added to, as the maps only are. */
+    private final java.util.Set<String> viewSpellings = new java.util.HashSet<>();
     /** Per-database tables by spelling ({@link TableIndex}), built at ingest
      * beside the join and view indexes. */
     private final Map<Integer, TableIndex> tablesByDb = new HashMap<>();
@@ -481,6 +486,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             }
             if (!byName.isEmpty()) {
                 viewsByDb.put(id, byName);
+                viewSpellings.addAll(byName.keySet());
                 viewsInOrder.put(id, List.copyOf(declared));
             }
         }
@@ -985,17 +991,17 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<FilterDefinition> findFilter(@com.legend.base.Nullable String dbFqn,
             String filterName) {
-        return findFilter(dbFqn, filterName, new java.util.HashSet<>());
+        return findFilter(dbFqn, filterName, null);
     }
 
     /** Include-closure aware, mirroring {@link #findJoin}: an including
      * database resolves the included database's filters. Own wins. */
     private Optional<FilterDefinition> findFilter(@com.legend.base.Nullable String dbFqn,
-            String filterName, java.util.Set<String> seen) {
+            String filterName, java.util.@com.legend.base.Nullable Set<String> seen) {
         if (dbFqn == null) {
             return Optional.empty();
         }
-        if (!seen.add(dbFqn)) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1006,9 +1012,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.of(own);
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-        if (db != null) {
+        if (db != null && !db.includes().isEmpty()) {
+            java.util.Set<String> walked = walking(dbFqn, seen);
             for (String inc : db.includes()) {
-                Optional<FilterDefinition> hit = findFilter(inc, filterName, seen);
+                Optional<FilterDefinition> hit = findFilter(inc, filterName, walked);
                 if (hit.isPresent()) {
                     return hit;
                 }
@@ -1023,7 +1030,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName) {
-        return findJoin(dbFqn, joinName, new java.util.HashSet<>());
+        return findJoin(dbFqn, joinName, null);
     }
 
     /** Include-closure aware (real Legend: Database MyDb ( include db )
@@ -1031,11 +1038,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * testSubtypeMapping.pure:170-172). Own definitions win. */
     private Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName,
-            java.util.Set<String> seen) {
+            java.util.@com.legend.base.Nullable Set<String> seen) {
         if (dbFqn == null) {
             return Optional.empty();
         }
-        if (!seen.add(dbFqn)) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1046,10 +1053,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 return Optional.of(own);
             }
             DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-            if (db != null) {
+            if (db != null && !db.includes().isEmpty()) {
+                java.util.Set<String> walked = walking(dbFqn, seen);
                 for (String inc : db.includes()) {
                     Optional<JoinDefinition> hit =
-                            findJoin(inc, joinName, seen);
+                            findJoin(inc, joinName, walked);
                     if (hit.isPresent()) {
                         return hit;
                     }
@@ -1070,7 +1078,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     @Override
     public Optional<ViewDefinition> findView(String dbFqn, String viewName) {
-        return indexedView(dbFqn, viewName, new java.util.HashSet<>()).map(IndexedView::definition);
+        return indexedView(dbFqn, viewName, null).map(IndexedView::definition);
     }
 
     /** The TABLE {@code name} reached from {@code dbFqn} through the include
@@ -1080,12 +1088,12 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     @Override
     public Optional<DatabaseDefinition.TableDefinition> findTableDefinition(String dbFqn,
             String name) {
-        return findTableDefinition(dbFqn, name, new java.util.HashSet<>());
+        return findTableDefinition(dbFqn, name, null);
     }
 
     private Optional<DatabaseDefinition.TableDefinition> findTableDefinition(String dbFqn,
-            String name, java.util.Set<String> seen) {
-        if (!seen.add(dbFqn)) {
+            String name, java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
@@ -1093,11 +1101,12 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.empty();
         }
         Optional<DatabaseDefinition.TableDefinition> own = findOwnTableDefinition(dbFqn, name);
-        if (own.isPresent()) {
+        if (own.isPresent() || db.includes().isEmpty()) {
             return own;
         }
+        java.util.Set<String> walked = walking(dbFqn, seen);
         for (String inc : db.includes()) {
-            Optional<DatabaseDefinition.TableDefinition> hit = findTableDefinition(inc, name, seen);
+            Optional<DatabaseDefinition.TableDefinition> hit = findTableDefinition(inc, name, walked);
             if (hit.isPresent()) {
                 return hit;
             }
@@ -1221,14 +1230,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The view reached as {@code viewName} from {@code dbFqn} (include
      *  closure, like {@link #findTable}), whatever spelling reached it. */
     public Optional<ViewLift> viewLift(String dbFqn, String viewName) {
-        return indexedView(dbFqn, viewName, new java.util.HashSet<>()).map(IndexedView::lift);
+        return indexedView(dbFqn, viewName, null).map(IndexedView::lift);
     }
 
     /** Include-closure aware, mirroring {@link #findJoin}: an including
      * database resolves the included database's views. Own wins. */
     private Optional<IndexedView> indexedView(String dbFqn, String viewName,
-            java.util.Set<String> seen) {
-        if (!seen.add(dbFqn)) {
+            java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen == null && dbFqn != null && !viewSpellings.contains(viewName)) {
+            // no database declares a view so spelled: the walk below would find none (a null database still goes
+            // the walk's way, to its refusal)
+            return Optional.empty();
+        }
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1239,15 +1253,30 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.of(own);
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-        if (db != null) {
+        if (db != null && !db.includes().isEmpty()) {
+            java.util.Set<String> walked = walking(dbFqn, seen);
             for (String inc : db.includes()) {
-                Optional<IndexedView> hit = indexedView(inc, viewName, seen);
+                Optional<IndexedView> hit = indexedView(inc, viewName, walked);
                 if (hit.isPresent()) {
                     return hit;
                 }
             }
         }
         return Optional.empty();
+    }
+
+    /** The databases an include walk from {@code dbFqn} has been to: {@code seen}, or, on the walk's first step into
+     *  includes (null), a set of {@code dbFqn} alone. A lookup the database's own definitions answer builds no set:
+     *  a set each lookup was a measured share of reading a large model in the browser's module (2026-12-16,
+     *  docs/records/pmcd-json-speed-2026-12-15/). */
+    private static java.util.Set<String> walking(@com.legend.base.Nullable String dbFqn,
+            java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen != null) {
+            return seen;
+        }
+        java.util.Set<String> first = new java.util.HashSet<>();
+        first.add(dbFqn);
+        return first;
     }
 
     // ====================================================================

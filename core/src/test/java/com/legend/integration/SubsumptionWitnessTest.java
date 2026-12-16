@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -26,20 +25,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class SubsumptionWitnessTest extends AbstractDatabaseTest {
 
         @BeforeEach
-        void setUp() throws SQLException {
-                connection = backend().open();
+        void setUp() {
+                connection = backend().openSession();
                 setupDatabase();
         }
 
         @AfterEach
-        void tearDown() throws SQLException {
+        void tearDown() {
                 if (connection != null) {
                         connection.close();
                 }
         }
 
         @Test
-        void testTimestampSlotKeepsStrictDateValue() throws SQLException {
+        void testTimestampSlotKeepsStrictDateValue() {
                 // adjust() on a StrictDate declares abstract Date (label
                 // TIMESTAMP — where abstract Date erases) while the wire
                 // delivers CAST(ADD_INTERVAL(…) AS DATE). The round trip
@@ -51,7 +50,7 @@ public class SubsumptionWitnessTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testWideDecimalSlotKeepsNarrowValue() throws SQLException {
+        void testWideDecimalSlotKeepsNarrowValue() {
                 // abs() on a decimal literal declares the pure-Decimal
                 // erasure label (38,1) while the wire delivers the
                 // literal's own (2,1). Exact BigDecimal equality (value

@@ -276,7 +276,7 @@ class PostgresRegressCorpusTest {
             SqlParity.Grid[] lite = new SqlParity.Grid[1];
             SqlParity.Outcome o = SqlParity.outcome(c, reference, names, text -> {
                 island[0] = text;
-                var result = Lean.run(model, text, SqlParity.RUNTIME, conn);
+                var result = Lean.run(model, text, SqlParity.RUNTIME, com.legend.testbackend.TestSessions.over(conn));
                 lite[0] = SqlParity.grid(result);
                 return result;
             });
@@ -468,7 +468,7 @@ class PostgresRegressCorpusTest {
         try (Statement st = conn.createStatement()) {
             if (st.execute(sql)) {
                 try (ResultSet rs = st.getResultSet()) {
-                    return new SqlParity.Rows(SqlParity.grid(rs));
+                    return new SqlParity.Rows(Psql.grid(rs));
                 }
             }
             return new SqlParity.Rows(new SqlParity.Grid(List.of(), List.of()));

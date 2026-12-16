@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.Compiler;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
-import java.sql.Connection;
 import org.junit.jupiter.api.Test;
 
 /** ProductStatementsTest's case for {@code toSQLString}: refused by name at the query door and in a test body at the
@@ -43,7 +43,7 @@ class ProductStatementsEdgeTest {
                     () -> door.typed(typed).executionPlan(StorelessRuntime.RUNTIME, java.util.Set.of()));
             assertTrue(refused.getMessage().contains("are not a user's to call"), refused.getMessage());
         }
-        try (Connection conn = TestBackends.platform().open()) {
+        try (Sessions.Session conn = TestBackends.platform().openSession()) {
             com.legend.error.NotImplementedException refused = assertThrows(
                     com.legend.error.NotImplementedException.class,
                     () -> com.legend.testing.EdgeProgram.last(model, query, StorelessRuntime.RUNTIME, conn,

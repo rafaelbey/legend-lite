@@ -88,6 +88,72 @@ final class Text {
         return out.toString();
     }
 
+    // ---- String.equals (TeaVM's own corrected in third_party/teavm_classlib, 2026-12-16: one loop over the two
+    //      strings' characters, and two computed hashes that differ answer false at once)
+
+    /** The pairs the hash short-cut could decide wrongly: three unequal pairs whose hashes are equal ({@code "Aa"} and
+     *  {@code "BB"}); three equal pairs whose hash is 0, which reads as a hash not computed yet; and one unequal pair
+     *  whose hashes differ, the first's 0 ({@code "f5a5a608"}'s is 0, {@code "f5a5a609"}'s 1), where the short-cut
+     *  does not apply and the characters decide. */
+    private static final String[][] SAME_HASH = {{"Aa", "BB"}, {"AaAa", "BBBB"}, {"AaBB", "BBAa"}, {"", ""},
+        {"\u0000", "\u0000"}, {"f5a5a608", "f5a5a608"}, {"f5a5a608", "f5a5a609"}};
+
+    /**
+     * Two strings compared both ways: equal and unequal, at every place two strings of one length can differ, of every
+     * length to 40, the same string and two strings of the same characters, one character shorter and one longer, each
+     * with neither hash computed, the first's, the second's or both (a string keeps its hash once computed); then the
+     * pairs the hash short-cut could decide wrongly ({@link #SAME_HASH}). Each length's answers are one line, a
+     * {@code T} or {@code F} for each comparison, ending with the hashes it computed (combined), which are the JDK's by
+     * specification.
+     */
+    static String stringEquals() {
+        Out out = new Out();
+        Rng r = new Rng(17);
+        String alphabet = "ab\u00e9\u03a3\u0000z\ud83d\ude00";
+        for (int len = 0; len <= 40; len++) {
+            char[] base = new char[len];
+            for (int i = 0; i < len; i++) {
+                base[i] = alphabet.charAt(r.below(alphabet.length()));
+            }
+            StringBuilder answers = new StringBuilder();
+            int hashes = 0;
+            for (int computed = 0; computed < 4; computed++) {
+                String one = new String(base);
+                hashes = 31 * hashes + equalsBothWays(one, one, computed, answers);
+                hashes = 31 * hashes + equalsBothWays(new String(base), new String(base), computed, answers);
+                for (int at = 0; at < len; at++) {
+                    char[] other = base.clone();
+                    other[at] = (char) (other[at] + 1 + r.below(3));
+                    hashes = 31 * hashes + equalsBothWays(new String(base), new String(other), computed, answers);
+                }
+                if (len > 0) {
+                    hashes = 31 * hashes + equalsBothWays(new String(base), new String(base, 0, len - 1), computed,
+                            answers);
+                }
+                hashes = 31 * hashes + equalsBothWays(new String(base), new String(base) + "z", computed, answers);
+            }
+            out.add("length " + len, answers + " " + hashes);
+        }
+        for (String[] pair : SAME_HASH) {
+            StringBuilder answers = new StringBuilder();
+            int hashes = 0;
+            for (int computed = 0; computed < 4; computed++) {
+                hashes = 31 * hashes + equalsBothWays(new String(pair[0].toCharArray()),
+                        new String(pair[1].toCharArray()), computed, answers);
+            }
+            out.add("same hash " + pair[0] + " " + pair[1], answers + " " + hashes);
+        }
+        return out.toString();
+    }
+
+    /** {@code a.equals(b)} and {@code b.equals(a)}, appended as {@code T} or {@code F}, after computing neither hash
+     *  ({@code computed} 0), {@code a}'s (1), {@code b}'s (2) or both (3); answers the hashes computed, combined. */
+    private static int equalsBothWays(String a, String b, int computed, StringBuilder answers) {
+        int hashes = ((computed & 1) != 0 ? a.hashCode() : 0) ^ ((computed & 2) != 0 ? 31 * b.hashCode() : 0);
+        answers.append(a.equals(b) ? 'T' : 'F').append(b.equals(a) ? 'T' : 'F');
+        return hashes;
+    }
+
     // ---- String.format, as lite calls it (always Locale.ROOT; Error Prone refuses it without one)
 
     static String format() {

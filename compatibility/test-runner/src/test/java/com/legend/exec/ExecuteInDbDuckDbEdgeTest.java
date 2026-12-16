@@ -1,15 +1,12 @@
 package com.legend.exec;
 
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,11 +25,11 @@ class ExecuteInDbDuckDbEdgeTest {
     private static final com.legend.testdoor.ExecuteOptions EDGE =
             com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @org.junit.jupiter.api.BeforeEach
     void open() throws Exception {
-        conn = DriverManager.getConnection("jdbc:duckdb:");
+        conn = com.legend.testbackend.TestBackends.platform().openSession();
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -49,11 +46,11 @@ class ExecuteInDbDuckDbEdgeTest {
         Lean.Result r = com.legend.testing.EdgeProgram.last(StorelessRuntime.with("", ExecuteInDbDuckDbTest.SESSION), blob,
                 StorelessRuntime.RUNTIME, conn, EDGE);
         assertNull(r.value(), "opaque ResultSet handle");
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select id, \"default\" from kTest")) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select id, \"default\" from kTest")) {
             assertTrue(rs.next());
-            assertEquals(7, rs.getInt(1));
-            assertEquals("x", rs.getString(2));
+            assertEquals(7, (int) rs.integer(1));
+            assertEquals("x", rs.text(2));
         }
     }
 
@@ -66,15 +63,15 @@ class ExecuteInDbDuckDbEdgeTest {
         com.legend.testing.EdgeProgram.last(StorelessRuntime.with("", ExecuteInDbDuckDbTest.SESSION), ExecuteInDbDuckDbTest.CONN_LET
                 + "meta::relational::metamodel::execute::executeInDb('Create Table fH2(f FLOAT);', $c, 0, 1000);}",
                 StorelessRuntime.RUNTIME, conn, EDGE);
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select table_name, data_type from information_schema.columns"
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select table_name, data_type from information_schema.columns"
                         + " where table_name in ('fOwn', 'fH2') order by table_name")) {
             assertTrue(rs.next());
-            assertEquals("fH2", rs.getString(1));
-            assertEquals("DOUBLE", rs.getString(2), "the engine's H2 FLOAT, translated on the edge's road");
+            assertEquals("fH2", rs.text(1));
+            assertEquals("DOUBLE", rs.text(2), "the engine's H2 FLOAT, translated on the edge's road");
             assertTrue(rs.next());
-            assertEquals("fOwn", rs.getString(1));
-            assertEquals("FLOAT", rs.getString(2), "DuckDB's own FLOAT, as written");
+            assertEquals("fOwn", rs.text(1));
+            assertEquals("FLOAT", rs.text(2), "DuckDB's own FLOAT, as written");
         }
     }
 }

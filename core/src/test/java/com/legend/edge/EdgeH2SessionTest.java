@@ -3,12 +3,12 @@
 
 package com.legend.edge;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,7 +26,7 @@ class EdgeH2SessionTest {
     void anEdgePlanOnAProductSessionIsRefusedByName_onItsOwnSessionItRuns() throws Exception {
         TestBackend h2 = TestBackends.of(DatabaseType.H2);
         String model = h2.withStorelessRuntime("");
-        try (Connection product = h2.open()) {
+        try (Sessions.Session product = h2.openSession()) {
             Exception refused = assertThrows(Exception.class, () -> com.legend.testing.Lean.runAt(model, "|1",
                     com.legend.testbackend.StorelessRuntime.RUNTIME, product, com.legend.testing.EdgeDoors.PURE));
             assertTrue(chain(refused).contains("the session's database does not have the settings the plan's target"

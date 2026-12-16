@@ -2,14 +2,12 @@ package com.legend.resolver;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.error.NotImplementedException;
+import com.legend.exec.Sessions;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,12 +70,12 @@ class ResolveNestedNavTest {
             """;
 
     // one connection per method: nothing a test writes reaches the next (Bazel workplan P3-04)
-    private Connection conn;
+    private Sessions.Session conn;
 
     @org.junit.jupiter.api.BeforeEach
-    void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE TA (ID INTEGER, aname VARCHAR, BID INTEGER)");
             st.execute("INSERT INTO TA VALUES (1, 'A1', 10)");
             st.execute("CREATE TABLE TB (ID INTEGER, bname VARCHAR, CID INTEGER)");
@@ -89,7 +87,7 @@ class ResolveNestedNavTest {
     }
 
     @org.junit.jupiter.api.AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         conn.close();
     }
 
@@ -97,17 +95,17 @@ class ResolveNestedNavTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         sb.append('|');
                     }
-                    sb.append(rs.getString(i));
+                    sb.append(rs.text(i));
                 }
                 rows.add(sb.toString());
             }
@@ -118,7 +116,7 @@ class ResolveNestedNavTest {
 
     @Test
     @DisplayName("3-hop leaf resolves through the sub-target's BINDING, not the property name")
-    void threeHopLeafUsesBinding() throws SQLException {
+    void threeHopLeafUsesBinding() {
         String sql = sqlOf("|n::A.all()"
                 + "->project([x|$x.b.c.cname], ['v'])->from(n::M, n::RT)");
         assertEquals(List.of("REAL-VALUE"), exec(sql),
@@ -136,14 +134,14 @@ class ResolveNestedNavTest {
 
     @Test
     @DisplayName("nested membership crossing correlates to the PARENT row, not itself")
-    void nestedMembershipExistsCorrelatesToParent() throws SQLException {
+    void nestedMembershipExistsCorrelatesToParent() {
         // Audit 18: rewriteMembershipExists bound its corr lambda to the
         // RAW join-condition param 't' — in a nested scope that shadows the
         // enclosing exists' correlation var, turning t_par.BID = t.ID into
         // the self-comparison t.BID = t.ID. The decoy row is self-matching
         // (BID == ID) and carries the needle; the row actually linked to
         // B10 does not. A self-comparison admits the decoy -> C returned.
-        try (Statement st = conn.createStatement()) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("INSERT INTO TA VALUES (5, 'ZZZ', 5)");
         }
         try {
@@ -153,7 +151,7 @@ class ResolveNestedNavTest {
             assertEquals(List.of(), exec(sql),
                     "self-correlated membership EXISTS admitted the decoy:\n" + sql);
         } finally {
-            try (Statement st = conn.createStatement()) {
+            try (Fixture st = Fixture.on(conn)) {
                 st.execute("DELETE FROM TA WHERE ID = 5");
             }
         }

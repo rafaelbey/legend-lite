@@ -3,6 +3,8 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -12,8 +14,6 @@ import com.legend.testcases.CypherGraph;
 import com.legend.testcases.SqlParity;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +42,9 @@ class CypherNativeEndsTest {
         CypherGraph.Inferred inferred = CypherGraph.infer(graph, CypherGraph.Realization.NATIVE);
         CypherGraph.Native store = java.util.Objects.requireNonNull(inferred.nativeStore());
         String model = CypherGraph.model(inferred, PLATFORM.connectionBody());
-        try (Connection session = PLATFORM.open()) {
+        try (Sessions.Session session = PLATFORM.openSession()) {
             SqlParity.seed(PLATFORM, session, store.tables());
-            try (Statement s = session.createStatement()) {
+            try (Fixture s = Fixture.on(session)) {
                 for (String view : store.views()) {
                     s.execute(view);
                 }
@@ -74,15 +74,14 @@ class CypherNativeEndsTest {
     }
 
     /** The statement's rows, in a transaction rolled back after (each write leaves the graph as it was). */
-    private static Lean.Result written(Connection session, String model, String cypher) throws Exception {
-        session.setAutoCommit(false);
+    private static Lean.Result written(Sessions.Session session, String model, String cypher) throws Exception {
+        com.legend.testbackend.TestSessions.begin(session);
         try {
             // (the graph the island reads and writes: the DataSpace marked native)
             return Lean.run(model, "#Cypher{USE " + CypherGraph.DATASPACE + " " + cypher + "}#",
                     CypherGraph.RUNTIME, session);
         } finally {
-            session.rollback();
-            session.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(session);
         }
     }
 

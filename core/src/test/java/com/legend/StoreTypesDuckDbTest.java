@@ -3,13 +3,13 @@
 
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,8 +31,8 @@ class StoreTypesDuckDbTest {
                 ###Runtime
                 Runtime s::RT { mappings: []; connections: [ s::DB: [ c1: s::Conn ] ]; }
                 """;
-        try (Connection c = TestBackends.of(DatabaseType.DuckDB).open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.DuckDB).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE HOSTS (ID INTEGER, REF UUID)");
                 st.execute("INSERT INTO HOSTS VALUES (1, 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),"
                         + " (2, 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'), (3, 'b1ffcd00-0000-4000-8000-000000000001')");

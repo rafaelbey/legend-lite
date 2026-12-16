@@ -11,15 +11,14 @@ import com.legend.error.NotImplementedException;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
 import com.legend.sql.dialect.DuckDb;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.legend.error.DataError;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -138,14 +137,13 @@ class DuckDbSnapCopyTest {
      *  after its drop leaves the table as it was. */
     @Test
     void runAsAHostTheCopyHoldsThePullsRows_aFailedCopyLeavesTheTableAsItWas() throws Exception {
-        try (Connection c = com.legend.exec.Connectors.of(ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null)) {
+        try (Sessions.Session c = TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)) {
             runAsAHost(c, copy(request(JSON_MODEL, "m::RT", JSON_PULL, null, "people")));
             assertEquals(List.of(List.of("a", "1"), List.of("b", "2")),
                     rows(c, "SELECT name, n FROM people ORDER BY name"));
             runAsAHost(c, copy(request(TABLES, "x::RT", "|#>{x::DB.people}#->filter(r|$r.n > 1)", "snap", "big")));
             assertEquals(List.of(List.of("b", "2")), rows(c, "SELECT name, n FROM snap.big"));
-            SQLException failed = assertThrows(SQLException.class, () -> runAsAHost(c,
+            DataError failed = assertThrows(DataError.class, () -> runAsAHost(c,
                     copy(request(TABLES, "x::RT", "|#>{x::DB.missing}#", null, "people"))));
             assertTrue(failed.getMessage().contains("missing"), failed.getMessage());
             assertEquals(List.of(List.of("a", "1"), List.of("b", "2")),
@@ -181,47 +179,35 @@ class DuckDbSnapCopyTest {
 
     /** {@code plan}'s steps sent as a host's runner sends them: the target's transaction opened, each statement with
      *  its payloads bound (each slot's content, as its text), committed -- or rolled back, and the failure told. */
-    private static void runAsAHost(Connection c, ExecutionPlan plan) throws SQLException {
+    private static void runAsAHost(Sessions.Session c, ExecutionPlan plan) {
         List<ExecutionPlan.Sql> sqls = statements(plan);
         ExecutionPlan.Transaction tx = java.util.Objects.requireNonNull(sqls.get(0).target().transaction());
-        try (Statement s = c.createStatement()) {
-            for (String begin : tx.begin()) {
-                s.execute(begin);
+        Fixture s = Fixture.on(c);
+        for (String begin : tx.begin()) {
+            s.execute(begin);
+        }
+        try {
+            for (ExecutionPlan.Sql sql : sqls) {
+                Object[] payloads = new Object[sql.slots().size()];
+                for (int i = 0; i < payloads.length; i++) {
+                    String digest = ((ExecutionPlan.Binding.Payload) sql.slots().get(i).binding()).digest();
+                    payloads[i] = sql.content().get(digest);
+                }
+                s.write(sql.statement(), payloads);
             }
-            try {
-                for (ExecutionPlan.Sql sql : sqls) {
-                    try (PreparedStatement p = c.prepareStatement(sql.statement())) {
-                        for (int i = 0; i < sql.slots().size(); i++) {
-                            String digest = ((ExecutionPlan.Binding.Payload) sql.slots().get(i).binding()).digest();
-                            p.setString(i + 1, sql.content().get(digest));
-                        }
-                        p.execute();
-                    }
-                }
-                for (String commit : tx.commit()) {
-                    s.execute(commit);
-                }
-            } catch (SQLException e) {
-                for (String rollback : tx.rollback()) {
-                    s.execute(rollback);
-                }
-                throw e;
+            for (String commit : tx.commit()) {
+                s.execute(commit);
             }
+        } catch (DataError e) {
+            for (String rollback : tx.rollback()) {
+                s.execute(rollback);
+            }
+            throw e;
         }
     }
 
-    private static List<List<String>> rows(Connection c, String sql) throws SQLException {
-        List<List<String>> out = new ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            int n = r.getMetaData().getColumnCount();
-            while (r.next()) {
-                List<String> row = new ArrayList<>();
-                for (int i = 1; i <= n; i++) {
-                    row.add(r.getString(i));
-                }
-                out.add(row);
-            }
-        }
-        return out;
+    /** {@code sql}'s rows, each cell DuckDB's own text. */
+    private static List<List<String>> rows(Sessions.Session c, String sql) {
+        return Fixture.on(c).texts(sql);
     }
 }

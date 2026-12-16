@@ -7,15 +7,14 @@ import com.legend.testing.LaneFloor;
 
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringWriter;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +74,7 @@ class WritePlansTest {
     static void plans(TestBackend backend) throws Exception {
         String model = MODEL.formatted(backend.connectionBody());
         String name = backend.name();
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
@@ -83,11 +82,11 @@ class WritePlansTest {
             String write = "{age: Integer[1] |#>{w::DB.SRC}#->filter(r|$r.AGE > $age)->write(#>{w::DB.T}#)}";
             assertEquals(count(model, c, "|2"), answer(model, c, write, Map.of("age", 10L)), name);
             assertEquals(List.of("2|b|20", "3|c|30"), rows(c), name);
-            assertTrue(c.getAutoCommit(), name + ": the runner restores the session's autocommit");
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name + ": the runner restores the session's autocommit");
             // a failing write is the database's error, and the table is as it was
             assertThrows(RuntimeException.class, () -> answer(model, c, write, Map.of("age", 0L)), name);
             assertEquals(List.of("2|b|20", "3|c|30"), rows(c), name);
-            assertTrue(c.getAutoCommit(), name);
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name);
             // a program's writes land together: the second's failure takes the first back
             String two = "{id: Integer[1] |#>{w::DB.SRC}#->filter(r|$r.ID == $id)->write(#>{w::DB.T}#);"
                     + " #>{w::DB.SRC}#->write(#>{w::DB.T}#);}";
@@ -100,7 +99,7 @@ class WritePlansTest {
             assertThrows(RuntimeException.class, () -> answer(model, c, staging, Map.of("id", 1L)), name);
             assertEquals(List.of("2|b|20", "3|c|30"), rows(c), name);
             assertThrows(Exception.class, () -> run(c, "SELECT * FROM legend_stage_s"), name);
-            assertTrue(c.getAutoCommit(), name);
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name);
             // update and delete, their values and predicates bound
             assertEquals(count(model, c, "|1"), answer(model, c, "{id: Integer[1], age: Integer[1] |#>{w::DB.T}#"
                     + "->update(r|$r.ID == $id, ~[AGE: r|$age])}", Map.of("id", 2L, "age", 99L)), name);
@@ -113,11 +112,10 @@ class WritePlansTest {
                     Map.of()), name);
             assertEquals(List.of("1|a|10", "2|b|20", "3|c|30"), rows(c), name);
             // a transaction the caller opened is joined: its rollback takes the write back
-            c.setAutoCommit(false);
+            com.legend.testbackend.TestSessions.begin(c);
             answer(model, c, "|#>{w::DB.T}#->delete(r|true)", Map.of());
             assertEquals(List.of(), rows(c), name);
-            c.rollback();
-            c.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(c);
             assertEquals(List.of("1|a|10", "2|b|20", "3|c|30"), rows(c), name);
             // staged rows: the rows the let holds are the ones before the delete, its table dropped after; the
             // answer is the query's text, as a query's plan writes it
@@ -147,14 +145,14 @@ class WritePlansTest {
     }
 
     /** The plan's answer to {@code query} with {@code values}, run on the caller's session {@code c}. */
-    private static String answer(String model, Connection c, String query, Map<String, ?> values) throws Exception {
+    private static String answer(String model, Sessions.Session c, String query, Map<String, ?> values) throws Exception {
         ExecutionPlan plan = com.legend.Compiler.query(com.legend.Compiler.compileModel(model), query)
                 .executionPlan("w::RT");
         return answer(plan, c, values);
     }
 
-    private static String answer(ExecutionPlan plan, Connection c, Map<String, ?> values) throws Exception {
-        return run(plan, PlanSessions.of(com.legend.testbackend.TestSessions.over(c)), values);
+    private static String answer(ExecutionPlan plan, Sessions.Session c, Map<String, ?> values) throws Exception {
+        return run(plan, PlanSessions.of(c), values);
     }
 
     static String run(ExecutionPlan plan, PlanSessions.Source sessions, Map<String, ?> values)
@@ -165,26 +163,26 @@ class WritePlansTest {
     }
 
     /** The text a query's plan answers with, for the count {@code n} ({@code |n}): what a write's count must read. */
-    private static String count(String model, Connection c, String query) throws Exception {
+    private static String count(String model, Sessions.Session c, String query) throws Exception {
         return read(model, c, query);
     }
 
-    private static String read(String model, Connection c, String query) throws Exception {
+    private static String read(String model, Sessions.Session c, String query) throws Exception {
         return answer(model, c, query, Map.of());
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }
 
-    private static List<String> rows(Connection c) throws Exception {
+    private static List<String> rows(Sessions.Session c) throws Exception {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
+        try (Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
             while (rs.next()) {
-                out.add(rs.getInt(1) + "|" + rs.getString(2) + "|" + (rs.getObject(3) == null ? "null" : rs.getInt(3)));
+                out.add((int) rs.integer(1) + "|" + rs.text(2) + "|" + (rs.value(3) == null ? "null" : (int) rs.integer(3)));
             }
         }
         return out;

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,13 +25,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SlicingCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -44,7 +43,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("limit on TDS")
-        void testTdsLimit() throws SQLException {
+        void testTdsLimit() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -60,7 +59,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("drop on TDS")
-        void testTdsDrop() throws SQLException {
+        void testTdsDrop() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -76,7 +75,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("slice on TDS")
-        void testTdsSlice() throws SQLException {
+        void testTdsSlice() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -94,7 +93,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("limit(0) returns empty")
-        void testTdsLimitZero() throws SQLException {
+        void testTdsLimitZero() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -114,7 +113,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("take on class-based source")
-        void testClassTake() throws SQLException {
+        void testClassTake() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.firstName})
@@ -129,7 +128,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("drop on class-based source")
-        void testClassDrop() throws SQLException {
+        void testClassDrop() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.firstName})
@@ -143,7 +142,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("first on TDS (returns single row)")
-        void testFirst() throws SQLException {
+        void testFirst() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -158,7 +157,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("limit on class-based source")
-        void testClassLimit() throws SQLException {
+        void testClassLimit() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.age})
@@ -178,7 +177,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→sort→limit")
-        void testFilterSortLimit() throws SQLException {
+        void testFilterSortLimit() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 25)
@@ -194,7 +193,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→sort→slice")
-        void testProjectSortSlice() throws SQLException {
+        void testProjectSortSlice() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -209,7 +208,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort→take→filter (TDS)")
-        void testSortTakeFilter() throws SQLException {
+        void testSortTakeFilter() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -227,7 +226,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("drop all rows returns empty")
-        void testDropAll() throws SQLException {
+        void testDropAll() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -247,7 +246,7 @@ public class SlicingCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("first()→project() works on class-based source (first matches collection overload)")
-        void testFirstThenProjectRejects() throws SQLException {
+        void testFirstThenProjectRejects() {
             // first(T[*]):T[0..1] matches class-based sources (isRelational=false)
             // project() works because class mapping is preserved in TypeInfo
             var result = executeRelation("""

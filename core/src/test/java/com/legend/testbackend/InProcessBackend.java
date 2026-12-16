@@ -34,7 +34,7 @@ abstract class InProcessBackend implements TestBackend {
         com.legend.executionplan.DatabaseType t = com.legend.planner.ConnectionPlans.type(type());
         com.legend.executionplan.ExecutionPlan.Target target = com.legend.planner.Targets.of(
                 new com.legend.executionplan.ExecutionPlan.Database.Platform(t, null), com.legend.database.Databases.dialect(type(), com.legend.database.Databases.settings(style.sessionSettings())));
-        Connection c = Connectors.of(t).openPrivate(target.settings());
+        Connection c = openPrivate(t, target.settings());
         try (java.sql.Statement st = c.createStatement()) {
             for (String statement : target.session()) {
                 com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
@@ -45,6 +45,13 @@ abstract class InProcessBackend implements TestBackend {
             throw e;
         }
         return c;
+    }
+
+    /** A private in-memory instance made with {@code settings}, as the connector opens one ({@code openPrivate}). */
+    Connection openPrivate(com.legend.executionplan.DatabaseType t,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings)
+            throws SQLException {
+        return Connectors.of(t).openPrivate(settings);
     }
 
     @Override

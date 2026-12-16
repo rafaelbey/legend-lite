@@ -107,8 +107,8 @@ class InBodyAssertRaiseTest {
 
     private static com.legend.error.DataError raised(TestBackend backend, ExecutionPlan plan) {
         return assertThrows(com.legend.error.DataError.class, () -> {
-            try (java.sql.Connection c = backend.open()) {
-                PlanRunner.stream(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+            try (Sessions.Session c = backend.openSession()) {
+                PlanRunner.stream(plan, Map.of(), PlanSessions.of(c),
                         PlanCases.Written.JSON.writer(new StringWriter(), plan.answerShape()),
                         java.util.UUID.randomUUID());
             }

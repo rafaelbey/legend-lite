@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,25 +45,25 @@ class CorrelatedRelationCheckerTest extends AbstractDatabaseTest {
 
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
     }
 
-    private List<Object> ids(String query) throws SQLException {
+    private List<Object> ids(String query) {
         return executeRelation(query).rows().stream().map(r -> r.get(0)).toList();
     }
 
     @Test
     @DisplayName("exists over a limited relation tests the limited rows only")
-    void existsOverALimitedRelationTestsItsSlice() throws SQLException {
+    void existsOverALimitedRelationTestsItsSlice() {
         // the largest amount is person 2's; the predicate must not run before the limit (person 1 has the others)
         assertEquals(List.of(2L), ids("|" + PEOPLE + "->filter(p|" + ORDERS
                 + "->sort(descending(~amount))->limit(1)->exists(o|$o.person == $p.id))->select(~[id])"
@@ -73,7 +72,7 @@ class CorrelatedRelationCheckerTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a join condition reads an enclosing row by its own variable, not a side's same-named column")
-    void aJoinConditionReadsTheEnclosingRow() throws SQLException {
+    void aJoinConditionReadsTheEnclosingRow() {
         // the right side has its own 'id': $p.id is the enclosing person's, never the department's
         String departments = """
                 #TDS
@@ -88,14 +87,14 @@ class CorrelatedRelationCheckerTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a map->toOne over a filter on a window column, at the query's root: no enclosing row to consult")
-    void aRootMapToOneOverAWindowFilter() throws SQLException {
+    void aRootMapToOneOverAWindowFilter() {
         var result = executeRelation("|" + WINDOWED + "->filter(r|$r.rn == 1)->map(r|$r.v)->toOne()");
         assertEquals(10L, result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("a row's own column is its own, never the enclosing row's column of the same name")
-    void aRowsOwnColumnIsNeverTheEnclosingRows() throws SQLException {
+    void aRowsOwnColumnIsNeverTheEnclosingRows() {
         // the outer rows have an rn too (5 and 7): the inner filter's $r.rn is the window column
         var result = executeRelation("""
                 |#TDS
@@ -109,7 +108,7 @@ class CorrelatedRelationCheckerTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a correlated map->toOne is the enclosing row's value")
-    void aCorrelatedMapToOneIsAScalarSubquery() throws SQLException {
+    void aCorrelatedMapToOneIsAScalarSubquery() {
         var result = executeRelation("|" + PEOPLE + "->extend(~[top:p|" + ORDERS
                 + "->filter(o|$o.person == $p.id)->groupBy(~[person], ~[m:o|$o.amount:y|$y->max()])"
                 + "->map(x|$x.m)->toOne()])->select(~[id, top])->sort(ascending(~id))");

@@ -3,7 +3,9 @@ package com.legend.sql.dialect;
 import com.legend.sql.DialectCapability;
 
 import com.legend.compiler.element.type.ExprType;
+import com.legend.exec.Sessions;
 import com.legend.plan.PureSpelling;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -65,9 +67,9 @@ class CatalogModelTest {
      * A table of every type, created in a real DuckDB and read back through its STRUCTURED catalog
      * ({@link DuckDb#catalogColumnsQuery}): no type string parsed.
      */
-    static List<CatalogModel.Column> readCatalog(java.util.Collection<String> types) throws java.sql.SQLException {
-        try (java.sql.Connection conn = java.sql.DriverManager.getConnection("jdbc:duckdb:");
-             java.sql.Statement st = conn.createStatement()) {
+    static List<CatalogModel.Column> readCatalog(java.util.Collection<String> types) {
+        try (Sessions.Session conn = com.legend.testbackend.TestBackends.platform().openSession();
+             Fixture st = Fixture.on(conn)) {
             List<String> cols = new java.util.ArrayList<>();
             int i = 0;
             for (String type : types) {
@@ -79,31 +81,34 @@ class CatalogModelTest {
     }
 
     /** A table's columns, read by THE catalog question. */
-    static List<CatalogModel.Column> columnsOf(java.sql.Statement st, String schema, String table) throws java.sql.SQLException {
+    static List<CatalogModel.Column> columnsOf(Fixture st, String schema, String table) {
         List<CatalogModel.Column> out = new java.util.ArrayList<>();
         String sql = new DuckDb().catalogColumnsQuery(schema, table);
-        try (java.sql.ResultSet rs = st.executeQuery(sql)) {
+        try (Fixture.Read rs = st.read(sql)) {
             while (rs.next()) {
-                out.add(new CatalogModel.Column(rs.getString(1), rs.getString(2), rs.getString(3),
-                        (Integer) rs.getObject(4), (Integer) rs.getObject(5), rs.getBoolean(6)));
+                out.add(new CatalogModel.Column(rs.text(1), rs.text(2), rs.text(3),
+                        wholeOrNull(rs, 4), wholeOrNull(rs, 5), rs.truth(6)));
             }
         }
         return out;
     }
 
+    /** A whole-number cell as the catalog's column carries it: null where the database answers none. */
+    private static Integer wholeOrNull(Fixture.Read rs, int column) {
+        return rs.isNull(column) ? null : Integer.valueOf((int) rs.integer(column));
+    }
+
     /** The columns of a real DuckDB table declared as {@code ddl}, read by THE catalog question. */
     static List<CatalogModel.Column> catalog(String ddl) {
-        try (java.sql.Connection conn = java.sql.DriverManager.getConnection("jdbc:duckdb:");
-             java.sql.Statement st = conn.createStatement()) {
+        try (Sessions.Session conn = com.legend.testbackend.TestBackends.platform().openSession();
+             Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T (" + ddl + ")");
             return columnsOf(st, "main", "T");
-        } catch (java.sql.SQLException e) {
-            throw new IllegalStateException(e);
         }
     }
 
     @Test
-    void everyDuckDbTypeCompiles_andTheCompilerTypesIt() throws java.sql.SQLException {
+    void everyDuckDbTypeCompiles_andTheCompilerTypesIt() {
         List<CatalogModel.Column> columns = readCatalog(EXPECTED.keySet());
         CatalogModel.Database db = CatalogModel.database("t::DB", null, "T", columns, new DuckDb(), true);
         ExprType root = com.legend.Compiler.query(com.legend.Compiler.compileModel(db.text() + WRAPPER), db.accessor()).resultType();
@@ -119,14 +124,14 @@ class CatalogModelTest {
      * someone decides -- it is never refused by accident.
      */
     @Test
-    void everyCanonicalDuckDbTypeHasADecision() throws java.sql.SQLException {
+    void everyCanonicalDuckDbTypeHasADecision() {
         List<String> undecided = new java.util.ArrayList<>();
-        try (java.sql.Connection conn = java.sql.DriverManager.getConnection("jdbc:duckdb:");
-             java.sql.Statement st = conn.createStatement();
-             java.sql.ResultSet rs = st.executeQuery(
+        try (Sessions.Session conn = com.legend.testbackend.TestBackends.platform().openSession();
+             Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(
                      "SELECT DISTINCT logical_type FROM duckdb_types() WHERE internal AND type_oid IS NOT NULL ORDER BY 1")) {
             while (rs.next()) {
-                String t = rs.getString(1);
+                String t = rs.text(1);
                 if (!t.equals("DECIMAL") && !DuckDb.CATALOG_TYPES.containsKey(t) && !DuckDb.CATALOG_REFUSED.containsKey(t)) {
                     undecided.add(t);
                 }
@@ -256,15 +261,15 @@ class CatalogModelTest {
      */
     @Test
     void aReadOnlySourcesZonedColumnAnswersItsUtcInstant() throws Exception {
-        try (java.sql.Connection conn = java.sql.DriverManager.getConnection("jdbc:duckdb:");
-             java.sql.Statement st = conn.createStatement()) {
+        try (Sessions.Session conn = com.legend.testbackend.TestBackends.platform().openSession();
+             Fixture st = Fixture.on(conn)) {
             // the user's table, as a catalog source finds it; the plan's declared setup puts the session in UTC
             st.execute("CREATE TABLE orders AS SELECT CAST(1 AS BIGINT) AS id,"
                     + " TIMESTAMPTZ '2024-01-02 10:30:00+05:00' AS \"at\"");
             CatalogModel.Database db = CatalogModel.database("t::DB", "main", "orders",
                     columnsOf(st, "main", "orders"), new DuckDb(), false);
             com.legend.testing.Collector collector = new com.legend.testing.Collector();
-            var session = com.legend.testbackend.TestSessions.over(conn);
+            var session = conn;
             com.legend.Execution.run(db.text() + WRAPPER, db.accessor() + "->select(~[id, at])", "t::RT",
                     com.legend.exec.SessionSource.given(session), com.legend.exec.PlanSessions.of(session),
                     new com.legend.result.Output.Rows(collector));

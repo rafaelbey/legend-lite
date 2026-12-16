@@ -581,38 +581,23 @@ spans, and text lite reads itself is unaffected.
 
 ---
 
-## PARK-23 — the tab writes some doubles and every float exactly, but by the slow route
+## PARK-23 — CLOSED 2026-12-15: the tab wrote some doubles and every float exactly, but by the slow route
 
-**Parked** 2026-10-09 by the Studio / SDLC / Depot line, with the protocol program's leg 5 (the user: "park the exact").
-**Restated** 2026-10-10, when its exactness was fixed: TeaVM's class library now converts every double and float both
-ways exactly as the JDK does (`third_party/teavm_classlib`, `ExactDecimal`; the user, 2026-10-10: the tab stays on
-TeaVM, held to the JDK by tests, `docs/WEB_IMAGE_SPIKE_2026_10_10.md`). `//wasm:conformance_test` holds every number
-family to the JDK with no difference; `Json`'s writer and reader needed no change. What is left of the row is its speed
-clause ("no slower than today's"), which one route does not meet.
+**Closed** when the tab came to write doubles in bulk (legend-engine's answers written in the tab: the serving path's
+writer profile found 72% of a Float-heavy answer's time in the exact route). `ExactDecimal.scaled` now writes every
+double and float but the least subnormals in constant time: the interval's two ends and the value are multiplied by a
+power of ten held to 127 bits, and the answer is taken only where the bits dropped cannot change it; the exact route
+over big integers is kept for the rest (the least subnormals, where a decimal of two digits can be nearer than the
+one-digit one: 4.9E-324) and as the scaled route's referee. Its arithmetic is the file's own, under the clean-room rule:
+its powers of ten are computed in the file, and it uses no bound, table or code of the paper's or of any
+implementation's. The old fast route (15 digits, a double's scale within 10^±22) is deleted, and its anchor with it.
 
-**What happens today.** `ExactDecimal.shortest` takes a fast route for a normal double whose shortest decimal has at
-most 15 digits and whose scale is within 10^±22 (about 1e-7 to 1e37: what people write), at TeaVM's old speed (40,000
-such values in 74 ms in the module, against 72 before). Everything else takes the exact route over big integers: a
-double of 16 or 17 digits, a subnormal, a double outside that range, and every float. Measured on random doubles (all
-17 digits): 40,000 in 261 ms against TeaVM's old (inexact) 74, about 3.5 times, 6.5 microseconds a value; random floats,
-40,000 in 53 ms. Reading is at the old speed (Clinger's fast case, else big integers: 40,000 random decimals in 88 ms
-against 82).
-
-**The fix.** A shortest-digits algorithm for the remaining case, written from its paper (Schubfach, Giulietti 2020; or
-Ryu, Adams 2018) under the clean-room rule, held by the same tests.
-
-**Acceptance.** `//third_party/teavm_classlib:tests` and `//wasm:conformance_test` unchanged; the module writes 40,000
-random doubles within a small factor of TeaVM's old 74 ms.
-
-**Cost of leaving it.** Only the tab pays (the server writes with the JDK), and only for the values the exact route
-takes: about 6.5 microseconds a double. The tab prints few doubles (literals, plan answers).
-
-**When.** When the tab writes doubles in bulk, or with the offer of these fixes to TeaVM, whose users would want the
-old speed.
-
-**Anchors.** `ExactDecimal.FAST_DIGITS` is 15, and the fast route's limit is derived from it (`FAST_LIMIT =
-POW10[FAST_DIGITS]`); `third_party/teavm_classlib`'s `ExactDecimalTest.theFastRouteStopsAtFifteenDigits_park23` holds
-it: a faster route for the rest changes it, and the row closes.
+Held by `//third_party/teavm_classlib:tests` (`ExactDecimalTest`: the JDK comparisons, which now run through the
+scaled route, and `theScaledRouteAnswersAsTheExactOne` and `theScaledRouteAnswersEachFloatAsTheExactOne`, which hold it
+to the exact route value by value and count what it refuses: nothing but the least subnormals) and
+`//wasm:conformance_test`. Before landing, 500 million random doubles ran against the JDK without a difference, none
+refused. Measured in a module on Node 22 (`Double.toString`, the best of three): 40,000 random doubles, all of 16 or 17
+digits, in 15 ms (261 before; TeaVM's old, inexact writer 74); 40,000 short ones in 9 ms.
 
 ---
 

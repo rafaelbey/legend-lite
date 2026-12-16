@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class WindowFunctionTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     // Complete Pure model for Employee tests
     private static final String COMPLETE_MODEL = """
@@ -103,9 +102,9 @@ class WindowFunctionTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        connection = LaneFloor.backend().open();
+        connection = LaneFloor.backend().openSession();
 
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                         CREATE TABLE T_EMPLOYEE (
                             ID INTEGER PRIMARY KEY,
@@ -126,12 +125,12 @@ class WindowFunctionTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        if (connection != null && !connection.isClosed()) {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
 
-    private Lean.Result executeQuery(String pureQuery) throws SQLException {
+    private Lean.Result executeQuery(String pureQuery) {
         return Lean.run(
                 COMPLETE_MODEL,
                 pureQuery,
@@ -190,7 +189,7 @@ class WindowFunctionTest {
     @Test
     @DisplayName("Execute RANK via Pure → the plan → DuckDB")
     void testExecuteRankViaPure() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("INSERT INTO T_EMPLOYEE VALUES (7, 'Grace', 'Engineering', 90000)");
         }
 
@@ -264,7 +263,7 @@ class WindowFunctionTest {
     @Test
     @DisplayName("Execute DENSE_RANK via Pure → the plan → DuckDB")
     void testExecuteDenseRankViaPure() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("INSERT INTO T_EMPLOYEE VALUES (7, 'Grace', 'Engineering', 90000)");
         }
 

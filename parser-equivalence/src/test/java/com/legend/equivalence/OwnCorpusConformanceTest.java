@@ -24,9 +24,18 @@ class OwnCorpusConformanceTest {
 
     static List<Corpus.Source> ownSnippets() {
         List<Corpus.Source> ours = new ArrayList<>();
+        // a test file's path, as its snippets' ids name it, is one module's (2026-12-09: the measured counts are pinned
+        // by that path, ratchets.tsv's own_corpus.*:<file>, so two modules' files at one path would share a line)
+        java.util.Map<String, String> owner = new java.util.HashMap<>();
         for (String module : new String[]{"core", "spec", "pct"}) {
-            ours.addAll(InlineSnippets.extract(module,
-                    "lite-" + module, InlineSnippets.OWN_DECL));
+            for (Corpus.Source src : InlineSnippets.extract(module, "lite-" + module, InlineSnippets.OWN_DECL)) {
+                String was = owner.putIfAbsent(OwnCorpusLedgerDraft.fileOf(src.id()), module);
+                if (was != null && !was.equals(module)) {
+                    throw new IllegalStateException(OwnCorpusLedgerDraft.fileOf(src.id()) + " is a test file of both "
+                            + was + " and " + module + ": rename one (the parser counts are pinned by its path)");
+                }
+                ours.add(src);
+            }
         }
         return ours;
     }
@@ -295,7 +304,14 @@ class OwnCorpusConformanceTest {
                 // the merged tree: main's 14 above and the port's one, ExtensionGrammarRefusalsTest's, each host's)
                 // 17 and 15 -> 18 (2026-12-08, the merge of main at 2a35b99442 into the Rust port, stage D, measured by the
                 // test on the merged tree: main's 17 above and the port's one, ExtensionGrammarRefusalsTest's)
-                Map.entry("PURE-DIALECT-generics", 18),
+                // 17 -> 18 (2026-12-10, heavy failures A1's follow-up; the user's standing word of 2026-11-24, "parser
+                // bumps are always okay"): ComparisonProvenanceTest's model of functions generic over relations
+                // (x::twos<T>, x::keep<T>), where a generic body's comparison and a body's lambda typed into one must
+                // name the function they were written in
+                // 18 and 18 -> 19 (2026-12-16, the merge of main at 5947f98e7b into the Rust port, stage E, measured by
+                // the test on the merged tree: main's 18 above and the port's one, ExtensionGrammarRefusalsTest's,
+                // the owner's ruling 42, an error fix kept by rulings 59 to 61)
+                Map.entry("PURE-DIALECT-generics", 19),
                 Map.entry("DIALECT-milestoning-range", 1),
                 Map.entry("ENGINE-TEST-SCOPED-section", 1),
                 Map.entry("LITE-DESIGN-inline-association", 2),
@@ -340,7 +356,10 @@ class OwnCorpusConformanceTest {
                 // 26 -> 27 (2026-11-27, the edition program's step 6): UserFunctionIntegrationTest's
                 // comparesTheCallersColumns (test::sameCols<T,A,B>, ColSpec<A⊆T>), a body that compares two of its
                 // caller's columns -- the call's compile error where their types differ
-                Map.entry("PURE-DIALECT-signatures", 27),
+                // 27 -> 28 (2026-12-12, PR #250, the lean SQL; the user's standing word of 2026-11-24, "parser bumps are
+                // always okay"): LetSharingTest's test::withTotal<T,V,O> (ColSpec<V⊆T>), a generic function whose
+                // table let read twice lowers once
+                Map.entry("PURE-DIALECT-signatures", 28),
                 Map.entry("PURE-DIALECT-xstore-tolerance", 1),
                 Map.entry("TEST-MACHINERY-fixture", 1)));
         // F3.7: EXACT accounting, both directions (the FixtureCorpusParity

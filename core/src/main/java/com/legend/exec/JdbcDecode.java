@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.result.Batch;
 import com.legend.json.Json;
 import com.legend.values.PureDateLiteral;
 import com.legend.values.PureTimeLiteral;
@@ -49,20 +50,41 @@ final class JdbcDecode {
     private JdbcDecode() {
     }
 
+    /** A JSON cell's text as a session that reads its database itself hands it (DuckDB's, through its C library:
+     *  {@code DuckDbDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
+     *  was -- a JSON slot's text, a Variant's, a structure's under a class -- and refused where that was refused (a
+     *  text slot reads the database's text, never this). */
+    record JsonText(String text) {
+    }
+
+    /** A list's elements as a session that reads its database itself hands them (DuckDB's: {@code DuckDbDecode}),
+     *  each the object its JDBC driver's array held: read where a driver's {@link java.sql.Array} is. */
+    record Items(List<Object> items) {
+    }
+
     /**
-     * ONE STATEMENT'S READ OF ITS ROWS (the payoff measurement, 2026-11-01): what each column's cells need is decided
-     * once, before the first row -- its slot's kind, read from the plan's column -- never per cell (a cell asked it
-     * three or four times: a fifth of the typed seam's time, measured on 10,000,000 rows). And a column of a
-     * TIMESTAMP slot whose driver answers {@code java.sql.Timestamp}, which the read re-reads as {@code java.time}
-     * ({@link #cell}), is read as {@code java.time} at once from its second cell on: its first non-null cell shows
+     * ONE STATEMENT'S READ OF ITS ROWS, INTO BATCHES (the payoff measurement, 2026-11-01; the serving path's phase 5,
+     * 2026-12-15): what each column's cells need is decided once, before the first row -- its slot's kind, read from
+     * the plan's column, and HOW IT IS FILLED, read from what the result reports of it -- never per cell. A column
+     * whose result column the driver reports as the SQL type its slot names is read by the driver's typed getter
+     * straight into the batch's buffer ({@link Fill}): the value its carrier would hold, with no object made for it
+     * and no list a row. Every other column's cell is its carrier ({@link #cell}), as before: a structure, a tagged
+     * cell, a cell that carries its own scale or precision, a column whose kind is the wire's.
+     *
+     * <p>A column of a TIMESTAMP slot whose driver answers {@code java.sql.Timestamp}, which the read re-reads as
+     * {@code java.time}, is read as {@code java.time} at once from its second cell on: its first non-null cell shows
      * the class the driver answers for it (one SQL type, one class on every row of a result), and the re-read is the
      * value either way -- the driver's own conversion, done once instead of twice per cell. A re-read that answers
      * nothing for a cell that is not SQL's null ({@code wasNull}, which every driver sets for the getter it last
      * answered, {@code getObject(int, Class)} among them; checked against each supported driver, PR #85's review) is
-     * refused, as {@link #cell} refuses it. A driver that re-reads no timestamp ({@code Decoding.javaTime} false:
-     * Snowflake, Databricks) keeps its own object on every row.
+     * refused. A driver that re-reads no timestamp ({@code Decoding.javaTime} false: Snowflake, Databricks) keeps
+     * its own object on every row.
      */
     static final class Reader {
+        /** The batch's columns: the plan's. */
+        private final List<ExecutionPlan.Column> held;
+        /** The columns each cell is decoded by: the plan's, but a column whose kind is the wire's as its result
+         *  reports it ({@code WireTypes.decodedAs}). */
         private final List<ExecutionPlan.Column> columns;
         private final DatabaseConnector.Decoding driver;
         /** Each column's decode kind, from its slot ({@link Kind#of}). */
@@ -73,48 +95,229 @@ final class JdbcDecode {
          *  its slot is TIMESTAMP and the driver answered a {@code java.sql.Timestamp} the read re-reads, else
          *  {@link #AS_ANSWERED}. */
         private final byte[] timestamps;
+        /** How each column is filled, decided once from what the result reports of it. */
+        private final Fill[] fills;
+        /** The unit each {@link Fill#TIMESTAMP} column is held in: the one its database answers the type in. */
+        private final List<Batch.@com.legend.base.Nullable Unit> units;
+        /** The scale each {@link Fill#DECIMAL} column's cells are held at. */
+        private final int[] scales;
 
         private static final byte UNSEEN = 0;
         private static final byte DIRECT = 1;
         private static final byte AS_ANSWERED = 2;
 
-        Reader(List<ExecutionPlan.Column> columns, DatabaseConnector.Decoding driver) {
-            this.columns = List.copyOf(columns);
+        /** How a column's cells reach the batch: by one of the driver's typed getters, or as the carrier. */
+        private enum Fill { CARRIER, LONG, DOUBLE, BOOLEAN, TEXT, DECIMAL, TIMESTAMP }
+
+        /** The names a driver gives a result column it reports as {@code BIGINT} that hold a signed 64-bit integer,
+         *  upper case: such a column is read by {@code getLong}. A column reported BIGINT under another name
+         *  (MariaDB's BIGINT UNSIGNED, Snowflake's NUMBER; DuckDB's UINTEGER too, which a long would hold) is read
+         *  as its carrier, exact past 63 bits. (DuckDB's UBIGINT is reported {@code OTHER}, so it is a carrier
+         *  whatever its name.) */
+        private static final java.util.Set<String> SIGNED_64 = java.util.Set.of("BIGINT", "INT8", "INT64", "BIGSERIAL",
+                "INTEGER", "INT", "LONG");
+
+        /**
+         * The read of a result whose metadata is {@code md}: {@code held} the batch's columns, {@code read} the
+         * columns each cell is decoded by (the same list but for a column whose kind is the wire's), {@code connector}
+         * the database's (the unit it answers each timestamp type in, and whether its driver is asked a type's
+         * name), null for a read that asks none. A column is read by a typed getter only where the metadata is the
+         * type of every cell: on a database that types each cell ({@code Decoding.typesEachCell}: SQLite) every
+         * column is its cells' carriers, each checked by its slot's rule (the audit of phase 5, 2026-12-15: a typed
+         * getter chosen from the first row's class answered a later REAL as the largest long, a text as 0). A
+         * column's type name is asked only where it decides (a BIGINT's signedness, a timestamp's unit), and never
+         * of a driver that answers it by a statement of its own ({@code DatabaseConnector.namesResultTypes}).
+         */
+        Reader(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> read, DatabaseConnector.Decoding driver,
+                java.sql.ResultSetMetaData md, @com.legend.base.Nullable DatabaseConnector connector)
+                throws SQLException {
+            this.held = List.copyOf(held);
+            this.columns = List.copyOf(read);
             this.driver = driver;
-            this.kinds = new Kind[columns.size()];
-            this.timestampSlot = new boolean[columns.size()];
-            for (int i = 0; i < kinds.length; i++) {
+            int n = columns.size();
+            this.kinds = new Kind[n];
+            this.timestampSlot = new boolean[n];
+            for (int i = 0; i < n; i++) {
                 String word = com.legend.result.RowDecode.slotWord(columns.get(i).slot());
                 kinds[i] = Kind.of(word);
                 timestampSlot[i] = word.equals("TIMESTAMP");
             }
-            this.timestamps = new byte[columns.size()];
-        }
-
-        /** The cells of the row {@code rs} stands on, one per column, the i-th column read from the i-th result
-         *  column (a typed-rows statement answers the plan's columns in their order); each column's kind read once. */
-        List<Object> row(ResultSet rs) throws SQLException {
-            List<Object> out = new ArrayList<>(columns.size());
-            for (int i = 0; i < kinds.length; i++) {
+            this.timestamps = new byte[n];
+            this.fills = new Fill[n];
+            this.scales = new int[n];
+            List<Batch.@com.legend.base.Nullable Unit> told = new ArrayList<>(java.util.Collections.nCopies(n, null));
+            // a tagged column's slots stand beside it: the i-th column is then not the i-th result column
+            boolean plainColumns = com.legend.result.RowDecode.physicalColumns(columns) == n;
+            boolean named = connector == null || connector.namesResultTypes();
+            for (int i = 0; i < n; i++) {
                 ExecutionPlan.Column c = columns.get(i);
-                if (kinds[i] == Kind.TAGGED) {
-                    out.add(tagged(rs, i, c, driver));
-                } else if (timestamps[i] == DIRECT) {
-                    Object t = rs.getObject(i + 1, LocalDateTime.class);
-                    if (t == null && !rs.wasNull()) {
-                        throw refused(c, LocalDateTime.class);
+                fills[i] = Fill.CARRIER;
+                Integer upper = c.multiplicity().upper();
+                if (driver.typesEachCell() || !plainColumns || upper == null || upper > 1
+                        || !c.equals(this.held.get(i))) {
+                    // a database that types each cell says nothing of a column; a many-valued cell is a list; a
+                    // column decoded by the wire's kind is its carrier
+                    continue;
+                }
+                int reported = md.getColumnType(i + 1);
+                String type = c.type();
+                switch (kinds[i]) {
+                    case INTEGRAL -> {
+                        boolean fits = reported == java.sql.Types.INTEGER || reported == java.sql.Types.SMALLINT
+                                || reported == java.sql.Types.TINYINT
+                                || reported == java.sql.Types.BIGINT && (!named || SIGNED_64.contains(typeName(md, i)));
+                        if (type.equals("Integer") && fits) {
+                            fills[i] = Fill.LONG;
+                        }
                     }
-                    out.add(decode(t, c, kinds[i], driver));
-                } else {
-                    Object answered = answered(rs, i + 1, kinds[i]);
-                    if (timestamps[i] == UNSEEN && answered != null) {
-                        timestamps[i] = timestampSlot[i] && answered instanceof java.sql.Timestamp
-                                && driver.javaTime() ? DIRECT : AS_ANSWERED;
+                    case FLOATING -> {
+                        if (type.equals("Float") && reported == java.sql.Types.DOUBLE) {
+                            fills[i] = Fill.DOUBLE;
+                        }
                     }
-                    out.add(decode(reread(rs, i + 1, c, answered, driver), c, kinds[i], driver));
+                    case BOOLEAN -> {
+                        if (type.equals("Boolean") && reported == java.sql.Types.BOOLEAN) {
+                            fills[i] = Fill.BOOLEAN;
+                        }
+                    }
+                    case TEXT -> {
+                        if (heldAsCells(type) && (reported == java.sql.Types.VARCHAR || reported == java.sql.Types.CHAR
+                                || reported == java.sql.Types.LONGVARCHAR)) {
+                            fills[i] = Fill.TEXT;
+                        }
+                    }
+                    case DECIMAL -> {
+                        int scale = declaredScale(c);
+                        if (heldAsCells(type) && com.legend.result.RowDecode.numericPure(type) && scale >= 0
+                                && !driver.dropsDecimalZeros() && (reported == java.sql.Types.DECIMAL
+                                || reported == java.sql.Types.NUMERIC)) {
+                            fills[i] = Fill.DECIMAL;
+                            scales[i] = scale;
+                        }
+                    }
+                    case TEMPORAL -> {
+                        Batch.Unit unit = connector != null && named && timestampSlot[i]
+                                && reported == java.sql.Types.TIMESTAMP && driver.javaTime()
+                                ? connector.timestampUnit(typeName(md, i)) : null;
+                        if (heldAsCells(type) && unit != null) {
+                            fills[i] = Fill.TIMESTAMP;
+                            told.set(i, unit);
+                        }
+                    }
+                    default -> { }
                 }
             }
-            return out;
+            this.units = java.util.Collections.unmodifiableList(told);
+        }
+
+        /** The name the driver gives result column {@code i}'s type, upper case. */
+        private static String typeName(java.sql.ResultSetMetaData md, int i) throws SQLException {
+            return String.valueOf(md.getColumnTypeName(i + 1)).toUpperCase(java.util.Locale.ROOT);
+        }
+
+        /** Whether a single-valued column of Pure type {@code type} is held as its cells' carriers where no layout is
+         *  chosen for it ({@code Batch}'s own rule). */
+        static boolean heldAsCells(String type) {
+            return !type.equals("Integer") && !type.equals("Float") && !type.equals("Boolean");
+        }
+
+        /** A batch of the held columns to fill, each column laid out as it is filled. */
+        Batch.Builder builder(int capacity) {
+            Batch.Builder b = Batch.builder(held, capacity);
+            for (int i = 0; i < fills.length; i++) {
+                switch (fills[i]) {
+                    case TEXT -> b.asUtf8(i);
+                    case DECIMAL -> b.asDecimals(i, scales[i]);
+                    case TIMESTAMP -> b.asTimestamps(i, java.util.Objects.requireNonNull(units.get(i)));
+                    default -> { }
+                }
+            }
+            return b;
+        }
+
+        /** The row {@code rs} stands on, written into {@code b} as its next row: the i-th column read from the i-th
+         *  result column (a typed-rows statement answers the plan's columns in their order). */
+        void fill(ResultSet rs, Batch.Builder b) throws SQLException {
+            for (int i = 0; i < fills.length; i++) {
+                switch (fills[i]) {
+                    case LONG -> {
+                        long v = rs.getLong(i + 1);
+                        if (rs.wasNull()) {
+                            b.setNull(i);
+                        } else {
+                            b.setLong(i, v);
+                        }
+                    }
+                    case DOUBLE -> {
+                        double v = rs.getDouble(i + 1);
+                        if (rs.wasNull()) {
+                            b.setNull(i);
+                        } else {
+                            b.setDouble(i, v);
+                        }
+                    }
+                    case BOOLEAN -> {
+                        boolean v = rs.getBoolean(i + 1);
+                        if (rs.wasNull()) {
+                            b.setNull(i);
+                        } else {
+                            b.setBoolean(i, v);
+                        }
+                    }
+                    case TEXT -> {
+                        String s = text(rs, i + 1);
+                        if (s == null) {
+                            b.setNull(i);
+                        } else {
+                            b.setText(i, s);
+                        }
+                    }
+                    case DECIMAL -> {
+                        BigDecimal d = rs.getBigDecimal(i + 1);
+                        if (d == null) {
+                            b.setNull(i);
+                        } else if (d.scale() == scales[i] && d.precision() <= 18) {
+                            b.setDecimal(i, d.unscaledValue().longValue());
+                        } else {
+                            b.setCell(i, d);
+                        }
+                    }
+                    case TIMESTAMP -> timestamp(rs, i, b);
+                    case CARRIER -> b.setCell(i, cell(rs, i));
+                }
+            }
+            b.endRow();
+        }
+
+        /** Column {@code i}'s cell of the row {@code rs} stands on, as its carrier. */
+        private @com.legend.base.Nullable Object cell(ResultSet rs, int i) throws SQLException {
+            ExecutionPlan.Column c = columns.get(i);
+            if (kinds[i] == Kind.TAGGED) {
+                return tagged(rs, i, c, driver);
+            }
+            if (timestamps[i] == DIRECT) {
+                return decode(javaTime(rs, i + 1, LocalDateTime.class, c, true), c, kinds[i], driver);
+            }
+            Object answered = answered(rs, i + 1, kinds[i]);
+            if (timestamps[i] == UNSEEN && answered != null) {
+                timestamps[i] = timestampSlot[i] && answered instanceof java.sql.Timestamp
+                        && driver.javaTime() ? DIRECT : AS_ANSWERED;
+            }
+            return decode(reread(rs, i + 1, c, answered, driver), c, kinds[i], driver);
+        }
+
+        /** A cell of a TIMESTAMP column whose database names the unit it answers the type in
+         *  ({@code DatabaseConnector.timestampUnit}: its driver then reads the type as {@code java.time}, from the
+         *  first row): its {@code LocalDateTime} written as the count of that unit it is, the value its carrier
+         *  would hold ({@link #temporal}); a cell the unit cannot hold exactly is held as that carrier. */
+        private void timestamp(ResultSet rs, int i, Batch.Builder b) throws SQLException {
+            ExecutionPlan.Column c = columns.get(i);
+            LocalDateTime t = javaTime(rs, i + 1, LocalDateTime.class, c, true);
+            if (t == null) {
+                b.setNull(i);
+            } else if (!b.setTimestamp(i, t.toEpochSecond(ZoneOffset.UTC), t.getNano())) {
+                b.setCell(i, temporal(t, c));
+            }
         }
     }
 
@@ -157,10 +360,14 @@ final class JdbcDecode {
         }
     }
 
-    /** The cells of the one row {@code rs} stands on, read as a statement's {@link Reader} reads a row (one read
-     *  path: a test of a single row tests the product's). */
-    static List<Object> row(ResultSet rs, List<ExecutionPlan.Column> columns, DatabaseConnector.Decoding driver) throws SQLException {
-        return new Reader(columns, driver).row(rs);
+    /** The cells of the one row {@code rs} stands on, read as a statement's {@link Reader} fills a batch with it
+     *  (one read path: a test of a single row tests the product's). */
+    static List<Object> row(ResultSet rs, List<ExecutionPlan.Column> columns, DatabaseConnector.Decoding driver)
+            throws SQLException {
+        Reader reader = new Reader(columns, columns, driver, rs.getMetaData(), null);
+        Batch.Builder b = reader.builder(1);
+        reader.fill(rs, b);
+        return b.build().row(0);
     }
 
     /** A tagged column (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a) at result column {@code i + 1}: its cell is the
@@ -195,7 +402,13 @@ final class JdbcDecode {
      *  a text slot (a label whose text carries its own kind, and a text slot: a number the database holds under a
      *  text slot keeps its digits, as its JSON token did), else the driver's object. */
     private static @com.legend.base.Nullable Object answered(ResultSet rs, int i, Kind kind) throws SQLException {
-        return kind.readsObject() ? rs.getObject(i) : rs.getString(i);
+        return kind.readsObject() ? rs.getObject(i) : text(rs, i);
+    }
+
+    /** Result column {@code i}'s text as the driver answers it: a text column's cell, and a statement's one text a
+     *  row (the database's own, passed on unread). The one place a result's text is read. */
+    static @com.legend.base.Nullable String text(ResultSet rs, int i) throws SQLException {
+        return rs.getString(i);
     }
 
     /** {@code v}, result column {@code i}'s answered object, re-read where the driver's object loses what java.time
@@ -207,23 +420,26 @@ final class JdbcDecode {
     private static @com.legend.base.Nullable Object reread(ResultSet rs, int i, ExecutionPlan.Column c,
             @com.legend.base.Nullable Object v, DatabaseConnector.Decoding driver) throws SQLException {
         if (v instanceof java.sql.Timestamp && driver.javaTime()) {
-            return reread(rs, i, LocalDateTime.class, c);
+            return javaTime(rs, i, LocalDateTime.class, c, false);
         }
         if (v instanceof java.sql.Date && driver.javaTime()) {
             // a date too (DatabaseConnector.decoding().javaTime): java.sql.Date drops a BC date's era, 44 BC read as
             // 44 AD (the legacy executor re-read it; PostgresArmTest, 2026-10-27)
-            return reread(rs, i, LocalDate.class, c);
+            return javaTime(rs, i, LocalDate.class, c, false);
         }
         if (v instanceof java.sql.Time) {
-            return reread(rs, i, LocalTime.class, c);
+            return javaTime(rs, i, LocalTime.class, c, false);
         }
         return v;
     }
 
-    private static Object reread(ResultSet rs, int i, Class<? extends java.time.temporal.Temporal> as,
-            ExecutionPlan.Column c) throws SQLException {
-        Object t = rs.getObject(i, as);
-        if (t == null) {
+    /** Result column {@code i} read as the {@code java.time} class {@code as}: the one place a cell is read so. A
+     *  read that answers nothing is refused by name, but SQL's null where {@code nullable} (a cell not read before:
+     *  a re-read's first read already answered a value). */
+    private static <T extends java.time.temporal.Temporal> @com.legend.base.Nullable T javaTime(ResultSet rs, int i,
+            Class<T> as, ExecutionPlan.Column c, boolean nullable) throws SQLException {
+        T t = rs.getObject(i, as);
+        if (t == null && !(nullable && rs.wasNull())) {
             throw refused(c, as);
         }
         return t;
@@ -242,8 +458,8 @@ final class JdbcDecode {
     }
 
     /** {@link #decode(Object, ExecutionPlan.Column, DatabaseConnector.Decoding)} with {@code c}'s slot kind
-     *  {@code kind} already read. */
-    private static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
+     *  {@code kind} already read (a reader's: this class's, and {@code DuckDbDecode}'s). */
+    static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
             Kind kind, DatabaseConnector.Decoding driver) throws SQLException {
         if (v == null) {
             return null;
@@ -429,7 +645,7 @@ final class JdbcDecode {
     }
 
     /** The scale a {@code DECIMAL(p,s)} slot declares; -1 for a slot that declares none. */
-    private static int declaredScale(ExecutionPlan.Column c) {
+    static int declaredScale(ExecutionPlan.Column c) {
         String slot = c.slot() == null ? "" : c.slot();
         int comma = slot.indexOf(',');
         return slot.startsWith("DECIMAL(") && comma > 0 && slot.endsWith(")")
@@ -468,6 +684,9 @@ final class JdbcDecode {
         if (v instanceof String s) {
             return s;
         }
+        if (v instanceof JsonText j) {
+            return j.text();
+        }
         if (v instanceof byte[] b) {
             return new String(b, StandardCharsets.UTF_8);
         }
@@ -478,12 +697,17 @@ final class JdbcDecode {
         return s;
     }
 
+    /** A driver's array as its items: the one place one is read. */
+    private static Object[] items(java.sql.Array a) throws SQLException {
+        return (Object[]) a.getArray();
+    }
+
     private static Object array(Object v, ExecutionPlan.Column c, DatabaseConnector.Decoding driver) throws SQLException {
         ExecutionPlan.Column element = com.legend.result.RowDecode.element(c);
         // a driver's Array, or a list inside ClickHouse's Tuple, which its driver hands as a java.util.List (channel
         // B's testHeadComplex and testFirstComplex, 2026-10-20)
-        Object[] items = v instanceof java.sql.Array a ? (Object[]) a.getArray()
-                : v instanceof List<?> l ? l.toArray() : null;
+        Object[] items = v instanceof java.sql.Array a ? items(a)
+                : v instanceof List<?> l ? l.toArray() : v instanceof Items i ? i.items().toArray() : null;
         if (items != null) {
             List<Object> out = new ArrayList<>(items.length);
             for (Object item : items) {
@@ -557,7 +781,7 @@ final class JdbcDecode {
         // a map carried as its entries: a list of (key, value) structs, or of JSON objects {"key", "value"}
         // (Postgres's jsonb[]; found by channel B on Postgres, step 9, 2026-10-19)
         if (v instanceof java.sql.Array a) {
-            for (Object entry : (Object[]) a.getArray()) {
+            for (Object entry : items(a)) {
                 if (entry instanceof java.sql.Struct s && s.getAttributes().length == 2) {
                     Object[] attrs = s.getAttributes();
                     out.put(decode(attrs[0], key, driver), decode(attrs[1], value, driver));
@@ -657,15 +881,22 @@ final class JdbcDecode {
             case LocalTime t -> time(t, c);
             case java.sql.Time t -> time(t, c);
             case java.sql.Array a -> {
-                Object[] items = (Object[]) a.getArray();
+                Object[] items = items(a);
                 List<Object> out = new ArrayList<>(items.length);
                 for (Object item : items) {
                     out.add(decode(item, c, driver));
                 }
                 yield out;
             }
+            case Items i -> {
+                List<Object> out = new ArrayList<>(i.items().size());
+                for (Object item : i.items()) {
+                    out.add(decode(item, c, driver));
+                }
+                yield out;
+            }
             default -> {
-                String json = DriverCells.jsonTextOf(v);
+                String json = v instanceof JsonText j ? j.text() : DriverCells.jsonTextOf(v);
                 if (json == null) {
                     throw refused(v, c);
                 }

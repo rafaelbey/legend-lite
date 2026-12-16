@@ -7,6 +7,7 @@ package com.legend.testexec;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
@@ -15,8 +16,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -90,19 +89,19 @@ class InstanceIdentityTest {
             }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static Lean.Result run(String query) throws SQLException {
+    private static Lean.Result run(String query) {
         return Program.last(StorelessRuntime.with(MODEL, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, conn);
     }
 
@@ -303,7 +302,7 @@ class InstanceIdentityTest {
     }
 
     /** Under the agreement gate (both judges; the plan path program's step 6, 2026-10-18). */
-    private static Lean.Result runBoth(String query) throws SQLException {
+    private static Lean.Result runBoth(String query) {
         return Program.last(StorelessRuntime.with(MODEL, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, conn,
                 com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(
                         com.legend.testplan.PlanningOptions.JudgeMode.BOTH));

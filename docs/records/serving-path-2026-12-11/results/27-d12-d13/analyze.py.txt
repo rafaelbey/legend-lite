@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Reads the probe's raw TSVs (raw/<label>/d12-*.tsv) and prints the report's tables as Markdown."""
+import collections
+import glob
+import os
+import sys
+
+D = os.path.dirname(os.path.abspath(__file__))
+RAW = os.path.join(D, "raw")
+
+
+def pct(xs, p):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    k = (len(xs) - 1) * p / 100.0
+    f = int(k)
+    c = min(f + 1, len(xs) - 1)
+    return xs[f] + (xs[c] - xs[f]) * (k - f)
+
+
+def fmt(v, unit=""):
+    if v is None:
+        return "-"
+    if isinstance(v, float):
+        if abs(v) >= 100:
+            return f"{v:,.0f}{unit}"
+        if abs(v) >= 10:
+            return f"{v:.1f}{unit}"
+        return f"{v:.2f}{unit}"
+    return f"{v:,}{unit}"
+
+
+def dist(xs, unit=""):
+    return [str(len(xs)), fmt(pct(xs, 50), unit), fmt(pct(xs, 95), unit), fmt(max(xs) if xs else None, unit)]
+
+
+def dist4(xs, unit=""):
+    return [str(len(xs)), fmt(pct(xs, 50), unit), fmt(pct(xs, 95), unit), fmt(pct(xs, 99), unit),
+            fmt(max(xs) if xs else None, unit)]
+
+
+def kind_class(k):
+    if "DuckDB" in k:
+        return "DuckDB"
+    if "H2" in k:
+        return "H2"
+    if k == "":
+        return "none (constant)"
+    return k
+
+
+def table(header, rows):
+    out = ["| " + " | ".join(header) + " |", "|" + "|".join("---" for _ in header) + "|"]
+    for r in rows:
+        out.append("| " + " | ".join(str(c) for c in r) + " |")
+    return "\n".join(out)
+
+
+def load(labels):
+    jvms = []
+    for label in labels:
+        for f in sorted(glob.glob(os.path.join(RAW, label, "d12-*.tsv"))):
+            j = {"label": label, "file": f, "target": None, "builds": [], "acq": [], "hold": [], "run": [],
+                 "seed": [], "end": None}
+            for line in open(f, encoding="utf-8"):
+                p = line.rstrip("\n").split("\t")
+                t = p[0]
+                if t == "JVM":
+                    j["target"] = p[2] if p[2] != "null" else p[3]
+                    j["cores"] = int(p[4])
+                    j["maxheap"] = int(p[5])
+                elif t == "BUILD":
+                    j["builds"].append({
+                        "ms": int(p[1]), "store": p[3], "kind": p[4], "key": p[5], "open_ns": int(p[6]),
+                        "load_ns": int(p[7]), "tables": int(p[8]), "rows": int(p[9]), "mem": int(p[10]),
+                        "heap": int(p[11]), "rss_delta": int(p[12]), "rss": int(p[13]), "settings": p[14],
+                        "shape": p[15], "n": int(p[16]), "live": int(p[17]), "measure_ns": int(p[18]),
+                        "loads": int(p[19])})
+                elif t == "ACQ":
+                    j["acq"].append({"ms": int(p[1]), "store": p[3], "kind": p[4], "key": p[5], "what": p[6],
+                                     "ns": int(p[7])})
+                elif t == "HOLD":
+                    j["hold"].append({"ms": int(p[1]), "store": p[3], "kind": p[4], "key": p[5],
+                                      "wait_ns": int(p[6]), "hold_ns": int(p[7]),
+                                      "contended": p[8] == "true", "count": int(p[9])})
+                elif t == "RUN":
+                    j["run"].append({"ms": int(p[1]), "entry": p[3], "depth": int(p[4]), "ns": int(p[5]),
+                                     "kinds": p[6], "source": p[7], "ok": p[8] == "true",
+                                     "acq": int(p[9]) if len(p) > 9 else None,
+                                     "built": int(p[10]) if len(p) > 10 else None,
+                                     "held_ns": int(p[11]) if len(p) > 11 else None,
+                                     "waited_ns": int(p[12]) if len(p) > 12 else None})
+                elif t == "SEED":
+                    j["seed"].append({"ms": int(p[1]), "kind": p[2], "ns": int(p[3]), "tables": int(p[4]),
+                                      "rows": int(p[5]), "mem": int(p[6]), "heap": int(p[7]), "id": p[8],
+                                      "note": p[10] if len(p) > 10 else ""})
+                elif t == "END":
+                    j["end"] = {"ms": int(p[1]), "builds": int(p[2]), "live": int(p[3]), "rss": int(p[4]),
+                                "threads": int(p[5])}
+            jvms.append(j)
+    return jvms
+
+
+def main(labels):
+    jvms = load(labels)
+    print(f"JVMs read: {len(jvms)}\n")
+
+    # ---- per JVM overview
+    rows = []
+    for j in jvms:
+        b = j["builds"]
+        keys = {(x["store"], x["key"]) for x in b}
+        shapes = {(x["kind"], x["shape"]) for x in b}
+        runs0 = [r for r in j["run"] if r["depth"] == 0]
+        rows.append([j["label"], j["target"], len(b), len(keys), len(shapes),
+                     max([x["live"] for x in b], default=0), (j["end"] or {}).get("live", "-"),
+                     len(j["acq"]), len(j["hold"]), len(runs0),
+                     fmt((j["end"] or {}).get("ms", 0) / 1000.0, " s") if j["end"] else "no END"])
+    print("### JVMs\n")
+    print(table(["suite", "target / JVM", "builds", "distinct keys", "distinct contents (kind, table:rows)",
+                 "peak live kept", "live at end", "acquisitions", "lock holds", "outermost runs", "JVM life"],
+                rows))
+    print()
+
+    # ---- build cost per store/kind
+    by = collections.defaultdict(list)
+    for j in jvms:
+        seen = set()
+        for x in sorted(j["builds"], key=lambda b: b["n"]):
+            engine = kind_class(x["kind"])
+            temp = "cold (first of its engine in the JVM)" if engine not in seen else "warm"
+            seen.add(engine)
+            by[(j["label"], x["store"], engine + ", " + temp)].append(x)
+    rows = []
+    for (label, store, kind), xs in sorted(by.items()):
+        tot = [(x["open_ns"] + x["load_ns"]) / 1e6 for x in xs]
+        rows.append([label, store, kind] + dist(tot, " ms") + [fmt(pct([x["load_ns"] / 1e6 for x in xs], 50), " ms")]
+                    + dist([x["rows"] for x in xs])[1:] + [fmt(pct([x["tables"] for x in xs], 50)),
+                                                           fmt(max(x["tables"] for x in xs))])
+    print("### Build cost (open + loads), rows\n")
+    print(table(["suite", "store", "kind", "builds", "build p50", "build p95", "build max", "loads-only p50",
+                 "rows p50", "rows p95", "rows max", "tables p50", "tables max"], rows))
+    print()
+
+    # ---- memory
+    rows = []
+    for (label, store, kind), xs in sorted(by.items()):
+        mem = [x["mem"] for x in xs if x["mem"] >= 0]
+        heap = [x["heap"] for x in xs if x["heap"] != -1]
+        rss = [x["rss_delta"] for x in xs if x["rss_delta"] != -1]
+        settings = sorted({x["settings"] for x in xs})
+        rows.append([label, store, kind] + (dist([m / 1024 for m in mem], " KiB") if mem else ["0", "-", "-", "-"])
+                    + (dist([h / 1024 for h in heap], " KiB") if heap else ["0", "-", "-", "-"])
+                    + [fmt(pct(rss, 50), " KiB"), fmt(pct(rss, 95), " KiB"), ", ".join(settings)[:60]])
+    print("### Memory once built\n")
+    print(table(["suite", "store", "kind", "duckdb_memory n", "p50", "p95", "max", "heap-delta n", "p50", "p95",
+                 "max", "RSS delta p50 (noisy)", "RSS delta p95 (noisy)", "threads|memory_limit"], rows))
+    print()
+
+    # ---- reuse and idle gaps
+    rows = []
+    for j in jvms:
+        acq_by_key = collections.defaultdict(list)
+        for a in j["acq"]:
+            acq_by_key[(a["store"], a["kind"], a["key"])].append(a)
+        if not acq_by_key:
+            continue
+        per_store = collections.defaultdict(list)
+        for k, v in acq_by_key.items():
+            per_store[(k[0], kind_class(k[1]))].append(sorted(v, key=lambda a: a["ms"]))
+        end_ms = (j["end"] or {}).get("ms")
+        for (store, kind), lists in sorted(per_store.items()):
+            uses = [len(v) for v in lists]
+            hits = [sum(1 for a in v if a["what"] == "hit") for v in lists]
+            gaps = []
+            for v in lists:
+                for a, b2 in zip(v, v[1:]):
+                    gaps.append((b2["ms"] - a["ms"]) / 1000.0)
+            tails = [(end_ms - v[-1]["ms"]) / 1000.0 for v in lists] if end_ms else []
+            rows.append([j["label"], j["target"], store, kind, len(lists), sum(uses),
+                         sum(1 for h in hits if h == 0), fmt(pct(uses, 50)), fmt(max(uses)),
+                         len(gaps), fmt(max(gaps) if gaps else None, " s"), sum(1 for g in gaps if g > 60),
+                         sum(1 for g in gaps if g > 600), fmt(pct(tails, 50), " s") if tails else "-"])
+    print("### Reuse and idle gaps (acquisitions per kept database)\n")
+    print(table(["suite", "JVM", "store", "kind", "kept dbs", "acquisitions", "never reused", "uses p50",
+                 "uses max", "gaps", "max gap", "gaps > 60 s", "gaps > 600 s", "last use to JVM end p50"], rows))
+    print()
+
+    # ---- waits on acquisition (a hit that waited for another's build)
+    rows = []
+    acqd = collections.defaultdict(list)
+    for j in jvms:
+        for a in j["acq"]:
+            acqd[(j["label"], a["store"], kind_class(a["kind"]), a["what"])].append(a["ns"] / 1e6)
+    for k, xs in sorted(acqd.items()):
+        rows.append(list(k) + dist4(xs, " ms"))
+    print("### Time in the store's get-or-build call (a hit includes waiting for another request's build)\n")
+    print(table(["suite", "store", "kind", "hit/build", "n", "p50", "p95", "p99", "max"], rows))
+    print()
+
+    # ---- holds
+    rows = []
+    hd = collections.defaultdict(list)
+    for j in jvms:
+        for h in j["hold"]:
+            if h["count"] == 1:
+                hd[(j["label"], h["store"], kind_class(h["kind"]))].append(h)
+    for k, hs in sorted(hd.items()):
+        rows.append(list(k) + dist4([h["hold_ns"] / 1e6 for h in hs], " ms")
+                    + [sum(1 for h in hs if h["contended"]),
+                       fmt(max(h["wait_ns"] / 1e6 for h in hs), " ms"),
+                       fmt(pct([h["wait_ns"] / 1e6 for h in hs if h["contended"]], 50), " ms")])
+    print("### Lock holds on a kept database (outermost views only): what a second request would wait behind\n")
+    print(table(["suite", "store", "kind", "holds", "hold p50", "hold p95", "hold p99", "hold max", "contended",
+                 "wait max", "wait p50 when contended"], rows))
+    print()
+
+    # ---- runs
+    rows = []
+    rd = collections.defaultdict(list)
+    for j in jvms:
+        for r in j["run"]:
+            rd[(j["label"], r["entry"], "outermost" if r["depth"] == 0 else "nested",
+                kind_class(r["kinds"]), "ok" if r["ok"] else "failed")].append(r["ns"] / 1e6)
+    for k, xs in sorted(rd.items()):
+        rows.append(list(k) + dist4(xs, " ms"))
+    print("### Run durations (start to end of the entry), every outcome\n")
+    print(table(["suite", "entry", "depth", "kind", "outcome", "n", "p50", "p95", "p99", "max"], rows))
+    print()
+
+    rows = []
+    rd = collections.defaultdict(list)
+    for j in jvms:
+        for r in j["run"]:
+            if r["depth"] == 0:
+                rd[(j["label"], kind_class(r["kinds"]), r["source"], "ok" if r["ok"] else "failed")].append(
+                    r["ns"] / 1e6)
+    for k, xs in sorted(rd.items()):
+        rows.append(list(k) + dist4(xs, " ms"))
+    print("### Outermost runs by session source\n")
+    print(table(["suite", "kind", "source", "outcome", "n", "p50", "p95", "p99", "max"], rows))
+    print()
+
+    # ---- runs that took a kept database
+    rows = []
+    rd = collections.defaultdict(list)
+    for j in jvms:
+        for r in j["run"]:
+            if r["depth"] != 0 or r["acq"] is None or r["acq"] == 0:
+                continue
+            what = "built one" if r["built"] else "kept only"
+            rd[(j["label"], kind_class(r["kinds"]), what, "ok" if r["ok"] else "failed")].append(r)
+    for k, rs in sorted(rd.items()):
+        rows.append(list(k) + dist4([r["ns"] / 1e6 for r in rs], " ms")
+                    + [fmt(pct([r["held_ns"] / 1e6 for r in rs], 50), " ms"),
+                       fmt(pct([r["held_ns"] / 1e6 for r in rs], 99), " ms"),
+                       fmt(max(r["held_ns"] / 1e6 for r in rs), " ms")])
+    if rows:
+        print("### Outermost runs that acquired a kept in-memory database (start to end of the run)\n")
+        print(table(["suite", "kind", "built in the run?", "outcome", "n", "p50", "p95", "p99", "max",
+                     "lock held in run p50", "p99", "max"], rows))
+        print()
+
+    # ---- seeding programs (the harness's own databases, seeded with a model's declared data)
+    rows = []
+    sd = collections.defaultdict(list)
+    for j in jvms:
+        for x in j["seed"]:
+            sd[(j["label"], j["target"], kind_class(x["kind"]))].append(x)
+    for k, xs in sorted(sd.items()):
+        ids = {x["id"] for x in xs}
+        mem = [x["mem"] / 1024 for x in xs if x["mem"] >= 0]
+        heap = [x["heap"] / 1024 for x in xs if x["heap"] != -1]
+        rows.append(list(k) + [len(xs), len(ids)] + dist([x["ns"] / 1e6 for x in xs], " ms")[1:]
+                    + dist([x["rows"] for x in xs])[1:] + [fmt(max(x["tables"] for x in xs))]
+                    + (dist(mem, " KiB")[1:] if mem else ["-", "-", "-"])
+                    + (dist(heap, " KiB")[1:] if heap else ["-", "-", "-"]))
+    if rows:
+        print("### Seeding programs: a database the harness seeds with a model's data (a proxy for a kept build)\n")
+        print(table(["suite", "JVM", "kind", "seed runs", "distinct sessions seeded", "seed p50", "seed p95",
+                     "seed max", "rows p50", "rows p95", "rows max", "tables max", "duckdb_memory p50", "p95", "max",
+                     "heap delta p50", "p95", "max"], rows))
+        print()
+
+
+if __name__ == "__main__":
+    labels = sys.argv[1:] or sorted(os.listdir(RAW))
+    main(labels)

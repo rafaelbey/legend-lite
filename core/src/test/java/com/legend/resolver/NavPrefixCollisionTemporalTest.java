@@ -7,11 +7,11 @@ import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.KnownDefect;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,8 +57,8 @@ class NavPrefixCollisionTemporalTest {
             "c::Order.all()->project(~[id: o|$o.id, name: o|$o.product(%2015-06-01).name])";
 
     private static List<String> rows(String model) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE OrderT (ID INTEGER, PID INTEGER, product_name VARCHAR)");
                 st.execute("INSERT INTO OrderT VALUES (1, 10, 'unmapped')");
                 st.execute("CREATE TABLE ProdT (ID INTEGER, name VARCHAR, from_z DATE, thru_z DATE)");

@@ -754,14 +754,23 @@ _SLOW_ON_CI_TESTS = [
     "cube-transactions",
 ]
 
+# The tests near `medium`'s 300 s on a runner: `large` (900 s). //datacube:timeseries_queries_test takes 174 s on CI's
+# Linux and 179 s on its macOS runner (docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-DESIGN.md), and timed out at
+# 301.9 s on the nightly's macOS runner, one test at a time, inside its last suite (the timeseries examples: every series
+# of every tile; run 48307086237, 2026-12-09); 127.1 s on the same kind of runner the same day: the runner's variance.
+# A follow-up: the examples suite as a test of its own, so no one test sits near a limit.
+_LARGE_TESTS = [
+    "timeseries-queries",
+]
+
 # node:test files, each its own node_test (tools/js/defs.bzl: types stripped, the spec and strict reporters, a
 # pinned locale and clock). Each finds its inputs through //tools/js:runfiles.
 [node_test(
     name = t[len("test/"):-len(".test.ts")].replace("-", "_") + "_test",
     # The tests that load the WebAssembly planner compile it first: seconds on a desk (infer: 6 s), but past
     # `small`'s 60 s on CI's Windows runner while the same lane builds the native image (main's CI run
-    # 37214692462, 2026-10-04). Those get `medium` (300 s); the rest stay `small`.
-    size = "medium" if t[len("test/"):-len(".test.ts")] in (
+    # 37214692462, 2026-10-04). Those get `medium` (300 s), the ones in _LARGE_TESTS `large`; the rest stay `small`.
+    size = "large" if t[len("test/"):-len(".test.ts")] in _LARGE_TESTS else "medium" if t[len("test/"):-len(".test.ts")] in (
         _WASM_TESTS + _SLOW_DOM_TESTS + _SLOW_WALK_TESTS + _SLOW_ON_CI_TESTS
     ) else "small",
     # a scanner reads every source; any other test, the files its imports reach (a test not yet in the generated
@@ -1096,6 +1105,7 @@ node_test(
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         # Node's host, which test/host/node.ts imports (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
+        "//engine-client:unplanned",
         "test/catalog-builder.ts",
         "test/host/node.ts",
         "test/lite-compiler.ts",
@@ -1119,6 +1129,7 @@ node_test(
         "//engine-client:node_modules/@duckdb/duckdb-wasm",
         # Node's host, which test/host/node.ts imports (2026-11-15, the C5-T last round's T1)
         "//engine-client:node_host",
+        "//engine-client:unplanned",
         "test/catalog-builder.ts",
         "test/host/node.ts",
         "test/lite-compiler.ts",
@@ -1941,9 +1952,13 @@ node_test(
         ":src",
         "//query-store:legend_server",
         "//query-store:lite_server",
+        "//duckdb:library",
     ],
     entry_point = "test/saved-pages/server.test.ts",
-    env = {"LEGEND_SERVER": "$(rlocationpath //query-store:legend_server)"},
+    env = {
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+        "LEGEND_SERVER": "$(rlocationpath //query-store:legend_server)",
+    },
 )
 
 # THE TAB'S EXECUTE, ONE IMPLEMENTATION (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C1): an execute answered in the tab
@@ -2620,6 +2635,12 @@ _BROWSER_TESTS = {
     "verify-wasm-browser": "large",
 }
 
+# THE HARNESSES THAT SHARD THEMSELVES (Bazel's TEST_SHARD_INDEX; the CI clean sheet, 2026-12-08): verify-charts' chained
+# checks on shard 0, its example pages on the others (150 s, one of a PR's longest late tests)
+_BROWSER_TEST_SHARDS = {
+    "verify-charts": 2,
+}
+
 # THE BROWSER TESTS THAT ASSERT A WALL-CLOCK BUDGET, each measured alone (Bazel's "exclusive": no other test runs
 # beside it). 2026-11-13, CI's run 43433798750 (linux / datacube): verify-layout's "no task over 100 ms, nor two over
 # 50 ms, while a tile is dragged" read 127 ms with three other tests on the runner's four CPUs -- a budget of the
@@ -2690,10 +2711,12 @@ browser_test(
     ],
     entry_point = "demo/" + h + ".mjs",
     env = _SITE_ENV,
-    # CI runs these on Linux only (gates-run.yml filters the tag on macOS and Windows): the same on every platform,
-    # and live-vs-snap already checks x86_64 against the arm64 desks (the build rebuild's L1b, 2026-10-07); a test
-    # that asserts a wall-clock budget runs alone (_TIMED_BROWSER_TESTS)
-    tags = ["ci-linux-only"] + (["exclusive"] if h in _TIMED_BROWSER_TESTS else []),
+    # a test that asserts a wall-clock budget runs alone (_TIMED_BROWSER_TESTS)
+    tags = ["exclusive"] if h in _TIMED_BROWSER_TESTS else [],
+    shard_count = _BROWSER_TEST_SHARDS.get(h, 1),
+    # wherever the pinned Chromium is (a desk's too); CI runs them on Linux x86-64 alone: they are gates/BUILD.bazel's
+    # `browser` lane, which lanes_every_platform leaves out (CI where Bazel judges, PR 5, 2026-12-11; from PR 3 of
+    # 2026-12-10 until then, a Linux x86-64 constraint; before it, CI's tag `ci-linux-only`)
     wasm = True,
 ) for h, size in _BROWSER_TESTS.items()]
 
@@ -2714,7 +2737,7 @@ browser_test(
     ],
     entry_point = "demo/verify-remote-test.mjs",
     env = _SITE_ENV,
-    tags = ["ci-linux-only"],
+    # wherever the pinned Chromium is; CI runs it on Linux x86-64 alone, for now (the harnesses above say how)
     wasm = True,
 )
 
@@ -2732,7 +2755,7 @@ browser_test(
     ],
     entry_point = "demo/verify-features.mjs",
     env = _SITE_ENV | {"SAVED_QUERIES": "$(rlocationpaths //fixtures/saved-queries:records)"},
-    tags = ["ci-linux-only"],
+    # wherever the pinned Chromium is; CI runs it on Linux x86-64 alone, for now (the harnesses above say how)
     wasm = True,
 )
 

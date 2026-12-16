@@ -2,8 +2,8 @@ package com.legend.warehouse.server;
 
 import com.legend.base.Nullable;
 import com.legend.warehouse.server.duck.Conn;
-import com.legend.warehouse.server.duck.DuckException;
-import com.legend.warehouse.server.duck.DuckLibrary;
+import com.legend.duckdb.DuckException;
+import com.legend.duckdb.DuckLibrary;
 import com.legend.warehouse.sqlapi.SqlApi;
 import java.time.Clock;
 import java.time.Duration;

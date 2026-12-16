@@ -4,15 +4,14 @@
 package com.legend.setup;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.NameQuoting;
 import com.legend.sql.SqlDdl;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -44,16 +43,16 @@ class RowLoadCellsTest {
     void aFloatsDigitsAndABitsSpellingsLoadAsUpstreamWritesThem_onH2() throws Exception {
         RowLoad rows = load(List.of(List.of("1", "1e3", "y"), List.of("2", "-2.5", " N "), List.of("3", "0.1", "2"),
                 List.of("4", "12345678901234567890", "TRUE")));
-        try (Connection c = TestBackends.of(DatabaseType.H2).open(); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession(); Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE CELLS (I INTEGER, F DOUBLE PRECISION, B BOOLEAN)");
             try {
                 for (String sql : rows.statements(Databases.dialect(DatabaseType.H2))) {
                     st.execute(sql);
                 }
                 List<String> got = new ArrayList<>();
-                try (ResultSet rs = st.executeQuery("SELECT I, F, B FROM CELLS ORDER BY I")) {
+                try (Fixture.Read rs = st.read("SELECT I, F, B FROM CELLS ORDER BY I")) {
                     while (rs.next()) {
-                        got.add(rs.getInt(1) + "|" + rs.getDouble(2) + "|" + rs.getBoolean(3));
+                        got.add((int) rs.integer(1) + "|" + rs.number(2) + "|" + rs.truth(3));
                     }
                 }
                 assertEquals(List.of("1|1000.0|true", "2|-2.5|false", "3|0.1|true", "4|1.2345678901234567E19|true"),

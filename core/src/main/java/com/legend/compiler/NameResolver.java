@@ -184,11 +184,16 @@ public final class NameResolver {
      * in the graph's parsed elements: they are prepared once per process). */
     public static ParsedModel resolveAlongside(ParsedModel parsed, Set<String> alsoKnown,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
+        return resolveAlongside(parsed, NameUniverse.of(alsoKnown), wallSink);
+    }
+
+    /** {@link #resolveAlongside(ParsedModel, Set, java.util.Map)} with the also-known names already a universe
+     *  (the boot layer's and a library's, indexed once). */
+    public static ParsedModel resolveAlongside(ParsedModel parsed, NameUniverse alsoKnown,
+            java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         com.legend.base.RunScope.planning("resolve a model's names (phase D)");
         Objects.requireNonNull(parsed, "parsed");
-        Set<String> known = new java.util.HashSet<>(knownFqns(parsed.elements()));
-        known.addAll(alsoKnown);
-        return resolve(parsed, known, wallSink, true);
+        return resolve(parsed, NameUniverse.union(knownFqns(parsed.elements()), alsoKnown), wallSink, true);
     }
 
     /**
@@ -206,10 +211,10 @@ public final class NameResolver {
     public static ParsedModel resolve(ParsedModel model, Set<String> knownFqns,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         com.legend.base.RunScope.planning("resolve a model's names (phase D)");
-        return resolve(model, knownFqns, wallSink, false);
+        return resolve(model, NameUniverse.of(knownFqns), wallSink, false);
     }
 
-    private static ParsedModel resolve(ParsedModel model, Set<String> knownFqns,
+    private static ParsedModel resolve(ParsedModel model, NameUniverse universe,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink,
             boolean preludeOn) {
         // SECTION-scoped resolution (real pure): each element resolves in
@@ -220,12 +225,13 @@ public final class NameResolver {
         List<PackageableElement> resolved = new ArrayList<>(model.elements().size());
         boolean changed = false;
         // the profiles a stereotype's or tag's name may mean: the model's and the platform's
-        Set<String> profiles = new java.util.HashSet<>(com.legend.builtin.Prelude.profileFqns());
+        Set<String> profileNames = new java.util.HashSet<>(com.legend.builtin.Prelude.profileFqns());
         for (PackageableElement el : model.elements()) {
             if (el instanceof ProfileDefinition pd) {
-                profiles.add(pd.qualifiedName());
+                profileNames.add(pd.qualifiedName());
             }
         }
+        NameUniverse profiles = NameUniverse.indexed(java.util.Collections.unmodifiableSet(profileNames));
         for (PackageableElement el : model.elements()) {
             String elementKey = ParsedModel.keyOf(el);
             ImportScope own = model.elementImports().get(elementKey);
@@ -233,7 +239,7 @@ public final class NameResolver {
             int cut0 = fqn0.lastIndexOf("::");
             String ownPkg = cut0 > 0 ? fqn0.substring(0, cut0) : null;
             Scope scope = new Scope(own == null ? model.imports() : own,
-                    knownFqns, Set.of(), ownPkg, preludeOn, profiles);
+                    universe, Set.of(), ownPkg, preludeOn, profiles);
             PackageableElement r;
             try {
                 r = resolveElement(el, scope);
@@ -261,7 +267,7 @@ public final class NameResolver {
         return !changed ? model
                 : new ParsedModel(resolved, model.imports(),
                         model.source(), model.elementOffsets(), model.elementImports(),
-                        model.elementSources());
+                        model.elementSources(), model.unclaimedSections(), model.elementSpans());
     }
 
     /** The platform's own type universe (native classes and enums, the
@@ -289,10 +295,17 @@ public final class NameResolver {
     /** The platform type universe as a set — the model context unions it
      * with its own element names once ({@code resolutionUniverse}). */
     public static Set<String> platformFqns() {
+        return PLATFORM_NAMES;
+    }
+
+    /** The platform type universe indexed ({@link NameUniverse}): a resolution's universe shares it. */
+    public static NameUniverse platformUniverse() {
         return PLATFORM_FQNS;
     }
 
-    private static final Set<String> PLATFORM_FQNS = platformNames();
+    private static final Set<String> PLATFORM_NAMES = platformNames();
+
+    private static final NameUniverse PLATFORM_FQNS = NameUniverse.indexed(PLATFORM_NAMES);
 
     /** A FUNCTION's element name upstream IS its signature id
      * ({@code and_Boolean_1__Boolean_1__Boolean_1_}; legend-pure
@@ -353,17 +366,18 @@ public final class NameResolver {
      *  arm asks for a signature id's base. A qualified spelling matches no tier. */
     private static List<String> callTierMatches(String name, Scope scope) {
         List<String> out = new ArrayList<>(2);
-        for (String pkg : scope.imports().wildcards()) {
-            addKnown(out, pkg + "::" + name, scope);
-        }
+        NameUniverse known = scope.knownFqns();
+        known.addSpelled(out, scope.imports().wildcards(), name);
         int afterWildcards = out.size();
-        if (scope.ownPackage() != null) {
-            addKnown(out, scope.ownPackage() + "::" + name, scope);
+        String ownPackage = scope.ownPackage();
+        if (ownPackage != null) {
+            String own = known.spelled(ownPackage, name);
+            if (own != null && !out.contains(own)) {
+                out.add(own);
+            }
         }
         int afterOwn = out.size();
-        for (String pkg : CoreImports.SEQUENCE) {
-            addKnown(out, pkg + "::" + name, scope);
-        }
+        known.addCore(out, name);
         if (afterOwn > afterWildcards && com.legend.builtin.DecisionProbe.INSTALLED != null) {
             // step 3 probe (2026-09-27): a call candidate the element's OWN package
             // supplied — the reference has no such tier (FEM:167-168); "alone" when
@@ -376,14 +390,9 @@ public final class NameResolver {
         return out;
     }
 
-    private static void addKnown(List<String> out, String candidate, Scope scope) {
-        if (scope.knownFqns().contains(candidate) && !out.contains(candidate)) {
-            out.add(candidate);
-        }
-    }
-
-    /** Declared element FQNs + platform FQNs: the wildcard-disambiguation universe. */
-    private static Set<String> knownFqns(List<PackageableElement> elements) {
+    /** Declared element FQNs + platform FQNs: the wildcard-disambiguation universe (the elements indexed once, the
+     *  platform's layer shared). */
+    private static NameUniverse knownFqns(List<PackageableElement> elements) {
         Set<String> known = new HashSet<>();
         for (PackageableElement el : elements) {
             known.add(el.qualifiedName());
@@ -391,8 +400,7 @@ public final class NameResolver {
                 known.add(com.legend.model.SignatureMangle.mangle(f));
             }
         }
-        known.addAll(PLATFORM_FQNS);
-        return known;
+        return NameUniverse.union(NameUniverse.indexed(java.util.Collections.unmodifiableSet(known)), PLATFORM_FQNS);
     }
 
     private static PackageableElement resolveElement(
@@ -407,12 +415,16 @@ public final class NameResolver {
             // time — nothing in it resolves against the model's names
             case com.legend.model.DataDefinition dd -> dd;
             case com.legend.model.PrimitiveExtensionDefinition pe -> {
-                // base primitives (String, Integer...) pass through resolveName
-                // unchanged; an extension-of-extension base resolves via imports
+                // a base primitive resolves to its m3 path under the prelude (it stays bare without it); an
+                // extension-of-extension base resolves via imports
                 String base = resolveName(pe.baseTypeName(), scope);
-                yield base.equals(pe.baseTypeName()) ? pe
+                // its type variables kept, their types resolved: the rebuild dropped them, so legend-pure's
+                // P(x:Integer[1]) extends Integer read as declaring none and P(8) was refused once the values were
+                // checked (3e7e1d1d2); the manifest census's 28th load wall (heavy failures A3, 2026-12-10)
+                List<ParameterDefinition> typeVariables = resolveParameterList(pe.typeVariables(), scope);
+                yield base.equals(pe.baseTypeName()) && typeVariables == pe.typeVariables() ? pe
                         : new com.legend.model.PrimitiveExtensionDefinition(
-                                pe.qualifiedName(), base);
+                                pe.qualifiedName(), base, typeVariables);
             }
             case ClassDefinition cd -> resolveClass(cd, scope);
             case AssociationDefinition ad -> resolveAssociation(ad, scope);
@@ -544,6 +556,13 @@ public final class NameResolver {
      */
     public static ValueSpecification resolveQueryIn(ValueSpecification query,
             ImportScope imports, Set<String> universe) {
+        return resolveQueryIn(query, imports, NameUniverse.of(universe));
+    }
+
+    /** {@link #resolveQueryIn(ValueSpecification, ImportScope, Set)} over a universe already indexed (the
+     *  normalizer's: the model's names and the platform's, once per model). */
+    public static ValueSpecification resolveQueryIn(ValueSpecification query,
+            ImportScope imports, NameUniverse universe) {
         com.legend.base.RunScope.planning("resolve a model's names (phase D)");
         return Objects.requireNonNull(resolveVs(query, Scope.preludeOf(imports, universe)));
     }
@@ -587,21 +606,22 @@ public final class NameResolver {
         if (captured && prelude && bare) {
             List<String> merged = null;
             for (var tier : BareNames.catalogTiered(name)) {
+                if (tier.getValue().isEmpty()) {
+                    continue;
+                }
+                // every native at a tier's FQN is named by it (the catalog files each native under its own name):
+                // the tier adds that one name
+                String nfq = tier.getKey().fqn();
                 // the probe records what the tier ADDS: an FQN the resolver's own tiers (imports, own package,
                 // core group) already put on the node is theirs, not this one's
-                if (!tier.getValue().isEmpty() && !matches.contains(tier.getKey().fqn())
-                        && com.legend.builtin.DecisionProbe.INSTALLED != null) {
-                    com.legend.builtin.DecisionProbe.bareTier(name, tier.getKey().fqn(), tier.getKey().tier(),
-                            "resolver-added");
+                if (!matches.contains(nfq) && com.legend.builtin.DecisionProbe.INSTALLED != null) {
+                    com.legend.builtin.DecisionProbe.bareTier(name, nfq, tier.getKey().tier(), "resolver-added");
                 }
-                for (var nf : tier.getValue()) {
-                    String nfq = nf.qualifiedName();
-                    if (!matches.contains(nfq) && (merged == null || !merged.contains(nfq))) {
-                        if (merged == null) {
-                            merged = new ArrayList<>(matches);
-                        }
-                        merged.add(nfq);
+                if (!matches.contains(nfq) && (merged == null || !merged.contains(nfq))) {
+                    if (merged == null) {
+                        merged = new ArrayList<>(matches);
                     }
+                    merged.add(nfq);
                 }
             }
             if (merged != null) {
@@ -640,8 +660,7 @@ public final class NameResolver {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Scope querycope() {
-        Set<String> known = new HashSet<>(PLATFORM_FQNS);
-        return Scope.preludeOf(new ImportScope.Builder().build(), java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(known)));
+        return Scope.preludeOf(new ImportScope.Builder().build(), PLATFORM_FQNS);
     }
 
     private static @com.legend.base.Nullable TypeExpression resolveType(
@@ -650,7 +669,7 @@ public final class NameResolver {
         return switch (t) {
             case TypeExpression.NameRef nr -> {
                 String r = resolveName(nr.name(), scope);
-                yield r.equals(nr.name()) ? nr : new TypeExpression.NameRef(r);
+                yield r.equals(nr.name()) ? nr : new TypeExpression.NameRef(r, nr.pos());
             }
             case TypeExpression.Generic g -> {
                 String r = resolveName(g.name(), scope);
@@ -694,7 +713,7 @@ public final class NameResolver {
             TypeExpression.Column c, Scope scope) {
         TypeExpression t = resolveType(c.type(), scope);
         return t == c.type() ? c
-                : new TypeExpression.Column(c.name(), nn(t), c.multiplicity());
+                : new TypeExpression.Column(c.name(), nn(t), c.multiplicity(), c.pos());
     }
 
     /** A user's call to one of the compiler's own natives ({@link com.legend.builtin.Pure#COMPILER_OWN}), by its full
@@ -776,13 +795,8 @@ public final class NameResolver {
         // scopes, own-package duplicating an explicit import) is ONE
         // referent, never an ambiguity
         List<String> matches = new ArrayList<>(0);
-        for (String pkg : scope.imports().wildcards()) {
-            String candidate = pkg + "::" + name;
-            if (scope.knownFqns().contains(candidate)
-                    && !matches.contains(candidate)) {
-                matches.add(candidate);
-            }
-        }
+        NameUniverse known = scope.knownFqns();
+        known.addSpelled(matches, scope.imports().wildcards(), name);
         if (!matches.isEmpty()) return matches;
         // OWN PACKAGE is a tier BELOW imports, never a peer: the corpus's
         // own testUnionPartial.pure resolves bare 'Address' to the
@@ -790,9 +804,10 @@ public final class NameResolver {
         // the same-package partial::Address in an import-less one — the
         // engine compiles both, so an import match must never turn
         // same-package visibility into a fake ambiguity
-        if (scope.ownPackage() != null) {
-            String candidate = scope.ownPackage() + "::" + name;
-            if (scope.knownFqns().contains(candidate)) {
+        String ownPackage = scope.ownPackage();
+        if (ownPackage != null) {
+            String candidate = known.spelled(ownPackage, name);
+            if (candidate != null) {
                 // step 3 probe (2026-09-27): served by the own-package tier alone
                 // (the wildcards found nothing above) — no such tier in the reference
                 com.legend.builtin.DecisionProbe.resolverTier(position, name, candidate, "own-package", "alone");
@@ -809,25 +824,17 @@ public final class NameResolver {
         // kind-blind, and real pure's kinds keep a function and a profile
         // of the same bare name apart (functionType — functions::meta vs
         // profiles); the group's order is the spec's.
-        String coreFirst = null;
-        List<String> coreHits = List.of();
-        for (String pkg : CoreImports.SEQUENCE) {
-            String candidate = pkg + "::" + name;
-            if (scope.knownFqns().contains(candidate)) {
-                if (coreFirst == null) {
-                    coreFirst = candidate;
-                    if (com.legend.builtin.DecisionProbe.INSTALLED == null) {
-                        return List.of(candidate);
-                    }
-                    coreHits = new ArrayList<>(2);
-                }
-                // step 3 probe (2026-09-27): every core-group package that declares
-                // the name; the reference errors on more than one ELEMENT hit
-                // ("found more than one time in the imports", IS:230-233) — which
-                // hits are functions is read off the receipt, never looked up by name
-                coreHits.add(candidate);
-            }
+        if (com.legend.builtin.DecisionProbe.INSTALLED == null) {
+            String coreFirst = known.firstCore(name);
+            return List.of(coreFirst != null ? coreFirst : name);
         }
+        // step 3 probe (2026-09-27): every core-group package that declares
+        // the name; the reference errors on more than one ELEMENT hit
+        // ("found more than one time in the imports", IS:230-233) — which
+        // hits are functions is read off the receipt, never looked up by name
+        List<String> coreHits = new ArrayList<>(2);
+        known.addCore(coreHits, name);
+        String coreFirst = coreHits.isEmpty() ? null : coreHits.get(0);
         if (coreFirst != null) {
             if (coreHits.size() > 1) {
                 com.legend.builtin.DecisionProbe.resolverTier(position, name, coreFirst,
@@ -862,12 +869,17 @@ public final class NameResolver {
         List<ConstraintDefinition> constraints = resolveConstraintList(cd.constraints(), scope);
         List<StereotypeApplication> stereotypes = resolveStereotypes(cd.stereotypes(), scope);
         List<TaggedValue> taggedValues = resolveTaggedValues(cd.taggedValues(), scope);
+        // its own type variables' types resolve as a primitive extension's do (heavy failures A3): passed through as
+        // written, a body over Class X(k: Kind[1]) was refused "unknown type 'Kind' in @Kind" where legend-pure
+        // compiles it (the NameResolver drops, item 7, 2026-12-10)
+        List<ParameterDefinition> typeVariables = resolveParameterList(cd.typeVariables(), scope);
         if (superClasses == cd.superClasses() && properties == cd.properties()
                 && derived == cd.derivedProperties() && constraints == cd.constraints()
-                && stereotypes == cd.stereotypes() && taggedValues == cd.taggedValues()) {
+                && stereotypes == cd.stereotypes() && taggedValues == cd.taggedValues()
+                && typeVariables == cd.typeVariables()) {
             return cd;
         }
-        return new ClassDefinition(cd.qualifiedName(), cd.typeParams(), cd.typeVariables(),
+        return new ClassDefinition(cd.qualifiedName(), cd.typeParams(), typeVariables,
                 superClasses, properties, derived, constraints,
                 stereotypes, taggedValues, cd.isNative(), cd.multiplicityParams());
     }
@@ -916,7 +928,7 @@ public final class NameResolver {
             ParameterDefinition p, Scope scope) {
         TypeExpression type = resolveType(p.type(), scope);
         return type == p.type() ? p
-                : new ParameterDefinition(p.name(), nn(type), p.multiplicity());
+                : new ParameterDefinition(p.name(), nn(type), p.multiplicity(), p.pos());
     }
 
     private static ConstraintDefinition resolveConstraint(
@@ -932,7 +944,7 @@ public final class NameResolver {
             return c;
         }
         return new ConstraintDefinition(c.name(), realization, message,
-                c.enforcementLevel());
+                c.enforcementLevel(), c.externalId(), c.owner(), c.pos());
     }
 
     private static AssociationDefinition resolveAssociation(
@@ -1090,7 +1102,7 @@ public final class NameResolver {
             case Realization.Ref ref -> {
                 String fqn = resolveName(ref.functionFqn(), scope);
                 yield fqn.equals(ref.functionFqn()) ? ref
-                        : new Realization.Ref(fqn);
+                        : new Realization.Ref(fqn, ref.source());
             }
             case Realization.Inline inl -> {
                 List<ValueSpecification> body = resolveList(inl.body(),
@@ -1252,7 +1264,7 @@ public final class NameResolver {
                 yield className.equals(rf.className()) && funcRef.equals(rf.funcRef())
                         ? rf
                         : new ClassMapping.RelationFunction(className, rf.setId(),
-                                rf.extendsSetId(), rf.root(), funcRef, rf.columns());
+                                rf.extendsSetId(), rf.root(), funcRef, null, rf.columns(), rf.primaryKey());
             }
             case ClassMapping.Pure p -> {
                 String className = resolveName(p.className(), scope);
@@ -1390,7 +1402,7 @@ public final class NameResolver {
                 List<PropertyMapping> subs = resolvePropertyMappingList(
                         e.propertyMappings(), scope);
                 yield subs == e.propertyMappings() ? e
-                        : new PropertyMapping.Embedded(e.propertyName(), subs);
+                        : new PropertyMapping.Embedded(e.propertyName(), subs, e.primaryKey());
             }
             case PropertyMapping.InlineEmbedded ie -> ie; // setId is local; no FQN inside
             case PropertyMapping.OtherwiseEmbedded oe -> {
@@ -1617,7 +1629,7 @@ public final class NameResolver {
         if (Objects.equals(store, cd.storeName())) return cd;
         // its data kept: the name an object reference gives it is where it was declared (2026-12-06)
         return new ConnectionDefinition(cd.qualifiedName(), store, cd.databaseType(),
-                cd.specification(), cd.authentication(), cd.rowMappers(), cd.data());
+                cd.specification(), cd.authentication(), cd.rowMappers(), cd.data(), cd.queryTimeOutInSeconds());
     }
 
     // =================================================================
@@ -1782,20 +1794,16 @@ public final class NameResolver {
         if (name.contains("::")) {
             return name;
         }
-        for (String pkg : scope.imports().wildcards()) {
-            if (scope.profileFqns().contains(pkg + "::" + name)) {
-                return pkg + "::" + name;
-            }
+        NameUniverse profiles = scope.profileFqns();
+        String hit = profiles.firstSpelled(scope.imports().wildcards(), name);
+        String ownPackage = scope.ownPackage();
+        if (hit == null && ownPackage != null) {
+            hit = profiles.spelled(ownPackage, name);
         }
-        if (scope.ownPackage() != null && scope.profileFqns().contains(scope.ownPackage() + "::" + name)) {
-            return scope.ownPackage() + "::" + name;
+        if (hit == null) {
+            hit = profiles.firstCore(name);
         }
-        for (String pkg : CoreImports.SEQUENCE) {
-            if (scope.profileFqns().contains(pkg + "::" + name)) {
-                return pkg + "::" + name;
-            }
-        }
-        return resolveName(name, scope);
+        return hit != null ? hit : resolveName(name, scope);
     }
 
     private static StereotypeApplication resolveStereotype(
@@ -1888,7 +1896,7 @@ public final class NameResolver {
                 if (tilde > 0) {
                     String base = resolveName(ptr.fullPath().substring(0, tilde), scope);
                     String q = base + ptr.fullPath().substring(tilde);
-                    yield q.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(q);
+                    yield q.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(q, ptr.pos());
                 }
                 // a function referenced BY ITS SIGNATURE ID
                 // (contains(x, comparator_A_1__A_1__Boolean_1_), PCT's
@@ -1904,11 +1912,12 @@ public final class NameResolver {
                 // or qualified spelling matches no tier and comes back as it is.
                 String r = qualifyIdByBase(resolveName(ptr.fullPath(), scope), scope);
                 refuseCompilersOwn(r);
-                yield r.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(r);
+                yield r.equals(ptr.fullPath()) ? ptr : new PackageableElementPtr(r, ptr.pos());
             }
             case EnumValue ev -> {
                 String r = resolveName(ev.fullPath(), scope);
-                yield r.equals(ev.fullPath()) ? ev : new EnumValue(r, ev.value());
+                yield r.equals(ev.fullPath()) ? ev
+                        : new EnumValue(r, ev.value(), ev.enumerationPos(), ev.pos(), ev.node());
             }
             case AppliedFunction af -> {
                 // IDEMPOTENT: a call carrying its record was resolved (its scope decided the names; since L7 step 2
@@ -1933,7 +1942,7 @@ public final class NameResolver {
             case AppliedProperty ap -> {
                 ValueSpecification receiver = resolveVs(ap.receiver(), scope);
                 yield receiver == ap.receiver() ? ap
-                        : new AppliedProperty(nn(receiver), ap.property());
+                        : new AppliedProperty(nn(receiver), ap.property(), ap.pos(), ap.ownerClass());
             }
             case LambdaFunction lf -> resolveLambda(lf, scope);
             case Variable v -> resolveVariable(v, scope);
@@ -1947,7 +1956,7 @@ public final class NameResolver {
                         && props == ni.properties()) {
                     yield ni;
                 }
-                yield new NewInstance(className, typeArgs, props);
+                yield new NewInstance(className, typeArgs, ni.typeMultiplicityArguments(), props);
             }
             case NewInstanceCast nic -> {
                 // Cast form ^Class($src): rewrite className (FQN
@@ -1967,12 +1976,12 @@ public final class NameResolver {
             }
             case PureCollection coll -> {
                 List<ValueSpecification> values = resolveVsList(coll.values(), scope);
-                yield values == coll.values() ? coll : new PureCollection(values);
+                yield values == coll.values() ? coll : new PureCollection(values, coll.pos());
             }
             case ColSpec cs -> resolveColSpec(cs, scope);
             case ColSpecArray csa -> {
                 List<ColSpec> out = resolveList(csa.colSpecs(), NameResolver::resolveColSpec, scope);
-                yield out == csa.colSpecs() ? csa : new ColSpecArray(out);
+                yield out == csa.colSpecs() ? csa : new ColSpecArray(out, csa.pos());
             }
             case TypeAnnotation ta -> resolveTypeAnnotation(ta, scope);
             // Explicit leaf pass-through. Listing every C-literal variant
@@ -1998,7 +2007,7 @@ public final class NameResolver {
 
     private static Variable resolveVariable(Variable v, Scope scope) {
         TypeExpression t = resolveType(v.type(), scope);
-        return t == v.type() ? v : new Variable(v.name(), t, v.multiplicity());
+        return t == v.type() ? v : new Variable(v.name(), t, v.multiplicity(), v.pos());
     }
 
     private static List<Variable> resolveVariableList(
@@ -2017,7 +2026,7 @@ public final class NameResolver {
         List<Variable> params = resolveVariableList(lf.parameters(), scope);
         List<ValueSpecification> body = resolveVsList(lf.body(), scope);
         return (params == lf.parameters() && body == lf.body()) ? lf
-                : new LambdaFunction(params, body);
+                : new LambdaFunction(params, body, lf.pos());
     }
 
     private static java.util.List<NewInstance.KeyBinding> resolveKeyBindings(
@@ -2073,8 +2082,8 @@ public final class NameResolver {
         List<ValueSpecification> ra = resolveList(cs.args(),
                 (x, sc) -> Objects.requireNonNull(resolveVs(x, sc), "resolveVs(x, sc)"), scope);
         return (r1 == fn1 && r2 == fn2 && ra == cs.args()) ? cs
-                : new ColSpec(cs.name(), r1, r2, cs.alias(), ra,
-                        cs.qualified());
+                : new ColSpec(cs.name(), r1, r2, cs.alias(), ra, cs.qualified(), cs.pos(), cs.colType(),
+                        cs.colTypeMult(), cs.stereotypes(), cs.taggedValues());
     }
 
     private static TypeAnnotation resolveTypeAnnotation(
@@ -2082,7 +2091,7 @@ public final class NameResolver {
         return switch (ta) {
             case TypeAnnotation.Named named -> {
                 TypeExpression t = resolveType(named.type(), scope);
-                yield t == named.type() ? named : new TypeAnnotation.Named(nn(t));
+                yield t == named.type() ? named : new TypeAnnotation.Named(nn(t), named.pos());
             }
             case TypeAnnotation.Wildcard ignored -> ta;
             case TypeAnnotation.MultiplicityRef ignored -> ta;   // no names to resolve
@@ -2090,7 +2099,7 @@ public final class NameResolver {
                 List<TypeAnnotation.RelationShape.Column> out = resolveList(
                         shape.columns(), NameResolver::resolveRelationShapeColumn, scope);
                 yield out == shape.columns() ? shape
-                        : new TypeAnnotation.RelationShape(out);
+                        : new TypeAnnotation.RelationShape(out, shape.spelledName(), shape.typeSpan(), shape.pos());
             }
         };
     }
@@ -2125,14 +2134,21 @@ public final class NameResolver {
     private static <T> List<T> resolveList(
             List<T> in, Resolver<T> fn, Scope scope) {
         if (in == null || in.isEmpty()) return in;
-        boolean changed = false;
-        List<T> out = new ArrayList<>(in.size());
+        // the copy made at the first change, the elements before it as they were (each resolved to itself); a list
+        // made for every walk was a measured share of reading a large model in the browser's module (2026-12-16,
+        // docs/records/pmcd-json-speed-2026-12-15/)
+        List<T> out = null;
+        int i = 0;
         for (T t : in) {
             T r = fn.apply(t, scope);
-            if (r != t) changed = true;
-            out.add(r);
+            if (out == null && r != t) {
+                out = new ArrayList<>(in.size());
+                out.addAll(in.subList(0, i));
+            }
+            if (out != null) out.add(r);
+            i++;
         }
-        return changed ? List.copyOf(out) : in;
+        return out != null ? List.copyOf(out) : in;
     }
 
     private static List<TypeExpression> resolveTypeList(List<TypeExpression> types, Scope scope) {
@@ -2193,12 +2209,12 @@ public final class NameResolver {
      */
     public record Scope(
             ImportScope imports,
-            Set<String> knownFqns,
+            NameUniverse knownFqns,
             Set<String> typeParams,
             @com.legend.base.Nullable String ownPackage,
             boolean prelude,
             /** the profiles a stereotype's or tag's name may mean (an element scope's; none in a query's) */
-            Set<String> profileFqns) {
+            NameUniverse profileFqns) {
 
         public Scope {
             Objects.requireNonNull(imports, "imports");
@@ -2211,13 +2227,18 @@ public final class NameResolver {
          * primitives pass through for the downstream primitive
          * machinery; prelude fires only at the prelude-aware entries). */
         public static Scope of(ImportScope imports, Set<String> knownFqns) {
-            return new Scope(imports, knownFqns, Set.of(), null, false, Set.of());
+            return new Scope(imports, NameUniverse.of(knownFqns), Set.of(), null, false, NameUniverse.EMPTY);
         }
 
         /** Prelude-aware scope — the {@code resolve(ParsedModel)} and
          * query entries (the old withPrelude wiring, as a fallback tier). */
         public static Scope preludeOf(ImportScope imports, Set<String> knownFqns) {
-            return new Scope(imports, knownFqns, Set.of(), null, true, Set.of());
+            return preludeOf(imports, NameUniverse.of(knownFqns));
+        }
+
+        /** {@link #preludeOf(ImportScope, Set)} over a universe already made. */
+        public static Scope preludeOf(ImportScope imports, NameUniverse knownFqns) {
+            return new Scope(imports, knownFqns, Set.of(), null, true, NameUniverse.EMPTY);
         }
 
         /**

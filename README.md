@@ -237,13 +237,16 @@ bazel test //parser-equivalence:parser_parity     # byte-equivalence vs legend-e
 
 ```bash
 bazel run //core:server                  # LSP, query execution, SQL, diagrams
-bazel build //core:server_deploy.jar     # the one self-contained jar to ship
+bazel build //core:server_folder         # what ships: bazel-bin/core/server_folder
 ```
 
+The folder holds `server_deploy.jar` and DuckDB's native library beside it: `java -jar server_deploy.jar` finds the
+library there. The jar moved alone reads DuckDB only where `--duckdb-library FILE` names the library.
+
 The server starts on **port 8080** (or `$PORT`). Point any legend-engine client (DataCube, for one) at
-`http://localhost:8080`. It listens on the loopback interface only and serves pages from loopback origins (any
-port); set `LEGEND_LITE_ALLOWED_ORIGINS` (comma-separated exact origins) to serve another page, and
-`LEGEND_LITE_BIND` to listen on another address. A request whose `Origin` is not allowed is refused with 403.
+`http://localhost:8080`. It listens on the loopback interface only and serves pages from loopback origins (any port);
+set `LEGEND_LITE_ALLOWED_ORIGINS` (comma-separated exact origins) to serve another page, and `LEGEND_LITE_BIND` to
+listen on another address. A request whose `Origin` is not allowed is refused with 403.
 
 The deploy jar carries the Rust dialect library its build made, so the jar is the build platform's
 ([`PHASE1.md`](docs/rust-port/PHASE1.md) §4).

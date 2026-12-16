@@ -31,7 +31,7 @@ public final class CsvWriter implements ResultSink {
     }
 
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
         this.columns = List.copyOf(columns);
         if (columns.isEmpty()) {
             throw new IllegalStateException("a CSV of a relation of no column");

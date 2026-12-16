@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -34,7 +33,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
     @Test
     @Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     @DisplayName("a chain of 40 joins types each input once (it typed the innermost 2^40 times)")
-    void aLongJoinChainTypesEachInputOnce() throws SQLException {
+    void aLongJoinChainTypesEachInputOnce() {
         // the #SQL stress corpus: sideAgnosticTdsCond typed both inputs of every join, then checkGeneric typed them
         // again, so 20 joins took 36 s to plan and 30 never finished; a condition without a get*('col') read now
         // returns before typing anything
@@ -49,13 +48,13 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
     }
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -68,7 +67,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("inner join TDS — verifies matched name-score pairs")
-        void testInnerJoinMatchingRows() throws SQLException {
+        void testInnerJoinMatchingRows() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -94,7 +93,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("inner join TDS — no matches returns empty")
-        void testInnerJoinNoMatches() throws SQLException {
+        void testInnerJoinNoMatches() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -113,7 +112,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("inner join non-overlapping schemas — verifies column schema and values")
-        void testInnerJoinNonOverlapping() throws SQLException {
+        void testInnerJoinNonOverlapping() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -137,7 +136,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("inner join — one-to-many produces multiple rows with same name")
-        void testInnerJoinOneToMany() throws SQLException {
+        void testInnerJoinOneToMany() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -175,7 +174,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("left outer join — unmatched rows have NULL right columns")
-        void testLeftOuterJoinPreservesLeft() throws SQLException {
+        void testLeftOuterJoinPreservesLeft() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -210,7 +209,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("left outer join — all match, no NULLs")
-        void testLeftOuterJoinAllMatch() throws SQLException {
+        void testLeftOuterJoinAllMatch() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -234,7 +233,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("left outer join — no matches → all right cols NULL")
-        void testLeftOuterJoinNoMatches() throws SQLException {
+        void testLeftOuterJoinNoMatches() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -264,7 +263,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("right outer join — unmatched right rows have NULL left columns")
-        void testRightOuterJoinPreservesRight() throws SQLException {
+        void testRightOuterJoinPreservesRight() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -294,7 +293,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("right outer join — empty left → all left cols NULL")
-        void testRightOuterJoinEmptyLeft() throws SQLException {
+        void testRightOuterJoinEmptyLeft() {
             var result = executeRelation("""
                     #TDS
                         id:Integer, name:String
@@ -316,7 +315,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("right outer join — all match")
-        void testRightOuterJoinAllMatch() throws SQLException {
+        void testRightOuterJoinAllMatch() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -339,7 +338,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("right outer join — no matches → all left cols NULL")
-        void testRightOuterJoinNoMatches() throws SQLException {
+        void testRightOuterJoinNoMatches() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -370,7 +369,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("full outer join — both sides preserved with NULLs verified")
-        void testFullOuterJoinPreservesBoth() throws SQLException {
+        void testFullOuterJoinPreservesBoth() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -408,7 +407,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("full outer join — no overlap at all → all rows have NULLs on other side")
-        void testFullOuterJoinNoOverlap() throws SQLException {
+        void testFullOuterJoinNoOverlap() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -443,7 +442,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("full outer join — empty left preserves right with NULL left cols")
-        void testFullOuterJoinEmptyLeft() throws SQLException {
+        void testFullOuterJoinEmptyLeft() {
             var result = executeRelation("""
                     #TDS
                         id:Integer, name:String
@@ -465,7 +464,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("full outer join — empty right preserves left with NULL right cols")
-        void testFullOuterJoinEmptyRight() throws SQLException {
+        void testFullOuterJoinEmptyRight() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -494,7 +493,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("overlapping column with prefix — verifies values through projected aliases")
-        void testOverlappingColumnWithPrefix() throws SQLException {
+        void testOverlappingColumnWithPrefix() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -519,7 +518,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("self-join with prefix — verifies self-joined values")
-        void testSelfJoinWithPrefix() throws SQLException {
+        void testSelfJoinWithPrefix() {
             var result = executeRelation("""
                     #TDS
                         id, name, score
@@ -552,7 +551,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("prefix renames ALL right-side columns (not just overlapping)")
-        void testPartialOverlapPrefix() throws SQLException {
+        void testPartialOverlapPrefix() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -605,7 +604,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with AND condition — verifies matched values")
-        void testJoinWithAndCondition() throws SQLException {
+        void testJoinWithAndCondition() {
             var result = executeRelation("""
                     #TDS
                         id, name, dept
@@ -633,7 +632,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with inequality condition (non-equi join) — verifies matched values")
-        void testJoinWithInequality() throws SQLException {
+        void testJoinWithInequality() {
             var result = executeRelation("""
                     #TDS
                         id, val
@@ -659,7 +658,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with OR condition — matches either predicate")
-        void testJoinWithOrCondition() throws SQLException {
+        void testJoinWithOrCondition() {
             var result = executeRelation("""
                     #TDS
                         id, name, dept
@@ -695,7 +694,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join then filter — verifies filtered matched values")
-        void testJoinThenFilter() throws SQLException {
+        void testJoinThenFilter() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -721,7 +720,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join then select — verifies selected columns and values")
-        void testJoinThenSelect() throws SQLException {
+        void testJoinThenSelect() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -744,7 +743,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter then join — only active rows participate")
-        void testFilterThenJoin() throws SQLException {
+        void testFilterThenJoin() {
             var result = executeRelation("""
                     #TDS
                         id, name, active
@@ -771,7 +770,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project-join-project (PCT pattern) — verifies values through projections")
-        void testProjectJoinProject() throws SQLException {
+        void testProjectJoinProject() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -797,7 +796,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join then sort — verifies sort order and values")
-        void testJoinThenSort() throws SQLException {
+        void testJoinThenSort() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -827,7 +826,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join then extend — computes derived column from join result")
-        void testJoinThenExtend() throws SQLException {
+        void testJoinThenExtend() {
             var result = executeRelation("""
                     #TDS
                         id, name, qty
@@ -857,7 +856,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with single-row tables — verifies values")
-        void testJoinSingleRows() throws SQLException {
+        void testJoinSingleRows() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -879,7 +878,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join where left is empty")
-        void testJoinEmptyLeft() throws SQLException {
+        void testJoinEmptyLeft() {
             var result = executeRelation("""
                     #TDS
                         id:Integer, name:String
@@ -896,7 +895,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join where right is empty")
-        void testJoinEmptyRight() throws SQLException {
+        void testJoinEmptyRight() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -913,7 +912,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("left outer join with empty right — preserves left with NULLs")
-        void testLeftJoinEmptyRight() throws SQLException {
+        void testLeftJoinEmptyRight() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -935,7 +934,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with many-to-many produces cartesian — verifies all combos")
-        void testJoinManyToMany() throws SQLException {
+        void testJoinManyToMany() {
             var result = executeRelation("""
                     #TDS
                         grp, name
@@ -964,7 +963,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with custom lambda param names")
-        void testJoinCustomParamNames() throws SQLException {
+        void testJoinCustomParamNames() {
             var result = executeRelation("""
                     #TDS
                         id, name
@@ -987,7 +986,7 @@ public class JoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("join with string equality condition — verifies values")
-        void testJoinStringCondition() throws SQLException {
+        void testJoinStringCondition() {
             var result = executeRelation("""
                     #TDS
                         name, dept

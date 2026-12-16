@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,11 +45,11 @@ class Phase1AuditProgramTest {
             "{| let c = ^meta::external::store::relational::runtime::TestDatabaseConnection("
                     + "type=meta::relational::runtime::DatabaseType." + Databases.PLATFORM.name() + ");\n";
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
     static void open() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll

@@ -130,6 +130,7 @@ public final class JUnitMain {
 
     public static void main(String[] args) throws Exception {
         pinTempDirectory();
+        pinDuckDbLibrary();
         watchHeap();
         int code = 4;
         try {
@@ -487,6 +488,26 @@ public final class JUnitMain {
             throw new IllegalStateException("TEST_TMPDIR is not set: JUnitMain runs under `bazel test`");
         }
         System.setProperty("java.io.tmpdir", tmp);
+    }
+
+    /**
+     * DuckDB's C library, the file the product's DuckDB sessions are read through in a test (the serving path's
+     * step 8, 2026-12-14). A test's own JDBC connection to DuckDB is DuckDB's driver, which loads the copy of the
+     * library its jar carries: another engine in the same process, sharing no database with the product's sessions
+     * (the audit of PR #316, 2026-12-15: no JDBC over the product's sessions was brought over). Every test is handed its runfiles path ({@code junit_test}'s
+     * {@code legend.duckdb.library.rlocation}); the product names a file ({@code legend.duckdb.library}, as the server's
+     * {@code --duckdb-library} sets it), set here to the file that path resolves to, before any test runs.
+     */
+    private static void pinDuckDbLibrary() throws IOException {
+        String rlocation = System.getProperty("legend.duckdb.library.rlocation");
+        if (rlocation == null || System.getProperty("legend.duckdb.library") != null) {
+            return;
+        }
+        String found = com.google.devtools.build.runfiles.Runfiles.preload().unmapped().rlocation(rlocation);
+        if (found == null || !Files.exists(Path.of(found))) {
+            throw new IllegalStateException("DuckDB's library is not in this test's runfiles: " + rlocation);
+        }
+        System.setProperty("legend.duckdb.library", found);
     }
 
     /**

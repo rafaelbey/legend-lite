@@ -5,16 +5,15 @@ package com.legend.integration;
 
 import com.legend.error.NotImplementedException;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringWriter;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,8 +67,8 @@ class WritePlansH2Test {
     void executeRefusesACountAnswerBeforeItsWriteRuns() throws Exception {
         TestBackend h2 = TestBackends.of(DatabaseType.H2);
         String model = WritePlansTest.MODEL.formatted(h2.connectionBody());
-        try (Connection c = h2.openWorkspace()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = h2.openWorkspaceSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 s.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
                 s.execute("INSERT INTO T VALUES (1, 'a', 10)");
             }
@@ -78,15 +77,15 @@ class WritePlansH2Test {
             NotImplementedException refused = assertThrows(NotImplementedException.class,
                     () -> com.legend.Execution.run(delete, "w::RT",
                             new com.legend.exec.SessionSource.None("a program that writes opens no query session"),
-                            PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                            PlanSessions.of(c),
                             com.legend.exec.ProductRun.Establish.DECLARED_SETUP, new com.legend.result.Output.Rows(
                                     com.legend.edge.EngineAnswers.engine(new StringWriter(),
                                             com.legend.edge.HostAnswers.facts(delete)))));
             assertTrue(refused.getMessage().contains("legend-engine's answer of a write is unprobed"),
                     refused.getMessage());
-            try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM T")) {
+            try (Fixture s = Fixture.on(c); Fixture.Read rs = s.read("SELECT COUNT(*) FROM T")) {
                 assertTrue(rs.next());
-                assertEquals(1, rs.getInt(1), "the refused program wrote nothing");
+                assertEquals(1, (int) rs.integer(1), "the refused program wrote nothing");
             }
         }
     }

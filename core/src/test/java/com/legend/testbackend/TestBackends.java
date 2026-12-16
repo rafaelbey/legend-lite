@@ -85,6 +85,69 @@ public final class TestBackends {
         };
     }
 
+    /** The platform's engine ({@code Databases.PLATFORM}, DuckDB) on a database in {@code file}, on a connection of its
+     *  own ({@link DuckDbBackend#openFile}): the Arrow scorecard's relation and its raw read. */
+    public static Connection platformFile(java.nio.file.Path file) throws SQLException {
+        return DuckDbBackend.openFile(file);
+    }
+
+    /** A DuckDB database in {@code file}, as the session a test holds (the tests' contract, T): read through
+     *  DuckDB's C library, as the product reads it. */
+    public static Sessions.Session platformFileSession(java.nio.file.Path file) {
+        return DuckDbBackend.fileSession(file);
+    }
+
+    /**
+     * A session on a PRIVATE in-memory instance of {@code type} AS THE ENGINE COMES: its own defaults, none of the
+     * product's database settings and no session setup. For a dialect's test whose SQL must hold on the engine itself
+     * (a backend's {@link TestBackend#openSession} is the database as the product declares it). DuckDB, H2 and SQLite.
+     */
+    public static Sessions.Session bare(DatabaseType type) {
+        if (type == DatabaseType.DuckDB) {
+            return DuckDbBackend.INSTANCE.bare();
+        }
+        String url = switch (type) {
+            case H2 -> "jdbc:h2:mem:";
+            case SQLite -> "jdbc:sqlite::memory:";
+            default -> throw new IllegalArgumentException("no bare in-memory instance of " + type
+                    + ": DuckDB, H2 and SQLite run in process");
+        };
+        try {
+            return TestSessions.opened(TestSessions.owning(java.sql.DriverManager.getConnection(url)), type);
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** A session on the Postgres at {@code jdbcUrl}, a server the caller names (the SQL stress tool's answering
+     *  Postgres, {@code -Dstress.pg.url}): not this JVM's embedded one, which {@link #of} opens. */
+    public static Sessions.Session postgresAt(String jdbcUrl) {
+        try {
+            return TestSessions.opened(TestSessions.owning(java.sql.DriverManager.getConnection(jdbcUrl)),
+                    DatabaseType.Postgres);
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** A session on the bare in-memory H2 database {@code name} ({@link #bare}, as the engine comes): every session
+     *  opened by the same name is on the same database while one of them is open, so a test can hold two sessions
+     *  on one database (what one's transaction shows the other). */
+    public static Sessions.Session bareH2(String name) {
+        try {
+            return TestSessions.opened(TestSessions.owning(java.sql.DriverManager.getConnection("jdbc:h2:mem:" + name)),
+                    DatabaseType.H2);
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** Another session on the bare DuckDB instance {@code session} is on ({@link #bare}), while that one is open: a
+     *  second connection to one in-memory database (which no URL names), with no variable of the first's. */
+    public static Sessions.Session bareDuckDbAgain(Sessions.Session session) {
+        return DuckDbBackend.INSTANCE.again(session);
+    }
+
     /** The platform's own engine ({@code Databases.PLATFORM}): where a test that is about no database runs. */
     public static TestBackend platform() {
         return of(Databases.PLATFORM);
@@ -115,6 +178,15 @@ public final class TestBackends {
      *  without a server runs. */
     public static List<TestBackend> inProcess() {
         return all().stream().filter(TestBackend::inProcess).toList();
+    }
+
+    /** An in-process database opened BY ITS JDBC DRIVER: the first whose sessions are JDBC ones (it has no library
+     *  of its own, {@link TestBackend#ownSessions}). Where a test's subject is a JDBC connection itself (the pool of a
+     *  server database's connections, the recording connection), whichever database is beneath it: the platform's own
+     *  sessions are its library's (the serving path's phase 6, 2026-12-15), so the platform is no stand-in for one. */
+    public static TestBackend byDriver() {
+        return inProcess().stream().filter(b -> b.ownSessions() == null).findFirst().orElseThrow(
+                () -> new IllegalStateException("no in-process database is read by its JDBC driver"));
     }
 
     /** The backend a lane names ({@link TestBackend#name}); a name no backend has is refused, listing those there

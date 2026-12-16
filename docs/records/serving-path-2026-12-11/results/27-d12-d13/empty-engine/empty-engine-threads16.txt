@@ -1,0 +1,11 @@
+cores=4
+baseline rssKb=133712 threads=22
+duckdb#1 rssKb=159316 dRssKb=25576 threads=37 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#2 rssKb=163040 dRssKb=3724 threads=51 dThreads=14 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#3 rssKb=166216 dRssKb=3176 threads=66 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#4 rssKb=169292 dRssKb=3076 threads=81 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#5 rssKb=172600 dRssKb=3308 threads=96 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#6 rssKb=175576 dRssKb=2976 threads=111 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#7 rssKb=178824 dRssKb=3248 threads=126 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#8 rssKb=181836 dRssKb=3012 threads=141 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+after close rssKb=177948 threads=21

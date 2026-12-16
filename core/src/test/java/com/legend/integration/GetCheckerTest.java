@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -9,9 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 public class GetCheckerTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     private static final String EVENT_DATABASE = """
             ###Relational
@@ -82,9 +81,9 @@ public class GetCheckerTest {
     }
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
-        try (Statement stmt = connection.createStatement()) {
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                     CREATE TABLE T_EVENTS (
                         ID INTEGER PRIMARY KEY,
@@ -117,11 +116,11 @@ public class GetCheckerTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) connection.close();
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) connection.close();
     }
 
-    private Lean.Result exec(String pureQuery) throws SQLException {
+    private Lean.Result exec(String pureQuery) {
         return Lean.run(pureModel(), pureQuery, "test::TestRuntime", connection);
     }
 
@@ -137,7 +136,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("top-level field returns JSON value")
-        void testTopLevelField() throws SQLException {
+        void testTopLevelField() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~page: _ | $_.PAYLOAD->get('page'))
@@ -151,7 +150,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("nested field via chained get->to")
-        void testChainedFieldAccess() throws SQLException {
+        void testChainedFieldAccess() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~userName: _ | $_.PAYLOAD->get('user')->get('name')->to(@String))
@@ -164,7 +163,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("deeply nested: get('a')->get('b')->to(@Type)")
-        void testDeeplyNested() throws SQLException {
+        void testDeeplyNested() {
             // user -> id (3 levels: PAYLOAD -> user -> id)
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
@@ -185,7 +184,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("->to(@String) extraction")
-        void testStringExtraction() throws SQLException {
+        void testStringExtraction() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~page: _ | $_.PAYLOAD->get('page')->to(@String))
@@ -198,7 +197,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("->to(@Integer) extraction")
-        void testIntegerExtraction() throws SQLException {
+        void testIntegerExtraction() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~cnt: _ | $_.PAYLOAD->get('count')->to(@Integer))
@@ -211,7 +210,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("->to(@Integer) on nested field")
-        void testNestedIntegerExtraction() throws SQLException {
+        void testNestedIntegerExtraction() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~total: _ | $_.PAYLOAD->get('total')->to(@Integer))
@@ -226,7 +225,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("multiple typed gets->to() in same extend")
-        void testMultipleTypedGets() throws SQLException {
+        void testMultipleTypedGets() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~[
@@ -251,7 +250,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get(0) on array returns first element")
-        void testIndexZero() throws SQLException {
+        void testIndexZero() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~firstItem: _ | $_.PAYLOAD->get('items')->get(0))
@@ -266,7 +265,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get(0)->get('field')->to(@Type) chains index + field + cast")
-        void testIndexThenField() throws SQLException {
+        void testIndexThenField() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~firstSku: _ | $_.PAYLOAD->get('items')->get(0)->get('sku')->to(@String))
@@ -281,7 +280,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get(1) on array returns second element")
-        void testIndexOne() throws SQLException {
+        void testIndexOne() {
             // Event 2 has 2 items; event 3 has only 1 item (get(1) → null)
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
@@ -302,7 +301,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("filter on typed get value")
-        void testFilterOnGet() throws SQLException {
+        void testFilterOnGet() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~total: _ | $_.PAYLOAD->get('total')->to(@Integer))
@@ -316,7 +315,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("sort on typed get value")
-        void testSortOnGet() throws SQLException {
+        void testSortOnGet() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~total: _ | $_.PAYLOAD->get('total')->to(@Integer))
@@ -332,7 +331,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get() inside map() over JSON array")
-        void testGetInsideMap() throws SQLException {
+        void testGetInsideMap() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~prices: _ | $_.PAYLOAD->get('items')->toMany(@Variant)->map(i | $i->get('price')))
@@ -354,7 +353,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get()->to(@Type) inside map()->fold() computes aggregate")
-        void testTypedGetInMapFold() throws SQLException {
+        void testTypedGetInMapFold() {
             // Compute sum of prices: map(get('price')->to(@Integer)) -> fold(+, 0)
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
@@ -374,7 +373,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("get() + arithmetic: price * qty via typed gets")
-        void testGetWithArithmetic() throws SQLException {
+        void testGetWithArithmetic() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->extend(~calcTotal: _ | $_.PAYLOAD->get('items')->toMany(@Variant)
@@ -400,7 +399,7 @@ public class GetCheckerTest {
 
         @Test
         @DisplayName("flatten JSON array then get fields with typed extraction")
-        void testFlattenThenGet() throws SQLException {
+        void testFlattenThenGet() {
             var result = exec("""
                     #>{store::EventDatabase.T_EVENTS}#
                         ->filter(_ | $_.EVENT_TYPE == 'purchase')

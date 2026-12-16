@@ -8,14 +8,11 @@ import com.legend.diagnostics.Census;
 import com.legend.testing.Lean;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.setup.RowLoad;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,15 +29,15 @@ class RowLoadH2Test {
     private static final String DDL = "CREATE TABLE s.t (i INTEGER, v VARCHAR, d DATE,"
             + " n DECIMAL(10,2), b BOOLEAN, ts TIMESTAMP, f DOUBLE PRECISION)";
 
-    private static List<String> contents(Connection c) throws SQLException {
+    private static List<String> contents(Sessions.Session c) {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery("SELECT * FROM s.t ORDER BY i NULLS LAST, v")) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read("SELECT * FROM s.t ORDER BY i NULLS LAST, v")) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder row = new StringBuilder();
                 for (int k = 1; k <= n; k++) {
-                    row.append(k == 1 ? "" : "|").append(rs.getString(k));
+                    row.append(k == 1 ? "" : "|").append(rs.text(k));
                 }
                 out.add(row.toString());
             }
@@ -72,7 +69,7 @@ class RowLoadH2Test {
         // declared test data is a LocalH2 connection's (as legend-engine's): it loads on the H2 session its
         // runtime declares -- the server opens one for it (ConnectionResolver) -- which takes the insert
         // text; DuckDB's bulk path is systemSeedIsBulk's
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
             var r = Lean.established(model, "|x::Firm.all()->project(~[name: f|$f.name,"
                     + " since: f|$f.since, size: f|$f.size])->sort(~name->ascending())", "x::RT", c);
             assertEquals(List.of("Acme|2020-01-02|10", "O'Brien|null|null"), r.rows().stream()
@@ -83,8 +80,8 @@ class RowLoadH2Test {
     @Test
     @DisplayName("an engine without a bulk loader takes the insert text")
     void h2TakesText() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE SCHEMA s");
                 st.execute(DDL);
             }
@@ -98,7 +95,7 @@ class RowLoadH2Test {
                     new com.legend.executionplan.ExecutionPlan.Target(
                             new com.legend.executionplan.ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null),
                             List.of(), List.of(), null, com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null)),
-                    PlanSessions.of(com.legend.testbackend.TestSessions.over(c)));
+                    PlanSessions.of(c));
             assertEquals(List.of("1|a|null|null|null|null|null"), contents(c));
         }
     }

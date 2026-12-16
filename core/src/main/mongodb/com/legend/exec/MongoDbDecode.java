@@ -17,7 +17,6 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -38,21 +37,22 @@ final class MongoDbDecode {
     private MongoDbDecode() {
     }
 
-    /** The document's cells, one per column of {@code columns}, each from the field of the column's name; a tagged
-     *  column's (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a) from the slot field its tag names, as
-     *  {@link com.legend.result.RowDecode#cells} reads a JSON row's. */
-    static List<Object> row(BsonDocument doc, List<ExecutionPlan.Column> columns) {
-        List<Object> out = new ArrayList<>(columns.size());
-        for (ExecutionPlan.Column c : columns) {
+    /** The document's cells, one per column of {@code columns}, each from the field of the column's name and put in
+     *  its column of the batch being filled, and the row ended: no list a document (the serving path's phase 5, the
+     *  one batch, 2026-12-15). A tagged column's cell (docs/RESULTS_AND_RENDERERS_2026_10_22.md §5a) is read from the
+     *  slot field its tag names, as {@link com.legend.result.RowDecode#cells} reads a JSON row's. */
+    static void fill(BsonDocument doc, List<ExecutionPlan.Column> columns, com.legend.result.Batch.Builder out) {
+        for (int i = 0; i < columns.size(); i++) {
+            ExecutionPlan.Column c = columns.get(i);
             BsonValue v = field(doc, c);
             if (v == null) {
-                out.add(null);
+                out.setCell(i, null);
                 continue;
             }
             if (com.legend.result.RowDecode.slotWord(c.slot()).equals("TAGGED")) {
                 Object tag = cell(v, com.legend.result.RowDecode.tagOf(c));
                 if (tag == null) {
-                    out.add(null);
+                    out.setCell(i, null);
                     continue;
                 }
                 int index = ((Number) tag).intValue();
@@ -64,13 +64,13 @@ final class MongoDbDecode {
                             + slot.name() + ", and that slot's field is null or absent");
                 }
                 // the tag rides into the batch beside the carrier (TaggedCell; track F, 2026-10-29)
-                out.add(new com.legend.result.TaggedCell(index, java.util.Objects.requireNonNull(
+                out.setCell(i, new com.legend.result.TaggedCell(index, java.util.Objects.requireNonNull(
                         com.legend.result.RowDecode.presented(value, slot))));
                 continue;
             }
-            out.add(cell(v, c));
+            out.setCell(i, cell(v, c));
         }
-        return out;
+        out.endRow();
     }
 
     /** The field of {@code c}'s name, or null where the column may be empty and the document has none: a stage that

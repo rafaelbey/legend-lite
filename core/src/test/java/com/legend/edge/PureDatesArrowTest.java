@@ -45,7 +45,7 @@ class PureDatesArrowTest {
         List<ExecutionPlan.Column> columns = List.of(WRITTEN, INSTANT, NESTED, LIST, TEXT);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ResultSink w = front.apply(new ArrowWriter(out, cs -> Map.of()));
-        w.columns(columns);
+        w.columns(columns, com.legend.result.Batch.carried(columns.size()));
         Batch.Builder b = Batch.builder(columns, 1);
         b.add(List.of(PureDateLiteral.parse("2024-01-02T10:30"), PureDateLiteral.parse("2024-01-02T10:30:00"),
                 Map.of("at", PureDateLiteral.parse("2024-01-02T10:30")),

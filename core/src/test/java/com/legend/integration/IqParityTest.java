@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 
 import com.legend.protocol.sql.iq.IqProfile;
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,8 +70,10 @@ class IqParityTest {
         List<String> problems = new ArrayList<>(IqAnswers.guards(runs, answers, Files.readAllBytes(schemaFile)));
         String model = IqParity.model(tables, PLATFORM.connectionBody());
         Map<String, SqlParity.Outcome> outcomes = new LinkedHashMap<>();
-        try (Connection session = PLATFORM.open()) {
+        try (Sessions.Session session = PLATFORM.openSession()) {
             IqParity.seed(PLATFORM, session, tables);
+            // the one model compiled once and held (the CI clean sheet's profile B, 2026-12-07)
+            Lean.Held held = new Lean.Held();
             for (IqParity.Run r : runs) {
                 String mismatch = IqParity.engineMismatch(r, names);
                 if (mismatch != null) {
@@ -86,7 +88,7 @@ class IqParityTest {
                     problems.add(order);
                 }
                 SqlParity.Outcome outcome = IqParity.outcome(r, answers.get(r.key()), tables, names,
-                        island -> Lean.run(model, island, IqParity.RUNTIME, session));
+                        island -> held.run(model, island, IqParity.RUNTIME, session));
                 outcomes.put(r.key(), outcome);
                 // IQ island, 2026-10-14 (review 7, the user's ruling on B1): no case pins one plan's choice
                 String nondeterministic = IqParity.determinism(r, tables, outcome.status());

@@ -28,6 +28,8 @@ import { runfileFromEnv, runfilesRoot } from '../../tools/js/runfiles.mts';
 const ROOT = resolve(dirname(runfileFromEnv('SITE')), '..');
 const RUNFILES = runfilesRoot();
 const SERVER = runfileFromEnv('LEGEND_SERVER');
+// DuckDB's C library, which the server reads every DuckDB database through (the serving path's step 8f, 2026-12-14)
+const LIBRARY = runfileFromEnv('LEGEND_DUCKDB_LIBRARY');
 
 // everything this writes (the server's store, failure screenshots): under a test, the test's own temp directory;
 // by hand, the checkout's .scratch/
@@ -40,7 +42,7 @@ const SHOTS = process.env.TEST_UNDECLARED_OUTPUTS_DIR ?? store;
 
 // ---- legend-lite's server, for the server mode
 // port 0: the server picks a free port and prints it, so no two runs (or shards) collide
-const engine = spawn(SERVER, ['0', '--query-store', store, '--engine', 'legend-engine'], {
+const engine = spawn(SERVER, ['0', '--query-store', store, '--engine', 'legend-engine', '--duckdb-library', LIBRARY], {
   env: { ...process.env, RUNFILES_DIR: RUNFILES, JAVA_RUNFILES: RUNFILES },
   stdio: ['ignore', 'pipe', 'pipe'],
 });

@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
-import java.sql.Connection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +36,7 @@ class ToOneLaneEdgeTest {
 
     @Test
     void eachSizeErrorAtTheEdgeIsLegendPuresSentence() throws Exception {
-        try (Connection conn = TestBackends.platform().open()) {
+        try (Sessions.Session conn = TestBackends.platform().openSession()) {
             for (String[] c : CASES) {
                 String query = c[0];
                 String size = c[1];

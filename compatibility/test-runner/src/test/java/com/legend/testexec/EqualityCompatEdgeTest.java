@@ -7,12 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.database.Databases;
 import com.legend.error.AssertFailed;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.EdgeProgram;
 import com.legend.testplan.PlanningOptions;
 
-import java.sql.Connection;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,12 +27,12 @@ class EqualityCompatEdgeTest {
 
     private static final String MODEL = "###Pure\nClass t::Marker {}\n";
 
-    private static void holds(Connection c, String body) {
+    private static void holds(Sessions.Session c, String body) {
         assertTrue(EdgeProgram.run(StorelessRuntime.with(MODEL, Databases.PLATFORM), body, StorelessRuntime.RUNTIME,
                 c, EdgeProgram.compat(PlanningOptions.JudgeMode.HOST)).passed(), body);
     }
 
-    private static void fails(Connection c, String body) {
+    private static void fails(Sessions.Session c, String body) {
         assertThrows(AssertFailed.class, () -> EdgeProgram.run(StorelessRuntime.with(MODEL, Databases.PLATFORM), body,
                 StorelessRuntime.RUNTIME, c, EdgeProgram.compat(PlanningOptions.JudgeMode.HOST)), body);
     }
@@ -41,7 +41,7 @@ class EqualityCompatEdgeTest {
     void theEdgesDoorComparesNumberKindsByLitesRule() throws Exception {
         // register S127: two numbers of different kinds are never equal -- on the edge's door too since B3 step 1a
         // (2026-11-24; until then compiled legend-pure's CompiledSupport.eq there, 1D == 1 by text)
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             fails(c, "|assertEquals(1D, 1)");
             fails(c, "|assertEquals(1.0, 1)");
         }
@@ -49,7 +49,7 @@ class EqualityCompatEdgeTest {
 
     @Test
     void theEdgesDoorComparesFloatsExactlyAndDecimalsByValue() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // register S15: a Float compared exactly on the edge's door too since B3 step 1b (2026-11-24; until then
             // compiled legend-pure's 2-ULP tolerance there). A Float literal is the double on every door since the
             // user's ruling of 2026-11-25 ("yes delete the float decimal thing"; register S20, measured by R1's M1):

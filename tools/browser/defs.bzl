@@ -15,13 +15,17 @@ CHROMIUM_PLATFORMS = {
 
 CHROMIUM_COMPATIBLE = compatible_with(CHROMIUM_PLATFORMS.keys())
 
-def browser_test(name, entry_point, data = [], env = {}, tags = [], size = "medium", **kwargs):
+def browser_test(name, entry_point, data = [], env = {}, tags = [], size = "medium", target_compatible_with = CHROMIUM_COMPATIBLE, **kwargs):
     """A node_test (tools/js/defs.bzl) that drives the Chromium Bazel fetched (tools/browser/extensions.bzl), nothing from $HOME.
 
     The harness imports //tools/browser:pinned-chromium.mjs before 'playwright' (a harness that loads Playwright
     from anywhere but beside its own script calls `hermetic()` on it: site/verify.mjs), serves on
     127.0.0.1 port 0, writes temp files under TEST_TMPDIR and artifacts under
     TEST_UNDECLARED_OUTPUTS_DIR.
+
+    target_compatible_with: where the test CAN run, every platform the pinned Chromium has by default; a narrower set
+    replaces it for a harness that cannot run on some of them. Where CI CHOOSES to run a harness is not this: it is
+    its lane in gates/BUILD.bazel (`browser`, which Linux x86-64 alone runs; CI where Bazel judges, PR 5, 2026-12-11).
     """
     node_test(
         name = name,
@@ -43,6 +47,6 @@ def browser_test(name, entry_point, data = [], env = {}, tags = [], size = "medi
         ],
         size = size,
         tags = tags + ["browser"],
-        target_compatible_with = CHROMIUM_COMPATIBLE,
+        target_compatible_with = target_compatible_with,
         **kwargs
     )

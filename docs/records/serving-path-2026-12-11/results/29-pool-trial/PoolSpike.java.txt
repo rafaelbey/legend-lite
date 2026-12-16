@@ -1,0 +1,192 @@
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
+import java.io.*;
+import java.net.*;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+
+/** D39's trial: HikariCP against a small pool of lite's own, on what goes wrong (not on speed). */
+public class PoolSpike {
+    static final String PG = "127.0.0.1:55432";
+
+    // ---- a pool of lite's own, as small as it can be: validate on borrow when idle, reset on return, a wait a stop ends
+    static final class Own implements AutoCloseable {
+        final String url; final int max; final Deque<Connection> idle = new ArrayDeque<>(); final Map<Connection, Long> since = new HashMap<>();
+        int open; final Object lock = new Object();
+        Own(String url, int max) { this.url = url; this.max = max; }
+        Connection borrow(AtomicBoolean stopped) throws SQLException, InterruptedException {
+            for (;;) {
+                Connection c = null; boolean make = false;
+                synchronized (lock) {
+                    while (idle.isEmpty() && open >= max) {
+                        if (stopped.get()) throw new SQLException("stopped while waiting for a connection");
+                        lock.wait(100);
+                    }
+                    if (!idle.isEmpty()) c = idle.pop(); else { open++; make = true; }
+                }
+                if (make) {
+                    try { return DriverManager.getConnection(url, "lite", ""); }
+                    catch (SQLException e) { synchronized (lock) { open--; lock.notifyAll(); } throw e; }
+                }
+                long idleMs = (System.nanoTime() - since.getOrDefault(c, 0L)) / 1_000_000;
+                if (idleMs < 500 || c.isValid(1)) return c;
+                try { c.close(); } catch (SQLException ignored) { }
+                synchronized (lock) { open--; lock.notifyAll(); }
+            }
+        }
+        void giveBack(Connection c) {
+            boolean keep;
+            try {
+                if (!c.getAutoCommit()) { c.rollback(); c.setAutoCommit(true); }
+                try (Statement s = c.createStatement()) { s.execute("DISCARD ALL"); }
+                keep = true;
+            } catch (SQLException e) { keep = false; }
+            synchronized (lock) {
+                if (keep) { idle.push(c); since.put(c, System.nanoTime()); } else { open--; try { c.close(); } catch (SQLException ignored) { } }
+                lock.notifyAll();
+            }
+        }
+        public void close() { synchronized (lock) { for (Connection c : idle) try { c.close(); } catch (SQLException ignored) { } idle.clear(); } }
+    }
+
+    // ---- a TCP proxy whose traffic can be dropped (packets swallowed, nothing closed): the network gone quiet
+    static final class Proxy implements AutoCloseable {
+        final ServerSocket server; final AtomicBoolean dropped = new AtomicBoolean(); final List<Socket> socks = new CopyOnWriteArrayList<>();
+        Proxy() throws IOException {
+            server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+            Thread.ofVirtual().start(() -> { try { for (;;) { Socket in = server.accept(); Socket out = new Socket("127.0.0.1", 55432); socks.add(in); socks.add(out); pipe(in, out); pipe(out, in); } } catch (IOException e) { } });
+        }
+        int port() { return server.getLocalPort(); }
+        void pipe(Socket a, Socket b) { Thread.ofVirtual().start(() -> { byte[] buf = new byte[8192]; try { InputStream i = a.getInputStream(); OutputStream o = b.getOutputStream(); for (int n; (n = i.read(buf)) > 0; ) { if (!dropped.get()) { o.write(buf, 0, n); o.flush(); } } } catch (IOException e) { } }); }
+        public void close() throws IOException { server.close(); for (Socket s : socks) s.close(); }
+    }
+
+    static HikariDataSource hikari(String hostPort, int max) {
+        HikariConfig c = new HikariConfig();
+        c.setJdbcUrl("jdbc:postgresql://" + hostPort + "/postgres"); c.setUsername("lite"); c.setPassword("");
+        c.setMaximumPoolSize(max); c.setMinimumIdle(0); c.setConnectionTimeout(30_000);
+        return new HikariDataSource(c);
+    }
+
+    static String one(Connection c, String sql) throws SQLException { try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { r.next(); return r.getString(1); } }
+    static void sh(String cmd) throws Exception { Process p = new ProcessBuilder("bash", "-c", cmd).redirectErrorStream(true).start(); p.getInputStream().readAllBytes(); p.waitFor(); }
+    static void say(String s) { System.out.println(s); }
+
+    interface Borrow { Connection get(AtomicBoolean stopped) throws Exception; }
+    interface Give { void back(Connection c) throws Exception; }
+
+    /** Each case on one pool: its answer, and how long it took. */
+    static void cases(String name, Borrow borrow, Give back, Runnable restartAware) throws Exception {
+        AtomicBoolean never = new AtomicBoolean();
+        // A. the database restarted between two requests
+        Connection c = borrow.get(never); one(c, "SELECT 1"); back.back(c);
+        sh("su postgres -s /bin/bash -c \"/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pgspike/data -m fast -w restart -o '-p 55432 -k /tmp/pgspike -c max_connections=200' -l /tmp/pgspike/log.txt\"");
+        Thread.sleep(600);
+        long t = System.nanoTime();
+        try { c = borrow.get(never); say(name + " A restarted: next request " + one(c, "SELECT 'answered'") + " in " + ms(t)); back.back(c); }
+        catch (Exception e) { say(name + " A restarted: next request FAILED in " + ms(t) + ": " + first(e)); }
+        // B. the server killed the idle connection
+        c = borrow.get(never); one(c, "SELECT 1"); back.back(c);
+        try (Connection admin = DriverManager.getConnection("jdbc:postgresql://" + PG + "/postgres", "lite", "")) {
+            one(admin, "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND usename = 'lite' AND backend_type = 'client backend'");
+        }
+        Thread.sleep(600);
+        t = System.nanoTime();
+        try { c = borrow.get(never); say(name + " B killed: next request " + one(c, "SELECT 'answered'") + " in " + ms(t)); back.back(c); }
+        catch (Exception e) { say(name + " B killed: next request FAILED in " + ms(t) + ": " + first(e)); }
+        // E. a connection given back dirty: a setting, a temporary table, an open transaction
+        c = borrow.get(never);
+        String pid = one(c, "SELECT pg_backend_pid()");
+        try (Statement s = c.createStatement()) { s.execute("SET statement_timeout = 1234"); s.execute("CREATE TEMP TABLE leftover(x int)"); s.execute("CREATE TABLE IF NOT EXISTS kept_rows(x int)"); }
+        c.setAutoCommit(false);
+        try (Statement s = c.createStatement()) { s.execute("INSERT INTO kept_rows VALUES (1)"); }
+        back.back(c);
+        c = borrow.get(never);
+        boolean same = pid.equals(one(c, "SELECT pg_backend_pid()"));
+        say(name + " E dirty: same connection " + same + "; statement_timeout " + one(c, "SHOW statement_timeout")
+                + "; temp table left " + one(c, "SELECT count(*) FROM pg_tables WHERE tablename = 'leftover'")
+                + "; uncommitted row kept " + one(c, "SELECT count(*) FROM kept_rows") + "; autocommit " + c.getAutoCommit());
+        try (Statement s = c.createStatement()) { s.execute("DROP TABLE IF EXISTS kept_rows"); }
+        if (!c.getAutoCommit()) c.commit();
+        back.back(c);
+    }
+
+    static String ms(long t) { return (System.nanoTime() - t) / 1_000_000 + " ms"; }
+    static String first(Throwable e) { String m = e.getClass().getSimpleName() + ": " + e.getMessage(); return m.lines().findFirst().orElse(m); }
+
+    /** D. a full pool, the waiting request stopped after a second: how long until it ends. */
+    static void full(String name, Borrow borrow, Give back, Runnable stopper) throws Exception { }
+
+    public static void main(String[] a) throws Exception {
+        Class.forName("org.postgresql.Driver");
+        // ---------------- A, B, E
+        try (HikariDataSource h = hikari(PG, 1)) {
+            cases("hikari", s -> h.getConnection(), Connection::close, null);
+        }
+        try (Own o = new Own("jdbc:postgresql://" + PG + "/postgres", 1)) {
+            cases("own   ", o::borrow, o::giveBack, null);
+        }
+        // ---------------- C. the network gone quiet (packets swallowed): the next request, its stop after a second
+        for (String name : new String[] {"hikari", "own   "}) {
+            try (Proxy p = new Proxy()) {
+                String hp = "127.0.0.1:" + p.port();
+                HikariDataSource h = name.equals("hikari") ? hikari(hp, 1) : null;
+                Own o = name.equals("hikari") ? null : new Own("jdbc:postgresql://" + hp + "/postgres", 1);
+                Borrow borrow = h != null ? s -> h.getConnection() : o::borrow;
+                Give back = h != null ? Connection::close : o::giveBack;
+                Connection c = borrow.get(new AtomicBoolean()); one(c, "SELECT 1"); back.back(c);
+                Thread.sleep(600);
+                p.dropped.set(true);
+                AtomicBoolean stopped = new AtomicBoolean();
+                long t = System.nanoTime();
+                Thread req = Thread.ofPlatform().start(() -> {
+                    try { Connection x = borrow.get(stopped); try (Statement s = x.createStatement()) {
+                        // a stop cancels the statement (lite's run control: Statement.cancel), from another thread
+                        Thread.ofVirtual().start(() -> { try { Thread.sleep(1000); stopped.set(true); s.cancel(); } catch (Exception e) { say(name + " C cancel failed: " + first(e)); } });
+                        s.executeQuery("SELECT 1"); say(name + " C quiet network: answered?! " + ms(t)); } }
+                    catch (Exception e) { say(name + " C quiet network: ended in " + ms(t) + ": " + first(e)); }
+                });
+                Thread.ofVirtual().start(() -> { try { Thread.sleep(1000); stopped.set(true); req.interrupt(); } catch (InterruptedException e) { } });
+                req.join(60_000);
+                if (req.isAlive()) { say(name + " C quiet network: STILL WAITING after " + ms(t) + " (stop and interrupt at 1 s)"); }
+                p.dropped.set(false);
+                if (h != null) h.close(); else o.close();
+            }
+        }
+        // ---------------- D. a full pool: a third request waits; stopped (and interrupted) after a second
+        for (String name : new String[] {"hikari", "own   "}) {
+            HikariDataSource h = name.equals("hikari") ? hikari(PG, 2) : null;
+            Own o = name.equals("hikari") ? null : new Own("jdbc:postgresql://" + PG + "/postgres", 2);
+            Borrow borrow = h != null ? s -> h.getConnection() : o::borrow;
+            Connection x = borrow.get(new AtomicBoolean()), y = borrow.get(new AtomicBoolean());
+            AtomicBoolean stopped = new AtomicBoolean();
+            long t = System.nanoTime();
+            Thread req = Thread.ofPlatform().start(() -> {
+                try { borrow.get(stopped); say(name + " D full pool: got one?! " + ms(t)); }
+                catch (Exception e) { say(name + " D full pool: the waiting request ended in " + ms(t) + ": " + first(e)); }
+            });
+            Thread.sleep(1000); stopped.set(true); req.interrupt();
+            req.join(60_000);
+            x.close(); y.close();
+            if (h != null) h.close(); else o.close();
+        }
+        // ---------------- F. thirteen databases' pools: threads and connections
+        int t0 = Thread.activeCount();
+        List<HikariDataSource> pools = new ArrayList<>();
+        for (int i = 0; i < 13; i++) { HikariDataSource h = hikari(PG, 4); try (Connection c = h.getConnection()) { one(c, "SELECT 1"); } pools.add(h); }
+        Thread.sleep(500);
+        int conns;
+        try (Connection admin = DriverManager.getConnection("jdbc:postgresql://" + PG + "/postgres", "lite", "")) {
+            conns = Integer.parseInt(one(admin, "SELECT count(*) FROM pg_stat_activity WHERE usename = 'lite' AND backend_type = 'client backend' AND pid <> pg_backend_pid()"));
+        }
+        say("hikari F 13 pools (max 4, minimum idle 0), one request each: +" + (Thread.activeCount() - t0) + " threads, " + conns + " connections held open");
+        Set<String> names = new TreeSet<>();
+        for (Thread th : Thread.getAllStackTraces().keySet()) if (th.getName().contains("HikariPool")) names.add(th.getName().replaceAll("\\d+", "N"));
+        say("hikari F thread names: " + names);
+        for (HikariDataSource h : pools) h.close();
+        System.exit(0);
+    }
+}

@@ -3,6 +3,7 @@
 
 package com.legend.server;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 
 import org.junit.jupiter.api.Test;
@@ -157,8 +158,8 @@ class ProjectRowsTest {
                 .answerSql().target();
         assertTrue(target.loads().stream().anyMatch(
                 l -> l.cadence() == com.legend.executionplan.ExecutionPlan.Load.Cadence.ONCE), String.valueOf(target));
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
-            var session = com.legend.testbackend.TestSessions.over(c);
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
+            var session = c;
             var acquired = org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
                     () -> com.legend.exec.PlanSessions.acquired(session, target));
             assertTrue(String.valueOf(acquired.getMessage()).contains("does not run"), acquired.getMessage());

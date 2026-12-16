@@ -10,8 +10,8 @@ import java.util.Objects;
  * THE ONE TEXT EXEC SENDS A DATABASE (the C checkpoint's MUST-FIX 1, 2026-11-12: the user's "are we provably totally
  * separated?"; the hosts' {@code PlannedSql}, engine-client/src/planned-sql.ts, in Java): a statement a PLAN carries,
  * exactly as the plan holds it. Every method of a session's statements that sends text ({@code exec.Statements}:
- * {@code execute}, {@code query}, {@code update}, {@code columns}, {@code describe}, {@code readsFile}, {@code rows},
- * {@code reportedRows}) takes this type and no other, so a runner that writes its own text -- a comment in front of a
+ * {@code execute}, {@code query}, {@code update}, {@code columns}, {@code describe}, {@code readsFile},
+ * {@code batches}, {@code reportedBatches}) takes this type and no other, so a runner that writes its own text -- a comment in front of a
  * statement, a statement of its own -- does not compile: a {@code String} is not a {@code PlannedSql}.
  *
  * <p>It is minted where a plan is READ, and nowhere else: the plan's own records hand out the text they hold

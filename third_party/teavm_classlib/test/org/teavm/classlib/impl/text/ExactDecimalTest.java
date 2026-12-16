@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
  * (splitmix64, fixed seeds): random bits, every power of two with its neighbours, decimals as people write them, random
  * decimals of up to 25 digits at any exponent, and the decimals exactly halfway between two neighbouring values and a
  * hair either side of them -- the hardest to read. Counts (2026-10-10): a few seconds; the same code ran nine million
- * values per family without a difference before it landed.
+ * values per family without a difference before it landed. The scaled route (2026-12-15) is held to the exact one here
+ * too, and ran 500 million random doubles against the JDK without a difference before it landed.
  */
 class ExactDecimalTest {
 
@@ -182,11 +183,96 @@ class ExactDecimalTest {
         assertEquals(List.of(), differences);
     }
 
-    /** PARK-23's anchor (docs/PARKED_WORK_LEDGER.md): a double of 16 or 17 digits is written by the exact route. */
+    /**
+     * The scaled route held to the exact one, value by value (PARK-23, closed 2026-12-15): where it answers, the same
+     * decimal; and it answers every value here but the least subnormals, which are the exact route's by rule
+     * ({@code ExactDecimal.SMALL}). Random bits; every power of two and of ten with its neighbours; whole numbers,
+     * halves and decimals as people write them; large round numbers, where a product is an integer and the power of
+     * ten is not exact; the least subnormals.
+     */
     @Test
-    void theFastRouteStopsAtFifteenDigits_park23() {
-        assertEquals(15, ExactDecimal.FAST_DIGITS,
-                "the fast route now writes more than 15 digits: PARK-23 is closed -- delete its row and this test");
+    void theScaledRouteAnswersAsTheExactOne() {
+        state = 6;
+        long refused = 0;
+        for (int i = 0; i < 300_000; i++) {
+            double v = Double.longBitsToDouble(next() & Long.MAX_VALUE);
+            if (finite(v) && !scaledAsExact(v)) {
+                refused++;
+            }
+        }
+        for (long e = 0; e < 2047; e++) {
+            for (long d = -3; d <= 3; d++) {
+                long b = (e << 52) + d;
+                double v = Double.longBitsToDouble(b);
+                if (b >= ExactDecimal.SMALL && finite(v) && !scaledAsExact(v)) {
+                    refused++;
+                }
+            }
+        }
+        for (int e = -300; e <= 308; e++) {
+            double p = Double.parseDouble("1e" + e);
+            for (double v : new double[] {Math.nextDown(p), p, Math.nextUp(p), 25 * p, 99 * p}) {
+                if (finite(v) && !scaledAsExact(v)) {
+                    refused++;
+                }
+            }
+        }
+        for (int i = 1; i <= 20_000; i++) {
+            for (double v : new double[] {i, i / 2.0, i / 1024.0, i / 100.0, (i + 1) / 7.0, i * 1e-5, i * 1e9 + 0.1,
+                i * 1e15, i * 1e18, i * 1e22}) {
+                if (!scaledAsExact(v)) {
+                    refused++;
+                }
+            }
+        }
+        assertEquals(List.of(), differences);
+        assertEquals(0, refused, "the scaled route refused a value that is not a least subnormal");
+        // the least subnormals are refused, and the exact route writes them (4.9E-324, not 5.0E-324)
+        ExactDecimal.Decimal d = new ExactDecimal.Decimal();
+        assertEquals(false, ExactDecimal.scaled(1, -1074, false, d));
+        assertEquals("49E-325", written(Double.MIN_VALUE));
+    }
+
+    @Test
+    void theScaledRouteAnswersEachFloatAsTheExactOne() {
+        state = 8;
+        long refused = 0;
+        for (int i = 0; i < 300_000; i++) {
+            float v = Float.intBitsToFloat((int) next() & Integer.MAX_VALUE);
+            if (v != 0 && !Float.isNaN(v) && !Float.isInfinite(v)) {
+                int bits = Float.floatToRawIntBits(v);
+                int biased = (bits >>> 23) & 0xFF;
+                int fraction = bits & 0x7FFFFF;
+                long c = biased == 0 ? fraction : fraction | (1 << 23);
+                if (c >= ExactDecimal.SMALL && !scaledAsExact("float " + Integer.toHexString(bits), c,
+                        biased == 0 ? -149 : biased - 150, biased > 1 && fraction == 0)) {
+                    refused++;
+                }
+            }
+        }
+        assertEquals(List.of(), differences);
+        assertEquals(0, refused, "the scaled route refused a float that is not a least subnormal");
+    }
+
+    /** {@code v} by the scaled route against the exact one; false where the scaled route refused it. */
+    private boolean scaledAsExact(double v) {
+        long bits = Double.doubleToRawLongBits(v);
+        int biased = (int) (bits >>> 52) & 0x7FF;
+        long fraction = bits & 0xFFFFFFFFFFFFFL;
+        return scaledAsExact(Long.toHexString(bits), biased == 0 ? fraction : fraction | (1L << 52),
+                biased == 0 ? -1074 : biased - 1075, biased > 1 && fraction == 0);
+    }
+
+    private boolean scaledAsExact(String what, long c, int q, boolean irregular) {
+        ExactDecimal.Decimal scaled = new ExactDecimal.Decimal();
+        if (!ExactDecimal.scaled(c, q, irregular, scaled)) {
+            return false;
+        }
+        ExactDecimal.Decimal exact = new ExactDecimal.Decimal();
+        ExactDecimal.exact(c, q, irregular, exact);
+        same(what, scaled.digits + "E" + scaled.exponent + " of " + scaled.length,
+                exact.digits + "E" + exact.exponent + " of " + exact.length);
+        return true;
     }
 
     private static String bits(double v) {

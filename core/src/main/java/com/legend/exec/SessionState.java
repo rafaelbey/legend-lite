@@ -139,6 +139,40 @@ public final class SessionState {
         return settingsHeld.contains(settings);
     }
 
+    /** The session statements this session's connection ran as it was opened, outside any transaction, so they hold
+     *  for the connection's life and no rollback undoes them: a pooled connection's (the serving path's step 6,
+     *  pooling; the user, 2026-12-13, "Yes": a connection is set up once, as it is opened). Empty for any other
+     *  session, whose target's session statements run on it as before. */
+    private final java.util.concurrent.atomic.AtomicReference<List<String>> openedWith =
+            new java.util.concurrent.atomic.AtomicReference<>(List.of());
+
+    /** This session's connection ran {@code statements}, its target's session statements, as it was opened. */
+    void connectionOpenedWith(List<String> statements) {
+        openedWith.set(List.copyOf(statements));
+    }
+
+    /** Whether this session's connection ran {@code statements} as it was opened, so they are not sent on it again. */
+    public boolean openedWith(List<String> statements) {
+        List<String> opened = openedWith.get();
+        return !opened.isEmpty() && opened.equals(statements);
+    }
+
+    /** Whether a program sent SQL of its own on this session (an effect's script: {@code executeInDb}'s), which may
+     *  leave anything on its connection: a pooled one is then closed, not lent again (the user, 2026-12-13: "it's okay
+     *  if executeInDb is special case"). */
+    private final java.util.concurrent.atomic.AtomicBoolean programsOwnSql =
+            new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** A program's own SQL is about to be sent on this session. */
+    public void programsOwnSqlSent() {
+        programsOwnSql.set(true);
+    }
+
+    /** Whether a program's own SQL was sent on this session. */
+    public boolean sentProgramsOwnSql() {
+        return programsOwnSql.get();
+    }
+
     /** Whether {@code statements}, a target's session statements, have still to run on this session: not run since
      *  the connection was opened or last rolled back. */
     public synchronized boolean needsSessionStatements(List<String> statements) {

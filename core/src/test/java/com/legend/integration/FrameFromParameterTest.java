@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -76,12 +75,12 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
             sum("rows(-$a, -$b)"), sum("rows(-$a, unbounded())"));
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();   // its rows are the query's own (#TDS): no table to set up
+    void setUp() {
+        connection = backend().openSession();   // its rows are the query's own (#TDS): no table to set up
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
@@ -92,7 +91,7 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
         return super.getCompletePureModelWithRuntime() + "\n" + FUNCTIONS;
     }
 
-    private List<Long> sums(String query) throws SQLException {
+    private List<Long> sums(String query) {
         var r = executeRelation(query + "->sort([~p->ascending(), ~o->ascending()])");
         int s = -1;
         for (int i = 0; i < r.columns().size(); i++) {
@@ -109,7 +108,7 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a literal argument is a literal frame: the answer and the SQL of rows(-1, 0) written so")
-    void aLiteralArgumentIsALiteralFrame() throws SQLException {
+    void aLiteralArgumentIsALiteralFrame() {
         assertEquals(TWO_ROWS, sums("|test::frames::back(-1)"));
         assertEquals(TWO_ROWS, sums("|" + sum("rows(-1, 0)")));
         String sql = generateSql("|test::frames::back(-1)");
@@ -121,7 +120,7 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("arithmetic over spelled integers is the number it spells: -(2 - 1) is 1 PRECEDING, unchecked (C6.2b)")
-    void spelledArithmeticIsTheLiteralFrame() throws SQLException {
+    void spelledArithmeticIsTheLiteralFrame() {
         assertEquals(TWO_ROWS, sums("|test::frames::window(2)"));
         String sql = generateSql("|test::frames::window(2)");
         assertTrue(sql.contains("ROWS BETWEEN 1 PRECEDING AND CURRENT ROW"), sql);
@@ -169,7 +168,7 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("spelled, 1 - 2 is one row before, as upstream reads it; a parameter's shape after is refused, naming S170")
-    void aShapeAfterThatEndsBeforeIsRefused() throws SQLException {
+    void aShapeAfterThatEndsBeforeIsRefused() {
         // 1 - 2 = -1: upstream reads one row BEFORE, and so does lite once the argument is spelled (C6.2b)
         assertEquals(TWO_ROWS, sums("|test::frames::afterShape(2)"));
         // a query's parameter leaves it an expression: lite reads the shape (after), (1 - n) FOLLOWING AND CURRENT
@@ -215,11 +214,7 @@ class FrameFromParameterTest extends AbstractDatabaseTest {
     }
 
     private List<Long> sumsOrNulls(String query) {
-        try {
-            return sums(query);
-        } catch (SQLException e) {
-            throw new AssertionError(e);
-        }
+        return sums(query);
     }
 
     private static String chain(Throwable e) {

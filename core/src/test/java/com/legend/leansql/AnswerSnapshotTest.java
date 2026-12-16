@@ -5,6 +5,7 @@ package com.legend.leansql;
 
 import com.legend.Compiler;
 import com.legend.TypedQuery;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
 import com.legend.testbackend.StorelessRuntime;
@@ -16,7 +17,6 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.List;
 import java.util.Set;
 
@@ -51,10 +51,10 @@ class AnswerSnapshotTest {
                     ExecutionPlan plan = q.executionPlan(StorelessRuntime.RUNTIME,
                             Set.of(com.legend.platform.Feature.CORRECT_SQL_SUBSTRING_INDEXING));
                     StringWriter w = new StringWriter();
-                    try (Connection conn = backend.open()) {
+                    try (Sessions.Session conn = backend.openSession()) {
                         java.util.UUID run = java.util.UUID.randomUUID();
                         com.legend.exec.PlanRunner.stream(plan, java.util.Map.of(), plan.sendsTheAnswer()
-                                ? com.legend.exec.PlanSessions.acquired(com.legend.testbackend.TestSessions.over(conn),
+                                ? com.legend.exec.PlanSessions.acquired(conn,
                                         plan.answerSql().target())
                                 : com.legend.exec.PlanSessions.refusing("a constant answer sends no statement"),
                                 new com.legend.result.Output.JsonRows(w).writerFor(plan, run), run);

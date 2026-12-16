@@ -9,7 +9,6 @@ import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,7 @@ class EqualityInExpressionsTest {
 
     private static List<List<Object>> rows(String query) throws Exception {
         var backend = TestBackends.platform();
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             Lean.Result r = Lean.established(StorelessRuntime.with("", backend.type()), query, StorelessRuntime.RUNTIME,
                     connection);
             return r.rows();

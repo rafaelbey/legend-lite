@@ -1,15 +1,13 @@
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -78,12 +76,12 @@ class NavigationDepthTest {
             Runtime n::RT { mappings: [n::M]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE TA(ID VARCHAR, NAME VARCHAR)");
             st.execute("INSERT INTO TA VALUES ('a1','x'),('a2','y')");
             st.execute("CREATE TABLE TL(ID VARCHAR, AID VARCHAR, TAG VARCHAR)");
@@ -98,7 +96,7 @@ class NavigationDepthTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -107,12 +105,12 @@ class NavigationDepthTest {
     }
 
     /** The first column of every row, sorted. */
-    private static List<String> rows(String chain) throws SQLException {
+    private static List<String> rows(String chain) {
         List<String> out = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sqlOf("|" + chain + "->from(n::M, n::RT)"))) {
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(sqlOf("|" + chain + "->from(n::M, n::RT)"))) {
             while (rs.next()) {
-                out.add(rs.getString(1));
+                out.add(rs.text(1));
             }
         }
         Collections.sort(out);
@@ -121,7 +119,7 @@ class NavigationDepthTest {
 
     @Test
     @DisplayName("three and four flatten hops: association, association, slot, slot")
-    void chainsOfSlotsAfterAssociationHops() throws SQLException {
+    void chainsOfSlotsAfterAssociationHops() {
         assertEquals(List.of("C-one", "C-two"),
                 rows("n::A.all()->filter(a|$a.name == 'x').links.rs.c.name"));
         assertEquals(List.of("D-one", "D-two"),
@@ -133,7 +131,7 @@ class NavigationDepthTest {
 
     @Test
     @DisplayName("ops between hops: filter and first() on the mid target, slots after")
-    void opsBetweenHops() throws SQLException {
+    void opsBetweenHops() {
         assertEquals(List.of("C-one"),
                 rows("n::A.all()->filter(a|$a.name == 'x').links.rs->filter(r|$r.id == 'b1').c.name"));
         assertEquals(List.of("C-one"),
@@ -150,7 +148,7 @@ class NavigationDepthTest {
 
     @Test
     @DisplayName("nested predicates navigate two levels: dotted reads and dotted emptiness")
-    void nestedPredicateDepth() throws SQLException {
+    void nestedPredicateDepth() {
         assertEquals(List.of("b1", "b2"), rows("n::R.all()->filter(r|$r.lr.a.name == 'x').id"));
         assertEquals(List.of("b1", "b2"),
                 rows("n::R.all()->filter(r|$r.lr->exists(l|$l.a.name == 'x')).id"));
@@ -165,7 +163,7 @@ class NavigationDepthTest {
 
     @Test
     @DisplayName("a to-many navigation after first()/sortBy joins ABOVE the limit (the limit counts source rows)")
-    void toManyAfterRowCountOps() throws SQLException {
+    void toManyAfterRowCountOps() {
         assertEquals(List.of("t1", "t2"),
                 rows("n::A.all()->filter(a|$a.name == 'x')->first().links.tag"),
                 "both links of the first A, not the first fanned row");
@@ -182,7 +180,7 @@ class NavigationDepthTest {
 
     @Test
     @DisplayName("association ends whose target is inheritance-mapped keep their binding under filters")
-    void inheritanceMappedAssociationEnds() throws SQLException {
+    void inheritanceMappedAssociationEnds() {
         assertEquals(List.of("b1", "b2"), rows("n::A.all()->filter(a|$a.name == 'x').links.bs.id"));
         assertEquals(List.of("b1"),
                 rows("n::A.all()->filter(a|$a.name == 'x').links.bs->filter(b|$b.id == 'b1').id"));

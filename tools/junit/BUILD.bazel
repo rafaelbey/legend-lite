@@ -27,6 +27,8 @@ legend_java_library(
         "@maven_test//:org_junit_platform_junit_platform_engine",
         "@maven_test//:org_junit_platform_junit_platform_launcher",
         "@maven_test//:org_junit_platform_junit_platform_reporting",
+        # DuckDB's library found in a test's runfiles (JUnitMain.pinDuckDbLibrary)
+        "@rules_java//java/runfiles",
     ],
 )
 

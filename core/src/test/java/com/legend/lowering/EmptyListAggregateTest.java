@@ -6,12 +6,12 @@ package com.legend.lowering;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class EmptyListAggregateTest {
 
     private static String scalar(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.run(StorelessRuntime.with("", Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c);
             Object v = r.value();
             return v instanceof List<?> l ? l.stream().map(String::valueOf).toList().toString() : String.valueOf(v);

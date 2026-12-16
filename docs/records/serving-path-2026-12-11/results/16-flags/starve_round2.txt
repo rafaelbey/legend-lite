@@ -1,0 +1,40 @@
+== processors 4, flags:  (holding 8 queries, 4 others)
+Limits: 8 queries at once (--max-queries), 4 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 4 processors
+alone: ('HTTP/1.1 200 OK', 0.008501291275024414)
+with 8 query/run and 4 lsp requests inside (each reading a body that has not come):
+  /health: ('HTTP/1.1 200 OK', 0.003074169158935547)
+  /health: ('HTTP/1.1 200 OK', 0.0025675296783447266)
+  /health: ('HTTP/1.1 200 OK', 0.0009961128234863281)
+after the held requests' clients closed: ('HTTP/1.1 200 OK', 0.0022957324981689453)
+== processors 6, flags:  (holding 12 queries, 6 others)
+Limits: 12 queries at once (--max-queries), 6 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 6 processors
+alone: ('HTTP/1.1 200 OK', 0.006055355072021484)
+with 12 query/run and 6 lsp requests inside (each reading a body that has not come):
+  /health: ('HTTP/1.1 200 OK', 0.0029592514038085938)
+  /health: ('HTTP/1.1 200 OK', 0.0020513534545898438)
+  /health: ('HTTP/1.1 200 OK', 0.0013561248779296875)
+after the held requests' clients closed: ('HTTP/1.1 200 OK', 0.002594470977783203)
+== processors 8, flags:  (holding 16 queries, 8 others)
+Limits: 16 queries at once (--max-queries), 8 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 8 processors
+alone: ('HTTP/1.1 200 OK', 0.00728154182434082)
+with 16 query/run and 8 lsp requests inside (each reading a body that has not come):
+  /health: ('HTTP/1.1 200 OK', 0.002721071243286133)
+  /health: ('HTTP/1.1 200 OK', 0.0018985271453857422)
+  /health: ('HTTP/1.1 200 OK', 0.0014328956604003906)
+after the held requests' clients closed: ('HTTP/1.1 200 OK', 0.002213716506958008)
+== processors 4, flags: --max-queries 16 (holding 16 queries, 4 others)
+Limits: 16 queries at once (--max-queries), 4 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 4 processors
+alone: ('HTTP/1.1 200 OK', 0.005419492721557617)
+with 16 query/run and 4 lsp requests inside (each reading a body that has not come):
+  /health: ('HTTP/1.1 200 OK', 0.002791166305541992)
+  /health: ('HTTP/1.1 200 OK', 0.0019979476928710938)
+  /health: ('HTTP/1.1 200 OK', 0.0012543201446533203)
+after the held requests' clients closed: ('HTTP/1.1 200 OK', 0.0022013187408447266)
+== processors 16, flags:  (holding 32 queries, 16 others)
+Limits: 32 queries at once (--max-queries), 16 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 16 processors
+alone: ('HTTP/1.1 200 OK', 0.006685733795166016)
+with 32 query/run and 16 lsp requests inside (each reading a body that has not come):
+  /health: ('HTTP/1.1 200 OK', 0.003177642822265625)
+  /health: ('HTTP/1.1 200 OK', 0.0017788410186767578)
+  /health: ('HTTP/1.1 200 OK', 0.0016243457794189453)
+after the held requests' clients closed: ('HTTP/1.1 200 OK', 0.002971649169921875)

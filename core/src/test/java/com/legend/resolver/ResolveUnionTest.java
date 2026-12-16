@@ -2,16 +2,14 @@ package com.legend.resolver;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.error.MappingResolutionException;
+import com.legend.exec.Sessions;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -130,12 +128,12 @@ class ResolveUnionTest {
             Runtime u::RT { mappings: [u::MA]; }
             """.formatted(UNION_OP, UNION_OP, UNION_OP, UNION_OP, UNION_OP);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE PA1 (ID INTEGER, lastName_s1 VARCHAR, FirmID INTEGER)");
             st.execute("INSERT INTO PA1 VALUES (1, 'A1-Ann', 10)");
             st.execute("CREATE TABLE PA2 (ID INTEGER, lastName_s2 VARCHAR, FirmID INTEGER)");
@@ -170,7 +168,7 @@ class ResolveUnionTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -178,17 +176,17 @@ class ResolveUnionTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         sb.append('|');
                     }
-                    sb.append(rs.getString(i));
+                    sb.append(rs.text(i));
                 }
                 rows.add(sb.toString());
             }
@@ -199,7 +197,7 @@ class ResolveUnionTest {
 
     @Test
     @DisplayName("routed navigation: un-routed members never match (coverage)")
-    void coverageNeverMatchesUnroutedMember() throws SQLException {
+    void coverageNeverMatchesUnroutedMember() {
         String sql = sqlOf("|u::FirmA.all()"
                 + "->project([f|$f.legalName, f|$f.employeesA.lastName], ['legal', 'name'])"
                 + "->from(u::MA, u::RT)");
@@ -212,7 +210,7 @@ class ResolveUnionTest {
 
     @Test
     @DisplayName("route outcomes are independent of textual PM order")
-    void routeOrderIrrelevant() throws SQLException {
+    void routeOrderIrrelevant() {
         List<String> forward = exec(sqlOf("|u::FirmA.all()"
                 + "->project([f|$f.legalName, f|$f.employeesA.lastName], ['legal', 'name'])"
                 + "->from(u::MA, u::RT)"));
@@ -224,7 +222,7 @@ class ResolveUnionTest {
 
     @Test
     @DisplayName("a REAL column spelled like a member suffix cannot hijack the NULL thread")
-    void realColumnCannotHijackSuffix() throws SQLException {
+    void realColumnCannotHijackSuffix() {
         String sql = sqlOf("|u::PersonB.all()"
                 + "->project([p|$p.lastName, p|$p.firmB.legalName], ['name', 'firm'])"
                 + "->from(u::MB, u::RT)");
@@ -235,7 +233,7 @@ class ResolveUnionTest {
 
     @Test
     @DisplayName("partial route: single-member navigation, the routed member's link key")
-    void partialRouteSuffixedKey() throws SQLException {
+    void partialRouteSuffixedKey() {
         String sql = sqlOf("|u::PersonB.all()"
                 + "->filter(p|$p.firmB.legalName == 'RIGHT-FIRM')"
                 + "->project([p|$p.lastName], ['name'])"
@@ -248,7 +246,7 @@ class ResolveUnionTest {
 
     @Test
     @DisplayName("route merge requires ONE JOIN: two joins on one owner keep both conditions")
-    void mergeRequiresSameJoin() throws SQLException {
+    void mergeRequiresSameJoin() {
         // audit 12 F3: coverage-only merging dropped the second route's
         // join entirely (J1(FirmID)=kept, J2(LegacyID)=vanished)
         String sql = sqlOf("|u::PersonB.all()"

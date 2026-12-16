@@ -5,13 +5,13 @@ package com.legend.integration;
 
 import com.legend.edge.PureRelationTextWriter;
 import com.legend.edge.PureText;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,7 +57,7 @@ class PureRelationTextParityTest {
     void whereTheEdgesSqlTextIsWrongTheJavaPrinterWritesLegendPures() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open(PureText.ENGINE_CONNECTION_DATA)) {
+        try (Sessions.Session c = backend.openSession(PureText.ENGINE_CONNECTION_DATA)) {
             assertEquals("#TDS\n   i,d\n   1,2014-01-02\n   2,2020-02-29\n#", printed(model,
                     "#TDS\n  i:Integer, d:Date\n  1, 2014-01-02\n  2, 2020-02-29\n#->sort(~i->ascending())", c),
                     backend.name());
@@ -89,7 +89,7 @@ class PureRelationTextParityTest {
         String model = backend.withStorelessRuntime("");
         String rel = "#TDS\n  i:Integer, t:DateTime\n  1, 2014-01-01T10:20:30.123456\n  2, 2014-01-01T10:20:30.5\n#"
                 + "->sort(~i->ascending())";
-        try (Connection c = backend.open(PureText.ENGINE_CONNECTION_DATA)) {
+        try (Sessions.Session c = backend.openSession(PureText.ENGINE_CONNECTION_DATA)) {
             assertEquals("i,t\n1,2014-01-01 10:20:30\n2,2014-01-01 10:20:30\n",
                     printed(model, rel, c, PureRelationTextWriter.Form.TO_CSV), backend.name());
         }
@@ -107,7 +107,7 @@ class PureRelationTextParityTest {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
         String rel = "#TDS\n  i:Integer, s:String\n  3, c\n  1, a\n  2, \n#";
-        try (Connection c = backend.open(PureText.ENGINE_CONNECTION_DATA)) {
+        try (Sessions.Session c = backend.openSession(PureText.ENGINE_CONNECTION_DATA)) {
             assertEquals("i,s\n3,c\n1,a\n2,\n", Lean.runAt(model, "|" + rel + ".csv", StorelessRuntime.RUNTIME, c,com.legend.testing.EdgeDoors.PURE).rows().get(0).get(0).toString(), backend.name());
             assertEquals("i, s\n3,c\n1,a\n2,TDSNull", printed(model, rel, c, PureRelationTextWriter.Form.TDS_CSV),
                     backend.name());
@@ -138,7 +138,7 @@ class PureRelationTextParityTest {
         lites.put("%2014-01-01T10:20:30.123456+0000" + hours, "2014-01-01T11:20:30.123456000Z");
         texts.put("%2014-01-01T23:00:00.000+0000" + hours, "2014-01-02T00:00:00+0000");
         lites.put("%2014-01-01T23:00:00.000+0000" + hours, "2014-01-02T00:00:00.000000000Z");
-        try (Connection c = backend.open(PureText.ENGINE_CONNECTION_DATA)) {
+        try (Sessions.Session c = backend.openSession(PureText.ENGINE_CONNECTION_DATA)) {
             for (var e : texts.entrySet()) {
                 String query = "|" + e.getKey() + "->toString()";
                 assertEquals(e.getValue(), lifted(model, query, c), backend.name() + " the Java print: " + query);
@@ -155,7 +155,7 @@ class PureRelationTextParityTest {
 
     /** {@code query}'s last-step print as legend-pure's door lifts it: the value computed on {@code c} in the edge's
      *  style, printed by the Java printer. */
-    private static String lifted(String model, String query, Connection c) throws Exception {
+    private static String lifted(String model, String query, Sessions.Session c) throws Exception {
         com.legend.edge.PrintedRelations.Lifted lifted = com.legend.edge.PrintedRelations.lift(
                 // typed under the setting of the style it is run in (step 6B's slice 7: the door does the same)
                 com.legend.Compiler.query(com.legend.Compiler.compileModel(LaneFloor.model(model, c)), query)
@@ -163,8 +163,8 @@ class PureRelationTextParityTest {
         org.junit.jupiter.api.Assertions.assertNotNull(lifted, query);
         List<String> text = new ArrayList<>();
         com.legend.Execution.run(lifted.relation().withOptions(Lean.TEST_OPTIONS).withConnectionData(PureText.ENGINE_CONNECTION_DATA), StorelessRuntime.RUNTIME,
-                com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                com.legend.exec.SessionSource.given(c),
+                com.legend.exec.PlanSessions.of(c),
                 com.legend.exec.ProductRun.Establish.DECLARED_SETUP, java.util.Set.of(),
                 new com.legend.result.Output.Rows(lifted.writer(text::add)), com.legend.result.Batcher.DEFAULT_CAPACITY);
         if (text.size() != 1) {
@@ -174,12 +174,12 @@ class PureRelationTextParityTest {
     }
 
     /** {@code rel}'s rows, run on {@code c} in the edge's style, printed by the Java printer. */
-    private static String printed(String model, String rel, Connection c) throws Exception {
+    private static String printed(String model, String rel, Sessions.Session c) throws Exception {
         return printed(model, rel, c, PureRelationTextWriter.Form.TO_STRING);
     }
 
     /** {@code rel}'s rows, run on {@code c} in the edge's style, printed by the Java printer in {@code form}. */
-    private static String printed(String model, String rel, Connection c, PureRelationTextWriter.Form form)
+    private static String printed(String model, String rel, Sessions.Session c, PureRelationTextWriter.Form form)
             throws Exception {
         List<String> text = new ArrayList<>();
         com.legend.Execution.run(com.legend.Compiler.query(com.legend.Compiler.compileModel(LaneFloor.model(model, c)),
@@ -188,8 +188,8 @@ class PureRelationTextParityTest {
                         // the session opened on legend-engine's H2 settings, the plan declares the same
                         .withConnectionData(PureText.ENGINE_CONNECTION_DATA),
                 StorelessRuntime.RUNTIME,
-                com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                com.legend.exec.SessionSource.given(c),
+                com.legend.exec.PlanSessions.of(c),
                 com.legend.exec.ProductRun.Establish.DECLARED_SETUP, java.util.Set.of(),
                 new com.legend.result.Output.Rows(new PureRelationTextWriter(form, text::add)),
                 com.legend.result.Batcher.DEFAULT_CAPACITY);

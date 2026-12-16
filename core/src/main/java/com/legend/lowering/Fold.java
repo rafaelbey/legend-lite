@@ -220,35 +220,6 @@ final class Fold {
         };
     }
 
-    /** Combine conjuncts into one AND, FLATTENING same-operator nesting
-     * and Group-of-AND operands (the engine's andFilters: same-operator
-     * chains never keep their group — a guard group survives only
-     * standalone or under or/not). */
-    static com.legend.sql.SqlExpr mergeAnd(com.legend.sql.SqlExpr... parts) {
-        java.util.List<com.legend.sql.SqlExpr> flat =
-                new java.util.ArrayList<>();
-        for (com.legend.sql.SqlExpr p2 : parts) {
-            flattenInto(p2, flat);
-        }
-        return flat.size() == 1 ? flat.get(0)
-                : new com.legend.sql.SqlExpr.Call(
-                        com.legend.sql.SqlFn.AND, flat);
-    }
-
-    private static void flattenInto(com.legend.sql.SqlExpr e,
-            java.util.List<com.legend.sql.SqlExpr> out) {
-        if (e instanceof com.legend.sql.SqlExpr.Group g
-                && g.inner() instanceof com.legend.sql.SqlExpr.Call c
-                && c.fn() == com.legend.sql.SqlFn.AND) {
-            c.args().forEach(x -> flattenInto(x, out));
-        } else if (e instanceof com.legend.sql.SqlExpr.Call c2
-                && c2.fn() == com.legend.sql.SqlFn.AND) {
-            c2.args().forEach(x -> flattenInto(x, out));
-        } else {
-            out.add(e);
-        }
-    }
-
     private Fold() {
     }
 
@@ -832,6 +803,8 @@ final class Fold {
             case SqlSource.Catalog cat -> false;
             case SqlSource.Values v -> v.alias().equals(c.table())
                     && v.columns().contains(c.name());
+            case SqlSource.ListElements le -> le.alias().equals(c.table())
+                    && le.outputs().stream().anyMatch(o -> o.name().equals(c.name()));
             case SqlSource.Table t -> t.alias().equals(c.table());
             case SqlSource.Cte ct -> ct.alias().equals(c.table());
             case SqlSource.Subselect sub -> sub.alias().equals(c.table());
@@ -1184,6 +1157,7 @@ final class Fold {
                     ? SqlExpr.Column.derived(sub.alias(), column)
                     : stamped(sub.alias(), sub.outputs(), column);
             case SqlSource.Values v -> stamped(v.alias(), v.outputs(), column);
+            case SqlSource.ListElements le -> stamped(le.alias(), le.outputs(), column);
             case SqlSource.SourceUrl u ->
                     stamped(u.alias(), u.outputs(), column);
             // Pivot outputs are DYNAMIC (one column per pivoted value) — the

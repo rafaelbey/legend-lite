@@ -7,6 +7,7 @@ import com.legend.Compiler;
 import com.legend.TypedQuery;
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.result.Batch;
@@ -14,7 +15,6 @@ import com.legend.result.ResultSink;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,11 +55,11 @@ class ZonedDateTimeParameterTest {
                     PlanMaker.sql(q, com.legend.database.Databases.dialect(type), t.sql().target())));
         }
         List<Object> cells = new ArrayList<>();
-        try (Connection c = TestBackends.of(type).open()) {
-            PlanRunner.stream(plan, values, PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c),
+        try (Sessions.Session c = TestBackends.of(type).openSession()) {
+            PlanRunner.stream(plan, values, PlanSessions.acquired(c,
                     plan.answerSql().target()), new ResultSink() {
                         @Override
-                        public void columns(List<ExecutionPlan.Column> columns) {
+                        public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
                         }
 
                         @Override
@@ -72,7 +72,7 @@ class ZonedDateTimeParameterTest {
                         @Override
                         public void end() {
                         }
-                    }, 16, java.util.UUID.randomUUID());
+                    }, 16, java.util.UUID.randomUUID(), new com.legend.base.RunControl());
         }
         assertEquals(1, cells.size(), "one cell: " + cells);
         return cells.get(0);

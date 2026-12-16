@@ -4,13 +4,13 @@
 package com.legend.compiler.spec;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +34,7 @@ class LiteralRuleAnswersTest {
             "function x::amongWholes(v: Number[1]): Boolean[1] { $v->in([0, 1]) }");
 
     private static List<String> values(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.run(StorelessRuntime.with(MODEL, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c);
             if (!(r.value() instanceof List<?> col)) {
                 throw new IllegalStateException("expected a collection frame for " + query + ", got " + r);

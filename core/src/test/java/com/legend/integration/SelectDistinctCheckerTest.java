@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,13 +19,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -38,7 +37,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("select single column from TDS")
-        void testSelectSingle() throws SQLException {
+        void testSelectSingle() {
             var result = executeRelation("""
                     |#TDS
                     id, name, score
@@ -53,7 +52,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("select multiple columns from TDS")
-        void testSelectMultiple() throws SQLException {
+        void testSelectMultiple() {
             var result = executeRelation("""
                     |#TDS
                     id, name, score
@@ -68,7 +67,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("select after project on class-based source")
-        void testSelectAfterProject() throws SQLException {
+        void testSelectAfterProject() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -100,7 +99,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("distinct removes duplicates")
-        void testDistinctSimple() throws SQLException {
+        void testDistinctSimple() {
             var result = executeRelation("""
                     |#TDS
                     city
@@ -119,7 +118,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("distinct on specific columns")
-        void testDistinctColumns() throws SQLException {
+        void testDistinctColumns() {
             var result = executeRelation("""
                     |#TDS
                     dept, name
@@ -136,7 +135,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("distinct on class-based source after project")
-        void testDistinctClassBased() throws SQLException {
+        void testDistinctClassBased() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[age:p|$p.age])
@@ -170,7 +169,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("one column dropped: the others, in the relation's order")
-        void oneColumn() throws SQLException {
+        void oneColumn() {
             var result = executeRelation(SCORES + "->without(~score)->sort(ascending(~id))");
             assertEquals(List.of("id", "name", "team"), names(result));
             assertEquals(List.of(1L, "Alice", "red"), result.rows().get(0));
@@ -178,7 +177,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("several columns dropped")
-        void severalColumns() throws SQLException {
+        void severalColumns() {
             var result = executeRelation(SCORES + "->without(~[name, score])->sort(ascending(~id))");
             assertEquals(List.of("id", "team"), names(result));
             assertEquals(List.of(2L, "blue"), result.rows().get(1));
@@ -186,7 +185,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a column made, used and dropped: the relation as it came")
-        void madeUsedAndDropped() throws SQLException {
+        void madeUsedAndDropped() {
             var result = executeRelation(SCORES
                     + "->extend(~twice:x|$x.score * 2)->filter(x|$x.twice > 180)->without(~twice)");
             assertEquals(List.of("id", "name", "score", "team"), names(result));
@@ -232,7 +231,7 @@ public class SelectDistinctCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→select→distinct→sort")
-        void testProjectSelectDistinctSort() throws SQLException {
+        void testProjectSelectDistinctSort() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])

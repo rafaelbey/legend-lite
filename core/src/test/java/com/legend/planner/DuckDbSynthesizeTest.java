@@ -3,15 +3,14 @@
 
 package com.legend.planner;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.DatabaseType;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
 import com.legend.sql.dialect.DuckDb;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -138,20 +137,23 @@ class DuckDbSynthesizeTest {
     void theDemoTableIsFilledWithTwoHundredThousandRows() throws Exception {
         int n = 200_000;
         ExecutionPlan plan = plan(TRADES, "trades::DB", "TRADES", n, tradeKnobs());
-        try (Connection c = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null)) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(
+                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)) {
+            try (Fixture s = Fixture.on(c)) {
                 for (ExecutionPlan.LoadStep step : load(plan).steps()) {
                     s.execute(((ExecutionPlan.LoadStep.Statement) step).sql());
                 }
             }
             // the sums the formulas give, computed apart from the planner (a script over the same formulas,
-            // 2026-11-12): year, qty, notional in cents, pnl in cents
+            // 2026-11-12): year, qty, notional in cents, pnl in cents (each sum cast to BIGINT: DuckDB's sum of an
+            // integer is a HUGEINT, a type the product's raw grid names no Pure type for; 2026-12-15)
             assertEquals(List.of(List.of(String.valueOf(n), "3", "5", "4", "4", "404599991", "2021", "2025",
                     "9801576", "1", "97", "99978808963", "324675", "-1000.0", "999.98")),
                     rows(c, "SELECT count(*), count(DISTINCT region), count(DISTINCT desk), count(DISTINCT book),"
-                            + " count(DISTINCT qtr), sum(year), min(year), max(year), sum(qty), min(qty), max(qty),"
-                            + " sum(CAST(round(notional * 100) AS BIGINT)), sum(CAST(round(pnl * 100) AS BIGINT)),"
+                            + " count(DISTINCT qtr), CAST(sum(year) AS BIGINT), min(year), max(year),"
+                            + " CAST(sum(qty) AS BIGINT), min(qty), max(qty),"
+                            + " CAST(sum(CAST(round(notional * 100) AS BIGINT)) AS BIGINT),"
+                            + " CAST(sum(CAST(round(pnl * 100) AS BIGINT)) AS BIGINT),"
                             + " min(pnl), max(pnl) FROM TRADES"));
             // the value lists in turn: row i's region is the (i mod 3)-th
             assertEquals(List.of(List.of("AMER", "66667"), List.of("APAC", "66666"), List.of("EMEA", "66667")),
@@ -169,7 +171,7 @@ class DuckDbSynthesizeTest {
             assertEquals(List.of(List.of("true", "true", "true")), rows(c, "SELECT abs(corr(notional, pnl)) < 0.01,"
                     + " abs(corr(year, qty)) < 0.01, abs(corr(notional, year)) < 0.01 FROM TRADES"));
             // the first rows too: 1,000 of them, made afresh
-            try (Statement s = c.createStatement()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (ExecutionPlan.LoadStep step : load(plan(TRADES, "trades::DB", "TRADES", 1_000, tradeKnobs()))
                         .steps()) {
                     s.execute(((ExecutionPlan.LoadStep.Statement) step).sql());
@@ -260,14 +262,14 @@ class DuckDbSynthesizeTest {
                 "FLAG", new Synthesize.Knob.Values(List.of("true", "false"))));
     }
 
-    private static List<List<String>> rows(Connection c, String sql) throws Exception {
+    private static List<List<String>> rows(Sessions.Session c, String sql) throws Exception {
         List<List<String>> out = new java.util.ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            int width = r.getMetaData().getColumnCount();
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(sql)) {
+            int width = r.columns().size();
             while (r.next()) {
                 List<String> row = new java.util.ArrayList<>(width);
                 for (int i = 1; i <= width; i++) {
-                    row.add(String.valueOf(r.getObject(i)));
+                    row.add(String.valueOf(r.value(i)));
                 }
                 out.add(row);
             }

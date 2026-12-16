@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackend;
@@ -15,7 +16,6 @@ import com.legend.testing.Runfile;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -181,7 +181,7 @@ class CypherParityTest {
         List<String> problems = new ArrayList<>(CypherAnswers.guards(cases, answers, CypherParity.PINNED_SERVER));
         problems.addAll(CypherParity.decisionGuards(cases, Runfile.property("cypher.parity.decisions")));
         Map<String, SqlParity.Outcome> outcomes;
-        try (Connection session = PLATFORM.open()) {
+        try (Sessions.Session session = PLATFORM.openSession()) {
             outcomes = CypherParity.run(cases, answers.answers(), decisions, new CypherParity.Lane() {
                 @Override
                 public String connection() {
@@ -193,20 +193,22 @@ class CypherParityTest {
                     SqlParity.seed(PLATFORM, session, tables);
                 }
 
+                // each graph's model compiled once and held (the CI clean sheet's profile B, 2026-12-07)
+                private final Lean.Held held = new Lean.Held();
+
                 @Override
                 public Lean.Result run(String model, String island) throws Exception {
-                    return Lean.run(model, island, CypherGraph.RUNTIME, session);
+                    return held.run(model, island, CypherGraph.RUNTIME, session);
                 }
 
                 @Override
                 public void begin() throws Exception {
-                    session.setAutoCommit(false);
+                    com.legend.testbackend.TestSessions.begin(session);
                 }
 
                 @Override
                 public void rollback() throws Exception {
-                    session.rollback();
-                    session.setAutoCommit(true);
+                    com.legend.testbackend.TestSessions.rollback(session);
                 }
             }, problems);
         }

@@ -1,5 +1,7 @@
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -49,12 +48,12 @@ class ResolveSerializeTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (NAME VARCHAR, AGE INTEGER, FID INTEGER)");
             st.execute("INSERT INTO P VALUES ('Ann', 30, 1), ('Bob', 40, NULL),"
                     + " ('Cat', 25, 1)");
@@ -68,11 +67,11 @@ class ResolveSerializeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private String graph(String query) throws SQLException {
+    private String graph(String query) {
         Lean.Result r = Lean.run(MODEL, query, "m::RT", conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, r.shape(),
                 "a serialize/bare-class root must produce the GRAPH shape");
@@ -81,7 +80,7 @@ class ResolveSerializeTest {
 
     @Test
     @DisplayName("27: BARE class root — implicit serialize, scalar leaves only")
-    void bareRootImplicitSerialize() throws SQLException {
+    void bareRootImplicitSerialize() {
         String json = graph("m::Person.all()");
         assertTrue(json.contains("\"name\":\"Ann\"") && json.contains("\"age\":30"), json);
         assertTrue(json.startsWith("[") && json.endsWith("]"),
@@ -91,7 +90,7 @@ class ResolveSerializeTest {
 
     @Test
     @DisplayName("28: explicit serialize with a leaf subset — pruned by construction")
-    void explicitSerializeLeafSubset() throws SQLException {
+    void explicitSerializeLeafSubset() {
         String json = graph("m::Person.all()->sortBy(p|$p.name)"
                 + "->graphFetch(#{m::Person{name}}#)->serialize(#{m::Person{name}}#)"
                 + "");
@@ -101,7 +100,7 @@ class ResolveSerializeTest {
 
     @Test
     @DisplayName("29: to-ONE child — nested object; NULL FK serializes null")
-    void toOneChild() throws SQLException {
+    void toOneChild() {
         String json = graph("m::Person.all()->sortBy(p|$p.name)"
                 + "->graphFetch(#{m::Person{name, employer{legal}}}#)"
                 + "->serialize(#{m::Person{name, employer{legal}}}#)");
@@ -112,7 +111,7 @@ class ResolveSerializeTest {
 
     @Test
     @DisplayName("30: to-MANY child — nested array; empty collection is [], not null")
-    void toManyChild() throws SQLException {
+    void toManyChild() {
         String json = graph("m::Firm.all()->sortBy(f|$f.legal)"
                 + "->graphFetch(#{m::Firm{legal, staff{name}}}#)"
                 + "->serialize(#{m::Firm{legal, staff{name}}}#)");
@@ -128,7 +127,7 @@ class ResolveSerializeTest {
 
     @Test
     @DisplayName("31: filter below the fetch — the resolver machinery composes")
-    void filterThenSerialize() throws SQLException {
+    void filterThenSerialize() {
         String json = graph("m::Person.all()->filter(p|$p.age > 28)"
                 + "->sortBy(p|$p.name)"
                 + "->graphFetch(#{m::Person{name}}#)->serialize(#{m::Person{name}}#)"

@@ -13,6 +13,7 @@ import com.legend.database.Databases;
 import com.legend.model.ConnectionData;
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.dialect.SqlDialect;
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,11 +133,11 @@ class UpstreamTiesTest {
     /** {@code query}'s answer at {@code door}, each value with its type. */
     private static List<String> answer(Door door, String query) throws Exception {
         ExecutionPlan plan = plan(door, query);
-        try (Connection c = TestBackends.platform().open(door.opens())) {
+        try (Sessions.Session c = TestBackends.platform().openSession(door.opens())) {
             List<String> out = new ArrayList<>();
             for (List<Object> row : com.legend.testexec.Rows.of(plan, Map.of(), plan.sendsTheAnswer()
-                    ? PlanSessions.acquired(TestSessions.over(c), plan.answerSql().target())
-                    : PlanSessions.of(TestSessions.over(c)), java.util.UUID.randomUUID()).rows()) {
+                    ? PlanSessions.acquired(c, plan.answerSql().target())
+                    : PlanSessions.of(c), java.util.UUID.randomUUID()).rows()) {
                 assertEquals(1, row.size(), query);
                 out.add(typed(row.get(0)));
             }

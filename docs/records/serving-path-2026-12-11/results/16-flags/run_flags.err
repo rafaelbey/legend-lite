@@ -1,0 +1,8 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+NOTE: no --sources DIR given: a model's file: sources are refused (any widens to every file).
+2026-12-12T19:36:43.126+0000 INFO org.eclipse.jetty.server.Server: jetty-12.1.16; built: 2026-12-02T05:03:45.067Z; git: dce2fbc10abcc2da9f2bbbe3cebbc319102b21a8; jvm 25.0.4+7-LTS
+2026-12-12T19:36:43.170+0000 INFO org.eclipse.jetty.server.AbstractConnector: Started oejs.ServerConnector@6b26e945{HTTP/1.1, (http/1.1)}{127.0.0.1:18473}
+2026-12-12T19:36:43.171+0000 INFO org.eclipse.jetty.server.Server: Started oejs.Server@318ba8c8{STARTING}[12.1.16,sto=10000] @47ms
+2026-12-12T19:36:43.769+0000 INFO com.legend.server.request: GET /health 200 0 15 32
+2026-12-12T19:36:43.777+0000 INFO com.legend.server.request: POST /health 200 0 15 1
+2026-12-12T19:36:43.807+0000 INFO com.legend.server.request: POST /api/lite/v1/model/check 413 0 474 13

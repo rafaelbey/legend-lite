@@ -1,0 +1,13 @@
+hikari A restarted: next request answered in 22 ms
+hikari B killed: next request answered in 6 ms
+hikari E dirty: same connection true; statement_timeout 1234ms; temp table left 1; uncommitted row kept 0; autocommit true
+own    A restarted: next request answered in 11 ms
+own    B killed: next request answered in 16 ms
+own    E dirty: same connection true; statement_timeout 0; temp table left 0; uncommitted row kept 0; autocommit true
+hikari C quiet network: ended in 5015 ms: SQLException: HikariPool-2 - Interrupted during connection acquisition
+own    C quiet network: STILL WAITING after 60000 ms (stop and interrupt at 1 s)
+own    C quiet network: ended in 60004 ms: PSQLException: The connection attempt failed.
+hikari D full pool: the waiting request ended in 1004 ms: SQLException: HikariPool-3 - Interrupted during connection acquisition
+own    D full pool: the waiting request ended in 1001 ms: InterruptedException: null
+hikari F 13 pools (max 4, minimum idle 0), one request each: +26 threads, 13 connections held open
+hikari F thread names: [HikariPool-N:connection-adder, HikariPool-N:housekeeper]

@@ -49,10 +49,9 @@ class ResultWritersTest {
 
     private static String write(ResultSink sink, StringWriter out, List<Column> columns, List<List<?>> rows)
             throws IOException {
-        Batcher b = new Batcher(columns, sink, 2);
-        b.start();
-        for (List<?> r : rows) {
-            b.row(r);
+        Batcher b = new Batcher(columns, sink);
+        for (com.legend.result.Batch batch : com.legend.result.Batch.of(columns, rows, 2)) {
+            b.batch(batch);
         }
         b.end();
         return out.toString();

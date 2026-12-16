@@ -3,16 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -98,12 +97,12 @@ class StackRatchetWitnessTest {
             Runtime w::RT { mappings: [w::Firms]; }
             """.formatted(UNION_OP, UNION_OP);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
     static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE O (ID INTEGER)");
             st.execute("INSERT INTO O VALUES (1)");
             st.execute("CREATE TABLE T0 (ID INTEGER, NAME VARCHAR, FK INTEGER)");
@@ -138,16 +137,16 @@ class StackRatchetWitnessTest {
     private List<String> rows(String query) throws SQLException {
         String sql = sqlOf(query);
         List<String> out = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sql + " ORDER BY ALL")) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(sql + " ORDER BY ALL")) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append('|');
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 out.add(b.toString());
             }
@@ -180,11 +179,9 @@ class StackRatchetWitnessTest {
      * their engine shape. */
     private String json(String query) throws SQLException {
         String sql = sqlOf(query);
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
             rs.next();
-            return String.valueOf(rs.getObject(1));
-        } catch (SQLException e) {
-            throw new SQLException(e.getMessage() + "\n[sql] " + sql, e);
+            return String.valueOf(rs.value(1));
         }
     }
 

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,13 +32,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class LetCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -52,7 +51,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let integer literal — type propagates to Integer")
-        void testLetInteger() throws SQLException {
+        void testLetInteger() {
             var result = executeRelation("|let x = 42; $x;");
             assertEquals(1, result.rows().size(), "Single row");
             assertEquals(42L, result.rows().get(0).get(0), "Value is 42");
@@ -60,7 +59,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let string literal — type propagates to String")
-        void testLetString() throws SQLException {
+        void testLetString() {
             var result = executeRelation("|let x = 'hello'; $x;");
             assertEquals(1, result.rows().size(), "Single row");
             assertEquals("hello", result.rows().get(0).get(0), "Value is 'hello'");
@@ -68,7 +67,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let boolean literal — type propagates to Boolean")
-        void testLetBoolean() throws SQLException {
+        void testLetBoolean() {
             var result = executeRelation("|let x = true; $x;");
             assertEquals(1, result.rows().size());
             assertEquals(true, result.rows().get(0).get(0), "Value is true");
@@ -76,7 +75,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let float literal — type propagates to Float")
-        void testLetFloat() throws SQLException {
+        void testLetFloat() {
             var result = executeRelation("|let x = 3.14; $x;");
             assertEquals(1, result.rows().size());
             var value = ((Number) result.rows().get(0).get(0)).doubleValue();
@@ -92,7 +91,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with addition — result type is Integer")
-        void testLetAddition() throws SQLException {
+        void testLetAddition() {
             var result = executeRelation("|let x = 10 + 32; $x;");
             assertEquals(1, result.rows().size());
             assertEquals(42L, result.rows().get(0).get(0));
@@ -100,7 +99,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with multiplication")
-        void testLetMultiplication() throws SQLException {
+        void testLetMultiplication() {
             var result = executeRelation("|let x = 6 * 7; $x;");
             assertEquals(1, result.rows().size());
             assertEquals(42L, result.rows().get(0).get(0));
@@ -108,7 +107,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with nested arithmetic")
-        void testLetNestedArith() throws SQLException {
+        void testLetNestedArith() {
             var result = executeRelation("|let x = (10 + 5) * 2; $x;");
             assertEquals(1, result.rows().size());
             assertEquals(30L, result.rows().get(0).get(0));
@@ -116,7 +115,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with string concatenation")
-        void testLetStringConcat() throws SQLException {
+        void testLetStringConcat() {
             var result = executeRelation("|let x = 'hello' + ' ' + 'world'; $x;");
             assertEquals(1, result.rows().size());
             assertEquals("hello world", result.rows().get(0).get(0));
@@ -131,7 +130,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("two lets — second uses first")
-        void testTwoLets() throws SQLException {
+        void testTwoLets() {
             var result = executeRelation("|let x = 10; let y = $x + 32; $y;");
             assertEquals(1, result.rows().size());
             assertEquals(42L, result.rows().get(0).get(0));
@@ -139,7 +138,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("three lets — cascading computation")
-        void testThreeLets() throws SQLException {
+        void testThreeLets() {
             var result = executeRelation("|let a = 2; let b = 3; let c = $a * $b + 1; $c;");
             assertEquals(1, result.rows().size());
             assertEquals(7L, result.rows().get(0).get(0));
@@ -147,7 +146,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let string chain — concatenation through variables")
-        void testLetStringChain() throws SQLException {
+        void testLetStringChain() {
             var result = executeRelation(
                     "|let first = 'John'; let last = 'Smith'; let full = $first + ' ' + $last; $full;");
             assertEquals(1, result.rows().size());
@@ -163,7 +162,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with toLower — function return type propagates")
-        void testLetWithToLower() throws SQLException {
+        void testLetWithToLower() {
             var result = executeRelation("|let x = 'HELLO'->toLower(); $x;");
             assertEquals(1, result.rows().size());
             assertEquals("hello", result.rows().get(0).get(0));
@@ -171,7 +170,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with abs — numeric function return type propagates")
-        void testLetWithAbs() throws SQLException {
+        void testLetWithAbs() {
             var result = executeRelation("|let x = 42->abs(); $x;");
             assertEquals(1, result.rows().size());
             assertEquals(42L, result.rows().get(0).get(0));
@@ -179,7 +178,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with length — String→Integer type change")
-        void testLetWithLength() throws SQLException {
+        void testLetWithLength() {
             var result = executeRelation("|let x = 'hello'->length(); $x;");
             assertEquals(1, result.rows().size());
             assertEquals(5L, ((Number) result.rows().get(0).get(0)).longValue());
@@ -195,7 +194,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let TDS literal — bind to variable then filter")
-        void testLetTdsFilter() throws SQLException {
+        void testLetTdsFilter() {
             var result = executeRelation("""
                     |let data = #TDS
                     id, name
@@ -214,7 +213,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let TDS then sort and limit")
-        void testLetTdsSortLimit() throws SQLException {
+        void testLetTdsSortLimit() {
             var result = executeRelation("""
                     |let data = #TDS
                     id, name
@@ -230,7 +229,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let with class-based query — filter by let variable value")
-        void testLetClassFilter() throws SQLException {
+        void testLetClassFilter() {
             var result = executeRelation("""
                     |let threshold = 30;
                     model::Person.all()->filter(p|$p.age > $threshold)->project(~[name:p|$p.firstName, age:p|$p.age]);""");
@@ -248,7 +247,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let integer list — type is Integer[*]")
-        void testLetIntegerList() throws SQLException {
+        void testLetIntegerList() {
             var result = executeRelation("|let xs = [1, 2, 3]; $xs->filter(x|$x > 1);");
             assertEquals(2, result.rows().size());
             assertEquals(2L, result.rows().get(0).get(0));
@@ -257,7 +256,7 @@ public class LetCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("let string list")
-        void testLetStringList() throws SQLException {
+        void testLetStringList() {
             var result = executeRelation("|let names = ['Alice', 'Bob']; $names->filter(x|$x == 'Bob');");
             assertEquals(1, result.rows().size());
             assertEquals("Bob", result.rows().get(0).get(0));

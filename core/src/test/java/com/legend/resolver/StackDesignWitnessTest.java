@@ -3,16 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -137,12 +135,12 @@ class StackDesignWitnessTest {
             Runtime w::RT { mappings: [w::Mixed]; }
             """.formatted(UNION_OP, UNION_OP, UNION_OP, UNION_OP, UNION_OP, UNION_OP);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE R (NAME VARCHAR)");
             st.execute("INSERT INTO R VALUES ('Ann-rel')");
             st.execute("CREATE TABLE R2 (N VARCHAR)");
@@ -171,7 +169,7 @@ class StackDesignWitnessTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -179,19 +177,19 @@ class StackDesignWitnessTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> rows(String query) throws SQLException {
+    private List<String> rows(String query) {
         String sql = sqlOf(query);
         List<String> out = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sql + " ORDER BY ALL")) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(sql + " ORDER BY ALL")) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append('|');
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 out.add(b.toString());
             }
@@ -201,14 +199,14 @@ class StackDesignWitnessTest {
 
     @Test
     @DisplayName("W1: a mixed union (Relational + Pure member) is a stack of its members' sources")
-    void mixedUnionRows() throws SQLException {
+    void mixedUnionRows() {
         assertEquals(List.of("Ann-rel", "Bob-m2m"),
                 rows("|w::Person.all()->project([p|$p.name], ['name'])->from(w::Mixed, w::RT)"));
     }
 
     @Test
     @DisplayName("W2: a route into a Relation ~func member reads the function's rows")
-    void routeIntoFunctionMember() throws SQLException {
+    void routeIntoFunctionMember() {
         // owner 1 owns T1-a (t1) and T2-a (t2); owner 2 owns T1-b only
         assertEquals(List.of("1|T1-a", "1|T2-a", "2|T1-b"),
                 rows("|w::Owner.all()->project([o|$o.id, o|$o.things.name], ['oid', 'thing'])"
@@ -217,7 +215,7 @@ class StackDesignWitnessTest {
 
     @Test
     @DisplayName("W4: pinned routes from two subclass-level sets into a class/subclass union")
-    void pinnedRoutesFromSubclassSets() throws SQLException {
+    void pinnedRoutesFromSubclassSets() {
         // street rows pin c1 (COORD 7 -> x 100; COORD 9 absent from C1),
         // city rows pin c2 (COORD 7 -> x 200)
         assertEquals(List.of("1|100", "2|200", "3|null"),
@@ -227,7 +225,7 @@ class StackDesignWitnessTest {
 
     @Test
     @DisplayName("W6: a single-table hierarchy scans its table once — through the extent and through two routes")
-    void singleTableHierarchyScansOnce() throws SQLException {
+    void singleTableHierarchyScansOnce() {
         // the inheritance operation's two arms sit on the bare table V: the
         // extent is V's rows once (never once per arm), the identically
         // mapped base property reads plainly
@@ -249,7 +247,7 @@ class StackDesignWitnessTest {
 
     @Test
     @DisplayName("W7: a property's only pin to a set outside the target's union is that set, never the root")
-    void singlePinOutsideTheUnionIsThatSet() throws SQLException {
+    void singlePinOutsideTheUnionIsThatSet() {
         // R-target: ONE distinct pin resolves to the pinned set (px: kind X)
         // — never the root union (pa, pb) the old dead-route rule fell to.
         // firm 1 has no kind-X employee; firm 2 has Dee
@@ -260,7 +258,7 @@ class StackDesignWitnessTest {
 
     @Test
     @DisplayName("W5: route keys over a two-filter one-table union")
-    void routedNavigatorOverFilteredOneTableUnion() throws SQLException {
+    void routedNavigatorOverFilteredOneTableUnion() {
         // firm 1: Ash (A), Bay (B); firm 2: Cox (A); Dee (kind X) is in no arm
         assertEquals(List.of("1|Ash", "1|Bay", "2|Cox"),
                 rows("|w::Firm.all()->project([f|$f.id, f|$f.employees.last], ['fid', 'last'])"

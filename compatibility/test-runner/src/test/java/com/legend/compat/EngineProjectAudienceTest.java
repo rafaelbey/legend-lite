@@ -4,11 +4,11 @@
 package com.legend.compat;
 
 import com.legend.edge.PureText;
+import com.legend.exec.Sessions;
 
 import com.legend.testing.Program;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,7 +70,7 @@ class EngineProjectAudienceTest {
     @Test
     void aBodyIsJudgedWithNoRefereeAndNoAppeal() throws Exception {
         EngineProjectAudience audience = EngineProjectAudience.INSTANCE;
-        try (Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             Program.Report passing = Program.run(MODEL, "{|assertEquals(3, 1 + 2);}", "q::RT", c,
                     audience.options(false), audience.edgeRun(), audience::admitted);
             assertTrue(passing.passed(), "a passing assert: " + passing.verdicts());
@@ -88,7 +88,7 @@ class EngineProjectAudienceTest {
     @Test
     void anAssertWhoseArgumentPrintsIsPrintedAtTheEdge() throws Exception {
         EngineProjectAudience audience = EngineProjectAudience.INSTANCE;
-        try (Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             Program.Report printed = Program.run(MODEL, "{|assertEquals('1.5', (1.0 + 0.5)->toString());}", "q::RT", c,
                     audience.options(false), audience.edgeRun(), audience::admitted);
             assertTrue(printed.passed(), "a printed side: " + printed.verdicts());

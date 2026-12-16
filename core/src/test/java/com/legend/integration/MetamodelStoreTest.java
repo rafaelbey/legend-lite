@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -10,8 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,26 +37,26 @@ class MetamodelStoreTest {
 
     private static final String METACLASS = "meta::pure::metamodel::type::Class";
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
     /** {@code query} through the product's door (step 9's S4, 2026-11-30: through the test door until then). */
-    private Lean.Result run(String query) throws SQLException {
+    private Lean.Result run(String query) {
         return Lean.run(StorelessRuntime.with(MODEL, LaneFloor.backend().type()), query, StorelessRuntime.RUNTIME, connection);
     }
 
     @Test
     @DisplayName("Class.all()->size() > 0 — the extent is non-empty with no ->from()")
-    void classExtentIsNonEmpty() throws SQLException {
+    void classExtentIsNonEmpty() {
         var r = run(METACLASS + ".all()->size()");
         assertTrue(((Number) r.one()).longValue() > 0,
                 "the metamodel extent must be non-empty; got " + r.one());
@@ -65,14 +64,14 @@ class MetamodelStoreTest {
 
     @Test
     @DisplayName("Class.all()->isEmpty() = false — the PCT testBasic shape")
-    void classExtentIsEmptyIsFalse() throws SQLException {
+    void classExtentIsEmptyIsFalse() {
         var r = run(METACLASS + ".all()->isEmpty()");
         assertEquals(Boolean.FALSE, r.one());
     }
 
     @Test
     @DisplayName("filter by .name finds a compiled-model class exactly once")
-    void filterByNameOverCompiledModel() throws SQLException {
+    void filterByNameOverCompiledModel() {
         var r = run(METACLASS
                 + ".all()->filter(c | $c.name == 'Person')->size()");
         assertEquals(1L, ((Number) r.one()).longValue(),
@@ -81,7 +80,7 @@ class MetamodelStoreTest {
 
     @Test
     @DisplayName("map(c|$c.name) contains user and native class names")
-    void mapNameContainment() throws SQLException {
+    void mapNameContainment() {
         var r = run(METACLASS + ".all()->map(c | $c.name)");
         var values = r.values();
         assertTrue(values.contains("Person") && values.contains("Firm"),
@@ -103,7 +102,7 @@ class MetamodelStoreTest {
 
     @Test
     @DisplayName("the extent re-seeds per active context — a second model's classes appear")
-    void extentFollowsTheActiveContext() throws SQLException {
+    void extentFollowsTheActiveContext() {
         var r1 = run(METACLASS
                 + ".all()->filter(c | $c.name == 'Trade')->size()");
         assertEquals(0L, ((Number) r1.one()).longValue());
@@ -116,7 +115,7 @@ class MetamodelStoreTest {
 
     @Test
     @DisplayName("a model's registration leaves with its run -- the catalog keeps the platform's rows alone (L4b)")
-    void aModelsRowsLeaveWithItsRun() throws SQLException {
+    void aModelsRowsLeaveWithItsRun() {
         // the process's catalog is made once with the platform's rows; each run registers its model's own in a
         // transaction rolled back when the run ends (docs/SYSTEM_CATALOG_DESIGN_2026_11_08.md 4.5): a model run after
         // another sees none of the other's classes, and a model run twice sees its own once

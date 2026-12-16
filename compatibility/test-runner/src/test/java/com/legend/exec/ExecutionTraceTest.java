@@ -51,7 +51,7 @@ class ExecutionTraceTest {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) {
+        public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
             told.add("columns");
         }
 
@@ -134,8 +134,8 @@ class ExecutionTraceTest {
             }
 
             @Override
-            public void columns(List<ExecutionPlan.Column> columns) throws IOException {
-                writer.columns(columns);
+            public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
+                writer.columns(columns, units);
             }
 
             @Override

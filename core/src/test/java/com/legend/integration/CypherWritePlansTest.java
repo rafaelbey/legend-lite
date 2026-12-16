@@ -10,8 +10,10 @@ import com.legend.testing.Lean;
 
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testcases.CypherAnswers;
 import com.legend.testcases.CypherGraph;
@@ -19,8 +21,6 @@ import com.legend.testcases.SqlParity;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringWriter;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,9 +51,9 @@ class CypherWritePlansTest {
         CypherGraph.Inferred inferred = CypherGraph.infer(GRAPH, CypherGraph.Realization.NATIVE);
         CypherGraph.Native store = java.util.Objects.requireNonNull(inferred.nativeStore());
         String model = CypherGraph.model(inferred, PLATFORM.connectionBody());
-        try (Connection session = PLATFORM.open()) {
+        try (Sessions.Session session = PLATFORM.openSession()) {
             SqlParity.seed(PLATFORM, session, store.tables());
-            try (Statement s = session.createStatement()) {
+            try (Fixture s = Fixture.on(session)) {
                 for (String view : store.views()) {
                     s.execute(view);
                 }
@@ -102,7 +102,7 @@ class CypherWritePlansTest {
                         com.legend.Compiler.parseQuery(island(detach)));
                 com.legend.executionplan.ExecutionPlan ran = com.legend.Execution.run(typed, CypherGraph.RUNTIME,
                         new com.legend.exec.SessionSource.None("a program that writes opens no query session"),
-                        PlanSessions.of(com.legend.testbackend.TestSessions.over(session)),
+                        PlanSessions.of(session),
                         com.legend.exec.ProductRun.Establish.DECLARED_SETUP, new com.legend.result.Output.JsonRows(answer));
                 assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION, ran.answerShape(), detach);
                 return graph(session, model);
@@ -123,7 +123,7 @@ class CypherWritePlansTest {
         String keyed = CypherGraph.model(inferred, PLATFORM.connectionBody());
         String model = keyed.replace("Table nodes (id BIGINT PRIMARY KEY,", "Table nodes (id BIGINT,");
         assertTrue(!model.equals(keyed), "the store's nodes declared no key to take away");
-        try (Connection session = PLATFORM.open()) {
+        try (Sessions.Session session = PLATFORM.openSession()) {
             Exception e = assertThrows(Exception.class, () -> executed(session, model, "CREATE (:N {name: 'c'})"));
             assertTrue(String.valueOf(e.getMessage()).contains("does not declare id its primary key"),
                     String.valueOf(e.getMessage()));
@@ -140,18 +140,17 @@ class CypherWritePlansTest {
     }
 
     /** {@code work} in a transaction rolled back after (each statement leaves the graph as it was). */
-    private static <T> T inTransaction(Connection session, Work<T> work) throws Exception {
-        session.setAutoCommit(false);
+    private static <T> T inTransaction(Sessions.Session session, Work<T> work) throws Exception {
+        com.legend.testbackend.TestSessions.begin(session);
         try {
             return work.run();
         } finally {
-            session.rollback();
-            session.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(session);
         }
     }
 
     /** The statement's rows by its execution, read as the twin reads lite's JSON rows ({@link Lean#run}). */
-    private static List<String> executed(Connection session, String model, String cypher) throws Exception {
+    private static List<String> executed(Sessions.Session session, String model, String cypher) throws Exception {
         Lean.Result r = Lean.run(model, island(cypher), CypherGraph.RUNTIME, session);
         List<String> rows = new ArrayList<>();
         for (var row : r.rows()) {
@@ -167,12 +166,12 @@ class CypherWritePlansTest {
 
     /** The statement's rows by its plan, run on {@code session} (its transaction joined): its typed rows, each row's
      *  cells as text in the relation's order (as {@link #executed} spells the execution's). */
-    private static List<String> planned(Connection session, String model, String cypher) throws Exception {
+    private static List<String> planned(Sessions.Session session, String model, String cypher) throws Exception {
         ExecutionPlan plan = com.legend.Compiler.query(com.legend.Compiler.compileModel(model), island(cypher))
                 .executionPlan(CypherGraph.RUNTIME);
         assertTrue(plan.root() instanceof ExecutionPlan.Sequence, cypher);
         List<String> rows = new ArrayList<>();
-        for (List<Object> row : com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(session)), java.util.UUID.randomUUID()).rows()) {
+        for (List<Object> row : com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.of(session), java.util.UUID.randomUUID()).rows()) {
             List<String> cells = new ArrayList<>();
             for (Object value : row) {
                 cells.add(String.valueOf(value));
@@ -184,7 +183,7 @@ class CypherWritePlansTest {
     }
 
     /** The graph as the statement left it: each node's labels and properties, each relationship's type. */
-    private static List<String> graph(Connection session, String model) throws Exception {
+    private static List<String> graph(Sessions.Session session, String model) throws Exception {
         List<String> out = new ArrayList<>(executed(session, model,
                 "MATCH (n) RETURN labels(n) AS l, n.name AS name, n.num AS num, n.i AS i"));
         out.addAll(executed(session, model, "MATCH (a)-[r]->(b) RETURN a.name AS a, type(r) AS t, b.name AS b"));

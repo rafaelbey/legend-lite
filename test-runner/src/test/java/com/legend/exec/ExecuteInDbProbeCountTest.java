@@ -14,9 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Proxy;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,11 +33,11 @@ class ExecuteInDbProbeCountTest {
             "{| let c = ^meta::external::store::relational::runtime::TestDatabaseConnection("
                     + "type=meta::relational::runtime::DatabaseType." + Databases.PLATFORM.name() + ");\n";
 
-    private static Connection real;
+    private static Sessions.Session real;
 
     @BeforeAll
     static void open() throws Exception {
-        real = TestBackends.platform().open();
+        real = TestBackends.platform().openSession();
     }
 
     @AfterAll
@@ -51,30 +48,6 @@ class ExecuteInDbProbeCountTest {
     /** Every SQL string executed through the proxied connection. */
     private static List<String> executed;
 
-    private static Connection counting(Connection target) {
-        return (Connection) Proxy.newProxyInstance(
-                ExecuteInDbProbeCountTest.class.getClassLoader(),
-                new Class<?>[] {Connection.class},
-                (proxy, method, args) -> {
-                    Object r = method.invoke(target, args);
-                    if (r instanceof Statement st
-                            && method.getName().equals("createStatement")) {
-                        return Proxy.newProxyInstance(
-                                ExecuteInDbProbeCountTest.class.getClassLoader(),
-                                new Class<?>[] {Statement.class},
-                                (p2, m2, a2) -> {
-                                    if (a2 != null && a2.length > 0
-                                            && a2[0] instanceof String sql
-                                            && m2.getName().startsWith("execute")) {
-                                        executed.add(sql);
-                                    }
-                                    return m2.invoke(st, a2);
-                                });
-                    }
-                    return r;
-                });
-    }
-
     private static long probes() {
         return executed.stream()
                 .filter(sql -> sql.toLowerCase(Locale.ROOT).contains("limit 0"))
@@ -83,7 +56,8 @@ class ExecuteInDbProbeCountTest {
 
     private static Lean.Result run(String tail) throws Exception {
         executed = new ArrayList<>();
-        return Program.last(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET + tail, StorelessRuntime.RUNTIME, counting(real));
+        return Program.last(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET + tail, StorelessRuntime.RUNTIME,
+                com.legend.testbackend.TestSessions.recording(real, executed));
     }
 
     @Test

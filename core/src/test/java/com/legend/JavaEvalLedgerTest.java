@@ -596,6 +596,13 @@ class JavaEvalLedgerTest {
                     // reader's parse of such a cell, the token kept to be written back; nothing computed
                     "NonFiniteJson.java",
                     "Statements.java", "JdbcStatements.java",
+                    // 2026-12-14, the serving path's step 8 (PR #276; D16, built on the recommendation put to the user):
+                    // DuckDB read through its C library (//duckdb) in place of its JDBC driver, the JDBC funnel's three
+                    // halves for it -- DuckDbSessions a session over the binding opened and closed, DuckDbStatements a
+                    // plan's text prepared, bound, run and its rows streamed (JdbcStatements' shape), DuckDbDecode a
+                    // chunk's vectors read into the plan's typed cells by its columns (JdbcDecode's carriage, counted in
+                    // WriterCarriageGuardTest's register). No value is computed or compared: the database executes
+                    "DuckDbSessions.java", "DuckDbStatements.java", "DuckDbDecode.java",
                     // ExecutionResult.java renamed TypedSide.java 2026-10-29 (the result boundary program's track D: the
                     // judges' collected side, its old-door role gone); Executor.java left 2026-10-27: deleted (phase 5)
                     // leg 3.4 (2026-09-20): the body's DEFERRED verdict
@@ -619,6 +626,22 @@ class JavaEvalLedgerTest {
                     // session's product checked, a declared connection or a private
                     // in-memory database opened; reads names, computes nothing
                     "Sessions.java",
+                    // 2026-12-15, the serving path's phase 2.2: the one place a request waits for a thing it shares with
+                    // other requests (a kept session's turn, the system catalog's), in the order asked, each wait read
+                    // against its run's control and ended got, busy, stopped or with the server's stop. It orders
+                    // threads; it sends nothing, and no value is evaluated, produced or compared
+                    "Wait.java",
+                    // 2026-12-13, the serving path's D27 (ruled that day: "a file kept open across requests, closed
+                    // when idle, opened read-only where lite only reads"; PR #276): a database file held open by one
+                    // connection across sessions, read-only for reads, read-write for a write, its holder closed when
+                    // idle. It opens and closes connections and counts the sessions on a file; it sends nothing, and
+                    // no value is evaluated, produced or compared. Renamed from KeptFiles.java 2026-12-13 (PR #276,
+                    // step 6, D35 ruled "3 - okay": one keeper for files and in-memory databases): it also keeps the
+                    // in-memory databases, lends them, closes one idle or past the most kept, and counts them; still
+                    // nothing sent, evaluated, produced or compared. Since layer 4 of the serving path (2026-12-15)
+                    // it keeps a server database's pooled connections too (lent in the order asked, closed when
+                    // dead, idle or past their lifetime): no value there either
+                    "Keeper.java",
                     // the dialect program's Phase 5 (2026-10-16, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md):
                     // each database's sessions in a connector of its own -- its driver's product name, the URL a
                     // declared connection opens, its private in-memory instance -- and Connectors the one place
@@ -1376,6 +1399,17 @@ class JavaEvalLedgerTest {
                             // heard by the server, which owns the file -- a JSON line of the texts it was given, nothing
                             // computed
                             "QueryLog.java",
+                            // (WriteStall.java, the write deadline of the Arrow data path's P0, decision 10: gone
+                            // 2026-12-12, the serving path's step 2 -- the deadline is the transport's idle timeout,
+                            // in Jetty's module, core/src/main/jetty, which is outside this register's folders; its
+                            // setting's bounds and words are Transport.Listen's)
+                            // 2026-12-12, the serving path's step 0 (docs/designs/2026-12-11-serving-path.md, signed
+                            // off by the user 2026-12-12): the contract between the server's routes and what carries
+                            // them (a request read, an answer written; a transport started and stopped) -- transport
+                            // only: no connection, no JDBC, no value computed. (JdkHttpTransport.java, the JDK's HTTP
+                            // server as its one transport: gone the same day with step 2 -- core names no transport;
+                            // Jetty's core carries the routes from its own module, //core:jetty_transport)
+                            "Exchange.java", "Transport.java",
                             // 2026-11-18, K2's server half (the user's ruling "Product root, edge opt-in"): the hook a
                             // module implements to offer the server a mount by its engine's name -- signatures only,
                             // no connection, no JDBC, no value computed (pinned in HookRulingTest)

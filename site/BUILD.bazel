@@ -77,8 +77,9 @@ js_binary(
 )
 
 # THE ONE-ORIGIN PROMISE, AS A TEST (the build rebuild's L1b, 2026-10-07): saved in Query, opened in DataCube, one
-# origin and no server, in the pinned Chromium. CI runs it on Linux only (the tag; gates-run.yml filters it on macOS
-# and Windows); a desk runs it anywhere.
+# origin and no server, in the pinned Chromium, wherever it is (a desk's too). CI runs it on Linux x86-64 alone: it is
+# gates/BUILD.bazel's `browser` lane's, which lanes_every_platform leaves out (CI where Bazel judges, PR 5, 2026-12-11;
+# from PR 3 of 2026-12-10 until then, a Linux x86-64 constraint; before it, CI's tag `ci-linux-only`).
 browser_test(
     name = "verify_test",
     size = "large",
@@ -87,7 +88,6 @@ browser_test(
         "//datacube:node_modules/playwright",
     ],
     entry_point = "verify.mjs",
-    tags = ["ci-linux-only"],
 )
 
 # `bazel run //site:verify`: the same by hand (manual, 2026-10-07)

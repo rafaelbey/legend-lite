@@ -1,0 +1,17 @@
+1 holder RO, session no props -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+2 holder RO, session RO -> 10
+3 holder RO, session READ_WRITE -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+4 RO session write -> FAIL SQLException: Invalid Input Error: Attempting to execute an unsuccessful or closed pending query result
+5 holder closed, a session still open reads -> 10
+6 all closed, RW opens -> 10
+7 holder RW, session no props -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+8 holder RW, session RO -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+9 RO on a missing file -> FAIL SQLException: IO Error: Cannot open database "<scratch>/d27probe/db2/missing.duckdb" in read-only mode: database does not exist
+10 RW (no props) on a missing file -> 1 created=true
+11 RO held: another process RO -> opened, count 10
+12 RO held: another process RW -> FAIL IO Error: Could not set lock on file "<scratch>/d27probe/db2/t.duckdb": Conflicting lock is held in /usr/lib/jvm/java-21-openjdk-amd64/bin/java (PID 12734). However, you would be able to open this database in read-only mode, e.g. by using the -readonly parameter in the CLI. See also https://duckdb.org/docs/stable/connect/concurrency
+RO access_mode: read_only
+RO delete: Invalid Input Error: Attempting to execute an unsuccessful or closed pending query result
+RW access_mode: read_write
+temp in RO: 10
+transaction in RO: ok

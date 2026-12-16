@@ -2,14 +2,12 @@ package com.legend.resolver;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.error.TypeInferenceException;
+import com.legend.exec.Sessions;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -139,24 +137,24 @@ class ResolveTemporalContextTest {
         return ResolvedSql.of(model, query);
     }
 
-    private static List<String> exec(String sql, String... ddl) throws SQLException {
+    private static List<String> exec(String sql, String... ddl) {
         List<String> rows = new ArrayList<>();
-        try (Connection conn = TestBackends.platform().open()) {
-            try (Statement st = conn.createStatement()) {
+        try (Sessions.Session conn = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(conn)) {
                 for (String d : ddl) {
                     st.execute(d);
                 }
             }
-            try (Statement st = conn.createStatement();
-                    ResultSet rs = st.executeQuery(sql)) {
-                int n = rs.getMetaData().getColumnCount();
+            try (Fixture st = Fixture.on(conn);
+                    Fixture.Read rs = st.read(sql)) {
+                int n = rs.columns().size();
                 while (rs.next()) {
                     StringBuilder sb = new StringBuilder();
                     for (int i = 1; i <= n; i++) {
                         if (i > 1) {
                             sb.append('|');
                         }
-                        sb.append(rs.getString(i));
+                        sb.append(rs.text(i));
                     }
                     rows.add(sb.toString());
                 }
@@ -168,7 +166,7 @@ class ResolveTemporalContextTest {
 
     @Test
     @DisplayName("an explicitly-dated sub-hop keeps ITS date — no root re-stamp")
-    void drilledDatedChainUsesHopDate() throws SQLException {
+    void drilledDatedChainUsesHopDate() {
         String sql = sqlOf(DRILL_MODEL, "|t::Order.all(%2015-06-06)"
                 + "->project([o|$o.mid.subq(%2013-06-01).sname], ['s'])"
                 + "->from(t::M, t::RT)");
@@ -191,7 +189,7 @@ class ResolveTemporalContextTest {
 
     @Test
     @DisplayName("a business context never filters a processing-milestoned slot table")
-    void crossDimensionSlotStaysUnfiltered() throws SQLException {
+    void crossDimensionSlotStaysUnfiltered() {
         String sql = sqlOf(XDIM_MODEL, "|x::Order.all(%2015-06-06)"
                 + "->project([o|$o.product.descr], ['d'])->from(x::M, x::RT)");
         assertFalse(sql.contains("in_z <=") || sql.contains("out_z >"),
@@ -238,7 +236,7 @@ class ResolveTemporalContextTest {
 
     @Test
     @DisplayName("a milestoned MID table stamps by the ambient context even when the target class is non-temporal")
-    void midTableStampsUnderNonTemporalTarget() throws SQLException {
+    void midTableStampsUnderNonTemporalTarget() {
         String sql = sqlOf(MID_MODEL, "|m::Acct.all(%2015-06-06)"
                 + "->project([a|$a.ref.rname], ['r'])->from(m::M, m::RT)");
         // the mid table has TWO versions of the same link — an unstamped
@@ -280,7 +278,7 @@ class ResolveTemporalContextTest {
 
     @Test
     @DisplayName("a lifted chain filter under != excludes parents with no matching child")
-    void liftedFilterUnderNotEqualExcludesUnmatchedParents() throws SQLException {
+    void liftedFilterUnderNotEqualExcludesUnmatchedParents() {
         // audit 14 F2: engine parks the outermost chain filter in the outer
         // WHERE for filter position; our in-join placement is row-identical
         // ONLY while not(equal) lowers strict-3VL (no IS NULL disjunct).

@@ -12,12 +12,12 @@ import com.legend.Compiler;
 import com.legend.database.Databases;
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
 import com.legend.testcases.PlanRoundTrip;
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -57,10 +57,10 @@ class ProductStatementsTest {
     }
 
     private static List<List<Object>> rows(ExecutionPlan plan) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             return com.legend.testing.PlanRows.of(plan, Map.of(), plan.sendsTheAnswer()
-                    ? PlanSessions.acquired(TestSessions.over(c), plan.answerSql().target())
-                    : PlanSessions.of(TestSessions.over(c)), java.util.UUID.randomUUID()).rows();
+                    ? PlanSessions.acquired(c, plan.answerSql().target())
+                    : PlanSessions.of(c), java.util.UUID.randomUUID()).rows();
         }
     }
 
@@ -283,8 +283,9 @@ class ProductStatementsTest {
                     throw new AssertionError("no callback");
                 }, new com.legend.exec.ProgramRunner.ProgramSink() {
                     @Override
-                    public void columns(List<ExecutionPlan.Column> columns) throws java.io.IOException {
-                        collector.columns(columns);
+                    public void columns(List<ExecutionPlan.Column> columns,
+                            List<com.legend.result.Batch.Unit> units) throws java.io.IOException {
+                        collector.columns(columns, units);
                     }
 
                     @Override

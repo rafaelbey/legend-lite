@@ -4,13 +4,13 @@
 package com.legend.integration;
 
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -25,10 +25,10 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         // the backend's own session set-up (the platform's: UTC)
-        try (var stmt = connection.createStatement()) {
+        try (var stmt = Fixture.on(connection)) {
             for (String sql : backend().sessionSetUp()) {
                 stmt.execute(sql);
             }
@@ -37,7 +37,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -45,7 +45,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a scalar integer is a VALUE answer of one Integer cell")
-    void scalarInteger() throws SQLException {
+    void scalarInteger() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|42", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, result.shape(), "Expected a VALUE answer for |42");
@@ -55,7 +55,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a scalar string is a VALUE answer of one String cell")
-    void scalarString() throws SQLException {
+    void scalarString() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|'hello'", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, result.shape());
@@ -64,7 +64,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a scalar boolean is a VALUE answer of one Boolean cell")
-    void scalarBoolean() throws SQLException {
+    void scalarBoolean() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|true", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, result.shape());
@@ -73,7 +73,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a scalar expression (1+2) is a VALUE answer")
-    void scalarExpression() throws SQLException {
+    void scalarExpression() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|1 + 2", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.VALUE, result.shape());
@@ -84,7 +84,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("model::Person.all()->project is a RELATION answer with the plan's columns")
-    void tabularGetAllProject() throws SQLException {
+    void tabularGetAllProject() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|model::Person.all()->project(~[firstName, lastName])->from(model::PersonMapping, test::TestRuntime)", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.RELATION, result.shape(), "Expected a RELATION answer for a project query");
@@ -96,7 +96,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("model::Person.all()->filter->project is a RELATION answer")
-    void tabularFilterProject() throws SQLException {
+    void tabularFilterProject() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|model::Person.all()->filter(p|$p.age > 25)->project(~[firstName, age])->from(model::PersonMapping, test::TestRuntime)", "test::TestRuntime", connection);
 
         assertEquals(ExecutionPlan.TdsResult.Shape.RELATION, result.shape());
@@ -107,7 +107,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("a VALUE answer is written as rows of one column named value")
-    void valueAnswerHasOneColumnNamedValue() throws SQLException {
+    void valueAnswerHasOneColumnNamedValue() {
         Lean.Result result = Lean.run(getCompletePureModelWithRuntime(), "|42", "test::TestRuntime", connection);
 
         assertEquals(1, result.columnCount());
@@ -119,7 +119,7 @@ public class ExecutionResultIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("the plan types every answer column")
-    void returnTypeNeverNull() throws SQLException {
+    void returnTypeNeverNull() {
         // a scalar
         Lean.Result scalar = Lean.run(getCompletePureModelWithRuntime(), "|99", "test::TestRuntime", connection);
         assertEquals("Integer", scalar.columns().get(0).type(), "a scalar's column is typed");

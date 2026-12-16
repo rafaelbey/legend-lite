@@ -8,16 +8,14 @@ import com.legend.Execution;
 import com.legend.exec.PlanSessions;
 import com.legend.exec.ProductRun;
 import com.legend.exec.SessionSource;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testing.Collector;
 import com.legend.result.Output;
-import com.legend.testbackend.TestSessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,31 +57,31 @@ class DataReleaseTest {
                 assertFalse(step instanceof ExecutionPlan.Load, db + ": no load of a payload's: " + step);
             }
             // the run: the write fails, the first write rolled back with the run; no table of a payload's
-            try (Connection c = DeliveryFixtures.session(db); Statement s = c.createStatement()) {
+            try (Sessions.Session c = DeliveryFixtures.session(db); Fixture s = Fixture.on(c)) {
                 RuntimeException failed = assertThrows(RuntimeException.class, () -> Execution.run(query, "x::RT",
-                        SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+                        SessionSource.given(c), PlanSessions.of(c),
                         ProductRun.Establish.DECLARED_SETUP, new Output.Rows(new Collector())), db.name());
                 assertTrue(String.valueOf(failed.getMessage()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*(primary|unique|constraint|duplicate).*"),
                         db + ": the write's key violation: " + failed.getMessage());
                 assertEquals(0, tablesNamed(db, s, "legend_data_%"), db + ": the session holds no payload's table");
-                try (ResultSet r = s.executeQuery("SELECT count(*) FROM T WHERE ID = 3")) {
+                try (Fixture.Read r = s.read("SELECT count(*) FROM T WHERE ID = 3")) {
                     r.next();
-                    assertEquals(0, r.getInt(1), db + ": the first write rolled back with the run");
+                    assertEquals(0, (int) r.integer(1), db + ": the first write rolled back with the run");
                 }
             }
         }
     }
 
     /** How many tables whose name is like {@code pattern} the session holds, temporary ones included. */
-    private static int tablesNamed(DatabaseType db, Statement s, String pattern) throws java.sql.SQLException {
+    private static int tablesNamed(DatabaseType db, Fixture s, String pattern) {
         String sql = switch (db) {
             case DuckDB -> "SELECT count(*) FROM duckdb_tables() WHERE lower(table_name) LIKE '" + pattern + "'";
             case H2 -> "SELECT count(*) FROM INFORMATION_SCHEMA.TABLES WHERE lower(TABLE_NAME) LIKE '" + pattern + "'";
             default -> throw new IllegalArgumentException(db.name());
         };
-        try (ResultSet r = s.executeQuery(sql)) {
+        try (Fixture.Read r = s.read(sql)) {
             r.next();
-            return r.getInt(1);
+            return (int) r.integer(1);
         }
     }
 }

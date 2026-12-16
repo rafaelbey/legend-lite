@@ -24,6 +24,8 @@ See [NOTICE](NOTICE) for the files and their notice.
 | [H2 Database Engine](https://h2database.com) | 2.1.214 | MPL-2.0 or EPL-1.0 (source: https://github.com/h2database/h2database) | core server |
 | [PostgreSQL JDBC Driver](https://jdbc.postgresql.org) | 42.7.13 | BSD-2-Clause | core server |
 | [sqlite-jdbc](https://github.com/xerial/sqlite-jdbc) | 3.47.1.0 | Apache-2.0; includes code under the Zentus BSD-style licence; SQLite itself is public domain | core server |
+| [Eclipse Jetty](https://jetty.org) (`jetty-server`, `jetty-http`, `jetty-io`, `jetty-util`) | 12.1.16 | EPL-2.0 or Apache-2.0, used under Apache-2.0; Copyright (c) 1995 Mort Bay Consulting Pty Ltd and others | core server |
+| [SLF4J](https://www.slf4j.org) API (`slf4j-api`), which Jetty logs through | 2.0.20 | MIT | core server |
 | [GraalVM Community Edition](https://www.graalvm.org) (Substrate VM and the JDK class library compiled into native images) | 25.0.2 | GPL-2.0 with the Classpath Exception; GraalVM's third-party licences | warehouse native server; DataCube app; `libcompiler`; Python wheel (licence files ship in its `.dist-info`) |
 | [zlib](https://zlib.net) | 1.3.2 | Zlib | native images (Linux) |
 | [TeaVM](https://teavm.org) class library, JSO and runtime | 0.15.0 | Apache-2.0 | WebAssembly planner and the SDLC page (`classes.wasm`, `wasm-gc-module-runtime.js`) |
@@ -64,6 +66,7 @@ Each of these components is copyright its holder, as below, and is licensed unde
 - fflate: Copyright (c) 2026 Arjun Barrett
 - react-icons: Copyright 2018 kamijin_fanta <kamijin@live.jp>
 - GitHub Octicons: Copyright (c) 2026 GitHub Inc.
+- SLF4J: Copyright (c) 2004-2023 QOS.ch
 - Feather: Copyright (c) 2013-2023 Cole Bemis
 - Ionicons: Copyright (c) 2015-present Ionic (http://ionic.io/)
 - Tabler Icons: Copyright (c) 2020-2026 Paweł Kuna

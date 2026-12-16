@@ -10,9 +10,6 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.test.PureTestRunner;
 import com.legend.test.PureTests;
 import com.legend.test.TestObserver;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Set;
 import com.legend.testbackend.TestBackend;
@@ -69,7 +66,7 @@ class FrameQuotedColumnTest {
         PureTests.Discovery found = PureTests.discover(parsed.model(), Set.of());
         PureTests.TestCase test = found.tests().stream()
                 .filter(t -> t.fqn().equals("l::classLetManyReaders")).findFirst().orElseThrow();
-        try (PureTestRunner runner = new PureTestRunner(ctx, "l::RT", () -> com.legend.testbackend.TestSessions.owning(fresh(backend)),
+        try (PureTestRunner runner = new PureTestRunner(ctx, "l::RT", () -> fresh(backend),
                 List.of(), found.setupsByPackage(), TestObserver.NONE,
                 com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.DATABASE))) {
             PureTestRunner.Result r = runner.run(test);
@@ -77,16 +74,11 @@ class FrameQuotedColumnTest {
         }
     }
 
-    private static Connection fresh(TestBackend backend) {
-        try {
-            Connection c = backend.open();
-            try (Statement st = c.createStatement()) {
-                st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, \"name\" VARCHAR(50))");
-                st.execute("INSERT INTO T VALUES (1, 'a'), (2, 'b'), (3, 'c')");
-            }
-            return c;
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
+    private static com.legend.exec.Sessions.Session fresh(TestBackend backend) {
+        com.legend.exec.Sessions.Session c = backend.openSession();
+        com.legend.testbackend.Fixture.on(c).executeAll(
+                "CREATE TABLE T (ID INTEGER PRIMARY KEY, \"name\" VARCHAR(50))",
+                "INSERT INTO T VALUES (1, 'a'), (2, 'b'), (3, 'c')");
+        return c;
     }
 }

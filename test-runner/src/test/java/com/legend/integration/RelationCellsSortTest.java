@@ -6,10 +6,10 @@ package com.legend.integration;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.error.AssertFailed;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Program;
-import java.sql.Connection;
-import java.sql.Statement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -45,9 +45,9 @@ class RelationCellsSortTest {
             """;
 
     /** Three trades, their ids and dates in different orders. */
-    private static Connection seeded() throws Exception {
-        Connection c = LaneFloor.backend().open();
-        try (Statement st = c.createStatement()) {
+    private static Sessions.Session seeded() throws Exception {
+        Sessions.Session c = LaneFloor.backend().openSession();
+        try (Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, D DATE)");
             st.execute("INSERT INTO T VALUES (1, '2016-02-04')");
             st.execute("INSERT INTO T VALUES (2, '2014-12-01')");
@@ -64,7 +64,7 @@ class RelationCellsSortTest {
     @Test
     @DisplayName("a relation's Integer and StrictDate cells sort as one list: the numbers, then the dates")
     void cellsSortNumbersThenDates() throws Throwable {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             answeredOrRefusedByName(() -> assertTrue(Program.run(MODEL,
                     body("[1, 2, 3, %2014-12-01, %2014-12-02, %2016-02-04]"), "m::RT", c).passed()));
         }
@@ -73,7 +73,7 @@ class RelationCellsSortTest {
     @Test
     @DisplayName("the sorted cells are in order: the same values in another order fail")
     void cellsOutOfOrderFail() throws Throwable {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             answeredOrRefusedByName(() -> {
                 try {
                     Program.run(MODEL, body("[1, 2, 3, %2016-02-04, %2014-12-01, %2014-12-02]"), "m::RT", c);

@@ -71,12 +71,14 @@ public final class Execution {
     /** {@link #runOnProjectDatabases(TypedQuery, String, String, Output)} with the run's parameter {@code values},
      *  bound at run to the plan's declared parameters, each its Pure type's Java value ({@code exec.PlanParameters}):
      *  lite's own execute route, {@code /api/lite/v1/execution/execute} (the edge program's H7; the orchestrator's Q2
-     *  ruling of 2026-11-17, "bind at RUN"). */
+     *  ruling of 2026-11-17, "bind at RUN"). The run under {@code control}, which its caller may stop from another
+     *  thread (the serving path's step 3, 2026-12-12: the server's request's, {@code Exchange#runControl}; a caller
+     *  that holds no such thread hands a control it keeps no reference to). */
     public static ExecutionPlan runOnProjectDatabases(TypedQuery typed,
             @com.legend.base.Nullable String runtimeFqn, @com.legend.base.Nullable String admittedSources,
-            java.util.Map<String, ?> values, Output output) throws IOException {
+            java.util.Map<String, ?> values, Output output, com.legend.base.RunControl control) throws IOException {
         return ProductRun.onProjectDatabases(typed.projectPlan(runtimeFqn), admittedSources, values, output,
-                java.util.UUID.randomUUID());
+                java.util.UUID.randomUUID(), control);
     }
 
     /** A query run as legend-lite's server runs it (legend-engine's {@code pure/v1/execution/execute}): planned, then

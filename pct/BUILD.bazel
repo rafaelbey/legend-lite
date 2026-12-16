@@ -10,6 +10,7 @@ load("//tools/mysql:defs.bzl", "EMBEDDED_MYSQL_COMPATIBLE")
 load("//tools/clickhouse:defs.bzl", "EMBEDDED_CLICKHOUSE_COMPATIBLE")
 load("//tools/postgres:defs.bzl", "EMBEDDED_POSTGRES_COMPATIBLE")
 load("//tools/mongodb:defs.bzl", "EMBEDDED_MONGODB_COMPATIBLE")
+load("//tools/platforms:defs.bzl", "LINUX_AND_MACOS")
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("//tools/generators:defs.bzl", "UPSTREAM_ROOTS", "UPSTREAM_TREES", "program_jvm_flags")
 load("//tools/java_run:defs.bzl", "java_run")
@@ -157,8 +158,9 @@ _SUITES = [
 # under lite's own rules (-Dlegend.harness.door=lite, the harness's one setting since L8 of 2026-12-02, PctPlanRoute: the product's style and default features, every
 # error in lite's own words), legend-pure's interpreter judging lite's answers by value, each by its LITE ledger
 # (Test_LegendLite_LiteRules_<Suite>Functions_PCT: its COMPAT rows with lite's own in their place, LiteRulesLedger).
-# Manual, in //gates:heavy (the compatibility owner's ruling of 2026-11-19: per push only if the PR's CI shows it fits
-# pct_duckdb's lane).
+# Manual (by name, never under //...), in the PR lane //gates:pct_more since 2026-12-10 (CI where Bazel judges, PR 5);
+# in //gates:heavy until then (the compatibility owner's ruling of 2026-11-19: per push only if the PR's CI shows it
+# fits).
 [junit_test(
     name = "pct_duckdb_lite_" + s.lower(),
     memory_mb = 4096,
@@ -273,8 +275,8 @@ test_suite(
 
 # THE SQLITE LANES — the five suites on SQLite (LEGENDLITE_PCT_BACKEND=sqlite), in-process and in memory through the
 # product's own driver (//core:drivers), with SQLite's OWN expected failures (Test_LegendLite_SQLite_*Functions_PCT),
-# as gate 7P's. Manual, in //gates:heavy (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §12): a per-push lane is the user's
-# call.
+# as gate 7P's. Manual (by name, never under //...), in the PR lane //gates:pct_more since 2026-12-10 (CI where Bazel
+# judges, PR 5; in //gates:heavy until then, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §12).
 [junit_test(
     name = "pct_sqlite_" + s.lower(),
     memory_mb = 4096,
@@ -295,9 +297,9 @@ test_suite(
 
 # THE MARIADB LANES — the five suites on MariaDB 11.4 (LEGENDLITE_PCT_BACKEND=mariadb), on a real server this JVM
 # starts from the pinned server Bazel unpacked (@embedded_mariadb, //testing EmbeddedMariaDb): no Docker. Each suite
-# carries MariaDB's OWN expected failures (Test_LegendLite_MariaDB_*Functions_PCT). Manual, in //gates:heavy
-# (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §13): a per-push lane is the user's call. Its driver, MariaDB Connector/J, is
-# this package's own (test-only).
+# carries MariaDB's OWN expected failures (Test_LegendLite_MariaDB_*Functions_PCT). Manual (by name, never under
+# //...), in the PR lane //gates:servers since 2026-12-10 (CI where Bazel judges, PR 5; in //gates:heavy until then,
+# docs/CLOUD_BACKENDS_PCT_2026_10_11.md §13). Its driver, MariaDB Connector/J, is this package's own (test-only).
 [junit_test(
     name = "pct_mariadb_" + s.lower(),
     memory_mb = 4096,
@@ -355,8 +357,9 @@ test_suite(
 
 # THE MYSQL LANES — the five suites on MySQL 8.4 (LEGENDLITE_PCT_BACKEND=mysql), on a real server this JVM starts from
 # the pinned server Bazel unpacked (@embedded_mysql, //testing EmbeddedMySql): no Docker. Each suite carries MySQL's
-# OWN expected failures (Test_LegendLite_MySQL_*Functions_PCT). Manual, in //gates:heavy
-# (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §14). Its driver is the MariaDB lanes' (MariaDB Connector/J speaks to MySQL).
+# OWN expected failures (Test_LegendLite_MySQL_*Functions_PCT). Manual (by name, never under //...), in the PR lane
+# //gates:servers since 2026-12-10 (CI where Bazel judges, PR 5; in //gates:heavy until then,
+# docs/CLOUD_BACKENDS_PCT_2026_10_11.md §14). Its driver is the MariaDB lanes' (MariaDB Connector/J speaks to MySQL).
 [junit_test(
     name = "pct_mysql_" + s.lower(),
     memory_mb = 4096,
@@ -384,9 +387,14 @@ test_suite(
 
 # THE TRINO LANES — the five suites on Trino 483 (LEGENDLITE_PCT_BACKEND=trino), on a real coordinator this JVM starts
 # from the pinned server Bazel unpacked (@embedded_trino, //testing EmbeddedTrino), its memory connector the catalog: no
-# Docker. Each suite carries Trino's OWN expected failures (Test_LegendLite_Trino_*Functions_PCT). Manual, in
-# //gates:heavy (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §18). The test JVM's heap is its own; the coordinator's 2 GB is a
-# child process's.
+# Docker. Each suite carries Trino's OWN expected failures (Test_LegendLite_Trino_*Functions_PCT). Manual (by name,
+# never under //...), in the PR lane //gates:servers since 2026-12-10 (CI where Bazel judges, PR 5; in //gates:heavy until
+# then, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §18). The test JVM's heap is its own; the coordinator's 2 GB is a
+# child process's. On Linux and macOS alone since 2026-12-11 (LINUX_AND_MACOS; the independent audit of #211, finding
+# M1): Trino 483 starts on no other OS. Its server's own check, TrinoSystemRequirements.verifyOsArchitecture (read with
+# javap from the pinned io.trino_trino-main-483.jar), prints "Trino requires Linux or Mac OS X (found %s)" and exits
+# 100, and //testing EmbeddedTrino starts that server's own main (io.trino.server.TrinoServer), so on Windows every
+# suite would fail on the coordinator's exit.
 [junit_test(
     name = "pct_trino_" + s.lower(),
     memory_mb = 4096,
@@ -398,6 +406,7 @@ test_suite(
     jvm_flags = ["-Dembedded.trino.root=$(rlocationpath @embedded_trino//:trino/TRINO_ROOT)"],
     select = ["--select-class=org.finos.legend.lite.pct.Test_LegendLite_Trino_%sFunctions_PCT" % s],
     tags = ["manual"],
+    target_compatible_with = LINUX_AND_MACOS,
     runtime_deps = [
         ":pct_tests_lib",
         "//core:drivers",
@@ -413,8 +422,9 @@ test_suite(
 
 # THE CLICKHOUSE LANES — the five suites on ClickHouse 25.8 (LEGENDLITE_PCT_BACKEND=clickhouse), on a real server this
 # JVM starts from the pinned static build Bazel unpacked (@embedded_clickhouse, //testing EmbeddedClickHouse): no Docker.
-# Each suite carries ClickHouse's OWN expected failures (Test_LegendLite_ClickHouse_*Functions_PCT). Manual, in
-# //gates:heavy (docs/CLOUD_BACKENDS_PCT_2026_10_11.md §19).
+# Each suite carries ClickHouse's OWN expected failures (Test_LegendLite_ClickHouse_*Functions_PCT). Manual (by name,
+# never under //...), in the PR lane //gates:servers since 2026-12-10 (CI where Bazel judges, PR 5; in //gates:heavy
+# until then, docs/CLOUD_BACKENDS_PCT_2026_10_11.md §19).
 [junit_test(
     name = "pct_clickhouse_" + s.lower(),
     memory_mb = 4096,
@@ -445,11 +455,28 @@ test_suite(
 # OWN expected failures (Test_LegendLite_<Cloud>_*Functions_PCT), as gate 7P's. The account's coordinates and
 # credentials come from the properties file LEGENDLITE_PCT_CLOUD_PROPERTIES names, inherited from the caller's
 # environment and never written into the repository or an action's key. So every target is:
-#   manual    -- out of //... and //gates:local: it needs an account, and a run costs money;
-#   external  -- never cached: its verdict is the account's, today;
-#   local     -- no sandbox and no remote execution: it reads that file and reaches the warehouse.
+#   manual           -- out of //... and //gates:local: it needs an account, and a run costs money;
+#   no-sandbox       -- it reads that file, outside the sandbox;
+#   requires-network -- it reaches the warehouse;
+#   no-remote-exec   -- it runs on the machine that holds the file.
+# CACHED, like every other test (2026-12-09, the user: "Yes of course we should cache everything on PR"): a PR's run
+# re-runs a cloud test only when its inputs change. Until then it was `external` and `local`, never cached: every push
+# to a PR labelled run-cloud re-ran all 36 cloud targets (about 28 minutes and the accounts' money, four times on PR
+# #170). The nightly runs them afresh and uploads their results (--config=nightly: --noremote_accept_cached, since the
+# simple nightly of 2026-12-09), so a change on the database's side is seen within a night, and the PRs after it find the
+# night's results in the cache. A change to how CI
+# picks the account (tools/cloud-lane-credentials.sh, gates-run.yml's credentials step) is no input of these tests:
+# a PR changing it is proven by the nightly, not by its own cached run.
 # Their drivers are product jars used by this package alone until the server opens these databases. Arrow (both
 # Databricks' and Snowflake's result format) reads direct buffers, which JDK 17+ opens only on request.
+# the cloud targets' tags, channel A's and channel B's (the reasons above)
+_CLOUD_TAGS = [
+    "manual",
+    "no-remote-exec",
+    "no-sandbox",
+    "requires-network",
+]
+
 _CLOUD_DRIVERS = {
     "bigquery": "@bigquery_jdbc//jar",
     "databricks": "@databricks_jdbc//jar",
@@ -469,11 +496,7 @@ _CLOUD_CLASSES = {
     env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
     jvm_flags = ["--add-opens=java.base/java.nio=ALL-UNNAMED"],
     select = ["--select-class=org.finos.legend.lite.pct.Test_LegendLite_%s_%sFunctions_PCT" % (_CLOUD_CLASSES[cloud], s)],
-    tags = [
-        "external",
-        "local",
-        "manual",
-    ],
+    tags = _CLOUD_TAGS,
     runtime_deps = [
         ":pct_tests_lib",
         "//core:drivers",
@@ -562,14 +585,9 @@ test_suite(
 # one, its PCT manifest for the same database (none for SQLite, MariaDB, MySQL or BigQuery). Each lane is judged by its
 # own ledger, exact (channelb/ledger.tsv: every failure with its text, ChannelBLedger; 2026-11-03). Each target carries what its channel A lane carries: the server Bazel
 # unpacked, the driver, the cloud's properties file. Manual, as their channel A lanes: the server lanes in
-# //gates:heavy, the cloud lanes outside every gate (a run needs the account and costs money).
+# //gates:servers (a PR lane since 2026-12-10; //gates:heavy until then), the cloud lanes in no PR lane (a run needs
+# the account and costs money).
 _LANE_MANIFEST = "@legend_engine_src//:legend-engine-xts-relationalStore/legend-engine-xt-relationalStore-dbExtension/legend-engine-xt-relationalStore-%s/legend-engine-xt-relationalStore-%s-PCT/src/main/resources/pct-manifests/relational-%s/%sFunctions_manifest.json"
-
-_CLOUD_TAGS = [
-    "external",
-    "local",
-    "manual",
-]
 
 # lane -> (its ledger classes' name, its suites, the engine's manifest directory or None, data, jvm_flags, deps, tags,
 # env_inherit, target_compatible_with)
@@ -626,7 +644,9 @@ _CHANNEL_B_LANES = {
         ],
         ["manual"],
         [],
-        [],
+        # Linux and macOS alone, as the Trino lanes above (2026-12-11, the independent audit of #211, finding M1: Trino
+        # 483's own verifyOsArchitecture exits 100 on any other OS)
+        LINUX_AND_MACOS,
     ),
     "clickhouse": (
         "ClickHouse",
@@ -650,21 +670,6 @@ _CHANNEL_B_LANES = {
     "bigquery": ("BigQuery", _SUITES, None, [], ["--add-opens=java.base/java.nio=ALL-UNNAMED"], ["//core:drivers", _CLOUD_DRIVERS["bigquery"]], _CLOUD_TAGS, ["LEGENDLITE_PCT_CLOUD_PROPERTIES"], []),
 }
 
-# P3 site 4's measurement (measure only, 2026-11-13, the orchestrator's go): what each lane's driver answers for a
-# date before Christ by each getter the decode could use (BcDateProbeTest); always passes, prints [bc-probe] lines.
-# The in-process lanes check the probe here; the cloud lanes run it in their own sessions.
-[junit_test(
-    name = "pct_bc_date_probe_%s" % lane,
-    memory_mb = 1024,
-    env = {"LEGENDLITE_PCT_BACKEND": lane},
-    env_inherit = inherit,
-    jvm_flags = flags,
-    select = ["--select-class=org.finos.legend.lite.pct.probe.BcDateProbeTest"],
-    tags = ["manual"] + tags,
-    runtime_deps = [":pct_tests_lib"] + deps,
-) for lane, (cls, suites, db, data, flags, deps, tags, inherit, compat) in _CHANNEL_B_LANES.items()
-    if lane in ("h2", "sqlite", "snowflake", "databricks", "bigquery")]
-
 _LANE_LEDGER = "src/test/java/org/finos/legend/lite/pct/Test_LegendLite_%s_%sFunctions_PCT.java"
 
 [junit_test(
@@ -687,7 +692,11 @@ _LANE_LEDGER = "src/test/java/org/finos/legend/lite/pct/Test_LegendLite_%s_%sFun
 # overload CI in general"; docs/records/build-both-judges-2026-12-06/BUILD.md): the LITE-PCT lane's rules
 # (-Dlegend.harness.door=lite: the product's options and settings, both judges isolated) on H2's Relation suite and
 # Postgres's five, each judged by its own rows of channelb/ledger.tsv (lanes h2-lite and postgres-lite). Per push inside
-# the existing PCT jobs (//gates:pct_h2, //gates:pct_postgres), never a job of their own; Linux only in CI for cost.
+# the existing PCT jobs (//gates:pct_h2, //gates:pct_postgres), never a job of their own. On every platform, the nightly's
+# included, since 2026-12-10 (CI where Bazel judges, PR 3: docs/records/ci-bazel-judges-2026-12-10/PLAN.md section 6.6):
+# a database's answer can depend on the machine (the arm64 stdDev row, #186), and Bazel fetches Postgres for all five
+# platforms (tools/postgres/postgres.bzl); until then CI ran them on Linux only, by the tag `ci-linux-only`, for a cost
+# no one recorded.
 _LITE_CHANNEL_B_LANES = {
     "h2": ["Relation"],
     "postgres": _SUITES,
@@ -707,7 +716,6 @@ _LITE_CHANNEL_B_LANES = {
     select = ["--select-class=org.finos.legend.lite.pct.channelb.ChannelB%sTest" % s],
     # Postgres's was manual, in //gates:heavy, from 2026-12-06 until lite's Postgres SQL stopped making the two judges
     # disagree on six bodies (follow-ups 5c3 and 5c4, fixed 2026-12-07: docs/records/build-postgres-b-2026-12-07/BUILD.md)
-    tags = ["ci-linux-only"],
     target_compatible_with = compat,
     upstream = True,
     runtime_deps = [":pct_tests_lib"] + deps,
@@ -893,7 +901,9 @@ write_source_files(
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nA Channel B discovery count moved -- bazel run //pct:update_ratchets, with the reason in the commit",
     files = {"src/test/resources/org/finos/legend/lite/pct/channelb/ratchets.tsv": ":ratchets"},
     tags = ["manual"],
-    # //:update_generated runs it too (a bump moves discovery); its diff test stays manual, gate 9 holds the file
+    # //:update_generated runs it too (a bump moves discovery). No diff test (the CI clean sheet, 2026-12-07, the user:
+    # "9 look okay to delete too"): gate 9's Channel B tests already fail when the committed file is stale
+    diff_test = False,
     visibility = ["//:__pkg__"],
 )
 

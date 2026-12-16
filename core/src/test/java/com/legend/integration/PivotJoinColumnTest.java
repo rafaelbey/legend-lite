@@ -3,6 +3,8 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -11,8 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,12 +50,12 @@ class PivotJoinColumnTest {
               ->sort(~total->descending())
             """;
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
-        try (var st = connection.createStatement()) {
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
+        try (var st = Fixture.on(connection)) {
             st.execute("CREATE TABLE T (region VARCHAR, desk VARCHAR, amt DOUBLE)");
             st.execute("INSERT INTO T VALUES ('EMEA','FX',10), ('EMEA','Rates',5),"
                     + " ('APAC','FX',100), (NULL,'Rates',7)");
@@ -63,12 +63,12 @@ class PivotJoinColumnTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
     @Test
-    void ordersByTheRightSidesColumn() throws SQLException {
+    void ordersByTheRightSidesColumn() {
         Lean.Result r = Lean.run(MODEL, QUERY, "local::RT", connection);
         int region = r.columns().stream().map(Lean.Column::name).toList().indexOf("region");
         int total = r.columns().stream().map(Lean.Column::name).toList().indexOf("total");

@@ -1,0 +1,20 @@
+import java.sql.*;
+import java.util.*;
+public class Spike3 {
+    public static void main(String[] a) throws Exception {
+        Properties p = new Properties();
+        p.setProperty("memory_limit", "200MiB");
+        String dir = "/tmp/claude-0/s/003675575947/scratchpad/spike37/nested/a/b-" + ProcessHandle.current().pid();
+        p.setProperty("temp_directory", dir);
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:", p); Statement s = c.createStatement()) {
+            try (ResultSet r = s.executeQuery("SELECT current_setting('memory_limit'), current_setting('temp_directory')")) { r.next(); System.out.println(r.getString(1) + " | " + r.getString(2)); }
+            s.execute("CREATE TABLE big AS SELECT i, md5(i::VARCHAR) AS n FROM range(12000000) t(i)");
+            System.out.println("spilled; folder exists: " + java.nio.file.Files.exists(java.nio.file.Path.of(dir)));
+        }
+        System.out.println("closed; folder exists: " + java.nio.file.Files.exists(java.nio.file.Path.of(dir)));
+        p.setProperty("memory_limit", "209715200B");
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:", p); Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT current_setting('memory_limit')")) { r.next(); System.out.println("bytes: " + r.getString(1)); }
+        catch (SQLException e) { System.out.println("bytes refused: " + e.getMessage()); }
+        System.out.println("total memory (JDK): " + ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize() / 1048576 + " MiB");
+    }
+}

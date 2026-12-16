@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.error.NotImplementedException;
+import com.legend.exec.Sessions;
 import com.legend.testing.EdgeProgram;
 import com.legend.testing.LaneFloor;
-import java.sql.Connection;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,7 +76,7 @@ class PlanHandleAtACompatibilityDoorTest {
     /** The class whose code makes the planner's refusals. */
     private static final String PLANNER = "com.legend.planner.StepAfterInlining";
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     /** A session as the compatibility door's plan declares it: legend-engine's connection data (its H2 settings,
      *  {@code MODE=LEGACY} and the rest), as {@code ServiceSessions} opens one; exec refuses a session that has others
@@ -84,12 +84,12 @@ class PlanHandleAtACompatibilityDoorTest {
      *  H2 lane's run of the one test that runs the plan was refused on. */
     @BeforeEach
     void setUp() throws Exception {
-        connection = LaneFloor.backend().open(com.legend.edge.PureText.ENGINE_CONNECTION_DATA);
+        connection = LaneFloor.backend().openSession(com.legend.edge.PureText.ENGINE_CONNECTION_DATA);
     }
 
     @AfterEach
     void tearDown() throws Exception {
-        if (connection != null && !connection.isClosed()) {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }

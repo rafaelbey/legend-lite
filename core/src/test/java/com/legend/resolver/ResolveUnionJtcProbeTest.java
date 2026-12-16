@@ -3,17 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,12 +70,12 @@ class ResolveUnionJtcProbeTest {
             Runtime j::RT { mappings: [j::M]; }
             """).formatted(UNION_FQN, UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE PersonMaster (ID INTEGER, firstName VARCHAR, lastName VARCHAR, FirmID INTEGER)");
             st.execute("CREATE TABLE PersonAdditional (ID INTEGER, otherName VARCHAR, extrainfo VARCHAR)");
             st.execute("CREATE TABLE FirmSet1 (ID INTEGER, name VARCHAR)");
@@ -92,7 +90,7 @@ class ResolveUnionJtcProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -100,17 +98,17 @@ class ResolveUnionJtcProbeTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -120,7 +118,7 @@ class ResolveUnionJtcProbeTest {
 
     @Test
     @DisplayName("union JTC props + routed firm in filter and project")
-    void jtcAndRoutedFilterProject() throws SQLException {
+    void jtcAndRoutedFilterProject() {
         String sql = sqlOf("j::Person.all()"
                 + "->filter(p|($p.extraInformation == 'Not Available')"
                 + " && !$p.firm.legalName->isEmpty())"

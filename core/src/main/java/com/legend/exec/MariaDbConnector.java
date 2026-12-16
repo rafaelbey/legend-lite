@@ -59,4 +59,19 @@ class MariaDbConnector implements DatabaseConnector {
         throw new IllegalArgumentException(type() + " is a server: its storeless runtime declares the session's"
                 + " coordinates (onServer)");
     }
+
+    /** {@inheritDoc} 1,000: asked for a fetch size, MariaDB Connector/J reads the answer as a cursor, with no transaction
+     *  and no property; 5,000,000 rows read under a heap of 96 MiB, the first row at 4 ms, where read whole they failed
+     *  that heap and took 473 MiB of a larger one (the serving path's step 4,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
+    @Override
+    public int fetchRows() {
+        return 1_000;
+    }
+
+    /** {@inheritDoc} No: its driver reads by its fetch size in autocommit (HOMEWORK.md 19). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

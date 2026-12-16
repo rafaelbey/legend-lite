@@ -3,14 +3,13 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Program;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 /**
  * TWO-HOP to-many emptiness in FILTER position (corpus testIsNotEmpty:
@@ -20,21 +19,21 @@ import java.sql.SQLException;
  */
 class ResolveDeepEmptinessProbeProgramTest {
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
+    static void setUp() {
         conn = ResolveDeepEmptinessProbeTest.seeded();
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
     @Test
     @DisplayName("CLASS-rooted frame read over the deep-emptiness filter (corpus shape)")
-    void classRootedFrameRead() throws SQLException {
+    void classRootedFrameRead() {
         String query = "{|let result = execute("
                 + "|e::Firm.all()->filter(f|$f.employees.locations->isNotEmpty()),"
                 + " e::M, e::RT.runtimeValue, []);"

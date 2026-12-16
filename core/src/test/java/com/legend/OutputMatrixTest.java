@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -124,7 +124,7 @@ class OutputMatrixTest {
                     for (PlanCases.Written output : OUTPUTS) {
                         String key = kind.name() + "/" + form + "/" + output + "/" + type;
                         String cell;
-                        try (Connection c = backend.open()) {
+                        try (Sessions.Session c = backend.openSession()) {
                             TypedQuery q = Compiler.query(ctx, query);
                             cell = cellOf(PlanCases.write(q.executionPlan("s::RT"), c, Map.of(), output::writer),
                                     output);

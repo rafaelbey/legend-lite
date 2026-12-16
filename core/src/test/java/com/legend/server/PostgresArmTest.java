@@ -8,10 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -48,15 +44,10 @@ class PostgresArmTest {
      *  operating-system account: give that account a login role on the test's own server. */
     private static void loginRole() throws Exception {
         String account = System.getProperty("user.name");
-        try (Connection admin = POSTGRES.open();
-                PreparedStatement exists = admin.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")) {
-            exists.setString(1, account);
-            try (ResultSet r = exists.executeQuery()) {
-                if (!r.next()) {
-                    try (Statement create = admin.createStatement()) {
-                        create.execute("CREATE ROLE \"" + account.replace("\"", "\"\"") + "\" LOGIN");
-                    }
-                }
+        try (com.legend.exec.Sessions.Session admin = POSTGRES.openSession();
+                com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(admin)) {
+            if (s.readBound("SELECT 1 FROM pg_roles WHERE rolname = ?", account).rows().isEmpty()) {
+                s.execute("CREATE ROLE \"" + account.replace("\"", "\"\"") + "\" LOGIN");
             }
         }
     }
@@ -84,14 +75,18 @@ class PostgresArmTest {
                     new com.legend.executionplan.ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(POSTGRES.type()), null),
                     java.util.List.of(),
                     java.util.List.of(), null, null, null));
-            statements.rows(com.legend.testbackend.Unplanned.sql("SELECT inet_server_port() AS port, 41 + 1 AS answer"),
+            statements.batches(com.legend.testbackend.Unplanned.sql("SELECT inet_server_port() AS port, 41 + 1 AS answer"),
                     java.util.List.of(),
                     java.util.List.of(), java.util.List.of(
                             new com.legend.executionplan.ExecutionPlan.Column("port", "Integer",
                                     new com.legend.executionplan.ExecutionPlan.Multiplicity(1, 1), null, null, null),
                             new com.legend.executionplan.ExecutionPlan.Column("answer", "Integer",
                                     new com.legend.executionplan.ExecutionPlan.Multiplicity(1, 1), null, null, null)),
-                    rows::add);
+                    16, batch -> {
+                        for (int r = 0; r < batch.size(); r++) {
+                            rows.add(batch.row(r));
+                        }
+                    });
             assertEquals(1, rows.size());
             assertEquals(java.util.List.of(String.valueOf(com.legend.testing.EmbeddedPostgres.shared().port()), "42"),
                     rows.get(0).stream().map(String::valueOf).toList());
@@ -114,9 +109,10 @@ class PostgresArmTest {
     @Test
     @DisplayName("a table and a schema named by reserved words seed and answer a query on Postgres (PARK-16)")
     void reservedNamesSeedAndAnswer() throws Exception {
-        try (Connection c = POSTGRES.open()) {
+        try (com.legend.exec.Sessions.Session c = POSTGRES.openSession()) {
             com.legend.testcases.ReservedNames.seedsAndAnswers(
-                    com.legend.testcases.ReservedNames.model(POSTGRES.connectionBody()), POSTGRES.dialect(), c);
+                    com.legend.testcases.ReservedNames.model(POSTGRES.connectionBody()), POSTGRES.dialect(),
+                    c);
         }
     }
 
@@ -142,8 +138,8 @@ class PostgresArmTest {
     void aPlanAnswersAsTodaysPaths() throws Exception {
         String model = PLANNED.formatted(POSTGRES.connectionBody());
         var ctx = com.legend.Compiler.compileModel(model);
-        try (Connection c = POSTGRES.open()) {
-            try (Statement s = c.createStatement()) {
+        try (com.legend.exec.Sessions.Session c = POSTGRES.openSession()) {
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c)) {
                 for (String sql : com.legend.setup.CsvSeed.sqls("default\nPLAN_T\nID,NAME,PRICE\n1,a,1.50\n"
                         + "2,O'Brien,---null---\n3,---null---,3.25\n", "s::DB", ctx,
                         POSTGRES.dialect())) {
@@ -220,7 +216,7 @@ class PostgresArmTest {
             // an enumeration parameter, compared through a value table of the column's codes
             String enums = com.legend.testcases.PlanCases.enumModel(POSTGRES.connectionBody(), "PLAN_E");
             var enumCtx = com.legend.Compiler.compileModel(enums);
-            try (Statement s = c.createStatement()) {
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c)) {
                 for (String sql : com.legend.setup.CsvSeed.sqls(com.legend.testcases.PlanCases.enumRows("PLAN_E"), "s::DB",
                         enumCtx, POSTGRES.dialect())) {
                     s.execute(sql);
@@ -255,7 +251,7 @@ class PostgresArmTest {
     /** {@code q}'s plan, run with its values, answers on {@code c} as today's path answers the query with a let of each,
      *  every output. */
     private static void assertPlanAnswersAsToday(String model, com.legend.compiler.element.ModelContext ctx,
-            com.legend.testcases.PlanCases.Parameterised q, Connection c) throws Exception {
+            com.legend.testcases.PlanCases.Parameterised q, com.legend.exec.Sessions.Session c) throws Exception {
         for (com.legend.testcases.PlanCases.Written output : com.legend.testcases.PlanCases.Written.values()) {
             com.legend.executionplan.ExecutionPlan plan = plan(ctx, q.withParameters());
             assertEquals(com.legend.testcases.PlanCases.today(model, q.withLets(), "s::RT", c, output),
@@ -295,8 +291,8 @@ class PostgresArmTest {
     @DisplayName("the test-data generator's seed orders a text key by its code points on Postgres (COLLATE \"C\")")
     void theSeedOrdersATextKeyByItsCodePoints() throws Exception {
         var ctx = com.legend.Compiler.compileModel(SEED.formatted(POSTGRES.connectionBody()));
-        try (Connection c = POSTGRES.open()) {
-            try (Statement s = c.createStatement()) {
+        try (com.legend.exec.Sessions.Session c = POSTGRES.openSession()) {
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c)) {
                 for (String sql : com.legend.setup.CsvSeed.sqls("default\nSEED_CODES\nCODE,N\nb,1\nB,2\na,3\nZ,4\n",
                         "seed::DB", ctx, POSTGRES.dialect())) {
                     s.execute(sql);
@@ -335,11 +331,11 @@ class PostgresArmTest {
     }
 
     /** {@code sql}'s first column, each row's text. */
-    private static java.util.List<String> column(Connection c, String sql) throws Exception {
+    private static java.util.List<String> column(com.legend.exec.Sessions.Session c, String sql) throws Exception {
         java.util.List<String> out = new java.util.ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            while (r.next()) {
-                out.add(r.getString(1));
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c)) {
+            for (java.util.List<String> row : s.texts(sql)) {
+                out.add(row.get(0));
             }
         }
         return out;

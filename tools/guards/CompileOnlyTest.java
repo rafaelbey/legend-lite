@@ -112,6 +112,17 @@ class CompileOnlyTest {
      */
     private static final Set<String> PRODUCT_TOOLS = Set.of("//rust/lite-ffi:lite_ffi");
 
+    /**
+     * The first-party targets outside {@code //tools} that an action takes as a tool, each with its reason: a file a
+     * build program loads on the machine it runs on, built by no first-party compile. A closed list: anything else
+     * the walk skips outside {@code //tools} is the product taken for a tool.
+     */
+    private static final Map<String, String> PRODUCT_FILES_AS_TOOLS = Map.of(
+            // 2026-12-15, the serving path's phase 6 (PR #316): the product reads DuckDB through its C library, so a
+            // _java_run program that reaches the product's DuckDB loads the library for the machine the action runs
+            // on, as it runs on that machine's Java runtime (tools/java_run/defs.bzl, _duckdb_library)
+            "//duckdb:library", "DuckDB's C library, a file out of DuckDB's own jar (jar_entry): no compile of ours");
+
     /** The fixture tier's targets, and the pair each must be flagged for. */
     private static final Map<String, String> FIXTURES = Map.of(
             "//tools/guards:compile_only_fixture_genrule", "genrule Genrule",
@@ -173,9 +184,11 @@ class CompileOnlyTest {
                 problems.add(tier + " did not stop at the tool " + tool + ": the exec test no longer matches");
             }
         });
-        // the walk must never take the product for a tool: every first-party target it skipped is under //tools
+        // the walk must never take the product for a tool: every first-party target it skipped is under //tools, or
+        // is one of the named files a build program loads (PRODUCT_FILES_AS_TOOLS)
         report.skipped.forEach((tier, labels) -> labels.stream()
-                .filter(l -> l.startsWith("//") && !l.startsWith("//tools/") && !PRODUCT_TOOLS.contains(l))
+                .filter(l -> l.startsWith("//") && !l.startsWith("//tools/") && !PRODUCT_TOOLS.contains(l)
+                        && !PRODUCT_FILES_AS_TOOLS.containsKey(l))
                 .forEach(l -> problems.add(tier + " skipped " + l + " as an exec-configuration tool")));
         // NO NODE IN THE BUILD: esbuild runs natively (tools/js/esbuild.bzl). A js_binary is Node's launcher, so any
         // rule of that kind in a build target means Node is back. Node run as some allowlisted kind's exec tool would

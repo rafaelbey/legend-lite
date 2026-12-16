@@ -6,12 +6,12 @@ package com.legend.exec;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.model.ConnectionSpecification;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,11 +43,11 @@ class PlanRunnerH2Test {
         DatabaseType other = TestBackends.inProcess().stream().map(TestBackend::type).filter(t -> t != H2).findFirst()
                 .orElseThrow();
         ExecutionPlan another = counting(inMemory("s::Other", other, new ConnectionSpecification.InMemory()), "T");
-        try (Connection h2 = TestBackends.of(H2).open()) {
+        try (Sessions.Session h2 = TestBackends.of(H2).openSession()) {
             // its loads established on the session it is acquired on (a caller's session as it is refuses a target that
             // loads: the re-audit's A-3, 2026-11-09)
             var otherDatabase = assertThrows(RuntimeException.class, () -> run(another, PlanSessions.acquired(
-                    com.legend.testbackend.TestSessions.over(h2), another.answerSql().target())));
+                    h2, another.answerSql().target())));
             assertTrue(otherDatabase.getMessage().contains("dialect/connection mismatch"), otherDatabase.getMessage());
         }
     }
@@ -87,11 +87,11 @@ class PlanRunnerH2Test {
         List<Number> numbers = List.of(new Number(1.1d, "1.1", null), new Number(new BigDecimal("2.50"), "2.50", "2.5"),
                 new Number(1e-6d, "0.000001", null), new Number(7L, "7", null), new Number(100L, "100", "1E+2"),
                 new Number(new BigDecimal("1000"), "1000", "1E+3"));
-        try (Connection h2 = TestBackends.of(H2).open()) {
+        try (Sessions.Session h2 = TestBackends.of(H2).openSession()) {
             for (Number n : numbers) {
                 String upstream = literalText(h2, n.literal());
                 String lite = PlanRunnerTest.run(declaredCast("Number", "DECFLOAT", null), Map.of("v", n.value()),
-                        PlanSessions.of(com.legend.testbackend.TestSessions.over(h2)));
+                        PlanSessions.of(h2));
                 assertEquals(n.pending() == null ? upstream : n.pending(), lite, n.literal() + " (upstream: " + upstream
                         + ")");
             }
@@ -100,18 +100,18 @@ class PlanRunnerH2Test {
             for (var e : dates.entrySet()) {
                 assertEquals(e.getValue(), PlanRunnerTest.run(declaredCast("Date", "TIMESTAMP(9)",
                         new ExecutionPlan.AsText()), Map.of("v", e.getKey()),
-                        PlanSessions.of(com.legend.testbackend.TestSessions.over(h2))), String.valueOf(e.getKey()));
+                        PlanSessions.of(h2)), String.valueOf(e.getKey()));
             }
             // an absent value: a null of the binding's type
             assertEquals(null, PlanRunnerTest.run(declaredCast("Number", "DECFLOAT", null), Map.of(),
-                    PlanSessions.of(com.legend.testbackend.TestSessions.over(h2))));
+                    PlanSessions.of(h2)));
         }
     }
 
-    private static String literalText(Connection c, String literal) throws Exception {
-        try (var st = c.createStatement(); var rs = st.executeQuery("SELECT CAST(" + literal + " AS VARCHAR)")) {
+    private static String literalText(Sessions.Session c, String literal) throws Exception {
+        try (var st = Fixture.on(c); var rs = st.read("SELECT CAST(" + literal + " AS VARCHAR)")) {
             rs.next();
-            return rs.getString(1);
+            return rs.text(1);
         }
     }
 
@@ -120,7 +120,7 @@ class PlanRunnerH2Test {
      *  a text plan's are; a rows plan is not run as a text. */
     @Test
     void typedRowsAreReadFromTheDriverByThePlansColumns() throws Exception {
-        try (Connection h2 = TestBackends.of(H2).open()) {
+        try (Sessions.Session h2 = TestBackends.of(H2).openSession()) {
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Declared(com.legend.planner.ConnectionPlans.of(inMemory("s::H2",
                     H2, new ConnectionSpecification.LocalH2(null))), null), List.of(), List.of(), null,
                 com.legend.testbackend.TestBackends.settings(H2), null);
@@ -135,7 +135,7 @@ class PlanRunnerH2Test {
                     new ExecutionPlan.Sql("SELECT CAST(? AS BIGINT) AS N, 'a' AS S, DATE '2024-01-02' AS D",
                             List.of(new ExecutionPlan.Slot("n", new ExecutionPlan.Binding.One("BIGINT", null))), target,
                             null)));
-            com.legend.testing.PlanRows rows = com.legend.testing.PlanRows.of(plan, Map.of("n", 7L), PlanSessions.of(com.legend.testbackend.TestSessions.over(h2)), java.util.UUID.randomUUID());
+            com.legend.testing.PlanRows rows = com.legend.testing.PlanRows.of(plan, Map.of("n", 7L), PlanSessions.of(h2), java.util.UUID.randomUUID());
             assertEquals(List.of(List.of(7L, "a", com.legend.values.PureDateLiteral.parse("2024-01-02"))), rows.rows());
             assertEquals(List.of("N", "S", "D"), rows.columns().stream().map(ExecutionPlan.Column::name).toList());
         }
@@ -153,7 +153,7 @@ class PlanRunnerH2Test {
 
     /** Runs of one target that start together set it up once: its two setup statements sent once, every run answered
      *  from that database (that a run waits for a setup in progress, and that another target's is not held up, is
-     *  HandleStoreTest's, deterministically). */
+     *  KeeperTest's, deterministically). */
     @Test
     void runsOfOneTargetThatStartTogetherSetItUpOnce() throws Exception {
         ExecutionPlan p = plan("SELECT CAST(COUNT(*) AS VARCHAR) FROM TOGETHER_T",

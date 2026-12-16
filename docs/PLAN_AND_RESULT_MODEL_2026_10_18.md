@@ -189,6 +189,11 @@ text ──compile──▶ ExecutionPlan (in memory, no JSON)
 - **Q3. Per-row formatting only** (F1): the database formats what the format needs per row, nothing more.
 - **Q4. One thread of control.** The runner pulls from the session and pushes to the sink; no queue, no second
   thread, no buffer of rows. Parallelism, if ever wanted, is the database's.
+  *Amended 2026-12-13 (the serving path's D21, its row in `docs/records/serving-path-2026-12-11/PLAN.md` section 9; the
+  user: "yes record them and add the follow-up before step 6"):* one exception, a run's stop. A thread that is not the
+  run's may call the driver's cancel of a statement the run has open (`base.RunControl`, JDBC's `Statement.cancel`,
+  which is made to be called so). It carries no row, sends no statement and decides nothing; the run's thread still does
+  every read and write.
 - **Q5. What may be held whole:** the parameters, the plan, one row, and the sink's own output buffer. Nothing else.
 - **Q6. The judges and the PCT adapter are consumers like any other:** collectors at the edge (S5), so a judge's
   verdict is a stream of one row, a side is a stream collected, and nothing in the product knows a judge exists.

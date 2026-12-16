@@ -4,7 +4,9 @@
 package com.legend.integration;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
@@ -13,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,43 +127,25 @@ class TsIslandTest {
     }
 
     /** {@code c} given the tables, as {@code backend}'s dialect writes them, and their rows. */
-    private static void seed(TestBackend backend, Connection c) throws java.sql.SQLException {
+    private static void seed(TestBackend backend, Sessions.Session c) {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(STORE).elements()
                 .stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
-        try (java.sql.Statement s = c.createStatement()) {
+        try (Fixture s = Fixture.on(c)) {
             for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
                 s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
             }
         }
-        // a driver that binds no java.time value (LocalDate, LocalDateTime; its connector's fact, as the plan runner
-        // reads it) takes a java.sql one; every other the java.time one, as SQLite's driver writes a java.sql.Date as
-        // its epoch milliseconds (2026-11-07, item 10)
-        boolean javaTime = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type())).decoding().bindsJavaTime();
-        String prices = backend.dialect().storedName(tables.get(0).name(), tables.get(0).quoted());
-        try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + prices + " VALUES (?, ?, ?)")) {
+        // the rows as the product loads model data: each cell its column's typed literal (a date its ISO text)
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
+            List<List<String>> prices = new ArrayList<>();
             for (Map.Entry<String, double[]> line : Map.of("AAA", AAA, "BBB", BBB).entrySet()) {
                 for (int i = 0; i < line.getValue().length; i++) {
-                    ps.setString(1, line.getKey());
-                    if (!javaTime) {
-                        ps.setDate(2, java.sql.Date.valueOf(FIRST.plusDays(i)));
-                    } else {
-                        ps.setObject(2, FIRST.plusDays(i));
-                    }
-                    ps.setDouble(3, line.getValue()[i]);
-                    ps.addBatch();
+                    prices.add(com.legend.testbackend.Fixture.cells(line.getKey(), FIRST.plusDays(i), line.getValue()[i]));
                 }
             }
-            ps.executeBatch();
-        }
-        String instruments = backend.dialect().storedName(tables.get(1).name(), tables.get(1).quoted());
-        try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + instruments + " VALUES (?, ?)")) {
-            for (String[] row : new String[][] {{"AAA", "T"}, {"BBB", "E"}}) {
-                ps.setString(1, row[0]);
-                ps.setString(2, row[1]);
-                ps.addBatch();
-            }
-            ps.executeBatch();
+            s.load(tables.get(0), prices);
+            s.load(tables.get(1), List.of(List.of("AAA", "T"), List.of("BBB", "E")));
         }
         // AAA's ticks: two moments each day, 10:00 and 15:00, at its close less 1 and its close. Written as the
         // dialect writes a date-time literal, never bound: a driver's own text for a bound date-time is not every
@@ -176,28 +159,17 @@ class TsIslandTest {
                         new com.legend.sql.SqlExpr.FloatLit(hour == 10 ? AAA[i] - 1 : AAA[i])));
             }
         }
-        try (java.sql.Statement s = c.createStatement()) {
+        try (Fixture s = Fixture.on(c)) {
             s.execute(backend.dialect().render(new com.legend.sql.SqlDml.InsertValues(null, tables.get(2).name(),
                     new com.legend.sql.NameQuoting(false, tables.get(2).quoted()), List.of(), java.util.Set.of(), ticks)));
         }
         // a cross-section (SECTION_ROWS): four instruments, a date of one, a close missing
-        String section = backend.dialect().storedName(tables.get(3).name(), tables.get(3).quoted());
-        try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + section + " VALUES (?, ?, ?)")) {
-            for (Object[] row : SECTION_ROWS) {
-                ps.setString(1, (String) row[0]);
-                if (!javaTime) {
-                    ps.setDate(2, java.sql.Date.valueOf(FIRST.plusDays((Integer) row[1])));
-                } else {
-                    ps.setObject(2, FIRST.plusDays((Integer) row[1]));
-                }
-                if (row[2] == null) {
-                    ps.setNull(3, java.sql.Types.DOUBLE);
-                } else {
-                    ps.setDouble(3, (Double) row[2]);
-                }
-                ps.addBatch();
-            }
-            ps.executeBatch();
+        List<List<String>> section = new ArrayList<>();
+        for (Object[] row : SECTION_ROWS) {
+            section.add(com.legend.testbackend.Fixture.cells(row[0], FIRST.plusDays((Integer) row[1]), row[2]));
+        }
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
+            s.load(tables.get(3), section);
         }
     }
 
@@ -231,10 +203,13 @@ class TsIslandTest {
             String query, Map<String, ?> values) throws Exception {
         ExecutionPlan plan = Compiler.query(model, query).executionPlan("ts::RT");
         String text;
-        // a server's database outlives a connection: each query its own workspace there (dropped as it closes)
-        try (Connection c = backend.inProcess() ? backend.open() : backend.openWorkspace()) {
-            seed(backend, c);
-            text = PlanCases.write(plan, c, values, PlanCases.Written.CSV::writer);
+        if (backend.inProcess()) {
+            try (Sessions.Session c = backend.openSession()) {
+                seed(backend, c);
+                text = PlanCases.write(plan, c, values, PlanCases.Written.CSV::writer);
+            }
+        } else {
+            text = PlanCases.write(plan, Workspaces.of(backend), values, PlanCases.Written.CSV::writer);
         }
         List<String> lines = new ArrayList<>(Arrays.asList(text.split("\r\n")));
         List<String> header = Arrays.asList(lines.remove(0).split(",", -1));
@@ -249,6 +224,57 @@ class TsIslandTest {
             out.add(row);
         }
         return out;
+    }
+
+    /**
+     * A SERVER DATABASE'S ONE WORKSPACE A JVM (each JVM a shard of the target): opened and seeded at the shard's first
+     * query, read by every query after it, dropped as the JVM exits. Every query reads the seeded tables and writes
+     * none, and the queries of a shard run one at a time. A workspace a query -- its schema, four tables and their rows
+     * -- was three quarters of the island's time on Snowflake: 2.8 s a query (the schema and its tables 1.1 s, their
+     * rows 1.3 s), 442 queries, where their statements compile in 234 s in all (timed on the account 2026-12-12, the
+     * lean SQL work, PR #258). A workspace whose seeding fails is dropped at once, and its failure is every later
+     * query's answer: no query of the shard opens another.
+     */
+    private static final class Workspaces {
+        private static final Map<String, com.legend.exec.Sessions.Session> OPEN = new java.util.HashMap<>();
+        private static final Map<String, RuntimeException> FAILED = new java.util.HashMap<>();
+
+        private Workspaces() {
+        }
+
+        static synchronized com.legend.exec.Sessions.Session of(TestBackend backend) {
+            RuntimeException failed = FAILED.get(backend.name());
+            if (failed != null) {
+                throw new IllegalStateException("this shard's workspace was not seeded", failed);
+            }
+            com.legend.exec.Sessions.Session c = OPEN.get(backend.name());
+            if (c == null) {
+                c = backend.openWorkspaceSession();
+                try {
+                    seed(backend, c);
+                } catch (RuntimeException e) {
+                    try {
+                        c.close();
+                    } catch (RuntimeException s) {
+                        e.addSuppressed(s);
+                    }
+                    FAILED.put(backend.name(), e);
+                    throw e;
+                }
+                OPEN.put(backend.name(), c);
+                com.legend.exec.Sessions.Session opened = c;
+                Runtime.getRuntime().addShutdownHook(new Thread(() -> drop(opened)));
+            }
+            return c;
+        }
+
+        private static void drop(com.legend.exec.Sessions.Session c) {
+            try {
+                c.close();
+            } catch (RuntimeException e) {
+                System.err.println("a workspace was not dropped as the JVM exited: " + e.getMessage());
+            }
+        }
     }
 
     /** {@code ts}'s rows and {@code pure}'s, the same on every in-process database -- {@code pure}'s where an item
@@ -1704,6 +1730,34 @@ class TsIslandTest {
     }
 
     @Test
+    void everyRowsFormRefusesALineOfSeveralRowsOnADate() throws Exception {
+        // the check once a line (the plan's step C2, docs/designs/2026-12-13-ts-line-check-once.md: its proof, a test of
+        // each checked word): every rows form checks its line right after it counts its rows, so each refuses PRICES
+        // read with no BY (AAA's and BBB's rows on each date, in no order) with S149's words, on every in-process
+        // database -- the words the test below does not name already (its mean, diff, returns, volatility,
+        // correlation, dickey_fuller, half_life, vol_swap_volatility)
+        List<String> oneLine = List.of("sum", "min", "max", "std", "var", "range", "drawdown", "max_drawdown",
+                "sharpe_ratio", "zscores");
+        List<String> twoLines = List.of("cov", "beta", "alpha", "r_squared", "residual", "hedge_ratio",
+                "tracking_error", "information_ratio", "up_capture", "down_capture");
+        for (TestBackend backend : backends()) {
+            for (String w : oneLine) {
+                String run = "|#TS{SELECT " + w + "(CLOSE, 3) AS v FROM PRICES ON DAY}#";
+                Exception e = assertThrows(Exception.class, () -> rows(backend, run), backend + ": " + w);
+                assertTrue(String.valueOf(e.getMessage()).contains("several rows on one date, which have no order: add BY"),
+                        backend + ": " + w + " refused by name: " + e.getMessage());
+            }
+            for (String w : twoLines) {
+                String run = "|#TS{SELECT " + w + "(p.CLOSE, q.CLOSE['AAA'], 3) AS v FROM PRICES p ON DAY,"
+                        + " PRICES q ON DAY BY SYMBOL}#";
+                Exception e = assertThrows(Exception.class, () -> rows(backend, run), backend + ": " + w);
+                assertTrue(String.valueOf(e.getMessage()).contains("several rows on one date, which have no order: add BY"),
+                        backend + ": " + w + " refused by name: " + e.getMessage());
+            }
+        }
+    }
+
+    @Test
     void wordsOfNObservationsOfALineOfSeveralRowsOnADateAreRefusedNamingTheFix() throws Exception {
         // the time model's D8 (the user, 2026-11-06: "Refuse, name the fix"): PRICES read with no BY has two rows on
         // each date (AAA's and BBB's) in no order, so a word that counts observations has no one answer there -- the
@@ -1766,6 +1820,22 @@ class TsIslandTest {
                 assertTrue(String.valueOf(e.getMessage()).contains("several rows on one date, which have no order: add BY"),
                         backend + ": " + q + " tied in its ramp, refused by name: " + e.getMessage());
             }
+        }
+    }
+
+    @Test
+    void aTieOnADateTheOtherLineLacksIsRefusedWhereLaterDatesMeet() throws Exception {
+        // the plan's step C2 (docs/designs/2026-12-13-ts-line-check-once.md, the proof): p is AAA's rows and BBB's first,
+        // so its first date has two rows; q is BBB's rows after that date, so the tie meets no row of q. The tie still
+        // orders p's later returns, which meet q's: refused, on every database, with the check in the line's filter as
+        // with the check in each value
+        for (TestBackend backend : backends()) {
+            String q = "|#TS{SELECT correlation(returns(p.CLOSE), returns(q.CLOSE), 3) AS c"
+                    + " FROM (PRICES WHERE SYMBOL = 'AAA' OR DAY = '2024-01-20') p ON DAY,"
+                    + " (PRICES WHERE SYMBOL = 'BBB' AND DAY > '2024-01-20') q ON DAY}#";
+            Exception e = assertThrows(Exception.class, () -> rows(backend, q), backend + ": a tie the other line lacks");
+            assertTrue(String.valueOf(e.getMessage()).contains("several rows on one date, which have no order: add BY"),
+                    backend + ": refused by name: " + e.getMessage());
         }
     }
 

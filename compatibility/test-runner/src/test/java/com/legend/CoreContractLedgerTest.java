@@ -311,7 +311,17 @@ class CoreContractLedgerTest {
     // and two of the port's join: RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver and
     // SqlDialect#csvLoad(LoadCsv) by testplan.EffectPlanner; ExecutionContext#quoteIdentifiers() is gone with main's
     // reader (ruling 54)
-    static final int TEST_ONLY_DOORS = 252;
+    // 255 -> 254 (2026-12-15, the serving path's phase 5, the one batch; a shrink): Batch#row is no door for the
+    // tests alone -- exec reads a keyed plan's keys from batches by it (PlanRunner.keyedOn), the reader a row at a
+    // time deleted. Count 9 holds at 1395: Batcher#row, Batcher#start and the batcher's three-argument
+    // constructor out; Batcher#batch, Batch#of and the two-argument constructor in
+    // 254 -> 251 (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured on the merged tree; a
+    // shrink, the net three of stage D): the list in the test's outputs holds the port's two
+    // (RustDialects#sharedRelationsInPlace(SqlQuery) by testplan.BodyDriver, SqlDialect#csvLoad(LoadCsv) by
+    // testplan.EffectPlanner) and no error constructor -- the port's core builds those from the Rust library's error
+    // records (the owner's ruling 48), as at stages C and D; not diffed against main's own list here; count 9 holds at
+    // 1395
+    static final int TEST_ONLY_DOORS = 251;
 
     static final Set<String> MACHINERY_PACKAGES = Set.of("com.legend.testplan", "com.legend.testexec",
             "com.legend.testexecutionplan", "com.legend.test", "com.legend.testdoor", "com.legend.probe");

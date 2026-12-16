@@ -4,13 +4,12 @@
 package com.legend.planner;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -68,12 +67,17 @@ class IsNumericProbeTest {
             var plan = Compiler.query(Compiler.compileModel(model(type)), query()).executionPlan("s::RT");
             String sql = plan.answerSql().statement();
             List<Boolean> got = new ArrayList<>();
-            try (Connection c = TestBackends.of(type).open(); Statement st = c.createStatement()) {
+            try (Sessions.Session c = TestBackends.of(type).openSession(); Fixture st = Fixture.on(c)) {
                 // the relation an inline row (no fixture written: FixtureWriteCensusTest), each text a literal
-                try (ResultSet rs = st.executeQuery(sql)) {
+                // the answer's columns named: the row's ID, then one verdict a text (SQLite reports a NULL verdict
+                // as NUMERIC, which the raw grid names no type for)
+                String[] kinds = new String[TEXTS.size() + 2];
+                java.util.Arrays.fill(kinds, "Boolean");
+                kinds[0] = "Integer";
+                try (Fixture.Read rs = st.readAs(sql, kinds)) {
                     rs.next();
                     for (int i = 0; i <= TEXTS.size(); i++) {
-                        Object v = rs.getObject(2 + i);
+                        Object v = rs.value(2 + i);
                         got.add(v == null ? null : v instanceof Boolean b ? b : ((Number) v).intValue() != 0);
                     }
                 }

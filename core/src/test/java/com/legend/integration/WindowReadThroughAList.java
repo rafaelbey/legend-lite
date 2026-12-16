@@ -3,11 +3,11 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -116,7 +116,7 @@ final class WindowReadThroughAList {
      *  refusal by name (its message holds the text named). */
     static void answered(TestBackend backend, Map<String, String> refused) throws Exception {
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (var shape : List.of(List.of(SPLIT_SORTED, SPLIT_SORTED_ROWS), List.of(CHUNKED, CHUNKED_ROWS),
                     List.of(GROUPED, GROUPED_ROWS))) {
                 String query = (String) shape.get(0);

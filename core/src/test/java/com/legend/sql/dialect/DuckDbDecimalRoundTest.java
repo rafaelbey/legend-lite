@@ -6,15 +6,13 @@ package com.legend.sql.dialect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.testbackend.Fixture;
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -32,10 +30,10 @@ class DuckDbDecimalRoundTest {
                 "a", null)));
         String sql = new DuckDb().render(q);
         assertTrue(!sql.contains("ROUND_EVEN"), sql);
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery(sql)) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession(); Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read(sql)) {
             assertTrue(rs.next());
-            return rs.getBigDecimal(1);
+            return rs.decimal(1);
         }
     }
 

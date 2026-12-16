@@ -6,22 +6,19 @@ import com.legend.queries.SavedCubes;
 import com.legend.queries.SavedQueries;
 import com.legend.json.Json;
 
-
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
-
 import java.io.*;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
  * Legend Studio Lite HTTP Server.
- * 
- * Uses Java's built-in com.sun.net.httpserver - no external dependencies.
- * 
+ *
+ * <p>Its routes speak a contract of the server's own ({@link Exchange}) and name no HTTP server (the serving path's
+ * step 0, docs/designs/2026-12-11-serving-path.md, signed off by the user 2026-12-12); what carries them is a
+ * {@link Transport}, which the core does not name: the shipped one is Jetty's core, in a module of its own that holds
+ * the server's {@code main} (the design's step 2, 2026-12-12; the JDK's built-in server until then).
+ *
  * Endpoints (lite's own; phase D's D1.0b, 2026-11-12: legend-engine's routes are the edge's, a {@link Mount} the
  * shipped server mounts only when configured -- {@code --engine legend-engine}, a {@link MountProvider} found by
  * ServiceLoader; K2's server half, the user's ruling of 2026-11-18: "Product root, edge opt-in"):
@@ -42,18 +39,24 @@ import java.util.regex.Pattern;
  */
 public class LegendHttpServer {
 
-    private final HttpServer server;
+    /** What carries the requests to {@link #handle} ({@link Transport}). */
+    private final Transport transport;
+    /** The routes, each under its path's prefix: filled where the server is made, read by {@link #handle}. */
+    private final List<Route> routes = new java.util.ArrayList<>();
     private final PureLspServer lspServer;
     private final Origins origins;
     /** The saved-query store {@code --query-store DIR} names, or null (its calls are then refused). */
     private final @com.legend.base.Nullable SavedQueries queryStore;
     /** DataCube's saved pages, beside the queries ({@code DIR/dataCube}; the program's B6), or null. */
     private final @com.legend.base.Nullable SavedCubes cubeStore;
-    /** The product door with its run's parameter values, its file: sources fenced to the folders the server's startup
-     *  settings name, none when they name none ({@link #sources}; the user's ruling of 2026-11-10): {@code query/run}'s
-     *  ({@link LiteV1Planning#queryRun}; the edge program's H7 and lite's API v1, 2026-11-17). */
-    private final LiteV1Planning.Runner liteRunner;
+    /** The folders the server's startup settings name, to which {@code query/run}'s file: sources are fenced, none
+     *  when they name none ({@link #sources}; the user's ruling of 2026-11-10): each request's runner is made from them
+     *  with the request's run control ({@link LiteV1Planning#queryRun}; the edge program's H7 and lite's API v1,
+     *  2026-11-17; the serving path's step 3). */
+    private final String liteSources;
 
+    /** How long a request at lite's own door waits for a database other requests hold before it is answered busy. */
+    private final java.time.Duration busyWait;
     /**
      * A module of routes the server mounts beside lite's own (phase D's D1.0b, 2026-11-12): everything under its
      * {@link #prefix}, answered by {@link #answer}. Lite's own server mounts none; the shipped binary's root, the edge's
@@ -70,9 +73,10 @@ public class LegendHttpServer {
             return false;
         }
 
-        /** The answer of one request: its method, path, raw query string (or null) and body. */
-        LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery, String body)
-                throws IOException;
+        /** The answer of one request: its method, path, raw query string (or null) and body; a streamed answer's body
+         *  written to {@code response} ({@link LiteV1Api.Response}: the Arrow data path's P0, 2026-12-07). */
+        LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery, String body,
+                LiteV1Api.Response response) throws IOException;
     }
 
     /** What the server hands a module it mounts: its file fence and its stores. */
@@ -80,44 +84,65 @@ public class LegendHttpServer {
             @com.legend.base.Nullable SavedCubes cubeStore) {
     }
 
+    /**
+     * What a mount hands the server, plain data: its {@code modules}, and {@code runs}, the paths under them whose
+     * routes run a query on a database (a request's decoded path starts with one). The server hands the paths on to
+     * its transport, which bounds how many such requests are inside at once ({@link Transport.Binder},
+     * {@link Transport.Limits#queries}: the serving path's step 2, 2026-12-12); nothing else reads them, and no route
+     * is chosen by them.
+     */
+    public record Mounted(List<Routes> modules, List<String> runs) {
+        public Mounted {
+            modules = List.copyOf(modules);
+            runs = List.copyOf(runs);
+        }
+    }
+
     /** The modules a server mounts, made from its {@link Context}. */
     @FunctionalInterface
     public interface Mount {
-        List<Routes> routes(Context context);
+        Mounted routes(Context context);
     }
 
     /** Lite's own server: no module beside its own routes. */
-    public static final Mount LITE = context -> List.of();
+    public static final Mount LITE = context -> new Mounted(List.of(), List.of());
 
-    /** On the loopback interface, loopback origins only: the development server, reading no file: source. */
-    public LegendHttpServer(int port) throws IOException {
-        this(port, java.net.InetAddress.getLoopbackAddress(), Origins.LOOPBACK, null);
-    }
+    /** Lite's own routes that run a query on a database ({@link Mounted#runs}'s meaning): {@code query/run}. */
+    static final List<String> RUNS = List.of("/api/lite/v1/query/run");
 
-    /** {@code queryStore}: the directory {@code --query-store DIR} names -- the saved queries in it, DataCube's saved
-     *  pages in its {@code dataCube} -- or null, every call of the store's then refused. No file: source is read. */
-    public LegendHttpServer(int port, java.net.InetAddress bind, Origins origins,
-            java.nio.file.@com.legend.base.Nullable Path queryStore) throws IOException {
-        this(port, bind, origins, queryStore, NO_SOURCES);
-    }
+    /** The paths answered whatever is inside, under no limit of the transport's ({@link Transport.Binder}): health,
+     *  which whoever watches the server asks while every turn is taken (the serving path's step 2, D4). */
+    static final List<String> ALWAYS = List.of("/health");
 
-    /** {@link #LegendHttpServer(int, java.net.InetAddress, Origins, java.nio.file.Path)}, its file: sources read from
-     *  the folders {@code sources} names ({@link #sources}: {@code any}, {@code none}, or folders separated by the
-     *  platform's path separator). */
-    public LegendHttpServer(int port, java.net.InetAddress bind, Origins origins,
-            java.nio.file.@com.legend.base.Nullable Path queryStore, String sources) throws IOException {
-        this(port, bind, origins, queryStore, sources, LITE);
-    }
-
-    /** {@link #LegendHttpServer(int, java.net.InetAddress, Origins, java.nio.file.Path, String)} with {@code mount}'s
-     *  modules beside lite's own routes. */
-    public LegendHttpServer(int port, java.net.InetAddress bind, Origins origins,
-            java.nio.file.@com.legend.base.Nullable Path queryStore, String sources, Mount mount) throws IOException {
+    /**
+     * The server's routes, carried by the transport {@code transport} binds for them: the one constructor, and it
+     * names no HTTP server (the serving path's step 0; since step 2, 2026-12-12, the core holds no transport at all,
+     * and the constructors that took a port are gone with the JDK's server). {@code queryStore}: the directory
+     * {@code --query-store DIR} names -- the saved queries in it, DataCube's saved pages in its {@code dataCube} --
+     * or null, every call of the store's then refused. {@code sources}: the folders a model's file: sources may read
+     * ({@link #sources}: {@code any}, {@code none}, or folders separated by the platform's path separator).
+     * {@code mount}'s modules are served beside lite's own routes.
+     *
+     * <p>The settings are checked first, so a folder that is none refuses the start before anything is made. The
+     * transport is bound last, once the routes and the mount's modules are made, because it is handed the paths that
+     * run a query ({@link Mounted#runs}); until step 2 it was bound before the stores were opened.
+     *
+     * <p>{@code busyWait}: how long a request at lite's own door waits for a database other requests hold before it
+     * is answered busy ({@code --busy-wait}, {@link #busyWait}; the serving path's D13). The wait is this door's
+     * alone: a mounted module's door names none, so legend-engine's requests wait their turn (the user's ruling of
+     * 2026-12-15).
+     */
+    public LegendHttpServer(Origins origins, java.nio.file.@com.legend.base.Nullable Path queryStore, String sources,
+            Mount mount, Transport.Binder transport, java.time.Duration busyWait) throws IOException {
         // the folders validated once, where the server starts: a folder that is none refuses the start, never every
         // query after it (the A delta audit's 5, 2026-11-11)
         validateSources(sources);
-        this.liteRunner = ConnectionResolver.liteRunner(sources);
-        this.server = HttpServer.create(new InetSocketAddress(bind, port), 0);
+        if (busyWait.isNegative() || busyWait.compareTo(LONGEST_BUSY_WAIT) > 0) {
+            throw new IllegalArgumentException("--busy-wait must be from 0 to " + LONGEST_BUSY_WAIT.toSeconds()
+                    + ", not " + busyWait);
+        }
+        this.busyWait = busyWait;
+        this.liteSources = sources;
         this.lspServer = new PureLspServer();
         this.origins = origins;
         this.queryStore = queryStore == null ? null
@@ -125,9 +150,35 @@ public class LegendHttpServer {
         this.cubeStore = queryStore == null ? null
                 : new SavedCubes(new FileCubeRecords(queryStore.resolve("dataCube")), System::currentTimeMillis);
         setupRoutes();
-        for (Routes module : mount.routes(new Context(sources, this.queryStore, this.cubeStore))) {
+        Mounted mounted = mount.routes(new Context(sources, this.queryStore, this.cubeStore));
+        for (Routes module : mounted.modules()) {
             route(module.prefix(), new ModuleHandler(module));
         }
+        List<String> runs = new java.util.ArrayList<>(RUNS);
+        runs.addAll(mounted.runs());
+        this.transport = transport.bind(new Entry(), List.copyOf(runs), ALWAYS);
+    }
+
+    /** The wait before busy where the settings name none: a second (the serving path's D13; a setting since the
+     *  user's ruling of 2026-12-15). */
+    public static final java.time.Duration BUSY_WAIT = java.time.Duration.ofSeconds(1);
+
+    /** No wait before busy is longer than this. */
+    static final java.time.Duration LONGEST_BUSY_WAIT = java.time.Duration.ofHours(1);
+
+    /** {@code --busy-wait SECONDS} as written on the command line, or {@link #BUSY_WAIT} where the settings name
+     *  none (null): a whole number of seconds from 0, a request for a database in use refused at once, to 3600; any
+     *  other is refused by name, where the server is made. */
+    static java.time.Duration busyWait(@com.legend.base.Nullable String named) {
+        if (named == null) {
+            return BUSY_WAIT;
+        }
+        String text = named.strip();
+        if (!text.matches("[+]?[0-9]{1,4}") || Long.parseLong(text) > LONGEST_BUSY_WAIT.toSeconds()) {
+            throw new IllegalArgumentException("--busy-wait takes a whole number of seconds from 0 to "
+                    + LONGEST_BUSY_WAIT.toSeconds() + ", not " + named);
+        }
+        return java.time.Duration.ofSeconds(Long.parseLong(text));
     }
 
     /**
@@ -166,17 +217,72 @@ public class LegendHttpServer {
         }
     }
 
-    /** Every route passes the origin check first; a refused origin never reaches a handler. */
-    private void route(String path, HttpHandler handler) {
-        server.createContext(path, exchange -> {
-            String origin = exchange.getRequestHeaders().getFirst("Origin");
-            if (origin != null && !origins.allows(origin)) {
-                sendResponse(exchange, 403,
-                        "{\"error\":\"origin not allowed: " + Json.escape(origin) + "\"}");
-                return;
+    /** What answers the requests under one path. The server's own type and not {@link Transport.Handler}: a
+     *  transport knows one handler, the server's ({@link #handle}), and which route answers is none of its business. */
+    @FunctionalInterface
+    private interface RouteHandler {
+        void handle(Exchange exchange) throws IOException;
+    }
+
+    /** A handler and the prefix of the paths it answers. */
+    private record Route(String prefix, RouteHandler handler) {
+    }
+
+    /** {@code handler} answers every path that starts with {@code path}, unless a longer route's prefix does too
+     *  ({@link #handle}). A path that does not start with {@code /}, or one a route already has, is refused by name,
+     *  the server not made (as the JDK's server refused a context: an {@link IllegalArgumentException}). */
+    private void route(String path, RouteHandler handler) {
+        if (!path.startsWith("/")) {
+            throw new IllegalArgumentException("a route's path starts with '/', and this one does not: " + path);
+        }
+        for (Route r : routes) {
+            if (r.prefix().equals(path)) {
+                throw new IllegalArgumentException("two routes at one path: " + path);
             }
-            handler.handle(exchange);
-        });
+        }
+        routes.add(new Route(path, handler));
+    }
+
+    /**
+     * THE DOOR'S ENTRY FOR A REQUEST: what the transport is handed, and calls with each exchange. A class and not a
+     * method reference, so the one-seam scoreboard reads the transport's call (a method reference's later calls it
+     * cannot follow) and holds it against the door's named entries, {@code OneSeamScoreboardTest.DOOR_ENTRIES} (the
+     * user, 2026-12-12, of the serving path's one-seam question: "1 - option a").
+     */
+    private final class Entry implements Transport.Handler {
+        @Override
+        public void handle(Exchange exchange) throws IOException {
+            LegendHttpServer.this.handle(exchange);
+        }
+    }
+
+    /**
+     * ONE REQUEST ANSWERED: what a transport calls ({@link Transport.Handler}), and what a test calls with no socket.
+     * The route is the one with the longest prefix the request's decoded path starts with, by its characters and not
+     * its segments ({@code /healthz} is health's): the rule the JDK's server chose a context by, and the routes' own
+     * since the serving path's step 0. Every route passes the origin check first; a refused origin never reaches a
+     * handler. A path under no route is not found; with {@code /} always a route ({@link #setupRoutes}), that is a
+     * path that does not start with {@code /}, which the JDK's server answers itself and never hands over.
+     */
+    void handle(Exchange exchange) throws IOException {
+        String path = exchange.path();
+        Route chosen = null;
+        for (Route r : routes) {
+            if (path.startsWith(r.prefix()) && (chosen == null || r.prefix().length() > chosen.prefix().length())) {
+                chosen = r;
+            }
+        }
+        if (chosen == null) {
+            exchange.none(404);
+            return;
+        }
+        String origin = exchange.header("Origin");
+        if (origin != null && !origins.allows(origin)) {
+            sendResponse(exchange, 403,
+                    "{\"error\":\"origin not allowed: " + Json.escape(origin) + "\"}");
+            return;
+        }
+        chosen.handler().handle(exchange);
     }
 
     private void setupRoutes() {
@@ -186,11 +292,12 @@ public class LegendHttpServer {
         // lite's own API, v1 (lite's API v1 spec §2, 2026-11-17): one POST per operation, /api/lite/v1/<operation>
         // (LiteV1Api.route); legend-engine's pure/v1 routes are the edge's module, mounted by the shipped binary's root
         // (phase D's D1.0b, 2026-11-12; spec §6)
-        route("/api/lite/v1/", new LiteHandler(liteRunner));
+        route("/api/lite/v1/", new LiteHandler(liteSources, busyWait));
         // the saved queries and DataCube's saved pages at lite's own route, queries/ (spec §2 and §7: the same store and
         // the same records; the orchestrator's ruling of 2026-11-12: the store is the product's, legend-engine's
         // /api/pure/v1/query the edge's adapter over it)
-        route("/api/lite/v1/queries", new ModuleHandler(storeRoutes("/api/lite/v1/queries", queryStore, cubeStore)));
+        route("/api/lite/v1/queries",
+                new ModuleHandler(storeRoutes("/api/lite/v1/queries", queryStore, cubeStore)));
         // the current user, the store's (spec §2's user; the orchestrator's Q-b ruling of 2026-11-17)
         route("/api/lite/v1/user", new ModuleHandler(USER));
         route("/engine/diagram", new DiagramHandler());
@@ -203,32 +310,36 @@ public class LegendHttpServer {
 
         // CORS preflight for all routes
         route("/", exchange -> {
-            if ("OPTIONS".equals(exchange.getRequestMethod())) {
+            if ("OPTIONS".equals(exchange.method())) {
                 addCorsHeaders(exchange);
-                exchange.sendResponseHeaders(204, -1);
+                exchange.none(204);
             } else {
-                exchange.sendResponseHeaders(404, -1);
+                exchange.none(404);
             }
-            exchange.close();
         });
     }
 
-    private class LspHandler implements HttpHandler {
+    private class LspHandler implements RouteHandler {
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
+        public void handle(Exchange exchange) throws IOException {
             addCorsHeaders(exchange);
-            if ("OPTIONS".equals(exchange.getRequestMethod())) {
-                exchange.sendResponseHeaders(204, -1);
-                exchange.close();
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
                 return;
             }
-            if (!"POST".equals(exchange.getRequestMethod())) {
+            if (!"POST".equals(exchange.method())) {
                 sendResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
                 return;
             }
             try {
                 String body = readBody(exchange);
-                List<String> responses = lspServer.handleMessage(body);
+                // one message at a time: the LSP server's documents are one map, its handling not made for two threads
+                // (the handlers' pool, the Arrow data path's P0, 2026-12-07: an audit of the server's shared state
+                // found this map the one race)
+                List<String> responses;
+                synchronized (lspServer) {
+                    responses = lspServer.handleMessage(body);
+                }
                 if (responses.isEmpty()) {
                     sendResponse(exchange, 204, "");
                 } else if (responses.size() == 1) {
@@ -286,7 +397,7 @@ public class LegendHttpServer {
 
             @Override
             public LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery,
-                    String body) throws IOException {
+                    String body, LiteV1Api.Response response) throws IOException {
                 SavedQueries.Answer a = storeAnswer(prefix, queryStore, cubeStore, method, path, rawQuery, body);
                 SavedQueries.Refusal refusal = a.refusal();
                 if (refusal == null) {
@@ -329,7 +440,7 @@ public class LegendHttpServer {
 
     /** A mounted module's route ({@link Routes}): the CORS preflight answered, the body read RAW, the module's answer
      *  sent with its headers (none for a 204). */
-    private static final class ModuleHandler implements HttpHandler {
+    private static final class ModuleHandler implements RouteHandler {
         private final Routes module;
 
         ModuleHandler(Routes module) {
@@ -337,31 +448,237 @@ public class LegendHttpServer {
         }
 
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
+        public void handle(Exchange exchange) throws IOException {
             addCorsHeaders(exchange);
-            if ("OPTIONS".equals(exchange.getRequestMethod())) {
-                exchange.sendResponseHeaders(204, -1);
-                exchange.close();
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
                 return;
             }
             String body;
-            try (InputStream in = exchange.getRequestBody()) {
+            try (InputStream in = exchange.body()) {
                 body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
             // the RAW path for the query store, as its route read it before the modules (main's LegendHttpServer): it
             // decodes its own segments (SavedQueries' and SavedCubes' ids), so an encoded "../" stays one segment, a
             // refused id (#81's saved-pages test); the DECODED path for every other module, as pure/v1's handler read it
             // (the D part 1 audit's nit, 2026-11-15: a percent-encoded pure/v1 path 404ed)
-            LiteV1Api.Answer answer = module.answer(exchange.getRequestMethod(), module.rawPath()
-                    ? exchange.getRequestURI().getRawPath() : exchange.getRequestURI().getPath(),
-                    exchange.getRequestURI().getRawQuery(), body);
-            answer.headers().forEach((k, v) -> exchange.getResponseHeaders().add(k, v));
-            if (answer.status() == 204) {
-                exchange.sendResponseHeaders(204, -1);
-                exchange.close();
+            LiteV1Api.Response response = Streamed.of(exchange);
+            LiteV1Api.Answer answer = module.answer(exchange.method(), module.rawPath()
+                    ? exchange.rawPath() : exchange.path(), exchange.rawQuery(), body, response);
+            if (answer.status() == 204 && !(response instanceof Streamed s && s.opened())) {
+                answer.headers().forEach(exchange::header);
+                exchange.none(204);
                 return;
             }
-            sendResponse(exchange, answer.status(), answer.body(), answer.contentType());
+            respond(exchange, answer, response);
+        }
+    }
+
+    /**
+     * An answer sent: a streamed one's body finished ({@link Streamed}), a held one ({@link HeldWhole}: an HTTP/1.0
+     * client's) and any other in one piece. A streamed answer that failed is answered as its refusal while
+     * none of its body has gone, and cut short once some has: the handler throws with its body's stream open, which the
+     * transport answers by ending the connection with no end of the body sent ({@link Exchange}; the JDK's server: no
+     * terminal chunk, sun.net.httpserver.ServerImpl.Exchange#run), so no HTTP/1.1 client takes the part for the whole
+     * (the plan's decision 4, accepted by the owner 2026-12-09: "An explicit end-of-answer status on lite's own API
+     * comes later (#171). legend-engine's door keeps the cut, to match its format."). A route that answered
+     * {@link LiteV1Api.Answer#written} with no body opened, or opened one and answered a body of its own, is refused by
+     * name.
+     */
+    static void respond(Exchange exchange, LiteV1Api.Answer answer, LiteV1Api.Response response)
+            throws IOException {
+        if (response instanceof HeldWhole whole) {
+            sendWhole(exchange, whole.answer(answer));
+            return;
+        }
+        Streamed streamed = (Streamed) response;
+        if (!streamed.opened()) {
+            if (answer.isWritten()) {
+                throw new IllegalStateException("a route answered that it wrote its body, and opened none");
+            }
+            sendWhole(exchange, answer);
+        } else if (answer.status() == 200) {
+            if (!answer.isWritten()) {
+                throw new IllegalStateException("a route wrote a body and answered a body of its own too");
+            }
+            streamed.finish();
+        } else if (!streamed.committed()) {
+            sendWhole(exchange, answer);
+        } else {
+            // (no line of the server's own: stderr's prints are frozen until the trace switchboard exists,
+            // ObservabilityGuardrailTest; the JDK's server logs the throw at TRACE)
+            throw new IOException("the answer failed after its first bytes were sent, cut short (" + answer.status()
+                    + "): " + answer.json());
+        }
+    }
+
+    /** An answer sent in one piece, its headers with it. */
+    private static void sendWhole(Exchange exchange, LiteV1Api.Answer answer) throws IOException {
+        answer.headers().forEach(exchange::header);
+        sendResponse(exchange, answer.status(), answer.body(), answer.contentType());
+    }
+
+    /** An HTTP/1.0 client's answer, held whole ({@link Streamed#of}): its body a {@link LiteV1Api.Buffered}'s, sent
+     *  with its length; its run's control the exchange's, as a streamed answer's (the serving path's D29: both doors
+     *  ask a run's control of the response they are handed). */
+    static final class HeldWhole extends LiteV1Api.Response {
+        private final Exchange exchange;
+        private final LiteV1Api.Buffered whole = new LiteV1Api.Buffered();
+
+        HeldWhole(Exchange exchange) {
+            this.exchange = exchange;
+        }
+
+        /** {@inheritDoc} The exchange's ({@link Exchange#runControl}), begun at the first ask. */
+        @Override
+        public com.legend.base.RunControl control() {
+            return exchange.runControl();
+        }
+
+        @Override
+        public OutputStream open(String contentType, java.util.Map<String, String> headers) {
+            return whole.open(contentType, headers);
+        }
+
+        /** {@code routed} with the body held here, as {@link LiteV1Api.Buffered#answer} answers it. */
+        LiteV1Api.Answer answer(LiteV1Api.Answer routed) {
+            return whole.answer(routed);
+        }
+    }
+
+    /**
+     * THE SERVER'S STREAMED RESPONSE (the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 4,
+     * 2026-12-07): the body held until {@link #HELD} bytes are written, then sent as the route writes it, chunked. A body
+     * that ends held is sent whole, its length stated, as any answer is; one whose route fails while it is held is
+     * dropped for the refusal ({@link #respond}). The route never closes it: {@link #finish} ends it.
+     */
+    static final class Streamed extends LiteV1Api.Response {
+        /** The bytes held before the answer goes: a failure before them is still answered as a refusal. */
+        static final int HELD = 64 * 1024;
+
+        private final Exchange exchange;
+        private @com.legend.base.Nullable Body body;
+
+        Streamed(Exchange exchange) {
+            this.exchange = exchange;
+        }
+
+        /**
+         * The response {@code exchange}'s answer is written to: streamed, or held whole for an HTTP/1.0 client. HTTP/1.0
+         * has no chunked body, so a streamed body there is ended by closing the connection, and an answer cut short
+         * would read as whole (the P0 audit's MUST-FIX 1, 2026-12-07: a proxy speaking HTTP/1.0 to its upstream, nginx's
+         * default, would hand its own client the part as the whole). Held whole, it goes with its length, as every
+         * answer went before P0. The rule is the routes', whatever carries them ({@link Exchange#protocol}).
+         */
+        static LiteV1Api.Response of(Exchange exchange) {
+            return "HTTP/1.0".equalsIgnoreCase(exchange.protocol()) ? new HeldWhole(exchange) : new Streamed(exchange);
+        }
+
+        /** {@inheritDoc} The exchange's ({@link Exchange#runControl}), begun at the first ask. */
+        @Override
+        public com.legend.base.RunControl control() {
+            return exchange.runControl();
+        }
+
+        @Override
+        public OutputStream open(String contentType, java.util.Map<String, String> headers) {
+            if (body != null) {
+                throw new IllegalStateException("an answer's body is opened once");
+            }
+            body = new Body(exchange, contentType, headers);
+            return body;
+        }
+
+        boolean opened() {
+            return body != null;
+        }
+
+        boolean committed() {
+            return body != null && body.raw != null;
+        }
+
+        /** {@inheritDoc} Once the held bytes have gone ({@link #committed}). */
+        @Override
+        boolean sent() {
+            return committed();
+        }
+
+        /** The body ended: what is held sent with its length, or the chunked body's last chunk. */
+        void finish() throws IOException {
+            java.util.Objects.requireNonNull(body, "no body was opened").finish();
+        }
+    }
+
+    /** {@link Streamed}'s body: held, then sent. */
+    private static final class Body extends OutputStream {
+        private final Exchange exchange;
+        private final String contentType;
+        private final java.util.Map<String, String> headers;
+        private final byte[] held = new byte[Streamed.HELD];
+        private int count;
+        /** The exchange's body, once the answer has gone. */
+        private @com.legend.base.Nullable OutputStream raw;
+
+        Body(Exchange exchange, String contentType, java.util.Map<String, String> headers) {
+            this.exchange = exchange;
+            this.contentType = contentType;
+            this.headers = headers;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            write(new byte[] {(byte) b}, 0, 1);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            OutputStream out = raw;
+            if (out == null) {
+                if (count + len <= held.length) {
+                    System.arraycopy(b, off, held, count, len);
+                    count += len;
+                    return;
+                }
+                // the answer goes: its headers, its length not stated, then what was held
+                head();
+                raw = exchange.stream(200);
+                out = raw;
+                out.write(held, 0, count);
+                count = 0;
+            }
+            out.write(b, off, len);
+        }
+
+        @Override
+        public void flush() throws IOException {
+            OutputStream out = raw;
+            if (out != null) {
+                out.flush();
+            }
+        }
+
+        @Override
+        public void close() {
+            // the route never closes the body: the server ends it (finish)
+        }
+
+        void finish() throws IOException {
+            OutputStream out = raw;
+            if (out == null) {
+                // the body ended while it was held: it goes with its length, as any answer does
+                head();
+                raw = exchange.stream(200, count);
+                out = raw;
+                out.write(held, 0, count);
+            }
+            out.close();
+        }
+
+        /** The answer's headers given, before its status and body go ({@link Exchange#stream}; the transport times
+         *  each write of the body, so a client that stops reading is cut and the run lets its database go). */
+        private void head() {
+            exchange.header("Content-Type", contentType);
+            headers.forEach(exchange::header);
         }
     }
 
@@ -370,33 +687,40 @@ public class LegendHttpServer {
      * body read RAW -- a grammar text's line endings are part of its source positions. Any other method is refused in
      * lite's shape, kind {@code request}.
      */
-    private static final class LiteHandler implements HttpHandler {
-        private final LiteV1Planning.Runner runner;
+    private static final class LiteHandler implements RouteHandler {
+        private final String sources;
+        private final java.time.Duration busyWait;
 
-        LiteHandler(LiteV1Planning.Runner runner) {
-            this.runner = runner;
+        LiteHandler(String sources, java.time.Duration busyWait) {
+            this.sources = sources;
+            this.busyWait = busyWait;
         }
 
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
+        public void handle(Exchange exchange) throws IOException {
             addCorsHeaders(exchange);
-            if ("OPTIONS".equals(exchange.getRequestMethod())) {
-                exchange.sendResponseHeaders(204, -1);
-                exchange.close();
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
                 return;
             }
             String body;
-            try (InputStream in = exchange.getRequestBody()) {
+            try (InputStream in = exchange.body()) {
                 body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
-            String path = exchange.getRequestURI().getPath();
-            LiteV1Api.Answer answer = "POST".equals(exchange.getRequestMethod())
-                    ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED)
+            String path = exchange.path();
+            // a streamed answer (query/run's Arrow) written to the response as the run makes it
+            LiteV1Api.Response response = Streamed.of(exchange);
+            // the request's run under the control its transport stops it by (the serving path's step 3), asked of
+            // its response when the run starts, after the body was read above: as legend-engine's door asks it (D29).
+            // This door also says how long its run waits for a database other requests hold before it is answered
+            // busy (D13, the user's ruling of 2026-12-15: the wait is the door's; legend-engine's names none)
+            LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources,
+                    () -> response.control().busyAfter(busyWait));
+            LiteV1Api.Answer answer = "POST".equals(exchange.method())
+                    ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response)
                     : LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
-                            + exchange.getRequestMethod() + ": " + path);
-            // a binary answer (query/run's Arrow): its bytes under its media type
-            answer.headers().forEach((k, v) -> exchange.getResponseHeaders().add(k, v));
-            sendResponse(exchange, answer.status(), answer.body(), answer.contentType());
+                            + exchange.method() + ": " + path);
+            respond(exchange, answer, response);
         }
     }
 
@@ -411,7 +735,7 @@ public class LegendHttpServer {
 
         @Override
         public LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery,
-                String body) {
+                String body, LiteV1Api.Response response) {
             if (!"POST".equals(method) || !path.equals(prefix())) {
                 return LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's user operation is POST " + prefix() + ", not "
                         + method + " " + path);
@@ -427,20 +751,21 @@ public class LegendHttpServer {
     };
 
     /** The CORS answer for an ALLOWED origin (the route's check ran first): it names that origin, never {@code *}. */
-    public static void addCorsHeaders(HttpExchange exchange) {
-        var headers = exchange.getResponseHeaders();
-        String origin = exchange.getRequestHeaders().getFirst("Origin");
+    private static void addCorsHeaders(Exchange exchange) {
+        String origin = exchange.header("Origin");
         if (origin == null) {
             return;
         }
-        headers.add("Access-Control-Allow-Origin", origin);
-        headers.add("Vary", "Origin");
-        headers.add("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        headers.add("Access-Control-Allow-Headers", "Content-Type");
+        exchange.header("Access-Control-Allow-Origin", origin);
+        exchange.header("Vary", "Origin");
+        exchange.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+        exchange.header("Access-Control-Allow-Headers", "Content-Type");
     }
 
-    public static String readBody(HttpExchange exchange) throws IOException {
-        try (InputStream is = exchange.getRequestBody();
+    /** The request's body as text, each line ended by a line feed (the LSP's and the diagram's routes: lite's own
+     *  API and the mounted modules read the body's bytes as they came). */
+    private static String readBody(Exchange exchange) throws IOException {
+        try (InputStream is = exchange.body();
                 BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
             String line;
@@ -451,38 +776,32 @@ public class LegendHttpServer {
         }
     }
 
-    public static void sendResponse(HttpExchange exchange, int status, String body) throws IOException {
-        sendResponse(exchange, status, body, "application/json");
+    private static void sendResponse(Exchange exchange, int status, String body) throws IOException {
+        sendResponse(exchange, status, body.getBytes(StandardCharsets.UTF_8), "application/json");
     }
 
-    static void sendResponse(HttpExchange exchange, int status, String body, String contentType) throws IOException {
-        sendResponse(exchange, status, body.getBytes(StandardCharsets.UTF_8), contentType);
-    }
-
-    static void sendResponse(HttpExchange exchange, int status, byte[] bytes, String contentType) throws IOException {
-        exchange.getResponseHeaders().add("Content-Type", contentType);
-        exchange.sendResponseHeaders(status, bytes.length);
-        try (OutputStream os = exchange.getResponseBody()) {
-            os.write(bytes);
-        }
+    /** {@code bytes} sent in one piece under {@code status} and {@code contentType} ({@link Exchange#whole}). */
+    private static void sendResponse(Exchange exchange, int status, byte[] bytes, String contentType)
+            throws IOException {
+        exchange.header("Content-Type", contentType);
+        exchange.whole(status, bytes);
     }
 
 
     /**
      * HTTP handler for /engine/diagram — delegates to DiagramService.
      */
-    private class DiagramHandler implements HttpHandler {
+    private class DiagramHandler implements RouteHandler {
         private final DiagramService diagramService = new DiagramService();
 
         @Override
-        public void handle(HttpExchange exchange) throws IOException {
+        public void handle(Exchange exchange) throws IOException {
             addCorsHeaders(exchange);
-            if ("OPTIONS".equals(exchange.getRequestMethod())) {
-                exchange.sendResponseHeaders(204, -1);
-                exchange.close();
+            if ("OPTIONS".equals(exchange.method())) {
+                exchange.none(204);
                 return;
             }
-            if (!"POST".equals(exchange.getRequestMethod())) {
+            if (!"POST".equals(exchange.method())) {
                 sendResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
                 return;
             }
@@ -519,7 +838,10 @@ public class LegendHttpServer {
 
     /** The server's command line, its {@code --help}. */
     static final String USAGE = """
-            legend-lite server: [PORT] [--query-store DIR] [--sources DIR]... [--engine NAME] [--query-log FILE] [--help]
+            legend-lite server: [PORT] [--query-store DIR] [--sources DIR]... [--engine NAME] [--query-log FILE]
+                                [--write-stall SECONDS] [--keep-alive SECONDS] [--max-queries N] [--max-control N]
+                                [--max-body MIB] [--stop-wait SECONDS] [--run-deadline SECONDS]
+                                [--busy-wait SECONDS] [--duckdb-library FILE] [--help]
               PORT                the port to listen on (or $PORT; 8080 by default)
               --query-store DIR   the saved queries' directory (DataCube's saved pages in DIR/dataCube)
               --sources DIR       a folder a model's file: sources may read, repeatable (or $LEGEND_LITE_SOURCE_DIRS,
@@ -530,6 +852,51 @@ public class LegendHttpServer {
               --query-log FILE    append one JSON line per query the server plans from text to FILE: its model, its
                                   query and its runtime's name, as written (a secret written into a model's text is
                                   in the file: a file the server makes is its owner's alone); none by default
+              --write-stall SECONDS  cut a streamed answer whose client has accepted no bytes for SECONDS, so its run
+                                  lets its database go (20 by default; more than 0 and less than 30; a stalled
+                                  client holds its database for about that long, and the requests behind it wait);
+                                  a request whose body stops coming is failed after as long
+              --keep-alive SECONDS  close a connection that has had no request on it for SECONDS (75 by default,
+                                  more than a load balancer's usual 60, so the balancer closes it first; 1 to 3600);
+                                  a request whose first line or headers stop coming is closed after as long
+              --max-queries N     the most requests that run a query inside at once; one over it waits for a turn
+                                  (the machine's processors by default, 4 at least; on a database in this process
+                                  more than the processors finish no sooner and each holds memory; raise it where
+                                  queries run on another machine; 1 to 10000)
+              --max-control N     the most requests of every other route inside at once (compile, plan, the LSP,
+                                  the stores; the processors by default, 4 at least; 1 to 10000); /health is under
+                                  neither limit and always answers
+              --max-body MIB      the most a request's body may be, in MiB; one over it is refused, a 413 (64 by
+                                  default; 1 to 2047)
+              --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) the runs
+                                  among them are stopped, their connections closed and a thread
+                                  still inside half a second later sent an interrupt; a wait that ran out is said
+                                  on standard error
+                                  (10 by default; 0 to 3600; a wait that ends early, every request done, leaves
+                                  nothing to stop)
+              --run-deadline SECONDS
+                                  how long a query's run may take, to its answer's last byte; after it the run is
+                                  stopped (on lite's door an answer not begun is a 504, on legend-engine's door its
+                                  500; one begun is cut). Such a run is also stopped when its client leaves, and
+                                  sooner where a connection it reaches declares a queryTimeOutInSeconds (from the
+                                  run's start, for the whole run). (600 by default; 1 to 86400)
+              --busy-wait SECONDS how long a request of lite's own API waits for a database kept open that other
+                                  requests hold (an in-memory database, or every connection of a server's pool)
+                                  before it is refused: a 503, kind busy, with Retry-After (1 by default; 0 to
+                                  3600, 0 refusing at once). A request at legend-engine's door is never refused so:
+                                  it waits its turn, until its run is stopped
+              --duckdb-library FILE
+                                  DuckDB's C library, through which the server reads every DuckDB database: the
+                                  native library DuckDB's JDBC jar carries for this platform
+                                  (libduckdb_java.so_linux_amd64 and its kin; `bazel run //core:server` names it).
+                                  None given, the file of that name beside the server's jar; with neither, a query on
+                                  DuckDB is refused by name
+            A DuckDB database file a connection names is kept open between requests, read-only while the server only
+            reads it, until no request has used it for 10 minutes, more than 64 databases are kept (the one unused
+            longest is let go first) or the process ends: while it is kept no other program can write it (one may
+            read it, except while the server writes it or a read it began during a write is open), and a file
+            replaced on disk is read as it was until it is let go. A file kept open has DuckDB's own memory limit,
+            not the share an in-memory database is given.
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";
@@ -568,23 +935,25 @@ public class LegendHttpServer {
     }
 
     public void start() {
-        server.setExecutor(null);
-        server.start();
-        System.out.println("Legend HTTP server started on port " + server.getAddress().getPort());
+        transport.start();
+        System.out.println("Legend HTTP server started on port " + transport.port());
     }
 
+    /** Stopped: its connections closed, its handlers interrupted and waited for ({@link Transport#stop}). */
     public void stop() {
-        server.stop(0);
+        transport.stop();
     }
 
     public int getPort() {
-        return server.getAddress().getPort();
+        return transport.port();
     }
 
-    /** THE SHIPPED SERVER'S ROOT (K2's server half, the user's ruling of 2026-11-18: "Product root, edge opt-in"): lite's
-     *  own server, started as {@link #serve} starts one, mounting beside lite's routes only the module its configuration
-     *  names ({@link #configured}): none by default. */
-    public static void main(String[] args) throws IOException {
+    /** THE SHIPPED SERVER'S ROOT, BUT ITS TRANSPORT (K2's server half, the user's ruling of 2026-11-18: "Product root,
+     *  edge opt-in"): lite's own server, started as {@link #serve} starts one, mounting beside lite's routes only the
+     *  module its configuration names ({@link #configured}): none by default. The shipped binary's {@code main} is
+     *  the transport module's ({@code com.legend.server.jetty.Main}, the serving path's step 2, 2026-12-12), which
+     *  calls this with its own {@code transport}: the core names none. */
+    public static void launch(String[] args, Transport.Maker transport) throws IOException {
         Mount mount;
         try {
             mount = configured(engineOf(args));
@@ -594,7 +963,7 @@ public class LegendHttpServer {
             System.exit(2);
             return;
         }
-        serve(args, mount);
+        serve(args, mount, transport);
     }
 
     /** The engine the startup settings name: {@code --engine NAME} of {@code args}, else none. */
@@ -630,9 +999,10 @@ public class LegendHttpServer {
 
     /** A server started from the command line's {@code args} and the environment (the port, {@code --query-store DIR},
      *  {@code --sources DIR}..., {@code LEGEND_LITE_BIND}, {@code LEGEND_LITE_ALLOWED_ORIGINS},
-     *  {@code LEGEND_LITE_SOURCE_DIRS}), {@code mount}'s modules beside lite's own routes: lite's own main, and the
-     *  shipped binary's root, the edge's. */
-    public static void serve(String[] args, Mount mount) throws IOException {
+     *  {@code LEGEND_LITE_SOURCE_DIRS}), {@code mount}'s modules beside lite's own routes, carried by the transport
+     *  {@code transport} makes for the address, the port, the write stall and the limits the settings name
+     *  ({@link Transport.Limits}: each a flag, each default read from the machine). */
+    public static void serve(String[] args, Mount mount, Transport.Maker transport) throws IOException {
         int port = 8080;
         String envPort = System.getenv("PORT");
         if (envPort != null && !envPort.strip().isEmpty()) {
@@ -645,6 +1015,15 @@ public class LegendHttpServer {
         // arguments: [port] [--query-store DIR] (the saved-query store's directory) [--sources DIR]... (the folders
         // a model's file: sources may read) [--help]
         java.nio.file.Path queryStore = null;
+        String writeStall = null;
+        String keepAlive = null;
+        String maxQueries = null;
+        String maxControl = null;
+        String maxBody = null;
+        String stopWait = null;
+        String runDeadline = null;
+        String busyWait = null;
+        String library = null;
         for (int i = 0; i < args.length; i++) {
             if ("--help".equals(args[i]) || "-h".equals(args[i])) {
                 System.out.println(USAGE);
@@ -656,6 +1035,36 @@ public class LegendHttpServer {
                 i++;   // read by main (engineOf), which chose the module to mount
             } else if ("--sources".equals(args[i]) && i + 1 < args.length) {
                 i++;   // read by sources(args, ...) below
+            } else if ("--write-stall".equals(args[i]) && i + 1 < args.length) {
+                // how long a streamed answer's client may accept no bytes before it is cut (Transport.Listen; decision
+                // 10, accepted by the owner 2026-12-09); read where the server is made, a value that is no whole
+                // number of seconds from 1 to 29 refusing the start by name
+                writeStall = args[++i];
+            } else if ("--keep-alive".equals(args[i]) && i + 1 < args.length) {
+                // how long a connection with no request on it is kept (Transport.Listen; the serving path's step 6),
+                // read as --write-stall is
+                keepAlive = args[++i];
+            } else if ("--max-queries".equals(args[i]) && i + 1 < args.length) {
+                // how much the transport takes in at once (Transport.Limits; the serving path's step 2, D4): read
+                // where the server is made, as --write-stall is, a value out of its range refusing the start by name
+                maxQueries = args[++i];
+            } else if ("--max-control".equals(args[i]) && i + 1 < args.length) {
+                maxControl = args[++i];
+            } else if ("--max-body".equals(args[i]) && i + 1 < args.length) {
+                maxBody = args[++i];
+            } else if ("--stop-wait".equals(args[i]) && i + 1 < args.length) {
+                stopWait = args[++i];
+            } else if ("--run-deadline".equals(args[i]) && i + 1 < args.length) {
+                // a run's deadline (Transport.Limits; the serving path's step 3, D6), read as the other limits are
+                runDeadline = args[++i];
+            } else if ("--busy-wait".equals(args[i]) && i + 1 < args.length) {
+                // how long a request at lite's own door waits for a kept database in use before it is answered busy
+                // (the serving path's D13; a setting since the user's ruling of 2026-12-15), read as the limits are
+                busyWait = args[++i];
+            } else if ("--duckdb-library".equals(args[i]) && i + 1 < args.length) {
+                // the in-process database's C library (the serving path's step 8f, 2026-12-14): its connector loads it
+                // on the first session that needs it, from the file the property names
+                library = args[++i];
             } else if ("--query-log".equals(args[i]) && i + 1 < args.length) {
                 // the query log (step 9's S11, 2026-11-30): the planner's typed observer heard by the server, which
                 // owns the file; off unless named
@@ -673,6 +1082,13 @@ public class LegendHttpServer {
             }
         }
 
+        if (library != null) {
+            java.nio.file.Path file = java.nio.file.Path.of(library).toAbsolutePath();
+            if (!java.nio.file.Files.isRegularFile(file)) {
+                throw new IllegalArgumentException("--duckdb-library " + library + ": no such file");
+            }
+            System.setProperty("legend.duckdb.library", file.toString());
+        }
         String bind = System.getenv("LEGEND_LITE_BIND");
         java.net.InetAddress address = bind == null || bind.strip().isEmpty()
                 ? java.net.InetAddress.getLoopbackAddress()
@@ -687,16 +1103,33 @@ public class LegendHttpServer {
                     + " file).");
         }
         LegendHttpServer server;
+        Transport.Limits limits;
+        java.time.Duration busy;
         try {
-            server = new LegendHttpServer(port, address,
-                    Origins.fromEnv(System.getenv("LEGEND_LITE_ALLOWED_ORIGINS")), queryStore, sources, mount);
+            limits = Transport.Limits.named(maxQueries, maxControl, maxBody, stopWait, runDeadline);
+            busy = busyWait(busyWait);
+            server = new LegendHttpServer(Origins.fromEnv(System.getenv("LEGEND_LITE_ALLOWED_ORIGINS")), queryStore,
+                    sources, mount,
+                    transport.at(new Transport.Listen(address, port, Transport.Listen.stall(writeStall),
+                            Transport.Listen.keepAlive(keepAlive), limits)), busy);
         } catch (IllegalArgumentException refused) {
-            // a startup setting that names no folder: refused by name, the server not started
+            // a startup setting that names no folder, a --write-stall that is no whole number of seconds from 1 to
+            // 29, a --keep-alive out of its range, a limit out of its range, or a --busy-wait out of its: refused by
+            // name, the server not started
             System.err.println("ERROR: " + refused.getMessage());
             System.exit(2);
             return;
         }
+        // the in-process databases' memory shared as many ways as queries run at once (a budget per engine, step 6)
+        com.legend.base.EngineShare.set(limits.queries());
         server.start();
+        // what is in force, said once: each default is read from this machine (Transport.Limits)
+        // (a DuckDB file kept open is opened with its access mode alone, so its engine keeps DuckDB's own limit: the
+        // audit of layer 4, 2026-12-15; a bound on what kept databases hold together is a named follow-up)
+        System.out.println("Limits: " + limits.said() + "; each in-memory database 1/" + limits.queries()
+                + " of the memory one would take alone (a DuckDB file kept open keeps DuckDB's own limit); lite's"
+                + " API answers busy after " + busy.toSeconds() + " s of waiting for a kept database in use"
+                + " (--busy-wait)");
 
         System.out.println();
         System.out.println("======================================");

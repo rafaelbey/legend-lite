@@ -3,6 +3,7 @@
 
 package com.legend.exec;
 
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
 import com.legend.testbackend.TestBackends;
@@ -11,9 +12,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -48,23 +46,23 @@ class ExecuteFrameTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T (NAME VARCHAR, AGE INTEGER)");
             st.execute("INSERT INTO T VALUES ('Ann', 25), ('Bob', 35), ('Cat', 45)");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static Lean.Result run(String query) throws SQLException {
+    private static Lean.Result run(String query) {
         return Program.last(MODEL, query, "m::RT", conn);
     }
 

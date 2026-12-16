@@ -65,6 +65,30 @@ DUCKDB_PLATFORMS = {
     "windows_x86_64": "windows_amd64",
 }
 
+# A CONSTRAINT SAYS WHERE A TEST CANNOT RUN; A SUITE SAYS WHERE CI RUNS IT (CI where Bazel judges, PR 5, 2026-12-11;
+# docs/records/ci-bazel-judges-2026-12-10/PLAN.md section 6.8). The user, 2026-12-11, of constraints put on tests to
+# keep CI from running them elsewhere: "What is the right expert bazel way to do this 'run everything on Linux x86, run
+# subset on everything else'? That makes it simple and easy", and of PR 3's: "Why are we not also fixing pr3 browser
+# ones?", then "We shouldn't just group these tests as a grouping or something?". So a target_compatible_with here is a
+# fact about a test (it cannot pass there): Bazel skips the test there, a desk's run as CI's, when it comes in a suite
+# or a wildcard, or with --skip_incompatible_explicit_targets (as CI names a shard's tests), and exits 0 even if it
+# skips them all (named alone without that flag, `bazel test` refuses it and exits 1). What each CI platform CHOOSES to
+# run is a test suite of gates/BUILD.bazel's lanes, never a constraint: `lanes` on Linux x86-64, `lanes_every_platform`
+# on macOS, Windows and Linux arm64. LINUX_X86_64_ONLY, which PR 3 (2026-12-10) put on 17 tests CI ran on Linux x86-64
+# alone as a matter of cost (DataCube's browser harnesses, Query's, Studio's, the site's, Query's hand tools' build
+# test, the workflows' guard; before it, CI's tag `ci-linux-only`), and #211's first cut on the heavy correctness tests,
+# is gone with that: those tests run on any desk they can run on again, and CI keeps them on Linux x86-64 by their lanes
+# (the 17 are the lane `browser`; the heavy ones `servers`, `pct_more` and `corpora`).
+
+# THE TESTS THAT CANNOT RUN ON WINDOWS (2026-12-11, the independent audit of CI where Bazel judges, PR 5, #211, finding
+# M1: https://github.com/neems2/legend-lite/pull/211#issuecomment-7604772374): Trino's ten PCT targets
+# (pct/BUILD.bazel; Trino 483 exits 100 off Linux and macOS). Bazel skips them on Windows, a desk's or a later trial's;
+# today CI runs them on Linux x86-64 alone in any case (//gates:servers is no lane of //gates:lanes_every_platform).
+# And Python's linter and type checker (#133: //python:ruff_test, //python:ty_test; rules_lint's aspects are bash):
+# in `checks`, so CI runs them on Linux and macOS, and Windows's CI names them and Bazel skips them. The formatter's
+# check, //tools/format:format_test, runs on every platform (#133's audit, M1: rules_lint's macro takes no constraint).
+LINUX_AND_MACOS = compatible_with(["linux_aarch64", "linux_x86_64", "macos_arm64", "macos_x86_64"])
+
 INCOMPATIBLE_WINDOWS = select({
     "@platforms//os:windows": ["@platforms//:incompatible"],
     "//conditions:default": [],

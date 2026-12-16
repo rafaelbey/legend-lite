@@ -4,17 +4,16 @@
 package com.legend.lowering;
 
 import com.legend.compiler.element.type.Type;
+import com.legend.exec.Sessions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +33,7 @@ class SqlCanonConformanceTest {
      *  value cast from its text). */
     @Test
     void floatCanonIsEqualityAcrossMagnitudes() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             List<String> literal = new java.util.ArrayList<>();
             List<String> fromText = new java.util.ArrayList<>();
             for (double d : FLOAT_BATTERY) {
@@ -69,7 +68,7 @@ class SqlCanonConformanceTest {
 
     @Test
     void otherKindsAgree() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("42", dbCanon(c, new SqlExpr.IntLit(42),
                     Type.Primitive.INTEGER));
             assertEquals("true", dbCanon(c, new SqlExpr.BoolLit(true),
@@ -87,12 +86,12 @@ class SqlCanonConformanceTest {
     }
 
 
-    private static String dbCanon(Connection c, double d, Type t)
+    private static String dbCanon(Sessions.Session c, double d, Type t)
             throws Exception {
         return dbCanon(c, new SqlExpr.FloatLit(d), t);
     }
 
-    private static String dbCanon(Connection c, SqlExpr v, Type t)
+    private static String dbCanon(Sessions.Session c, SqlExpr v, Type t)
             throws Exception {
         SqlExpr canon = CanonicalRenderSql.scalarCanon(v, t);
         SqlSelect q = new SqlSelect(
@@ -101,10 +100,10 @@ class SqlCanonConformanceTest {
                 false, new SqlSource.Dual(), null, List.of(), null, null,
                 List.of(), null, null,
                 List.of(new OutputCol("canon", SqlType.Scalar.VARCHAR, true)));
-        try (Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery(TestBackends.platform().dialect().render(q))) {
+        try (Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read(TestBackends.platform().dialect().render(q))) {
             rs.next();
-            return rs.getString(1);
+            return rs.text(1);
         }
     }
 
@@ -131,7 +130,7 @@ class SqlCanonConformanceTest {
                         new SqlExpr.StringLit("a, b"))));
         SqlExpr canon = java.util.Objects.requireNonNull(
                 CanonicalRenderSql.instanceCanon(v, keys, layout));
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("{\"_type\":\"meta::pure::functions::collection"
                     + "::Pair\",\"first\":\"1\",\"second\":\"'a, b'\"}",
                     dbText(c, new SqlExpr.Cast(canon,
@@ -153,7 +152,7 @@ class SqlCanonConformanceTest {
         SqlExpr canon = java.util.Objects.requireNonNull(
                 CanonicalRenderSql.instanceCanon(v, keys,
                         new SqlType.Array(SqlType.Scalar.BIGINT)));
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("{\"_type\":\"meta::pure::functions::collection"
                     + "::List\",\"values\":[\"1\",\"2\"]}",
                     dbText(c, new SqlExpr.Cast(canon,
@@ -161,17 +160,17 @@ class SqlCanonConformanceTest {
         }
     }
 
-    private static String dbText(Connection c, SqlExpr expr)
+    private static String dbText(Sessions.Session c, SqlExpr expr)
             throws Exception {
         SqlSelect q = new SqlSelect(
                 List.of(new SqlSelect.Projection(expr, "t", null)),
                 false, new SqlSource.Dual(), null, List.of(), null, null,
                 List.of(), null, null,
                 List.of(new OutputCol("t", SqlType.Scalar.VARCHAR, true)));
-        try (Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery(TestBackends.platform().dialect().render(q))) {
+        try (Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read(TestBackends.platform().dialect().render(q))) {
             rs.next();
-            return rs.getString(1);
+            return rs.text(1);
         }
     }
 }

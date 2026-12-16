@@ -1,0 +1,9 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+defaults: threads=4 memory_limit=10.6 GiB temp_directory='.tmp'
+threads=1: group-by 60M rows best of 3 936 ms; join 3M x 3M 171 ms
+threads=2: group-by 60M rows best of 3 930 ms; join 3M x 3M 137 ms
+threads=4: group-by 60M rows best of 3 936 ms; join 3M x 3M 143 ms
+memory_limit=100MB temp=false: 20M-row table made in 1709 ms; size 95.0 MiB; a sort over it: 8 ms
+memory_limit=100MB temp=true: 20M-row table made in 1703 ms; size 95.0 MiB; a sort over it: 10 ms
+64 idle engines, threads=default: +192 OS threads, +152 MB resident
+64 idle engines, threads=1: +0 OS threads, +119 MB resident

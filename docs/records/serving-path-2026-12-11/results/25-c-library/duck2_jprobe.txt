@@ -1,0 +1,8 @@
+  jdbc materialized round 0: 4990 ms (10000000 rows)
+  jdbc materialized round 1: 4764 ms (10000000 rows)
+  jdbc materialized round 2: 4856 ms (10000000 rows)
+  jdbc materialized round 3: 4732 ms (10000000 rows)
+  jdbc streamed round 0: 4836 ms (10000000 rows)
+  jdbc streamed round 1: 4759 ms (10000000 rows)
+  jdbc streamed round 2: 4694 ms (10000000 rows)
+  jdbc streamed round 3: 4801 ms (10000000 rows)

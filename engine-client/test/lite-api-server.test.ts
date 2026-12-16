@@ -64,6 +64,7 @@ function shaped(shape: Readonly<Record<string, string>>, answer: unknown): boole
 /** The status a refusal of each kind is answered with over HTTP (spec §3). */
 const STATUS: Readonly<Record<LiteErrorKind, number>> = {
   parse: 400, compile: 400, unsupported: 400, request: 400, parameters: 400, data: 422, notFound: 404, internal: 500,
+  deadline: 504, stopping: 503, gone: 499, busy: 503,
 };
 
 /** Lite's operations, each one POST of its request to `/api/lite/v1/<op>` (spec §2). */

@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,13 +71,13 @@ class NumberFamiliesTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Object> c : values().entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     assertEquals(List.of(List.of(c.getValue())), r.rows(), backend.type() + ": " + c.getKey() + "\n"
                             + r.text());
                 }
             }
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 // over columns: id an Integer, amount a Decimal(10, 2) -- row 1 holds 1 and 1.00, row 2 holds 2 and 2.50
                 Lean.Result r = Lean.established(model, "|p::Party.all()->project(~[id: p|$p.id,"
                         + " same: p|$p.id == $p.amount, less: p|$p.id < $p.amount, one: p|$p.amount == 1])"
@@ -95,7 +94,7 @@ class NumberFamiliesTest {
         for (String q : List.of("|1 == 1.0", "|1D == 1.0", "|1.5D < 1.5", "|let a = 1; let b = 1.0; $a == $b;",
                 "|let a = 1D; let b = 1.0; $a <= $b;", "|p::Party.all()->filter(p|$p.amount == $p.ratio)->size()",
                 "|p::Party.all()->filter(p|$p.id > $p.ratio)->size()", "|[1D, 2D]->contains(1.0)")) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 RuntimeException e = assertThrows(RuntimeException.class,
                         () -> Lean.established(model, q, "p::RT", connection), q);
                 assertTrue(String.valueOf(e.getMessage()).contains("two values are equal only when")
@@ -119,7 +118,7 @@ class NumberFamiliesTest {
         holds.put("|p::Loose.all()->filter(x|$x.m > 2)->project(~[n: x|$x.n])", List.of(List.of(2L)));
         holds.put("|p::Loose.all()->filter(x|$x.m->in([1, 7]))->project(~[n: x|$x.n])", List.of(List.of(1L)));
         for (Map.Entry<String, Object> c : holds.entrySet()) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                 assertEquals(c.getValue(), r.rows(), c.getKey() + "\n" + r.text());
             }
@@ -136,7 +135,7 @@ class NumberFamiliesTest {
         refused.put("|p::Loose.all()->filter(x|$x.n->cast(@Number) == $x.m)->project(~[n: x|$x.n])",
                 "== compares Integer with Float");
         for (Map.Entry<String, String> c : refused.entrySet()) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 RuntimeException e = assertThrows(RuntimeException.class,
                         () -> Lean.established(model, c.getKey(), "p::RT", connection), c.getKey());
                 assertTrue(String.valueOf(e.getMessage()).contains(c.getValue())
@@ -157,7 +156,7 @@ class NumberFamiliesTest {
         String loose = "|p::Loose.all()->project(~[n: x|$x.n, m: x|$x.m])";
         // two values typed only by their columns, an INTEGER's against a DOUBLE's: refused where the query is planned
         for (String q : List.of(loose + "->filter(r|$r.n == $r.m)", loose + "->p::where(r|$r.n == $r.m)")) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 RuntimeException e = assertThrows(RuntimeException.class,
                         () -> Lean.established(model, q, "p::RT", connection), q);
                 assertTrue(String.valueOf(e.getMessage()).contains("== compares Integer with Float"),
@@ -169,7 +168,7 @@ class NumberFamiliesTest {
         String held = "$r.n->toOne()->cast(@Number) == $r.f->toOne()->cast(@Number)";
         for (String q : List.of("|#TDS\nn, f\n1, 1.0\n#->filter(r|" + held + ")->size()",
                 "|#TDS\nn, f\n1, 1.0\n#->p::where(r|" + held + ")->size()")) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 Lean.Result r = Lean.established(model, q, "p::RT", connection);
                 assertEquals(List.of(List.of(0L)), r.rows(), q + "\n" + r.text());
             }
@@ -202,7 +201,7 @@ class NumberFamiliesTest {
         cases.put("|[3D, 3]->max()->toString()", "3D");
         List<String> wrong = new java.util.ArrayList<>();
         for (Map.Entry<String, Object> c : cases.entrySet()) {
-            try (Connection connection = TestBackends.platform().open()) {
+            try (Sessions.Session connection = TestBackends.platform().openSession()) {
                 String model = MODEL.formatted(TestBackends.platform().type());
                 Object got;
                 try {
@@ -226,7 +225,7 @@ class NumberFamiliesTest {
     void aFloatLiteralInADecimalsArithmeticIsReadAsADecimal() throws Exception {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 // the model's rows: amounts 1.00 and 2.50 (as doubles, 0.1 * 1.0 * 3 is 0.30000000000000004 and
                 // 0.1 * 2.5 * 3 is 0.7500000000000001: column d tells the two arithmetics apart)
                 Lean.Result r;

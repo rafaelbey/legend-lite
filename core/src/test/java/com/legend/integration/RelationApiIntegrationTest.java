@@ -2,9 +2,8 @@ package com.legend.integration;
 
 import org.junit.jupiter.api.*;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -30,14 +29,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -50,7 +49,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project() with single column")
-        void testProjectSingleColumn() throws SQLException {
+        void testProjectSingleColumn() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName])
@@ -65,7 +64,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project() with multiple columns")
-        void testProjectMultipleColumns() throws SQLException {
+        void testProjectMultipleColumns() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName, lastName:p|$p.lastName, age:p|$p.age])
@@ -81,7 +80,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project() preserves all data rows")
-        void testProjectPreservesRows() throws SQLException {
+        void testProjectPreservesRows() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName, lastName:p|$p.lastName])
@@ -100,7 +99,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project() on struct with multiple arrays produces cross-product")
-        void testProjectStructArrayCrossProduct() throws SQLException {
+        void testProjectStructArrayCrossProduct() {
             // This test mirrors PCT test: testSimpleProject
             // When projecting multiple arrays from a struct, the result should be a
             // cross-product (Cartesian product) of the arrays, not parallel unnest.
@@ -150,7 +149,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project() on struct with empty array produces NULL values")
-        void testProjectStructArrayWithEmptyArray() throws SQLException {
+        void testProjectStructArrayWithEmptyArray() {
             // This test mirrors PCT test: testSimpleProjectWithEmpty
             // When one array is empty, the rows from non-empty arrays should be preserved
             // with NULL values for the empty array column.
@@ -205,7 +204,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with equals comparison")
-        void testFilterEquals() throws SQLException {
+        void testFilterEquals() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.lastName == 'Smith'})
@@ -219,7 +218,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with not equals comparison")
-        void testFilterNotEquals() throws SQLException {
+        void testFilterNotEquals() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.lastName != 'Smith'})
@@ -234,7 +233,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with greater than")
-        void testFilterGreaterThan() throws SQLException {
+        void testFilterGreaterThan() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.age > 29})
@@ -251,7 +250,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with less than or equals")
-        void testFilterLessThanOrEquals() throws SQLException {
+        void testFilterLessThanOrEquals() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.age <= 30})
@@ -268,7 +267,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with AND condition")
-        void testFilterWithAnd() throws SQLException {
+        void testFilterWithAnd() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.lastName == 'Smith' && ($p.age > 29)})
@@ -283,7 +282,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter() with OR condition")
-        void testFilterWithOr() throws SQLException {
+        void testFilterWithOr() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.firstName == 'John' || $p.firstName == 'Bob'})
@@ -308,9 +307,9 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
     class GroupByTests {
 
         @BeforeEach
-        void setupGroupByData() throws SQLException {
+        void setupGroupByData() {
             // Add department data for groupBy tests
-            try (Statement stmt = connection.createStatement()) {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("DROP TABLE IF EXISTS T_EMPLOYEE");
                 stmt.execute("""
                         CREATE TABLE T_EMPLOYEE (
@@ -330,7 +329,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy() with SUM aggregate")
-        void testGroupByWithSum() throws SQLException {
+        void testGroupByWithSum() {
             String sql = """
                     SELECT "DEPT", SUM("SALARY") AS "totalSalary"
                     FROM "T_EMPLOYEE"
@@ -338,22 +337,22 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "DEPT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.readAs(sql, "String", "Integer")) {
 
                 assertTrue(rs.next());
-                assertEquals("Engineering", rs.getString(1));
-                assertEquals(270000, rs.getInt(2)); // 80k + 90k + 100k
+                assertEquals("Engineering", rs.text(1));
+                assertEquals(270000, (int) rs.integer(2)); // 80k + 90k + 100k
 
                 assertTrue(rs.next());
-                assertEquals("Sales", rs.getString(1));
-                assertEquals(130000, rs.getInt(2)); // 60k + 70k
+                assertEquals("Sales", rs.text(1));
+                assertEquals(130000, (int) rs.integer(2)); // 60k + 70k
             }
         }
 
         @Test
         @DisplayName("groupBy() with COUNT aggregate")
-        void testGroupByWithCount() throws SQLException {
+        void testGroupByWithCount() {
             String sql = """
                     SELECT "DEPT", COUNT("ID") AS "empCount"
                     FROM "T_EMPLOYEE"
@@ -361,22 +360,22 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "DEPT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.read(sql)) {
 
                 assertTrue(rs.next());
-                assertEquals("Engineering", rs.getString(1));
-                assertEquals(3, rs.getInt(2));
+                assertEquals("Engineering", rs.text(1));
+                assertEquals(3, (int) rs.integer(2));
 
                 assertTrue(rs.next());
-                assertEquals("Sales", rs.getString(1));
-                assertEquals(2, rs.getInt(2));
+                assertEquals("Sales", rs.text(1));
+                assertEquals(2, (int) rs.integer(2));
             }
         }
 
         @Test
         @DisplayName("groupBy() with AVG aggregate")
-        void testGroupByWithAvg() throws SQLException {
+        void testGroupByWithAvg() {
             String sql = """
                     SELECT "DEPT", AVG("SALARY") AS "avgSalary"
                     FROM "T_EMPLOYEE"
@@ -384,22 +383,22 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "DEPT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.read(sql)) {
 
                 assertTrue(rs.next());
-                assertEquals("Engineering", rs.getString(1));
-                assertEquals(90000.0, rs.getDouble(2), 0.01); // (80k + 90k + 100k) / 3
+                assertEquals("Engineering", rs.text(1));
+                assertEquals(90000.0, rs.number(2), 0.01); // (80k + 90k + 100k) / 3
 
                 assertTrue(rs.next());
-                assertEquals("Sales", rs.getString(1));
-                assertEquals(65000.0, rs.getDouble(2), 0.01); // (60k + 70k) / 2
+                assertEquals("Sales", rs.text(1));
+                assertEquals(65000.0, rs.number(2), 0.01); // (60k + 70k) / 2
             }
         }
 
         @Test
         @DisplayName("groupBy() with MIN and MAX aggregates")
-        void testGroupByWithMinMax() throws SQLException {
+        void testGroupByWithMinMax() {
             String sql = """
                     SELECT "DEPT", MIN("SALARY") AS "minSalary", MAX("SALARY") AS "maxSalary"
                     FROM "T_EMPLOYEE"
@@ -407,18 +406,18 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "DEPT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.read(sql)) {
 
                 assertTrue(rs.next());
-                assertEquals("Engineering", rs.getString(1));
-                assertEquals(80000, rs.getInt(2));
-                assertEquals(100000, rs.getInt(3));
+                assertEquals("Engineering", rs.text(1));
+                assertEquals(80000, (int) rs.integer(2));
+                assertEquals(100000, (int) rs.integer(3));
 
                 assertTrue(rs.next());
-                assertEquals("Sales", rs.getString(1));
-                assertEquals(60000, rs.getInt(2));
-                assertEquals(70000, rs.getInt(3));
+                assertEquals("Sales", rs.text(1));
+                assertEquals(60000, (int) rs.integer(2));
+                assertEquals(70000, (int) rs.integer(3));
             }
         }
     }
@@ -431,7 +430,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort() ascending on Relation")
-        void testSortByAscending() throws SQLException {
+        void testSortByAscending() {
             // project() first, then sort() on the resulting Relation
             String pureQuery = """
                     model::Person.all()
@@ -451,7 +450,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort() descending")
-        void testSortByDescending() throws SQLException {
+        void testSortByDescending() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName, age:p|$p.age])
@@ -469,7 +468,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort() on string column")
-        void testSortByString() throws SQLException {
+        void testSortByString() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName])
@@ -494,7 +493,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("limit() returns correct number of rows")
-        void testLimit() throws SQLException {
+        void testLimit() {
             // project first, then sort, then limit on Relation
             String pureQuery = """
                     model::Person.all()
@@ -510,7 +509,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("take() is alias for limit")
-        void testTake() throws SQLException {
+        void testTake() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName])
@@ -526,7 +525,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("drop() skips rows (OFFSET)")
-        void testDrop() throws SQLException {
+        void testDrop() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName])
@@ -547,7 +546,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("slice() combines skip and take")
-        void testSlice() throws SQLException {
+        void testSlice() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName])
@@ -572,7 +571,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Association navigation generates LEFT OUTER JOIN for projection")
-        void testLeftJoinViaAssociation() throws SQLException {
+        void testLeftJoinViaAssociation() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName, street:p|$p.addresses.street])
@@ -590,7 +589,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Association filter generates bare LEFT JOIN with predicate in WHERE (not EXISTS)")
-        void testExistsViaAssociationFilter() throws SQLException {
+        void testExistsViaAssociationFilter() {
             // Implicit to-many crossing in a filter lowers to a bare LEFT JOIN with the
             // predicate in WHERE — engine row semantics (corpus testInNegated golden):
             // one row per matching child; explicit exists() keeps the semi-join.
@@ -615,7 +614,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Implicit crossing duplicates parent: one row per matching child")
-        void testNoRowExplosion() throws SQLException {
+        void testNoRowExplosion() {
             // John has 2 matching addresses (New York, Boston) → appears twice.
             // Engine row semantics (corpus testInNegated golden): one row per matching
             // child; explicit exists() keeps the semi-join.
@@ -640,7 +639,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("legacy TDS ->join(tds, $type, {a,b|get*}) with a let-bound JoinType")
-        void testLegacyTdsJoinWithLetBoundJoinType() throws SQLException {
+        void testLegacyTdsJoinWithLetBoundJoinType() {
             // The corpus's tdsJoin family parameterizes the join kind
             // through a let (23 tests) — JoinChecker.resolveLetBoundArgs
             // chases $type through the alias channel so the legacy
@@ -669,7 +668,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Explicit ->join() with INNER join type - E2E execution")
-        void testExplicitInnerJoin() throws SQLException {
+        void testExplicitInnerJoin() {
             // Join Person with Address where firstName matches city (no matches expected)
             // Use a realistic join: Person.age == Address.PERSON_ID (which is an integer)
             String pureQuery = """
@@ -697,7 +696,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Explicit ->join() with LEFT_OUTER join type - E2E execution")
-        void testExplicitLeftOuterJoin() throws SQLException {
+        void testExplicitLeftOuterJoin() {
             String pureQuery = """
                     model::Person.all()
                         ->project(~[firstName:p|$p.firstName, age:p|$p.age])
@@ -725,7 +724,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Explicit ->join() with matching data - E2E execution")
-        void testExplicitJoinWithMatches() throws SQLException {
+        void testExplicitJoinWithMatches() {
             // Self-join: join Person with itself on firstName
             // This tests that explicit join produces matching rows
             // Since both sides have "firstName", we must supply a prefix to disambiguate
@@ -760,8 +759,8 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
     class WindowFunctionTests {
 
         @BeforeEach
-        void setupWindowData() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupWindowData() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("DROP TABLE IF EXISTS T_SALES");
                 stmt.execute("""
                         CREATE TABLE T_SALES (
@@ -781,7 +780,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("ROW_NUMBER() window function")
-        void testRowNumber() throws SQLException {
+        void testRowNumber() {
             String sql = """
                     SELECT "REGION", "AMOUNT",
                            ROW_NUMBER() OVER (PARTITION BY "REGION" ORDER BY "AMOUNT") AS "row_num"
@@ -789,28 +788,28 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "REGION", "AMOUNT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.read(sql)) {
 
                 // East region
                 assertTrue(rs.next());
-                assertEquals("East", rs.getString(1));
-                assertEquals(100, rs.getInt(2));
-                assertEquals(1, rs.getInt(3));
+                assertEquals("East", rs.text(1));
+                assertEquals(100, (int) rs.integer(2));
+                assertEquals(1, (int) rs.integer(3));
 
                 assertTrue(rs.next());
-                assertEquals(150, rs.getInt(2));
-                assertEquals(2, rs.getInt(3));
+                assertEquals(150, (int) rs.integer(2));
+                assertEquals(2, (int) rs.integer(3));
 
                 assertTrue(rs.next());
-                assertEquals(200, rs.getInt(2));
-                assertEquals(3, rs.getInt(3));
+                assertEquals(200, (int) rs.integer(2));
+                assertEquals(3, (int) rs.integer(3));
             }
         }
 
         @Test
         @DisplayName("RANK() window function")
-        void testRank() throws SQLException {
+        void testRank() {
             String sql = """
                     SELECT "REGION", "AMOUNT",
                            RANK() OVER (PARTITION BY "REGION" ORDER BY "AMOUNT" DESC) AS "rank"
@@ -818,19 +817,19 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "REGION", "rank"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.read(sql)) {
 
                 assertTrue(rs.next());
-                assertEquals("East", rs.getString(1));
-                assertEquals(200, rs.getInt(2));
-                assertEquals(1, rs.getInt(3));
+                assertEquals("East", rs.text(1));
+                assertEquals(200, (int) rs.integer(2));
+                assertEquals(1, (int) rs.integer(3));
             }
         }
 
         @Test
         @DisplayName("SUM() as window function")
-        void testSumWindow() throws SQLException {
+        void testSumWindow() {
             String sql = """
                     SELECT "REGION", "AMOUNT",
                            SUM("AMOUNT") OVER (PARTITION BY "REGION") AS "region_total"
@@ -838,30 +837,30 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "REGION", "AMOUNT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.readAs(sql, "String", "Integer", "Integer")) {
 
                 // All East rows should have total = 450 (100 + 150 + 200)
                 assertTrue(rs.next());
-                assertEquals("East", rs.getString(1));
-                assertEquals(450, rs.getInt(3));
+                assertEquals("East", rs.text(1));
+                assertEquals(450, (int) rs.integer(3));
 
                 assertTrue(rs.next());
-                assertEquals(450, rs.getInt(3));
+                assertEquals(450, (int) rs.integer(3));
 
                 assertTrue(rs.next());
-                assertEquals(450, rs.getInt(3));
+                assertEquals(450, (int) rs.integer(3));
 
                 // West rows should have total = 550 (300 + 250)
                 assertTrue(rs.next());
-                assertEquals("West", rs.getString(1));
-                assertEquals(550, rs.getInt(3));
+                assertEquals("West", rs.text(1));
+                assertEquals(550, (int) rs.integer(3));
             }
         }
 
         @Test
         @DisplayName("Running SUM with frame clause")
-        void testRunningSumWithFrame() throws SQLException {
+        void testRunningSumWithFrame() {
             String sql = """
                     SELECT "REGION", "AMOUNT",
                            SUM("AMOUNT") OVER (
@@ -873,21 +872,21 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
                     ORDER BY "REGION", "AMOUNT"
                     """;
 
-            try (Statement stmt = connection.createStatement();
-                    ResultSet rs = stmt.executeQuery(sql)) {
+            try (Fixture stmt = Fixture.on(connection);
+                    Fixture.Read rs = stmt.readAs(sql, "String", "Integer", "Integer")) {
 
                 assertTrue(rs.next());
-                assertEquals("East", rs.getString(1));
-                assertEquals(100, rs.getInt(2));
-                assertEquals(100, rs.getInt(3)); // First row: 100
+                assertEquals("East", rs.text(1));
+                assertEquals(100, (int) rs.integer(2));
+                assertEquals(100, (int) rs.integer(3)); // First row: 100
 
                 assertTrue(rs.next());
-                assertEquals(150, rs.getInt(2));
-                assertEquals(250, rs.getInt(3)); // Running: 100 + 150
+                assertEquals(150, (int) rs.integer(2));
+                assertEquals(250, (int) rs.integer(3)); // Running: 100 + 150
 
                 assertTrue(rs.next());
-                assertEquals(200, rs.getInt(2));
-                assertEquals(450, rs.getInt(3)); // Running: 100 + 150 + 200
+                assertEquals(200, (int) rs.integer(2));
+                assertEquals(450, (int) rs.integer(3)); // Running: 100 + 150 + 200
             }
         }
     }
@@ -900,7 +899,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter -> project -> sort -> limit")
-        void testFullPipeline() throws SQLException {
+        void testFullPipeline() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.age >= 28})
@@ -919,7 +918,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with association -> project -> sort")
-        void testComplexNavigation() throws SQLException {
+        void testComplexNavigation() {
             String pureQuery = """
                     model::Person.all()
                         ->filter({p | $p.addresses.city == 'New York'})
@@ -942,7 +941,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal parses and executes correctly")
-        void testTdsLiteralBasic() throws SQLException {
+        void testTdsLiteralBasic() {
             String pureQuery = """
                     #TDS
                     name, age
@@ -964,7 +963,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS{...}# literal (the engine's brace form) reads its grid, not its braces")
-        void testTdsLiteralBraceForm() throws SQLException {
+        void testTdsLiteralBraceForm() {
             // the braces wrap the grid: a literal parsed from text read '{' as its first header cell (2026-10-17, the
             // Cypher island's procedures, the study's §12.60)
             String pureQuery = """
@@ -984,7 +983,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal generates correct SQL VALUES clause")
-        void testTdsLiteralSqlGeneration() throws SQLException {
+        void testTdsLiteralSqlGeneration() {
             String pureQuery = """
                     #TDS
                     id, value
@@ -1001,7 +1000,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal with single column")
-        void testTdsLiteralSingleColumn() throws SQLException {
+        void testTdsLiteralSingleColumn() {
             String pureQuery = """
                     #TDS
                     nums
@@ -1021,7 +1020,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
          *  (the Python / DataCube line's report, 2026-10-13: "{" was read as the header, "}" as a row). */
         @Test
         @DisplayName("#TDS{...}# literal reads the table inside its braces")
-        void testTdsLiteralBraced() throws SQLException {
+        void testTdsLiteralBraced() {
             var one = executeRelation("#TDS{\nid\n1\n2\n}#");
             assertEquals(List.of("id"), one.columns().stream().map(c -> c.name()).toList());
             assertEquals(List.of(1L, 2L), one.rows().stream().map(r -> ((Number) r.get(0)).longValue()).toList());
@@ -1038,7 +1037,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal with null values")
-        void testTdsLiteralWithNulls() throws SQLException {
+        void testTdsLiteralWithNulls() {
             String pureQuery = """
                     #TDS
                     name, score
@@ -1056,7 +1055,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal chained with ->distinct()")
-        void testTdsLiteralWithDistinct() throws SQLException {
+        void testTdsLiteralWithDistinct() {
             String pureQuery = """
                     #TDS
                     val, str
@@ -1076,7 +1075,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal chained with ->limit()")
-        void testTdsLiteralWithLimit() throws SQLException {
+        void testTdsLiteralWithLimit() {
             String pureQuery = """
                     #TDS
                     dept, salary
@@ -1095,7 +1094,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal chained with distinct and limit (PCT pattern)")
-        void testTdsLiteralDistinctThenLimit() throws SQLException {
+        void testTdsLiteralDistinctThenLimit() {
             String pureQuery = """
                     #TDS
                     id, grp, code
@@ -1116,7 +1115,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal with ->extend() and ->filter() (PCT pattern)")
-        void testTdsLiteralExtendFilter() throws SQLException {
+        void testTdsLiteralExtendFilter() {
             // Simplified version of PCT pattern without fully qualified names
             String pureQuery = """
                     #TDS
@@ -1142,7 +1141,7 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("#TDS literal with ->extend() and ->filter() (exact PCT syntax)")
-        void testTdsLiteralExtendFilterPctSyntax() throws SQLException {
+        void testTdsLiteralExtendFilterPctSyntax() {
             // Exact PCT test syntax with fully qualified names and typed lambdas
             String pureQuery = "|#TDS\n" +
                     "val,str\n" +

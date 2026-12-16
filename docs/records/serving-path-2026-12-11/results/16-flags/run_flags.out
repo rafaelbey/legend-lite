@@ -1,0 +1,14 @@
+Legend HTTP server started on port 18473
+Limits: 3 queries at once (--max-queries), 4 other requests (--max-control), a body of 8 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 4 processors
+
+======================================
+  Legend Studio Lite - Backend Ready
+======================================
+
+Endpoints:
+  POST http://localhost:18473/lsp         - LSP Protocol
+  POST http://localhost:18473/api/lite/v1/<operation> - legend-lite's own API
+  POST http://localhost:18473/api/lite/v1/model/check - every compile error
+  GET  http://localhost:18473/health         - Health check
+
+Press Ctrl+C to stop

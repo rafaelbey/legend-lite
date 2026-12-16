@@ -12,10 +12,10 @@ import com.legend.testbackend.StorelessRuntime;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.exec.Sessions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -76,7 +76,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("audit §1b: declared return [1] with a [0..1] body is REJECTED at inline")
     void declaredReturnStricterThanBodyRejects() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Exception e = assertThrows(Exception.class, () -> Lean.run(StorelessRuntime.with(MODEL + "function m::f(a: String[0..1]): String[1] { $a }\n", Databases.PLATFORM),
                     "|m::f('x')", StorelessRuntime.RUNTIME, c));
             assertTrue(String.valueOf(e.getMessage())
@@ -88,7 +88,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("audit §1b: declared return [3] with a [2] body is REJECTED at inline")
     void declaredReturnCountMismatchRejects() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Exception e = assertThrows(Exception.class, () -> Lean.run(StorelessRuntime.with(MODEL + "function m::g(): String[3] { ['a', 'b'] }\n", Databases.PLATFORM),
                     "|m::g()", StorelessRuntime.RUNTIME, c));
             assertTrue(String.valueOf(e.getMessage()).contains("not compatible"),
@@ -99,7 +99,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("audit §2: [1,2]->toOne() raises PURE's user error in the database, not an internal assertion")
     void literalCollectionToOneRaisesUserError() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Exception e = assertThrows(Exception.class,
                     () -> Lean.run(StorelessRuntime.with("", Databases.PLATFORM), "{| [1,2]->toOne() }", StorelessRuntime.RUNTIME, c));
             assertTrue(String.valueOf(e.getMessage())
@@ -115,7 +115,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("audit §3: a runtime-emptied list through toOne() raises size-0 (the lower bound, checked in SQL)")
     void runtimeEmptyListToOneRaises() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Exception e = assertThrows(Exception.class, () -> Lean.run(StorelessRuntime.with("", Databases.PLATFORM), "{| [1,2,3]->filter(x|$x > 10)->toOne() }", StorelessRuntime.RUNTIME, c));
             assertTrue(String.valueOf(e.getMessage())
                             .contains("Cannot cast a collection of size"),
@@ -127,7 +127,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("egress slice A: a [1]-declared scalar result with ZERO rows raises (the engine's resultSizeRange)")
     void scalarEgressLowerBoundRaisesOnZeroRows() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // relation lane: the in-expression toOne FLOWS (row-lane
             // adjudication), so the FINISH-LINE check is what catches a
             // broken exactly-one promise — engine parity, egress-side
@@ -157,7 +157,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("egress slice A: a [1..*]-declared collection result with ZERO rows raises")
     void collectionEgressLowerBoundRaisesOnZeroRows() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // (the judges' raise of Pure's error for the empty [1..*] result: MultiplicityStrictnessEdgeTest, which runs the
             // test body, compatibility/test-runner, step 9, 2026-11-30)
             // control: satisfied [1..*] still yields the collection
@@ -174,7 +174,7 @@ class MultiplicityStrictnessTest {
     @Test
     @DisplayName("audit §4: runtime-empty [0..1] takes PURE's empty identities — and/or/joinStrings/makeString")
     void emptyIdentityForkIsClosed() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             record Case(String q, Object want) { }
             for (Case k : new Case[] {
                     new Case("{| [true,false]->filter(x|false)->head()->and() }", true),

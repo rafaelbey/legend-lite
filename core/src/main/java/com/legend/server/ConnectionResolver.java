@@ -18,8 +18,9 @@ public final class ConnectionResolver {
     }
 
     // The Lease (docs/CONNECTION_LEASE_DESIGN_2026_09_09.md) left 2026-10-30 (D70, the seam's step A): a session the
-    // store owns is handed out as a non-closing VIEW (Sessions.view: releasing it closes nothing, HandleStore owns it
-    // for the life of the process because evicting it would silently drop its tables), every other arm is an OWNED
+    // store owns is handed out as a non-closing VIEW (Sessions.view: releasing it closes nothing, the one keeper owns it
+    // -- HandleStore until 2026-12-13, for the life of the process; now exec.Keeper, closed when idle and made again
+    // from its loads, PR #276's step 6), every other arm is an OWNED
     // session that closes its connection (before leases nobody closed them: 25 calls, 25 file descriptors, measured
     // by ConnectionLeaseTest). The contract is the same -- callers always close -- and the seam's session carries it.
 
@@ -46,7 +47,14 @@ public final class ConnectionResolver {
      *  ({@link LiteV1Planning.Runner}; the edge program's H7, 2026-11-17), its live sources fenced as the server's
      *  other runner's are. */
     public static LiteV1Planning.Runner liteRunner(@com.legend.base.Nullable String admittedSources) {
+        return liteRunner(admittedSources, com.legend.base.RunControl::new);
+    }
+
+    /** {@link #liteRunner(String)}, each run under the control {@code control} hands it when the run starts (the
+     *  serving path's step 3: the server's request's, {@code Exchange#runControl}, which its transport stops). */
+    public static LiteV1Planning.Runner liteRunner(@com.legend.base.Nullable String admittedSources,
+            java.util.function.Supplier<com.legend.base.RunControl> control) {
         return (query, runtime, values, output) -> com.legend.Execution.runOnProjectDatabases(query, runtime,
-                admittedSources, values, output);
+                admittedSources, values, output, control.get());
     }
 }

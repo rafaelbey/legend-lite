@@ -55,6 +55,19 @@ final class SnowflakeConnector implements DatabaseConnector {
      *  date-time parameter go as java.sql.Date and java.sql.Timestamp. */
     @Override
     public DatabaseConnector.Decoding decoding() {
-        return new DatabaseConnector.Decoding(false, false, false, false, false);
+        return new DatabaseConnector.Decoding(false, false, false, false, false, false);
+    }
+
+    /** {@inheritDoc} 0: not run (the serving path's step 4 ran SQLite's, H2's, PostgreSQL's and MariaDB's drivers:
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
     }
 }

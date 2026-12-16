@@ -3,14 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,8 +45,8 @@ class RuntimeIfClassQueryTest {
     }
 
     private static List<Object> run(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE FIRM (ID INTEGER, NAME VARCHAR)");
                 st.execute("INSERT INTO FIRM VALUES (1, 'Acme'), (2, 'Default')");
             }

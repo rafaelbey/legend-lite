@@ -16,7 +16,6 @@ import com.legend.protocol.spec.Variable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -268,7 +267,14 @@ public final class ChannelB {
             visitor.visit(fqn, ctx, resolved);
             return new Outcome(fqn, Status.PASS, "");
         }
-        try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx))) {
+        com.legend.exec.Sessions.Session opened;
+        try {
+            opened = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx));
+        } catch (com.legend.error.DataError e) {
+            // the lane's database refused the session: a failure, as the driver's own error was
+            return new Outcome(fqn, Status.FAIL, first(words(e)), flat(words(e)));
+        }
+        try (com.legend.exec.Sessions.Session conn = opened) {
             ValueSpecification resolved = resolved(fd, body, module, ctx);
             // ONE universe with channel A (PctExecuteNative): the PCT runs
             // with no feature flag (A3, 2026-11-19; S130) — the flag is the lowering's, so channel
@@ -285,14 +291,9 @@ public final class ChannelB {
                 judgeSql(ctx, resolved);
             }
             TestExecution.runProgram(typed(ctx, resolved),
-                    com.legend.testbackend.StorelessRuntime.RUNTIME, com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), null, referee(),
+                    com.legend.testbackend.StorelessRuntime.RUNTIME, com.legend.exec.SessionSource.given(conn), null, referee(),
                     OPTIONS);
             return new Outcome(fqn, Status.PASS, "");
-        } catch (java.sql.SQLException e) {
-            // an assert failure arrives as the database's error() — a
-            // REAL test failure; other SQL errors are failures too (the
-            // diff against channel A adjudicates which are wire bugs)
-            return new Outcome(fqn, Status.FAIL, first(words(e)), flat(words(e)));
         } catch (RuntimeException e) {
             // compile/lowering walls — channel B cannot run the shape
             return new Outcome(fqn, Status.ERROR,
@@ -528,11 +529,15 @@ public final class ChannelB {
      *  (H2: four Relation tests, found by the heavy gate on the edition program's branch; the read is B3 step 2b's,
      *  2026-11-24). */
     private static String plannedAsRun(ModelContext ctx, ValueSpecification resolved) {
-        try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx))) {
+        com.legend.exec.Sessions.Session opened;
+        try {
+            opened = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx));
+        } catch (com.legend.error.DataError e) {
+            throw new IllegalStateException("the twice guard could not open its lane's database", e);
+        }
+        try (com.legend.exec.Sessions.Session conn = opened) {
             return com.legend.testexecutionplan.TestPlanJson.write(TestExecution.planBody(typed(ctx, resolved),
                     com.legend.testbackend.StorelessRuntime.RUNTIME, OPTIONS));
-        } catch (java.sql.SQLException e) {
-            throw new IllegalStateException("the twice guard could not open its lane's database", e);
         }
     }
 
@@ -562,13 +567,13 @@ public final class ChannelB {
         List<String> told = new java.util.ArrayList<>();
         com.legend.testexecutionplan.AssertListener listener = (name, pass, detail) ->
                 told.add(name + (pass ? " pass" : " FAIL " + detail));
-        try (Connection conn = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx))) {
+        try (com.legend.exec.Sessions.Session conn = org.finos.legend.lite.pct.extension.PctBackend.connect(sessionData(ctx))) {
             TestExecution.runProgram(typed(ctx, resolved),
                     com.legend.testbackend.StorelessRuntime.RUNTIME,
-                    com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(conn)), listener, referee(),
+                    com.legend.exec.SessionSource.given(conn), listener, referee(),
                     OPTIONS);
             told.add("ended: pass");
-        } catch (java.sql.SQLException | RuntimeException e) {
+        } catch (RuntimeException e) {
             told.add(ended(e));
         }
         return told;

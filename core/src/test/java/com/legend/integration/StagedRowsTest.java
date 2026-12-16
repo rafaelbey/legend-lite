@@ -3,15 +3,14 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,7 +46,7 @@ class StagedRowsTest {
 
     @Test
     void aStagedLetHoldsItsRowsAcrossTheWritesAfterIt() throws Exception {
-        try (Connection c = BACKEND.openWorkspace()) {
+        try (Sessions.Session c = BACKEND.openWorkspaceSession()) {
             run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
@@ -72,7 +71,7 @@ class StagedRowsTest {
 
     @Test
     void aDeleteOfTheRowsAnotherRelationNames() throws Exception {
-        try (Connection c = BACKEND.openWorkspace()) {
+        try (Sessions.Session c = BACKEND.openWorkspaceSession()) {
             run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "INSERT INTO T VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
@@ -82,7 +81,7 @@ class StagedRowsTest {
         }
     }
 
-    private static Lean.Result execute(Connection c, String query) {
+    private static Lean.Result execute(Sessions.Session c, String query) {
         return Lean.run(MODEL.formatted(BACKEND.connectionBody()), query, "w::RT", c);
     }
 
@@ -96,15 +95,15 @@ class StagedRowsTest {
         return out;
     }
 
-    private static int count(Connection c, String table) throws Exception {
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT count(*) FROM " + table)) {
+    private static int count(Sessions.Session c, String table) throws Exception {
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read("SELECT count(*) FROM " + table)) {
             rs.next();
-            return rs.getInt(1);
+            return (int) rs.integer(1);
         }
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }

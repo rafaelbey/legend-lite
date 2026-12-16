@@ -128,6 +128,10 @@ class JdbcSurfaceCensusTest {
                 + "|\\.get(Int|Long|Short|Byte|Float|Double|Boolean|BigDecimal|Timestamp|Date|Time|Bytes|NString)\\("
                 + "|\\.wasNull\\(|\\.findColumn\\(|\\.getColumnCount\\(|\\.getColumnLabel\\(|\\.getColumnType\\("
                 + "|\\.getColumnTypeName\\(|\\.getPrecision\\(|\\.getScale\\(|PGobject|JsonNode|BsonValue|\\bDocument\\b"),
+        /** Signals the driver to stop a statement that runs, from a thread that is not the run's: JDBC's
+         *  {@code Statement.cancel}, spelled as the method reference a run's control is handed (2026-12-12, the
+         *  serving path's step 3: the act until then had no spelling here, so it would have read as not performed). */
+        CANCELS("::cancel\\b|\\.cancel\\("),
         /** Brackets a transaction: autocommit, commit, rollback, the isolation level, savepoints. */
         TRANSACTS("\\.commit\\(|\\.rollback\\(|\\.setAutoCommit\\(|\\.getAutoCommit\\("
                 + "|\\.(set|get)TransactionIsolation\\(|\\.(set|release)Savepoint\\("),
@@ -207,6 +211,19 @@ class JdbcSurfaceCensusTest {
                     + " nothing. CHECKS left 2026-11-05: no plan names a server version (one H2), so no session's"
                     + " version is read; a handed session's database is its connector's product read",
                     Act.OPENS, Act.TRANSACTS, Act.CLOSES),
+            row("core/src/main/java/com/legend/exec/Keeper.java",
+                    "a database file kept open across requests (2026-12-13, the serving path's D27, ruled that day;"
+                    + " PR #276): the file's holder, which its connector makes (DuckDB's through its C library since"
+                    + " step 8, 2026-12-14: Holder), and each session beside it opened from it, the holder closed when"
+                    + " idle, past the most kept or when a test lets it go, a session closed with its lease; and the"
+                    + " pool of a server database's JDBC connections (PR #276): each opened by its connector, asked"
+                    + " whether still valid when lent, closed past its lifetime or when idle. It sends nothing. Renamed"
+                    + " from KeptFiles.java 2026-12-13 (PR #276, step 6, D35: one keeper for files and in-memory"
+                    + " databases; its in-memory half opens nothing, its owners' makers do). Since layer 4 of the"
+                    + " serving path (2026-12-15) it also keeps a server database's pooled connections: each opened"
+                    + " by the opener its caller hands it, asked whether it is alive (isValid) when taken, and"
+                    + " closed when dead, idle, past its lifetime or spoiled",
+                    Act.OPENS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/Connectors.java",
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
@@ -216,7 +233,11 @@ class JdbcSurfaceCensusTest {
                     + " driver's Connection (the raise recovery went to the plan with C2, 2026-11-12: the dialect"
                     + " declares it, the target carries it); each connector opens"),
             row("core/src/main/java/com/legend/exec/DuckDbConnector.java",
-                    "the in-process database's private instance (DriverManager)", Act.OPENS),
+                    "the in-process database's private instance and a kept file's holder, through DuckDB's C library"
+                    + " (the serving path's step 8, 2026-12-14: never its JDBC driver), and that library loaded once"
+                    + " from the file the server names; java.sql only for the connector contract's JDBC opener, which"
+                    + " it refuses by name",
+                    Act.OPENS, Act.LOADS),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
                     "the private instance and the named in-memory databases (DriverManager)", Act.OPENS),
             row("core/src/main/java/com/legend/exec/SqliteConnector.java",
@@ -232,8 +253,9 @@ class JdbcSurfaceCensusTest {
                     + " getString of the plan path (carriage, C1.2) and a result's columns as the driver reports"
                     + " them; the transaction bracket; a MariaDB raise read back by the two statements the plan's"
                     + " target declares (C2, 2026-11-12, the charter's A3(c)); its bulk load went with the plan's"
-                    + " rows step (A2, 2026-11-10)",
-                    Act.SENDS, Act.DECODES, Act.TRANSACTS),
+                    + " rows step (A2, 2026-11-10); each open statement's cancel handed to the run's control, which a"
+                    + " stop from another thread calls (2026-12-12, the serving path's step 3, D21)",
+                    Act.SENDS, Act.DECODES, Act.CANCELS, Act.TRANSACTS),
             row("core/src/main/mongodb/com/legend/exec/MongoDbStatements.java",
                     "the pipeline through the driver's cursor and a command run, each row's cells by the plan's"
                     + " slots (D12); its bulk load's refusal went with the seam's method (A2, 2026-11-10); closes the"
@@ -255,6 +277,13 @@ class JdbcSurfaceCensusTest {
             row("core/src/main/postgres/com/legend/exec/PostgresCells.java",
                     "Postgres's json and jsonb cells, a PGobject's text (the plan path program's step 9, 2026-10-19;"
                     + " DriverCells)",
+                    Act.DECODES),
+            row("core/src/main/java/com/legend/exec/DuckDbDecode.java",
+                    "DuckDB's cells read from its C library's vectors by the plan's columns, one carrier conversion"
+                    + " each (the serving path's step 8, 2026-12-14; JdbcDecode's reads, held equal by"
+                    + " JdbcDecodeDuckDbTest): java.sql only for the type numbers WireTypes keys a column by, the"
+                    + " SQLException a decode fails with as JdbcDecode's does, and a timestamp's text as"
+                    + " java.sql.Timestamp writes it",
                     Act.DECODES),
             row("core/src/main/mongodb/com/legend/exec/MongoDbDecode.java",
                     "a document's cells decoded by the plan's slots, beside its driver (D12)", Act.DECODES),

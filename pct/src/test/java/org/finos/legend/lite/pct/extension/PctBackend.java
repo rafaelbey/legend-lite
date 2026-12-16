@@ -6,7 +6,6 @@ package org.finos.legend.lite.pct.extension;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
-import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
@@ -62,7 +61,7 @@ public final class PctBackend {
     }
 
     /** A session on this lane's database. */
-    public static Connection connect() throws SQLException {
+    public static com.legend.exec.Sessions.Session connect() {
         // PCT runs on the edge's database (the audit's J22, 2026-11-17: H2's settings are the plan style's)
         return connect(com.legend.edge.PureText.ENGINE_CONNECTION_DATA);
     }
@@ -70,8 +69,8 @@ public final class PctBackend {
     /** A session on this lane's database on {@code data}'s session settings: channel B's, the settings its door's admit
      *  plans with, so lite's own lane on H2 opens the product's settings its plans declare (2026-12-06: until then every
      *  channel B session opened the edge's, and exec refused lite's plans on H2 by name). */
-    public static Connection connect(com.legend.model.ConnectionData data) throws SQLException {
-        return backend().open(data);
+    public static com.legend.exec.Sessions.Session connect(com.legend.model.ConnectionData data) {
+        return backend().openSession(data);
     }
 
     /** Whether the lane's database's sessions are its connector's own, not JDBC's (MongoDB's,
@@ -106,7 +105,8 @@ public final class PctBackend {
         }
         // the lane's rule as exec's data (2026-11-09, the user's question "why do we have any callbacks?": a function of
         // this harness's chose the session inside the run until then)
-        return com.legend.exec.PlanSessions.lane(held(backend), backend::openSystem);
+        return com.legend.exec.PlanSessions.lane(held(backend),
+                com.legend.testbackend.TestSessions.opening(backend::openSystem));
     }
 
     /**
@@ -127,27 +127,27 @@ public final class PctBackend {
         }
         if (backend.inProcess()) {
             // PCT's plans are the edge's, so each fresh session is the edge's database (the audit's J22)
-            return new com.legend.exec.SessionSource.Fresh(() -> backend.open(com.legend.edge.PureText.ENGINE_CONNECTION_DATA));
+            return new com.legend.exec.SessionSource.Fresh(
+                    () -> backend.openSession(com.legend.edge.PureText.ENGINE_CONNECTION_DATA));
         }
         // the lane's rule as exec's data (as planSessions's): the held session where the backend holds one, else a new
         // system session per query
         com.legend.exec.Sessions.@com.legend.base.Nullable Session held = held(backend);
-        return held == null ? new com.legend.exec.SessionSource.Fresh(backend::openSystem)
+        return held == null ? new com.legend.exec.SessionSource.Fresh(
+                com.legend.testbackend.TestSessions.opening(backend::openSystem))
                 : com.legend.exec.SessionSource.given(held);
     }
 
     /** The one session over the lane's held connection, where the backend holds one (a cloud's): kept for the suite,
      *  its memo kept (D70). */
     private static com.legend.exec.Sessions.@com.legend.base.Nullable Session held(TestBackend backend) {
-        Connection held;
         try {
-            held = backend.held();
+            if (backend.held() == null) {
+                return null;
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("the " + name() + " lane's held session could not be opened: "
                     + e.getMessage(), e);
-        }
-        if (held == null) {
-            return null;
         }
         // held for the suite (the JVM's exit closes it): ONE session over it, kept here, its memo kept (D70; the
         // audit's finding: a cloud backend's held() answered a new unclosable proxy per call, so the connection's
@@ -155,7 +155,8 @@ public final class PctBackend {
         // TestSessions.over finds the same session for channel B too)
         com.legend.exec.Sessions.Session s = heldSession;
         if (s == null) {
-            s = com.legend.testbackend.TestSessions.over(held);
+            // (the backend's own session open answers a view of the one session over its held connection)
+            s = backend.openSession();
             heldSession = s;
         }
         return s;

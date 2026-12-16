@@ -4,6 +4,8 @@
 package com.legend.server;
 
 import com.legend.testing.Lean;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackends;
@@ -16,12 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,19 +48,21 @@ class IqParityPostgresTest {
         Map<String, IqAnswers.Snap> answers = IqAnswers.read(Runfile.property("iq.parity.answers"));
         List<String> problems = new ArrayList<>(IqAnswers.guards(runs, answers, Files.readAllBytes(schemaFile)));
         EmbeddedPostgres pg = EmbeddedPostgres.shared();
-        try (Connection admin = DriverManager.getConnection(pg.jdbcUrl("postgres"))) {
+        try (Sessions.Session admin = TestBackends.of(DatabaseType.Postgres).openSession()) {
             IqParity.seed(TestBackends.of(DatabaseType.Postgres), admin, tables);
             grantToThisAccount(admin, tables);
             String model = IqParity.model(tables, String.format(Locale.ROOT, "type: Postgres;\n    specification:"
                     + " Static { host: '127.0.0.1'; port: %d; name: 'postgres'; };\n    auth: Test;", pg.port()));
             Map<String, SqlParity.Outcome> outcomes = new LinkedHashMap<>();
+            // the one model compiled once and held (the CI clean sheet's profile B, 2026-12-07)
+            Lean.Held held = new Lean.Held();
             for (IqParity.Run r : runs) {
                 String mismatch = IqParity.engineMismatch(r, names);
                 if (mismatch != null) {
                     problems.add(mismatch);
                 }
                 SqlParity.Outcome outcome = IqParity.outcome(r, answers.get(r.key()), tables, names,
-                        island -> Lean.run(model, island, IqParity.RUNTIME, admin));
+                        island -> held.run(model, island, IqParity.RUNTIME, admin));
                 outcomes.put(r.key(), outcome);
                 // IQ island, 2026-10-14 (review 7, the user's ruling on B1): no case pins one plan's choice
                 String nondeterministic = IqParity.determinism(r, tables, outcome.status());
@@ -87,18 +85,15 @@ class IqParityPostgresTest {
 
     /** A connection with {@code auth: Test} logs in as this operating-system account (as SqlParityPostgresTest): it
      *  needs a login role that reads the tables. */
-    private static void grantToThisAccount(Connection admin, List<SqlParity.Table> tables) throws SQLException {
+    private static void grantToThisAccount(Sessions.Session admin, List<SqlParity.Table> tables) {
         String user = System.getProperty("user.name");
         String account = "\"" + user.replace("\"", "\"\"") + "\"";
-        try (PreparedStatement exists = admin.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")) {
-            exists.setString(1, user);
-            try (ResultSet r = exists.executeQuery(); Statement s = admin.createStatement()) {
-                if (!r.next()) {
-                    s.execute("CREATE ROLE " + account + " LOGIN");
-                }
-                for (SqlParity.Table t : tables) {
-                    s.execute("GRANT SELECT ON " + t.name() + " TO " + account);
-                }
+        try (Fixture s = Fixture.on(admin)) {
+            if (s.readBound("SELECT 1 FROM pg_roles WHERE rolname = ?", user).rows().isEmpty()) {
+                s.execute("CREATE ROLE " + account + " LOGIN");
+            }
+            for (SqlParity.Table t : tables) {
+                s.execute("GRANT SELECT ON " + t.name() + " TO " + account);
             }
         }
     }

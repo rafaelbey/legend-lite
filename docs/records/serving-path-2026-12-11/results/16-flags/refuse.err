@@ -1,0 +1,3 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+NOTE: no --sources DIR given: a model's file: sources are refused (any widens to every file).
+ERROR: --stop-wait takes a whole number from 0 to 3600, not -3

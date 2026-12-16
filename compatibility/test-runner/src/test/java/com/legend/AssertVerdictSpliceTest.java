@@ -3,6 +3,8 @@
 
 package com.legend;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
@@ -12,9 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -102,12 +101,12 @@ class AssertVerdictSpliceTest {
             Runtime e::RT { mappings: [e::M]; connections: [ e::DB: [ c0: e::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (ID INTEGER, NAME VARCHAR(200),"
                     + " AGE INTEGER, NICK VARCHAR(50))");
             st.execute("INSERT INTO P VALUES (10,'p1',30,NULL),"
@@ -116,24 +115,24 @@ class AssertVerdictSpliceTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
     /** {@code query} in the compatibility edge's plan style: these read an activity's SQL, which is lite's own SQL
      *  for the database it ran on (C14, 2026-12-03; legend-engine's text until A2, 2026-11-19). */
-    private static Lean.Result run(String query) throws SQLException {
+    private static Lean.Result run(String query) {
         return com.legend.testing.EdgeProgram.last(MODEL, query, "e::RT", conn, com.legend.testing.EdgeProgram.upstream());
     }
 
     /** {@code query} in the product's own plan style, the lane's judge: where the product's form decides (a relation
      *  counted as one value is refused at planning, before any engine text is asked for). */
-    private static Lean.Result runProduct(String query) throws SQLException {
+    private static Lean.Result runProduct(String query) {
         return Program.last(MODEL, query, "e::RT", conn, Program.defaults());
     }
 
     /** {@code query} under backwards-compatibility mode's rules (upstream's), the lane's judge. */
-    private static Lean.Result runCompat(String query) throws SQLException {
+    private static Lean.Result runCompat(String query) {
         // on the edge's door: its style and its run hook together (census C1, 2026-11-17: whose words a run writes is
         // the style's at planning and the hook's at run, one choice)
         return com.legend.testing.EdgeProgram.run(MODEL, query, "e::RT", conn).side();

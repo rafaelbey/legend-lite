@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,13 +24,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class RenameCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -43,7 +42,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename single column on TDS")
-        void testRenameSingle() throws SQLException {
+        void testRenameSingle() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -58,7 +57,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename preserves data")
-        void testRenamePreservesData() throws SQLException {
+        void testRenamePreservesData() {
             var result = executeRelation("""
                     |#TDS
                     id, name, score
@@ -73,7 +72,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename on class-based source after project")
-        void testRenameAfterProject() throws SQLException {
+        void testRenameAfterProject() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -96,7 +95,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename multiple columns at once")
-        void testRenameBatch() throws SQLException {
+        void testRenameBatch() {
             var result = executeRelation("""
                     |#TDS
                     id, name, score
@@ -113,7 +112,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("batch rename on class-based source")
-        void testRenameBatchClassBased() throws SQLException {
+        void testRenameBatchClassBased() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, years:p|$p.age])
@@ -134,7 +133,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename→filter uses new column name")
-        void testRenameFilter() throws SQLException {
+        void testRenameFilter() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -151,7 +150,7 @@ public class RenameCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rename→sort uses new column name")
-        void testRenameSort() throws SQLException {
+        void testRenameSort() {
             var result = executeRelation("""
                     |#TDS
                     id, name

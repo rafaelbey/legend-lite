@@ -8,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.typed.Literals;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -54,7 +54,7 @@ class LiteralsParityTest {
         return Literals.joined(Compiler.query(ctx, query).expression(), List.of());
     }
 
-    private static Object viaSql(String query, Connection c) {
+    private static Object viaSql(String query, Sessions.Session c) {
         Lean.Result r = Lean.run(MODEL, query + "->toOne()", "t::RT", c);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.VALUE, r.shape(), "a scalar frame");
         return r.one();
@@ -64,7 +64,7 @@ class LiteralsParityTest {
     @DisplayName("+, joinStrings and replace over constants fold to what the database answers for the same text")
     void theThreeOperationsAgreeWithTheSqlPath() throws Exception {
         ModelContext ctx = Compiler.compileModel(MODEL);
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             String plus = "|'select ' + 'x' + ' from t'";
             assertEquals("select x from t", folded(ctx, plus));
             assertEquals(viaSql(plus.substring(1), c), folded(ctx, plus), "+ over constants");

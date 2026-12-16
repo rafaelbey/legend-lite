@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,7 +30,7 @@ class PureOnlyTextTest {
     void theProductRefusesPuresDirectivesByNameAndTheEdgeWritesThem() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("Class s::P { name: String[1]; }\n");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             assertEquals("x 7 y", scalar(Lean.run(model, "|format('x %s y', [7])", StorelessRuntime.RUNTIME, c)),
                     backend.name());
             Exception refused = assertThrows(Exception.class,
@@ -58,7 +58,7 @@ class PureOnlyTextTest {
     void aFloatsRepresentationUsedFurtherAtTheEdgeIsLitesOwnText() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("Class s::P { name: String[1]; }\n");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             Exception refused = assertThrows(Exception.class,
                     () -> Lean.run(model, "|toRepresentation(1.5 * 2.0)", StorelessRuntime.RUNTIME, c));
             assertTrue(String.valueOf(refused.getMessage()).contains("compatibility edge's"), refused.toString());
@@ -85,7 +85,7 @@ class PureOnlyTextTest {
     void anInBodyAssertRaisesItsKindOnBothRoads() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("Class s::P { name: String[1]; }\n");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (List<String> guard : List.of(List.of("assert($r.x == 0)", "Assert failed"),
                     List.of("assertFalse($r.x < 0)", "Assert failed"),
                     List.of("assertEquals(0, $r.x)", "Assert failed"))) {

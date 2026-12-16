@@ -7,13 +7,12 @@ import com.legend.testing.Program;
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.edge.EngineSeedText;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,14 +64,14 @@ class DeclaredQuotedTableH2Test {
         List<String> setup = EngineSeedText.setUpDataSqlsText(csv, db, ctx::findDatabase,
                 com.legend.edge.PureText.dialect(DatabaseType.H2));
         String query = sqlText("#>{q::DB.Sales.Orders}#->select(~[id, Amt])");
-        try (Connection c = TestBackends.of(DatabaseType.H2).open();
-             Statement s = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession();
+             Fixture s = Fixture.on(c)) {
             for (String st : setup) {
                 if (!st.endsWith(" default;") && !st.endsWith(" default cascade;")) {
                     s.execute(st);
                 }
             }
-            try (ResultSet rs = s.executeQuery(query)) {
+            try (Fixture.Read rs = s.read(query)) {
                 int n = 0;
                 while (rs.next()) {
                     n++;
@@ -83,7 +82,7 @@ class DeclaredQuotedTableH2Test {
     }
 
     private static String execute(String body) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // legend-engine's text natives answer in the edge's plan style (phase D's O3, 2026-11-13)
             var r = com.legend.testing.EdgeProgram.last(TestBackends.platform().withStorelessRuntime(MODEL), body,
                     com.legend.testbackend.StorelessRuntime.RUNTIME, c, com.legend.testing.EdgeProgram.upstream());

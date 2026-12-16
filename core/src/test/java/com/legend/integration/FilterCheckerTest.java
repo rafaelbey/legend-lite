@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,13 +21,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class FilterCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -40,7 +39,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter by integer property")
-        void testFilterByAge() throws SQLException {
+        void testFilterByAge() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age > 30)->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -49,7 +48,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter by string property")
-        void testFilterByString() throws SQLException {
+        void testFilterByString() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.lastName == 'Smith')->project(~[firstName:p|$p.firstName, lastName:p|$p.lastName])");
             assertNotNull(result);
@@ -58,7 +57,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with AND")
-        void testFilterWithAnd() throws SQLException {
+        void testFilterWithAnd() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|($p.lastName == 'Smith') && ($p.age > 28))->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -67,7 +66,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with OR")
-        void testFilterWithOr() throws SQLException {
+        void testFilterWithOr() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|($p.firstName == 'John') || ($p.firstName == 'Bob'))->project(~[firstName:p|$p.firstName])");
             assertNotNull(result);
@@ -76,7 +75,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter no match")
-        void testFilterNoMatch() throws SQLException {
+        void testFilterNoMatch() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age > 100)->project(~[firstName:p|$p.firstName])");
             assertNotNull(result);
@@ -85,7 +84,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chained filters")
-        void testChainedFilters() throws SQLException {
+        void testChainedFilters() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age > 25)->filter(p|$p.lastName == 'Smith')->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -94,7 +93,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with less-than")
-        void testFilterLessThan() throws SQLException {
+        void testFilterLessThan() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age < 30)->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -103,7 +102,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with less-than-or-equal")
-        void testFilterLte() throws SQLException {
+        void testFilterLte() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age <= 28)->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -112,7 +111,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter with greater-than-or-equal")
-        void testFilterGte() throws SQLException {
+        void testFilterGte() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age >= 30)->project(~[firstName:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -128,7 +127,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project single column")
-        void testProjectSingleColumn() throws SQLException {
+        void testProjectSingleColumn() {
             var result = executeRelation(
                     "model::Person.all()->project(~[name:p|$p.firstName])");
             assertNotNull(result);
@@ -139,7 +138,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project multiple columns")
-        void testProjectMultipleColumns() throws SQLException {
+        void testProjectMultipleColumns() {
             var result = executeRelation(
                     "model::Person.all()->project(~[fn:p|$p.firstName, ln:p|$p.lastName, age:p|$p.age])");
             assertNotNull(result);
@@ -152,7 +151,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project with custom aliases")
-        void testProjectAliases() throws SQLException {
+        void testProjectAliases() {
             var result = executeRelation(
                     "model::Person.all()->project(~[givenName:p|$p.firstName, familyName:p|$p.lastName])");
             assertNotNull(result);
@@ -169,7 +168,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter then project (standard pattern)")
-        void testFilterThenProject() throws SQLException {
+        void testFilterThenProject() {
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.age > 28)->project(~[name:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -178,7 +177,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter-project-filter chain")
-        void testFilterProjectFilter() throws SQLException {
+        void testFilterProjectFilter() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 25)
@@ -190,7 +189,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chained filter-filter-project")
-        void testFilterFilterProject() throws SQLException {
+        void testFilterFilterProject() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.lastName == 'Smith')
@@ -209,7 +208,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter via association property (multi-hop → EXISTS)")
-        void testFilterViaAssociation() throws SQLException {
+        void testFilterViaAssociation() {
             // $p.addresses.city navigates through association → EXISTS subquery
             var result = executeRelation(
                     "model::Person.all()->filter(p|$p.addresses.city == 'New York')->project(~[name:p|$p.firstName])");
@@ -219,7 +218,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter via association with contains (collection membership)")
-        void testFilterViaAssociationContains() throws SQLException {
+        void testFilterViaAssociationContains() {
             // contains() on a bare to-many path is COLLECTION membership, not string
             // contains: EXISTS(address WHERE street = 'Main'). No street equals 'Main'
             // exactly, so no person matches — engine row semantics (corpus testInNegated
@@ -240,7 +239,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter by column value")
-        void testFilterByColumn() throws SQLException {
+        void testFilterByColumn() {
             var result = executeRelation(
                     "|#TDS\nval, name\n1, Alice\n3, Bob\n4, Charlie\n5, Dave\n#->filter(x|$x.val > 3)");
             assertNotNull(result);
@@ -249,7 +248,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter by string column")
-        void testFilterByStringColumn() throws SQLException {
+        void testFilterByStringColumn() {
             var result = executeRelation(
                     "|#TDS\nval, name\n1, Alice\n3, Bob\n4, Charlie\n#->filter(x|$x.name == 'Bob')");
             assertNotNull(result);
@@ -258,7 +257,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter no match on TDS")
-        void testFilterNoMatch() throws SQLException {
+        void testFilterNoMatch() {
             var result = executeRelation(
                     "|#TDS\nval\n1\n3\n4\n#->filter(x|$x.val > 100)");
             assertNotNull(result);
@@ -267,7 +266,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend then filter (PCT pattern)")
-        void testExtendThenFilter() throws SQLException {
+        void testExtendThenFilter() {
             var result = executeRelation("""
                     #TDS
                     val, str
@@ -293,7 +292,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter integer list")
-        void testFilterIntegers() throws SQLException {
+        void testFilterIntegers() {
             var result = executeRelation("|[1, 2, 3, 4, 5]->filter(x|$x > 3)");
             assertNotNull(result);
             assertEquals(2, result.rows().size(), "4 and 5");
@@ -301,7 +300,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter string list")
-        void testFilterStrings() throws SQLException {
+        void testFilterStrings() {
             var result = executeRelation("|['alice', 'bob', 'charlie']->filter(x|$x == 'bob')");
             assertNotNull(result);
             assertEquals(1, result.rows().size());
@@ -309,7 +308,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter empty result")
-        void testFilterNoMatch() throws SQLException {
+        void testFilterNoMatch() {
             var result = executeRelation("|[1, 2, 3]->filter(x|$x > 100)");
             assertNotNull(result);
             assertTrue(result.rows().isEmpty());
@@ -317,7 +316,7 @@ public class FilterCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter single element list")
-        void testFilterSingleElement() throws SQLException {
+        void testFilterSingleElement() {
             var result = executeRelation("|[42]->filter(x|$x == 42)");
             assertNotNull(result);
             assertEquals(1, result.rows().size());

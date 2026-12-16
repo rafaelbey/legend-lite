@@ -15,7 +15,7 @@ final class Families {
 
     static final List<String> NAMES = List.of("double.toString.edges", "double.toString.random", "double.append",
             "double.shortDecimals", "double.parse.forms", "double.parse.random", "double.parse.midpoints",
-            "float.toString", "bigDecimal", "bigDecimal.hashCode", "bigInteger", "integers", "character", "string", "format", "regex",
+            "float.toString", "bigDecimal", "bigDecimal.hashCode", "bigInteger", "integers", "character", "string", "string.equals", "format", "regex",
             "codecs", "time.text", "time.zones", "ordering.hash", "ordering.codes");
 
     static String answers(String family) {
@@ -34,6 +34,7 @@ final class Families {
             case "integers" -> Numbers.integers();
             case "character" -> Text.character();
             case "string" -> Text.string();
+            case "string.equals" -> Text.stringEquals();
             case "format" -> Text.format();
             case "regex" -> Text.regex();
             case "codecs" -> Text.codecs();

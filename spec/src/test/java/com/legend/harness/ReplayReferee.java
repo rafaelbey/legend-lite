@@ -66,18 +66,34 @@ public final class ReplayReferee implements com.legend.compat.SqlReplayReferee {
 
     private static @com.legend.base.Nullable MirrorState MIRROR;
 
-    /** Install the family session's live mirror (runner-owned): a referee session
+    /** The mirror's connection as {@link #mirrorBegin} opened it: closed by {@link #mirrorEnd}, whether or not a
+     *  failed attempt detached the mirror meanwhile ({@link #rollbackAttempt}). */
+    private static @com.legend.base.Nullable Connection MIRROR_OPENED;
+
+    /** Open and install the family session's live mirror, named {@code name}: a referee session
      * ({@code com.legend.testbackend.RefereeBackend.instance().openReferee}), so it carries the engine's
      * extension functions, as every replay does (F6.7: the incremental mirror is the
      * DEFAULT path for corpus sweeps, and golden SQL calling the engine's
-     * extension functions once declined verification on it). */
-    public static void mirrorBegin(Connection mirror) {
+     * extension functions once declined verification on it). The referee's own connection, held here: the runner
+     * names the mirror and says when its session begins and ends (phase 4.4, 2026-12-15). */
+    public static void mirrorBegin(String name) throws SQLException {
+        Connection mirror = com.legend.testbackend.RefereeBackend.instance().openReferee(name);
+        MIRROR_OPENED = mirror;
         MIRROR = new MirrorState(mirror);
     }
 
-    /** Detach the mirror (the runner closes the connection). */
+    /** Detach the mirror and close its connection. */
     public static void mirrorEnd() {
         MIRROR = null;
+        Connection opened = MIRROR_OPENED;
+        MIRROR_OPENED = null;
+        if (opened != null) {
+            try {
+                opened.close();
+            } catch (SQLException ignored) {
+                // a mirror that fails to close cannot poison the next
+            }
+        }
     }
 
     /** A PRIVATE-session test's recording is not the family ledger —
@@ -100,10 +116,11 @@ public final class ReplayReferee implements com.legend.compat.SqlReplayReferee {
     // session either way.
     // =================================================================
 
-    /** Open the attempt: transaction on, world position marked. */
+    /** Open the attempt: transaction on, world position marked. The transaction is turned on the connection beneath
+     *  the body's {@code session}, asked for here (the runner holds the session alone). */
     public com.legend.compat.RawLedger.Recorder.Mark
-            beginAttempt(Connection conn) throws SQLException {
-        conn.setAutoCommit(false);
+            beginAttempt(com.legend.exec.Sessions.Session session) throws SQLException {
+        com.legend.testbackend.TestSessions.begin(session);
         ATTEMPT_GOLDENS.clear();
         ATTEMPT_SQL_GOLDENS.clear();
         return recorder.mark();
@@ -121,9 +138,8 @@ public final class ReplayReferee implements com.legend.compat.SqlReplayReferee {
 
     /** Commit the attempt: the world advances (ledger entries stand,
      * mirror cursor position stays honest — it applied real state). */
-    public static void commitAttempt(Connection conn) throws SQLException {
-        conn.commit();
-        conn.setAutoCommit(true);
+    public static void commitAttempt(com.legend.exec.Sessions.Session session) throws SQLException {
+        com.legend.testbackend.TestSessions.commit(session);
     }
 
     /** Roll the WORLD back to the mark — the one invariant of the
@@ -131,16 +147,15 @@ public final class ReplayReferee implements com.legend.compat.SqlReplayReferee {
      * to the mark (unrecordLast, range edition), and a mirror whose
      * cursor ran ahead mid-body DETACHED (H2 cannot roll back; the
      * family's remaining verifies ride the fresh-replay path over the
-     * truncated ledger — correct, slower, failure-path only; the
-     * runner still owns and closes the connection). Returns true when
+     * truncated ledger — correct, slower, failure-path only;
+     * {@link #mirrorEnd} still closes the connection). Returns true when
      * a detach happened (the caller censuses it). Throws when the
      * session rollback itself fails — world state unknown, the caller
      * must stay LOUD. */
-    public boolean rollbackAttempt(Connection conn,
+    public boolean rollbackAttempt(com.legend.exec.Sessions.Session session,
             com.legend.compat.RawLedger.Recorder.Mark mark)
             throws SQLException {
-        conn.rollback();
-        conn.setAutoCommit(true);
+        com.legend.testbackend.TestSessions.rollback(session);
         recorder.truncateTo(mark);
         MirrorState mirror = MIRROR;
         // the mirror's cursor and the mark are both in SEED space (batch 132)

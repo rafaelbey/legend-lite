@@ -3,6 +3,8 @@
 
 package com.legend.lowering;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -11,9 +13,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,12 +42,12 @@ class NullSemanticsTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE A (NAME VARCHAR, STREET VARCHAR, N INTEGER)");
             st.execute("INSERT INTO A VALUES ('a','Loop',5),('b','Main',NULL),"
                     + "('c',NULL,30)");
@@ -56,11 +55,11 @@ class NullSemanticsTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static List<String> names(String query) throws SQLException {
+    private static List<String> names(String query) {
         Lean.Result r = Lean.run(MODEL, query, "m::RT", conn);
         // F6.2: the map-binder channel is a VALUE COLLECTION (nulls are
         // pure empties and never arrive)
@@ -73,7 +72,7 @@ class NullSemanticsTest {
 
     @Test
     @DisplayName("col-vs-col == is NULL-SAFE: both-null rows are EQUAL (pure empty==empty)")
-    void colToColEqualNullSafe() throws SQLException {
+    void colToColEqualNullSafe() {
         // FAILS-BEFORE (functions/tests testConsistencyWithNulls
         // col-to-col): SQL 'street = street' yields NULL for the
         // null-street row and DROPS it; pure empty==empty is TRUE —
@@ -91,7 +90,7 @@ class NullSemanticsTest {
 
     @Test
     @DisplayName("an empty column == is the absence test, and two empty columns are EQUAL (pure [] == [] is true)")
-    void emptyColumnsAreEqual() throws SQLException {
+    void emptyColumnsAreEqual() {
         // FAILS-BEFORE (#SQL's SELECT NULL INTERSECT SELECT NULL, 2026-10-14): an empty constant column inlines as a
         // NULL literal, and '=' with a NULL is never TRUE -- two empty columns compared NULL = NULL kept no row
         assertEquals(List.of("a", "b", "c"),
@@ -103,7 +102,7 @@ class NullSemanticsTest {
 
     @Test
     @DisplayName("partition contract: pred + notPred == all (null operands land on the NOT side)")
-    void partitionContract() throws SQLException {
+    void partitionContract() {
         assertEquals(List.of("c"),
                 names("{| m::A.all()->filter(x|$x.n > 10)->map(x|$x.name);}"));
         assertEquals(List.of("a", "b"),
@@ -113,7 +112,7 @@ class NullSemanticsTest {
 
     @Test
     @DisplayName("COMPOSED negation: !(startsWith || cmp) — the wrap-at-not layer got this wrong")
-    void composedNegation() throws SQLException {
+    void composedNegation() {
         // a: F||F -> admitted; b: startsWith('Main') true -> dropped;
         // c: null street guard FALSE, but 30>10 -> dropped
         assertEquals(List.of("a"), names(
@@ -123,7 +122,7 @@ class NullSemanticsTest {
 
     @Test
     @DisplayName("VALUE position: a [0..1] comparison yields pure's false, never SQL NULL")
-    void valuePosition() throws SQLException {
+    void valuePosition() {
         Lean.Result r = Lean.run(MODEL,
                 "{| m::A.all()->project([x|$x.street->endsWith('p'), x|$x.name],"
                         + " ['e','nm']);}", "m::RT", conn);

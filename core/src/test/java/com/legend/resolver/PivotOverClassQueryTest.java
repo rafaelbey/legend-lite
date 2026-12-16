@@ -3,14 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,8 +39,8 @@ class PivotOverClassQueryTest {
     @Test
     @DisplayName("project -> pivot over a mapped class: one column per year, totals per region")
     void pivotOverProjection() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE SALES (ID INTEGER, REGION VARCHAR, YR INTEGER, AMOUNT INTEGER)");
                 st.execute("INSERT INTO SALES VALUES (1,'EU',2023,10), (2,'EU',2023,5), (3,'EU',2024,7),"
                         + " (4,'US',2023,1), (5,'US',2024,2), (6,'US',2024,3)");

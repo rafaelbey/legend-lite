@@ -4,7 +4,7 @@ import com.legend.base.Nullable;
 import com.legend.warehouse.server.duck.Collect;
 import com.legend.warehouse.server.duck.Conn;
 import com.legend.warehouse.server.duck.Database;
-import com.legend.warehouse.server.duck.DuckException;
+import com.legend.duckdb.DuckException;
 import com.legend.warehouse.server.duck.Result;
 import com.legend.warehouse.sqlapi.SqlApi.ApiError;
 import com.legend.warehouse.sqlapi.SqlApi.ResultMeta;

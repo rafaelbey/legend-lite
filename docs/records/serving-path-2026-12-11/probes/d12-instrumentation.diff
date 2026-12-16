@@ -1,0 +1,263 @@
+diff --git a/core/src/main/java/com/legend/exec/PlanRunner.java b/core/src/main/java/com/legend/exec/PlanRunner.java
+index 1e6bcb6bd1..00c74a8fd7 100644
+--- a/core/src/main/java/com/legend/exec/PlanRunner.java
++++ b/core/src/main/java/com/legend/exec/PlanRunner.java
+@@ -75,6 +75,21 @@ public final class PlanRunner {
+     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
+             ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)
+             throws IOException {
++        long d12 = System.nanoTime();
++        int d12Depth = D12Probe.enter();
++        boolean d12Ok = false;
++        try {
++            stream0(plan, values, sessions, sink, capacity, execution, control);
++            d12Ok = true;
++        } finally {
++            D12Probe.exit("PlanRunner.stream", d12Depth, d12, D12Probe.kinds(java.util.List.of(plan.root())),
++                    sessions.getClass().getSimpleName(), d12Ok);
++        }
++    }
++
++    private static void stream0(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
++            ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)
++            throws IOException {
+         // the runtime wall (the deep audit, 2026-11-05): while the plan runs, nothing on this thread plans
+         try (var run = com.legend.base.RunScope.enter(execution, control)) {
+             bound(plan, control);
+@@ -140,7 +155,7 @@ public final class PlanRunner {
+     }
+ 
+     /** The targets of {@code node}'s statements, in {@code out}: its loads' are read by {@link #bound}. */
+-    private static void targets(ExecutionPlan.Node node, java.util.List<ExecutionPlan.Target> out) {
++    static void targets(ExecutionPlan.Node node, java.util.List<ExecutionPlan.Target> out) {
+         switch (node) {
+             case ExecutionPlan.Sequence s -> {
+                 for (ExecutionPlan.Node step : s.steps()) {
+diff --git a/core/src/main/java/com/legend/exec/PlanSessions.java b/core/src/main/java/com/legend/exec/PlanSessions.java
+index dd238b5441..88a7d8d8ab 100644
+--- a/core/src/main/java/com/legend/exec/PlanSessions.java
++++ b/core/src/main/java/com/legend/exec/PlanSessions.java
+@@ -90,6 +90,24 @@ public final class PlanSessions {
+         }
+     }
+ 
++    /** TEMPORARY (D12 measurement): the caller's own session a source holds, unwrapped; else null. */
++    static Sessions.@com.legend.base.Nullable Session d12Given(Source s) {
++        Source cur = s;
++        while (true) {
++            if (cur instanceof Marked m) {
++                cur = m.inner();
++            } else if (cur instanceof Admitting a) {
++                cur = a.inner();
++            } else if (cur instanceof Given g) {
++                return g.session();
++            } else if (cur instanceof Acquired q) {
++                return q.session;
++            } else {
++                return null;
++            }
++        }
++    }
++
+     /** The sessions kept by a target's content: a platform database or a held in-memory one, set up once. */
+     private static final HandleStore<Sessions.Session> SHARED = new HandleStore<>();
+ 
+@@ -303,8 +321,17 @@ public final class PlanSessions {
+             // it reaches the runner through a caller's source with a system opener (M10a), never the shared one
+             case ExecutionPlan.Database.System s -> throw new IllegalStateException("a target naming the graph's system"
+                     + " database on " + s.type() + " opens through its holder's sessions source, not the shared one");
+-            case ExecutionPlan.Database.Platform p -> Sessions.locked(SHARED.getOrOpenSlowly(key, Sessions::closed,
+-                            () -> setUpOpened(Sessions.openPrivate(p.type(), target.settings()), target)));
++            case ExecutionPlan.Database.Platform p -> {
++                long d12 = System.nanoTime();
++                Sessions.Session kept = SHARED.getOrOpenSlowly(key, Sessions::closed, () -> {
++                    long[] b = D12Probe.before();
++                    Sessions.Session s0 = Sessions.openPrivate(p.type(), target.settings());
++                    D12Probe.opened(b);
++                    return D12Probe.built("SHARED", target, key, setUpOpened(s0, target));
++                });
++                D12Probe.acquired("SHARED", target, key, d12);
++                yield Sessions.locked(kept);
++            }
+             case ExecutionPlan.Database.Declared d -> {
+                 DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+                 if (connector.ownSessions()) {
+@@ -312,18 +339,32 @@ public final class PlanSessions {
+                     yield connector.open(d.connection());
+                 }
+                 yield switch (Sessions.openingFor(d.connection())) {
+-                    case Sessions.Opening.Held h -> Sessions.locked(SHARED.getOrOpenSlowly(key, Sessions::closed,
+-                                    () -> setUpOpened(Sessions.openHeld(h, target.settings()), target)));
++                    case Sessions.Opening.Held h -> {
++                        long d12 = System.nanoTime();
++                        Sessions.Session kept = SHARED.getOrOpenSlowly(key, Sessions::closed, () -> {
++                            long[] b = D12Probe.before();
++                            Sessions.Session s0 = Sessions.openHeld(h, target.settings());
++                            D12Probe.opened(b);
++                            return D12Probe.built("SHARED", target, key, setUpOpened(s0, target));
++                        });
++                        D12Probe.acquired("SHARED", target, key, d12);
++                        yield Sessions.locked(kept);
++                    }
+                     case Sessions.Opening.Named n -> {
+                         String usersName = n.name();
+                         if (usersName != null) {
+                             refuseLoads(target, d, "an in-memory database the user named ('" + usersName + "')");
+                             yield Sessions.openNamed(n, usersName, target.settings());
+                         }
++                        long d12 = System.nanoTime();
+                         Named named = NAMED.getOrOpenSlowly(key, held -> Sessions.closed(held.keeper()), () -> {
+                             String name = "plan_" + key.hex().substring(0, 16) + "_" + ATTEMPTS.incrementAndGet();
+-                            return new Named(setUpOpened(Sessions.openKept(n, name, target.settings()), target), name);
++                            long[] b = D12Probe.before();
++                            Sessions.Session s0 = Sessions.openKept(n, name, target.settings());
++                            D12Probe.opened(b);
++                            return new Named(D12Probe.built("NAMED", target, key, setUpOpened(s0, target)), name);
+                         });
++                        D12Probe.acquired("NAMED", target, key, d12);
+                         yield Sessions.joinKept(n, named.name(), target.settings());
+                     }
+                     // a kept file (D27) read-only: no load reaches it here, and a plan that writes opens to change
+@@ -405,8 +446,17 @@ public final class PlanSessions {
+             case ExecutionPlan.Database.System s -> throw new IllegalStateException("a target naming the graph's system"
+                     + " database on " + s.type() + " opens through its holder's sessions source, not a project's");
+             // a kept session serves one request at a time (§3 rule 4, A4): the view holds its lock until closed
+-            case ExecutionPlan.Database.Platform p -> Sessions.locked(PROJECTS.getOrOpenSlowly(key, Sessions::closed,
+-                    () -> made(Sessions.openPrivate(p.type(), target.settings()), target)));
++            case ExecutionPlan.Database.Platform p -> {
++                long d12 = System.nanoTime();
++                Sessions.Session kept = PROJECTS.getOrOpenSlowly(key, Sessions::closed, () -> {
++                    long[] b = D12Probe.before();
++                    Sessions.Session s0 = Sessions.openPrivate(p.type(), target.settings());
++                    D12Probe.opened(b);
++                    return D12Probe.built("PROJECTS", target, key, made(s0, target));
++                });
++                D12Probe.acquired("PROJECTS", target, key, d12);
++                yield Sessions.locked(kept);
++            }
+             case ExecutionPlan.Database.Declared d -> {
+                 DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+                 if (connector.ownSessions()) {
+@@ -431,11 +481,27 @@ public final class PlanSessions {
+                             yield Sessions.openNamed(n, n.name(), target.settings());
+                         }
+                         String name = "c_" + key.hex().substring(0, 16);
+-                        yield Sessions.locked(PROJECTS.getOrOpenSlowly(key, Sessions::closed,
+-                                () -> made(Sessions.openNamed(n, name, target.settings()), target)));
++                        long d12 = System.nanoTime();
++                        Sessions.Session kept = PROJECTS.getOrOpenSlowly(key, Sessions::closed, () -> {
++                            long[] b = D12Probe.before();
++                            Sessions.Session s0 = Sessions.openNamed(n, name, target.settings());
++                            D12Probe.opened(b);
++                            return D12Probe.built("PROJECTS", target, key, made(s0, target));
++                        });
++                        D12Probe.acquired("PROJECTS", target, key, d12);
++                        yield Sessions.locked(kept);
++                    }
++                    case Sessions.Opening.Held h -> {
++                        long d12 = System.nanoTime();
++                        Sessions.Session kept = PROJECTS.getOrOpenSlowly(key, Sessions::closed, () -> {
++                            long[] b = D12Probe.before();
++                            Sessions.Session s0 = Sessions.openHeld(h, target.settings());
++                            D12Probe.opened(b);
++                            return D12Probe.built("PROJECTS", target, key, made(s0, target));
++                        });
++                        D12Probe.acquired("PROJECTS", target, key, d12);
++                        yield Sessions.locked(kept);
+                     }
+-                    case Sessions.Opening.Held h -> Sessions.locked(PROJECTS.getOrOpenSlowly(key, Sessions::closed,
+-                            () -> made(Sessions.openHeld(h, target.settings()), target)));
+                 };
+             }
+         };
+diff --git a/core/src/main/java/com/legend/exec/ProductRun.java b/core/src/main/java/com/legend/exec/ProductRun.java
+index 75bcfc88b4..dc95331e21 100644
+--- a/core/src/main/java/com/legend/exec/ProductRun.java
++++ b/core/src/main/java/com/legend/exec/ProductRun.java
+@@ -62,6 +62,23 @@ public final class ProductRun {
+     public static ExecutionPlan run(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
+             Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution,
+             com.legend.base.RunControl control) throws IOException {
++        long d12 = System.nanoTime();
++        int d12Depth = D12Probe.enter();
++        boolean d12Ok = false;
++        try {
++            ExecutionPlan r = run0(plan, sessions, planSessions, establish, values, output, batchRows, execution,
++                    control);
++            d12Ok = true;
++            return r;
++        } finally {
++            D12Probe.exit("ProductRun.run", d12Depth, d12, D12Probe.kinds(java.util.List.of(plan.root())),
++                    sessions.getClass().getSimpleName() + "/" + planSessions.getClass().getSimpleName(), d12Ok);
++        }
++    }
++
++    private static ExecutionPlan run0(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
++            Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution,
++            com.legend.base.RunControl control) throws IOException {
+         // the run bounded by its connections' query timeouts before any session of it is opened, so a wait for one is
+         // bounded too (the serving path's follow-up, ruled 2026-12-13: "1 - B yes")
+         PlanRunner.bound(plan, control);
+diff --git a/core/src/main/java/com/legend/exec/ProgramRunner.java b/core/src/main/java/com/legend/exec/ProgramRunner.java
+index 234e245f8e..a661b08445 100644
+--- a/core/src/main/java/com/legend/exec/ProgramRunner.java
++++ b/core/src/main/java/com/legend/exec/ProgramRunner.java
+@@ -156,6 +156,25 @@ public final class ProgramRunner {
+     public static void run(Program program, Map<String, ?> values, PlanSessions.Source sessions,
+             com.legend.executionplan.DataStores stores, Callbacks callbacks, ProgramSink sink, java.util.UUID execution)
+             throws IOException {
++        String d12Kinds = D12Probe.kinds(nodes(program));
++        long d12Heap = D12Probe.seedHeap(d12Kinds);
++        long d12 = System.nanoTime();
++        int d12Depth = D12Probe.enter();
++        boolean d12Ok = false;
++        try {
++            run0(program, values, sessions, stores, callbacks, sink, execution);
++            d12Ok = true;
++        } finally {
++            D12Probe.exit("ProgramRunner.run", d12Depth, d12, d12Kinds, sessions.getClass().getSimpleName(), d12Ok);
++            if (d12Ok) {
++                D12Probe.seeded(d12Kinds, nodes(program), sessions, System.nanoTime() - d12, d12Heap);
++            }
++        }
++    }
++
++    private static void run0(Program program, Map<String, ?> values, PlanSessions.Source sessions,
++            com.legend.executionplan.DataStores stores, Callbacks callbacks, ProgramSink sink, java.util.UUID execution)
++            throws IOException {
+         // the runtime wall (the deep audit, 2026-11-05): while the program runs, nothing on this thread plans. A program
+         // runs under a control, as a plan's run does, bounded by the query timeouts of the connections its steps reach
+         // (register row connection-query-timeout-bounds-the-run; the round 10 audit of #276, 2026-12-13: a test body's
+diff --git a/core/src/main/java/com/legend/exec/Sessions.java b/core/src/main/java/com/legend/exec/Sessions.java
+index 0f9f74d825..48d4c8c136 100644
+--- a/core/src/main/java/com/legend/exec/Sessions.java
++++ b/core/src/main/java/com/legend/exec/Sessions.java
+@@ -327,9 +327,18 @@ public final class Sessions {
+         private final Session owner;
+         private final java.util.concurrent.locks.ReentrantLock lock;
+         private final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean(true);
++        private final long d12Wait;
++        private final long d12Got;
++        private final boolean d12Contended;
++        private final int d12Count;
+ 
+         Locked(Session owner, java.util.concurrent.locks.ReentrantLock lock) {
++            long t0 = System.nanoTime();
++            this.d12Contended = lock.isLocked() && !lock.isHeldByCurrentThread();
+             lock.lock();
++            this.d12Got = System.nanoTime();
++            this.d12Wait = d12Got - t0;
++            this.d12Count = lock.getHoldCount();
+             this.owner = owner;
+             this.lock = lock;
+         }
+@@ -363,7 +372,9 @@ public final class Sessions {
+         public void close() {
+             // a view: the owner closes; the request's lock goes
+             if (held.compareAndSet(true, false)) {
++                long d12Held = System.nanoTime() - d12Got;
+                 lock.unlock();
++                D12Probe.held(owner.identity(), d12Wait, d12Held, d12Contended, d12Count);
+             }
+         }
+     }

@@ -582,10 +582,12 @@ node_test(
         "test/fixtures/lite-api-cases.json",
         "//query-store:lite_server",
         "//query-store:legend_server",
+        "//duckdb:library",
     ],
     entry_point = "test/lite-api-server.test.ts",
     env = {
         "LITE_API_CASES": "$(rlocationpath test/fixtures/lite-api-cases.json)",
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
         "LEGEND_SERVER": "$(rlocationpath //query-store:legend_server)",
     },
 )

@@ -8,6 +8,7 @@ import com.legend.TypedQuery;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
@@ -15,14 +16,12 @@ import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -200,7 +199,7 @@ class EngineSubstitutesTest {
                 continue;
             }
             String m = model(withDesks(b.type().name()));
-            try (Connection c = b.open()) {
+            try (Sessions.Session c = b.openSession()) {
                 for (Row row : ROWS) {
                     for (boolean literal : new boolean[] {false, true}) {
                         String subject = literal ? "'Credit'" : COLUMN;
@@ -215,9 +214,9 @@ class EngineSubstitutesTest {
                         List<String> direct = new ArrayList<>();
                         String sql = "SELECT substring(" + row.sql().replace("%s", sqlSubject)
                                 + ") FROM DESKS ORDER BY DESK";
-                        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+                        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read(sql)) {
                             while (rs.next()) {
-                                direct.add(rs.getString(1));
+                                direct.add(rs.text(1));
                             }
                         }
                         assertEquals(direct, liteAnswers, b.type() + " " + (literal ? "lit." : "col.") + row.id()

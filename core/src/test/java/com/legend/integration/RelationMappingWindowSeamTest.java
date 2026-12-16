@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -37,12 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class RelationMappingWindowSeamTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
-        try (Statement s = conn.createStatement()) {
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
+        try (Fixture s = Fixture.on(conn)) {
             s.execute("CREATE TABLE PERSON (ID INT, NAME VARCHAR(100), AGE INT, GRP VARCHAR(20), SAL INT)");
             // Group A: Peter (23, sal 10) ranks 1st, John (30, sal 20) 2nd;
             // Group C: Oliver (26, 30) 1st, Fabrice (45, 40) 2nd.
@@ -52,8 +51,8 @@ class RelationMappingWindowSeamTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) {
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) {
             conn.close();
         }
     }
@@ -99,7 +98,7 @@ class RelationMappingWindowSeamTest {
             Runtime test::RT { mappings: [ test::M ]; connections: [ store::DB: [ environment: store::Conn ] ]; }
             """;
 
-    private Lean.Result exec(String query) throws SQLException {
+    private Lean.Result exec(String query) {
         return Lean.run(MODEL, query, "test::RT", conn);
     }
 
@@ -113,7 +112,7 @@ class RelationMappingWindowSeamTest {
 
     @Test
     @DisplayName("class filter drops rows AFTER the ~func window ranked all of them")
-    void classFilterDoesNotEnterTheExtentWindow() throws SQLException {
+    void classFilterDoesNotEnterTheExtentWindow() {
         var r = exec("test::Person.all()->filter(x|$x.age > 25)"
                 + "->project(~[name:x|$x.name, rank:x|$x.rank])");
         // Peter (rank 1, age 23) is filtered out; John keeps rank 2 — the
@@ -123,7 +122,7 @@ class RelationMappingWindowSeamTest {
 
     @Test
     @DisplayName("plain relation composition keeps the engine's WHERE-under-window fold")
-    void relationCompositionFoldsTheFilterUnderTheWindow() throws SQLException {
+    void relationCompositionFoldsTheFilterUnderTheWindow() {
         var r = exec("#>{store::DB.PERSON}#"
                 + "->extend(over(~GRP, ~SAL->ascending()), ~[RANK:{p,w,r|$p->rank($w, $r)}])"
                 + "->filter(x|$x.AGE > 25)->select(~[NAME, RANK])");

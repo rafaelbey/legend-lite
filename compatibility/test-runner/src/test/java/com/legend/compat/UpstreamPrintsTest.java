@@ -12,6 +12,7 @@ import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedLet;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.exec.Sessions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,15 +53,15 @@ class UpstreamPrintsTest {
 
     /** {@code marked} planned and run through the public test door with the compatibility edge: a failing assert
      *  raises. */
-    private static void run(com.legend.TypedQuery marked, java.sql.Connection c) {
+    private static void run(com.legend.TypedQuery marked, Sessions.Session c) {
         run(marked, c, new RawLedger.Recorder());
     }
 
-    /** {@link #run(com.legend.TypedQuery, java.sql.Connection)}, every statement the run sends recorded by
+    /** {@link #run(com.legend.TypedQuery, com.legend.exec.Sessions.Session)}, every statement the run sends recorded by
      *  {@code sent}. */
-    private static void run(com.legend.TypedQuery marked, java.sql.Connection c, RawLedger.Recorder sent) {
+    private static void run(com.legend.TypedQuery marked, Sessions.Session c, RawLedger.Recorder sent) {
         com.legend.testdoor.TestExecution.runProgram(marked, com.legend.testbackend.StorelessRuntime.RUNTIME,
-                com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), null,
+                com.legend.exec.SessionSource.given(c), null,
                 AppealRun.with(null), options(sent));
     }
 
@@ -72,7 +73,7 @@ class UpstreamPrintsTest {
 
     /** The statements a run of {@code body} sends; an assert that does not hold has sent its statements all the
      *  same. */
-    private static int sent(com.legend.TypedQuery body, java.sql.Connection c) {
+    private static int sent(com.legend.TypedQuery body, Sessions.Session c) {
         RawLedger.Recorder sent = new RawLedger.Recorder();
         try {
             run(body, c, sent);
@@ -186,7 +187,7 @@ class UpstreamPrintsTest {
         assertSame(typed.body().get(1), marked.body().get(2), "the print's let as written");
         assertTrue(printedNodes(marked).get(0).operand() instanceof com.legend.compiler.spec.typed.TypedVariable v
                 && v.name().startsWith("printedOperand"));
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             // both rows: the table as it was where the print stands, not the one filtered after it
             run(marked, c);
         }
@@ -307,7 +308,7 @@ class UpstreamPrintsTest {
         com.legend.compiler.element.ModelContext ctx = ctx();
         String text = "#TDS\n   id,name\n   1,A\n   2,B\n#";
         String let = "|let r = " + REL + "; ";
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String body : List.of(
                     let + "assertEquals('" + text + "', $r->toString());",
                     let + "assertEquals('#TDS,   id;name,   1;A,   2;B,#',"
@@ -357,7 +358,7 @@ class UpstreamPrintsTest {
         assertEquals("TEXT", answers(printedNodes(UpstreamPrints.marked(typed(ctx,
                 let + "assertEquals('1,A~2,B', $r.rows->map(x | $x.values->makeString(','))->makeString('~'));")))
                 .get(0)));
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String body : List.of(
                     let + "assertEquals(['1,A', '2,B'], $r.rows->map(x | $x.values->makeString(',')));",
                     let + "assertSameElements(['2|B', '1|A'], $r.rows->map(x | $x.values->makeString('|')));",
@@ -385,7 +386,7 @@ class UpstreamPrintsTest {
     void aPrintedListSorted() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
         String let = "|let r = #TDS\n  id, name\n  2, B\n  1, A\n#; ";
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String body : List.of(
                     let + "assertEquals(['2,B', '1,A'], $r.rows->map(x | $x.values->makeString(',')));",
                     let + "assertEquals(['1,A', '2,B'], $r.rows->map(x | $x.values->makeString(','))->sort());",
@@ -414,7 +415,7 @@ class UpstreamPrintsTest {
     void aSortsTiesInTheGoldensOrder() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
         String let = "|let r = #TDS\n  id, name\n  1, B\n  2, A\n  3, A\n#->sort('name'); ";
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String body : List.of(
                     let + "assertEquals(['3,A', '2,A', '1,B'], $r.rows->map(x | $x.values->makeString(',')));",
                     let + "assertEquals(['2,A', '3,A', '1,B'], $r.rows->map(x | $x.values->makeString(',')));",
@@ -443,7 +444,7 @@ class UpstreamPrintsTest {
             com.legend.TypedQuery lone = UpstreamPrints.marked(typed(ctx, "|let r = #TDS\n  id, name\n  1, B\n#"
                     + "->sort('name'); assertEquals(" + golden + ", $r.rows->map(x | $x.values->makeString(',')));"));
             assertEquals(1, printedNodes(lone).size(), golden);
-            try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+            try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
                 run(lone, c);
             }
         }
@@ -459,7 +460,7 @@ class UpstreamPrintsTest {
             + " reads; a split of one text is an order the program defines, printed")
     void theAuditsTwoDoorCases() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             run(UpstreamPrints.marked(typed(ctx, "|assertEquals(['1', '5'], 1.5->toString()->split('.'));")), c);
         }
         // a split of one text is an order the program defines (the text's own), so the planner refuses neither and
@@ -479,7 +480,7 @@ class UpstreamPrintsTest {
     void aMarkedBodySendsNoMoreStatements() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
         String let = "|let r = " + REL + "; ";
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String body : List.of(
                     let + "assertEquals('x', $r->toString());",
                     let + "assertEquals('x', $r->toString()->replace('\\n', ','));",
@@ -517,7 +518,7 @@ class UpstreamPrintsTest {
             assertEquals(2, count(json, "\"_type\"\\s*:\\s*\"printed\""), json);
             assertEquals(2, count(json, "\"operand\"\\s*:\\s*\\{\\s*\"_type\"\\s*:\\s*\"fusedCell\""), json);
         }
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             com.legend.TypedQuery holds = UpstreamPrints.marked(typed(ctx,
                     let + "assertNotEquals($r->toString(), $r->limit(1)->toString());"));
             // (both sides read by the one batch statement: the plan's fused cells above; the edge's ledger records the
@@ -538,7 +539,7 @@ class UpstreamPrintsTest {
             + " double the side's own statement fetched (lite's own text of it is another)")
     void aComputedFloatsPrint() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             run(UpstreamPrints.marked(typed(ctx,
                     "|let x = 1.0E-7 * 1.0; assertEquals('0.0000001', $x->toString());")), c);
             run(UpstreamPrints.marked(typed(ctx,
@@ -551,7 +552,7 @@ class UpstreamPrintsTest {
             + " replace('\\n', ','), its rows are compared in any order, never its cells")
     void anUnorderedTableInEitherOrder() throws Exception {
         com.legend.compiler.element.ModelContext ctx = ctx();
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String golden : List.of("'#TDS\n   name,n\n   A,1\n   B,1\n#'", "'#TDS\n   name,n\n   B,1\n   A,1\n#'")) {
                 run(UpstreamPrints.marked(typed(ctx, "|" + GROUPED + " assertEquals(" + golden + ", $g->toString());")),
                         c);
@@ -581,10 +582,10 @@ class UpstreamPrintsTest {
         com.legend.compiler.element.ModelContext ctx = ctx();
         com.legend.TypedQuery marked = UpstreamPrints.marked(com.legend.Compiler.query(ctx,
                 "|let r = " + REL + "; assertEquals('x', $r->toString());"));
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             RuntimeException e = assertThrows(RuntimeException.class, () -> com.legend.testdoor.TestExecution.runProgram(marked,
                     com.legend.testbackend.StorelessRuntime.RUNTIME,
-                    com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), null,
+                    com.legend.exec.SessionSource.given(c), null,
                     com.legend.testexec.NoEdgeRun.NONE, com.legend.testdoor.ExecuteOptions.NONE));
             // refused by name under both judges (the product's default since 2026-12-06): the host's planner refuses the
             // side printed at the edge, the database judge's planner where it would lower it -- each words it
@@ -597,11 +598,12 @@ class UpstreamPrintsTest {
             com.legend.TypedQuery answered = marked.withBody(List.of(marked.body().get(0), node));
             RuntimeException lowered = assertThrows(RuntimeException.class, () -> com.legend.testdoor.TestExecution.runProgram(
                     answered, com.legend.testbackend.StorelessRuntime.RUNTIME,
-                    com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), null,
+                    com.legend.exec.SessionSource.given(c), null,
                     com.legend.testexec.NoEdgeRun.NONE, com.legend.testdoor.ExecuteOptions.NONE,
                     new com.legend.result.Output.Rows(new com.legend.result.ResultSink() {
                         @Override
-                        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns) {
+                        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                                List<com.legend.result.Batch.Unit> units) {
                         }
 
                         @Override
@@ -681,9 +683,9 @@ class UpstreamPrintsTest {
         // the one-seam program's build C, 2026-12-04, and its audit's finding 1: until that build the run answered
         // this side empty without asking its hearing, so lite's run judged it (assertEquals over no value: not held)
         com.legend.testexecutionplan.TestPlan empty = withAnEmptyOperand(oneValuePlan());
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             RuntimeException e = assertThrows(RuntimeException.class, () -> com.legend.testdoor.TestExecution.runBody(
-                    empty, com.legend.testbackend.TestSessions.over(c), null, com.legend.testexec.NoEdgeRun.NONE,
+                    empty, c, null, com.legend.testexec.NoEdgeRun.NONE,
                     com.legend.testdoor.ExecuteOptions.NONE, null));
             assertTrue(String.valueOf(e.getMessage()).contains("a side printed at the compatibility edge "),
                     e.toString());
@@ -720,12 +722,12 @@ class UpstreamPrintsTest {
             };
         };
         com.legend.testexecutionplan.TestPlan plan = oneValuePlan();
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             // the plan as planned, with the edge's own printer: it holds
-            com.legend.testdoor.TestExecution.runBody(plan, com.legend.testbackend.TestSessions.over(c), null,
+            com.legend.testdoor.TestExecution.runBody(plan, c, null,
                     ProjectRun.INSTANCE, options(new RawLedger.Recorder()), null);
             IllegalStateException e = assertThrows(IllegalStateException.class,
-                    () -> com.legend.testdoor.TestExecution.runBody(plan, com.legend.testbackend.TestSessions.over(c),
+                    () -> com.legend.testdoor.TestExecution.runBody(plan, c,
                             null, wrong, options(new RawLedger.Recorder()), null));
             assertEquals("a printed side the plan states answers TEXT was answered INTEGER by the edge's printer",
                     e.getMessage());
@@ -784,7 +786,7 @@ class UpstreamPrintsTest {
         assertEquals(1, count(json, "\"form\"\\s*:\\s*\"ENGINE_RESULT\""), json);
         assertEquals(1, count(json, "\"key\"\\s*:\\s*\"result\""), json);
         assertEquals(1, count(json, "\"envelope\"\\s*:\\s*\"TDS\""), json);
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             run(marked, c);
             assertThrows(com.legend.error.AssertFailed.class, () -> run(UpstreamPrints.marked(typed(ctx, let
                     + " assertEquals('{}', $result);")), c));
@@ -811,7 +813,7 @@ class UpstreamPrintsTest {
         assertEquals(List.of("LINES", "LINES"), printed.stream().map(UpstreamPrintsTest::answers).toList());
         assertEquals(List.of("q1", "legendQuery0", "q2", "legendQuery1"), letNames(marked),
                 "each call's query run by a frame of its own, its parameter a let inside it");
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             run(marked, c);
             assertThrows(com.legend.error.AssertFailed.class, () -> run(UpstreamPrints.marked(typed(ctx,
                     "|let q1 = " + q + "; t::values($q1, [pair('n', 0)], ['B', 'A']);")), c));

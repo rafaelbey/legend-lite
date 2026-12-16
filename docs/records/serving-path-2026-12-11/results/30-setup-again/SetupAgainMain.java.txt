@@ -1,0 +1,62 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package planoracle;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * PR #217's ask 7, run on legend-engine 4.145.0 (PR #276's step 6, 2026-12-13): what a LocalH2 connection's declared
+ * setup leaves from one request to the next. Three setups, each asked three times in one process, as a server asks
+ * them (each request planned, then its plan executed): one that is repeatable (DROP, CREATE, INSERT), one that is not
+ * (CREATE IF NOT EXISTS, INSERT: its rows added again each time the setup runs on the same database), one that fails
+ * when run again on the same database (CREATE, INSERT). Each answer's rows printed. Test tooling; not built.
+ */
+public final class SetupAgainMain
+{
+    private SetupAgainMain()
+    {
+    }
+
+    static String model(String setup)
+    {
+        return "###Pure\n"
+                + "Class x::P { id: Integer[1]; }\n"
+                + "###Relational\n"
+                + "Database x::DB ( Table T (ID INTEGER PRIMARY KEY) )\n"
+                + "###Mapping\n"
+                + "Mapping x::M ( x::P: Relational { ~mainTable [x::DB]T id: [x::DB]T.ID } )\n"
+                + "###Connection\n"
+                + "RelationalDatabaseConnection x::C { store: x::DB; type: H2; specification: LocalH2 { testDataSetupSqls: ["
+                + setup + "]; }; auth: DefaultH2; }\n"
+                + "###Runtime\n"
+                + "Runtime x::RT { mappings: [x::M]; connections: [ x::DB: [ c: x::C ] ]; }\n";
+    }
+
+    public static void main(String[] args) throws Exception
+    {
+        String[][] cases = {
+            {"repeatable (DROP, CREATE, INSERT)", "'DROP TABLE IF EXISTS T', 'CREATE TABLE T(ID INT)', 'INSERT INTO T VALUES (1)'"},
+            {"not repeatable (CREATE IF NOT EXISTS, INSERT)", "'CREATE TABLE IF NOT EXISTS T(ID INT)', 'INSERT INTO T VALUES (1)'"},
+            {"fails when run again (CREATE, INSERT)", "'CREATE TABLE T(ID INT)', 'INSERT INTO T VALUES (1)'"},
+        };
+        EngineRoutes routes = new EngineRoutes();
+        String lambda = "|x::P.all()->project([p|$p.id], ['id'])->from(x::M, x::RT)";
+        for (String[] c : cases)
+        {
+            for (int request = 1; request <= 3; request++)
+            {
+                String body = GoldenRunMain.requestBody(lambda, model(c[1]));
+                EngineAnswer plan = routes.plan(body);
+                EngineAnswer run = plan.status() == 200 ? routes.execute(plan.text(), java.util.Map.of()) : plan;
+                String text = new String(run.body(), StandardCharsets.UTF_8);
+                int rows = text.indexOf("\"rows\"");
+                System.out.println(c[0] + ", request " + request + ": " + run.status() + " "
+                        + (run.status() == 200 && rows >= 0 ? text.substring(rows, Math.min(text.length(), rows + 120))
+                        : text.substring(0, Math.min(text.length(), 300))));
+            }
+        }
+        // legend-engine's executors leave non-daemon threads (connection pools) behind
+        System.exit(0);
+    }
+}

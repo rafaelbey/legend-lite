@@ -3,6 +3,7 @@
 
 package com.legend.testing;
 
+import com.legend.exec.Sessions;
 import com.legend.testdoor.ExecuteOptions;
 
 /**
@@ -69,7 +70,7 @@ public final class EdgeProgram {
      *  body, {@code compat.UpstreamTestBodies}: B3 step 2, 2026-11-24), planned under the compatibility rules'
      *  {@code options} and heard by the edge's run: admitted and planned as the door this run is ({@link #connectionData}). */
     public static Program.Report run(String model, String body, @com.legend.base.Nullable String runtime,
-            java.sql.Connection c, ExecuteOptions options) {
+            Sessions.Session c, ExecuteOptions options) {
         return Program.run(model, body, runtime, c, upstream(options), com.legend.compat.AppealRun.with(null),
                 EdgeProgram::admitted);
     }
@@ -84,7 +85,7 @@ public final class EdgeProgram {
     /** The last statement's side of {@code body} run on the edge's door with {@code options} (the edge's style and its
      *  run hook together: census C1, the orchestrator's ruling of 2026-11-17, a mixed run is refused by name). */
     public static Lean.Result last(String model, String body, @com.legend.base.Nullable String runtime,
-            java.sql.Connection c, ExecuteOptions options) {
+            Sessions.Session c, ExecuteOptions options) {
         return run(model, body, runtime, c, options).side();
     }
 
@@ -97,7 +98,7 @@ public final class EdgeProgram {
 
     /** {@link #run} under {@link #compat()}. */
     public static Program.Report run(String model, String body, @com.legend.base.Nullable String runtime,
-            java.sql.Connection c) {
+            Sessions.Session c) {
         return run(model, body, runtime, c, compat());
     }
 }

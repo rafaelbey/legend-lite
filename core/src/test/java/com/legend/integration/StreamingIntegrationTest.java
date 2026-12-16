@@ -11,8 +11,6 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class StreamingIntegrationTest {
 
-    private Connection connection;
+    private com.legend.exec.Sessions.Session connection;
 
     private static final String PURE_MODEL = """
             ###Pure
@@ -113,31 +111,33 @@ class StreamingIntegrationTest {
     /** {@code query} over {@code model} on the caller's connection, its rows written by lite's CSV or JSON rows writer
      *  (QueryService.execute(..., connection, out, format) until D67, 2026-10-30: the route is Execution.run on the
      *  given session, the writer the caller's). */
-    private static void execute(String model, String query, Connection c, OutputStream out, boolean csv)
+    private static void execute(String model, String query, com.legend.exec.Sessions.Session c, OutputStream out,
+            boolean csv)
             throws java.io.IOException {
         java.io.Writer w = new java.io.OutputStreamWriter(out, StandardCharsets.UTF_8);
-        com.legend.Execution.run(model, query, "test::TestRuntime", com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+        com.legend.Execution.run(model, query, "test::TestRuntime", com.legend.exec.SessionSource.given(c),
+                com.legend.exec.PlanSessions.of(c),
                 csv ? new com.legend.result.Output.Csv(w) : new com.legend.result.Output.JsonRows(w));
         w.flush();
     }
 
     /** {@link #execute} as JSON rows in batches of up to {@code batchRows}, each written and flushed as it arrives
      *  (QueryService.stream until D67). */
-    private static void stream(String model, String query, Connection c, OutputStream out, int batchRows)
+    private static void stream(String model, String query, com.legend.exec.Sessions.Session c, OutputStream out,
+            int batchRows)
             throws java.io.IOException {
         java.io.Writer w = new java.io.OutputStreamWriter(out, StandardCharsets.UTF_8);
-        com.legend.Execution.run(model, query, "test::TestRuntime", com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+        com.legend.Execution.run(model, query, "test::TestRuntime", com.legend.exec.SessionSource.given(c),
+                com.legend.exec.PlanSessions.of(c),
                 new com.legend.result.Output.JsonRows(w), batchRows);
         w.flush();
     }
 
     @BeforeEach
     void setUp() throws Exception {
-        connection = LaneFloor.backend().open();
+        connection = LaneFloor.backend().openSession();
 
-        try (Statement stmt = connection.createStatement()) {
+        try (com.legend.testbackend.Fixture stmt = com.legend.testbackend.Fixture.on(connection)) {
             stmt.execute("""
                     CREATE TABLE T_EMPLOYEE (
                         ID INTEGER PRIMARY KEY,
@@ -161,7 +161,7 @@ class StreamingIntegrationTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        if (connection != null && !connection.isClosed()) {
+        if (connection != null && !com.legend.exec.Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -483,54 +483,15 @@ class StreamingIntegrationTest {
             @Override public void flush() {}
             @Override public void close() {}
         };
-        stream(LaneFloor.model(PURE_MODEL, connection), query, countingRows(connection, fetched), out, 1);
+        // the recorder: a session on the test's database that counts the rows fetched on it
+        stream(LaneFloor.model(PURE_MODEL, connection), query,
+                com.legend.testbackend.TestSessions.countingRows(connection, fetched), out, 1);
         assertTrue(buffer.size() > 0, "Should have produced some output");
         assertTrue(fetched.get() >= 100, "the recording connection saw " + fetched.get() + " rows fetched, not the"
                 + " 100 the query reads: the stream bypassed it, and this test proves nothing");
         long midFetch = fetchedAtWrites.stream().filter(n -> n > 0 && n < fetched.get()).count();
         assertTrue(midFetch >= 50, "the output was written at only " + midFetch + " distinct points while rows were"
                 + " still being fetched (" + fetchedAtWrites + "): the result was materialized before writing");
-    }
-
-    /** {@code inner}, with every ResultSet its statements return counting its next() calls into {@code fetched}. */
-    private static Connection countingRows(Connection inner, AtomicInteger fetched) {
-        return (Connection) java.lang.reflect.Proxy.newProxyInstance(StreamingIntegrationTest.class.getClassLoader(),
-                new Class<?>[] {Connection.class}, (proxy, m, args) -> {
-                    Object r = invoke(inner, m, args);
-                    if (r instanceof java.sql.PreparedStatement ps) {
-                        return wrapStatement(ps, java.sql.PreparedStatement.class, fetched);
-                    }
-                    if (r instanceof Statement st) {
-                        return wrapStatement(st, Statement.class, fetched);
-                    }
-                    return r;
-                });
-    }
-
-    private static <S extends Statement> S wrapStatement(S inner, Class<S> type, AtomicInteger fetched) {
-        return type.cast(java.lang.reflect.Proxy.newProxyInstance(StreamingIntegrationTest.class.getClassLoader(),
-                new Class<?>[] {type}, (proxy, m, args) -> {
-                    Object r = invoke(inner, m, args);
-                    if (r instanceof java.sql.ResultSet rs) {
-                        return java.lang.reflect.Proxy.newProxyInstance(StreamingIntegrationTest.class.getClassLoader(),
-                                new Class<?>[] {java.sql.ResultSet.class}, (p2, m2, a2) -> {
-                                    Object v = invoke(rs, m2, a2);
-                                    if (m2.getName().equals("next") && Boolean.TRUE.equals(v)) {
-                                        fetched.incrementAndGet();
-                                    }
-                                    return v;
-                                });
-                    }
-                    return r;
-                }));
-    }
-
-    private static Object invoke(Object target, java.lang.reflect.Method m, Object[] args) throws Throwable {
-        try {
-            return m.invoke(target, args);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            throw e.getCause();
-        }
     }
 
     @Test
@@ -556,7 +517,7 @@ class StreamingIntegrationTest {
         // Insert a row whose value contains characters that previously
         // broke the hand-rolled row serializers: tab, quote, backslash,
         // newline, and a raw control character (0x01 — BEL-range).
-        try (Statement stmt = connection.createStatement()) {
+        try (com.legend.testbackend.Fixture stmt = com.legend.testbackend.Fixture.on(connection)) {
             stmt.execute("INSERT INTO T_EMPLOYEE VALUES (9001, 'tab\there\t\"quote\\bk\nline\u0001ctl', 'Engineering', 42)");
         }
 

@@ -9,14 +9,12 @@ import com.legend.Compiler;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,23 +43,23 @@ class ContainsOverloadTest {
     /** The table is this session's: its runtime declares the DuckDB it executes on. */
     private static final String RUNTIME = "m::RT";
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement s = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture s = Fixture.on(conn)) {
             s.execute("CREATE TABLE T (S VARCHAR(8), I INTEGER)");
             s.execute("INSERT INTO T VALUES ('abc', 1), (NULL, NULL), ('xyz', 2)");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private List<Object> column(String query) throws SQLException {
+    private List<Object> column(String query) {
         Lean.Result t = Lean.run(MODEL, query, RUNTIME, conn);
         List<Object> out = new ArrayList<>();
         for (List<Object> row : t.rows()) {
@@ -89,7 +87,7 @@ class ContainsOverloadTest {
 
     @Test
     @DisplayName("text contains: the empty row contains nothing")
-    void textContains() throws SQLException {
+    void textContains() {
         assertEquals(List.of("abc"),
                 column("|#>{m::DB.T}#->filter(x|$x.S->contains('b'))->select(~[S])"));
         List<Object> not = column("|#>{m::DB.T}#->filter(x|!$x.S->contains('b'))->select(~[S])->sort(~S->ascending())");
@@ -99,7 +97,7 @@ class ContainsOverloadTest {
 
     @Test
     @DisplayName("number contains is membership in a list of at most one: it runs")
-    void numberContainsIsMembership() throws SQLException {
+    void numberContainsIsMembership() {
         assertEquals(List.of(1),
                 column("|#>{m::DB.T}#->filter(x|$x.I->contains(1))->select(~[I])").stream()
                         .map(v -> ((Number) v).intValue()).toList());

@@ -1,0 +1,58 @@
+# DUCKDB'S C API THROUGH java.lang.foreign (the serving path's step 8, 8c: docs/records/serving-path-2026-12-11/PLAN.md;
+# PR #276): the warehouse's binding until then, the one binding of the repository since -- the warehouse's server and
+# core's DuckDB sessions both on it. No JDBC, no reflection: downcalls only (java.lang.foreign, each handle called by
+# invokeExact), no class or member looked up by name (DuckBindingRulesTest). It reaches //base alone, neither core nor
+# the warehouse (//tools/deps:duckdb_closure_test); the warehouse's own uses of DuckDB (its principal function, its
+# catalogs, its Arrow streams) stay in the warehouse. Outside the product's judged jars (core's REFLECTION_BANNED: a
+# downcall's handle is java.lang.invoke's), held by a narrow rule of its own (the plan's D17, recommendation (i)).
+load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/junit:defs.bzl", "junit_test")
+load("//tools/guards:defs.bzl", "guards_package")
+load("//warehouse:defs.bzl", "jar_entry")
+load("//tools/platforms:defs.bzl", "platform_select")
+
+legend_java_library(
+    name = "duckdb",
+    srcs = glob(["src/main/java/com/legend/duckdb/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = ["//base"],
+)
+
+# DuckDB's native library for this platform, out of the pinned JDBC jar core's DuckDB is on (1.5.6.0): the C API the
+# binding calls, loaded from a path it is given, never unpacked at run time (8f)
+_LIBRARY, _LIBRARY_COMPATIBLE = platform_select({
+    "macos_arm64": "libduckdb_java.so_osx_universal",
+    "macos_x86_64": "libduckdb_java.so_osx_universal",
+    "linux_x86_64": "libduckdb_java.so_linux_amd64",
+    "linux_aarch64": "libduckdb_java.so_linux_arm64",
+    "windows_x86_64": "libduckdb_java.so_windows_amd64",
+}, "native library in DuckDB's JDBC jar")
+
+jar_entry(
+    name = "library",
+    entry = _LIBRARY,
+    jar = "@duckdb_jdbc//jar",
+    target_compatible_with = _LIBRARY_COMPATIBLE,
+    visibility = ["//visibility:public"],
+)
+
+# the binding's own rules (no reflection, downcalls only) and a round trip through the library
+junit_test(
+    name = "duckdb_test",
+    size = "small",
+    memory_mb = 512,
+    srcs = glob(["src/test/java/com/legend/duckdb/*.java"]),
+    # (its library, and the native access its downcalls need, every junit_test's: tools/junit/defs.bzl)
+    data = [":duckdb"],
+    jvm_flags = ["-Dduckdb.binding.jar=$(rlocationpath :duckdb)"],
+    select = ["--select-package=com.legend.duckdb"],
+    deps = [
+        ":duckdb",
+        "//base",
+        "//testing",
+        "@maven_test//:com_tngtech_archunit_archunit",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+guards_package()

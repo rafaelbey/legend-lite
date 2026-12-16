@@ -57,12 +57,6 @@ def spelled(value, t, field):
     """An Arrow value as the JSON rows writer spells the same cell, for the comparison."""
     if value is None:
         return None
-    if pa.types.is_list(t):
-        return [spelled(v, t.value_type, t.value_field) for v in value]
-    if pa.types.is_struct(t):
-        return {t.field(i).name: spelled(value.get(t.field(i).name), t.field(i).type, t.field(i)) for i in range(t.num_fields)}
-    if pa.types.is_map(t):
-        return {spelled(k, t.key_type, t.key_field): spelled(v, t.item_type, t.item_field) for k, v in value}
     if pa.types.is_boolean(t):
         return value
     if pa.types.is_integer(t):
@@ -123,12 +117,32 @@ def same(got, want, column, metadata):
 
 def raw_values(array, t, field):
     """An array's values with timestamps and times as their integers (a Python datetime drops nanoseconds), a union's
-    each out of its member at the member's own precision."""
+    each out of its member at the member's own precision, a structure's each out of its parts' arrays (a list's
+    elements, a struct's fields, a map's keys and values: a timestamp inside one is its integer too)."""
+    if isinstance(array, pa.ChunkedArray):
+        array = array.combine_chunks()
+    if pa.types.is_list(t):
+        elements = raw_values(array.values, t.value_type, t.value_field)
+        ends = array.offsets.to_pylist()
+        return [elements[ends[i]:ends[i + 1]] if ok else None for i, ok in enumerate(array.is_valid().to_pylist())]
+    if pa.types.is_struct(t):
+        fields = [raw_values(array.field(k), t.field(k).type, t.field(k)) for k in range(t.num_fields)]
+        return [{t.field(k).name: fields[k][i] for k in range(t.num_fields)} if ok else None
+                for i, ok in enumerate(array.is_valid().to_pylist())]
+    if pa.types.is_map(t):
+        keys = raw_values(array.keys, t.key_type, t.key_field)
+        items = raw_values(array.items, t.item_type, t.item_field)
+        ends = array.offsets.to_pylist()
+        return [dict(zip(keys[ends[i]:ends[i + 1]], items[ends[i]:ends[i + 1]])) if ok else None
+                for i, ok in enumerate(array.is_valid().to_pylist())]
     if pa.types.is_timestamp(t) or pa.types.is_time64(t):
         tag = "timestamp" if pa.types.is_timestamp(t) else "time"
-        return [None if x is None else (tag, x) for x in array.cast(pa.int64()).to_pylist()]
+        # the count in the column's own unit (a timestamp's is its database's: the serving path's ruling D20) as
+        # nanoseconds, the unit the instants are compared in
+        each = {"s": 1_000_000_000, "ms": 1_000_000, "us": 1_000, "ns": 1}[t.unit]
+        return [None if x is None else (tag, x * each) for x in array.cast(pa.int64()).to_pylist()]
     if pa.types.is_union(t):
-        union = array.combine_chunks() if isinstance(array, pa.ChunkedArray) else array
+        union = array
         codes = union.type_codes.to_pylist()
         offsets = union.offsets.to_pylist()
         members = [raw_values(union.field(k), t[k].type, t[k]) for k in range(t.num_fields)]

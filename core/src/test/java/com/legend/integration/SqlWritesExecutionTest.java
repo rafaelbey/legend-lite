@@ -3,12 +3,11 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackend;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,7 +44,7 @@ class SqlWritesExecutionTest {
     /** Every check, on {@code backend}'s own workspace; {@code correlatedSets}: whether its database reads a SET's
      *  correlated scalar subquery (UPDATE ... FROM's), which reaches the statement's row from a derived table. */
     static void writes(TestBackend backend, boolean correlatedSets) throws Exception {
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE ITEM (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), QTY INTEGER)");
             run(c, "CREATE TABLE NOTE (ID INTEGER, TEXT VARCHAR(20))");
             String name = backend.name();
@@ -106,16 +105,16 @@ class SqlWritesExecutionTest {
         }
     }
 
-    private static Lean.Result execute(TestBackend backend, Connection c, String sql) {
+    private static Lean.Result execute(TestBackend backend, Sessions.Session c, String sql) {
         return Lean.run(MODEL.formatted(backend.connectionBody()), "#SQL{" + sql + "}#", "w::RT",
                 c);
     }
 
-    private static Object count(TestBackend backend, Connection c, String sql) {
+    private static Object count(TestBackend backend, Sessions.Session c, String sql) {
         return java.util.Objects.requireNonNull(execute(backend, c, sql)).one();
     }
 
-    private static List<List<String>> rows(TestBackend backend, Connection c, String sql) {
+    private static List<List<String>> rows(TestBackend backend, Sessions.Session c, String sql) {
         List<List<String>> out = new ArrayList<>();
         for (var row : execute(backend, c, sql).rows()) {
             List<String> cells = new ArrayList<>();
@@ -125,19 +124,19 @@ class SqlWritesExecutionTest {
         return out;
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }
 
-    private static List<String> items(Connection c) throws Exception {
+    private static List<String> items(Sessions.Session c) throws Exception {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read(
                 "SELECT ID, NAME, QTY FROM ITEM ORDER BY ID")) {
             while (rs.next()) {
-                out.add(rs.getInt(1) + "|" + rs.getString(2) + "|" + (rs.getObject(3) == null ? "null"
-                        : rs.getInt(3)));
+                out.add((int) rs.integer(1) + "|" + rs.text(2) + "|" + (rs.value(3) == null ? "null"
+                        : (int) rs.integer(3)));
             }
         }
         return out;

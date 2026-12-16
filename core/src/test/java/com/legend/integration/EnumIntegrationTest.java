@@ -5,11 +5,10 @@ import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.*;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,16 +25,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class EnumIntegrationTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -316,9 +315,9 @@ class EnumIntegrationTest {
 
         @Test
         @DisplayName("Query with enum filter executes through full pipeline")
-        void testQueryWithEnumFilter() throws SQLException {
+        void testQueryWithEnumFilter() {
             // GIVEN: Database with enum-like column
-            try (Statement stmt = connection.createStatement()) {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE TASKS (
                             ID INTEGER PRIMARY KEY,
@@ -418,9 +417,9 @@ class EnumIntegrationTest {
 
         @Test
         @DisplayName("Query with enum IN clause")
-        void testQueryWithEnumInClause() throws SQLException {
+        void testQueryWithEnumInClause() {
             // GIVEN: Database with priority enum
-            try (Statement stmt = connection.createStatement()) {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE ISSUES (
                             ID INTEGER PRIMARY KEY,
@@ -513,9 +512,9 @@ class EnumIntegrationTest {
 
         @Test
         @DisplayName("Query projecting enum column")
-        void testQueryProjectingEnumColumn() throws SQLException {
+        void testQueryProjectingEnumColumn() {
             // GIVEN: Database with order status
-            try (Statement stmt = connection.createStatement()) {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -619,9 +618,9 @@ class EnumIntegrationTest {
 
         @Test
         @DisplayName("EnumerationMapping translates db codes to enum values")
-        void testEnumerationMappingTranslation() throws SQLException {
+        void testEnumerationMappingTranslation() {
             // GIVEN: Database with short codes, EnumerationMapping defines translation
-            Statement stmt = connection.createStatement();
+            Fixture stmt = Fixture.on(connection);
             stmt.execute("""
                     CREATE TABLE ORDERS (
                         ID INTEGER PRIMARY KEY,
@@ -723,9 +722,9 @@ class EnumIntegrationTest {
 
         @Test
         @DisplayName("EnumerationMapping with multiple source values per enum")
-        void testEnumerationMappingMultipleSources() throws SQLException {
+        void testEnumerationMappingMultipleSources() {
             // GIVEN: Database with various codes that map to same enum values
-            Statement stmt = connection.createStatement();
+            Fixture stmt = Fixture.on(connection);
             stmt.execute("""
                     CREATE TABLE TASKS (
                         ID INTEGER PRIMARY KEY,

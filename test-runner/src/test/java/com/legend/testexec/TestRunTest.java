@@ -8,7 +8,9 @@ import com.legend.database.Databases;
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
 import com.legend.exec.ProgramRunner;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
 import com.legend.testexecutionplan.TestPlan;
@@ -19,8 +21,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,23 +49,23 @@ final class TestRunTest {
         return VERDICT_IDS.incrementAndGet();
     }
 
-    private static Connection conn;
+    private static Sessions.Session conn;
     private static ExecutionPlan.Target target;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
         target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(Databases.PLATFORM), null),
                 List.of(), List.of(), null, null, null);
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
     private static PlanSessions.Source sessions() {
-        return PlanSessions.acquired(TestSessions.over(conn), target);
+        return PlanSessions.acquired(conn, target);
     }
 
     private static ExecutionPlan.Column col(String name, String type, String slot) {
@@ -177,7 +177,7 @@ final class TestRunTest {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) {
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) {
             events.add("columns");
             answerColumns = columns;
         }
@@ -456,17 +456,17 @@ final class TestRunTest {
 
     // ---- F11: a verdict group's savepoint ----
 
-    private static void exec(String sql) throws SQLException {
-        try (java.sql.Statement st = conn.createStatement()) {
+    private static void exec(String sql) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute(sql);
         }
     }
 
-    private static long count(String table) throws SQLException {
-        try (java.sql.Statement st = conn.createStatement();
-                java.sql.ResultSet rs = st.executeQuery("SELECT count(*) FROM " + table)) {
+    private static long count(String table) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("SELECT count(*) FROM " + table)) {
             rs.next();
-            return rs.getLong(1);
+            return rs.integer(1);
         }
     }
 

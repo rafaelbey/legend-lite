@@ -131,8 +131,8 @@ final class MongoDbStatements implements Statements {
 
     /** A raw grid is an authored SQL text: a MongoDB session answers none, so no relation of reported columns. */
     @Override
-    public void reportedRows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            ReportedColumns columns, Cells cells) {
+    public void reportedBatches(PlannedSql statement, List<ExecutionPlan.Slot> slots,
+            List<PlanParameters.Checked> values, ReportedColumns columns, int capacity, Batches batches) {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
         throw new com.legend.error.NotImplementedException("a relation of the columns its result reports asked of a"
                 + " MongoDB session: a raw grid is an authored SQL text, which a MongoDB database does not run");
@@ -151,7 +151,14 @@ final class MongoDbStatements implements Statements {
             Rows rows) throws IOException {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
         try (Replies replies = send(statement, slots, values)) {
-            while (replies.hasNext()) {
+            com.legend.base.RunControl control = com.legend.base.RunScope.control();
+            for (;;) {
+                // checked before the cursor is asked: at a batch's end it sends a getMore, so a stopped run sends no
+                // further command (D33) and reads no further row (D29)
+                control.check();
+                if (!replies.hasNext()) {
+                    break;
+                }
                 rows.row(text(replies.next()));
             }
         } catch (MongoException e) {
@@ -160,14 +167,30 @@ final class MongoDbStatements implements Statements {
     }
 
     /** {@inheritDoc} Each document's fields read by the plan's columns ({@link MongoDbDecode}: a field by its
-     *  column's name, its value by the slot and the Pure type). */
+     *  column's name, its value by the slot and the Pure type), each row's cells written into the batch as the
+     *  document is read. */
     @Override
-    public void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
+    public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
         try (Replies replies = send(statement, slots, values)) {
-            while (replies.hasNext()) {
-                cells.row(MongoDbDecode.row(replies.next(), columns));
+            com.legend.base.RunControl control = com.legend.base.RunScope.control();
+            com.legend.result.Batch.Builder b = com.legend.result.Batch.builder(columns, capacity);
+            for (;;) {
+                // checked before the cursor is asked: at a batch's end it sends a getMore, so a stopped run sends no
+                // further command (D33) and reads no further row (D29)
+                control.check();
+                if (!replies.hasNext()) {
+                    break;
+                }
+                MongoDbDecode.fill(replies.next(), columns, b);
+                if (b.full()) {
+                    batches.batch(b.build());
+                    b = com.legend.result.Batch.builder(columns, capacity);
+                }
+            }
+            if (b.size() > 0) {
+                batches.batch(b.build());
             }
         } catch (MongoException e) {
             throw failure(e, statement);
@@ -183,8 +206,15 @@ final class MongoDbStatements implements Statements {
      * marker, in document order. Every call of the MongoDB driver that sends is made here and nowhere else, and it takes
      * the plan's type, never a document exec built ({@code ArchitectureTest.theMongoDbDriverSendsAtOneChokePoint}): an
      * aggregate answers its cursor, another command its one reply.
+     *
+     * <p><b>A stopped run sends nothing further</b> (the serving path's D29, ruled 2026-12-13, as
+     * {@code JdbcStatements}' sends since step 3): its control is read just before the command is sent, and between
+     * the rows read ({@link com.legend.base.RunControl#check}; what undoes the run's work, inside
+     * {@code RunControl.undoing}, goes through). A command the server is working on is not cancelled: the driver's
+     * cursor is not one to close from another thread, so a stop takes effect when the server answers its next batch.
      */
     private Replies send(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values) {
+        com.legend.base.RunScope.control().check();
         BsonDocument let = new BsonDocument();
         List<ExecutionPlan.Slot> keySlots = new ArrayList<>();
         List<PlanParameters.Checked> keys = new ArrayList<>();

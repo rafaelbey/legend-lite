@@ -1,16 +1,14 @@
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,12 +49,12 @@ class ResolveOtherwiseTest {
             Runtime m::RT { mappings: [m::M]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T_PERSON (ID INTEGER, NAME VARCHAR,"
                     + " FIRM_NAME VARCHAR, FIRM_ID INTEGER)");
             st.execute("INSERT INTO T_PERSON VALUES (1, 'Alice', 'Acme Corp', 1),"
@@ -68,7 +66,7 @@ class ResolveOtherwiseTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -76,17 +74,17 @@ class ResolveOtherwiseTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -102,7 +100,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17a: embedded leaf — parent-alias column, ZERO joins")
-    void embeddedLeafIsJoinless() throws SQLException {
+    void embeddedLeafIsJoinless() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " firmName: p|$p.firm.legalName])->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"), sql);
@@ -112,7 +110,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17b: fallback leaf — ONE LEFT join through the navigate slot")
-    void fallbackLeafJoins() throws SQLException {
+    void fallbackLeafJoins() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " rev: p|$p.firm.revenue])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -123,7 +121,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17c: SAME head both ways in one query — embedded from parent + fallback joined")
-    void sameHeadBothWays() throws SQLException {
+    void sameHeadBothWays() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " firmName: p|$p.firm.legalName, rev: p|$p.firm.revenue])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"),
@@ -137,7 +135,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17d: filter on an embedded leaf — ZERO joins (the corpus pin)")
-    void filterOnEmbeddedLeaf() throws SQLException {
+    void filterOnEmbeddedLeaf() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.firm.legalName == 'Acme Corp')"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"), sql);
@@ -146,7 +144,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17e: filter on a FALLBACK leaf + project an embedded one — one join, right rows")
-    void filterOnFallbackProjectEmbedded() throws SQLException {
+    void filterOnFallbackProjectEmbedded() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.firm.revenue > 600000)"
                 + "->project(~[firmName: p|$p.firm.legalName])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -156,7 +154,7 @@ class ResolveOtherwiseTest {
 
     @Test
     @DisplayName("17f: un-navigated otherwise head costs NOTHING")
-    void unNavigatedOtherwiseCostsNothing() throws SQLException {
+    void unNavigatedOtherwiseCostsNothing() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"), sql);
         assertEquals(0, count(sql, "T_FIRM"), sql);

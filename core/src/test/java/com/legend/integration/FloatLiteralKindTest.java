@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -31,7 +31,7 @@ class FloatLiteralKindTest {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
         String query = "|(0.1 + 0.2) == 0.3";
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             boolean productDecimal = com.legend.database.Databases.dialect(backend.type()).floatLiteralKind()
                     == com.legend.sql.SqlExpr.FloatLit.Kind.DECIMAL;
             assertEquals(String.valueOf(productDecimal),
@@ -52,7 +52,7 @@ class FloatLiteralKindTest {
     void aDoubleLiteralsAnswersAreTheDoublesAnswers() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             // IEEE arithmetic, and eighteen written digits are the double's (DuckDB's DECIMAL(18) raised "Overflow in
             // multiplication" until S20)
             assertEquals(0.1 + 0.2, number(model, c, "|0.1 + 0.2"), backend.name());
@@ -82,7 +82,7 @@ class FloatLiteralKindTest {
         }
     }
 
-    private static double number(String model, Connection c, String query) {
+    private static double number(String model, Sessions.Session c, String query) {
         return ((Number) Lean.run(model, query, StorelessRuntime.RUNTIME, c).rows().get(0).get(0)).doubleValue();
     }
 }

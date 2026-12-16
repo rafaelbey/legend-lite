@@ -1,7 +1,6 @@
 ###Pure
-// The timeseries library (the project timeseries, package timeseries::; the user, 2026-10-30: not DataCube's, so the
-// platform's #TS{...}# imports it -- docs/TS_LANGUAGE_BUILD_2026_10_30.md; first DataCube's datacube::ts,
-// docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §5.6, §5.7): gs-quant's functions, over any table. A function takes the table, a window -- its line, its order and its frame: over(~symbol, ~day->ascending(),
+// The timeseries library (package timeseries::, which the platform's #TS{...}# imports: docs/TS_LANGUAGE_BUILD_2026_10_30.md):
+// gs-quant's functions, over any table. A function takes the table, a window -- its line, its order and its frame: over(~symbol, ~day->ascending(),
 // rows(-19, 0)) -- or the line and the dates where it joins the line to itself, the column it reads (read: the caller's
 // own, never renamed), its parameters and the column it writes; it declares what it answers, and its working columns
 // are its own.
@@ -357,7 +356,9 @@ function timeseries::percentChangeFrom<T,L,D,V,O>(t: Relation<T>[1], line: ColSp
 // column, the same down a line), times 100 -- none until the window holds ramp of them (at least two).
 function timeseries::volatility<T,V,Y,O>(t: Relation<T>[1], win: _Window<T>[1], returns: ColSpec<V⊆T>[1], ramp: Integer[1], perYear: ColSpec<Y⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
-  $t->extend($win, ~m:{p,f,r|$r->read($returns)->toOne() * sqrt($r->read($perYear)->toOne()) * 100}:y|if($y->count() < $ramp, |[], |$y->stdDevSample()))->rename(~m, $out)
+  $t->extend($win, ~sd:{p,f,r|$r->read($returns)}:y|if($y->count() < $ramp, |[], |$y->stdDevSample()))
+    ->extend(~m:x|($x.sd->toOne() * sqrt($x->read($perYear)->toOne())) * 100)
+    ->without(~sd)->rename(~m, $out)
 }
 
 // The z-score of each value against its window's mean and sample deviation, none until the window holds ramp of them
@@ -433,8 +434,8 @@ function timeseries::maxDrawdown<T,V,O>(t: Relation<T>[1], win: _Window<T>[1], v
 function timeseries::bollingerBands<T,V,O1,O2,O3>(t: Relation<T>[1], win: _Window<T>[1], value: ColSpec<V⊆T>[1], ramp: Integer[1], k: Number[1], lower: ColSpec<O1>[1], upper: ColSpec<O2>[1], width: ColSpec<O3>[1]): Relation<T+O1+O2+O3>[1]
 {
   $t->extend($win, ~[m:{p,f,r|$r->read($value)}:y|$y->average(), s:{p,f,r|$r->read($value)}:y|$y->stdDevSample(), n:{p,f,r|$r->read($value)}:y|$y->count()])
-    ->extend(~[lo:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() - $k * $x.s->toOne()), hi:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() + $k * $x.s->toOne())])
-    ->extend(~wd:x|$x.hi->toOne() - $x.lo->toOne())
+    ->extend(~[lo:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() - $k * $x.s->toOne()), hi:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() + $k * $x.s->toOne()),
+      wd:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |(2 * $k) * $x.s->toOne())])
     ->without(~[m, s, n])->rename(~lo, $lower)->rename(~hi, $upper)->rename(~wd, $width)
 }
 
@@ -443,8 +444,7 @@ function timeseries::bollingerBands<T,V,O1,O2,O3>(t: Relation<T>[1], win: _Windo
 function timeseries::bollingerBandsPeriod<T,L,D,V,O1,O2,O3>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], n: Integer[1], unit: meta::pure::functions::date::DurationUnit[1], k: Number[1], lower: ColSpec<O1>[1], upper: ColSpec<O2>[1], width: ColSpec<O3>[1]): Relation<T+O1+O2+O3>[1]
 {
   $t->timeseries::overPeriod($line, $date, $value, $n, $unit, timeseries::Statistic.mean, ~m)->timeseries::overPeriod($line, $date, $value, $n, $unit, timeseries::Statistic.std, ~s)
-    ->extend(~[lo:x|$x.m->toOne() - $k * $x.s->toOne(), hi:x|$x.m->toOne() + $k * $x.s->toOne()])
-    ->extend(~wd:x|$x.hi->toOne() - $x.lo->toOne())
+    ->extend(~[lo:x|$x.m->toOne() - $k * $x.s->toOne(), hi:x|$x.m->toOne() + $k * $x.s->toOne(), wd:x|(2 * $k) * $x.s->toOne()])
     ->without(~[m, s])->rename(~lo, $lower)->rename(~hi, $upper)->rename(~wd, $width)
 }
 
@@ -524,43 +524,48 @@ function timeseries::quantileOfLine<T,L,V,O>(t: Relation<T>[1], line: ColSpec<L�
     ->without(~[l, v, gl])->rename(~o, $out);
 }
 
-// An exponentially weighted average from the at-th value of the line on (pandas' ewm(alpha = 1 - decay,
-// adjust=False).mean(), gs-quant's exponential_moving_average): seed's value there, then decay·y[-1] + (1 - decay)·x --
-// a recursion no window frame says, written as its closed form, the database's: y_t = (1 - decay)·Σ decay^(t-i)·x'_i,
-// x'_0 = the seed / (1 - decay). Summed in blocks of W values, W the fewest with decay^W under 2^-60 (so decay^-pos,
-// pos < W, stays under 2^60 in a double): within a block a running sum of x'·decay^-pos, times decay^pos; the block
-// before carried in whole -- its total, by windows, read at this block's first value as the value before it -- the
-// blocks before it weighing under 2^-60 of it, below a double's precision. None before the at-th value, or where the
-// value is none.
-function timeseries::ewmaFrom<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], at: Integer[1], seed: ColSpec<S⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
+// An exponentially weighted average from the at-th value on (pandas' ewm(adjust=False), gs-quant's): the seed there,
+// then decay·y[-1] + (1 - decay)·x, in closed form: y = (1 - decay)·Σ decay^(t-i)·x'_i, x'_0 = seed / (1 - decay), in
+// blocks of W values (decay^W under 2^-60), the block before's total (grouped by block) carried in. None
+// before the at-th value or with no value.
+function timeseries::ewmaClosed<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], at: Integer[1], seed: ColSpec<S⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
-  $t->extend(~[l:r|$r->read($line), d:r|$r->read($date), v:r|$r->read($value), sv:r|$r->read($seed)])
+  let b = $t->extend(~[l:r|$r->read($line), d:r|$r->read($date), v:r|$r->read($value), sv:r|$r->read($seed)])
     ->extend(over(~l, [~d->ascending()], rows(unbounded(), 0)), ~n:{p,f,r|$r.v}:y|$y->count())
-    ->extend(~k:x|if($x.v->isEmpty() || (($x.n->toOne() - (1 + $at)) < 0), |[], |$x.n->toOne() - (1 + $at)))
-    ->extend(~blk:x|floor($x.k->toOne() / ceiling((-60.0 * log(2.0)) / log($decay))))
-    ->extend(~pos:x|$x.k->toOne() - ($x.blk->toOne() * ceiling((-60.0 * log(2.0)) / log($decay))))
-    ->extend(~u:x|if($x.k->toOne() == 0, |$x.sv->toOne() / (1.0 - $decay), |$x.v->toOne()) * pow($decay, 0 - $x.pos->toOne()))
-    ->extend(over(~[l, blk], [~d->ascending()], rows(unbounded(), 0)), ~s:{p,f,r|$r.u}:y|$y->plus())
-    ->extend(over(~[l, blk], [~d->ascending()], rows(unbounded(), unbounded())), ~tot:{p,f,r|$r.u}:y|$y->plus())
-    ->extend(~has:x|if($x.k->isEmpty(), |0, |1))
-    ->extend(over(~[l, has], [~d->ascending()]), ~bf:{p,f,r|$p->lag($r).tot})
-    ->extend(over(~[l, blk], [~d->ascending()], rows(unbounded(), unbounded())), ~c:{p,f,r|if($r.pos == 0, |$r.bf, |[])}:y|$y->max())
-    ->extend(~o:x|if($x.k->isEmpty(), |[], |if($x.c->isEmpty(), |((1.0 - $decay) * pow($decay, $x.pos->toOne())) * $x.s->toOne(),
-      |(((1.0 - $decay) * pow($decay, $x.pos->toOne())) * $x.s->toOne()) + (pow($decay, $x.pos->toOne() + 1) * (((1.0 - $decay) * pow($decay, ceiling((-60.0 * log(2.0)) / log($decay)) - 1)) * $x.c->toOne())))))
-    ->without(~[l, d, v, sv, n, k, blk, pos, u, s, tot, has, bf, c])->rename(~o, $out)
+    ->extend(~k:x|$x.n - (1 + $at))
+    ->extend(~ok:x|if($x.v->isEmpty() || ($x.k < 0), |0, |1))
+    ->extend(~blk:x|floor($x.k / ceiling((-60.0 * log(2.0)) / log($decay))))
+    ->extend(~pos:x|rem($x.k, ceiling((-60.0 * log(2.0)) / log($decay))))
+    ->extend(~u:x|if($x.ok == 0, |[], |if($x.k == 0, |$x.sv->toOne() / (1.0 - $decay), |$x.v->toOne()) * pow($decay, 0 - $x.pos)))
+    ->extend(over(~[l, blk], [~d->ascending()], rows(unbounded(), 0)), ~s:{p,f,r|$r.u}:y|$y->plus());
+  $b->join($b->groupBy(~[l, blk], ~tt:x|$x.u:y|$y->plus())->extend(~nb:x|$x.blk + 1)->select(~[l, nb, tt])->rename(~l, ~tl),
+      meta::pure::functions::relation::JoinKind.LEFT, {a,c|($a.l == $c.tl) && ($a.blk == $c.nb)})
+    ->extend(~o:x|if($x.ok == 0, |[], |((1.0 - $decay) * pow($decay, $x.pos)) * ($x.s->toOne() + (pow($decay, ceiling((-60.0 * log(2.0)) / log($decay))) * coalesce($x.tt, 0.0)))))
+    ->without(~[l, d, v, sv, n, k, ok, blk, pos, u, s, tl, nb, tt])->rename(~o, $out);
+}
+
+// The same as a recursion, exact; no word calls it (quadratic on Postgres and ClickHouse).
+function timeseries::ewmaRecursive<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], at: Integer[1], seed: ColSpec<S⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
+{
+  let s = $t->extend(~[l:r|$r->read($line), d:r|$r->read($date), v:r|$r->read($value), sv:r|$r->read($seed)])
+    ->extend(over(~l, [~d->ascending()], rows(unbounded(), 0)), ~n:{p,f,r|$r.v}:y|$y->count())
+    ->extend(~k:x|if($x.v->isEmpty(), |[], |$x.n - (1 + $at)));
+  let p = $s->filter(x|$x.k->isNotEmpty())->select(~[l, k, v])->rename(~l, ~pl)->rename(~k, ~pk);
+  let w = meta::legend::lite::recurse($s->filter(x|$x.k == 0)->extend(~wy:x|$x.sv->toOne()->toFloat())->select(~[l, k, wy])->rename(~l, ~wl)->rename(~k, ~wk),
+    r|$r->join($p, meta::pure::functions::relation::JoinKind.INNER, {a, b|($a.wl == $b.pl) && ($b.pk->toOne() == ($a.wk->toOne() + 1))})
+      ->extend(~ny:x|($decay * $x.wy->toOne()) + ((1.0 - $decay) * $x.v->toOne()->toFloat()))->select(~[pl, pk, ny])->rename(~pl, ~wl)->rename(~pk, ~wk)->rename(~ny, ~wy));
+  $s->join($w, meta::pure::functions::relation::JoinKind.LEFT, {a, b|($a.l == $b.wl) && ($a.k == $b.wk)})->without(~[l, d, v, sv, n, k, wl, wk])->rename(~wy, $out);
 }
 
 // An exponentially weighted average from the line's first value (gs-quant's exponential_moving_average, decay its
 // beta).
 function timeseries::ewma<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
-  $t->timeseries::ewmaFrom($line, $date, $value, $decay, 0, $value, $out)
+  $t->timeseries::ewmaClosed($line, $date, $value, $decay, 0, $value, $out)
 }
 
-// An exponentially weighted standard deviation (pandas' ewm(alpha = 1 - decay, adjust=False).std(), gs-quant's
-// exponential_std): the weighted mean square less the squared weighted mean, of each value less the line's first (so
-// nothing large is subtracted from itself), over 1 less the sum of the squared weights (pandas' bias correction:
-// decay^2t + (1 - decay)²·(1 - decay^2t) / (1 - decay²) of the t-th value) -- none at the first, whose weights are one.
+// An exponentially weighted standard deviation (pandas' ewm(adjust=False).std(), gs-quant's exponential_std): the
+// weighted mean square less the squared mean, of each value less the line's first, over pandas' bias correction.
 function timeseries::ewmStd<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->extend(~[l:r|$r->read($line), v:r|$r->read($value)])
@@ -573,14 +578,12 @@ function timeseries::ewmStd<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1
     ->timeseries::ewma($line, $date, ~d2, $decay, ~m2)
     ->extend(~den:x|1.0 - (pow($decay, 2 * $x.k->toOne()) + ((((1.0 - $decay) * (1.0 - $decay)) * (1.0 - pow($decay, 2 * $x.k->toOne()))) / (1.0 - ($decay * $decay)))))
     ->extend(~var:x|$x.m2->toOne() - ($x.m1->toOne() * $x.m1->toOne()))
-    ->extend(~o:x|if($x.k->isEmpty() || ($x.den->toOne() <= 0), |[], |sqrt(if($x.var->toOne() < 0, |0.0, |$x.var->toOne()) / $x.den->toOne())))
+    ->extend(~o:x|if($x.k->isEmpty() || ($x.den->toOne() <= 0), |[], |sqrt(if($x.var->toOne() < 0, |0.0, |$x.var->toOne())) / sqrt($x.den->toOne())))
     ->without(~[l, v, n, k, fst, dv, d2, m1, m2, den, var])->rename(~o, $out)
 }
 
-// Wilder's smoothed average over w (gs-quant's smoothed_moving_average): its first the mean of the w values ending at the
-// w-th after the first (gs-quant's ramp of w), then each (w - 1) parts the one before and one part the value -- an
-// exponential average of decay (w - 1) / w from that mean; of one, each value from the line's second on (w a whole
-// number, 1 or more: the branch is taken when the call is expanded).
+// Wilder's smoothed average over w (gs-quant's smoothed_moving_average): the mean of the w values ending at the w-th
+// after the first, then an exponential average of decay (w - 1) / w from it; of one, each value from the second on.
 function timeseries::smoothedMean<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], w: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   if($w == 1,
@@ -588,7 +591,7 @@ function timeseries::smoothedMean<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<L�
       ->extend(~o:x|if($x->read($value)->isEmpty() || (($x.n->toOne() - 2) < 0), |[], |$x->read($value)))
       ->without(~n)->rename(~o, $out),
     |$t->extend(over($line, [$date->ascending()], rows(1 - $w, 0)), ~sm:{p,f,r|$r->read($value)}:y|$y->average())
-      ->timeseries::ewmaFrom($line, $date, $value, ($w - 1) / $w, $w, ~sm, $out)
+      ->timeseries::ewmaClosed($line, $date, $value, ($w - 1) / $w, $w, ~sm, $out)
       ->without(~sm))
 }
 
@@ -671,8 +674,8 @@ function timeseries::keltnerChannels<T,L,D,H,N,C,O1,O2,O3>(t: Relation<T>[1], li
 {
   $t->timeseries::ewmaSpan($line, $date, $close, $w, ~mid)->timeseries::atr($line, $date, $high, $low, $close, $a, ~av)
     ->extend(over($line, [$date->ascending()], rows(unbounded(), 0)), ~n:{p,f,r|$r->read($close)}:y|$y->count())
-    ->extend(~[lo:x|if($x.n->toOne() < $w, |[], |$x.mid->toOne() - ($k * $x.av->toOne())), hi:x|if($x.n->toOne() < $w, |[], |$x.mid->toOne() + ($k * $x.av->toOne()))])
-    ->extend(~wd:x|$x.hi->toOne() - $x.lo->toOne())
+    ->extend(~[lo:x|if($x.n->toOne() < $w, |[], |$x.mid->toOne() - ($k * $x.av->toOne())), hi:x|if($x.n->toOne() < $w, |[], |$x.mid->toOne() + ($k * $x.av->toOne())),
+      wd:x|if(($x.n->toOne() < $w) || $x.mid->isEmpty(), |[], |(2 * $k) * $x.av->toOne())])
     ->without(~[mid, av, n])->rename(~lo, $lower)->rename(~hi, $upper)->rename(~wd, $width)
 }
 
@@ -980,10 +983,10 @@ function timeseries::weekday<T,D,O>(t: Relation<T>[1], date: ColSpec<D⊆T>[1], 
 // SPX) -- and 1 - r_squared is then below 0, whose sqrt refuses, as legend-pure's does. None stays none. (The user,
 // 2026-11-04: clamp the correlation, option A; exact decimals ruled out: no exact root, the databases' statistics in
 // double, and none on SQLite. docs/SEMANTICS_REGISTER.md S148: gs-quant's rolling corr is unclamped, its r_squared
-// never above 1.)
+// never above 1.) c / max(1, |c|): exact, c read twice (lean SQL, 2026-12-12).
 function timeseries::bounded(c: Number[0..1]): Number[0..1]
 {
-  if($c->isEmpty(), |[], |if($c->toOne() > 1.0, |1.0, |if($c->toOne() < -1.0, |-1.0, |$c->toOne())))
+  if($c->isEmpty(), |[], |$c->toOne() / max(1.0, abs($c->toOne())))
 }
 
 // The correlation of the pairs (gs-quant's correlation, of the returns its caller reads).
@@ -992,7 +995,7 @@ function timeseries::correlation<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1],
   // none where a side does not vary, as on every database (DuckDB's corr says NaN there, Postgres' none: the focused
   // Pure audit, 2026-10-28) -- every correlation of the library so (pairPeriod's, leadLag's; the conversion's review)
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[c:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->corr(), n:{p,f,r|$r.pa}:y|$y->count(), va:{p,f,r|$r.pa}:y|$y->varianceSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample()])
+    ->extend($win, ~[c:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->corr(), n:{p,f,r|$r.pa}:y|$y->count(), va:{p,f,r|$r.pa}:y|$y->varianceSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample()])
     ->extend(~o:x|if(($x.n->toOne() < $ramp) || $x.va->isEmpty() || $x.vb->isEmpty() || ($x.va->toOne() == 0) || ($x.vb->toOne() == 0), |[], |timeseries::bounded($x.c)))
     ->without(~[pa, pb, c, n, va, vb])->rename(~o, $out)
 }
@@ -1009,7 +1012,7 @@ function timeseries::rSquared<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], fi
 function timeseries::covariance<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], first: ColSpec<X⊆T>[1], second: ColSpec<Y⊆T>[1], ramp: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[cv:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->covarSample(), n:{p,f,r|$r.pa}:y|$y->count()])
+    ->extend($win, ~[cv:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->covarSample(), n:{p,f,r|$r.pa}:y|$y->count()])
     ->extend(~o:x|if($x.n->toOne() < $ramp, |[], |$x.cv))
     ->without(~[pa, pb, cv, n])->rename(~o, $out)
 }
@@ -1019,7 +1022,7 @@ function timeseries::covariance<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], 
 function timeseries::beta<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], first: ColSpec<X⊆T>[1], second: ColSpec<Y⊆T>[1], ramp: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[cv:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), n:{p,f,r|$r.pa}:y|$y->count()])
+    ->extend($win, ~[cv:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), n:{p,f,r|$r.pa}:y|$y->count()])
     ->extend(~o:x|if(($x.n->toOne() < $ramp) || ($x.vb->toOne() == 0), |[], |$x.cv->toOne() / $x.vb->toOne()))
     ->without(~[pa, pb, cv, vb, n])->rename(~o, $out)
 }
@@ -1029,7 +1032,7 @@ function timeseries::beta<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], first:
 function timeseries::alpha<T,X,Y,Z,O>(t: Relation<T>[1], win: _Window<T>[1], first: ColSpec<X⊆T>[1], second: ColSpec<Y⊆T>[1], ramp: Integer[1], perYear: ColSpec<Z⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[cv:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
+    ->extend($win, ~[cv:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
     ->extend(~o:x|if(($x.n->toOne() < $ramp) || ($x.vb->toOne() == 0), |[], |($x.ma->toOne() - (($x.cv->toOne() / $x.vb->toOne()) * $x.mb->toOne())) * $x->read($perYear)->toOne()))
     ->without(~[pa, pb, cv, vb, ma, mb, n])->rename(~o, $out)
 }
@@ -1039,7 +1042,7 @@ function timeseries::alpha<T,X,Y,Z,O>(t: Relation<T>[1], win: _Window<T>[1], fir
 function timeseries::residual<T,X,Y,O>(t: Relation<T>[1], win: _Window<T>[1], first: ColSpec<X⊆T>[1], second: ColSpec<Y⊆T>[1], ramp: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[cv:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
+    ->extend($win, ~[cv:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->covarSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
     ->extend(~o:x|if(($x.n->toOne() < $ramp) || ($x.vb->toOne() == 0), |[],
       |$x->read($first)->toOne() - (($x.ma->toOne() - (($x.cv->toOne() / $x.vb->toOne()) * $x.mb->toOne())) + (($x.cv->toOne() / $x.vb->toOne()) * $x->read($second)->toOne()))))
     ->without(~[pa, pb, cv, vb, ma, mb, n])->rename(~o, $out)
@@ -1345,10 +1348,10 @@ function timeseries::halfLifePeriod<T,L,D,V,O>(t: Relation<T>[1], line: ColSpec<
 // The excess returns over a rate (gs-quant's excess_returns of a number): x less the rate accrued on it period by
 // period, actual/360 -- er_j = er_j-1 + x_j - x_j-1 (1 + rate f_j), summed: x_j - rate × Σ x_k-1 f_k to date, f a
 // period's days over 360: the difference of its time (a number, each row's: its last observation's, counted in
-// timeUnit -- DAYS or SECONDS) from the one before, over the timeUnits a day has (the database's dateDiff: 1; 86400).
+// timeUnit -- DAYS or SECONDS) from the one before, over the timeUnits a day has.
 function timeseries::excessReturns<T,L,D,V,N,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], time: ColSpec<N⊆T>[1], timeUnit: meta::pure::functions::date::DurationUnit[1], rate: Number[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
-  $t->extend(over($line, [$date->ascending()]), ~ac:{p,f,r|$p->lag($r)->read($value)->toOne() * ((($r->read($time)->toOne() - $p->lag($r)->read($time)->toOne()) / dateDiff(%1970-01-01, %1970-01-02, $timeUnit)) / 360)})
+  $t->extend(over($line, [$date->ascending()]), ~ac:{p,f,r|$p->lag($r)->read($value)->toOne() * ((($r->read($time)->toOne() - $p->lag($r)->read($time)->toOne()) / timeseries::line::helpers::perDay($timeUnit)) / 360)})
     ->extend(over($line, [$date->ascending()], rows(unbounded(), 0)), ~tot:{p,f,r|$r.ac}:y|$y->plus())
     ->extend(~o:x|$x->read($value)->toOne() - ($rate * if($x.tot->isEmpty(), |0.0, |$x.tot->toOne())))
     ->without(~[ac, tot])->rename(~o, $out)
@@ -1442,10 +1445,10 @@ function timeseries::seasonallyAdjusted<T,L,D,V,P,O>(t: Relation<T>[1], line: Co
 // The total return of a price with a yield a year accrued day by day (DataCube's: gs-quant 2.2.3 has no total_return): its first
 // value, then each period's growth compounded -- its price over the one before, plus the yield over the days since (the
 // difference of its time -- a number, each row's, counted in timeUnit -- from the one before, over the timeUnits a day
-// has: 1; 86400) over 365; none where the price is none.
+// has) over 365; none where the price is none.
 function timeseries::totalReturn<T,L,D,P,N,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], price: ColSpec<P⊆T>[1], time: ColSpec<N⊆T>[1], timeUnit: meta::pure::functions::date::DurationUnit[1], yield: Number[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
-  $t->extend(over($line, [$date->ascending()]), ~g:{p,f,r|($r->read($price)->toOne() / $p->lag($r)->read($price)->toOne()) + ($yield * ((($r->read($time)->toOne() - $p->lag($r)->read($time)->toOne()) / dateDiff(%1970-01-01, %1970-01-02, $timeUnit)) / 365))})
+  $t->extend(over($line, [$date->ascending()]), ~g:{p,f,r|($r->read($price)->toOne() / $p->lag($r)->read($price)->toOne()) + ($yield * ((($r->read($time)->toOne() - $p->lag($r)->read($time)->toOne()) / timeseries::line::helpers::perDay($timeUnit)) / 365))})
     ->timeseries::windowProduct(over($line, [$date->ascending()], rows(unbounded(), 0)), ~g, ~pr)
     ->timeseries::first($line, $date, $price, ~f0)
     ->extend(~o:x|if($x->read($price)->isEmpty(), |[], |$x.f0->toOne() * $x.pr->toOne()))
@@ -1483,20 +1486,18 @@ function timeseries::weightedSum<T,Z,V,W,N,O>(t: Relation<T>[1], by: ColSpecArra
     ->without(~[s, ws, n, nm])->rename(~o, $out)
 }
 
-// A basket of members held in weights from 100 (gs-quant's backtesting basket_series, its costs none): units fixed
-// between rebalances, set at each to the basket's then in its weights. Each date's rebalance period its own (Rebalance.daily),
-// or the weeks or the months (weekly, monthly) from the line's first date -- a rebalance the first date on or after
-// each, a month's day kept or its last where it has none -- a week's days counted by time (a number, each row's: its
-// last observation's, counted in timeUnit) over the timeUnits a day has (1; 86400). Within a period, 1 + Σ weight × (price / its price at the period's first date − 1); into it, the
-// period before's growth to its first date; the basket 100 times those compounded, times its growth within -- none from
-// a date some member's price is none on. One row a line and date.
+// A basket of members held in weights from 100 (gs-quant's basket_series, no costs): units fixed between rebalances,
+// set at each to the weights. A rebalance each date (daily), or weekly or monthly from the line's first date (the first
+// date on or after each; a month's day, or its last), a week's days counted by time over timeUnit's day. Within a
+// period 1 + Σ weight × (price / its first price − 1); the basket 100 times the periods' growth compounded, times this
+// one's -- none from a date a member's price is none. One row a line and date.
 function timeseries::basket<T,L,D,N,M,P,W,C,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], time: ColSpec<N⊆T>[1], member: ColSpec<M⊆T>[1], price: ColSpec<P⊆T>[1], weight: ColSpec<W⊆T>[1], members: ColSpec<C⊆T>[1], rebalance: timeseries::Rebalance[1], timeUnit: meta::pure::functions::date::DurationUnit[1], out: ColSpec<O>[1]): Relation<L+D+O>[1]
 {
   $t->extend(~[l:r|$r->read($line), d:r|$r->read($date), tm:r|$r->read($time), m:r|$r->read($member), px:r|$r->read($price), wt:r|$r->read($weight), mc:r|$r->read($members)])
     ->extend(over(~l), ~[d0:{p,f,r|$r.d}:y|$y->min(), t0:{p,f,r|$r.tm}:y|$y->min()])
     ->extend(~mo:x|((($x.d->toOne()->year() - $x.d0->toOne()->year()) * 12) + ($x.d->toOne()->monthNumber() - $x.d0->toOne()->monthNumber())))
     ->extend(~k:x|if($rebalance == timeseries::Rebalance.daily, |$x.tm->toOne(),
-      |if($rebalance == timeseries::Rebalance.weekly, |floor((($x.tm->toOne() - $x.t0->toOne()) / dateDiff(%1970-01-01, %1970-01-02, $timeUnit)) / 7),
+      |if($rebalance == timeseries::Rebalance.weekly, |floor((($x.tm->toOne() - $x.t0->toOne()) / timeseries::line::helpers::perDay($timeUnit)) / 7),
         |$x.mo->toOne() - if($x.d->toOne() < $x.d0->toOne()->adjust($x.mo->toOne(), meta::pure::functions::date::DurationUnit.MONTHS), |1, |0))))
     ->extend(over(~[l, k]), ~fd:{p,f,r|$r.d}:y|$y->min())
     ->extend(over(~[l, m, k]), ~bs:{p,f,r|if($r.d == $r.fd, |$r.px, |[])}:y|$y->max())
@@ -1514,14 +1515,14 @@ function timeseries::basket<T,L,D,N,M,P,W,C,O>(t: Relation<T>[1], line: ColSpec<
 // THE TILE'S TABLES AND VIEWS (the focused Pure audit, 2026-10-28: their maths the library's, as the catalog's is).
 
 // The periods a year a line's dates are (gs-quant's econometrics._get_annualization_factor): the average days between
-// them -- its time's span over their count less one, its time counted in timeUnit (a day 1 of DAYS, 86400 of SECONDS) --
+// them -- its time's span over their count less one, its time counted in timeUnit --
 // bucketed: under 2.1 days, 252; 6 to 8, 52; 14 to 17, 26; 25 to 35, 12; 85 to 97, 4; 360 to 386, 1; else, or under two
 // dates, none.
 function timeseries::periodsPerYear<T,L,N,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], time: ColSpec<N⊆T>[1], timeUnit: meta::pure::functions::date::DurationUnit[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->extend(~[l:r|$r->read($line), tm:r|$r->read($time)])
     ->extend(over(~l), ~[hi:{p,f,r|$r.tm}:y|$y->max(), lo:{p,f,r|$r.tm}:y|$y->min(), n:{p,f,r|$r.tm}:y|$y->count()])
-    ->extend(~g:x|if($x.n->toOne() < 2, |[], |(($x.hi->toOne() - $x.lo->toOne()) / dateDiff(%1970-01-01, %1970-01-02, $timeUnit)) / ($x.n->toOne() - 1)))
+    ->extend(~g:x|if($x.n->toOne() < 2, |[], |(($x.hi->toOne() - $x.lo->toOne()) / timeseries::line::helpers::perDay($timeUnit)) / ($x.n->toOne() - 1)))
     ->extend(~o:x|if($x.g->isEmpty(), |[],
       |if(($x.g->toOne() >= 1.0) && ($x.g->toOne() < 2.1), |252,
       |if(($x.g->toOne() >= 6.0) && ($x.g->toOne() < 8.0), |52,
@@ -1539,7 +1540,7 @@ function timeseries::periodsPerYear<T,L,N,O>(t: Relation<T>[1], line: ColSpec<L�
 function timeseries::regression<T,Y,X,O1,O2,O3,O4>(t: Relation<T>[1], win: _Window<T>[1], first: ColSpec<Y⊆T>[1], second: ColSpec<X⊆T>[1], ramp: Integer[1], slope: ColSpec<O1>[1], intercept: ColSpec<O2>[1], corr: ColSpec<O3>[1], r2: ColSpec<O4>[1]): Relation<T+O1+O2+O3+O4>[1]
 {
   $t->timeseries::pairs($first, $second, ~pa, ~pb)
-    ->extend($win, ~[cv:{p,f,r|rowMapper($r.pa, $r.pb)}:y|$y->covarSample(), va:{p,f,r|$r.pa}:y|$y->varianceSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
+    ->extend($win, ~[cv:{p,f,r|rowMapper($r->read($first), $r->read($second))}:y|$y->covarSample(), va:{p,f,r|$r.pa}:y|$y->varianceSample(), vb:{p,f,r|$r.pb}:y|$y->varianceSample(), ma:{p,f,r|$r.pa}:y|$y->average(), mb:{p,f,r|$r.pb}:y|$y->average(), n:{p,f,r|$r.pa}:y|$y->count()])
     ->extend(~fl:x|($x.n->toOne() < $ramp) || $x.vb->isEmpty() || ($x.vb->toOne() == 0))
     ->extend(~[s:x|if($x.fl, |[], |$x.cv->toOne() / $x.vb->toOne()),
       c:x|if($x.fl || $x.va->isEmpty() || ($x.va->toOne() == 0), |[], |timeseries::bounded($x.cv->toOne() / sqrt($x.va->toOne() * $x.vb->toOne())))])
@@ -1695,26 +1696,19 @@ function timeseries::summaryStatistics<T,L,D,N,V,W,H,O1,O2,O3,O4,O5,O6,O7,O8,O9,
 }
 
 
-// A line's performance statistics, in one pass over it (pyfolio's perf_stats; the statistics panel's): of its level, its
-// simple and its log returns and its periods a year (a column, a line's one) --
-//   vol: its log returns' sample deviation, annualized, in percent (gs-quant's volatility over the line; two at least);
-//   sharpe: its returns' mean over their sample deviation, annualized (gs-quant's sharpe_ratio; two at least, none of a
-//     deviation of 0);
-//   drawdown: its level's deepest fall from its running peak, by date (gs-quant's max_drawdown);
-//   growth: its compound annual growth, its first value to its last by date (by time: a number, a maxBy's key): (last / first)^(365.25 / their days) - 1,
-//     over a calendar year or more alone (a return of under a year is never annualized, GIPS'), none from a first of 0;
-//   skew, kurtosis: its returns' sample skewness and excess kurtosis about their mean (pandas' skew and kurt,
-//     bias-corrected; three and four at least, none where they do not vary);
-//   sortino: their mean over the root mean square of those below zero (the others 0), annualized; none where none is;
-//   hit: the share of them above zero;
-//   valueAtRisk: their q-quantile (continuous, pandas'); shortfall: the mean of those at or below it -- those ranked (ties
-//     at their least) at most floor((n - 1)·q + 1), the rank the quantile is interpolated from;
-//   best, worst: the most and the least of them;
-//   annualizedBy: the periods a year it annualized by (perYear's, the most of them: a tile of no frequency's inferred);
-//   least: the level's least (at or below zero, the reason every other is none).
-// Every one but the last two none of a line whose level is at or below zero anywhere (a yield's ratios mean nothing). A row a line: its
-// windows the mean, the running peak and the returns' ranks alone, every figure one aggregate of the line -- a window a
-// figure nested as many deep, and DuckDB's filter pushdown doubled its time at each (2026-10-28: 1.3 s of 130 ms).
+// A line's performance statistics in one pass (pyfolio's perf_stats; the statistics panel's), of its level, simple and
+// log returns and periods a year:
+//   vol: the log returns' sample deviation, annualized, in percent (gs-quant's volatility; two at least);
+//   sharpe: the returns' mean over their deviation, annualized (gs-quant's sharpe_ratio; two at least; none of a 0);
+//   drawdown: the level's deepest fall from its running peak (gs-quant's max_drawdown);
+//   growth: (last / first)^(365.25 / their days) - 1, over a year or more alone (GIPS'), none from a first of 0;
+//   skew, kurtosis: pandas' skew and kurt of the returns (bias-corrected; three, four at least; none if constant);
+//   sortino: their mean over the root mean square of those below zero, annualized; hit: the share above zero;
+//   valueAtRisk: their q-quantile (continuous, pandas'); shortfall: the mean of those ranked (ties at their least) at
+//     most floor((n - 1)·q + 1);
+//   best, worst; annualizedBy: perYear's (the most of them); least: the level's least.
+// Every one but the last two none where the level is at or below zero anywhere. A row a line, each figure one
+// aggregate: a window a figure nests as deep, which doubled DuckDB's time at each (2026-10-28: 1.3 s of 130 ms).
 function timeseries::performanceStatistics<T,L,D,N,V,R,G,Y,O1,O2,O3,O4,O5,O6,O7,O8,O9,O10,O11,O12,O13,O14>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], time: ColSpec<N⊆T>[1], level: ColSpec<V⊆T>[1], returns: ColSpec<R⊆T>[1], logReturns: ColSpec<G⊆T>[1], perYear: ColSpec<Y⊆T>[1], q: Float[1], vol: ColSpec<O1>[1], sharpe: ColSpec<O2>[1], drawdown: ColSpec<O3>[1], growth: ColSpec<O4>[1], skew: ColSpec<O5>[1], kurtosis: ColSpec<O6>[1], sortino: ColSpec<O7>[1], hit: ColSpec<O8>[1], valueAtRisk: ColSpec<O9>[1], shortfall: ColSpec<O10>[1], best: ColSpec<O11>[1], worst: ColSpec<O12>[1], annualizedBy: ColSpec<O13>[1], least: ColSpec<O14>[1]): Relation<L+O1+O2+O3+O4+O5+O6+O7+O8+O9+O10+O11+O12+O13+O14>[1]
 {
   $t->extend(~[l:r|$r->read($line), d:r|$r->read($date), tm:r|$r->read($time), lv:r|$r->read($level), x:r|$r->read($returns), g:r|$r->read($logReturns), py:r|$r->read($perYear), hx:r|$r->read($returns)->isNotEmpty()])
@@ -1798,12 +1792,9 @@ function timeseries::runs<T,L,D,F,O1,O2>(t: Relation<T>[1], line: ColSpec<L⊆T>
     ->without(~[l, d, fl, pf, nd, ch, en, rn, f0, l0])->rename(~a, $from)->rename(~b, $to)
 }
 
-// A level's calendar of returns (the monthly returns table every desk keeps): each month of each line its return --
-// its last level over the month before's, less 1: none over a missing month (a month a number, its year's twelve after
-// the year before's, so the month before is its number less one, never the last month present), or from a level at or
-// below zero -- and its year's, its last month's level over the year before's; and the line's least month-end level (a
-// return from one at or below zero is none, said so). Each month's last level the latest by time (a number: a maxBy's
-// key). A row a line and month.
+// A level's calendar of returns (the monthly table every desk keeps): each month's last level over the month before's
+// less 1 (none over a missing month -- the month before is its number less one -- or from a level at or below zero),
+// its year's likewise, and the least month-end level. A month's last level the latest by time. A row a line and month.
 function timeseries::calendarReturns<T,L,D,N,V,O1,O2,O3,O4,O5>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], time: ColSpec<N⊆T>[1], value: ColSpec<V⊆T>[1], year: ColSpec<O1>[1], month: ColSpec<O2>[1], monthly: ColSpec<O3>[1], yearly: ColSpec<O4>[1], low: ColSpec<O5>[1]): Relation<L+O1+O2+O3+O4+O5>[1]
 {
   let months = $t->filter(x|$x->read($value)->isNotEmpty())
@@ -1822,12 +1813,9 @@ function timeseries::calendarReturns<T,L,D,N,V,O1,O2,O3,O4,O5>(t: Relation<T>[1]
     ->rename(~l, $line)->rename(~yr, $year)->rename(~mo, $month)->rename(~rt, $monthly)->rename(~yrt, $yearly)->rename(~lo, $low);
 }
 
-// A histogram of each line's values: bins of one width from its least to its most (the most in the last), each counted
-// -- a bin no value fell in counted 0 -- and beside each the count a normal of the values' mean and sample deviation
-// would give it (n times the width times its density at the bin's middle; none where they do not vary); with the
-// values' q-quantile (continuous, pandas' quantile), mean, deviation and count. A row a line and bin, its edges and
-// middle; values all one, one bin of no width. The bins numbered by the line's first ten rows each with each: a hundred
-// bins at most.
+// A histogram of each line's values: bins of one width from least to most (the most in the last; an empty bin 0), each
+// with a normal's count (n × width × density at its middle; none if constant), and the q-quantile (pandas'), mean,
+// deviation and count. A row a line and bin; values all one, one bin of no width; at most a hundred bins.
 function timeseries::histogramOfLine<T,L,V,O1,O2,O3,O4,O5,O6,O7,O8,O9>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], value: ColSpec<V⊆T>[1], bins: Integer[1], q: Float[1], low: ColSpec<O1>[1], middle: ColSpec<O2>[1], high: ColSpec<O3>[1], count: ColSpec<O4>[1], normal: ColSpec<O5>[1], quantile: ColSpec<O6>[1], mean: ColSpec<O7>[1], sd: ColSpec<O8>[1], n: ColSpec<O9>[1]): Relation<L+O1+O2+O3+O4+O5+O6+O7+O8+O9>[1]
 {
   let base = $t->extend(~[l:r|$r->read($line), v:r|$r->read($value)])
@@ -1869,12 +1857,10 @@ function timeseries::seasonalRange<T,L,Y,P,V,O1,O2,O3>(t: Relation<T>[1], line: 
     ->without(~[l, yr, pl, ly, bv])->rename(~a, $low)->rename(~b, $high)->rename(~c, $mean)
 }
 
-// A SEASONALITY (the commodities desk's chart, Bloomberg's SEAG), a row a date of a line's last years: each date's year
-// and its place in the year by grain (Grain.month, quarter; week, the week of the year from its first day; day, those
-// weeks, each year's week its last value by time), its value as compare says (Compare.none; rebase, a multiple of its
-// year's first value times 100, gs-quant's index; percent, over its year's first less 1, percent_change's; none from a
-// first of 0), and at its place the least, the most and the mean of the years before the latest (seasonalRange's), the
-// most less the least, and the latest year: of the dates with a value, the latest year's and the years before it.
+// A SEASONALITY (Bloomberg's SEAG), a row a date of a line's last years: its year and place by grain (month, quarter;
+// week from the year's first day; day, each week's last value by time), its value as compare says (none; rebase, 100
+// times over its year's first, gs-quant's index; percent, over it less 1; none from a first of 0), and at its place the
+// least, most and mean of the years before the latest, the most less the least, and the latest year's.
 function timeseries::seasonality<T,L,D,N,V,O1,O2,O3,O4,O5,O6,O7,O8>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], time: ColSpec<N⊆T>[1], value: ColSpec<V⊆T>[1], grain: timeseries::Grain[1], compare: timeseries::Compare[1], years: Integer[1], year: ColSpec<O1>[1], place: ColSpec<O2>[1], compared: ColSpec<O3>[1], low: ColSpec<O4>[1], high: ColSpec<O5>[1], mean: ColSpec<O6>[1], span: ColSpec<O7>[1], latest: ColSpec<O8>[1]): Relation<T+O1+O2+O3+O4+O5+O6+O7+O8>[1]
 {
   $t->filter(r|$r->read($value)->isNotEmpty())
@@ -1908,12 +1894,10 @@ function timeseries::periodIndex<T,D,O>(t: Relation<T>[1], date: ColSpec<D⊆T>[
 }
 
 // =====================================================================================================================
-// THE LANGUAGE'S LINES (docs/TIMESERIES_LANGUAGE_2026_10_29.md R2, R5, R6; docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md
-// S1): what a line of a #TS query is, how a period's rows become one value, how lines meet -- the rules the translator
-// (protocol/ts/TsLines) calls, naming the columns; the words over several lines meet theirs by the same rules. A line
-// here is a relation of a row per line and period: its key (an instrument's; a line of no instrument's,
-// timeseries::All.all), its period (the column lines meet on), its number in time (since 1970), its date (the one its
-// value is of), its values.
+// THE LANGUAGE'S LINES (docs/TIMESERIES_LANGUAGE_2026_10_29.md R2, R5, R6;
+// docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md S1): what a line is, how a period's rows become one value, how lines meet -- the rules TsLines calls. A line: a row per
+// line and period, its key (timeseries::All.all for no instrument), period (lines meet on it), number in time (since
+// 1970), date (its value's) and values.
 
 // THE KEY OF A LINE OF NO INSTRUMENT (2a, the user, 2026-11-03): its own type, so a rule over lines is picked by the
 // key's type -- a line of no instrument beside lines per instrument is every instrument's (R2's broadcast) by an
@@ -2333,38 +2317,25 @@ function timeseries::lines::fill<T,K,P,M,N,X,V,O>(t: Relation<T>[1], key: ColSpe
           |$t->extend(~fo:r|$r->read($value))->rename(~fo, $out)))))
 }
 
-// THE LANGUAGE'S WORDS, OVER LINES (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md: the library defines the
-// language). A line is one value per date per key: Relation<(key:K, date:D, value:Number)> -- K an instrument's key,
-// D a date or a date-time. Each word of #TS is a function of the same name here, of lines to a line, its plumbing (the
-// window over the key in date order, its ramp, its periods a year) written once. Its overloads are its window's forms:
-// w observations to date (an Integer), a calendar period back (n and a DurationUnit), the line's start to date
-// (timeseries::Scope.all), a date on (a StrictDate: the values from it, none before); a parameter it may be given is of
-// multiplicity [0..1], its default in the body (gs-quant's None). The window is w in every form, as gs-quant's one w is:
-// w observations (w: Integer), w units back (w: Integer, unit: DurationUnit), all (w: timeseries::Scope), a date on
-// (w: StrictDate). #TS's generic rule (protocol/ts/TsWords) calls a word by its name, each argument bound to the
-// parameter of its name and kind; an overload without a window is the word's default one.
+// THE LANGUAGE'S WORDS, OVER LINES (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md): a line is one value per date
+// per key, Relation<(key:K, date:D, value:Number)>; each #TS word a function of lines to a line, its plumbing (window,
+// ramp, periods a year) written once. Its overloads are its window's forms, w in each as gs-quant's one w: w
+// observations (Integer), w units back (Integer, DurationUnit), all (timeseries::Scope), a date on (StrictDate); an
+// optional parameter [0..1], its default in the body; an overload with no window the default one. TsWords binds each
+// argument to the parameter of its name and kind.
 
-// A WORD'S OTHER SPELLINGS: alias, on a word's first overload, a name #TS reads as the word's own (R15: mean the
-// canonical, SQL's avg its alias; Postgres's stddev and variance, std's and var's) -- the language's vocabulary the
-// library's, never the translator's.
-//
-// A WORD'S FACTS (docs/TS_A3_ONE_READER_PLAN_2026_11_03.md step 1, 2026-11-03), on its first overload too: what a
-// drawing and a formula box know of it, the library's to say (Pure decides) -- its label and family in a picker; its
-// unit (same: its input's, input: its type's own, index, ratio, percent, number); whether it keeps or makes a level;
-// its bounds (RSI's 0, 100); gs-quant's name for it, and how lite's differs; a sentence on what it does (about) and on
-// each parameter (param: 'name: what it is'); the words a picker finds it by (search: sma for mean -- not names #TS
-// reads, which are alias's); and, as stereotypes, whether it draws a band or candles, or is anchored to the first date
-// shown. The tile reads them from the catalog (TsCatalog), its own table deleted with its grammar (A3 step 5).
-//
-// A WORD'S SIGNATURE'S FACTS (docs/TS_DECISIONS_2026_11_07.md §4): given and limit, a parameter's default and bounds;
-// begun, what a picker begins one with that every call gives and that has no default ('n: 50');
-// for the builders, which spell a call as gs-quant's, where gs-quant says it otherwise -- gsParam a parameter's name
-// ('type: returns_type'), gsValue an option's ('type: logarithmic log'), gsAlso a value of gs-quant's the word computes
-// beside its default, gsWhole a window gs-quant takes as the whole line ('w: default': its default, None, percentile's;
-// 'w: unsized': any window of no size, zscores' `if not w.w`; 'w: always': whatever it is told, winsorize's -- the
-// builders write whole, the look-ahead seen); gsTold a gs-quant parameter the builders take in every call, its default
-// none the language says (none now). On a rows form, when: the argument it computes alone, compared as spelled ('mode: truncate': a
-// lag past the line's end is no column of its table).
+// A WORD'S OTHER SPELLINGS: alias, on its first overload, a name #TS reads as the word's (R15: mean, SQL's avg; std
+// and var, Postgres's stddev and variance): the vocabulary is the library's, never the translator's.
+// A WORD'S FACTS (docs/TS_A3_ONE_READER_PLAN_2026_11_03.md step 1), on its first overload: what a drawing and a formula
+// box know of it (Pure decides) -- label, family, unit (same, input, index, ratio, percent, number), whether it keeps or
+// makes a level, bounds (RSI's 0, 100), gs-quant's name and how lite's differs, about, param ('name: what it is'),
+// search (sma for mean; not alias's); as stereotypes, a band, candles, anchored to the first date shown. The tile reads
+// them from TsCatalog (A3 step 5).
+// A SIGNATURE'S FACTS (docs/TS_DECISIONS_2026_11_07.md §4): given and limit (a default, bounds); begun ('n: 50', what a
+// picker begins a call with); for the builders' gs-quant spelling, gsParam ('type: returns_type'), gsValue ('type:
+// logarithmic log'), gsAlso (a gs-quant value computed beside the default), gsWhole (a window gs-quant takes as the
+// whole line: 'w: default', 'w: unsized' -- zscores' `if not w.w` --, 'w: always' -- winsorize's), gsTold (none now).
+// On a rows form, when: the argument it computes alone, as spelled ('mode: truncate').
 Profile timeseries::Words
 {
   stereotypes: [band, candles, anchored];
@@ -2415,13 +2386,10 @@ function timeseries::line::helpers::annualized<K,D>(x: Relation<(key:K, date:D, 
     ->select(~[key, date, value, py])
 }
 
-// gs-quant's ramp for a window of w observations (helper.normalize_window makes an integer w Window(w, w); apply_ramp then
-// drops the series' first w points, by position, whatever their values): x from its (w + 1)-th row on. The user,
-// 2026-11-01: "Why would we not match gs-quant?" (docs/TS_GSQUANT_ORACLE_2026_11_01.md, O1).
-// The rows it drops are refused where a date of them has several (the time model's D8: which of a tie it drops orders
-// the rows every window then reads; the A2' review's finding 3, 2026-11-06) -- in the filter itself, one condition: a
-// database that filters on the row number before it computes a dropped row's other columns (SQLite, measured) would
-// never see a check written as a column.
+// gs-quant's ramp for a window of w observations (normalize_window's Window(w, w); apply_ramp drops the first w points
+// by position): x from its (w + 1)-th row on (the user, 2026-11-01: "Why would we not match gs-quant?"; O1). A dropped
+// date with several rows is refused (D8: which of a tie is dropped orders every window; the A2' review, 2026-11-06), in
+// the filter's one condition: SQLite filters on the row number before computing a dropped row's columns.
 function timeseries::line::helpers::ramped<K,D>(x: Relation<(key:K, date:D, value:Number)>[1], w: Integer[1]): Relation<(key:K, date:D, value:Number)>[1]
 {
   $x->extend(over(~[key], [~date->ascending()]), ~rn:{p,f,r|$p->rowNumber($r)})->extend(over(~[key, date]), ~lo:{p,f,r|1}:y|$y->count())
@@ -2493,6 +2461,14 @@ function timeseries::line::helpers::annualizedReturnPeriod<K,D>(x: Relation<(key
     ->select(~[key, date, line_v])->rename(~line_v, ~value)
 }
 
+// A unit's count in a day, a literal for DAYS to SECONDS: a division by it writes no zero check.
+function timeseries::line::helpers::perDay(u: meta::pure::functions::date::DurationUnit[1]): Integer[1]
+{
+  if($u == meta::pure::functions::date::DurationUnit.DAYS, |1, |if($u == meta::pure::functions::date::DurationUnit.HOURS, |24,
+    |if($u == meta::pure::functions::date::DurationUnit.MINUTES, |1440,
+    |if($u == meta::pure::functions::date::DurationUnit.SECONDS, |86400, |dateDiff(%1970-01-01, %1970-01-02, $u)))))
+}
+
 // A calendar word's line from its ramp on: gs-quant's apply_ramp of a DateOffset drops the window's first points
 // (x.loc[x.index[0] + r:]), where the word's calendar form leaves them without a value -- so a word reading this line
 // next counts its own ramp from the line's first point, as gs-quant's does (item 14g, the user's ruling of 2026-11-08
@@ -2512,15 +2488,11 @@ function timeseries::line::helpers::rampedBandPeriod<K,D>(x: Relation<(key:K, da
     ->select(~[key, date, lower, upper, width])
 }
 
-// GS-QUANT'S WINDOW(w, r) (item 13, ruled 2026-11-07 "add it": `w => 63, r => 10`): gs-quant computes every windowed
-// figure over the window's points to date, a window not yet full taking those it has (`rolling(w, 0)`), then drops its
-// first r points (`apply_ramp`, `x[r:]`; statistics.py, econometrics.py). Before x's w-th point a window not yet full
-// holds every point to date: the word's to-date form (`toDate`); from it on, the word's window of w (`windowed`); none of
-// the first r; and nothing where the window is longer than the line (apply_ramp's `w > len(x)`). A point's place is
-// counted on x itself, each row once (a running count of x's rows in date order), so a form that drops points of its own
-// (beta's first three) moves no other's. A ramp longer than the line is refused, as gs-quant raises (_check_window:
-// "Ramp value must be less than the length of the series"; the review of 2026-11-08) -- the condition the filter's
-// first, a CASE's WHEN, so a database evaluates it on every row whatever the rest answers.
+// GS-QUANT'S WINDOW(w, r) (item 13, ruled 2026-11-07 "add it"): each windowed figure over the window's points to date,
+// a window not yet full taking those it has (rolling(w, 0)), its first r dropped (apply_ramp, x[r:]): the to-date form
+// before x's w-th point, the window of w from it; nothing where w exceeds the line. A place counts x's rows, so a form
+// dropping points of its own (beta's first three) moves no other's. A ramp longer than the line is refused, as
+// gs-quant's _check_window (the review of 2026-11-08): the filter's first condition, a CASE's WHEN, on every row.
 function timeseries::line::helpers::ramp<K,D>(x: Relation<(key:K, date:D, value:Number)>[1], toDate: Relation<(key:K, date:D, value:Number)>[1], windowed: Relation<(key:K, date:D, value:Number)>[1], w: Integer[1], ramp: Integer[1]): Relation<(key:K, date:D, value:Number)>[1]
 {
   $x->timeseries::line::helpers::ramp($toDate, $windowed, $w, $w, $ramp)
@@ -2598,102 +2570,85 @@ function timeseries::line::mean<K,D>(x: Relation<(key:K, date:D, value:Number)>[
 }
 
 // =====================================================================================================================
-// THE WORDS' ROWS FORMS (R7; the time model's D5, ruled 2026-11-03): one line's figures as columns of the line's own
-// table, each row once -- a line of several rows on a date never meets itself.
-//
-// A value of the table has its POINTS: the rows it is a point of. A source's column, and a figure of points alone, is
-// a point of every row; a word's answer is not a point of its ramp's rows (gs-quant's apply_ramp drops a word's first
-// w points), and a point may have no value (a return's first). One column cannot say both, so a value that is not a
-// point of every row has its points as another column, a value where it is a point and none elsewhere -- `present`,
-// which for a value of every row is any column every row has a value in (the line's number in time). #TS passes each
-// value's points; what they are is these functions'.
-
-// A WORD'S ROWS FORM: the word over t's value (its points `present`) by t's key in date order, its answer a column
-// `out` of t's own table, its points `points` -- t's rows and columns kept; the word's own parameters as its line
-// form's. #TS calls a word's rows form where the library has one. mean: the line form's window and ramp, the ramp
-// counting the value's points to date (a word of a word counts from its first point, as the line form's own line
-// does).
-// The rows forms of the simple statistics over w observations, each its line form's window, aggregate and ramp
-// (R7, D5): the answer a point where the value has had more than w points to date and is one itself (gs-quant's
-// apply_ramp). Each written out whole, its aggregate the table function's (timeseries::mean and its kin): calling the
-// table function puts its rename between the two windows, so each item's ramp window is a subquery level of its own
-// -- twelve items nested twenty-four levels deep, which DuckDB ran twelve times slower (measured 2026-11-03); written
-// out, an item's two windows share one level. zscores, drawdown, max_drawdown and lag have theirs (below); product,
+// THE WORDS' ROWS FORMS (R7; the time model's D5, ruled 2026-11-03): one line's figures as columns of its own table,
+// each row once. A value has POINTS, the rows it is a point of: a source's column every row; a word's answer not its
+// ramp's rows (apply_ramp), and a point may have no value (a return's first). So a value not a point of every row has
+// its points as another column, `present` (for a value of every row, the line's number in time).
+// A WORD'S ROWS FORM: the word over t's value (points `present`) by t's key in date order, its answer `out` and its
+// points `points` columns of t, t's rows kept; its parameters its line form's. #TS calls one where the library has
+// it. Its ramp counts the value's points to date; each is written out whole (calling a table function puts a rename
+// between two windows, a subquery level each: twelve items, twenty-four levels, DuckDB twelve times slower, measured
+// 2026-11-03). zscores, drawdown, max_drawdown, lag and volatility's and sharpe_ratio's ramps have theirs; product,
 // vol_swap_volatility, dickey_fuller, half_life and the calendar windows keep their line forms.
 function timeseries::rows::mean<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->average()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->average()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::sum<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->sum()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->sum()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::min<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->min()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->min()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::max<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->max()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->max()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::std<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->stdDevSample()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->stdDevSample()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::var<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->varianceSample()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->varianceSample()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::range<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->max()->toOne() - $y->min()->toOne()))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_m:{p,f,r|$r->read($value)}:y|if($y->count() < $w, |[], |$y->max()->toOne() - $y->min()->toOne()))
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_n)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
-// A LINE OF ONE ROW A DATE, READ IN ITS ROWS' ORDER (the user, 2026-11-06, the time model's D8): x, its value refused
-// while the query runs where its key has several rows on the date (once). A word's line form that reads its line in
-// order (a count of rows, a window to date or since a date, a value as of a date or from the line's first, an
-// exponential average) checks its answer so -- its rows are its line's, but for a ramp's first rows, which the ramp
-// checks itself (helpers::ramped) -- and a word of several value columns (a band) each line it reads. Never a filter of its own (a level of its own, which H2's planner
-// nests exponentially: //core:ts_island_test's five words ran out of memory, 2026-11-06), and on the answer rather than
-// on the value the word's windows read (a value that may raise, read inside a window, keeps the dialects' passes from
-// merging its levels: the examples' planning +15-20%, their run +6-12%, measured 2026-11-06).
+// A LINE OF ONE ROW A DATE, READ IN ORDER (the user, 2026-11-06, the time model's D8): x, refused while the query runs
+// where its key has several rows on a date (once): a line form that reads its line in order, a band each line, a rows
+// form right after it counts its rows. Once a line, in its own filter (docs/designs/2026-12-13-ts-line-check-once.md).
 function timeseries::lines::untied<K,D>(x: Relation<(key:K, date:D, value:Number)>[1]): Relation<(key:K, date:D, value:Number)>[1]
 {
-  $x->extend(over(~[key, date]), ~lo:{p,f,r|1}:y|$y->count())->extend(~lv:r|if(timeseries::lines::once($r.lo), |$r.value, |[]))->select(~[key, date, lv])->rename(~lv, ~value)
+  $x->extend(over(~[key, date]), ~lo:{p,f,r|1}:y|$y->count())->filter(r|timeseries::lines::once($r.lo))->select(~[key, date, value])
 }
 
 // A line's rows on one date, n, where a word counts its observations (the user, 2026-11-06, the time
@@ -2720,10 +2675,10 @@ function timeseries::lines::onceTaken(n: Integer[1]): Boolean[1]
 // value has had more than w points); drawdown and lag do not ramp, their points the value's.
 function timeseries::rows::zscores<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~[rows_m:{p,f,r|$r->read($value)}:y|$y->average(), rows_s:{p,f,r|$r->read($value)}:y|$y->stdDevSample(), rows_c:{p,f,r|$r->read($value)}:y|$y->count()])
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~[rows_m:{p,f,r|$r->read($value)}:y|$y->average(), rows_s:{p,f,r|$r->read($value)}:y|$y->stdDevSample(), rows_c:{p,f,r|$r->read($value)}:y|$y->count()])
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w) || ($x.rows_s->toOne() == 0), |[], |($x->read($value)->toOne() - $x.rows_m->toOne()) / $x.rows_s->toOne()), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w) || ($x.rows_s->toOne() == 0), |[], |($x->read($value)->toOne() - $x.rows_m->toOne()) / $x.rows_s->toOne()))
     ->without(~[rows_m, rows_s, rows_c, rows_n])->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -2731,29 +2686,29 @@ function timeseries::rows::drawdown<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSp
 {
   // its points from its w-th (its line form's ramp, w - 1 points: a word reading it counts its own ramp from there,
   // as gs-quant's apply_ramp slices one off -- the checkpoint's review, 2026-11-09)
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~[rows_pk:{p,f,r|$r->read($value)}:y|$y->max(), rows_c:{p,f,r|$r->read($value)}:y|$y->count()])
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~[rows_pk:{p,f,r|$r->read($value)}:y|$y->max(), rows_c:{p,f,r|$r->read($value)}:y|$y->count()])
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() >= $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w) || ($x.rows_pk->toOne() == 0), |[], |$x->read($value)->toOne() / $x.rows_pk->toOne() - 1), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w) || ($x.rows_pk->toOne() == 0), |[], |$x->read($value)->toOne() / $x.rows_pk->toOne() - 1))
     ->without(~[rows_pk, rows_c, rows_n])->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::max_drawdown<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pk:{p,f,r|$r->read($value)}:y|$y->max())
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pk:{p,f,r|$r->read($value)}:y|$y->max())
     ->extend(~rows_dd:x|if($x->read($value)->isEmpty() || ($x.rows_pk->toOne() == 0), |[], |$x->read($value)->toOne() / $x.rows_pk->toOne() - 1))
     ->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~[rows_md:{p,f,r|$r.rows_dd}:y|$y->min(), rows_c:{p,f,r|$r->read($value)}:y|$y->count()])
     ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty() && ($x.rows_n->toOne() > $w), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w), |[], |$x.rows_md), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isEmpty() || ($x.rows_c->toOne() < $w), |[], |$x.rows_md))
     ->without(~[rows_pk, rows_dd, rows_md, rows_c, rows_n])->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function {timeseries::Words.when = 'mode: truncate'} timeseries::rows::lag<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], obs: Integer[1], mode: timeseries::LagMode[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(over($key, [$date->ascending()]), ~rows_l:{p,f,r|$p->lag($r, $obs)->read($value)})
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(over($key, [$date->ascending()]), ~rows_l:{p,f,r|$p->lag($r, $obs)->read($value)})
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isEmpty(), |[], |$x.rows_l), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isEmpty(), |[], |$x.rows_l))
     ->without(~rows_l)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -2763,81 +2718,81 @@ function {timeseries::Words.when = 'mode: truncate'} timeseries::rows::lag<T,K,D
 // zscores' window to date too, as its line form's (A4, 2026-11-06).
 function timeseries::rows::mean<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::mean(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::mean(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::sum<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::sum(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::sum(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::min<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::min(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::min(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::max<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::max(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::max(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::range<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::range(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::range(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::std<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::std(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::std(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::var<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::var(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::var(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 1, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::drawdown<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::drawdown(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::drawdown(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::max_drawdown<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::maxDrawdown(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::maxDrawdown(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::zscores<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::zscores(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::zscores(over($key, [$date->ascending()], rows(unbounded(), 0)), $value, 0, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -2896,27 +2851,27 @@ function timeseries::rows::vol_swap_volatility<T,K,D,V,P,O,Q>(t: Relation<T>[1],
 {
   // its log returns read the line by a lag: refused on a line of several rows on a date, as the count forms (D8; the
   // checkpoint's review of 2026-11-09, as dickey_fuller's)
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::volSwapVolatilityPeriod($key, $date, $value, $present, $w, $unit, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::volSwapVolatilityPeriod($key, $date, $value, $present, $w, $unit, ~rows_m)
     ->timeseries::rows::pointsPeriod($key, $date, $present, $w, $unit, ~rows_q)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~[rows_m, rows_t])->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::dickey_fuller<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], unit: meta::pure::functions::date::DurationUnit[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
   // its differences read the line by a lag: refused on a line of several rows on a date, as the count forms (D8)
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::dickeyFullerPeriod($key, $date, $value, $w, $unit, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::dickeyFullerPeriod($key, $date, $value, $w, $unit, ~rows_m)
     ->timeseries::rows::pointsPeriod($key, $date, $present, $w, $unit, ~rows_q)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~[rows_m, rows_t])->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::half_life<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], unit: meta::pure::functions::date::DurationUnit[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
   // as dickey_fuller's: refused on a line of several rows on a date (D8)
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::halfLifePeriod($key, $date, $value, $w, $unit, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::halfLifePeriod($key, $date, $value, $w, $unit, ~rows_m)
     ->timeseries::rows::pointsPeriod($key, $date, $present, $w, $unit, ~rows_q)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~[rows_m, rows_t])->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -3023,34 +2978,34 @@ function timeseries::rows::max_drawdown<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: C
 
 function {timeseries::Words.when = 'mode: truncate'} timeseries::rows::lag<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], unit: meta::pure::functions::date::DurationUnit[1], mode: timeseries::LagMode[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::lagPeriod($key, $date, $value, $w, $unit, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::lagPeriod($key, $date, $value, $w, $unit, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::diff<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], unit: meta::pure::functions::date::DurationUnit[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::diffPeriod($key, $date, $value, $w, $unit, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::diffPeriod($key, $date, $value, $w, $unit, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::diff<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], obs: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::diff(over($key, [$date->ascending()]), $value, $obs, ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::diff(over($key, [$date->ascending()]), $value, $obs, ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
 function timeseries::rows::sum<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: StrictDate[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->extend(~rows_v:r|if($r->read($date)->cast(@Date) >= $w, |$r->read($value), |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->extend(~rows_v:r|if($r->read($date)->cast(@Date) >= $w, |$r->read($value), |[]))
     ->timeseries::sum(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_v, 1, ~rows_m)->without(~rows_v)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -3062,16 +3017,16 @@ function timeseries::rows::sum<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K�
 // every pair.
 function timeseries::rows::hedge_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::beta(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::beta(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w - 1, $points)
 }
 
 function timeseries::rows::hedge_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::beta(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::beta(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3084,16 +3039,16 @@ function timeseries::rows::hedge_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: Co
 
 function timeseries::rows::residual<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::residual(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::residual(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w - 1, $points)
 }
 
 function timeseries::rows::residual<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::residual(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::residual(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3107,17 +3062,17 @@ function timeseries::rows::residual<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSp
 function timeseries::rows::cov<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
   // its first w points none, as its line form's (gs-quant's apply_ramp of levels, item 14f)
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::covariance(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::covariance(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
     ->extend(over($key, [$date->ascending()]), ~rows_n:{p,f,r|$p->rowNumber($r)})
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_n > $w, |$x.rows_v, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_n > $w, |$x.rows_v, |[]))
     ->without(~[rows_t, rows_v, rows_n])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::cov<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::covariance(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::covariance(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3135,16 +3090,16 @@ function timeseries::rows::cov<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K�
 // answer where it counts rows.
 function timeseries::rows::correlation<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::correlation(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::correlation(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::correlation<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::correlation(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::correlation(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3157,16 +3112,16 @@ function timeseries::rows::correlation<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: Co
 
 function timeseries::rows::beta<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::beta(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::beta(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::beta<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::beta(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 3, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::beta(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 3, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3179,16 +3134,16 @@ function timeseries::rows::beta<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K
 
 function timeseries::rows::r_squared<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rSquared(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rSquared(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::r_squared<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rSquared(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rSquared(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_v)
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3215,18 +3170,18 @@ function timeseries::rows::perYear<T,K,D,O>(t: Relation<T>[1], key: ColSpec<K⊆
 // query's, given them (a rows form of a word of two lines takes the query's periods where it declares them).
 function timeseries::rows::alpha<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)
     ->timeseries::alpha(over($key, [$date->ascending()], rows(-($w - 1), 0)), $x, $y, if($w < 2, |2, |$w), ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::alpha<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)
     ->timeseries::alpha(over($key, [$date->ascending()], rows(unbounded(), 0)), $x, $y, 2, ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3241,18 +3196,18 @@ function timeseries::rows::alpha<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<
 
 function timeseries::rows::tracking_error<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::trackingError(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pa, ~rows_pb, if($w < 2, |2, |$w), ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::tracking_error<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::trackingError(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_pa, ~rows_pb, 2, ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3267,18 +3222,18 @@ function timeseries::rows::tracking_error<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key:
 
 function timeseries::rows::information_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::informationRatio(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pa, ~rows_pb, if($w < 2, |2, |$w), ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::information_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::rows::perYear($key, $date, $annualization_factor, $sample, ~rows_py)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::informationRatio(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_pa, ~rows_pb, 2, ~rows_py, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_py, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3295,36 +3250,36 @@ function timeseries::rows::information_ratio<T,K,D,X,Y,O,Q>(t: Relation<T>[1], k
 // lines' returns met, the pairs both have.
 function timeseries::rows::up_capture<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::upCapture(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pa, ~rows_pb, $w, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::up_capture<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::upCapture(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_pa, ~rows_pb, 0, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
 
 function timeseries::rows::down_capture<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::downCapture(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_pa, ~rows_pb, $w, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, $w, $points)
 }
 
 function timeseries::rows::down_capture<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], x: ColSpec<X⊆T>[1], y: ColSpec<Y⊆T>[1], w: timeseries::Scope[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::pairs($x, $y, ~rows_pa, ~rows_pb)
     ->timeseries::downCapture(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_pa, ~rows_pb, 0, ~rows_v)
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |$x.rows_v, |[]))
+    ->extend(~rows_o:x|$x.rows_v)
     ->without(~[rows_t, rows_v, rows_pa, rows_pb])->rename(~rows_o, $out)
     ->timeseries::rows::pairPoints($key, $date, 0, $points)
 }
@@ -3335,9 +3290,9 @@ function timeseries::rows::down_capture<T,K,D,X,Y,O,Q>(t: Relation<T>[1], key: C
 // rule), so a lag of obs rows reads the value's own earlier points, as the line form's does.
 function timeseries::rows::returns<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], obs: Integer[1], type: timeseries::Returns[0..1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
 {
-  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->timeseries::returns(over($key, [$date->ascending()]), $value, $obs, timeseries::line::helpers::returnsType($type), ~rows_m)
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))->timeseries::returns(over($key, [$date->ascending()]), $value, $obs, timeseries::line::helpers::returnsType($type), ~rows_m)
     ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |1, |[]))
-    ->extend(~rows_o:x|if(timeseries::lines::once($x.rows_t), |if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |$x.rows_m, |[]))
     ->without(~rows_m)->without(~rows_t)->rename(~rows_o, $out)->rename(~rows_q, $points)
 }
 
@@ -5298,4 +5253,115 @@ function timeseries::line::bollinger_bands<K,D>(x: Relation<(key:K, date:D, valu
 function timeseries::line::winsorize<K,D>(x: Relation<(key:K, date:D, value:Number)>[1], limit: Float[0..1], w: timeseries::Whole[1], r: Integer[1]): Relation<(key:K, date:D, value:Number)>[1]
 {
   $x->filter(row|timeseries::line::helpers::fromZero($r))->timeseries::line::winsorize($limit, $w)->timeseries::line::helpers::ramped($r)
+}
+
+
+// ROWS FORMS OF VOLATILITY'S AND SHARPE_RATIO'S RAMPS, Window(w, r) and (all, r) (lean SQL plan, step 1): the line
+// form's points and value, a column of the line's table, not a union of three branches. (The plain forms keep their
+// line forms: the answer's filter re-reads a rows form's windows, which on Snowflake cost more, 2026-12-13.) By the
+// prefix rule a lag or a window past the ramp reads the value's points; its periods a year (perYearOf), place and
+// length count the points.
+function timeseries::rows::perYearOf<T,K,D,P,O>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], present: ColSpec<P⊆T>[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], out: ColSpec<O>[1]): Relation<T+O>[1]
+{
+  $t->extend(~rows_tm:r|if($r->read($present)->isEmpty(), |[], |dateDiff(%1970-01-01, $r->read($date)->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.SECONDS)))
+    ->timeseries::periodsPerYear($key, ~rows_tm, meta::pure::functions::date::DurationUnit.SECONDS, ~rows_pyi)
+    ->extend(~rows_py:r|if($annualization_factor->isNotEmpty(), |$annualization_factor->toOne(), |if($sample->isNotEmpty(), |timeseries::lines::perYear($sample->toOne()), |$r.rows_pyi)))
+    ->without(~[rows_tm, rows_pyi])->rename(~rows_py, $out)
+}
+
+// The line form takes its volatility's root on every point (timeseries::volatility): a factor given below 0 is refused
+// wherever the value has a point, past the ramp or not; true otherwise (the audit of #277).
+function timeseries::rows::rooted(annualization_factor: Integer[0..1], py: Integer[0..1]): Boolean[1]
+{
+  if($annualization_factor->isEmpty(), |true, |$py->isEmpty() || (sqrt($py->toOne()) >= 0))
+}
+
+// helpers::annualizedReturn's point (pointOut) and value (out) over back points; ...ToDate's, from the first value.
+function timeseries::rows::annualizedReturn<T,K,D,V,P,O>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], back: Integer[1], pointOut: ColSpec<P>[1], out: ColSpec<O>[1]): Relation<T+P+O>[1]
+{
+  $t->extend(~rows_dn:r|dateDiff(%1970-01-01, $r->read($date)->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.DAYS))
+    ->extend(over($key, [$date->ascending()]), ~rows_e0:{p,f,r|$p->lag($r, $back)->read($value)})
+    ->extend(over($key, [$date->ascending()]), ~rows_d0:{p,f,r|$p->lag($r, $back).rows_dn})
+    ->extend(~rows_ap:r|if($r->read($value)->isNotEmpty() && $r.rows_e0->isNotEmpty() && ($r.rows_dn->toOne() > $r.rows_d0->toOne()), |1, |[]))
+    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |pow($r->read($value)->toOne() / $r.rows_e0->toOne(), 365.25 / ($r.rows_dn->toOne() - $r.rows_d0->toOne())) - 1, |[]))
+    ->without(~[rows_dn, rows_e0, rows_d0])->rename(~rows_ap, $pointOut)->rename(~rows_av, $out)
+}
+
+function timeseries::rows::annualizedReturnToDate<T,K,D,V,P,O>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], pointOut: ColSpec<P>[1], out: ColSpec<O>[1]): Relation<T+P+O>[1]
+{
+  $t->extend(~rows_dn:r|dateDiff(%1970-01-01, $r->read($date)->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.DAYS))
+    ->timeseries::first($key, $date, $value, ~rows_e0)
+    ->extend(over($key), ~rows_d0:{p,f,r|if($r->read($value)->isNotEmpty(), |$r.rows_dn, |[])}:y|$y->min())
+    ->extend(~rows_ap:r|if($r->read($value)->isNotEmpty() && $r.rows_e0->isNotEmpty() && ($r.rows_dn->toOne() > $r.rows_d0->toOne()), |1, |[]))
+    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |pow($r->read($value)->toOne() / $r.rows_e0->toOne(), 365.25 / ($r.rows_dn->toOne() - $r.rows_d0->toOne())) - 1, |[]))
+    ->without(~[rows_dn, rows_e0, rows_d0])->rename(~rows_ap, $pointOut)->rename(~rows_av, $out)
+}
+
+function timeseries::rows::volatility<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], type: timeseries::Returns[0..1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], r: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
+{
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))
+    ->timeseries::rows::perYearOf($key, $date, $present, $annualization_factor, $sample, ~rows_py)
+    ->timeseries::returns(over($key, [$date->ascending()]), $value, 1, timeseries::line::helpers::returnsType($type), ~rows_r)
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key), ~rows_c:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_sw:{p,f,r|$r.rows_r}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->stdDevSample()))
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_sa:{p,f,r|$r.rows_r}:y|if($y->count() < 2, |[], |$y->stdDevSample()))
+    ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::rampFits($x.rows_c->toOne(), $r), |if(timeseries::rows::rooted($annualization_factor, $x.rows_py), |if(($x.rows_n->toOne() > $r) && ($x.rows_c->toOne() >= $w), |1, |[]), |[]), |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |(if($x.rows_n->toOne() <= $w, |$x.rows_sa, |$x.rows_sw)->toOne() * sqrt($x.rows_py->toOne())) * 100, |[]))
+    ->without(~[rows_t, rows_py, rows_r, rows_n, rows_c, rows_sw, rows_sa])->rename(~rows_o, $out)->rename(~rows_q, $points)
+}
+
+function timeseries::rows::volatility<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], type: timeseries::Returns[0..1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], r: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
+{
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))
+    ->timeseries::rows::perYearOf($key, $date, $present, $annualization_factor, $sample, ~rows_py)
+    ->timeseries::returns(over($key, [$date->ascending()]), $value, 1, timeseries::line::helpers::returnsType($type), ~rows_r)
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key), ~rows_c:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_sa:{p,f,r|$r.rows_r}:y|if($y->count() < 2, |[], |$y->stdDevSample()))
+    ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::rampFits($x.rows_c->toOne(), $r), |if(timeseries::rows::rooted($annualization_factor, $x.rows_py), |if($x.rows_n->toOne() > $r, |1, |[]), |[]), |[]), |[]))
+    ->extend(~rows_o:x|if($x.rows_q->isNotEmpty(), |($x.rows_sa->toOne() * sqrt($x.rows_py->toOne())) * 100, |[]))
+    ->without(~[rows_t, rows_py, rows_r, rows_n, rows_c, rows_sa])->rename(~rows_o, $out)->rename(~rows_q, $points)
+}
+
+// sharpe_ratio of Window(w, r) and Window(all, r): its window helpers::sharpe's; its answer none where the ratio is
+// (the volatility none or 0), so it reads the volatility once (a / NULLIF(v, 0)), its points the exact ones.
+function timeseries::rows::sharpe_ratio<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: Integer[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], r: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
+{
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))
+    ->timeseries::rows::perYearOf($key, $date, $present, $annualization_factor, $sample, ~rows_py)
+    ->timeseries::returns(over($key, [$date->ascending()]), $value, 1, timeseries::Returns.simple, ~rows_r)
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key), ~rows_c:{p,f,r|$r->read($present)}:y|$y->count())
+    ->timeseries::rows::annualizedReturn($key, $date, $value, $w - 1, ~rows_wp, ~rows_wa)
+    ->timeseries::rows::annualizedReturnToDate($key, $date, $value, ~rows_dp, ~rows_da)
+    ->extend(over($key, [$date->ascending()], rows(-($w - 1), 0)), ~rows_sw:{p,f,r|$r.rows_r}:y|if($y->count() < if($w < 2, |2, |$w), |[], |$y->stdDevSample()))
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_sa:{p,f,r|$r.rows_r}:y|if($y->count() < 2, |[], |$y->stdDevSample()))
+    ->extend(~rows_vw:x|($x.rows_sw->toOne() * sqrt($x.rows_py->toOne())) * 100)
+    ->extend(~rows_va:x|($x.rows_sa->toOne() * sqrt($x.rows_py->toOne())) * 100)
+    ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::fromZero($r), |if(($x.rows_c->toOne() >= $w) && ($x.rows_n->toOne() > if($x.rows_c->toOne() == $w, |$r, |$r + 1))
+      && if($x.rows_n->toOne() <= $w,
+        |$x.rows_dp->isNotEmpty() && $x.rows_va->isNotEmpty() && $x.rows_da->isNotEmpty() && ($x.rows_va->toOne() != 0),
+        |$x.rows_wp->isNotEmpty() && $x.rows_vw->isNotEmpty() && $x.rows_wa->isNotEmpty() && ($x.rows_vw->toOne() != 0)), |1, |[]), |[]), |[]))
+    ->extend(~rows_o:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::fromZero($r), |if(timeseries::rows::rooted($annualization_factor, $x.rows_py), |if(($x.rows_c->toOne() >= $w) && ($x.rows_n->toOne() > if($x.rows_c->toOne() == $w, |$r, |$r + 1)),
+      |if($x.rows_n->toOne() <= $w,
+        |if($x.rows_va->isEmpty() || $x.rows_da->isEmpty() || ($x.rows_va->toOne() == 0), |[], |($x.rows_da->toOne() / $x.rows_va->toOne()) * 100),
+        |if($x.rows_vw->isEmpty() || $x.rows_wa->isEmpty() || ($x.rows_vw->toOne() == 0), |[], |($x.rows_wa->toOne() / $x.rows_vw->toOne()) * 100)), |[]), |[]), |[]), |[]))
+    ->without(~[rows_t, rows_py, rows_r, rows_n, rows_c, rows_wp, rows_wa, rows_dp, rows_da, rows_sw, rows_sa, rows_vw, rows_va])->rename(~rows_o, $out)->rename(~rows_q, $points)
+}
+
+function timeseries::rows::sharpe_ratio<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], present: ColSpec<P⊆T>[1], w: timeseries::Scope[1], annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], r: Integer[1], out: ColSpec<O>[1], points: ColSpec<Q>[1]): Relation<T+O+Q>[1]
+{
+  $t->timeseries::lines::perPeriod($key, $date, ~rows_t)->filter(x|timeseries::lines::once($x.rows_t))
+    ->timeseries::rows::perYearOf($key, $date, $present, $annualization_factor, $sample, ~rows_py)
+    ->timeseries::returns(over($key, [$date->ascending()]), $value, 1, timeseries::Returns.simple, ~rows_r)
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_n:{p,f,r|$r->read($present)}:y|$y->count())
+    ->extend(over($key), ~rows_c:{p,f,r|$r->read($present)}:y|$y->count())
+    ->timeseries::rows::annualizedReturnToDate($key, $date, $value, ~rows_dp, ~rows_da)
+    ->extend(over($key, [$date->ascending()], rows(unbounded(), 0)), ~rows_sa:{p,f,r|$r.rows_r}:y|if($y->count() < 2, |[], |$y->stdDevSample()))
+    ->extend(~rows_v:x|($x.rows_sa->toOne() * sqrt($x.rows_py->toOne())) * 100)
+    ->extend(~rows_q:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::rampFits($x.rows_c->toOne(), $r), |if(($x.rows_n->toOne() > $r) && $x.rows_dp->isNotEmpty() && $x.rows_v->isNotEmpty() && $x.rows_da->isNotEmpty() && ($x.rows_v->toOne() != 0), |1, |[]), |[]), |[]))
+    ->extend(~rows_o:x|if($x->read($present)->isNotEmpty(), |if(timeseries::line::helpers::rampFits($x.rows_c->toOne(), $r), |if(timeseries::rows::rooted($annualization_factor, $x.rows_py), |if($x.rows_n->toOne() > $r,
+      |if($x.rows_v->isEmpty() || $x.rows_da->isEmpty() || ($x.rows_v->toOne() == 0), |[], |($x.rows_da->toOne() / $x.rows_v->toOne()) * 100), |[]), |[]), |[]), |[]))
+    ->without(~[rows_t, rows_py, rows_r, rows_n, rows_c, rows_dp, rows_da, rows_sa, rows_v])->rename(~rows_o, $out)->rename(~rows_q, $points)
 }

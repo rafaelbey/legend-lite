@@ -1,0 +1,18 @@
+### threads setting: default
+cores=4
+baseline rssKb=136288 threads=22
+duckdb#1 rssKb=158048 dRssKb=21608 threads=25 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#2 rssKb=161220 dRssKb=3172 threads=27 dThreads=2 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#32 rssKb=231504 dRssKb=4696 threads=117 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#63 rssKb=315808 dRssKb=2828 threads=210 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#64 rssKb=318440 dRssKb=2632 threads=213 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+after close rssKb=152476 threads=21
+### threads setting: 16
+cores=4
+baseline rssKb=132156 threads=22
+duckdb#1 rssKb=154284 dRssKb=22072 threads=37 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#2 rssKb=157244 dRssKb=2960 threads=51 dThreads=14 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#32 rssKb=245868 dRssKb=3088 threads=501 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#63 rssKb=338192 dRssKb=3228 threads=966 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#64 rssKb=341456 dRssKb=3264 threads=981 dThreads=15 | mem=0 ; | threads=16 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+after close rssKb=175808 threads=21

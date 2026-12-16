@@ -1,0 +1,13 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.duckdb.DuckDBNative in an unnamed module (file:/root/.cache/bazel/_bazel_root/f78f97e4ae0ec16f6b2a808c3b64afe3/external/+product_jars+duckdb_jdbc/jar/duckdb_jdbc-1.5.6.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+  jdbc materialized round 0: 5206 ms (10000000 rows)
+  jdbc materialized round 1: 4978 ms (10000000 rows)
+  jdbc materialized round 2: 4972 ms (10000000 rows)
+  jdbc materialized round 3: 4893 ms (10000000 rows)
+  jdbc streamed round 0: 4969 ms (10000000 rows)
+  jdbc streamed round 1: 4843 ms (10000000 rows)
+  jdbc streamed round 2: 5065 ms (10000000 rows)
+  jdbc streamed round 3: 4997 ms (10000000 rows)

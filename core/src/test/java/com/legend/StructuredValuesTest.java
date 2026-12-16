@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +59,7 @@ class StructuredValuesTest {
         List<String> wrong = new java.util.ArrayList<>();
         for (Map.Entry<String, String> c : cases.entrySet()) {
             String cell;
-            try (Connection conn = com.legend.testbackend.TestBackends.platform().open()) {
+            try (Sessions.Session conn = com.legend.testbackend.TestBackends.platform().openSession()) {
                 ExecutionPlan plan = Compiler.query(ctx, c.getKey()).executionPlan("s::RT");
                 com.legend.testcases.PlanRoundTrip.assertRoundTrips(plan, c.getKey());
                 cell = PlanCases.write(plan, conn, Map.of(), PlanCases.Written.JSON::writer);

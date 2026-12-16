@@ -97,8 +97,47 @@ class FixtureWriteCensusTest {
      *  census's run on the merged tree): E's 948 and C4's three (950 - 947), joined. (2026-11-23, stage A's dialect
      *  replay: SelectLayersTest retired with the Java pass it called, now the Rust library's -- its two sends gone from
      *  the pins; the ceiling a ceiling.) 950/951 -> 933 (2026-11-30, the merge of main at 8d6bc27c5 into the Rust
-     *  port: measured by the census's run on the merged tree, f4e487412 -- not the two sides' moves added). */
-    private static final int CEILING = 933;
+     *  port: measured by the census's run on the merged tree, f4e487412 -- not the two sides' moves added).
+     *  951 -> 953 (2026-12-10, H2 writes time buckets and maxBy/minBy in its own form, PR #212; the user, 2026-12-10:
+     *  "if they fix bugs or make things better we should just do them"): H2ArgExtremeAndTimeBucketTest's two, a bare H2
+     *  session's own table of prices (CREATE, INSERT), the H2 dialect's SQL run on H2 itself. 953 held (2026-12-11,
+     *  the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3, rebased onto main 0f0a4a12c9,
+     *  measured by the census's run on the rebased tree): the Arrow scorecard's generated relation, 1,000,000 rows
+     *  from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1); the system census's total 949
+     *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. 953 held (2026-12-13, the serving
+     *  path's step 3): the stopped runs' generated table, 10,000,000 rows from DuckDB's range() (RunStopTest, 1); this
+     *  file's 921. 953 held (2026-12-13, the serving path's step 4, PR #275): MariaDB's cursor test's generated table
+     *  (DataSourceServersTest, 3 -> 4); this file's 922, the system census's 951. 953 held (2026-12-13, PR #278,
+     *  the lean SQL's finishing plan, step 2): KnownConditionsTest's one INSERT, the island's EMP table on every
+     *  in-process database. 953 -> 956 (2026-12-13, the serving path's step 4 and D29, PR #276, with main's #278
+     *  merged in, measured by both censuses' runs on the merged tree): PostgreSQL's and H2's cursors shown through
+     *  lite, each on a generated table of its database's own (DataSourceServersTest 4 -> 5, DatabaseSettingsH2Test
+     *  2 -> 3), and legend-engine's door stopped at its deadline on a generated DuckDB table (EdgeRunStopTest, 1); none
+     *  a model's data can say; this file's 927 (923 before #276's three, measured, where the notes above say 922, and
+     *  #278's one), the system census's 956. 956 -> 958 (2026-12-13, the serving path's D27, ruled that day, PR #276):
+     *  a database file kept open across requests shown on a file of its own, its table made and one row written through
+     *  a session that writes, which no model's data can say (KeptDuckDbFilesTest, 2: a CREATE and an INSERT). 958 ->
+     *  959 (2026-12-13, the serving path's step 6, PR #276: a budget per engine): a load past an engine's share of
+     *  memory shown spilling to its folder, some 400 MB generated in the engine itself, which no model's data says
+     *  (DuckDbEngineBudgetTest, 1: a CREATE ... AS SELECT from range); the system census's 959. 959 -> 962
+     *  (2026-12-13, the serving path's step 6, PR #276: the pool for server databases): a pooled PostgreSQL connection
+     *  shown given back as a fresh one's, on a database of its own (CREATE DATABASE), after a request left a temporary
+     *  table with a row in it (CREATE TEMPORARY TABLE, INSERT), which no model's data can say: a load is the plan's,
+     *  and what is shown is what the release takes away (ServerPoolPostgresTest, 3). 962 -> 963 (2026-12-13, the
+     *  serving path's step 6, PR #276: the pool rebuilt on the user's "Yes", a connection set up once as it opens and
+     *  no reset): the temporary table is gone (no reset takes it away), and three writes show what is left: a
+     *  database of the test's own (CREATE DATABASE), a transaction left open on a connection given back (CREATE TABLE,
+     *  INSERT), and the login role lite's own query on the backend's connection logs in as (CREATE ROLE, as
+     *  PostgresArmTest's), which no model's data can say (ServerPoolPostgresTest, 3 -> 4). 963 -> 949 (2026-12-15,
+     *  the serving path's phase 6 branch, phase 4 (PR #314) merged onto the stack: phase 4's fourteen went as its
+     *  own notes say on its branch: eleven literal INSERTs, the #TS tests' seeds (10) and the IQ parity corpus's
+     *  (1), each a typed fixture load on the test's session (testbackend.Fixture.load, the product's own row load);
+     *  SqliteIsoCheckTest's one bound row, exec's own bind on the test's session (testbackend.Fixture.write); and
+     *  FrameQuotedColumnTest's two statements, sent through its session's fixture (testbackend.Fixture.executeAll)).
+     *  949 -> 931 (2026-12-16, the Rust port's merge of main at 5947f98e7b, stage E, measured on the merged tree; a
+     *  shrink): the system census's total, main's 949 less the eighteen of the test files the Rust port deleted
+     *  (CarrierDifferentialTest 14, SelectLayersTest 2, SqlWriterTest 2; RETIRED_TESTS.md). */
+    private static final int CEILING = 931;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -112,16 +151,37 @@ class FixtureWriteCensusTest {
             // 2026-11-13, the ClickHouse identifier breakout (the user's ruling: every dialect's identifier escaped for
             // its own lexer): the test's own table, its backslash-named columns in ClickHouse's own spelling -- made
             // by the server's DDL, never by the dialect whose identifier writer the test checks
-            Map.entry("core/src/test/java/com/legend/exec/DataSourceServersTest.java", 3),
+            // 3 -> 4 (2026-12-13, the serving path's step 4, PR #275, its audit's should-fix 2): MariaDB's cursor shown
+            // through lite, a generated table of 10,000 rows (one CREATE ... SELECT from MariaDB's seq_1_to_10000),
+            // which no model's data says
+            // 4 -> 5 (2026-12-13, the serving path's step 4, D10): PostgreSQL's cursor shown through lite, a session's
+            // own temporary table of 10,000 generated rows (one CREATE ... AS SELECT from generate_series), which no
+            // model's data says
+            Map.entry("core/src/test/java/com/legend/exec/DataSourceServersTest.java", 5),
             // 2026-11-12, the third re-audit's MUST-FIX 2: a declared database's own table, made by its user (the
             // ceiling's note)
-            Map.entry("core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java", 2),
+            // 2 -> 3 (2026-12-13, the serving path's step 4): H2's cursor shown through lite, 10,000 generated rows on
+            // the platform's private in-memory H2 (one CREATE ... AS SELECT from SYSTEM_RANGE), which no model's data
+            // says
+            Map.entry("core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java", 3),
+            // 2026-12-13, the serving path's step 6 (PR #276, a budget per engine): a load past an engine's share of
+            // memory shown spilling to its folder needs some 400 MB generated in the engine itself (one CREATE ... AS
+            // SELECT from range), which no model's data says
+            Map.entry("core/src/test/java/com/legend/exec/DuckDbEngineBudgetTest.java", 1),
             // 2026-11-12, the C checkpoint's MUST-FIX 1: the savepoint's three stand-in texts, typed by Unplanned.sql
             Map.entry("core/src/test/java/com/legend/exec/ProgramRunnerTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/ExecutorTest.java", 4),
             // 2026-11-12, the final audit's item 2: the box's own table, every DuckDB type's, and today's CREATE beside
             // the Output's plan (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/planner/DuckDbOutputPlanTest.java", 4),
+            // 2026-12-13, the serving path's D27 (ruled that day, PR #276): a kept database file shown needs a file of
+            // its own with a table in it (one CREATE) and a write through a session that writes (one INSERT), which no
+            // model's data can say
+            Map.entry("core/src/test/java/com/legend/exec/KeptDuckDbFilesTest.java", 2),
+            // 2026-12-13, the serving path's step 6 (PR #276): a pooled connection shown released after a request left
+            // a temporary table with a row, on a database of the test's own (the ceiling's note)
+            // 3 -> 4 (2026-12-13, the pool rebuilt: the CEILING's note)
+            Map.entry("core/src/test/java/com/legend/exec/ServerPoolPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/exec/MissingValueInComputedColumnTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/Phase1AuditTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/PlanRunnerTest.java", 1),
@@ -157,6 +217,11 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/lowering/CorrelatedComputedColumnTest.java", 1),
             Map.entry("core/src/test/java/com/legend/lowering/GroupByAverageMappingTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/JoinTortureTest.java", 8),
+            // 2026-12-13, PR #278's audit (KnownConditions' bounds, the lean SQL's finishing plan, step 2): the island's
+            // EMP table on every in-process database (one INSERT, as ScaleCostsDuckDbTest's), where an answer turned
+            // into an error on one database only; it reuses the island's JDBC table, as ScaleCostsDuckDbTest does
+            // (the note corrected after #278's third audit, 2026-12-13)
+            Map.entry("core/src/test/java/com/legend/lowering/KnownConditionsTest.java", 1),
             Map.entry("core/src/test/java/com/legend/lowering/LowerRelationDuckDbTest.java", 20),
             Map.entry("core/src/test/java/com/legend/lowering/NullSemanticsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/OptionalCollectionNullDropTest.java", 2),
@@ -197,10 +262,20 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/resolver/StackRatchetWitnessTest.java", 18),
             Map.entry("core/src/test/java/com/legend/resolver/StackShapeWitnessTest.java", 14),
             Map.entry("core/src/test/java/com/legend/resolver/ValueMapPlacementTest.java", 2),
+            // 2026-12-07, the Arrow data path's P0 (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3): the scorecard's
+            // generated relation, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
+            Map.entry("core/src/test/java/com/legend/server/ArrowScorecardTest.java", 1),
             Map.entry("core/src/test/java/com/legend/server/CypherParityPostgresTest.java", 3),
             Map.entry("core/src/test/java/com/legend/server/IqParityPostgresTest.java", 2),
             // 2026-11-12, the B2d.3 audit's M4: a column's own collation on Postgres (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/server/PostgresArmTest.java", 2),
+            // 2026-12-13, the serving path's step 3 (docs/records/serving-path-2026-12-11/PLAN.md): the runs a server
+            // stops need a query that runs for minutes and an answer larger than a connection holds, 10,000,000 rows
+            // from DuckDB's range(), which no model's data can say (one CREATE)
+            Map.entry("core/src/test/java/com/legend/server/RunStopTest.java", 1),
+            // 2026-12-13, the serving path's D29: legend-engine's door stopped at its deadline needs a query that runs
+            // for hours, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
+            Map.entry("core/src/test/java/com/legend/server/EdgeRunStopTest.java", 1),
             Map.entry("core/src/test/java/com/legend/server/SqlIslandPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),
             Map.entry("core/src/test/java/com/legend/setup/RowLoadCellsTest.java", 2),
@@ -212,6 +287,8 @@ class FixtureWriteCensusTest {
             // through the product door needs a user's own table holding a zoned value, as a catalog source finds it:
             // one CREATE TABLE AS; aReadOnlySourcesZonedColumnAnswersItsUtcInstant; the ceiling's note)
             Map.entry("core/src/test/java/com/legend/sql/dialect/CatalogModelTest.java", 3),
+            // 2026-12-10, PR #212: H2's maxBy/minBy and time buckets run on a bare H2 session (the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/sql/dialect/H2ArgExtremeAndTimeBucketTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2FirstInGroupTest.java", 2),
             // 2026-11-12, the third re-audit's MUST-FIX 2(c): H2's keywords as columns on a bare session (the ceiling's
             // note)
@@ -221,9 +298,12 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/sql/dialect/TempTableAsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/PostgresBackend.java", 2),
             Map.entry("core/src/test/java/com/legend/testcases/CypherParity.java", 4),
-            Map.entry("core/src/test/java/com/legend/testcases/IqParity.java", 1),
-            Map.entry("core/src/test/java/com/legend/testcases/PostgresSeed.java", 4),
-            Map.entry("core/src/test/java/com/legend/testcases/SqlParity.java", 1),
+            // (testcases/IqParity.java, 1: 0 since 2026-12-15, PR #314, the tests' contract -- the IQ corpus's seed is a
+            // typed fixture load, as the #TS tests' are)
+            // 2026-12-15, PR #314, the tests' contract: upstream's bound fill (one INSERT, each value bound as upstream's
+            // SchemaManager binds it) moved here from testcases/SqlParity.java with its row, 4 + 1; SqlParity holds no
+            // JDBC now, and the total is unchanged
+            Map.entry("core/src/test/java/com/legend/testcases/PostgresSeed.java", 5),
             // 2026-11-12, the B checkpoint's G4: the reload keeps a keyless table's ('', 1) and (NULL, 1) as two rows;
             // its empty text, which no CSV can seed, written as it is (the table and its NULL row are its CSV)
             Map.entry("core/src/test/java/com/legend/testdatagen/TestDataPlannerTest.java", 1),
@@ -231,21 +311,19 @@ class FixtureWriteCensusTest {
             // one-edition program's piece 3(b) -- the test-data generator's chained replay, goldenWithTemps, deleted on
             // the user's ruling: no caller)
             Map.entry("testing/src/main/java/com/legend/testing/EmbeddedPostgres.java", 1),
-            Map.entry("warehouse/src/test/java/com/legend/warehouse/WarehouseJdbcTest.java", 12),
-            // 2026-11-13, main's #95 merged into the timeseries branch: the branch's own fixtures (the ceiling's note)
-            Map.entry("core/src/test/java/com/legend/integration/TimeseriesLibraryTest.java", 2),
-            Map.entry("core/src/test/java/com/legend/integration/TsAdversarialTest.java", 1),
-            Map.entry("core/src/test/java/com/legend/integration/TsDocumentsTest.java", 1),
-            Map.entry("core/src/test/java/com/legend/integration/TsGsquantParityTest.java", 1),
-            // 4 -> 3 (2026-12-06, the setup-SQL build's part 10, the orchestrator's ruling on SQLite's ISO check): the
-            // ticks are written as the dialect writes a date-time literal, no literal INSERT of the test's own
-            Map.entry("core/src/test/java/com/legend/integration/TsIslandTest.java", 3),
-            Map.entry("core/src/test/java/com/legend/integration/TsLineSpikeTest.java", 1),
-            Map.entry("core/src/test/java/com/legend/integration/TsReplayTest.java", 1),
+            // 12 -> 15, 2026-12-10, the heavy-failures program's A2 (the warehouse's JDBC driver binds a prepared
+            // statement's parameters): the driver's write path is what its new tests check -- a table, a bound INSERT
+            // into it (counted without running, then run twice rebound), and a GRANT's describe counting no parameters
+            Map.entry("warehouse/src/test/java/com/legend/warehouse/WarehouseJdbcTest.java", 15),
+            // 2026-11-13, main's #95 merged into the timeseries branch: the branch's own fixtures (the ceiling's note).
+            // 2026-12-15, the serving path's phase 4 (the tests' contract, PR #314): the #TS tests' seven entries went
+            // (TimeseriesLibraryTest 2, TsAdversarialTest 1, TsDocumentsTest 1, TsEwmaFormsTest 1, TsGsquantParityTest 1,
+            // TsIslandTest 3, TsReplayTest 1): each seed is a typed fixture load on its session, the product's own row
+            // load (testbackend.Fixture.load), no literal INSERT of the test's own
             Map.entry("core/src/test/java/com/legend/integration/TsScaleMeasureTest.java", 5),
-            // + 2026-12-06, the setup-SQL build's part 10 (the orchestrator's ruling on SQLite's ISO check): one row
-            // bound as exec binds a date-time on SQLite, the refusal it holds; the total unchanged (TsIslandTest 4 -> 3)
-            Map.entry("core/src/test/java/com/legend/sql/dialect/SqliteIsoCheckTest.java", 1),
+            // (sql/dialect/SqliteIsoCheckTest.java, 1 since the setup-SQL build's part 10, 2026-12-06: 0 since
+            // 2026-12-15, PR #314, the tests' contract -- its one row is bound by exec itself now, a typed fixture
+            // write on the test's session, testbackend.Fixture.write)
             Map.entry("core/src/test/java/com/legend/sql/dialect/SharedRelationsInPlaceTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/ClickHouseBackend.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/SnowflakeBackend.java", 3));

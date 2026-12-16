@@ -47,6 +47,43 @@ export function arrowIpcTyped(stream: Uint8Array): {
   return { shape, columns, table };
 }
 
+/** How lite's `query/run` answer in Arrow ends (lite's API v1 spec §4; the serving path's step 7): `whole` and its row
+ *  count, or `failed`, the rows written before the failure and its error (lite's refusal, `{kind, message, where?,
+ *  raise?}`, read by its reader). */
+export interface ArrowAnswerEnd {
+  readonly end: 'whole' | 'failed';
+  readonly rows: number;
+  readonly error?: unknown;
+}
+
+/** Arrow's end-of-stream marker: the continuation marker and a length of 0. */
+const END_MARKER = [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0] as const;
+
+/** The status `body` ends with after its last Arrow end marker -- one JSON object in UTF-8, which holds no ff byte, so
+ *  the last marker is the stream's own where a status follows it -- or undefined where none does (an answer cut short,
+ *  whose last bytes are its rows'). A status in another shape is refused by name. */
+export function arrowIpcEnd(body: Uint8Array): ArrowAnswerEnd | undefined {
+  let at = body.length - END_MARKER.length;
+  while (at >= 0 && !END_MARKER.every((b, i) => body[at + i] === b)) at--;
+  const after = at < 0 ? undefined : body.subarray(at + END_MARKER.length);
+  // a status is an object; any other bytes after the last marker are a stream's, cut short
+  if (after === undefined || after[0] !== 0x7b) return undefined;
+  let json: unknown;
+  try {
+    json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(after));
+  } catch {
+    return undefined;
+  }
+  const o = json as Record<string, unknown>;
+  const keys = typeof json === 'object' && json !== null && !Array.isArray(json) ? Object.keys(o) : undefined;
+  const failed = o?.['end'] === 'failed';
+  if (keys === undefined || !(o['end'] === 'whole' || failed) || !Number.isSafeInteger(o['rows']) || (o['rows'] as number) < 0
+    || keys.some((k) => k !== 'end' && k !== 'rows' && k !== 'error') || ('error' in o) !== failed) {
+    throw new Error(`not the status lite's Arrow answer ends with ({end: whole, rows} or {end: failed, rows, error}): ${new TextDecoder().decode(after).slice(0, 300)}`);
+  }
+  return failed ? { end: 'failed', rows: o['rows'] as number, error: o['error'] } : { end: 'whole', rows: o['rows'] as number };
+}
+
 /**
  * A column a page makes, row by row: doubles (DOUBLE); whole numbers, each in 32 bits, held as 64-bit integers
  * (BIGINT); or text, each row one of a few values (VARCHAR).

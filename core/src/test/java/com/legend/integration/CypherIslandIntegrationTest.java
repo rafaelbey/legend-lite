@@ -7,14 +7,13 @@ import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import com.legend.error.LegendCompileException;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -84,12 +83,12 @@ class CypherIslandIntegrationTest {
             Runtime test::RT { mappings: [ test::M ]; connections: [ store::DB: [ environment: store::Conn ] ]; }
             """.formatted(PLATFORM.connectionBody());
 
-    private static Connection session;
+    private static Sessions.Session session;
 
     @BeforeAll
-    static void seed() throws SQLException {
-        session = PLATFORM.open();
-        try (Statement s = session.createStatement()) {
+    static void seed() {
+        session = PLATFORM.openSession();
+        try (Fixture s = Fixture.on(session)) {
             s.execute("CREATE TABLE T_PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), AGE INTEGER, ACTIVE BOOLEAN,"
                     + " FIRM_ID INTEGER)");
             s.execute("CREATE TABLE T_FIRM (ID INTEGER PRIMARY KEY, LEGAL_NAME VARCHAR(100), FOUNDED INTEGER,"
@@ -103,11 +102,11 @@ class CypherIslandIntegrationTest {
     }
 
     @AfterAll
-    static void close() throws SQLException {
+    static void close() {
         session.close();
     }
 
-    private static Lean.Result run(String cypher) throws SQLException {
+    private static Lean.Result run(String cypher) {
         return Lean.run(MODEL, "#Cypher{" + cypher + "}#", "test::RT", session);
     }
 
@@ -135,16 +134,16 @@ class CypherIslandIntegrationTest {
             }
             """;
 
-    private static Lean.Result runOver(String model, String cypher) throws SQLException {
+    private static Lean.Result runOver(String model, String cypher) {
         return Lean.run(model, "#Cypher{" + cypher + "}#", "test::RT", session);
     }
 
-    private static Lean.Result pure(String model, String query) throws SQLException {
+    private static Lean.Result pure(String model, String query) {
         return Lean.run(model, query, "test::RT", session);
     }
 
     @Test
-    void theGraphAUseNamesIsADataSpaceOpenByItsStereotype() throws SQLException {
+    void theGraphAUseNamesIsADataSpaceOpenByItsStereotype() {
         // the study's §12.45: USE names the graph, a DataSpace; its elements are the labels (City is outside), its
         // <<graph::graph.Open>> the open reading (a label no class has: no rows; a property no class declares: null)
         assertEquals(List.of(), rows(runOver(GRAPH_MODEL, "USE test::G MATCH (p:Nobody) RETURN p.name AS n")));
@@ -169,7 +168,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void theIdentityOfAMappedInstanceIsItsKey() throws SQLException {
+    void theIdentityOfAMappedInstanceIsItsKey() {
         // docs/CYPHER_TCK_TO_ZERO_PLAN_2026_10_17.md W2: a mapped instance's identity is its class's key (the
         // mapping's ~primaryKey, else the main table's PRIMARY KEY) as '<class>:<key>', one native, elementId
         assertEquals(List.of("test::Person:1|test::Firm:1", "test::Person:2|test::Firm:1", "test::Person:3|test::Firm:2",
@@ -234,14 +233,14 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void aMatchReturnsEachNodesProperty() throws SQLException {
+    void aMatchReturnsEachNodesProperty() {
         Lean.Result r = run("MATCH (p:Person) RETURN p.name ORDER BY p.name");
         assertEquals(List.of("p.name"), columns(r));
         assertEquals(expect("Alice", "Bob", "Charlie", "Diana"), rows(r));
     }
 
     @Test
-    void whereKeepsTheRowsWhereTheConditionIsTrueNullIsNotTrue() throws SQLException {
+    void whereKeepsTheRowsWhereTheConditionIsTrueNullIsNotTrue() {
         assertEquals(expect("Alice", "Bob"), rows(run("MATCH (p:Person) WHERE p.age > 26 RETURN p.name AS name"
                 + " ORDER BY name")));
         // NOT null is null: Bob (age known, active unknown) is not kept by NOT p.active
@@ -252,7 +251,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void aRelationshipIsAnAssociationEndInEitherDirection() throws SQLException {
+    void aRelationshipIsAnAssociationEndInEitherDirection() {
         Lean.Result r = run("MATCH (p:Person)-[:firm]->(f:Firm) RETURN p.name, f.legalName ORDER BY p.name");
         assertEquals(List.of("p.name", "f.legalName"), columns(r));
         assertEquals(expect("Alice|Acme", "Bob|Acme", "Charlie|Globex"), rows(r));
@@ -263,14 +262,14 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void aChainOfHopsNavigatesAClassTypedProperty() throws SQLException {
+    void aChainOfHopsNavigatesAClassTypedProperty() {
         assertEquals(expect("Alice|NYC", "Bob|NYC"), rows(run("MATCH (p:Person)-[:firm]->(f:Firm)-[:hq]->(c:City)"
                 + " RETURN p.name, c.name ORDER BY p.name")));
         assertEquals(expect("Acme"), rows(run("MATCH (p:Person {name: 'Bob'})-[:firm]->(f) RETURN f.legalName")));
     }
 
     @Test
-    void aggregatesGroupImplicitlyAndASumOfNothingIsZero() throws SQLException {
+    void aggregatesGroupImplicitlyAndASumOfNothingIsZero() {
         Lean.Result r = run("MATCH (f:Firm)<-[:firm]-(p:Person) RETURN f.legalName, count(*) AS n ORDER BY n DESC");
         assertEquals(List.of("f.legalName", "n"), columns(r));
         assertEquals(expect("Acme|2", "Globex|1"), rows(r));
@@ -282,7 +281,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void withProjectsAndFiltersAndReturnReadsItsColumns() throws SQLException {
+    void withProjectsAndFiltersAndReturnReadsItsColumns() {
         assertEquals(expect("Bob|80", "Alice|60"), rows(run("MATCH (p:Person) WITH p.name AS name, p.age AS age"
                 + " WHERE age IS NOT NULL RETURN name, age * 2 AS twice ORDER BY twice DESC LIMIT 2")));
         assertEquals(expect("Alice", "Bob"), rows(run("MATCH (p:Person) WITH p WHERE p.age > 26 RETURN p.name"
@@ -290,7 +289,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void caseCoalesceDistinctAndSlicing() throws SQLException {
+    void caseCoalesceDistinctAndSlicing() {
         assertEquals(expect("Alice|senior", "Bob|senior", "Charlie|junior", "Diana|unknown"),
                 rows(run("MATCH (p:Person) RETURN p.name, CASE WHEN p.age >= 30 THEN 'senior' WHEN p.age < 30"
                         + " THEN 'junior' ELSE 'unknown' END AS band ORDER BY p.name")));
@@ -303,7 +302,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void nullSortsLastAscendingAndFirstDescending() throws SQLException {
+    void nullSortsLastAscendingAndFirstDescending() {
         assertEquals(expect("Charlie|25", "Alice|30", "Bob|40", "Diana|null"),
                 rows(run("MATCH (p:Person) RETURN p.name AS n, p.age AS a ORDER BY p.age, p.name")));
         assertEquals(expect("Diana|null", "Bob|40", "Alice|30", "Charlie|25"),
@@ -311,7 +310,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void arithmeticAndStringPredicates() throws SQLException {
+    void arithmeticAndStringPredicates() {
         Lean.Result r = run("RETURN 7 / 2 AS q, -7 / 2 AS nq, 7 % 3 AS m, 2 ^ 3 AS p, 7 / 2.0 AS f,"
                 + " 'a' + 'b' AS s");
         assertEquals(List.of("q", "nq", "m", "p", "f", "s"), columns(r));
@@ -323,7 +322,7 @@ class CypherIslandIntegrationTest {
     }
 
     @Test
-    void theIslandComposesWithPure() throws SQLException {
+    void theIslandComposesWithPure() {
         Lean.Result r = Lean.run(MODEL, "#Cypher{MATCH (p:Person) RETURN p.name AS name,"
                 + " p.age AS age}#->filter(x|$x.age > 26)->select(~[name])->sort(~name->ascending())", "test::RT",
                 session);
@@ -366,8 +365,8 @@ class CypherIslandIntegrationTest {
      *  node created is the class's row, read back by the statement and by the next; the caller's rollback takes it
      *  back. */
     @Test
-    void aWriteOverADomainModelGoesThroughItsMappings() throws SQLException {
-        session.setAutoCommit(false);
+    void aWriteOverADomainModelGoesThroughItsMappings() {
+        com.legend.testbackend.TestSessions.begin(session);
         try {
             assertEquals(List.of("Eve|22"), rows(run("CREATE (p:Person {name: 'Eve', age: 22})"
                     + " RETURN p.name AS n, p.age AS a")));
@@ -381,8 +380,7 @@ class CypherIslandIntegrationTest {
             assertTrue(delete.getMessage().contains("whose relationships include associations"),
                     delete.getMessage());
         } finally {
-            session.rollback();
-            session.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(session);
         }
         assertEquals(4, rows(run("MATCH (p:Person) RETURN p.name AS n")).size());
     }
@@ -429,13 +427,13 @@ class CypherIslandIntegrationTest {
             Runtime test::LRT { mappings: [ test::LM ]; connections: [ store::LDB: [ environment: store::LConn ] ]; }
             """.formatted(PLATFORM.connectionBody());
 
-    private static Lean.Result runLists(String model, String cypher) throws SQLException {
+    private static Lean.Result runLists(String model, String cypher) {
         return Lean.run(model, "#Cypher{" + cypher + "}#", "test::LRT", session);
     }
 
     @Test
-    void aMarkedListOfTemporalsReadsItsElementsBackOrIsReadWhole() throws SQLException {
-        try (Statement s = session.createStatement()) {
+    void aMarkedListOfTemporalsReadsItsElementsBackOrIsReadWhole() {
+        try (Fixture s = Fixture.on(session)) {
             s.execute("CREATE TABLE T_LOG (ID INTEGER PRIMARY KEY, DATES JSON, TIMES JSON, ZONED JSON, DURS JSON,"
                     + " PLAIN JSON)");
             s.execute("INSERT INTO T_LOG VALUES (1, '[\"Date(''1984-10-12'')\",\"Date(''1984-10-14'')\"]',"
@@ -478,14 +476,14 @@ class CypherIslandIntegrationTest {
             assertTrue(misplaced.getMessage().contains("is marked listOfDate but is of type String"),
                     misplaced.getMessage());
         } finally {
-            try (Statement s = session.createStatement()) {
+            try (Fixture s = Fixture.on(session)) {
                 s.execute("DROP TABLE T_LOG");
             }
         }
     }
 
     @Test
-    void anOrderByOnAnExpressionNotReturnedRendersItsHiddenKey() throws SQLException {
+    void anOrderByOnAnExpressionNotReturnedRendersItsHiddenKey() {
         // the study's §12.53: the sort key is not an output column; the result render carries it as a hidden
         // output of the ordered relation (Render.withSortOutputs); Cypher's null last ascending
         assertEquals(expect("Charlie", "Alice", "Bob", "Diana"),

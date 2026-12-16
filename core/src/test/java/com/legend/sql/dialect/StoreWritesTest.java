@@ -15,12 +15,12 @@ import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.SqlTyping;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,30 +79,28 @@ class StoreWritesTest {
                 "m");
     }
 
-    private static List<String> rows(Connection c) throws Exception {
+    private static List<String> rows(Sessions.Session c) {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
+        try (Fixture.Read rs = Fixture.on(c).read("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
             while (rs.next()) {
-                out.add(rs.getInt(1) + "|" + rs.getString(2) + "|" + rs.getInt(3));
+                out.add(rs.integer(1) + "|" + rs.text(2) + "|" + rs.integer(3));
             }
         }
         return out;
     }
 
-    /** One statement on its own JDBC statement (DuckDB closes a statement its error ended). */
-    private static int run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
-            return st.executeUpdate(sql);
-        }
+    /** One statement, a run of its own on the session: the count of rows the database says it wrote. */
+    private static long run(Sessions.Session c, String sql) {
+        return Fixture.on(c).write(sql);
     }
 
     @Test
     void theMeasuredDatabasesRunEachWrite() throws Exception {
-        for (var db : List.<Map.Entry<SqlDialect, String>>of(Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new H2(), "jdbc:h2:mem:store_writes"))) {
+        for (var db : List.<Map.Entry<SqlDialect, DatabaseType>>of(Map.entry(new DuckDb(), DatabaseType.DuckDB),
+                Map.entry(new H2(), DatabaseType.H2))) {
             SqlDialect d = db.getKey();
             String name = d.getClass().getSimpleName();
-            try (Connection c = DriverManager.getConnection(db.getValue())) {
+            try (Sessions.Session c = TestBackends.bare(db.getValue())) {
                 run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
                 run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
                 run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
@@ -116,7 +114,7 @@ class StoreWritesTest {
                 assertEquals(3, run(c, d.render(merge())), name);
                 assertEquals(List.of("1|a|10", "2|b|20", "3|c|30"), rows(c), name);
                 // a failing write is the database's error, and leaves the table as it was (a statement is atomic)
-                assertThrows(java.sql.SQLException.class, () -> run(c, d.render(insert())), name);
+                assertThrows(com.legend.error.DataError.class, () -> run(c, d.render(insert())), name);
                 assertEquals(List.of("1|a|10", "2|b|20", "3|c|30"), rows(c), name);
             }
         }
@@ -139,8 +137,8 @@ class StoreWritesTest {
         // CREATE TEMPORARY TABLE S AS SELECT ... FROM SRC AS s WHERE s.AGE > ?
         SqlDml.CreateTempTableAs staged = new SqlDml.CreateTempTableAs("S", source().withWhere(new SqlExpr.Call(
                 SqlFn.GREATER, List.of(stored("s", "AGE"), integer("older")))));
-        for (var db : List.<Map.Entry<SqlDialect, String>>of(Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new H2(), "jdbc:h2:mem:store_writes_bound"))) {
+        for (var db : List.<Map.Entry<SqlDialect, DatabaseType>>of(Map.entry(new DuckDb(), DatabaseType.DuckDB),
+                Map.entry(new H2(), DatabaseType.H2))) {
             SqlDialect d = db.getKey();
             String name = d.getClass().getSimpleName();
             RenderedStatement update = d.renderStatement(bound);
@@ -151,25 +149,16 @@ class StoreWritesTest {
                     name + ": " + create.sql());
             var refused = assertThrows(IllegalStateException.class, () -> d.render(bound), name);
             assertTrue(refused.getMessage().contains("render it as a statement"), refused.getMessage());
-            try (Connection c = DriverManager.getConnection(db.getValue())) {
+            try (Sessions.Session c = TestBackends.bare(db.getValue())) {
                 run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
                 run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
                 run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
                 run(c, d.render(insert()));
-                try (var st = c.prepareStatement(update.sql())) {
-                    st.setLong(1, 99L);
-                    st.setLong(2, 1L);
-                    assertEquals(2, st.executeUpdate(), name);
-                }
+                // (each value bound by exec, at its placeholder)
+                assertEquals(2, Fixture.on(c).write(update.sql(), 99L, 1L), name);
                 assertEquals(List.of("1|a|10", "2|b|99", "3|c|99"), rows(c), name);
-                try (var st = c.prepareStatement(create.sql())) {
-                    st.setLong(1, 15L);
-                    st.executeUpdate();
-                }
-                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT count(*) FROM S")) {
-                    assertTrue(rs.next());
-                    assertEquals(2, rs.getInt(1), name);
-                }
+                Fixture.on(c).write(create.sql(), 15L);
+                assertEquals(2L, Fixture.on(c).value("SELECT count(*) FROM S"), name);
             }
         }
         // Postgres's: the same placeholders, in the same order

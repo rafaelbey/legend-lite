@@ -9,6 +9,7 @@ import com.legend.model.AuthenticationSpec;
 import com.legend.model.ConnectionDefinition;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.model.ConnectionSpecification;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
@@ -332,7 +333,7 @@ class PlanRunnerTest {
     @Test
     void aLoadThatFailsPartWayLeavesNoneOfItsRows_andItsRefusalNamesItsData() throws Exception {
         for (com.legend.testbackend.TestBackend b : TestBackends.inProcess()) {
-            try (java.sql.Connection c = b.open(); java.sql.Statement st = c.createStatement()) {
+            try (Sessions.Session c = b.openSession(); Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE WHOLE_K (A VARCHAR(10))");
                 ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(b.planType(),
                         null), List.of(), List.of(), null, TestBackends.settings(b.type()), null);
@@ -341,7 +342,7 @@ class PlanRunnerTest {
                         "WHOLE_K");
                 ExecutionPlan.Load load = com.legend.planner.LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP,
                         steps, target);
-                Sessions.Session session = com.legend.testbackend.TestSessions.over(c);
+                Sessions.Session session = c;
                 var refused = assertThrows(com.legend.error.DataError.class, () -> {
                     try (var run = com.legend.base.RunScope.enter()) {
                         PlanRunner.seed(load, session, PlanRunner.opened(session, load.target()),
@@ -349,9 +350,9 @@ class PlanRunnerTest {
                     }
                 }, b.name());
                 assertTrue(refused.getMessage().startsWith("the data of the table WHOLE_K: "), refused.getMessage());
-                try (java.sql.ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM WHOLE_K")) {
+                try (Fixture.Read rs = st.read("SELECT COUNT(*) FROM WHOLE_K")) {
                     rs.next();
-                    assertEquals(0, rs.getInt(1), b.name() + ": the load left a row of its");
+                    assertEquals(0, (int) rs.integer(1), b.name() + ": the load left a row of its");
                 }
             }
         }

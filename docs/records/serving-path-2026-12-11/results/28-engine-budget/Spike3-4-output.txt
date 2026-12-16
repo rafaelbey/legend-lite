@@ -1,0 +1,13 @@
+Spike3 (2026-12-13, DuckDB 1.5.6.0 JDBC, a 4-core container of 13,674 MiB): memory_limit 200MiB, temp_directory a folder whose parent was missing
+200.0 MiB | .../spike37/nested/a/b-30633
+java.sql.SQLException: IO Error: Failed to create directory ".../nested/a/b-30633": No such file or directory
+(the parent made first:)
+200.0 MiB | .../spike37/nested/a/b-30670
+spilled; folder exists: true
+closed; folder exists: false
+bytes: 200.0 MiB
+total memory (JDK): 13674 MiB
+
+Spike4: count(DISTINCT md5) over 12,000,000 rows at memory_limit 64 MiB, 4 threads
+dir='': refused in 264 ms: Out of Memory Error: could not allocate block of size 256.0 KiB (63.7 MiB/64.0 MiB used)
+dir='.../tmp/q-3559': refused in 3088 ms: Out of Memory Error: failed to allocate data of size 16.0 MiB (58.3 MiB/64.0 MiB used)

@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -7,9 +9,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -23,12 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class IsDistinctByTreeIntegrationTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
-        try (Statement s = conn.createStatement()) {
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
+        try (Fixture s = Fixture.on(conn)) {
             s.execute("CREATE TABLE T_FIRM (ID INTEGER PRIMARY KEY, LEGAL_NAME VARCHAR(100))");
             s.execute("CREATE TABLE T_PERSON (ID INTEGER PRIMARY KEY, FIRST_NAME VARCHAR(100),"
                     + " LAST_NAME VARCHAR(100), AGE INTEGER, FIRM_ID INTEGER)");
@@ -40,8 +39,8 @@ class IsDistinctByTreeIntegrationTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) {
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) {
             conn.close();
         }
     }
@@ -81,7 +80,7 @@ class IsDistinctByTreeIntegrationTest {
             """;
 
     @Test
-    void distinctByTheTreesLeaves() throws SQLException {
+    void distinctByTheTreesLeaves() {
         Lean.Result r = Lean.run(MODEL, """
                 test::Firm.all()->project([
                     f | $f.legalName,

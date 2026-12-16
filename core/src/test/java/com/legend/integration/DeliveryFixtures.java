@@ -8,14 +8,13 @@ import com.legend.Execution;
 import com.legend.exec.PlanSessions;
 import com.legend.exec.ProductRun;
 import com.legend.exec.SessionSource;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testing.Collector;
 import com.legend.result.Output;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
-import com.legend.testbackend.TestSessions;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,15 +73,15 @@ final class DeliveryFixtures {
      * A fresh session on {@code db}, a cell's own: an in-process database's private instance, a server's new workspace
      * database (dropped when the session closes), so no cell reads another's tables.
      */
-    static Connection session(DatabaseType db) throws java.sql.SQLException {
+    static com.legend.exec.Sessions.Session session(DatabaseType db) {
         return session(db, com.legend.model.ConnectionData.PRODUCT);
     }
 
     /** {@link #session(DatabaseType)} on the database {@code style}'s plans run on: an in-process database made with the
      *  settings that style's target declares (H2's own, or legend-engine's for a legend-engine project's tests). */
-    static Connection session(DatabaseType db, com.legend.model.ConnectionData style) throws java.sql.SQLException {
+    static com.legend.exec.Sessions.Session session(DatabaseType db, com.legend.model.ConnectionData style) {
         TestBackend backend = TestBackends.of(db);
-        return backend.inProcess() ? backend.open(style) : backend.openWorkspace(style);
+        return backend.inProcess() ? backend.openSession(style) : backend.openWorkspaceSession(style);
     }
 
     static List<List<String>> strings(Collector collector) {
@@ -98,19 +97,19 @@ final class DeliveryFixtures {
     }
 
     static List<List<String>> read(Data data, String query, DatabaseType db) throws Exception {
-        try (Connection c = session(db)) {
+        try (Sessions.Session c = session(db)) {
             Collector collector = new Collector();
             Execution.run(Compiler.query(Compiler.compileModel(data.model()), query), data.runtime(),
-                    SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+                    SessionSource.given(c), PlanSessions.of(c),
                     ProductRun.Establish.DECLARED_SETUP, new Output.Rows(collector));
             return strings(collector);
         }
     }
 
-    static List<List<String>> readOn(Connection c, String model, String query) throws Exception {
+    static List<List<String>> readOn(Sessions.Session c, String model, String query) throws Exception {
         Collector collector = new Collector();
         Execution.run(Compiler.query(Compiler.compileModel(model), query), "x::RT",
-                SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+                SessionSource.given(c), PlanSessions.of(c),
                 ProductRun.Establish.DECLARED_SETUP, new Output.Rows(collector));
         return strings(collector);
     }

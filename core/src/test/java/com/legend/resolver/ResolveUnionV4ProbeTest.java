@@ -3,16 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Rows;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,7 +105,7 @@ class ResolveUnionV4ProbeTest {
 
     @Test
     @DisplayName("V4 mini 2-hop: chained routes across TWO unions")
-    void v4TwoUnionHops() throws SQLException {
+    void v4TwoUnionHops() {
         String sql = sqlOf(MODEL2, "v::X.all(%2018-1-1)"
                 + "->project([x|$x.pk, x|$x.y.pk, x|$x.y.z.pk], ['xpk','ypk','zpk'])"
                 + "->from(v::M2, v::RT2)");
@@ -137,18 +135,18 @@ class ResolveUnionV4ProbeTest {
     }
 
     /** {@code sql}'s rows on a fresh DuckDB after {@code setup}. */
-    private static List<List<Object>> rows(String sql, String... setup) throws SQLException {
-        try (Connection c = TestBackends.platform().open(); Statement st = c.createStatement()) {
+    private static List<List<Object>> rows(String sql, String... setup) {
+        try (Sessions.Session c = TestBackends.platform().openSession(); Fixture st = Fixture.on(c)) {
             for (String s : setup) {
                 st.execute(s);
             }
             List<List<Object>> out = new ArrayList<>();
-            try (ResultSet rs = st.executeQuery(sql)) {
-                int n = rs.getMetaData().getColumnCount();
+            try (Fixture.Read rs = st.read(sql)) {
+                int n = rs.columns().size();
                 while (rs.next()) {
                     List<Object> row = new ArrayList<>();
                     for (int i = 1; i <= n; i++) {
-                        row.add(rs.getObject(i));
+                        row.add(rs.value(i));
                     }
                     out.add(row);
                 }
@@ -197,7 +195,7 @@ class ResolveUnionV4ProbeTest {
 
     @Test
     @DisplayName("V4 mini: per-pair chained routes into a union target")
-    void v4ChainedPairRoutes() throws SQLException {
+    void v4ChainedPairRoutes() {
         String sql = sqlOf("v::X.all()"
                 + "->project([x|$x.pk, x|$x.y.pk], ['xpk','ypk'])"
                 + "->from(v::M, v::RT)");

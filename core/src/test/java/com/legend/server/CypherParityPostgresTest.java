@@ -4,6 +4,11 @@
 package com.legend.server;
 
 import com.legend.testing.Lean;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
+import com.legend.testbackend.TestSessions;
 
 import com.legend.testcases.CypherAnswers;
 import com.legend.testcases.CypherGraph;
@@ -15,12 +20,6 @@ import com.legend.testing.Runfile;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -54,7 +53,7 @@ class CypherParityPostgresTest {
         problems.addAll(CypherParity.decisionGuards(cases, Runfile.property("cypher.parity.decisions")));
         EmbeddedPostgres pg = EmbeddedPostgres.shared();
         Map<String, SqlParity.Outcome> outcomes;
-        try (Connection admin = DriverManager.getConnection(pg.jdbcUrl("postgres"))) {
+        try (Sessions.Session admin = TestBackends.of(DatabaseType.Postgres).openSession()) {
             ensureThisAccount(admin);
             String connection = String.format(Locale.ROOT, "type: Postgres;\n    specification: Static { host:"
                     + " '127.0.0.1'; port: %d; name: 'postgres'; };\n    auth: Test;", pg.port());
@@ -70,20 +69,22 @@ class CypherParityPostgresTest {
                     grantToThisAccount(admin, tables);
                 }
 
+                // each graph's model compiled once and held (the CI clean sheet's profile B, 2026-12-07)
+                private final Lean.Held held = new Lean.Held();
+
                 @Override
                 public Lean.Result run(String model, String island) throws Exception {
-                    return Lean.run(model, island, CypherGraph.RUNTIME, admin);
+                    return held.run(model, island, CypherGraph.RUNTIME, admin);
                 }
 
                 @Override
                 public void begin() throws Exception {
-                    admin.setAutoCommit(false);
+                    TestSessions.begin(admin);
                 }
 
                 @Override
                 public void rollback() throws Exception {
-                    admin.rollback();
-                    admin.setAutoCommit(true);
+                    TestSessions.rollback(admin);
                 }
             }, problems);
         }
@@ -103,25 +104,22 @@ class CypherParityPostgresTest {
 
     /** A connection with {@code auth: Test} logs in as this operating-system account (as the IQ lane does): it
      *  needs a login role. */
-    private static void ensureThisAccount(Connection admin) throws SQLException {
+    private static void ensureThisAccount(Sessions.Session admin) {
         String user = System.getProperty("user.name");
         String account = "\"" + user.replace("\"", "\"\"") + "\"";
-        try (PreparedStatement exists = admin.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")) {
-            exists.setString(1, user);
-            try (ResultSet r = exists.executeQuery(); Statement s = admin.createStatement()) {
-                if (!r.next()) {
-                    s.execute("CREATE ROLE " + account + " LOGIN");
-                }
-                s.execute("GRANT USAGE ON SCHEMA public TO " + account);
+        try (Fixture s = Fixture.on(admin)) {
+            if (s.readBound("SELECT 1 FROM pg_roles WHERE rolname = ?", user).rows().isEmpty()) {
+                s.execute("CREATE ROLE " + account + " LOGIN");
             }
+            s.execute("GRANT USAGE ON SCHEMA public TO " + account);
         }
     }
 
     /** The account reads every table the lane just seeded. */
-    private static void grantToThisAccount(Connection admin, List<SqlParity.Table> tables) throws SQLException {
+    private static void grantToThisAccount(Sessions.Session admin, List<SqlParity.Table> tables) {
         String user = System.getProperty("user.name");
         String account = "\"" + user.replace("\"", "\"\"") + "\"";
-        try (Statement s = admin.createStatement()) {
+        try (Fixture s = Fixture.on(admin)) {
             for (SqlParity.Table t : tables) {
                 s.execute("GRANT SELECT ON " + t.name() + " TO " + account);
             }

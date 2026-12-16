@@ -34,6 +34,20 @@ genquery(
     scope = ["//core:drivers"],
 )
 
+# THE SERVER'S JARS (the serving path's step 1, 2026-12-12): every external jar the shipped server reaches --
+# //core:server, the one artifact that carries a network server. CoreClosureTest holds it to the drivers and the
+# server's five (Jetty's core and slf4j's API), named, and holds those five out of every planner's closure below.
+# DuckDB's library (//duckdb:library) is left out with the jar it is taken from: a file the server carries beside its
+# jar and loads by path, on no class path (the serving path's step 8f, 2026-12-14; //core:drivers holds no DuckDB jar,
+# CoreClosureTest.DRIVER_JARS).
+genquery(
+    name = "server_closure",
+    expression = "kind(\"jvm_import|java_import\", deps(//core:server) except deps(//tools/nullaway:nullaway)"
+                 + " except deps(//duckdb:library))",
+    opts = ["--noimplicit_deps"],
+    scope = ["//core:server"],
+)
+
 # spec reads the pinned checkouts as FILES and imports no upstream Java (its
 # SpecBoundaryTest bans the imports; this bans the jars) — the half of the old
 # gate 2 convergence check that pools alone do not make true.
@@ -44,17 +58,27 @@ genquery(
     scope = ["//spec:spec_tests_lib"],
 )
 
+# what CoreClosureTest reads: core's, the drivers', the shipped server's and spec's jars, and the five planners'
+# closures (made below for ArrowClosureTest), which hold none of the server's jars (the serving path's step 1)
+_CORE_CLOSURES = [
+    "core_closure",
+    "drivers_closure",
+    "server_closure",
+    "spec_closure",
+    "plan_side_closure",
+    "wasm_closure",
+    "wasm_engine_closure",
+    "native_closure",
+    "native_image_closure",
+]
+
 junit_test(
     name = "core_closure_test",
     memory_mb = 768,
     size = "small",
     srcs = ["CoreClosureTest.java"],
-    data = [
-        ":core_closure",
-        ":drivers_closure",
-        ":spec_closure",
-    ],
-    jvm_flags = ["-Dclosure.%s=$(rlocationpath :%s)" % (c, c) for c in ["core_closure", "drivers_closure", "spec_closure"]],
+    data = [":" + c for c in _CORE_CLOSURES],
+    jvm_flags = ["-Dclosure.%s=$(rlocationpath :%s)" % (c, c) for c in _CORE_CLOSURES],
     select = ["--select-class=com.legend.tools.deps.CoreClosureTest"],
     deps = [
         "//testing",
@@ -108,6 +132,8 @@ junit_test(
     ("native", "//native:entry"),
     ("native_image", "//warehouse:server_lib"),
     ("arrow_ipc", "//arrow_ipc"),
+    # DuckDB's binding (the serving path's step 8, 8c): //base alone, held by DuckBindingClosureTest below
+    ("duckdb", "//duckdb"),
 ]]
 
 junit_test(
@@ -118,6 +144,23 @@ junit_test(
     data = [":%s_closure" % c for c in ["plan_side", "wasm", "wasm_engine", "native", "native_image", "arrow_ipc"]],
     jvm_flags = ["-Dclosure.%s_closure=$(rlocationpath :%s_closure)" % (c, c) for c in ["plan_side", "wasm", "wasm_engine", "native", "native_image", "arrow_ipc"]],
     select = ["--select-class=com.legend.tools.deps.ArrowClosureTest"],
+    deps = [
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# DUCKDB'S BINDING STANDS ON //base ALONE (the serving path's step 8, 8c, PR #276): the warehouse's server and core's
+# DuckDB sessions both call it, so it reaches neither, and no DuckDB jar (its library is loaded from a path:
+# //duckdb:library). DuckBindingClosureTest.
+junit_test(
+    name = "duckdb_closure_test",
+    memory_mb = 512,
+    size = "small",
+    srcs = ["DuckBindingClosureTest.java"],
+    data = [":duckdb_closure"],
+    jvm_flags = ["-Dclosure.duckdb_closure=$(rlocationpath :duckdb_closure)"],
+    select = ["--select-class=com.legend.tools.deps.DuckBindingClosureTest"],
     deps = [
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",

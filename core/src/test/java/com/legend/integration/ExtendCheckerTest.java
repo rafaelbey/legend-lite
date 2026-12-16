@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,7 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,13 +30,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ExtendCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -60,7 +60,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a row's column read through ~col is the column")
-        void readIsTheColumn() throws SQLException {
+        void readIsTheColumn() {
             var result = executeRelation(SCORES + "->extend(~twice:r|$r->read(~score)->toOne() * 2)->sort(ascending(~id))");
             assertEquals(190, ((Number) result.rows().get(0).get(3)).intValue());
             assertEquals(174, ((Number) result.rows().get(1).get(3)).intValue());
@@ -76,7 +76,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a row a window gives reads the same: the row before's column")
-        void aWindowsRow() throws SQLException {
+        void aWindowsRow() {
             var result = executeRelation(SCORES + "->extend(over([~id->ascending()]), ~before:{p,w,r|$p->lag($r)->read(~score)})"
                     + "->sort(ascending(~id))");
             assertNull(result.rows().get(0).get(3));
@@ -118,7 +118,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("several columns read as one list: not empty where any column has a value")
-        void severalColumnsAnyValue() throws SQLException {
+        void severalColumnsAnyValue() {
             var result = executeRelation(GROUPS + "->filter(r|$r->read(~[before, after])->isNotEmpty())"
                     + "->sort(ascending(~id))");
             assertEquals(List.of(1, 2), result.rows().stream().map(r -> ((Number) r.get(0)).intValue()).toList());
@@ -126,7 +126,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("several columns read as one list: empty where no column has a value")
-        void severalColumnsNoValue() throws SQLException {
+        void severalColumnsNoValue() {
             var result = executeRelation(GROUPS + "->filter(r|$r->read(~[before, after])->isEmpty())");
             assertEquals(List.of(3), result.rows().stream().map(r -> ((Number) r.get(0)).intValue()).toList());
         }
@@ -167,7 +167,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend single column access")
-        void testSingleColumnAccess() throws SQLException {
+        void testSingleColumnAccess() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -181,7 +181,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend multiple columns via array syntax")
-        void testMultipleColumns() throws SQLException {
+        void testMultipleColumns() {
             var result = executeRelation("""
                     |#TDS
                     id, val
@@ -196,7 +196,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend with integer literal")
-        void testIntegerLiteral() throws SQLException {
+        void testIntegerLiteral() {
             var result = executeRelation("""
                     |#TDS
                     id
@@ -212,7 +212,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend with string literal")
-        void testStringLiteral() throws SQLException {
+        void testStringLiteral() {
             var result = executeRelation("""
                     |#TDS
                     id
@@ -227,7 +227,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend with float literal")
-        void testFloatLiteral() throws SQLException {
+        void testFloatLiteral() {
             var result = executeRelation("""
                     |#TDS
                     id
@@ -250,7 +250,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend single column, no array syntax")
-        void testSingleColumnNoArray() throws SQLException {
+        void testSingleColumnNoArray() {
             var result = executeRelation("""
                     |#TDS
                     a, b
@@ -266,7 +266,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend three columns via array")
-        void testThreeColumns() throws SQLException {
+        void testThreeColumns() {
             var result = executeRelation("""
                     |#TDS
                     x
@@ -281,7 +281,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend preserves original columns")
-        void testPreservesOriginalColumns() throws SQLException {
+        void testPreservesOriginalColumns() {
             var result = executeRelation("""
                     |#TDS
                     id, name, val
@@ -296,7 +296,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend on single row")
-        void testSingleRow() throws SQLException {
+        void testSingleRow() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -317,7 +317,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("addition")
-        void testAddition() throws SQLException {
+        void testAddition() {
             var result = executeRelation("""
                     |#TDS
                     a, b
@@ -332,7 +332,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("subtraction")
-        void testSubtraction() throws SQLException {
+        void testSubtraction() {
             var result = executeRelation("""
                     |#TDS
                     a, b
@@ -346,7 +346,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiplication")
-        void testMultiplication() throws SQLException {
+        void testMultiplication() {
             var result = executeRelation("""
                     |#TDS
                     price, qty
@@ -360,7 +360,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("division")
-        void testDivision() throws SQLException {
+        void testDivision() {
             var result = executeRelation("""
                     |#TDS
                     total, count
@@ -374,7 +374,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("nested arithmetic: (a + b) * c")
-        void testNestedArithmetic() throws SQLException {
+        void testNestedArithmetic() {
             var result = executeRelation("""
                     |#TDS
                     a, b, c
@@ -385,7 +385,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("abs()")
-        void testAbs() throws SQLException {
+        void testAbs() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -401,7 +401,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("round()")
-        void testRound() throws SQLException {
+        void testRound() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -415,7 +415,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("ceiling()")
-        void testCeiling() throws SQLException {
+        void testCeiling() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -429,7 +429,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("floor()")
-        void testFloor() throws SQLException {
+        void testFloor() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -443,7 +443,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pow()")
-        void testPow() throws SQLException {
+        void testPow() {
             var result = executeRelation("""
                     |#TDS
                     base
@@ -457,7 +457,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sqrt()")
-        void testSqrt() throws SQLException {
+        void testSqrt() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -471,7 +471,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple arithmetic extends")
-        void testMultipleExtends() throws SQLException {
+        void testMultipleExtends() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -484,7 +484,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("arithmetic with literal operands")
-        void testLiteralOperands() throws SQLException {
+        void testLiteralOperands() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -495,7 +495,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chained math: abs of subtraction")
-        void testChainedMath() throws SQLException {
+        void testChainedMath() {
             var result = executeRelation("""
                     |#TDS
                     a, b
@@ -518,7 +518,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string concatenation via plus")
-        void testConcat() throws SQLException {
+        void testConcat() {
             var result = executeRelation("""
                     |#TDS
                     first, last
@@ -532,7 +532,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toUpper()")
-        void testToUpper() throws SQLException {
+        void testToUpper() {
             var result = executeRelation("""
                     |#TDS
                     name
@@ -547,7 +547,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toLower()")
-        void testToLower() throws SQLException {
+        void testToLower() {
             var result = executeRelation("""
                     |#TDS
                     name
@@ -561,7 +561,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("trim()")
-        void testTrim() throws SQLException {
+        void testTrim() {
             var result = executeRelation("""
                     |#TDS
                     name
@@ -575,7 +575,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("contains()")
-        void testContains() throws SQLException {
+        void testContains() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -589,7 +589,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("startsWith()")
-        void testStartsWith() throws SQLException {
+        void testStartsWith() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -603,7 +603,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("endsWith()")
-        void testEndsWith() throws SQLException {
+        void testEndsWith() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -617,7 +617,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("length()")
-        void testLength() throws SQLException {
+        void testLength() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -631,7 +631,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toString()")
-        void testToString() throws SQLException {
+        void testToString() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -645,7 +645,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("parseInteger()")
-        void testParseInteger() throws SQLException {
+        void testParseInteger() {
             var result = executeRelation("""
                     |#TDS
                     str:String
@@ -659,7 +659,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("parseFloat()")
-        void testParseFloat() throws SQLException {
+        void testParseFloat() {
             var result = executeRelation("""
                     |#TDS
                     str:String
@@ -673,7 +673,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("replace()")
-        void testReplace() throws SQLException {
+        void testReplace() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -687,7 +687,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string concat with toString")
-        void testConcatWithToString() throws SQLException {
+        void testConcatWithToString() {
             var result = executeRelation("""
                     |#TDS
                     name, val
@@ -701,7 +701,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("indexOf()")
-        void testIndexOf() throws SQLException {
+        void testIndexOf() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -718,7 +718,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("substring()")
-        void testSubstring() throws SQLException {
+        void testSubstring() {
             var result = executeRelation("""
                     |#TDS
                     str
@@ -739,7 +739,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("integer arithmetic preserves integer type")
-        void testIntegerPreservation() throws SQLException {
+        void testIntegerPreservation() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -753,7 +753,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("integer to string conversion")
-        void testIntToString() throws SQLException {
+        void testIntToString() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -764,7 +764,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("float arithmetic preserves float type")
-        void testFloatPreservation() throws SQLException {
+        void testFloatPreservation() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -778,7 +778,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mixed int+float yields float")
-        void testMixedTypes() throws SQLException {
+        void testMixedTypes() {
             var result = executeRelation("""
                     |#TDS
                     intVal, floatVal
@@ -790,7 +790,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string to integer conversion")
-        void testStringToInt() throws SQLException {
+        void testStringToInt() {
             var result = executeRelation("""
                     |#TDS
                     str:String
@@ -801,7 +801,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("boolean from comparison in extend")
-        void testBooleanFromComparison() throws SQLException {
+        void testBooleanFromComparison() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -817,7 +817,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("integer division preserves integer")
-        void testIntegerDivision() throws SQLException {
+        void testIntegerDivision() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -837,7 +837,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cbrt()")
-        void testCbrt() throws SQLException {
+        void testCbrt() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -851,7 +851,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("exp()")
-        void testExp() throws SQLException {
+        void testExp() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -865,7 +865,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("log() — natural log")
-        void testLog() throws SQLException {
+        void testLog() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -876,7 +876,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("log10()")
-        void testLog10() throws SQLException {
+        void testLog10() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -890,7 +890,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sign()")
-        void testSign() throws SQLException {
+        void testSign() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -906,7 +906,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mod()")
-        void testMod() throws SQLException {
+        void testMod() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -920,7 +920,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rem()")
-        void testRem() throws SQLException {
+        void testRem() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -940,91 +940,91 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sin(0) = 0")
-        void testSin() throws SQLException {
+        void testSin() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~s: x | $x.val->sin())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "s"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("cos(0) = 1")
-        void testCos() throws SQLException {
+        void testCos() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~c: x | $x.val->cos())");
             assertEquals(1.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("tan(0) = 0")
-        void testTan() throws SQLException {
+        void testTan() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~t: x | $x.val->tan())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "t"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("asin(0) = 0")
-        void testAsin() throws SQLException {
+        void testAsin() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~a: x | $x.val->asin())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "a"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("acos(1) = 0")
-        void testAcos() throws SQLException {
+        void testAcos() {
             var r = executeRelation("|#TDS\nval\n1\n#->extend(~a: x | $x.val->acos())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "a"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("atan(0) = 0")
-        void testAtan() throws SQLException {
+        void testAtan() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~a: x | $x.val->atan())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "a"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("atan2(0, 1) = 0")
-        void testAtan2() throws SQLException {
+        void testAtan2() {
             var r = executeRelation("|#TDS\ny, x\n0, 1\n#->extend(~a: r | $r.y->atan2($r.x))");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "a"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("sinh(0) = 0")
-        void testSinh() throws SQLException {
+        void testSinh() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~s: x | $x.val->sinh())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "s"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("cosh(0) = 1")
-        void testCosh() throws SQLException {
+        void testCosh() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~c: x | $x.val->cosh())");
             assertEquals(1.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("tanh(0) = 0")
-        void testTanh() throws SQLException {
+        void testTanh() {
             var r = executeRelation("|#TDS\nval\n0\n#->extend(~t: x | $x.val->tanh())");
             assertEquals(0.0, ((Number) r.rows().get(0).get(colIdx(r, "t"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("cot — cot(pi/4) ≈ 1")
-        void testCot() throws SQLException {
+        void testCot() {
             var r = executeRelation("|#TDS\nval\n0.785398\n#->extend(~c: x | $x.val->cot())");
             assertEquals(1.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.01);
         }
 
         @Test
         @DisplayName("toDegrees(pi) ≈ 180")
-        void testToDegrees() throws SQLException {
+        void testToDegrees() {
             var r = executeRelation("|#TDS\nval\n3.14159265\n#->extend(~d: x | $x.val->toDegrees())");
             assertEquals(180.0, ((Number) r.rows().get(0).get(colIdx(r, "d"))).doubleValue(), 0.01);
         }
 
         @Test
         @DisplayName("toRadians(180) ≈ pi")
-        void testToRadians() throws SQLException {
+        void testToRadians() {
             var r = executeRelation("|#TDS\nval\n180\n#->extend(~rad: x | $x.val->toRadians())");
             assertEquals(Math.PI, ((Number) r.rows().get(0).get(colIdx(r, "rad"))).doubleValue(), 0.001);
         }
@@ -1041,35 +1041,35 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         // === plus ===
         @Test
         @DisplayName("plus(Integer, Integer)")
-        void testPlusIntInt() throws SQLException {
+        void testPlusIntInt() {
             var r = executeRelation("|#TDS\na, b\n10, 20\n#->extend(~c: x | $x.a + $x.b)");
             assertEquals(30L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("plus(Float, Float)")
-        void testPlusFloatFloat() throws SQLException {
+        void testPlusFloatFloat() {
             var r = executeRelation("|#TDS\na, b\n1.5, 2.5\n#->extend(~c: x | $x.a + $x.b)");
             assertEquals(4.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("plus(Integer, Float) — mixed")
-        void testPlusIntFloat() throws SQLException {
+        void testPlusIntFloat() {
             var r = executeRelation("|#TDS\na, b\n10, 2.5\n#->extend(~c: x | $x.a + $x.b)");
             assertEquals(12.5, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("plus(String, String) — concat")
-        void testPlusStringString() throws SQLException {
+        void testPlusStringString() {
             var r = executeRelation("|#TDS\na, b\nhello, world\n#->extend(~c: x | $x.a + $x.b)");
             assertEquals("helloworld", r.rows().get(0).get(colIdx(r, "c")));
         }
 
         @Test
         @DisplayName("plus(Integer, literal)")
-        void testPlusIntLiteral() throws SQLException {
+        void testPlusIntLiteral() {
             var r = executeRelation("|#TDS\na\n5\n#->extend(~c: x | $x.a + 100)");
             assertEquals(105L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
@@ -1077,21 +1077,21 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         // === minus ===
         @Test
         @DisplayName("minus(Integer, Integer)")
-        void testMinusIntInt() throws SQLException {
+        void testMinusIntInt() {
             var r = executeRelation("|#TDS\na, b\n20, 7\n#->extend(~c: x | $x.a - $x.b)");
             assertEquals(13L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("minus(Float, Float)")
-        void testMinusFloatFloat() throws SQLException {
+        void testMinusFloatFloat() {
             var r = executeRelation("|#TDS\na, b\n5.5, 2.0\n#->extend(~c: x | $x.a - $x.b)");
             assertEquals(3.5, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("minus(Integer, Float) — mixed")
-        void testMinusIntFloat() throws SQLException {
+        void testMinusIntFloat() {
             var r = executeRelation("|#TDS\na, b\n10, 3.5\n#->extend(~c: x | $x.a - $x.b)");
             assertEquals(6.5, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
@@ -1099,21 +1099,21 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         // === times ===
         @Test
         @DisplayName("times(Integer, Integer)")
-        void testTimesIntInt() throws SQLException {
+        void testTimesIntInt() {
             var r = executeRelation("|#TDS\na, b\n6, 7\n#->extend(~c: x | $x.a * $x.b)");
             assertEquals(42L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("times(Float, Float)")
-        void testTimesFloatFloat() throws SQLException {
+        void testTimesFloatFloat() {
             var r = executeRelation("|#TDS\na, b\n2.5, 4.0\n#->extend(~c: x | $x.a * $x.b)");
             assertEquals(10.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("times(Integer, Float) — mixed")
-        void testTimesIntFloat() throws SQLException {
+        void testTimesIntFloat() {
             var r = executeRelation("|#TDS\na, b\n3, 2.5\n#->extend(~c: x | $x.a * $x.b)");
             assertEquals(7.5, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
@@ -1121,14 +1121,14 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
         // === divide ===
         @Test
         @DisplayName("divide(Number, Number)")
-        void testDivide() throws SQLException {
+        void testDivide() {
             var r = executeRelation("|#TDS\na, b\n10, 4\n#->extend(~c: x | $x.a / $x.b)");
             assertEquals(2L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("divide(Float, Float)")
-        void testDivideFloat() throws SQLException {
+        void testDivideFloat() {
             var r = executeRelation("|#TDS\na, b\n7.5, 2.5\n#->extend(~c: x | $x.a / $x.b)");
             assertEquals(3.0, ((Number) r.rows().get(0).get(colIdx(r, "c"))).doubleValue(), 0.001);
         }
@@ -1144,112 +1144,112 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("ltrim()")
-        void testLtrim() throws SQLException {
+        void testLtrim() {
             var r = executeRelation("|#TDS\nstr\n   hello\n#->extend(~t: x | $x.str->ltrim())");
             assertEquals("hello", r.rows().get(0).get(colIdx(r, "t")));
         }
 
         @Test
         @DisplayName("rtrim()")
-        void testRtrim() throws SQLException {
+        void testRtrim() {
             var r = executeRelation("|#TDS\nstr\nhello   \n#->extend(~t: x | $x.str->rtrim())");
             assertEquals("hello", r.rows().get(0).get(colIdx(r, "t")));
         }
 
         @Test
         @DisplayName("reverseString()")
-        void testReverseString() throws SQLException {
+        void testReverseString() {
             var r = executeRelation("|#TDS\nstr\nhello\n#->extend(~rev: x | $x.str->reverseString())");
             assertEquals("olleh", r.rows().get(0).get(colIdx(r, "rev")));
         }
 
         @Test
         @DisplayName("ascii()")
-        void testAscii() throws SQLException {
+        void testAscii() {
             var r = executeRelation("|#TDS\nstr\nA\n#->extend(~code: x | $x.str->ascii())");
             assertEquals(65L, ((Number) r.rows().get(0).get(colIdx(r, "code"))).longValue());
         }
 
         @Test
         @DisplayName("char()")
-        void testChar() throws SQLException {
+        void testChar() {
             var r = executeRelation("|#TDS\ncode\n65\n#->extend(~ch: x | $x.code->char())");
             assertEquals("A", r.rows().get(0).get(colIdx(r, "ch")));
         }
 
         @Test
         @DisplayName("lpad()")
-        void testLpad() throws SQLException {
+        void testLpad() {
             var r = executeRelation("|#TDS\nstr\nhi\n#->extend(~padded: x | $x.str->lpad(5, '0'))");
             assertEquals("000hi", r.rows().get(0).get(colIdx(r, "padded")));
         }
 
         @Test
         @DisplayName("rpad()")
-        void testRpad() throws SQLException {
+        void testRpad() {
             var r = executeRelation("|#TDS\nstr\nhi\n#->extend(~padded: x | $x.str->rpad(5, '0'))");
             assertEquals("hi000", r.rows().get(0).get(colIdx(r, "padded")));
         }
 
         @Test
         @DisplayName("splitPart()")
-        void testSplitPart() throws SQLException {
+        void testSplitPart() {
             var r = executeRelation("|#TDS\nstr\na-b-c\n#->extend(~p: x | $x.str->splitPart('-', 1))");
             assertEquals("b", r.rows().get(0).get(colIdx(r, "p")));
         }
 
         @Test
         @DisplayName("left()")
-        void testLeft() throws SQLException {
+        void testLeft() {
             var r = executeRelation("|#TDS\nstr\nhello world\n#->extend(~l: x | $x.str->left(5))");
             assertEquals("hello", r.rows().get(0).get(colIdx(r, "l")));
         }
 
         @Test
         @DisplayName("right()")
-        void testRight() throws SQLException {
+        void testRight() {
             var r = executeRelation("|#TDS\nstr\nhello world\n#->extend(~r: x | $x.str->right(5))");
             assertEquals("world", r.rows().get(0).get(colIdx(r, "r")));
         }
 
         @Test
         @DisplayName("toUpperFirstCharacter()")
-        void testToUpperFirstChar() throws SQLException {
+        void testToUpperFirstChar() {
             var r = executeRelation("|#TDS\nstr\nhello\n#->extend(~u: x | $x.str->toUpperFirstCharacter())");
             assertEquals("Hello", r.rows().get(0).get(colIdx(r, "u")));
         }
 
         @Test
         @DisplayName("toLowerFirstCharacter()")
-        void testToLowerFirstChar() throws SQLException {
+        void testToLowerFirstChar() {
             var r = executeRelation("|#TDS\nstr\nHello\n#->extend(~l: x | $x.str->toLowerFirstCharacter())");
             assertEquals("hello", r.rows().get(0).get(colIdx(r, "l")));
         }
 
         @Test
         @DisplayName("encodeBase64()")
-        void testEncodeBase64() throws SQLException {
+        void testEncodeBase64() {
             var r = executeRelation("|#TDS\nstr\nhello\n#->extend(~enc: x | $x.str->encodeBase64())");
             assertEquals("aGVsbG8=", r.rows().get(0).get(colIdx(r, "enc")));
         }
 
         @Test
         @DisplayName("decodeBase64()")
-        void testDecodeBase64() throws SQLException {
+        void testDecodeBase64() {
             var r = executeRelation("|#TDS\nstr\naGVsbG8=\n#->extend(~dec: x | $x.str->decodeBase64())");
             assertEquals("hello", r.rows().get(0).get(colIdx(r, "dec")));
         }
 
         @Test
         @DisplayName("levenshteinDistance()")
-        void testLevenshteinDistance() throws SQLException {
+        void testLevenshteinDistance() {
             var r = executeRelation("|#TDS\na, b\nkitten, sitting\n#->extend(~d: x | $x.a->levenshteinDistance($x.b))");
             assertEquals(3L, ((Number) r.rows().get(0).get(colIdx(r, "d"))).longValue());
         }
 
         @Test
         @DisplayName("jaroWinklerSimilarity()")
-        void testJaroWinkler() throws SQLException {
+        void testJaroWinkler() {
             var r = executeRelation(
                     "|#TDS\na, b\nmartha, marhta\n#->extend(~sim: x | $x.a->jaroWinklerSimilarity($x.b))");
             assertTrue(((Number) r.rows().get(0).get(colIdx(r, "sim"))).doubleValue() > 0.9);
@@ -1257,7 +1257,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("matches()")
-        void testMatches() throws SQLException {
+        void testMatches() {
             var r = executeRelation("|#TDS\nstr\nhello123\nabc\n#->extend(~m: x | $x.str->matches('.*\\\\d+.*'))");
             int idx = colIdx(r, "m");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1266,7 +1266,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("hash() — MD5")
-        void testHash() throws SQLException {
+        void testHash() {
             var r = executeRelation("|#TDS\nstr\nhello\n#->extend(~h: x | $x.str->hash(meta::pure::functions::hash::HashType.MD5))");
             // MD5 of "hello" = 5d41402abc4b2a76b9719d911017c592
             assertEquals("5d41402abc4b2a76b9719d911017c592",
@@ -1284,7 +1284,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("parseDecimal()")
-        void testParseDecimal() throws SQLException {
+        void testParseDecimal() {
             var r = executeRelation("|#TDS\nstr:String\n3.14159\n#->extend(~d: x | $x.str->parseDecimal())");
             // 1-arg parseDecimal over a COLUMN: the product's an exact decimal at its Decimal's precision (the audit's
             // J1, RULED by the user 2026-11-17, register S365): Pure's new BigDecimal(s), the value whole; legend-engine
@@ -1294,7 +1294,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("parseBoolean()")
-        void testParseBoolean() throws SQLException {
+        void testParseBoolean() {
             var r = executeRelation("|#TDS\nstr:String\ntrue\nfalse\n#->extend(~b: x | $x.str->parseBoolean())");
             int idx = colIdx(r, "b");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1303,14 +1303,14 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toDecimal()")
-        void testToDecimal() throws SQLException {
+        void testToDecimal() {
             var r = executeRelation("|#TDS\nval\n42\n#->extend(~d: x | $x.val->toDecimal())");
             assertEquals(42.0, ((Number) r.rows().get(0).get(colIdx(r, "d"))).doubleValue(), 0.001);
         }
 
         @Test
         @DisplayName("toFloat()")
-        void testToFloat() throws SQLException {
+        void testToFloat() {
             var r = executeRelation("|#TDS\nval\n42\n#->extend(~f: x | $x.val->toFloat())");
             assertEquals(42.0, ((Number) r.rows().get(0).get(colIdx(r, "f"))).doubleValue(), 0.001);
         }
@@ -1326,7 +1326,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("greaterThan (>)")
-        void testGreaterThan() throws SQLException {
+        void testGreaterThan() {
             var r = executeRelation("|#TDS\na, b\n10, 5\n3, 7\n#->extend(~gt: x | $x.a > $x.b)");
             int idx = colIdx(r, "gt");
             // no sort: by a (P3-11) -- (3, 7) is not greater, (10, 5) is
@@ -1337,7 +1337,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lessThan (<)")
-        void testLessThan() throws SQLException {
+        void testLessThan() {
             var r = executeRelation("|#TDS\na, b\n3, 7\n10, 5\n#->extend(~lt: x | $x.a < $x.b)");
             int idx = colIdx(r, "lt");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1346,7 +1346,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("greaterThanEqual (>=)")
-        void testGte() throws SQLException {
+        void testGte() {
             var r = executeRelation("|#TDS\na, b\n5, 5\n3, 7\n#->extend(~gte: x | $x.a >= $x.b)");
             int idx = colIdx(r, "gte");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1355,7 +1355,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lessThanEqual (<=)")
-        void testLte() throws SQLException {
+        void testLte() {
             var r = executeRelation("|#TDS\na, b\n5, 5\n10, 3\n#->extend(~lte: x | $x.a <= $x.b)");
             int idx = colIdx(r, "lte");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1364,7 +1364,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("equal (==)")
-        void testEqual() throws SQLException {
+        void testEqual() {
             var r = executeRelation("|#TDS\na, b\n5, 5\n5, 3\n#->extend(~eq: x | $x.a == $x.b)");
             int idx = colIdx(r, "eq");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1373,7 +1373,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("equal with string")
-        void testEqualString() throws SQLException {
+        void testEqualString() {
             var r = executeRelation("|#TDS\nname\nAlice\nBob\n#->extend(~isAlice: x | $x.name == 'Alice')");
             int idx = colIdx(r, "isAlice");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1382,14 +1382,14 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("coalesce()")
-        void testCoalesce() throws SQLException {
+        void testCoalesce() {
             var r = executeRelation("|#TDS\nval\n42\n#->extend(~c: x | $x.val->coalesce(0))");
             assertEquals(42L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("greatest()")
-        void testGreatest() throws SQLException {
+        void testGreatest() {
             var r = executeRelation("|#TDS\na, b\n3, 7\n10, 2\n#->extend(~g: x | [$x.a, $x.b]->greatest())");
             int idx = colIdx(r, "g");
             assertEquals(7L, ((Number) r.rows().get(0).get(idx)).longValue());
@@ -1398,7 +1398,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("least()")
-        void testLeast() throws SQLException {
+        void testLeast() {
             var r = executeRelation("|#TDS\na, b\n3, 7\n10, 2\n#->extend(~l: x | [$x.a, $x.b]->least())");
             int idx = colIdx(r, "l");
             assertEquals(3L, ((Number) r.rows().get(0).get(idx)).longValue());
@@ -1407,7 +1407,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("compare — greaterThan with float columns")
-        void testGreaterThanFloat() throws SQLException {
+        void testGreaterThanFloat() {
             var r = executeRelation("|#TDS\na, b\n3.5, 2.1\n1.0, 4.0\n#->extend(~gt: x | $x.a > $x.b)");
             int idx = colIdx(r, "gt");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1416,7 +1416,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("compare — integer vs literal float")
-        void testIntVsLiteral() throws SQLException {
+        void testIntVsLiteral() {
             var r = executeRelation("|#TDS\nval\n5\n15\n#->extend(~big: x | $x.val > 10)");
             int idx = colIdx(r, "big");
             assertEquals(false, r.rows().get(0).get(idx));
@@ -1434,7 +1434,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("and")
-        void testAnd() throws SQLException {
+        void testAnd() {
             var r = executeRelation("|#TDS\na, b\n10, 20\n5, 3\n#->extend(~both: x | ($x.a > 3) && ($x.b > 10))");
             int idx = colIdx(r, "both");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1443,7 +1443,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("or")
-        void testOr() throws SQLException {
+        void testOr() {
             var r = executeRelation("|#TDS\na, b\n1, 20\n1, 1\n#->extend(~either: x | ($x.a > 5) || ($x.b > 10))");
             int idx = colIdx(r, "either");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1452,7 +1452,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("not")
-        void testNot() throws SQLException {
+        void testNot() {
             var r = executeRelation("|#TDS\nval\n10\n20\n#->extend(~notBig: x | !($x.val > 15))");
             int idx = colIdx(r, "notBig");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1461,7 +1461,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("complex boolean: (a > 5) && !(b < 3)")
-        void testComplexBoolean() throws SQLException {
+        void testComplexBoolean() {
             var r = executeRelation("|#TDS\na, b\n10, 5\n10, 1\n2, 5\n#->extend(~ok: x | ($x.a > 5) && !($x.b < 3))");
             int idx = colIdx(r, "ok");
             assertEquals(true, r.rows().get(0).get(idx));
@@ -1480,35 +1480,35 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("bitAnd")
-        void testBitAnd() throws SQLException {
+        void testBitAnd() {
             var r = executeRelation("|#TDS\na, b\n12, 10\n#->extend(~c: x | $x.a->bitAnd($x.b))");
             assertEquals(8L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("bitOr")
-        void testBitOr() throws SQLException {
+        void testBitOr() {
             var r = executeRelation("|#TDS\na, b\n12, 10\n#->extend(~c: x | $x.a->bitOr($x.b))");
             assertEquals(14L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("bitXor")
-        void testBitXor() throws SQLException {
+        void testBitXor() {
             var r = executeRelation("|#TDS\na, b\n12, 10\n#->extend(~c: x | $x.a->bitXor($x.b))");
             assertEquals(6L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("bitShiftLeft")
-        void testBitShiftLeft() throws SQLException {
+        void testBitShiftLeft() {
             var r = executeRelation("|#TDS\nval\n1\n#->extend(~c: x | $x.val->bitShiftLeft(3))");
             assertEquals(8L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
 
         @Test
         @DisplayName("bitShiftRight")
-        void testBitShiftRight() throws SQLException {
+        void testBitShiftRight() {
             var r = executeRelation("|#TDS\nval\n8\n#->extend(~c: x | $x.val->bitShiftRight(3))");
             assertEquals(1L, ((Number) r.rows().get(0).get(colIdx(r, "c"))).longValue());
         }
@@ -1524,7 +1524,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if-then-else")
-        void testIf() throws SQLException {
+        void testIf() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1538,7 +1538,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if with numeric result")
-        void testIfNumeric() throws SQLException {
+        void testIfNumeric() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1552,7 +1552,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("nested if")
-        void testNestedIf() throws SQLException {
+        void testNestedIf() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1577,7 +1577,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend on empty TDS")
-        void testEmptyTds() throws SQLException {
+        void testEmptyTds() {
             var r = executeRelation("""
                     |#TDS
                     val:Integer
@@ -1588,7 +1588,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chained extend→extend")
-        void testChainedExtend() throws SQLException {
+        void testChainedExtend() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1599,7 +1599,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→filter pipeline")
-        void testExtendThenFilter() throws SQLException {
+        void testExtendThenFilter() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1612,7 +1612,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→sort pipeline")
-        void testExtendThenSort() throws SQLException {
+        void testExtendThenSort() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1627,7 +1627,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→extend pipeline")
-        void testFilterThenExtend() throws SQLException {
+        void testFilterThenExtend() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1643,7 +1643,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend with many columns (5 columns)")
-        void testManyColumns() throws SQLException {
+        void testManyColumns() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -1685,7 +1685,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("isEmpty on nullable column")
-        void testIsEmpty() throws SQLException {
+        void testIsEmpty() {
             var r = executeRelation("""
                     |#TDS
                     id, name
@@ -1698,7 +1698,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("isNotEmpty on nullable column")
-        void testIsNotEmpty() throws SQLException {
+        void testIsNotEmpty() {
             var r = executeRelation("""
                     |#TDS
                     id, name
@@ -1709,7 +1709,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toOne on column")
-        void testToOne() throws SQLException {
+        void testToOne() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1729,7 +1729,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→select")
-        void testExtendThenSelect() throws SQLException {
+        void testExtendThenSelect() {
             var r = executeRelation("""
                     |#TDS
                     id, val
@@ -1743,7 +1743,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→distinct")
-        void testExtendThenDistinct() throws SQLException {
+        void testExtendThenDistinct() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1756,7 +1756,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→groupBy with agg")
-        void testExtendThenGroupBy() throws SQLException {
+        void testExtendThenGroupBy() {
             var r = executeRelation("""
                     |#TDS
                     grp, val
@@ -1770,7 +1770,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→limit")
-        void testExtendThenLimit() throws SQLException {
+        void testExtendThenLimit() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1783,7 +1783,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→drop")
-        void testExtendThenDrop() throws SQLException {
+        void testExtendThenDrop() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1796,7 +1796,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→slice")
-        void testExtendThenSlice() throws SQLException {
+        void testExtendThenSlice() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1810,7 +1810,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→rename")
-        void testExtendThenRename() throws SQLException {
+        void testExtendThenRename() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1822,7 +1822,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→concatenate")
-        void testExtendThenConcatenate() throws SQLException {
+        void testExtendThenConcatenate() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1837,7 +1837,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→sort→limit (top-N pattern)")
-        void testExtendSortLimit() throws SQLException {
+        void testExtendSortLimit() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1864,7 +1864,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("3 chained extends: val → doubled → quadrupled")
-        void testTripleChain() throws SQLException {
+        void testTripleChain() {
             var r = executeRelation("""
                     |#TDS
                     val
@@ -1878,7 +1878,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→extend using multiple prior columns")
-        void testMultiplePriorColumns() throws SQLException {
+        void testMultiplePriorColumns() {
             var r = executeRelation("""
                     |#TDS
                     a, b
@@ -1892,7 +1892,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend string then extend using string result")
-        void testStringChained() throws SQLException {
+        void testStringChained() {
             var r = executeRelation("""
                     |#TDS
                     first, last
@@ -1913,7 +1913,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend from boolean column with not")
-        void testBooleanColumnNot() throws SQLException {
+        void testBooleanColumnNot() {
             var r = executeRelation("""
                     |#TDS
                     active:Boolean
@@ -1927,7 +1927,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend from boolean column with and")
-        void testBooleanColumnAnd() throws SQLException {
+        void testBooleanColumnAnd() {
             var r = executeRelation("""
                     |#TDS
                     a:Boolean, b:Boolean
@@ -1943,7 +1943,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if based on boolean column")
-        void testIfBooleanColumn() throws SQLException {
+        void testIfBooleanColumn() {
             var r = executeRelation("""
                     |#TDS
                     active:Boolean, name
@@ -1966,7 +1966,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("year() — extract year from date literal")
-        void testYear() throws SQLException {
+        void testYear() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:StrictDate
@@ -1980,7 +1980,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("monthNumber() — extract month")
-        void testMonthNumber() throws SQLException {
+        void testMonthNumber() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:StrictDate
@@ -1994,7 +1994,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("dayOfMonth() — extract day")
-        void testDayOfMonth() throws SQLException {
+        void testDayOfMonth() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:StrictDate
@@ -2008,7 +2008,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("hour() — extract hour from datetime")
-        void testHour() throws SQLException {
+        void testHour() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:DateTime
@@ -2022,7 +2022,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("minute() — extract minute from datetime")
-        void testMinute() throws SQLException {
+        void testMinute() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:DateTime
@@ -2036,7 +2036,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("second() — extract second from datetime")
-        void testSecond() throws SQLException {
+        void testSecond() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:DateTime
@@ -2050,7 +2050,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("dateDiff() — days between dates")
-        void testDateDiff() throws SQLException {
+        void testDateDiff() {
             var r = executeRelation("""
                     |#TDS
                     id, d1:StrictDate, d2:StrictDate
@@ -2064,7 +2064,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("adjust() — add days to date")
-        void testAdjust() throws SQLException {
+        void testAdjust() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2079,7 +2079,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("today() — current date literal in extend")
-        void testToday() throws SQLException {
+        void testToday() {
             // against DuckDB's own date, read either side of the query (a midnight between them is either day):
             // not the JVM's clock, whose zone need not be the database's (Bazel workplan P3-15)
             String before = dbScalar("SELECT CAST(current_date AS VARCHAR)");
@@ -2097,7 +2097,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("now() — current datetime in extend")
-        void testNow() throws SQLException {
+        void testNow() {
             // the year of the database's own clock either side of the query, not the JVM's (P3-15), by the backend's
             // own probe (T-d2: DuckDB's spelling ran on every lane); the UTC year from the launcher's clock (one zone)
             String before = dbScalar(backend().yearOfNowSql());
@@ -2119,7 +2119,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("datePart() — truncate datetime to date")
-        void testDatePart() throws SQLException {
+        void testDatePart() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:DateTime
@@ -2133,7 +2133,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("hasMonth/hasDay/hasHour/hasMinute/hasSecond — date part checks")
-        void testHasDateParts() throws SQLException {
+        void testHasDateParts() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2153,7 +2153,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("combined: year + month + day in same extend")
-        void testCombinedDateParts() throws SQLException {
+        void testCombinedDateParts() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2168,7 +2168,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("date() — construct date from year/month/day")
-        void testDateConstructor() throws SQLException {
+        void testDateConstructor() {
             var r = executeRelation("""
                     |#TDS
                     id, yr, mon, day
@@ -2183,7 +2183,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("timeBucket() — bucket date by days")
-        void testTimeBucket() throws SQLException {
+        void testTimeBucket() {
             var r = executeRelation("""
                     |#TDS
                     id, dt:StrictDate
@@ -2199,7 +2199,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("parseDate() — parse string to date")
-        void testParseDate() throws SQLException {
+        void testParseDate() {
             var r = executeRelation("""
                     |#TDS
                     id, dateStr
@@ -2222,7 +2222,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("wavg — weighted average over full relation")
-        void testWavg() throws SQLException {
+        void testWavg() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2240,7 +2240,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("maxBy — value column with max of sort column")
-        void testMaxBy() throws SQLException {
+        void testMaxBy() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2257,7 +2257,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("minBy — value column with min of sort column")
-        void testMinBy() throws SQLException {
+        void testMinBy() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2273,7 +2273,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("corr — correlation coefficient")
-        void testCorr() throws SQLException {
+        void testCorr() {
             var r = executeRelation("""
                     |#TDS
                     a, b
@@ -2289,7 +2289,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("covarSample — sample covariance")
-        void testCovarSample() throws SQLException {
+        void testCovarSample() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2306,7 +2306,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("covarPopulation — population covariance")
-        void testCovarPopulation() throws SQLException {
+        void testCovarPopulation() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2323,7 +2323,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("wavg with partition — weighted average per group")
-        void testWavgWithPartition() throws SQLException {
+        void testWavgWithPartition() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -2346,7 +2346,7 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("xor — exclusive or")
-        void testXor() throws SQLException {
+        void testXor() {
             var r = executeRelation("""
                     |#TDS
                     a:Boolean, b:Boolean
@@ -2376,12 +2376,12 @@ public class ExtendCheckerTest extends AbstractDatabaseTest {
     }
 
     /** One value the test's own DuckDB session computes. */
-    private String dbScalar(String sql) throws SQLException {
-        try (var st = connection.createStatement(); var rs = st.executeQuery(sql)) {
+    private String dbScalar(String sql) {
+        try (var st = Fixture.on(connection); var rs = st.read(sql)) {
             if (!rs.next()) {
                 throw new IllegalStateException("no row from " + sql);
             }
-            return rs.getString(1);
+            return rs.text(1);
         }
     }
 }

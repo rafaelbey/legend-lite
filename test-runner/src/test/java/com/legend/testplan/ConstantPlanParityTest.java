@@ -10,9 +10,9 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
+import com.legend.exec.Sessions;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,7 +53,7 @@ class ConstantPlanParityTest {
 
     @Test
     void admittedKindsAgreeWithTheSqlPath() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // String: bare literal folds; a join of two literals is the database's to compute (the product's
             // statement road folds a bare literal root only, M2) -- same value, both routes. Until M2 the SQL leg was
             // 'px'->toOne(), which the product's front half now reduces to the literal: each leg's route is asserted

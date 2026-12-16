@@ -1,0 +1,38 @@
+# Round 2 (2026-12-16): scripts/answers.mjs, the fifteen questions, the PR's code (a92a00ef) against main at
+# its merge base (5bddc1f0), then against main abf8ae59, where the round was profiled
+
+same    grammarToJson/model, no spans        9554048 chars 2491845eec126e69  "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"mapping\",\"associationMappings\":[],\"classMappings"
+same    grammarToJson/model, spans           19576635 chars 97df4568c852f623  "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"mapping\",\"associationMappings\":[],\"classMappings"
+same    compile JSON (PMCD)                  282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    compile text                         282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    jsonToGrammar/model                  1967433 chars c919d72b058d5ad8  "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core"
+same    lambdaReturnType JSON                48 chars 16334acb0b12dae5  "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+same    a field no rule takes, first         160 chars 3c9c98a6bfa61996  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: multiplicity has a fiel"
+same    a field no rule takes, last          160 chars 3c9c98a6bfa61996  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: multiplicity has a fiel"
+same    a string field holding a number      149 chars 02cb400596c45865  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: mapped property.propert"
+same    a boolean field holding a string     153 chars 4cc72b304c810f50  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: class mapping.distinct "
+same    an escaped string                    282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    a repeated key                       282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    a truncated document                 132 chars 60ebbcbac3a5da32  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: Unterminated string at line 1 col 4777"
+same    an unknown class                     170 chars 8786c526af7b6860  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"Unknown type: 'cash_core::NoSuchClass'"
+same    an unknown class, lambdaReturnType   170 chars 8786c526af7b6860  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"Unknown type: 'cash_core::NoSuchClass'"
+every answer the same
+exit 0
+
+same    grammarToJson/model, no spans        9554048 chars 2491845eec126e69  "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"mapping\",\"associationMappings\":[],\"classMappings"
+same    grammarToJson/model, spans           19576635 chars 97df4568c852f623  "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"mapping\",\"associationMappings\":[],\"classMappings"
+same    compile JSON (PMCD)                  282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    compile text                         282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    jsonToGrammar/model                  1967433 chars c919d72b058d5ad8  "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core"
+same    lambdaReturnType JSON                48 chars 16334acb0b12dae5  "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+same    a field no rule takes, first         160 chars 3c9c98a6bfa61996  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: multiplicity has a fiel"
+same    a field no rule takes, last          160 chars 3c9c98a6bfa61996  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: multiplicity has a fiel"
+same    a string field holding a number      149 chars 02cb400596c45865  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: mapped property.propert"
+same    a boolean field holding a string     153 chars 4cc72b304c810f50  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: protocol JSON: class mapping.distinct "
+same    an escaped string                    282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    a repeated key                       282 chars 8ee75a66540484a9  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumen"
+same    a truncated document                 132 chars 60ebbcbac3a5da32  "OK\n500\napplication/json\n{\"code\":-1,\"message\":\"IllegalArgumentException: Unterminated string at line 1 col 4777"
+same    an unknown class                     170 chars 8786c526af7b6860  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"Unknown type: 'cash_core::NoSuchClass'"
+same    an unknown class, lambdaReturnType   170 chars 8786c526af7b6860  "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"Unknown type: 'cash_core::NoSuchClass'"
+every answer the same
+exit 0

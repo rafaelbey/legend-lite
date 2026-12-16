@@ -3,7 +3,7 @@ package com.legend.warehouse.server;
 import com.legend.json.Json;
 import com.legend.warehouse.server.duck.Collect;
 import com.legend.warehouse.server.duck.Conn;
-import com.legend.warehouse.server.duck.DuckException;
+import com.legend.duckdb.DuckException;
 import com.legend.warehouse.server.duck.Result;
 import java.util.HashSet;
 import java.util.List;

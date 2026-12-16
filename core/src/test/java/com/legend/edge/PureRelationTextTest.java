@@ -243,7 +243,7 @@ class PureRelationTextTest {
         List<String> got = new ArrayList<>();
         PureRelationTextWriter w = new PureRelationTextWriter(PureRelationTextWriter.Form.TO_CSV, got::add);
         w.answers(answer(ExecutionPlan.TdsResult.Shape.RELATION));
-        w.columns(List.of(col("a", "Integer")));
+        w.columns(List.of(col("a", "Integer")), com.legend.result.Batch.carried(1));
         w.end();
         // the text, and the text alone: a print's tail is the door's to apply (below)
         assertEquals(List.of("a\n\n"), got);
@@ -266,7 +266,7 @@ class PureRelationTextTest {
                 "DOUBLE", null, null);
         PureRelationTextWriter w = new PureRelationTextWriter(PureRelationTextWriter.Form.VALUE, got::add);
         w.answers(answer(ExecutionPlan.TdsResult.Shape.VALUE));
-        w.columns(List.of(f));
+        w.columns(List.of(f), com.legend.result.Batch.carried(1));
         w.batch(one(f, 1.3421e-8));
         w.end();
         assertEquals(List.of("0.000000013421"), got);
@@ -281,7 +281,7 @@ class PureRelationTextTest {
         ExecutionPlan.Column i = new ExecutionPlan.Column("value", "Integer", new ExecutionPlan.Multiplicity(1, 1),
                 "BIGINT", null, null);
         PureRelationTextWriter integer = new PureRelationTextWriter(PureRelationTextWriter.Form.VALUE, got::add);
-        integer.columns(List.of(i));
+        integer.columns(List.of(i), com.legend.result.Batch.carried(1));
         integer.batch(one(i, 1L));
         assertThrows(com.legend.error.NotImplementedException.class, integer::end);
     }

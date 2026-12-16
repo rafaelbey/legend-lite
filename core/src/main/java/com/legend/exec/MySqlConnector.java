@@ -23,4 +23,18 @@ final class MySqlConnector extends MariaDbConnector {
     public String jdbcProduct() {
         return "MySQL";
     }
+
+    /** {@inheritDoc} 0: the same driver as MariaDB's, not run on MySQL's server (the serving path's step 4,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
+
+    /** {@inheritDoc} No: its driver is MariaDB's, not run on MySQL's server, and it asks no fetch size
+     *  ({@link #fetchRows}). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

@@ -194,7 +194,10 @@ class OneSeamLedgerTest {
             // one check, StepAfterInlining.checked, no hook); a shrink)
             // (com.legend.planner.Edition, 1: deleted build 4 of the one-edition program, 2026-12-04 with PlanEnv's check -- the edition the type-checker's alone;
             // a down move)
-            Map.entry("com.legend.result.ResultSink", 5),
+            // 5 -> 4 (2026-12-15, the serving path's phase 5, the one batch; a shrink): Batcher#row is deleted,
+            // the reader a row at a time with it (the plan's 5.4) -- the batcher hands a filled batch on
+            // (Batcher#batch) and no longer builds one from rows, so its two calls of ResultSink.batch are one
+            Map.entry("com.legend.result.ResultSink", 4),
             Map.entry("com.legend.server.LegendHttpServer$Mount", 1),
             Map.entry("com.legend.server.LegendHttpServer$Routes", 3),
             Map.entry("com.legend.server.LiteV1Api$Models", 6),

@@ -12,9 +12,16 @@ import java.util.Objects;
  * own variant: {@code LocalH2} is not {@code InMemory}) and its authentication (each kept distinct: references, never a
  * secret -- a vault key or a {@code kind:key} reference read at open). Exec's connector renders the URL at open. The
  * planner copies it from the model's definition ({@code planner/ConnectionPlans}).
+ *
+ * <p>{@code queryTimeOutInSeconds}: the connection's, as declared, or null where it declares none. Exec bounds a run
+ * that reaches the connection by it, from the run's start: the run is stopped at its deadline or at this, whichever
+ * comes first (the serving path's follow-up, ruled by the user 2026-12-13: "1 - B yes"; register row
+ * {@code connection-query-timeout-bounds-the-run}); 0 bounds nothing, as a driver's query timeout of 0 does, and a
+ * negative one is refused when a run reaches it ({@code exec.PlanRunner.bound}).
  */
 public record Connection(String qualifiedName, @com.legend.base.Nullable String storeName, DatabaseType databaseType,
-        ConnectionSpecification specification, AuthenticationSpec authentication) {
+        ConnectionSpecification specification, AuthenticationSpec authentication,
+        @com.legend.base.Nullable Long queryTimeOutInSeconds) {
 
     public Connection {
         Objects.requireNonNull(qualifiedName, "Qualified name cannot be null");

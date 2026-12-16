@@ -48,6 +48,27 @@ public final class PlantedRandomUuid {
         }
     }
 
+    /** A value drawn from the thread's generator (2026-12-13, PR #276: the rule knew a {@code Random} by its type
+     *  alone, and its import holds no class of the JDK's, so {@code ThreadLocalRandom} passed it). */
+    public static final class Drawn {
+        private Drawn() {
+        }
+
+        public static long drawn() {
+            return java.util.concurrent.ThreadLocalRandom.current().nextLong();
+        }
+    }
+
+    /** A value drawn from a secure generator (the same day, the same reason). */
+    public static final class DrawnSecurely {
+        private DrawnSecurely() {
+        }
+
+        public static long drawn() {
+            return new java.security.SecureRandom().nextLong();
+        }
+    }
+
     /** An id built by the constructor's reference, never called (2026-11-13, the orchestrator's completion B:
      *  {@code callConstructor} saw calls alone). */
     public static final class BuiltByReference {

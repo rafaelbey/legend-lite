@@ -4,13 +4,13 @@
 package com.legend.planner;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -89,7 +89,7 @@ class MixedListConformanceTest {
                 } catch (com.legend.sql.DialectCapability refusedByName) {
                     continue;
                 }
-                try (Connection conn = backend.open()) {
+                try (Sessions.Session conn = backend.openSession()) {
                     assertEquals(c.getValue(), PlanCases.write(plan, conn, Map.of(), PlanCases.Written.JSON::writer),
                             backend.type() + ": " + c.getKey());
                 }
@@ -174,7 +174,7 @@ class MixedListConformanceTest {
         for (String q : new String[] {"|let n = 9007199254740990 + 3; ['b', $n, 9007199254740991]->sort();",
                 "|let n = 9007199254740990 + 3; [$n, 0.5]->max();"}) {
             ExecutionPlan plan = Compiler.query(Compiler.compileModel(model), q).executionPlan(StorelessRuntime.RUNTIME);
-            try (Connection conn = backend.open()) {
+            try (Sessions.Session conn = backend.openSession()) {
                 // the database raises MIXED_RANK_INEXACT, worded by its kind: lite's own sentence, its facts the
                 // operands (stage B's BE-P, 2026-11-21: until then VALUE_NOT_HELD, its place prose)
                 com.legend.error.DataError e = assertThrows(com.legend.error.DataError.class,
@@ -184,7 +184,7 @@ class MixedListConformanceTest {
         }
         ExecutionPlan within = Compiler.query(Compiler.compileModel(model),
                 "|let n = 9007199254740980 + 3; [$n, 0.5]->max();").executionPlan(StorelessRuntime.RUNTIME);
-        try (Connection conn = backend.open()) {
+        try (Sessions.Session conn = backend.openSession()) {
             assertEquals("[{\"value\":9007199254740983}]",
                     PlanCases.write(within, conn, Map.of(), PlanCases.Written.JSON::writer));
         }

@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class M2M2RTabularTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     // ==================== Pure Model ====================
 
@@ -197,9 +196,9 @@ class M2M2RTabularTest {
     // ==================== Setup ====================
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
-        try (Statement stmt = connection.createStatement()) {
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                     CREATE TABLE T_RAW_PERSON (
                         ID INTEGER PRIMARY KEY,
@@ -218,7 +217,7 @@ class M2M2RTabularTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -226,7 +225,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("String concat: project(~[fullName])")
-    void testProjectFullName() throws SQLException {
+    void testProjectFullName() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -247,7 +246,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Multi-column: project(~[fullName, upperLastName])")
-    void testProjectMultipleColumns() throws SQLException {
+    void testProjectMultipleColumns() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName, upper:x|$x.upperLastName])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -267,7 +266,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("toUpper only: project(~[upper])")
-    void testProjectUpperOnly() throws SQLException {
+    void testProjectUpperOnly() {
         String query = "model::Person.all()->project(~[upper:x|$x.upperLastName])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -289,7 +288,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Filter on concat: project(~[fullName])->filter(startsWith('J'))")
-    void testProjectWithFilter() throws SQLException {
+    void testProjectWithFilter() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName])->filter(x|$x.fullName->startsWith('J'))";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -306,7 +305,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Filter on toUpper: project(~[upper])->filter(contains('SM'))")
-    void testFilterOnUpperColumn() throws SQLException {
+    void testFilterOnUpperColumn() {
         String query = "model::Person.all()->project(~[upper:x|$x.upperLastName])->filter(x|$x.upper->contains('SM'))";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -320,7 +319,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Conditional: ageGroup via if/else")
-    void testConditionalAgeGroup() throws SQLException {
+    void testConditionalAgeGroup() {
         String query = "model::PersonView.all()->project(~[name:x|$x.firstName, group:x|$x.ageGroup])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -341,7 +340,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Conditional: salaryBand via if/else")
-    void testConditionalSalaryBand() throws SQLException {
+    void testConditionalSalaryBand() {
         String query = "model::PersonWithSalary.all()->project(~[name:x|$x.firstName, band:x|$x.salaryBand])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -364,7 +363,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Passthrough: $src.firstName (no transform, just pass-through)")
-    void testPassthroughProperty() throws SQLException {
+    void testPassthroughProperty() {
         String query = "model::PersonView.all()->project(~[name:x|$x.firstName])";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -386,7 +385,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Sort: project(~[fullName])->sort(asc(fullName))")
-    void testSortOnM2MColumn() throws SQLException {
+    void testSortOnM2MColumn() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName])->sort(ascending(~fullName))";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -402,7 +401,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("GroupBy: count per ageGroup")
-    void testGroupByOnConditional() throws SQLException {
+    void testGroupByOnConditional() {
         String query = "model::PersonView.all()->project(~[group:x|$x.ageGroup, name:x|$x.firstName])->groupBy(~[group], ~cnt:x|$x.name:y|$y->count())";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -422,7 +421,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("GroupBy: count per salaryBand")
-    void testGroupByOnSalaryBand() throws SQLException {
+    void testGroupByOnSalaryBand() {
         String query = "model::PersonWithSalary.all()->project(~[band:x|$x.salaryBand, name:x|$x.firstName])->groupBy(~[band], ~cnt:x|$x.name:y|$y->count())";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -445,7 +444,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Distinct: unique ageGroups")
-    void testDistinctOnM2M() throws SQLException {
+    void testDistinctOnM2M() {
         String query = "model::PersonView.all()->project(~[group:x|$x.ageGroup])->distinct()";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -464,7 +463,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Sort + take: top 2 fullNames alphabetically")
-    void testSortAndTake() throws SQLException {
+    void testSortAndTake() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName])->sort(ascending(~fullName))->take(2)";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -476,7 +475,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Sort desc + take: top 2 fullNames reverse")
-    void testSortDescAndTake() throws SQLException {
+    void testSortDescAndTake() {
         String query = "model::Person.all()->project(~[fullName:x|$x.fullName])->sort(descending(~fullName))->take(2)";
 
         Lean.Result result = Lean.run(PURE_MODEL, query, "test::TestRuntime", connection);
@@ -490,7 +489,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Extend: add computed column on M2M output")
-    void testExtendOnM2MOutput() throws SQLException {
+    void testExtendOnM2MOutput() {
         // Extend M2M projected output with a new computed column
         String query = "model::PersonView.all()->project(~[name:x|$x.firstName, group:x|$x.ageGroup])->extend(~label:x|$x.name->toOne() + '_' + $x.group->toOne())";
 
@@ -512,7 +511,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Full chain: project → filter → sort → take")
-    void testFullPipelineChain() throws SQLException {
+    void testFullPipelineChain() {
         // PersonView: project ageGroup → filter only Adults → sort by name → take top 2
         String query = "model::PersonView.all()" +
                 "->project(~[name:x|$x.firstName, group:x|$x.ageGroup])" +
@@ -535,7 +534,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Chained M2M: PersonSummary (src=Person, src=RawPerson)")
-    void testChainedM2M() throws SQLException {
+    void testChainedM2M() {
         // PersonSummary.name resolves through Person.fullName → $src.firstName + ' ' + $src.lastName
         // PersonSummary.nameUpper resolves through Person.upperLastName → $src.lastName->toUpper()
         String query = "model::PersonSummary.all()->project(~[n:x|$x.name, u:x|$x.nameUpper])";
@@ -568,7 +567,7 @@ class M2M2RTabularTest {
 
     @Test
     @DisplayName("Chained M2M + filter: PersonSummary filtered by name")
-    void testChainedM2MWithFilter() throws SQLException {
+    void testChainedM2MWithFilter() {
         String query = "model::PersonSummary.all()" +
                 "->project(~[n:x|$x.name])" +
                 "->filter(x|$x.n->startsWith('J'))" +

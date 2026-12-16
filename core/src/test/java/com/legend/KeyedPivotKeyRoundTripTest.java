@@ -3,7 +3,9 @@
 
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
@@ -12,8 +14,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,8 +44,8 @@ class KeyedPivotKeyRoundTripTest {
      *  {@code V}, over the rows {@code inserts}: each per-key column's name and value. */
     private static List<List<Object>> pivoted(DatabaseType type, String kType, String modelType, String inserts)
             throws Exception {
-        try (Connection c = TestBackends.of(type).open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(type).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE T (K " + kType + ", V INTEGER)");
                 st.execute("INSERT INTO T VALUES " + inserts);
             }

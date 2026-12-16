@@ -32,7 +32,7 @@ class SideShapesHoldingTest {
             }
 
             @Override
-            public void columns(List<ExecutionPlan.Column> columns) {
+            public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
                 told.add("columns");
             }
 
@@ -49,7 +49,7 @@ class SideShapesHoldingTest {
         UUID id = UUID.fromString("00000000-0000-4000-8000-000000000003");
         ResultSink held = SideShapes.holding(receiver, true, 0, "[0..1]");
         held.answers(com.legend.result.Answer.unstated(ExecutionPlan.TdsResult.Shape.VALUE, id));
-        held.columns(List.of());
+        held.columns(List.of(), com.legend.result.Batch.carried(0));
         held.end();
         assertEquals(List.of(ExecutionPlan.TdsResult.Shape.VALUE, id, "columns", "end"), told);
     }

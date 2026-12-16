@@ -31,6 +31,10 @@ import java.util.Objects;
  * @param authentication how to authenticate
  * @param data           the connection's data beyond its address ({@link ConnectionData}): {@link ConnectionData#declared}
  *                       as the model declares it, a door's where the door overlays its model's connections (2026-12-06)
+ * @param queryTimeOutInSeconds the connection's {@code queryTimeOutInSeconds} as it declares it, or null where it
+ *                       declares none: a bound on the time of a run that reaches it, from the run's start (the serving
+ *                       path's follow-up, ruled by the user 2026-12-13, "1 - B yes"; register row
+ *                       {@code connection-query-timeout-bounds-the-run}); kept as written, its meaning exec's
  */
 public record ConnectionDefinition(
         String qualifiedName,
@@ -39,7 +43,8 @@ public record ConnectionDefinition(
         ConnectionSpecification specification,
         AuthenticationSpec authentication,
         List<String> rowMappers,
-        ConnectionData data) implements PackageableElement {
+        ConnectionData data,
+        @com.legend.base.Nullable Long queryTimeOutInSeconds) implements PackageableElement {
 
     public ConnectionDefinition {
         Objects.requireNonNull(qualifiedName, "Qualified name cannot be null");
@@ -56,7 +61,7 @@ public record ConnectionDefinition(
             DatabaseType databaseType, ConnectionSpecification specification, AuthenticationSpec authentication,
             List<String> rowMappers) {
         this(qualifiedName, storeName, databaseType, specification, authentication, rowMappers,
-                ConnectionData.declared(qualifiedName));
+                ConnectionData.declared(qualifiedName), null);
     }
 
     /** The name a project resolves a connection written inside a runtime by (2026-12-06, the user: "if there is a
@@ -71,7 +76,7 @@ public record ConnectionDefinition(
     /** This connection with a door's {@code data} (an overlay of the door's model, never the model's text). */
     public ConnectionDefinition withData(ConnectionData data) {
         return new ConnectionDefinition(qualifiedName, storeName, databaseType, specification, authentication,
-                rowMappers, data);
+                rowMappers, data, queryTimeOutInSeconds);
     }
 
     /** A connection that declares no post-processor that maps its tables (the common form). */

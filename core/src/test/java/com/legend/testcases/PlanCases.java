@@ -3,9 +3,9 @@
 
 package com.legend.testcases;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 
-import java.sql.Connection;
 import java.util.List;
 
 
@@ -250,9 +250,9 @@ public final class PlanCases {
     /** {@code plan}'s TYPED answer on {@code c} (the target's setup run on {@code c} first), each row on its own line,
      *  its cells comma-joined in Pure's print forms ({@code result.CellText.pure}: the writers' one rule), a null
      *  {@code null}: the value text a judge of a value compares. */
-    public static String pureText(ExecutionPlan plan, Connection c) throws java.io.IOException {
+    public static String pureText(ExecutionPlan plan, Sessions.Session c) throws java.io.IOException {
         com.legend.testing.PlanRows rows = com.legend.testing.PlanRows.of(plan, java.util.Map.of(),
-                com.legend.exec.PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c), plan.answerSql().target()), java.util.UUID.randomUUID());
+                com.legend.exec.PlanSessions.acquired(c, plan.answerSql().target()), java.util.UUID.randomUUID());
         StringBuilder out = new StringBuilder();
         for (List<Object> row : rows.rows()) {
             out.append(out.isEmpty() ? "" : "\n");
@@ -267,23 +267,23 @@ public final class PlanCases {
 
     /** Today's path's answer to {@code query} on {@code c}, as the server runs a query (the result boundary program's
      *  {@code Execution.run}, the session as the caller set it up), written in {@code written}. */
-    public static String today(String model, String query, String runtime, Connection c, Written written)
+    public static String today(String model, String query, String runtime, Sessions.Session c, Written written)
             throws java.io.IOException {
         java.io.StringWriter out = new java.io.StringWriter();
-        com.legend.Execution.run(model, query, runtime, com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)), written.output(out));
+        com.legend.Execution.run(model, query, runtime, com.legend.exec.SessionSource.given(c),
+                com.legend.exec.PlanSessions.of(c), written.output(out));
         return out.toString();
     }
 
     /** {@code plan}'s TYPED answer run by the runner on {@code c} with {@code values}, the target's setup run on
      *  {@code c} first, and written by the writer {@code writerOf} makes for the answer's shape (lite's CSV, its JSON
      *  rows: docs/RESULT_BOUNDARY_PROGRAM_2026_10_26.md, the end state of 2026-10-27). */
-    public static String write(ExecutionPlan plan, Connection c, java.util.Map<String, ?> values,
+    public static String write(ExecutionPlan plan, Sessions.Session c, java.util.Map<String, ?> values,
             java.util.function.BiFunction<java.io.Writer, ExecutionPlan.TdsResult.Shape, com.legend.result.ResultSink>
                     writerOf) throws java.io.IOException {
         java.io.StringWriter out = new java.io.StringWriter();
         com.legend.exec.PlanRunner.stream(plan, values,
-                com.legend.exec.PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c), plan.answerSql().target()), writerOf.apply(out, plan.answerShape()), java.util.UUID.randomUUID());
+                com.legend.exec.PlanSessions.acquired(c, plan.answerSql().target()), writerOf.apply(out, plan.answerShape()), java.util.UUID.randomUUID());
         return out.toString();
     }
 

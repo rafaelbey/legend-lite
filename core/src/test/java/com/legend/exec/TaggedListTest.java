@@ -15,7 +15,6 @@ import com.legend.testbackend.StorelessRuntime;
 import com.legend.values.PureDateLiteral;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,15 +53,15 @@ class TaggedListTest {
     }
 
     /** {@code q}'s typed rows through its plan, run on {@code c}: each row's one cell. */
-    private static List<Object> values(Connection c, String q) throws Exception {
+    private static List<Object> values(Sessions.Session c, String q) throws Exception {
         ExecutionPlan plan = query(q).executionPlan("s::RT");
         PlanRoundTrip.assertRoundTrips(plan, q);
-        return com.legend.testing.PlanRows.of(plan, java.util.Map.of(), (plan.sendsTheAnswer() ? PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c),
-                plan.answerSql().target()) : PlanSessions.of(com.legend.testbackend.TestSessions.over(c))), java.util.UUID.randomUUID()).rows()
+        return com.legend.testing.PlanRows.of(plan, java.util.Map.of(), (plan.sendsTheAnswer() ? PlanSessions.acquired(c,
+                plan.answerSql().target()) : PlanSessions.of(c)), java.util.UUID.randomUUID()).rows()
                 .stream().map(r -> r.get(0)).toList();
     }
 
-    private static Object value(Connection c, String q) throws Exception {
+    private static Object value(Sessions.Session c, String q) throws Exception {
         List<Object> vs = values(c, q);
         assertEquals(1, vs.size(), q + " answered " + vs);
         return vs.get(0);
@@ -87,7 +86,7 @@ class TaggedListTest {
 
     @Test
     void theElementsAreReadInTheirOwnKinds() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(1L, "a", true, 2.5d, PureDateLiteral.parse("2014-02-01")),
                     values(c, "|[1, 'a', true, 2.5, %2014-02-01]"));
             // a Number mix at a root keeps each element's kind (the Integer stays an Integer)
@@ -99,7 +98,7 @@ class TaggedListTest {
 
     @Test
     void sortOrdersByPuresCompare_dedupKeepsTheFirstOfEachKind() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // the PCT cases: sort::testMixedSortNoComparator, removeDuplicates::...MixedTypes, ...Explicit
             assertEquals(List.of(-2.0d, 1L, 5.0d, 171L, 342L), values(c, "|[342, 5.0, -2.0, 171, 1]->sort()"));
             assertEquals(List.of(1L, 2L, 3L, "1", "3"),
@@ -118,7 +117,7 @@ class TaggedListTest {
 
     @Test
     void membershipIsByTheNeedlesKind() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             String col = "[1, 2, 5, 2, 'a', true, %2014-02-01, 'c']";
             assertEquals(true, value(c, "|" + col + "->contains(1)"));
             assertEquals(true, value(c, "|" + col + "->contains('a')"));
@@ -153,7 +152,7 @@ class TaggedListTest {
         // read as a LIST parameter; such a list is compared on the variant lane today, its parameter bound once)
         String parameter = query("{s:String[1] | 'a'->in([$s, 1])}").plan("s::RT").sql();
         assertEquals(1, parameter.chars().filter(ch -> ch == '?').count(), parameter);
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(true, value(c, "|%2014-02-01->in(" + col + ")"));
             assertEquals(false, value(c, "|%2014-02-02->in(" + col + ")"));
             assertEquals(true, value(c, "|2.5->in(" + col + ")"));
@@ -174,7 +173,7 @@ class TaggedListTest {
 
     @Test
     void indexingSizeAndPrintReadTheKinds() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("a", value(c, "|[1, 'a']->at(1)"));
             assertEquals(1L, value(c, "|[1, 'a']->at(0)"));
             assertEquals(1L, value(c, "|[1, 'a', true]->first()"));
@@ -196,7 +195,7 @@ class TaggedListTest {
         // (eq.pure: assertFalse(eq('a', TestEnum1.SECOND))) nor with a number (assertFalse(eq(TestEnum1.FIRST, 1)))
         QueryPlan plan = query("|[s::Colour.RED, 1, 'RED']").plan("s::RT");
         assertEquals("TAGGED<s::Colour VARCHAR, Integer BIGINT, String VARCHAR>", plan.columns().get(0).slot());
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of("RED", 1L, "RED"), values(c, "|[s::Colour.RED, 1, 'RED']"));
             assertEquals(true, value(c, "|[s::Colour.RED, 1]->contains(s::Colour.RED)"));
             assertEquals(false, value(c, "|[s::Colour.RED, 1]->contains(s::Colour.GREEN)"));
@@ -218,7 +217,7 @@ class TaggedListTest {
         // date-time by its instant whatever precision it was written at (S399). Until then a Decimal at another scale
         // and a DateTime at another written precision were other kinds inside a mixed list (legend-pure's
         // BigDecimal.equals and its date's subsecond text; the L1 audit's findings 1 and 2, 2026-10-29)
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(false, value(c, "|[1.5D, 12.25D] == [1.5D, 99.99D]"));
             assertEquals(true, value(c, "|[1.5D, 12.25D] == [1.5D, 12.25D]"));
             assertEquals(true, value(c, "|[1.5D, 'a'] == [1.50D, 'a']"));
@@ -256,7 +255,7 @@ class TaggedListTest {
 
     @Test
     void mapAndAnEmptyElement() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // map over a mixed list: the lambda's parameter is the element, in its kind (finding 7)
             assertEquals(List.of("1", "a", "true"), values(c, "|[1, 'a', true]->map(x | $x->toString())"));
             // (an element that may be empty, [$optional, 'a', ...], keeps its present positions
@@ -269,7 +268,7 @@ class TaggedListTest {
     @Test
     void aMixedListFiltersByItsElements() throws Exception {
         // filter over a mixed list (the L2 audit's finding 12): the predicate's parameter is the element
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of("a"), values(c, "|[1, 'a', 2]->filter(x | $x == 'a')"));
             assertEquals(2L, value(c, "|[1, 'a', 2]->filter(x | $x != 'a')->size()"));
         }
@@ -283,7 +282,7 @@ class TaggedListTest {
         // their digits. (Until that ruling an Integer and a Decimal were never equal either, the ruling of
         // 2026-11-24; compiled legend-pure compares two numbers of different kinds by their texts, so 3 == 3D is
         // true there too, and 1.5 == 1.5D, which stays false here: a recorded difference.)
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // an exact number against a Float: never
             assertEquals(false, value(c, "|[1, 'a']->contains(1.0)"));
             assertEquals(false, value(c, "|[1, 'a'] == [1.0, 'a']"));
@@ -311,7 +310,7 @@ class TaggedListTest {
         // slice 6.2: a value whose static type names no kind (Number, Any, the abstract Date) was refused against a
         // mixed list ("whose kind only its runtime value names"); it compares by the type it holds where that is
         // known -- an upcast is the value as it is, so its kind is the kind of what was cast
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(true, value(c, "|[1, 'a']->contains(1->cast(@Number))"));
             assertEquals(false, value(c, "|[1.0, 'a']->contains(1->cast(@Number))"));
             assertEquals(true, value(c, "|1.5->cast(@Number)->in([1.5, 'a'])"));
@@ -341,7 +340,7 @@ class TaggedListTest {
         // slice 6.2 (the user's ruling of 2026-11-25): 3 and 3.0 are two values of two types, so a sort orders them
         // one way whatever order they were written in -- by value, then Integer, Float, Decimal (until then a tie
         // kept the list's order: [3.0, 3, 1]->sort() answered [1, 3.0, 3])
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("[1, 3, 3.0]", String.valueOf(values(c, "|[3, 3.0, 1]->sort()")));
             assertEquals("[1, 3, 3.0]", String.valueOf(values(c, "|[3.0, 3, 1]->sort()")));
             assertEquals("[3, 3.0, a]", String.valueOf(values(c, "|[3.0, 'a', 3]->sort()")));

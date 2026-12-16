@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
@@ -10,7 +11,6 @@ import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,7 +53,7 @@ class FloatAndDecimalTest {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
         List<String> wrong = new ArrayList<>();
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (Calc calc : CALCS) {
                 Object floatLiteral = run(model, c, literal(calc, ""));
                 Object floatColumn = run(model, c, column(calc, "Float", ""));
@@ -149,7 +149,7 @@ class FloatAndDecimalTest {
                 + ")->select(~v)->from(" + StorelessRuntime.RUNTIME + ")";
     }
 
-    private static Object run(String model, Connection c, String query) {
+    private static Object run(String model, Sessions.Session c, String query) {
         try {
             return Lean.run(model, query, StorelessRuntime.RUNTIME, c).rows().get(0).get(0);
         } catch (RuntimeException refused) {

@@ -3,6 +3,8 @@
 
 package com.legend.lowering;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,10 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.SqlIslandCases;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -38,24 +36,24 @@ class CorrelatedComputedColumnTest {
     private static final String MODEL =
             SqlIslandCases.model(PLATFORM.connectionBody());
     private static final String EMP = "tb('store::HR.EMP')";
-    private static Connection session;
+    private static Sessions.Session session;
 
     @BeforeAll
-    static void seed() throws SQLException {
-        session = PLATFORM.open();
-        try (Statement s = session.createStatement()) {
+    static void seed() {
+        session = PLATFORM.openSession();
+        try (Fixture s = Fixture.on(session)) {
             s.execute(SqlIslandCases.table(PLATFORM));
             s.execute("INSERT INTO EMP VALUES " + SqlIslandCases.ROWS);
         }
     }
 
     @AfterAll
-    static void close() throws SQLException {
+    static void close() {
         session.close();
     }
 
     /** The island's answer to {@code sql} (its tables spelled through the source function) as rows of cell texts. */
-    private static List<List<String>> island(String sql) throws SQLException {
+    private static List<List<String>> island(String sql) {
         Lean.Result result = Lean.run(MODEL, "|#SQL{" + sql + "}#",
                 SqlIslandCases.RUNTIME, session);
         List<List<String>> rows = new ArrayList<>();
@@ -70,14 +68,14 @@ class CorrelatedComputedColumnTest {
     }
 
     /** The platform database's own answer to the same SQL over the same table: the referee, no snap needed. */
-    private static List<List<String>> direct(String sql) throws SQLException {
+    private static List<List<String>> direct(String sql) {
         List<List<String>> rows = new ArrayList<>();
-        try (Statement s = session.createStatement(); ResultSet rs = s.executeQuery(sql.replace(EMP, "EMP"))) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture s = Fixture.on(session); Fixture.Read rs = s.read(sql.replace(EMP, "EMP"))) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 List<String> cells = new ArrayList<>();
                 for (int i = 1; i <= n; i++) {
-                    cells.add(SqlIslandCases.cell(rs.getObject(i)));
+                    cells.add(SqlIslandCases.cell(rs.value(i)));
                 }
                 rows.add(cells);
             }
@@ -87,7 +85,7 @@ class CorrelatedComputedColumnTest {
 
     @Test
     @DisplayName("a correlated subquery's select list reads the outer row inside an expression")
-    void theOuterRowInsideAnExpression() throws SQLException {
+    void theOuterRowInsideAnExpression() {
         for (String sql : List.of(
                 "SELECT e.ID, (SELECT max(x.age) + e.ID FROM " + EMP + " x) AS s FROM " + EMP + " e ORDER BY e.ID",
                 "SELECT e.ID, (SELECT max(x.age) + e.age FROM " + EMP + " x WHERE x.dept = e.dept) AS s FROM " + EMP
@@ -105,7 +103,7 @@ class CorrelatedComputedColumnTest {
 
     @Test
     @DisplayName("the plain-Pure spelling: an extend inside a correlated relation reads the enclosing row")
-    void thePlainPureSpelling() throws SQLException {
+    void thePlainPureSpelling() {
         // each person's top order amount plus the person's own id; no order is SQL's NULL
         Lean.Result result = Lean.run(MODEL, """
                 |#TDS
@@ -130,7 +128,7 @@ class CorrelatedComputedColumnTest {
 
     @Test
     @DisplayName("a column named like the base's resolves to the enclosing row it reads, never the base's")
-    void aSameNamedColumnIsTheEnclosingRows() throws SQLException {
+    void aSameNamedColumnIsTheEnclosingRows() {
         // the inner relation has an `id` too: $p.id is the outer person's, never the order's
         Lean.Result result = Lean.run(MODEL, """
                 |#TDS

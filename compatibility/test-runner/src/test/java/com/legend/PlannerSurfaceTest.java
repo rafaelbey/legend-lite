@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 
 import static com.legend.PlannerSurfaceTest.Kind.AUTHORED_SQL;
 import static com.legend.PlannerSurfaceTest.Kind.CALLBACK;
+import static com.legend.PlannerSurfaceTest.Kind.CONTROL;
 import static com.legend.PlannerSurfaceTest.Kind.MODEL;
 import static com.legend.PlannerSurfaceTest.Kind.OUTPUT;
 import static com.legend.PlannerSurfaceTest.Kind.SESSION;
@@ -131,6 +132,9 @@ class PlannerSurfaceTest {
         SESSION,
         /** Where a run's answer is written: a format and a stream, data. */
         OUTPUT,
+        /** A run's control, by which its caller may stop the run from another thread (2026-12-12, the serving path's
+         *  step 3, D7 of its plan: data the caller sets and the run reads; it carries no value and no SQL). */
+        CONTROL,
         /** A person's own statement: Studio's SQL playground, {@code authored.text}, alone. */
         AUTHORED_SQL
     }
@@ -1146,9 +1150,10 @@ class PlannerSurfaceTest {
             Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Output)",
                     List.of(LAMBDA, NAME, OPTION, OUTPUT)),
             // the run's parameter values, bound at run (the edge program's H7, 24ac6394a8, 2026-11-17: lite's query/run;
-            // this row added 2026-11-17 by the HOST stream, the overload having landed without it)
-            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output)",
-                    List.of(LAMBDA, NAME, OPTION, VALUE, OUTPUT)),
+            // this row added 2026-11-17 by the HOST stream, the overload having landed without it); the run's control
+            // since 2026-12-12 (the serving path's step 3: the server's request's, which its transport stops)
+            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
+                    List.of(LAMBDA, NAME, OPTION, VALUE, OUTPUT, CONTROL)),
             // TestExecution: a test body planned, then run, its verdicts to the caller's listener and the referee
             Map.entry("TestExecution#planBody(TypedQuery, String, ExecuteOptions)", List.of(LAMBDA, NAME, OPTION)),
             // a test body's facts, data, before it is planned (C5-J item 2, 2026-11-15): the record its plan carries
@@ -1272,8 +1277,9 @@ class PlannerSurfaceTest {
             Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, Output)", QueryRoad.REFUSES_RAW_SQL),
             Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Output)",
                     QueryRoad.REFUSES_RAW_SQL),
-            // H7's values-taking overload (24ac6394a8; its row 2026-11-17, the HOST stream)
-            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output)",
+            // H7's values-taking overload (24ac6394a8; its row 2026-11-17, the HOST stream; the run's control since
+            // 2026-12-12, the serving path's step 3)
+            Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
                     QueryRoad.REFUSES_RAW_SQL),
             Map.entry("TestExecution#planBody(TypedQuery, String, ExecuteOptions)", QueryRoad.TEST_ROAD),
             // it reads facts of the body and plans nothing (C5-J item 2, 2026-11-15)
@@ -1715,15 +1721,26 @@ class PlannerSurfaceTest {
     static List<String> pythonViolations(String plannerSource, List<String> packageSources, String headlessSource) {
         List<String> out = new ArrayList<>();
         Map<String, List<String>> rows = new TreeMap<>();
-        Matcher row = Pattern.compile("(?m)^    '(\\w+)': \\('(lite_\\w+)', lambda m: \\((.*)\\)\\),$")
+        // 2026-11-23, #133, the Python tooling (Ruff's formatter held on python/, //tools/format:format_test): the
+        // package's strings are double-quoted and its long literals one element a line, so the patterns here and the
+        // splices below (pyNotPlanning, pythonsSurfaceRefusesAPlantedKindAndCall) read that spelling. What each one
+        // reads, and every listing it is held to, is unchanged.
+        Matcher row = Pattern.compile("(?m)^    \"(\\w+)\": \\(\"(lite_\\w+)\", lambda m: \\((.*)\\)\\),$")
                 .matcher(plannerSource);
         while (row.find()) {
             List<String> r = new ArrayList<>(List.of(row.group(2)));
-            Matcher f = Pattern.compile("m\\['(\\w+)'\\]").matcher(row.group(3));
+            Matcher f = Pattern.compile("m\\[\"(\\w+)\"\\]").matcher(row.group(3));
             while (f.find()) {
                 r.add(f.group(1));
             }
             rows.put(row.group(1), r);
+        }
+        // 2026-11-23, #133, the Python tooling: Ruff's formatter wraps a row longer than its width over several lines,
+        // which the one-line pattern above does not read -- so a row opened and not read is named, never passed over
+        for (String opened : found(plannerSource, "(?m)^    \"(\\w+)\": \\(")) {
+            if (!rows.containsKey(opened)) {
+                out.add("a Python planner kind's row not written on one line: " + opened);
+            }
         }
         listedAs(out, "a Python planner kind", rows.keySet(), PY_KINDS.keySet());
         rows.forEach((kind, r) -> {
@@ -1749,7 +1766,7 @@ class PlannerSurfaceTest {
             }
         });
         listedAs(out, "a Python refused kind", found(plannerSource.substring(plannerSource.indexOf("REFUSED")),
-                "\\n    '(\\w+)': \""), PY_REFUSED);
+                "\\n    \"(\\w+)\": \""), PY_REFUSED);
         // every native name the package spells
         Set<String> names = new TreeSet<>();
         for (String text : packageSources) {
@@ -1766,7 +1783,7 @@ class PlannerSurfaceTest {
         }
         // the bridge
         String calls = pythonBody(headlessSource, headlessSource.indexOf("def _calls("));
-        listedAs(out, "a bridge call", found(calls, "'(\\w+)': self\\._\\w+"), BRIDGE_CALLS.keySet());
+        listedAs(out, "a bridge call", found(calls, "\"(\\w+)\": self\\._\\w+"), BRIDGE_CALLS.keySet());
         for (String call : BRIDGE_STATEMENTS) {
             int at = headlessSource.indexOf("async def _" + call + "(");
             String body = at < 0 ? "" : pythonBody(headlessSource, at);
@@ -2284,7 +2301,7 @@ class PlannerSurfaceTest {
         StringBuilder edge = new StringBuilder();
         for (com.legend.server.LegendHttpServer.Routes r : com.legend.edge.EdgeServer.UPSTREAM.routes(
                 new com.legend.server.LegendHttpServer.Context(com.legend.server.LegendHttpServer.NO_SOURCES, null,
-                        null))) {
+                        null)).modules()) {
             edge.append("\n        route(\"").append(r.prefix()).append("\", edge);");
         }
         return read(HTTP_SOURCE) + edge;
@@ -2435,8 +2452,9 @@ class PlannerSurfaceTest {
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null)),
                 Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Output)",
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, null)),
-                Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output)",
-                        () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, Map.of(), null))));
+                Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
+                        () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, Map.of(), null,
+                                new com.legend.base.RunControl()))));
         Set<String> refusing = new TreeSet<>();
         QUERY_ROADS.forEach((sig, road) -> {
             if (road == QueryRoad.REFUSES_RAW_SQL) {
@@ -2506,10 +2524,10 @@ class PlannerSurfaceTest {
 
     /** {@code _NOT_PLANNING}'s names, as _library.py writes its frozenset. */
     static Set<String> pyNotPlanning(String library) {
-        Matcher m = Pattern.compile("_NOT_PLANNING = frozenset\\(\\{([^}]*)\\}\\)", Pattern.DOTALL).matcher(library);
+        Matcher m = Pattern.compile("_NOT_PLANNING = frozenset\\(\\s*\\{([^}]*)\\}\\s*\\)", Pattern.DOTALL).matcher(library);
         assertTrue(m.find(), "_NOT_PLANNING is read");
         Set<String> out = new TreeSet<>();
-        Matcher name = Pattern.compile("'([^']*)'").matcher(m.group(1));
+        Matcher name = Pattern.compile("\"([^\"]*)\"").matcher(m.group(1));
         while (name.find()) {
             out.add(name.group(1));
         }
@@ -2526,7 +2544,8 @@ class PlannerSurfaceTest {
         expected.addAll(PY_NOT_PLANNING_EXEMPT.keySet());
         assertEquals(expected, pyNotPlanning(read(PY_LIBRARY)));
         // the check bites: a planner entry let through is named
-        String planted = read(PY_LIBRARY).replace("'lite_release_model',", "'lite_release_model', 'lite_plan_json_held',");
+        String planted = read(PY_LIBRARY).replace("\"lite_release_model\",",
+                "\"lite_release_model\", \"lite_plan_json_held\",");
         assertTrue(pyNotPlanning(planted).contains("lite_plan_json_held"), "the splice's anchor");
         assertTrue(!expected.equals(pyNotPlanning(planted)));
     }
@@ -2543,10 +2562,10 @@ class PlannerSurfaceTest {
      *  statement-carrying bridge call that skips the bridge's check. */
     @Test
     void pythonsSurfaceRefusesAPlantedKindAndCall() {
-        String planner = read(PY_PLANNER).replace("    'warm': (", "    'runSql': ('lite_run_sql', lambda m: (m['sql'],)),\n"
-                + "    'warm': (");
-        String headless = read(PY_HEADLESS).replace("'engine': self._engine}", "'engine': self._engine,"
-                + " 'run': self._run}").replace("statement = across_the_bridge(sql, \"the hosted DataCube's query\","
+        String planner = read(PY_PLANNER).replace("    \"warm\": (",
+                "    \"runSql\": (\"lite_run_sql\", lambda m: (m[\"sql\"],)),\n    \"warm\": (");
+        String headless = read(PY_HEADLESS).replace("\"engine\": self._engine,",
+                "\"engine\": self._engine, \"run\": self._run,").replace("statement = across_the_bridge(sql, \"the hosted DataCube's query\","
                 + " self._answered)", "statement = sql");
         List<String> found = pythonViolations(planner, pythonPackage(), headless);
         assertEquals(List.of("a Python planner kind no row lists: runSql (named for a statement)",

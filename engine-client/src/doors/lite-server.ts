@@ -12,7 +12,7 @@ import { liteError, LiteRefusal, type LiteError } from '../lite-error.ts';
 import type { QueryColumn } from '../relation-type.ts';
 import type { ParameterValue } from '../requests.ts';
 import { parseExact } from '../values.ts';
-import { arrowIpcTyped } from '../arrow-ipc.ts';
+import { arrowIpcEnd, arrowIpcTyped } from '../arrow-ipc.ts';
 import { toRawTable } from '../duckdb.ts';
 
 /** How `query/run` answers: Arrow IPC (the apps' ask) or JSON rows. */
@@ -91,11 +91,48 @@ export class LiteServer implements LiteEngine {
       // its cells exact: an Integer past 2^53 a bigint, a Decimal its text
       return parseExact(await res.text()) as LiteAnswer;
     }
-    // Arrow: each column its Pure type from the plan's facts the field carries, each cell read as the tab's DuckDB
-    // answer is (duckdb.ts toRawTable: the one narrowing), the answer's shape from the stream's metadata
-    const { shape, columns, table } = arrowIpcTyped(new Uint8Array(await res.arrayBuffer()));
+    // Arrow: read to its end, or as far as it came (a failed answer is cut short once its status is written)
+    const { bytes, broken } = await bodyRead(res);
+    // the status it ends with (the serving path's step 7): a failed run's error is its refusal; an answer with no
+    // status was cut short, never taken for whole
+    const ending = arrowIpcEnd(bytes);
+    if (ending?.end === 'failed') throw new LiteRefusal(liteError(ending.error));
+    if (broken !== undefined) throw broken;
+    if (ending === undefined) {
+      throw new Error(`the server's query/run answer ended with no status after its stream (${bytes.length} bytes): cut short, not whole`);
+    }
+    // each column its Pure type from the plan's facts the field carries, each cell read as the tab's DuckDB answer is
+    // (duckdb.ts toRawTable: the one narrowing), the answer's shape from the stream's metadata
+    const { shape, columns, table } = arrowIpcTyped(bytes);
     const raw = toRawTable(table, 0, 0);
+    if (raw.rowCount !== ending.rows) {
+      throw new Error(`the server's query/run answer says ${ending.rows} rows and holds ${raw.rowCount}`);
+    }
     const rows = Array.from({ length: raw.rowCount }, (_, r) => raw.columns.map((c) => c.values[r]));
     return { shape: shape as LiteAnswer['shape'], columns, rows };
   }
+}
+
+/** `res`'s body, read to its end, or as far as it came and how it broke (a body cut short fails its read). */
+async function bodyRead(res: Response): Promise<{ readonly bytes: Uint8Array; readonly broken?: unknown }> {
+  if (res.body === null) throw new Error("the server's query/run answer has no body");
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let broken: unknown;
+  try {
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      chunks.push(read.value);
+      size += read.value.length;
+    }
+  } catch (e) {
+    broken = e;
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  return broken === undefined ? { bytes } : { bytes, broken };
 }

@@ -3,15 +3,14 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,7 +80,7 @@ class StoreWritesExecutionTest {
         TestBackend backend = LaneFloor.backend();
         String model = MODEL.formatted(backend.connectionBody());
         var ctx = com.legend.Compiler.compileModel(model);
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20)");
@@ -117,7 +116,7 @@ class StoreWritesExecutionTest {
 
     /** Every check, on {@code backend}'s own workspace. */
     static void writes(TestBackend backend) throws Exception {
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "CREATE TABLE SRC (ID INTEGER, NAME VARCHAR(20), AGE INTEGER)");
             run(c, "INSERT INTO SRC VALUES (1, 'a', 10), (2, 'b', 20), (3, 'c', 30)");
@@ -129,25 +128,24 @@ class StoreWritesExecutionTest {
             assertEquals(1L, count(backend, c,
                     "|#>{w::DB.SRC}#->filter(r|$r.ID == 1)->select(~[ID, NAME])->write(#>{w::DB.T}#)"), name);
             assertEquals(List.of("1|a|null", "2|b|20", "3|c|30"), rows(c), name);
-            assertTrue(c.getAutoCommit(), name + ": the execution restores the session's autocommit");
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name + ": the execution restores the session's autocommit");
             // a failing write is the database's error, and the table is as it was
             assertThrows(RuntimeException.class,
                     () -> count(backend, c, "|#>{w::DB.SRC}#->write(#>{w::DB.T}#)"), name);
             assertEquals(List.of("1|a|null", "2|b|20", "3|c|30"), rows(c), name);
-            assertTrue(c.getAutoCommit(), name);
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name);
             // a program's writes land together: the second's failure takes the first back
             run(c, "INSERT INTO SRC VALUES (4, 'd', 40)");
             assertThrows(RuntimeException.class, () -> count(backend, c, "{|#>{w::DB.SRC}#->filter(r|$r.ID == 4)"
                     + "->write(#>{w::DB.T}#); #>{w::DB.SRC}#->write(#>{w::DB.T}#);}"), name);
             assertEquals(List.of("1|a|null", "2|b|20", "3|c|30"), rows(c), name);
-            assertTrue(c.getAutoCommit(), name);
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name);
             // a transaction the caller opened is joined: its rollback takes the write back
             run(c, "DELETE FROM T");
-            c.setAutoCommit(false);
+            com.legend.testbackend.TestSessions.begin(c);
             assertEquals(4L, count(backend, c, "|#>{w::DB.SRC}#->write(#>{w::DB.T}#)"), name);
             assertEquals(4, rows(c).size(), name);
-            c.rollback();
-            c.setAutoCommit(true);
+            com.legend.testbackend.TestSessions.rollback(c);
             assertEquals(List.of(), rows(c), name);
             // both writes of a program that succeeds land; its value is the last statement's
             assertEquals(2L, count(backend, c, "{|#>{w::DB.SRC}#->filter(r|$r.ID <= 2)->write(#>{w::DB.T}#);"
@@ -191,26 +189,26 @@ class StoreWritesExecutionTest {
                     + " #>{w::DB.SRC}#->write(#>{w::DB.T}#);}"), name);
             assertEquals(List.of("7|g|70"), rows(c), name);
             assertThrows(Exception.class, () -> run(c, "SELECT * FROM legend_stage_s"), name);
-            assertTrue(c.getAutoCommit(), name);
+            assertTrue(!com.legend.testbackend.TestSessions.transactionOpen(c), name);
         }
     }
 
-    private static Object count(TestBackend backend, Connection c, String query) {
+    private static Object count(TestBackend backend, Sessions.Session c, String query) {
         Lean.Result r = Lean.run(MODEL.formatted(backend.connectionBody()), query, "w::RT", c);
         return java.util.Objects.requireNonNull(r).one();
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }
 
-    private static List<String> rows(Connection c) throws Exception {
+    private static List<String> rows(Sessions.Session c) throws Exception {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read("SELECT ID, NAME, AGE FROM T ORDER BY ID")) {
             while (rs.next()) {
-                out.add(rs.getInt(1) + "|" + rs.getString(2) + "|" + (rs.getObject(3) == null ? "null" : rs.getInt(3)));
+                out.add((int) rs.integer(1) + "|" + rs.text(2) + "|" + (rs.value(3) == null ? "null" : (int) rs.integer(3)));
             }
         }
         return out;

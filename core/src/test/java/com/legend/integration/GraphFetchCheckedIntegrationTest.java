@@ -3,6 +3,8 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -10,9 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,12 +32,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class GraphFetchCheckedIntegrationTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
-        try (Statement s = conn.createStatement()) {
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
+        try (Fixture s = Fixture.on(conn)) {
             s.execute("CREATE TABLE T_EDGE (ID INTEGER PRIMARY KEY,"
                     + " S_STRING VARCHAR(100), S_INT INTEGER)");
             s.execute("INSERT INTO T_EDGE VALUES (1, 'plain', 5),"
@@ -63,8 +62,8 @@ class GraphFetchCheckedIntegrationTest {
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) {
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) {
             conn.close();
         }
     }
@@ -100,7 +99,7 @@ class GraphFetchCheckedIntegrationTest {
             Runtime test::RT { mappings: [ test::M ]; connections: [ store::DB: [ environment: store::Conn ] ]; }
             """;
 
-    private String checkedJson() throws SQLException {
+    private String checkedJson() {
         Lean.Result r = Lean.run(MODEL, """
                 test::Edge.all()
                     ->graphFetchChecked(#{test::Edge {id, sString, sInt}}#)
@@ -111,7 +110,7 @@ class GraphFetchCheckedIntegrationTest {
     }
 
     @Test
-    void nullPredicateReportsUnableToEvaluateDefects() throws SQLException {
+    void nullPredicateReportsUnableToEvaluateDefects() {
         String json = checkedJson();
         // the all-NULL row (id=5): the comparison constraint cannot
         // evaluate — the engine's catch-branch defect, NOT a clean
@@ -135,7 +134,7 @@ class GraphFetchCheckedIntegrationTest {
     }
 
     @Test
-    void falseAndTrueArmsKeepTheirSpellings() throws SQLException {
+    void falseAndTrueArmsKeepTheirSpellings() {
         String json = checkedJson();
         // clean row (id=1) keeps the empty defects array
         assertTrue(json.contains("\"defects\":[],\"value\":{\"id\":1"),
@@ -203,7 +202,7 @@ class GraphFetchCheckedIntegrationTest {
      * mapped reducer — evaluates as one correlated scalar aggregate per
      * object (NavReducer): the constraint's own value, on the database. */
     @Test
-    void reducersOverNavigationsInConstraints() throws SQLException {
+    void reducersOverNavigationsInConstraints() {
         Lean.Result r = Lean.run(FIRM_MODEL, """
                 test::Firm.all()
                     ->graphFetchChecked(#{test::Firm {legalName}}#)
@@ -288,7 +287,7 @@ class GraphFetchCheckedIntegrationTest {
      * per hop, the element's 0-based index for a to-many, null for a
      * to-one. A person with no firm reports nothing for it. */
     @Test
-    void nestedObjectConstraintsHoistWithPath() throws SQLException {
+    void nestedObjectConstraintsHoistWithPath() {
         Lean.Result r = Lean.run(NESTED_MODEL, """
                 test::Person.all()
                     ->graphFetchChecked(#{test::Person {name, firm {legalName, addresses {street}}}}#)
@@ -319,7 +318,7 @@ class GraphFetchCheckedIntegrationTest {
      *  serialization of an empty to-many), never as {@code null}: the homework README §9's finding ('lite's JSON
      *  writes an absent to-many property as null'), probed here at track F (2026-10-29) -- firm 2 has no address. */
     @Test
-    void anEmptyToManyPropertySerializesAsAnEmptyList() throws SQLException {
+    void anEmptyToManyPropertySerializesAsAnEmptyList() {
         Lean.Result r = Lean.run(NESTED_MODEL, """
                 test::Firm.all()
                     ->graphFetch(#{test::Firm {legalName, addresses {street}}}#)

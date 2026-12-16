@@ -4,13 +4,13 @@
 package com.legend;
 
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackends;
 import com.legend.platform.Feature;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,7 +60,7 @@ class SubstrIndexingTest {
     @Test
     @DisplayName("substr and substring are Pure's, corrected with or without the flag")
     void substrAlwaysCorrected() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // the PCT's own example: 'the quick brown fox'->substr(4, 9) == 'quick'
             assertEquals("quick", scalar(Lean.run(MODEL,
                     "|'the quick brown fox'->substr(4, 9)", "t::RT", c)));

@@ -40,8 +40,9 @@ public final class HostRows {
             throw new IllegalArgumentException("the host's rows are not a JSON array of rows; they begin: "
                     + head(rowsJson));
         }
-        Batcher batcher = new Batcher(columns, sink, Batcher.DEFAULT_CAPACITY);
+        Batcher batcher = new Batcher(columns, sink);
         batcher.start();
+        List<List<Object>> decoded = new java.util.ArrayList<>(rows.items().size());
         for (Json.Node row : rows.items()) {
             if (!(row instanceof Json.Obj r)) {
                 throw new IllegalArgumentException("a host's row is not a JSON object of its columns: " + head(
@@ -56,7 +57,10 @@ public final class HostRows {
                     cells.set(i, Json.toCompact(Json.parse(text.value())));
                 }
             }
-            batcher.row(cells);
+            decoded.add(cells);
+        }
+        for (Batch batch : Batch.of(columns, decoded, Batcher.DEFAULT_CAPACITY)) {
+            batcher.batch(batch);
         }
         batcher.end();
     }

@@ -7,14 +7,12 @@ import com.legend.plan.ResultShape;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.element.type.ExprType;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,12 +42,12 @@ class ExecutorTest {
     /** The tables are this session's: its runtime declares the DuckDB it executes on. */
     private static final String RUNTIME = "test::RT";
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T_PERSON (NAME VARCHAR NOT NULL, AGE INTEGER NOT NULL)");
             st.execute("INSERT INTO T_PERSON VALUES ('Ann', 25), ('Bob', 35)");
             st.execute("CREATE TABLE T_TREES (CITY VARCHAR NOT NULL, YR INTEGER NOT NULL,"
@@ -60,13 +58,13 @@ class ExecutorTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
     @Test
     @DisplayName("SCALAR: single value, Pure type on the result")
-    void scalarShape() throws SQLException {
+    void scalarShape() {
         Lean.Result r = Lean.run(MODEL, "1 + 2 * 3", RUNTIME, conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.VALUE, r.shape());
         assertEquals(7L, ((Number) r.one()).longValue());
@@ -76,7 +74,7 @@ class ExecutorTest {
 
     @Test
     @DisplayName("COLLECTION: N rows x 1 column, element type on the result")
-    void collectionShape() throws SQLException {
+    void collectionShape() {
         Lean.Result r = Lean.run(MODEL, "[10, 20, 30]", RUNTIME, conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.VALUE, r.shape());
         assertEquals(List.of(10L, 20L, 30L),
@@ -87,7 +85,7 @@ class ExecutorTest {
 
     @Test
     @DisplayName("TABULAR: typed columns from the plan's outputs, raw JDBC cells")
-    void tabularShape() throws SQLException {
+    void tabularShape() {
         Lean.Result r = Lean.run(MODEL,
                 "#>{test::DB.T_PERSON}#->filter(x|$x.AGE > 30)", RUNTIME, conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION, r.shape());
@@ -104,7 +102,7 @@ class ExecutorTest {
 
     @Test
     @DisplayName("aggregate over empty input: one row, NULL cell, schema intact")
-    void aggregateEmptyInput() throws SQLException {
+    void aggregateEmptyInput() {
         Lean.Result r = Lean.run(MODEL,
                 "#>{test::DB.T_PERSON}#->filter(x|$x.AGE > 99)"
                         + "->aggregate(~m : x|$x.AGE : y|$y->max())", RUNTIME, conn);
@@ -116,7 +114,7 @@ class ExecutorTest {
 
     @Test
     @DisplayName("PIVOT: dynamic '<value>__|__<agg>' columns inherit the aggregate template's type")
-    void pivotDynamicColumnsInheritTemplateType() throws SQLException {
+    void pivotDynamicColumnsInheritTemplateType() {
         Lean.Result r = Lean.run(MODEL,
                 "#>{test::DB.T_TREES}#->pivot(~CITY, ~total : x|$x.TREES : y|$y->sum())", RUNTIME, conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION, r.shape());

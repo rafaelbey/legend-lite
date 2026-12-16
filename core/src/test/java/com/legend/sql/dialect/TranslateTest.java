@@ -4,18 +4,16 @@
 package com.legend.sql.dialect;
 
 
+import com.legend.exec.Sessions;
 import com.legend.sql.DialectCapability;
 
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
@@ -79,9 +77,9 @@ class TranslateTest {
      *  winning, a character past {@code to}'s end removed (DuckDB; H2 refuses that case, below), the rest kept. */
     @Test
     void theInProcessDatabasesMeanTheSame() throws Exception {
-        for (var db : List.of(Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new H2(), "jdbc:h2:mem:translate"))) {
-            try (Connection c = DriverManager.getConnection(db.getValue()); Statement st = c.createStatement()) {
+        for (var db : List.of(Map.entry(new DuckDb(), com.legend.model.ConnectionDefinition.DatabaseType.DuckDB),
+                Map.entry(new H2(), com.legend.model.ConnectionDefinition.DatabaseType.H2))) {
+            try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(db.getValue()); Fixture st = Fixture.on(c)) {
                 String name = db.getKey().getClass().getSimpleName();
                 assertEquals("abcÄx", one(st, db.getKey().render(translate("aBcÄx", "ABC", "abc"))), name);
                 // one pass: a's b is not mapped again to c
@@ -91,7 +89,7 @@ class TranslateTest {
                 assertNull(one(st, db.getKey().render(translate(new SqlExpr.NullLit(), "a", "b"))), name);
             }
         }
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.DuckDB); Fixture st = Fixture.on(c)) {
             assertEquals("xx", one(st, new DuckDb().render(translate("abcabc", "abc", "x"))));
         }
     }
@@ -107,10 +105,10 @@ class TranslateTest {
         }
     }
 
-    private static Object one(Statement st, String sql) throws Exception {
-        try (ResultSet rs = st.executeQuery(sql)) {
+    private static Object one(Fixture st, String sql) throws Exception {
+        try (Fixture.Read rs = st.read(sql)) {
             assertTrue(rs.next(), sql);
-            return rs.getObject(1);
+            return rs.value(1);
         }
     }
 }

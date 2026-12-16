@@ -50,7 +50,7 @@ final class NullSemantics {
         // the engine carries guard+comparison as a GROUP (its
         // moveExtraFilterToFilter wrap): standalone it renders
         // parenthesized; merged into a larger and-chain the group
-        // flattens away (mergeAnd)
+        // flattens away (Conditions.allOf)
         return new SqlExpr.Group(new SqlExpr.Call(SqlFn.AND, conj));
     }
 

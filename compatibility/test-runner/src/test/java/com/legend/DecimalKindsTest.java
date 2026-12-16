@@ -10,12 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.error.AssertFailed;
 import com.legend.error.ModelException;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.Statement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -74,9 +74,9 @@ class DecimalKindsTest {
     }
 
     /** Ten rows: every A is 0.10, B is 0.20 on row 1 and 0.25 elsewhere; NA, NB 0.10, 0.20; FA, FB 0.1, 0.2. */
-    private static Connection seeded() throws Exception {
-        Connection c = TestBackends.platform().open();
-        try (Statement st = c.createStatement()) {
+    private static Sessions.Session seeded() throws Exception {
+        Sessions.Session c = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, A DECIMAL(10,2), B DECIMAL(10,2), NA DECIMAL(10,2),"
                     + " NB DECIMAL(10,2), FA DOUBLE, FB DOUBLE)");
             for (int i = 1; i <= 10; i++) {
@@ -88,12 +88,12 @@ class DecimalKindsTest {
     }
 
     /** Row 1's projection of {@code column}: one value, in a column of its declared type. */
-    private static Lean.Result rowOne(Connection c, String column) {
+    private static Lean.Result rowOne(Sessions.Session c, String column) {
         return Program.last(model(), "|m::Price.all()->filter(p|$p.id == 1)->project([p|" + column + "], ['v'])",
                 "m::RT", c);
     }
 
-    private static Program.Report judged(Connection c, String body) {
+    private static Program.Report judged(Sessions.Session c, String body) {
         return Program.run(model(), body, "m::RT", c);
     }
 
@@ -102,7 +102,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("a Decimal property computes exactly: 0.10 + 0.20 is the Decimal 0.30, carried as a BigDecimal")
     void decimalIsExact() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             Lean.Result r = rowOne(c, "$p.a + $p.b");
             assertEquals("Decimal", r.columns().get(0).type());
             assertEquals(new BigDecimal("0.30"), assertInstanceOf(BigDecimal.class, r.one()));
@@ -112,7 +112,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("a Float property over a DOUBLE column computes as an IEEE double: 0.1 + 0.2 is 0.30000000000000004")
     void floatIsDouble() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             Lean.Result r = rowOne(c, "$p.fa + $p.fb");
             assertEquals("Float", r.columns().get(0).type());
             assertEquals(0.30000000000000004, assertInstanceOf(Double.class, r.one()));
@@ -122,7 +122,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("a Numeric(10, 2) property is a Decimal: it computes exactly and goes where a Decimal is declared")
     void numericIsADecimal() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             Lean.Result sum = rowOne(c, "$p.na + $p.nb");
             assertEquals("Decimal", sum.columns().get(0).type());
             assertEquals(new BigDecimal("0.30"), assertInstanceOf(BigDecimal.class, sum.one()));
@@ -136,7 +136,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("assertEquals holds for a Decimal of the same value and scale; a column's sum and a filter by a Decimal literal are exact")
     void decimalAssertsHold() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(judged(c, "|assertEquals(0.30D, " + ROW_ONE + ".a + " + ROW_ONE + ".b)").passed());
             assertTrue(judged(c, "|assertEquals(1.00D, m::Price.all()->map(p|$p.a)->sum())").passed());
             assertTrue(judged(c, "|assertEquals([1], m::Price.all()->filter(p|$p.b == 0.2D)->map(p|$p.id)->sort())")
@@ -148,7 +148,7 @@ class DecimalKindsTest {
     @DisplayName("a Decimal compares by value on every route (0.3D is the column's 0.30, S139); a Float never equals a Decimal")
     void decimalEqualityByRules() throws Exception {
         String scaled = "|assertEquals(0.3D, " + ROW_ONE + ".a + " + ROW_ONE + ".b)";
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(judged(c, scaled).passed());
             // the edge's door by lite's rule too since B3 step 1a (2026-11-24; until then by value and scale there)
             assertTrue(com.legend.testing.EdgeProgram.run(model(), scaled, "m::RT", c).passed());
@@ -168,7 +168,7 @@ class DecimalKindsTest {
     @DisplayName("a Float compares exactly on every route (0.1 + 0.2 is not 0.3; the compatibility route's 2-ULP tolerance went 2026-11-24)")
     void floatEqualityIsExactOnEveryRoute() throws Exception {
         String body = "|assertEquals(0.3, " + ROW_ONE + ".fa + " + ROW_ONE + ".fb)";
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             AssertFailed exact = assertThrows(AssertFailed.class, () -> judged(c, body));
             // a message's Float at full round-trip precision (the orchestrator's ruling, 2026-11-17)
             assertEquals("expected: 0.3, actual: 0.30000000000000004", exact.getMessage());
@@ -180,7 +180,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("a cast to Numeric(10, 2) is a type assertion: the value as it is, scale and all (S140)")
     void castKeepsTheValue() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             // judged under the compatibility rules (a Decimal by value since B3 step 1a, 2026-11-24): 1.25D stays 1.25D
             assertTrue(com.legend.testing.EdgeProgram.run(model(), "|assertEquals(1.25D, 1.25D->cast(@Numeric(10, 2)))",
                     "m::RT", c).passed());
@@ -190,7 +190,7 @@ class DecimalKindsTest {
     @Test
     @DisplayName("a list of Decimals compares by value in lite (the column's 0.10s are 0.1D, S139)")
     void decimalListByValue() throws Exception {
-        try (Connection c = seeded()) {
+        try (Sessions.Session c = seeded()) {
             assertTrue(judged(c, "|assertEquals([0.1D, 0.1D], m::Price.all()->filter(p|$p.id <= 2)->map(p|$p.a)->sort())")
                     .passed());
         }

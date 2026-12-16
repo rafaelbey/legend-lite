@@ -5,10 +5,8 @@ package com.legend.sql.dialect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
@@ -21,13 +19,13 @@ import org.junit.jupiter.api.Test;
 class DuckDbKeywordsTest {
 
     @Test
-    void everyKeywordDuckDbRefusesAsANameIsQuoted() throws SQLException {
+    void everyKeywordDuckDbRefusesAsANameIsQuoted() {
         TreeSet<String> missing = new TreeSet<>();
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:");
-                ResultSet rs = c.createStatement().executeQuery("SELECT keyword_name FROM duckdb_keywords()"
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession();
+                Fixture.Read rs = Fixture.on(c).read("SELECT keyword_name FROM duckdb_keywords()"
                         + " WHERE keyword_category IN ('reserved', 'type_function')")) {
             while (rs.next()) {
-                String word = rs.getString(1).toLowerCase(java.util.Locale.ROOT);
+                String word = rs.text(1).toLowerCase(java.util.Locale.ROOT);
                 if (!DuckDb.LEXICON.reservedWords().contains(word)) {
                     missing.add(word);
                 }

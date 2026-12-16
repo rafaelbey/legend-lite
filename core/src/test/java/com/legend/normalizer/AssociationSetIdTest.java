@@ -3,14 +3,14 @@
 
 package com.legend.normalizer;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,8 +53,8 @@ class AssociationSetIdTest {
     @Test
     @DisplayName("an end written with a set id navigates to that set")
     void explicitTargetSetIdNavigates() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE TA (ID INTEGER)");
                 st.execute("CREATE TABLE TB1 (ID INTEGER, AID INTEGER)");
                 st.execute("CREATE TABLE TB2 (ID INTEGER, AID INTEGER)");

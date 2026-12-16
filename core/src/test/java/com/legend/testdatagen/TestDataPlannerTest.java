@@ -6,16 +6,15 @@ package com.legend.testdatagen;
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.protocol.spec.LambdaFunction;
 import com.legend.setup.CsvSeed;
 import com.legend.sql.dialect.SqlDialect;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,7 +40,7 @@ class TestDataPlannerTest {
 
     /** The server routes' text of {@code planned}: the product's one statement run once, its text re-laid out at the
      *  edge (the user, 2026-12-03: the product single statement; census C13 ran a statement a table until then). */
-    private static String routesText(Connection c, SqlDialect dialect, TestDataPlanner.Planned planned) throws Exception {
+    private static String routesText(Sessions.Session c, SqlDialect dialect, TestDataPlanner.Planned planned) throws Exception {
         return com.legend.edge.TestDataRoutes.routesText(planned, text(c, dialect, planned.csv()));
     }
 
@@ -74,7 +73,7 @@ class TestDataPlannerTest {
             + "4,dan,2\n5,\"o'neil, \"\"jr\"\"\nthe 2nd\",1\n6,---null---,1\n-----\ndefault\nBICYCLE\nID,PERSONID\n10,2\n"
             + "11,3\n12,3\n13,4\n14,5\n";
 
-    static List<DatabaseType> inMemory() throws java.sql.SQLException {
+    static List<DatabaseType> inMemory() {
         return ReservedNamesGenerationTest.inMemory();
     }
 
@@ -88,8 +87,8 @@ class TestDataPlannerTest {
                         new TestDataGenerator.RowId(List.of("ID"), List.of(3L)))));
         List<TestDataGenerator.TableRowIds> four = List.of(new TestDataGenerator.TableRowIds("default", "PERSON",
                 List.of(new TestDataGenerator.RowId(List.of("ID"), List.of(4L)))));
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(CSV, "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -177,8 +176,8 @@ class TestDataPlannerTest {
                 Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }
                 """.formatted(com.legend.testbackend.TestBackends.of(type).connectionBody());
         ModelContext ctx = Compiler.compileModel(model);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls("default\nMIXED\nID,firstName,AGE,\"last name\"\n1,ann,30,lee\n"
                         + "2,bob,40,kim\n-----\ndefault\nNONE\nID,N\n", "t::DB", ctx, dialect)) {
                     s.execute(sql);
@@ -222,8 +221,8 @@ class TestDataPlannerTest {
                 + com.legend.testbackend.TestBackends.of(type).connectionBody() + " }\n###Runtime\n"
                 + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls("default\nCODES\nCODE,N\nb,1\nB,2\na,3\nZ,4\n", "t::DB", ctx,
                         dialect)) {
                     s.execute(sql);
@@ -232,9 +231,9 @@ class TestDataPlannerTest {
             TestDataPlanner.Seed seed = TestDataPlanner.seed(ctx, query("|t::C.all()->project([x|$x.n], ['n'])"),
                     "t::M", false, PlannerViews.queries(ctx, "t::M", "t::RT"));
             List<String> keys = new java.util.ArrayList<>();
-            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(dialect.render(seed.rows()))) {
+            try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(seed.rows()))) {
                 while (r.next()) {
-                    keys.add(r.getString(1));
+                    keys.add(r.text(1));
                 }
             }
             assertEquals(List.of("B", "Z", "a", "b"), keys, type.name());
@@ -276,8 +275,8 @@ class TestDataPlannerTest {
                 + "Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }\n";
         ModelContext ctx = Compiler.compileModel(model);
         TestDataPlanner.Queries queries = PlannerViews.queries(ctx, "t::M", "t::RT");
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls("default\nKEYS\nID,NAME\n1,x\n2,x\n3,y\n4,z\n-----\n"
                         + "default\nNOKEY\nA,B,C\n1,p,10\n1,q,20\n2,p,30\n-----\ndefault\nNEITHER\nA,B\n1,p\n",
                         "t::DB", ctx, dialect)) {
@@ -407,8 +406,8 @@ class TestDataPlannerTest {
         String tables = "default\nPNL\nORDER_ID,PNL\n1,100.0\n2,200.0\n3,-5.0\n-----\n"
                 + "default\nORDERS\nACCOUNTID,ID\n10,1\n10,3\n20,2\n-----\n"
                 + "default\nACCOUNT\nID,NAME\n10,acme\n20,zeta\n-----\n";
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(VIEW_CSV, "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -459,8 +458,8 @@ class TestDataPlannerTest {
                 Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }
                 """.formatted(com.legend.testbackend.TestBackends.of(type).connectionBody());
         ModelContext ctx = Compiler.compileModel(model);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls("default\nPNL\norder_id,pnl\n1,100.0\n2,-5.0\n", "t::DB", ctx,
                         dialect)) {
                     s.execute(sql);
@@ -533,8 +532,8 @@ class TestDataPlannerTest {
                 ###Mapping
                 Mapping t::M ( t::K: Relational { ~mainTable [t::DB]K name: [t::DB]K.NAME, n: [t::DB]K.N } )
                 """);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 // the table and its NULL row through the test-data reader; the empty text, which the reader reads as
                 // NULL, written as it is
                 for (String sql : CsvSeed.sqls("default\nK\nNAME,N\n---null---,1\n", "t::DB", ctx, dialect)) {
@@ -549,7 +548,7 @@ class TestDataPlannerTest {
                     LitePrinting.INSTANCE);
             com.legend.sql.SqlQuery k = TestDataPlanner.slice(planned, ctx, "t::DB").get("K");
             int rows = 0;
-            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(dialect.render(k))) {
+            try (Fixture s = Fixture.on(c); Fixture.Read r = s.readAs(dialect.render(k), "String", "Integer")) {
                 while (r.next()) {
                     rows++;
                 }
@@ -594,8 +593,8 @@ class TestDataPlannerTest {
         }
         csv.append("-----\ndefault\nCODES\nCODE,N\n\"a'b\",1\n\"c\\d\",2\n\"e\nf\",3\n");
         TestDataPlanner.Queries queries = PlannerViews.queries(ctx, "t::M", "t::RT");
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(csv.toString(), "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -683,8 +682,8 @@ class TestDataPlannerTest {
                         new TestDataGenerator.RowId(List.of("ID"), List.of(4L)),
                         new TestDataGenerator.RowId(List.of("ID"), List.of(5L)))));
         LambdaFunction q = query("|t::E.all()->project([e|$e.stamp, e|$e.day, e|$e.amount], ['s', 'd', 'a'])");
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(csv, "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -729,30 +728,30 @@ class TestDataPlannerTest {
     };
 
     /** EVENT {@code id}'s AMOUNT as the database casts it to a text. */
-    private static String cast(Connection c, int id) throws Exception {
-        try (Statement s = c.createStatement();
-                ResultSet r = s.executeQuery("SELECT CAST(AMOUNT AS VARCHAR) FROM EVENT WHERE ID = " + id)) {
+    private static String cast(Sessions.Session c, int id) throws Exception {
+        try (Fixture s = Fixture.on(c);
+                Fixture.Read r = s.read("SELECT CAST(AMOUNT AS VARCHAR) FROM EVENT WHERE ID = " + id)) {
             assertTrue(r.next());
-            return r.getString(1);
+            return r.text(1);
         }
     }
 
     /** The seed's keys, as the database answers its rows statement. */
-    private static List<Long> keys(Connection c, SqlDialect dialect, TestDataPlanner.Seed seed) throws Exception {
+    private static List<Long> keys(Sessions.Session c, SqlDialect dialect, TestDataPlanner.Seed seed) throws Exception {
         List<Long> out = new java.util.ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(dialect.render(seed.rows()))) {
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(seed.rows()))) {
             while (r.next()) {
-                out.add(r.getLong(1));
+                out.add(r.integer(1));
             }
         }
         return out;
     }
 
     /** A one-cell statement's text. */
-    private static String text(Connection c, SqlDialect dialect, com.legend.sql.SqlQuery q) throws Exception {
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(dialect.render(q))) {
+    private static String text(Sessions.Session c, SqlDialect dialect, com.legend.sql.SqlQuery q) throws Exception {
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(q))) {
             assertTrue(r.next());
-            return r.getString(1);
+            return r.text(1);
         }
     }
 
@@ -817,21 +816,21 @@ class TestDataPlannerTest {
         return new TestDataGenerator.TableRowIds("default", table, rows);
     }
 
-    /** {@link #assertSame(Connection, ModelContext, SqlDialect, String, List, boolean, int, String)} over a model
+    /** {@link #assertSame(Sessions.Session, ModelContext, SqlDialect, String, List, boolean, int, String)} over a model
      *  of its own, unhashed. */
-    private static void assertSame(Connection c, ModelContext ctx, String model, SqlDialect dialect, String query,
+    private static void assertSame(Sessions.Session c, ModelContext ctx, String model, SqlDialect dialect, String query,
             List<TestDataGenerator.TableRowIds> ids, int fetches, String expected) throws Exception {
         assertSame(c, ctx, dialect, query, ids, false, fetches, expected, PlannerViews.of(ctx, "t::RT", dialect));
     }
 
     /** The planned statement's text, run, equals {@code expected}; {@code fetches} fetch texts, each of which runs
      *  read-only; no table made. */
-    private static void assertSame(Connection c, ModelContext ctx, SqlDialect dialect, String query,
+    private static void assertSame(Sessions.Session c, ModelContext ctx, SqlDialect dialect, String query,
             List<TestDataGenerator.TableRowIds> ids, boolean hash, int fetches, String expected) throws Exception {
         assertSame(c, ctx, dialect, query, ids, hash, fetches, expected, PlannerViews.of(ctx));
     }
 
-    private static void assertSame(Connection c, ModelContext ctx, SqlDialect dialect, String query,
+    private static void assertSame(Sessions.Session c, ModelContext ctx, SqlDialect dialect, String query,
             List<TestDataGenerator.TableRowIds> ids, boolean hash, int fetches, String expected,
             TestDataPlanner.Views views) throws Exception {
         TestDataPlanner.Planned planned = TestDataPlanner.plan(ctx, query(query), "t::M", ids, null, hash, views,
@@ -839,18 +838,18 @@ class TestDataPlannerTest {
         String sql = dialect.render(planned.csv());
         assertFalse(sql.toUpperCase(java.util.Locale.ROOT).contains("CREATE"), sql);
         String text;
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(sql)) {
             assertTrue(r.next(), sql);
-            text = r.getString(1);
+            text = r.text(1);
         }
         assertEquals(expected, text, dialect.getClass().getSimpleName() + " " + query + (hash ? " hashed" : "")
                 + ":\n" + sql);
         assertEquals(fetches, planned.fetches().size(), query + ": one text per fetch");
         // each fetch's own text runs, read-only
         for (com.legend.sql.SqlQuery fetch : planned.fetches()) {
-            try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(dialect.render(fetch))) {
+            try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(fetch))) {
                 while (r.next()) {
-                    r.getObject(1);
+                    r.value(1);
                 }
             }
         }

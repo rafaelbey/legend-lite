@@ -3,10 +3,10 @@
 
 package com.legend.compat;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Program;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,7 +40,7 @@ class EngineJavaPartTest {
 
     private static void passes(String row, String body) throws Exception {
         EngineProjectAudience audience = EngineProjectAudience.INSTANCE;
-        try (Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             Program.Report report = Program.run(MODEL, body, "q::RT", c, audience.options(false), audience.edgeRun(),
                     audience::admitted);
             assertTrue(report.passed(), row + ", legend-pure's answer: " + report.verdicts());
@@ -66,7 +66,7 @@ class EngineJavaPartTest {
     @Test
     void s457_parseDecimalRaisesPastItsPrecision() throws Exception {
         EngineProjectAudience audience = EngineProjectAudience.INSTANCE;
-        try (Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             Exception raised = assertThrows(Exception.class, () -> Program.run(MODEL,
                     "{|assertEquals(1.0D, parseDecimal('12345.678', 5, 2));}", "q::RT", c, audience.options(false),
                     audience.edgeRun(), audience::admitted));

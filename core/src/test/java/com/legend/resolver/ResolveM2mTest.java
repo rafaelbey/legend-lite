@@ -7,17 +7,15 @@ import com.legend.Compiler;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.exec.Sessions;
 import com.legend.lowering.Lowerer;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,19 +53,19 @@ class ResolveM2mTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE R (FIRST VARCHAR, LAST VARCHAR, AGE INTEGER)");
             st.execute("INSERT INTO R VALUES ('Ann', 'Ash', 30), ('Bob', 'Bay', 40)");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -75,17 +73,17 @@ class ResolveM2mTest {
         return ResolvedSql.of(MODEL, query, "m::RT");
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -101,7 +99,7 @@ class ResolveM2mTest {
 
     @Test
     @DisplayName("H5-1: M2M project — composed bindings, ONE flat SELECT over the store")
-    void m2mProject() throws SQLException {
+    void m2mProject() {
         String sql = sqlOf("m::Person.all()->project(~[full: p|$p.fullName, age: p|$p.age])");
         assertEquals(1, count(sql, "SELECT"),
                 "β-composition leaves an ordinary relational pipeline:\n" + sql);
@@ -112,7 +110,7 @@ class ResolveM2mTest {
 
     @Test
     @DisplayName("H5-2: M2M filter on a composed binding — still one SELECT")
-    void m2mFilter() throws SQLException {
+    void m2mFilter() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.age > 35)"
                 + "->project(~[full: p|$p.fullName])");
         assertEquals(1, count(sql, "SELECT"), sql);
@@ -121,7 +119,7 @@ class ResolveM2mTest {
 
     @Test
     @DisplayName("H5-3: M2M bare root — the implicit serialize composes too")
-    void m2mImplicitSerialize() throws SQLException {
+    void m2mImplicitSerialize() {
         Lean.Result r = Lean.run(MODEL, "m::Person.all()", "m::RT", conn);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, r.shape());
         String json = r.json();
@@ -131,7 +129,7 @@ class ResolveM2mTest {
 
     @Test
     @DisplayName("H5-5: M2M with an instance-space ~filter — composes into the pipeline")
-    void m2mFilteredMapping() throws SQLException {
+    void m2mFilteredMapping() {
         String model = MODEL.replace("*m::Person: Pure { ~src m::RawPerson",
                 "*m::Person: Pure { ~src m::RawPerson ~filter $src.age > 35");
         var ctx = Compiler.compileModel(model);
@@ -147,7 +145,7 @@ class ResolveM2mTest {
 
     @Test
     @DisplayName("H5-6: one M2M class, two runtimes, two stores — no memo poisoning (audit F1)")
-    void m2mMemoIsContextKeyed() throws SQLException {
+    void m2mMemoIsContextKeyed() {
         String model = """
                 Class m::Raw { name: String[1]; }
                 Class m::Person { label: String[1]; }
@@ -166,8 +164,8 @@ class ResolveM2mTest {
                 Runtime m::RT1 { mappings: [m::M2M, m::BaseA]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
                 Runtime m::RT2 { mappings: [m::M2M, m::BaseB]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
                 """;
-        try (java.sql.Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE A (NAME VARCHAR)");
                 st.execute("INSERT INTO A VALUES ('fromA')");
                 st.execute("CREATE TABLE B (NAME VARCHAR)");

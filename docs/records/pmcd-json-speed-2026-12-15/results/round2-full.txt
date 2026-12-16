@@ -1,0 +1,32 @@
+# Round 2 (2026-12-16): TeaVM's FULL optimization level against the build's ADVANCED, the same jars (the round's
+# 570c4005), TeaVM 0.15.0: tools/teavm/TeaVmCompile.java with setOptimizationLevel(FULL), run outside Bazel (in
+# Bazel's 2 GB the compile ran out of memory: java.lang.OutOfMemoryError in TeaVM's inlining, Inlining.devirtualize)
+
+## size (Node's zlib: Brotli quality 11, gzip level 9)
+main abf8ae59, ADVANCED  raw 9659031 brotli-11 2529703 gzip-9 3610882
+570c4005, ADVANCED    raw 9658620 brotli-11 2531556 gzip-9 3611025
+570c4005, FULL        raw 34862691 brotli-11 5008373 gzip-9 8484466
+
+## the compile, FULL (-Xmx10g, java -Xlog:gc)
+wall 5m6.9s, user 7m55.3s; 10249 classes, 59143 methods
+heap: 7736 MB at its largest before a collection, 7633 MB at its largest after one
+(the ADVANCED build: about 85 s in Bazel's worker, -Xmx2g)
+
+## the answers: a probe of seven questions, ADVANCED then FULL
+ADVANCED  grammarToJson small    answered "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"class\",\"constraints\":[],\"name\":\"B\",\"originalMilestonedProp"
+ADVANCED  compile small text     answered "OK\n200\napplication/json\n{\"message\":\"OK\",\"defects\":[]}"
+ADVANCED  grammarToJson big      answered "OK\n200\napplication/json\n{\"_type\":\"data\",\"elements\":[{\"_type\":\"mapping\",\"associationMappings\":[],\"classMappings\":[{\"_type"
+ADVANCED  jsonToGrammar big      answered "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+ADVANCED  lambdaReturnType big   answered "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+ADVANCED  compile PMCD big       answered "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+ADVANCED  compile text big       answered "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+FULL      grammarToJson small    THREW RuntimeError: dereferencing a null pointer
+FULL      compile small text     THREW RuntimeError: dereferencing a null pointer
+FULL      grammarToJson big      THREW RuntimeError: dereferencing a null pointer
+FULL      jsonToGrammar big      answered "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+FULL      lambdaReturnType big   THREW RuntimeError: dereferencing a null pointer
+FULL      compile PMCD big       THREW RuntimeError: dereferencing a null pointer
+FULL      compile text big       THREW RuntimeError: dereferencing a null pointer
+
+## speed, on the one route FULL answers (scripts/paired.mjs ... 20 jsonToGrammar; A ADVANCED, B FULL)
+jsonToGrammar/model      A median   519  B median   532  median of A/B per pair 1.014  (B faster in 10/20)

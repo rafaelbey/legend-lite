@@ -3,6 +3,8 @@
 
 package com.legend.lowering;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -11,9 +13,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,23 +46,23 @@ class OptionalCollectionNullDropTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (ID INTEGER, NICK VARCHAR)");
             st.execute("INSERT INTO P VALUES (1,NULL),(2,'Al'),(3,'Cee')");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static Object run(String query) throws SQLException {
+    private static Object run(String query) {
         Lean.Result r = Lean.run(MODEL, query, "m::RT", conn);
         return r.value();
     }
@@ -80,28 +79,28 @@ class OptionalCollectionNullDropTest {
 
     @Test
     @DisplayName("the collection itself: [Al, Cee] — no empties")
-    void collectionHoldsNoEmpties() throws SQLException {
+    void collectionHoldsNoEmpties() {
         assertEquals(List.of("Al", "Cee"),
                 ((List<?>) run("{| m::P.all().nick->sort();}")));
     }
 
     @Test
     @DisplayName("size() agrees with the collection: 2")
-    void sizeSeesTheDroppedNull() throws SQLException {
+    void sizeSeesTheDroppedNull() {
         assertEquals(2L,
                 ((Number) run("{| m::P.all().nick->size();}")).longValue());
     }
 
     @Test
     @DisplayName("at(0)/at(1) index the null-free collection")
-    void atIndexesNullFree() throws SQLException {
+    void atIndexesNullFree() {
         assertEquals("Al", run("{| m::P.all().nick->sort()->at(0);}"));
         assertEquals("Cee", run("{| m::P.all().nick->sort()->at(1);}"));
     }
 
     @Test
     @DisplayName("indexOf works over the null-free collection")
-    void indexOfNullFree() throws SQLException {
+    void indexOfNullFree() {
         assertEquals(1L, ((Number)
                 run("{| m::P.all().nick->sort()->indexOf('Cee');}"))
                 .longValue());
@@ -119,7 +118,7 @@ class OptionalCollectionNullDropTest {
 
     @Test
     @DisplayName("relation lane: map over a nullable column is the null-free collection")
-    void relationLaneMapDropsEmpties() throws SQLException {
+    void relationLaneMapDropsEmpties() {
         assertEquals(List.of("Al", "Cee"),
                 ((List<?>) run("{| #>{s::DB.P}#->map(r|$r.NICK)->sort();}")));
         assertEquals(2L, ((Number)
@@ -138,14 +137,14 @@ class OptionalCollectionNullDropTest {
 
     @Test
     @DisplayName("a [1] property projection stays unfiltered (no SQL noise)")
-    void requiredPropertyProjectionUnchanged() throws SQLException {
+    void requiredPropertyProjectionUnchanged() {
         assertEquals(3L, ((Number)
                 run("{| m::P.all().id->size();}")).longValue());
     }
 
     @Test
     @DisplayName("DEEP_AUDIT R2: a flowed toOne'd cell drops like the engine's SQLNull->[]")
-    void flowedToOneCellDrops() throws SQLException {
+    void flowedToOneCellDrops() {
         // pure-stamps [1] via the toOne wrap, but the engine lane emits
         // no guard (§7b witness) and drops the NULL client-side — the
         // cell mult tells the carrier's truth and the egress filter

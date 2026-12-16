@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,8 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class JsonM2MIntegrationTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     // ==================== Pure Model ====================
 
@@ -111,27 +110,27 @@ class JsonM2MIntegrationTest {
     // ==================== Setup / Teardown ====================
 
     @BeforeEach
-    void setUp() throws SQLException {
+    void setUp() {
         // In-memory DuckDB — no test data to set up!
         // All data comes from JsonModelConnection.
-        connection = LaneFloor.backend().open();
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
     // ==================== Helper ====================
 
-    private String executeGraphFetch(String pureQuery) throws SQLException {
+    private String executeGraphFetch(String pureQuery) {
         var result = Lean.run(PURE_MODEL, pureQuery, "test::TestRuntime", connection);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape(),
                 "graphFetch/serialize answers OBJECTS, got: " + result.shape());
         return result.json();
     }
 
-    private Lean.Result executeProject(String pureQuery) throws SQLException {
+    private Lean.Result executeProject(String pureQuery) {
         return Lean.run(PURE_MODEL, pureQuery, "test::TestRuntime", connection);
     }
 
@@ -139,7 +138,7 @@ class JsonM2MIntegrationTest {
 
     @Test
     @DisplayName("project: model::Person.all()->project(~[fullName, age])")
-    void testProjectFromJson() throws SQLException {
+    void testProjectFromJson() {
         var result = executeProject("""
                 model::Person.all()->project(~[fullName:x|$x.fullName, age:x|$x.age])
                 """);
@@ -157,7 +156,7 @@ class JsonM2MIntegrationTest {
 
     @Test
     @DisplayName("graphFetch: Person with fullName + age")
-    void testGraphFetchFromJson() throws SQLException {
+    void testGraphFetchFromJson() {
         String json = executeGraphFetch("""
                 model::Person.all()
                     ->graphFetch(#{ Person { fullName, age } }#)
@@ -172,7 +171,7 @@ class JsonM2MIntegrationTest {
 
     @Test
     @DisplayName("project with filter: model::Person.all()->filter(x|$x.age > 26)->project(...)")
-    void testProjectWithFilter() throws SQLException {
+    void testProjectWithFilter() {
         var result = executeProject("""
                 model::Person.all()->filter(x|$x.age > 26)->project(~[fullName:x|$x.fullName])
                 """);

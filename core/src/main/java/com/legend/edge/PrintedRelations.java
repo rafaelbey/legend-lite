@@ -134,8 +134,9 @@ public final class PrintedRelations {
         }
 
         @Override
-        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns) throws java.io.IOException {
-            printer.columns(columns);
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                List<com.legend.result.Batch.Unit> units) throws java.io.IOException {
+            printer.columns(columns, units);
         }
 
         @Override

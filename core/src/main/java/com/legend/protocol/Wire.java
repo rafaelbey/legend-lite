@@ -27,20 +27,52 @@ import java.util.function.Function;
 final class Wire {
 
     private final Json.Obj obj;
-    private final String where;
-    private final Set<String> taken = new HashSet<>();
+    /** Where the object is, as a refusal names it: given for an object read on its own; for a nested object, its
+     *  parent's place and its key, written only when a refusal asks for it ({@link #where()}). */
+    private final @com.legend.base.Nullable String where;
+    private final @com.legend.base.Nullable Wire parent;
+    private final @com.legend.base.Nullable String key;
+    /** The keys taken, in the order taken, up to the first empty slot: a slot for each of the object's fields, as
+     *  only a field is ever taken, and each once, so it never fills past them; an object of more than {@link #FEW}
+     *  fields keeps a set instead. (Reading a model built a hash set per object, a measured share of reading a
+     *  model's JSON in the browser's module, 2026-12-15.) */
+    private final String[] taken;
+    private final @com.legend.base.Nullable Set<String> takenSet;
 
-    private Wire(Json.Obj obj, String where) {
+    private static final String[] NONE = new String[0];
+    private static final int FEW = 16;
+
+    private Wire(Json.Obj obj, @com.legend.base.Nullable String where, @com.legend.base.Nullable Wire parent,
+            @com.legend.base.Nullable String key) {
         this.obj = obj;
         this.where = where;
+        this.parent = parent;
+        this.key = key;
+        int fields = obj.fields().size();
+        if (fields > FEW) {
+            this.taken = NONE;
+            this.takenSet = new HashSet<>(fields * 4 / 3 + 1);
+        } else {
+            this.taken = fields == 0 ? NONE : new String[fields];
+            this.takenSet = null;
+        }
     }
 
     /** {@code node} as an object, refused when it is anything else. */
     static Wire of(Json.Node node, String where) {
         if (node instanceof Json.Obj o) {
-            return new Wire(o, where);
+            return new Wire(o, where, null, null);
         }
         throw refuse(where + " is not a JSON object: " + abbreviate(node));
+    }
+
+    /** {@code node}, this object's field {@code key}, as an object, refused when it is anything else -- {@link #of}
+     *  at {@code where() + "." + key}, the place written only for a refusal. */
+    private Wire child(Json.Node node, String key) {
+        if (node instanceof Json.Obj o) {
+            return new Wire(o, null, this, key);
+        }
+        throw refuse(where() + "." + key + " is not a JSON object: " + abbreviate(node));
     }
 
     /** The refusal every reader raises: a named reason, never a guess. */
@@ -53,7 +85,57 @@ final class Wire {
     }
 
     String where() {
-        return where;
+        String w = where;
+        return w != null ? w : java.util.Objects.requireNonNull(parent).where() + "." + key;
+    }
+
+    /** Marks {@code key}, one of the object's fields, taken; whether it was not taken before. */
+    private boolean mark(String key) {
+        Set<String> set = takenSet;
+        if (set != null) {
+            return set.add(key);
+        }
+        String[] t = taken;
+        for (int i = 0; i < t.length; i++) {
+            String k = t[i];
+            if (k == null) {
+                t[i] = key;
+                return true;
+            }
+            if (k.equals(key)) {
+                return false;
+            }
+        }
+        // a slot for each field, each field marked once: full, every field is in a slot, and this key matched one
+        throw new IllegalStateException("protocol JSON: " + where() + " marked '" + key + "', which it does not hold");
+    }
+
+    private boolean isTaken(String key) {
+        Set<String> set = takenSet;
+        if (set != null) {
+            return set.contains(key);
+        }
+        for (String k : taken) {
+            if (k == null) {
+                return false;
+            }
+            if (k.equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int takenSize() {
+        Set<String> set = takenSet;
+        if (set != null) {
+            return set.size();
+        }
+        int n = 0;
+        while (n < taken.length && taken[n] != null) {
+            n++;
+        }
+        return n;
     }
 
     boolean has(String key) {
@@ -68,7 +150,7 @@ final class Wire {
     Json.Obj rest() {
         java.util.LinkedHashMap<String, Json.Node> out = new java.util.LinkedHashMap<>();
         obj.fields().forEach((k, v) -> {
-            if (taken.add(k)) {
+            if (mark(k)) {
                 out.put(k, v);
             }
         });
@@ -84,9 +166,9 @@ final class Wire {
     Json.Node take(String key) {
         Json.Node n = obj.fields().get(key);
         if (n == null) {
-            throw refuse(where + " has no '" + key + "'");
+            throw refuse(where() + " has no '" + key + "'");
         }
-        taken.add(key);
+        mark(key);
         return n;
     }
 
@@ -94,7 +176,7 @@ final class Wire {
     @com.legend.base.Nullable Json.Node opt(String key) {
         Json.Node n = obj.fields().get(key);
         if (n != null) {
-            taken.add(key);
+            mark(key);
         }
         return n;
     }
@@ -137,12 +219,14 @@ final class Wire {
 
     /** A number's exact value, as written (a decimal keeps its digits). */
     BigDecimal decimal(String key) {
-        return exact(take(key), where + "." + key);
+        Json.Node v = take(key);
+        return v instanceof Json.Num ? exact(v, "") : exact(v, where() + "." + key);
     }
 
     /** A number a record holds as a {@code double} (its sign kept, {@code -0.0} included). */
     double dbl(String key) {
-        return asDouble(take(key), where + "." + key);
+        Json.Node v = take(key);
+        return v instanceof Json.Num ? asDouble(v, "") : asDouble(v, where() + "." + key);
     }
 
     static double asDouble(Json.Node v, String what) {
@@ -216,12 +300,12 @@ final class Wire {
 
     /** A nested object (the caller reads it and calls {@link #done}). */
     Wire obj(String key) {
-        return of(take(key), where + "." + key);
+        return child(take(key), key);
     }
 
     @com.legend.base.Nullable Wire optObj(String key) {
         Json.Node n = opt(key);
-        return n == null ? null : of(n, where + "." + key);
+        return n == null ? null : child(n, key);
     }
 
     /** {@code sourceInformation}, or {@code null} when the JSON carries none. */
@@ -233,28 +317,28 @@ final class Wire {
      *  as none (older JSON writes it so). */
     @com.legend.base.Nullable SourceInfo span(String key) {
         Json.Node n = opt(key);
-        return n == null || n instanceof Json.Null ? null : sourceInfo(n, where + "." + key);
+        return n == null || n instanceof Json.Null ? null : sourceInfo(child(n, key));
     }
 
     /** A field the emitter writes as a constant: taken, and refused when it holds anything else. */
     void constant(String key, String expected) {
         String v = str(key);
         if (!v.equals(expected)) {
-            throw refuse(where + "." + key + " is '" + v + "', the only readable value is '" + expected + "'");
+            throw refuse(where() + "." + key + " is '" + v + "', the only readable value is '" + expected + "'");
         }
     }
 
     /** A boolean field the emitter writes as a constant. */
     void constant(String key, boolean expected) {
         if (bool(key) != expected) {
-            throw refuse(where + "." + key + " is " + !expected + ", the only readable value is " + expected);
+            throw refuse(where() + "." + key + " is " + !expected + ", the only readable value is " + expected);
         }
     }
 
     /** An array field the emitter always writes empty. */
     void emptyArray(String key) {
         if (!arr(key).isEmpty()) {
-            throw refuse(where + "." + key + " is not empty: no record carries it");
+            throw refuse(where() + "." + key + " is not empty: no record carries it");
         }
     }
 
@@ -262,16 +346,16 @@ final class Wire {
      *  starts it empty). */
     void emptyOrAbsent(String key) {
         if (!arrOrEmpty(key).isEmpty()) {
-            throw refuse(where + "." + key + " is not empty: no record carries it");
+            throw refuse(where() + "." + key + " is not empty: no record carries it");
         }
     }
 
     /** Every field taken, or the read is refused naming the first one left. */
     <T extends @com.legend.base.Nullable Object> T done(T result) {
-        if (taken.size() != obj.fields().size()) {
+        if (takenSize() != obj.fields().size()) {
             for (String k : obj.fields().keySet()) {
-                if (!taken.contains(k)) {
-                    throw refuse(where + " has a field no reader rule takes: '" + k + "'");
+                if (!isTaken(k)) {
+                    throw refuse(where() + " has a field no reader rule takes: '" + k + "'");
                 }
             }
         }
@@ -286,28 +370,28 @@ final class Wire {
         if (n instanceof Json.Str s) {
             return s.value();
         }
-        throw refuse(where + "." + key + " is not a string: " + abbreviate(n));
+        throw refuse(where() + "." + key + " is not a string: " + abbreviate(n));
     }
 
     private boolean asBool(Json.Node n, String key) {
         if (n instanceof Json.Bool b) {
             return b.value();
         }
-        throw refuse(where + "." + key + " is not a boolean: " + abbreviate(n));
+        throw refuse(where() + "." + key + " is not a boolean: " + abbreviate(n));
     }
 
     private long asLong(Json.Node n, String key) {
         if (n instanceof Json.Num num && num.isInteger()) {
             return num.longValue();
         }
-        throw refuse(where + "." + key + " is not an integer: " + abbreviate(n));
+        throw refuse(where() + "." + key + " is not an integer: " + abbreviate(n));
     }
 
     private List<Json.Node> asArr(Json.Node n, String key) {
         if (n instanceof Json.Arr a) {
             return a.items();
         }
-        throw refuse(where + "." + key + " is not an array: " + abbreviate(n));
+        throw refuse(where() + "." + key + " is not an array: " + abbreviate(n));
     }
 
     /** A number's exact value: the decimal token when the JSON parser kept one. */
@@ -327,7 +411,10 @@ final class Wire {
 
     /** {@code {endColumn, endLine, sourceId, startColumn, startLine}}, every field required. */
     static SourceInfo sourceInfo(Json.Node node, String where) {
-        Wire s = of(node, where);
+        return sourceInfo(of(node, where));
+    }
+
+    private static SourceInfo sourceInfo(Wire s) {
         SourceInfo out = new SourceInfo(s.str("sourceId"), s.integer("startLine"), s.integer("startColumn"),
                 s.integer("endLine"), s.integer("endColumn"));
         return s.done(out);

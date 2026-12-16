@@ -6,10 +6,10 @@ package com.legend.integration;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
-import java.sql.Connection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +28,7 @@ class RelationToOneGuardEdgeTest {
         String model = backend.withStorelessRuntime("");
         for (String query : new String[] {"{|" + ROWS + "->toOne()}", "{|" + ROWS + "->filter(r|$r.a > 5)->toOne()}"}) {
             Exception edge;
-            try (Connection edgeSession = backend.open(com.legend.edge.PureText.ENGINE_CONNECTION_DATA)) {   // the edge's database (the audit's J22)
+            try (Sessions.Session edgeSession = backend.openSession(com.legend.edge.PureText.ENGINE_CONNECTION_DATA)) {   // the edge's database (the audit's J22)
                 edge = assertThrows(Exception.class, () -> com.legend.testing.EdgeProgram.last(model, query,
                         StorelessRuntime.RUNTIME, edgeSession, com.legend.testing.EdgeProgram.upstream()), query);
             }

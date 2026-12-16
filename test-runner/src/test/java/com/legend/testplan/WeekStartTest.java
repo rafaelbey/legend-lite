@@ -4,12 +4,12 @@ package com.legend.testplan;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +47,7 @@ class WeekStartTest {
             for (var e : MONDAYS.entrySet()) {
                 String query = "{|" + e.getKey() + "->meta::pure::functions::date::firstDayOfWeek()}";
                 String got;
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     got = String.valueOf(Program.last(StorelessRuntime.with(MODEL, backend.type()), query,
                             StorelessRuntime.RUNTIME, c, ExecuteOptions.NONE).rows().get(0).get(0));
                 } catch (Throwable t) {

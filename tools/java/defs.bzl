@@ -40,18 +40,29 @@ def legend_java_library(name, nullaway = True, visibility = ["//visibility:priva
         **kwargs
     )
 
-def legend_java_binary(name, javacopts = [], **kwargs):
+def legend_java_binary(name, javacopts = [], data = [], jvm_flags = [], **kwargs):
     """A java_binary with the repository's javac options and the Maven pool check (no null gate: a binary's own
-    sources are a main class; its libraries carry the gate).
+    sources are a main class; its libraries carry the gate), and DuckDB's library.
+
+    DuckDB's C library rides every binary by path, as it rides every junit_test (tools/junit/defs.bzl): a binary that
+    reaches the product's DuckDB reads it through that file, which no jar carries (the serving path's step 8,
+    2026-12-14). `bazel run` starts a binary in its runfiles' main folder, where the file's root path names it.
 
     Args:
         name: the target.
         javacopts: added after the shared options.
+        data: the binary's data; DuckDB's library is added.
+        jvm_flags: after the library's property and the downcalls' permission.
         **kwargs: everything else java_binary takes.
     """
     check_pool_use(name, kwargs.get("deps", []), kwargs.get("runtime_deps", []))
     java_binary(
         name = name,
         javacopts = LEGEND_JAVACOPTS + javacopts,
+        data = data + ([] if "//duckdb:library" in data else ["//duckdb:library"]),
+        jvm_flags = [
+            "-Dlegend.duckdb.library=$(rootpath //duckdb:library)",
+            "--enable-native-access=ALL-UNNAMED",
+        ] + jvm_flags,
         **kwargs
     )

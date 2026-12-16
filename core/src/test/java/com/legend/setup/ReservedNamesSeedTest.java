@@ -3,13 +3,12 @@
 
 package com.legend.setup;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackend;
 import com.legend.testcases.ReservedNames;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 /**
  * A table or schema named by a reserved word seeds and answers a query (PARK-16, docs/PARKED_WORK_LEDGER.md): the
@@ -23,8 +22,8 @@ class ReservedNamesSeedTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.legend.testbackend.TestBackends#inProcess")
-    void seedsAndAnswers(TestBackend backend) throws SQLException {
-        try (Connection c = backend.open()) {
+    void seedsAndAnswers(TestBackend backend) {
+        try (Sessions.Session c = backend.openSession()) {
             ReservedNames.seedsAndAnswers(ReservedNames.model(backend.connectionBody()), backend.dialect(), c);
         }
     }

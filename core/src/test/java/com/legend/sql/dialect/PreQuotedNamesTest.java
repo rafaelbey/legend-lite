@@ -6,12 +6,14 @@ package com.legend.sql.dialect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
+import com.legend.testbackend.Fixture;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -208,7 +210,7 @@ class PreQuotedNamesTest {
                 ###Runtime
                 Runtime s::RT { mappings: [ ]; connections: [ s::DB: [ c1: s::Conn ] ]; }
                 """;
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.of(DatabaseType.H2).open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(DatabaseType.H2).openSession()) {
             com.legend.testing.Lean.Result r;
             try {
                 r = com.legend.testing.Lean.run(model, query, "s::RT", c);
@@ -235,10 +237,10 @@ class PreQuotedNamesTest {
         String sql = new H2().render(select);
         assertEquals(null, InjectionFuzzTest.finding(sql.replace("FILE_READ", InjectionFuzzTest.MARK),
                 InjectionFuzzTest.rules(DatabaseType.H2)), sql);
-        try (var c = java.sql.DriverManager.getConnection("jdbc:h2:mem:prequoted");
-                var s = c.createStatement(); var rs = s.executeQuery(sql)) {
-            assertEquals(1, rs.getMetaData().getColumnCount(), sql);
-            assertEquals(name, rs.getMetaData().getColumnLabel(1), sql);
+        try (var c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.H2);
+                var s = Fixture.on(c); var rs = s.read(sql)) {
+            assertEquals(1, rs.columns().size(), sql);
+            assertEquals(name, rs.columns().get(1 - 1), sql);
         }
     }
 }

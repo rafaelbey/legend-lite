@@ -7,10 +7,10 @@ import com.legend.Compiler;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.testdoor.TestExecution;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 
-import java.sql.Connection;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,12 +26,12 @@ class MixedRunRefusalTest {
     private static final String BODY = "|assertEquals(1, 1)";
 
     private static void run(ExecuteOptions options, com.legend.testing.Lean.Door door, EdgeRun hook) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             var ctx = Compiler.compileModel(StorelessRuntime.with(MODEL, Databases.PLATFORM));
             TestExecution.runProgram(
                     door.typed(Compiler.query(ctx, BODY)),
                     StorelessRuntime.RUNTIME,
-                    com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)), null, hook,
+                    com.legend.exec.SessionSource.given(c), null, hook,
                     options);
         }
     }

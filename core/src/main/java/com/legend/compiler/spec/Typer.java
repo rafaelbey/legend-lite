@@ -163,7 +163,7 @@ final class Typer {
         rigid.addAll(fn.multiplicityParameters());
         // a function's body is a body the query reaches: its comparisons across types are the door's setting's for a
         // body (the edition program's step 2b, 2026-11-26; until then never read, B3 step 5)
-        return inEditionOf(fn, () -> comparing(bodyOf(fn), fn.qualifiedName(),
+        return inEditionOf(fn, () -> comparing(whoseBody(fn), fn.qualifiedName(),
                 () -> annotations.inFrame(fn.typeParameters(), () -> kernel.withRigid(rigid, body))));
     }
 
@@ -199,7 +199,7 @@ final class Typer {
      *  an association mapped through a join: {@code FunctionDefinition.Synthesized.relationalLanguage}), which is
      *  code written in another language and compares by SQL's rule -- never asked, as an island's translation is not
      *  (the edition program's step 4, 2026-11-26: a filter {@code T.FLAG = 0} over a BIT column). */
-    Compared bodyOf(com.legend.compiler.element.TypedFunction fn) {
+    Compared whoseBody(com.legend.compiler.element.TypedFunction fn) {
         return fn.definition() instanceof com.legend.model.FunctionDefinition fd && fd.synthesizedFrom() != null
                 && fd.synthesizedFrom().relationalLanguage() ? Compared.UNREAD : Compared.BODY;
     }
@@ -268,7 +268,9 @@ final class Typer {
         islandOutput.add(node);
     }
 
-    /** The function whose body is being typed now, where one is: a comparison kept for its call names it. */
+    /** The function whose body is being typed now, where one is: a comparison typed in it records it as its provenance
+     *  ({@code TypedNativeCall.bodyOf}, through {@code EqualityClasses.notTheQuerys}), and one kept for its call names
+     *  it ({@code TypedRunTimeComparison.function}). */
     private @com.legend.base.Nullable String comparedIn;
 
     /** Whose code a lambda is: the code that was being typed where it was written. */
@@ -367,17 +369,24 @@ final class Typer {
         call = doorsOwn(call, EqualityClasses.litesOwn(chosen) ? com.legend.compiler.spec.edition.Edition.LITE
                 : edition);
         if (compared == Compared.UNREAD && rule.readsBodies()) {
-            // code the setting is never asked about (an island's translation, a planner's own frame) is not the
-            // query's own either: its comparison without the position the planning-time refusal reads
-            // (EqualityClasses.notTheQuerys; the third review of 2026-11-27, L7)
-            return EqualityClasses.notTheQuerys(call);
+            // code the setting is never asked about (an island's translation, a planner's own frame) is lite's own, not
+            // the query's: its comparison without a position, as generated code has none (EqualityClasses.notTheQuerys;
+            // the third review of 2026-11-27, L7)
+            return EqualityClasses.notTheQuerys(call, null);
         }
         if (compared == Compared.UNREAD || compared != Compared.QUERY && !rule.readsBodies()) {
             return call;
         }
         TypedSpec answer = comparedWhereItStands(call, chosen, args, pos, rule);
-        // (a comparison in a function's body is the function's, not the query's: EqualityClasses.notTheQuerys)
-        return compared == Compared.QUERY ? answer : EqualityClasses.notTheQuerys(answer);
+        // (a comparison in a function's body is the function's, not the query's, and says which: notTheQuerys)
+        if (compared == Compared.QUERY) {
+            return answer;
+        }
+        if (comparedIn == null) {
+            // no fallback (invariant 4): a body is always typed as some function's (comparing(whose, function, ...))
+            throw new IllegalStateException("code typed as a function's body with no function named: " + call);
+        }
+        return EqualityClasses.notTheQuerys(answer, comparedIn);
     }
 
     /** The edition of the code this type-checker types. */
@@ -439,7 +448,7 @@ final class Typer {
         // writtenArgs, the same in every edition; never whether an edition swapped the call
         // (ArchitectureTest.nothingDecidesByWhatAnEditionSwapped)
         return new com.legend.compiler.spec.typed.TypedNativeCall(found.get(0), args, c.info(), c.pos(),
-                new com.legend.compiler.spec.typed.TypedNativeCall.Written(c.callee(), c.args().size()));
+                new com.legend.compiler.spec.typed.TypedNativeCall.Written(c.callee(), c.args().size()), c.bodyOf());
     }
 
     /** The setting that answers a comparison by {@code chosen}: the door's, or lite's own for lite's own function
@@ -2031,31 +2040,41 @@ final class Typer {
      * fallback; the access adopts the column's own spelling (task #78). */
     private static Type.Column relationColumn(Type.RelationType rel,
             String name) {
-        return rel.columns().stream()
-                .filter(c -> c.name().equals(name)).findFirst()
-                .orElseGet(() -> rel.columns().stream()
-                        .filter(c -> stripColQuotes(c.name())
-                                .equals(stripColQuotes(name)))
-                        .findFirst()
-                        .orElseGet(() -> {
-                            if (rel.isErasedRow()) {
-                                // a bare $r.col on an ERASED row: refused -- the owner's
-                                // accessors (get, isNull, getString, ...) read its cells
-                                // (rowCellReadOnRow, TdsDesugars.erasedCell); real pure
-                                // has no bare column on a TDSRow either
-                                String owner = rel.dynamicColumns().get(0).type()
-                                        instanceof Type.ClassType oc ? oc.fqn() : "row";
-                                throw new TypeInferenceException("a " + owner
-                                        + " has no property '" + name
-                                        + "' (read a cell with its accessor, e.g. getString('"
-                                        + name + "'))");
-                            }
-                            if (rel.isLateBound()) {
-                                return Type.RelationType.trustedColumn(name);
-                            }
-                            throw new TypeInferenceException(
-                                    "relation has no column '" + name + "'");
-                        }));
+        // loops, not streams: asked of every column read the typer types, the streams were a measured share of a
+        // large model's compile in the browser's module (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/)
+        List<Type.Column> columns = rel.columns();
+        for (Type.Column c : columns) {
+            if (c.name().equals(name)) {
+                return c;
+            }
+        }
+        String bareName = null;
+        for (Type.Column c : columns) {
+            String bareColumn = stripColQuotes(c.name());
+            if (bareName == null) {
+                bareName = stripColQuotes(name);
+            }
+            if (bareColumn.equals(bareName)) {
+                return c;
+            }
+        }
+        if (rel.isErasedRow()) {
+            // a bare $r.col on an ERASED row: refused -- the owner's
+            // accessors (get, isNull, getString, ...) read its cells
+            // (rowCellReadOnRow, TdsDesugars.erasedCell); real pure
+            // has no bare column on a TDSRow either
+            String owner = rel.dynamicColumns().get(0).type()
+                    instanceof Type.ClassType oc ? oc.fqn() : "row";
+            throw new TypeInferenceException("a " + owner
+                    + " has no property '" + name
+                    + "' (read a cell with its accessor, e.g. getString('"
+                    + name + "'))");
+        }
+        if (rel.isLateBound()) {
+            return Type.RelationType.trustedColumn(name);
+        }
+        throw new TypeInferenceException(
+                "relation has no column '" + name + "'");
     }
 
     /** A row's column: {@code $row.col}, and {@code read(row, ~col)} (S114, ReadChecker), which is the same read.

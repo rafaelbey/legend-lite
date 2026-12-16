@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.io.TempDir;
@@ -102,7 +103,7 @@ class CatalogTurnFailureTest {
 
     /** {@code data}'s body on {@code db}: every assert passes. */
     static void assertPasses(DeliveryFixtures.Data data, DatabaseType db, Path dir) throws Exception {
-        try (java.sql.Connection c = DeliveryFixtures.session(db)) {
+        try (Sessions.Session c = DeliveryFixtures.session(db)) {
             assertEquals(data.rows(), DataDeliveryMatrixTest.testBodyOn(c, data, dir), db + ": " + data.query());
         }
     }

@@ -9,14 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
 import com.legend.sql.dialect.DuckDb;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestSessions;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,10 +31,10 @@ import org.junit.jupiter.api.Test;
 class DuckDbOutputPlanTest {
 
     /** The box's one table, as its fixture makes it. */
-    private static Connection withTrades() throws SQLException {
-        Connection c = com.legend.exec.Connectors.of(ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null);
-        try (Statement s = c.createStatement()) {
+    private static Sessions.Session withTrades() {
+        Sessions.Session c = com.legend.testbackend.TestBackends.bare(
+                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB);
+        try (Fixture s = Fixture.on(c)) {
             s.execute("CREATE TABLE trades (id INTEGER, desk VARCHAR, amount DECIMAL(10,2), day DATE)");
             s.execute("INSERT INTO trades VALUES (1, 'FX', 10.50, DATE '2024-01-01'),"
                     + " (2, 'Rates', 20.25, DATE '2024-01-02'), (3, 'FX', 5.00, DATE '2024-01-03')");
@@ -45,32 +43,32 @@ class DuckDbOutputPlanTest {
     }
 
     /** {@code table}'s catalog rows, as the platform's catalog question answers them (what a host reads). */
-    private static List<Map<String, Object>> catalog(Connection c, String table) throws SQLException {
+    private static List<Map<String, Object>> catalog(Sessions.Session c, String table) {
         List<Map<String, Object>> out = new ArrayList<>();
-        try (Statement s = c.createStatement();
-                ResultSet r = s.executeQuery(planner.Boundary.catalogColumnsSql("main", table))) {
+        try (Fixture s = Fixture.on(c);
+                Fixture.Read r = s.read(planner.Boundary.catalogColumnsSql("main", table))) {
             while (r.next()) {
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("name", r.getString(1));
-                m.put("dataType", r.getString(2));
-                if (r.getString(3) != null) {
-                    m.put("logicalType", r.getString(3));
+                m.put("name", r.text(1));
+                m.put("dataType", r.text(2));
+                if (r.text(3) != null) {
+                    m.put("logicalType", r.text(3));
                 }
-                if (r.getObject(4) != null) {
-                    m.put("precision", r.getInt(4));
+                if (r.value(4) != null) {
+                    m.put("precision", (int) r.integer(4));
                 }
-                if (r.getObject(5) != null) {
-                    m.put("scale", r.getInt(5));
+                if (r.value(5) != null) {
+                    m.put("scale", (int) r.integer(5));
                 }
-                m.put("notNull", r.getBoolean(6));
+                m.put("notNull", r.truth(6));
                 out.add(m);
             }
         }
         return out;
     }
 
-    private static Map<String, Object> request(Connection c, String source, String name, String mode, String rows,
-            List<String> keys, boolean target) throws SQLException {
+    private static Map<String, Object> request(Sessions.Session c, String source, String name, String mode, String rows,
+            List<String> keys, boolean target) {
         Map<String, Object> table = new LinkedHashMap<>();
         table.put("table", source);
         table.put("convertible", true);
@@ -113,22 +111,22 @@ class DuckDbOutputPlanTest {
     }
 
     /** The count {@code plan} answers, run by Java's exec on {@code c}. */
-    private static long run(Connection c, ExecutionPlan plan) throws Exception {
+    private static long run(Sessions.Session c, ExecutionPlan plan) throws Exception {
         ExecutionPlan.Target target = sqls(plan).get(0).target();
-        com.legend.testing.PlanRows rows = com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.acquired(TestSessions.over(c), target),
+        com.legend.testing.PlanRows rows = com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.acquired(c, target),
                 java.util.UUID.randomUUID());
         assertEquals(1, rows.rows().size(), String.valueOf(rows.rows()));
         return ((Number) rows.rows().get(0).get(0)).longValue();
     }
 
-    private static List<List<String>> rows(Connection c, String sql) throws SQLException {
+    private static List<List<String>> rows(Sessions.Session c, String sql) {
         List<List<String>> out = new ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            int n = r.getMetaData().getColumnCount();
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(sql)) {
+            int n = r.columns().size();
             while (r.next()) {
                 List<String> row = new ArrayList<>();
                 for (int i = 1; i <= n; i++) {
-                    row.add(r.getString(i));
+                    row.add(r.text(i));
                 }
                 out.add(row);
             }
@@ -144,7 +142,7 @@ class DuckDbOutputPlanTest {
     void eachModesPlanIsOneWritingSequenceInTheDatabasesTransaction() throws Exception {
         ExecutionPlan.Transaction duck = Targets.of(new ExecutionPlan.Database.Platform(
                 com.legend.executionplan.DatabaseType.DuckDB, null), new DuckDb()).transaction();
-        try (Connection c = withTrades()) {
+        try (Sessions.Session c = withTrades()) {
             ExecutionPlan created = plan(request(c, "trades", "out", "create", FX, null, false));
             List<ExecutionPlan.Sql> made = sqls(created);
             // the create carries the data: the database's own create of the rows -- the rows' statement, planned -- then
@@ -200,7 +198,7 @@ class DuckDbOutputPlanTest {
      *  name as the rows name it. */
     @Test
     void aMadeTablesColumnsAreTheDatabasesTypesOfTheRows() throws Exception {
-        try (Connection c = withTrades(); Statement s = c.createStatement()) {
+        try (Sessions.Session c = withTrades(); Fixture s = Fixture.on(c)) {
             String rows = "|#>{local::DB.trades}#->extend(~[f: r|1.5, b: r|true, t: r|%2024-01-01T10:00:00])";
             assertEquals(Map.of(), changes(c, s, "trades", "typed", rows), "the database's types, as its own create");
             Map<String, String> types = new LinkedHashMap<>();
@@ -217,7 +215,7 @@ class DuckDbOutputPlanTest {
      *  deleteAppend replaces the table's rows with them; merge matches them by their keys. */
     @Test
     void eachModeRunOnDuckDbAnswersItsCount() throws Exception {
-        try (Connection c = withTrades()) {
+        try (Sessions.Session c = withTrades()) {
             assertEquals(2, run(c, plan(request(c, "trades", "out", "create", FX, null, false))));
             assertEquals(List.of(List.of("1", "FX"), List.of("3", "FX")), rows(c, "SELECT id, desk FROM out ORDER BY id"));
             assertEquals(2, run(c, plan(request(c, "trades", "out", "append", FX, null, true))));
@@ -241,7 +239,7 @@ class DuckDbOutputPlanTest {
      */
     @Test
     void theCreatedTypesBesideTodaysCreate() throws Exception {
-        try (Connection c = withTrades(); Statement s = c.createStatement()) {
+        try (Sessions.Session c = withTrades(); Fixture s = Fixture.on(c)) {
             s.execute("CREATE TABLE every (v VARCHAR, b BOOLEAN, i8 TINYINT, i16 SMALLINT, i32 INTEGER, i64 BIGINT,"
                     + " u8 UTINYINT, u16 USMALLINT, u32 UINTEGER, u64 UBIGINT, i128 HUGEINT, f32 FLOAT, f64 DOUBLE,"
                     + " d DECIMAL(9,2), dt DATE, ts TIMESTAMP, tss TIMESTAMP_S, tsms TIMESTAMP_MS, tsns TIMESTAMP_NS,"
@@ -266,7 +264,7 @@ class DuckDbOutputPlanTest {
      *  orchestrator's proposal, 2026-11-12: the create carries the data, so no column is declared or refused). */
     @Test
     void aPlainDecimalSumIsMade() throws Exception {
-        try (Connection c = withTrades()) {
+        try (Sessions.Session c = withTrades()) {
             Map<String, Object> request = request(c, "trades", "totals", "create", DECIMAL_SUM, null, false);
             com.legend.json.Json.Obj sources = com.legend.json.Json.parseObject(planner.Boundary.tableModel(
                     com.legend.json.Json.toCompact(Map.of("databaseType", "DuckDB", "tables", request.get("tables")))));
@@ -283,7 +281,7 @@ class DuckDbOutputPlanTest {
 
     /** {@code rows} over {@code source}, made as {@code made_<label>} beside today's {@code today_<label>}: each column
      *  whose made type differs from today's, {@code today -> made}. */
-    private static Map<String, String> changes(Connection c, Statement s, String source, String label, String rows)
+    private static Map<String, String> changes(Sessions.Session c, Fixture s, String source, String label, String rows)
             throws Exception {
         Map<String, Object> request = request(c, source, "made_" + label, "create", rows, null, false);
         run(c, plan(request));
@@ -312,7 +310,7 @@ class DuckDbOutputPlanTest {
      *  rows with a parameter or more than one body; an output named for one of the box's own tables. */
     @Test
     void eachRefusalIsByName() throws Exception {
-        try (Connection c = withTrades()) {
+        try (Sessions.Session c = withTrades()) {
             Map<String, Object> withSql = request(c, "trades", "out", "create", FX, null, false);
             withSql.put("sql", "SELECT 1");
             assertEquals("a table output has no key sql (names and fields only, never a value)", refused(withSql));

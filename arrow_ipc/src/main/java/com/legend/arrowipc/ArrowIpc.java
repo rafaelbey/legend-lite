@@ -52,6 +52,52 @@ public final class ArrowIpc {
         /** The next buffer; an empty array where the layout needs none (no nulls: an empty validity buffer). */
         public void buffer(byte[] bytes) {
             buffers.add(bytes);
+            lengths.add(bytes.length);
+        }
+
+        /** The next buffer: the first {@code length} bytes of {@code bytes}, written as they are, never copied. */
+        public void buffer(byte[] bytes, int length) {
+            buffers.add(bytes);
+            lengths.add(length);
+        }
+
+        private final java.util.ArrayList<Integer> lengths = new java.util.ArrayList<>();
+    }
+
+    /** A record batch message of {@code rows} rows written to {@code out}: the message's metadata, then each of the
+     *  layout's buffers as it stands, padded to 8 bytes -- no copy of the body is made. */
+    public static void writeRecordBatch(java.io.OutputStream out, long rows, Layout layout) throws java.io.IOException {
+        int n = layout.buffers.size();
+        long[] offsets = new long[n], lengths = new long[n];
+        long body = 0;
+        for (int i = 0; i < n; i++) {
+            offsets[i] = body;
+            lengths[i] = layout.lengths.get(i);
+            body += pad8(lengths[i]);
+        }
+        int m = layout.nodes.size();
+        long[] nl = new long[m], nn = new long[m];
+        for (int i = 0; i < m; i++) {
+            nl[i] = layout.nodes.get(i)[0];
+            nn[i] = layout.nodes.get(i)[1];
+        }
+        FlatBuilder b = new FlatBuilder();
+        int nv = b.longPairs(nl, nn), bv = b.longPairs(offsets, lengths);
+        b.startTable(5);
+        b.fieldLong(0, rows);
+        b.fieldOffset(1, nv);
+        b.fieldOffset(2, bv);
+        int batch = b.endTable();
+        byte[] metadata = message(b, RECORD_BATCH, batch, body, 0);
+        int padded = (int) pad8(8 + metadata.length) - 8;
+        byte[] pad = new byte[8];   // the zeros a message and a buffer are padded to 8 bytes with
+        out.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(-1).putInt(padded).array());
+        out.write(metadata, 0, metadata.length);
+        out.write(pad, 0, padded - metadata.length);
+        for (int i = 0; i < n; i++) {
+            int length = (int) lengths[i];
+            out.write(layout.buffers.get(i), 0, length);
+            out.write(pad, 0, (int) (pad8(length) - length));
         }
     }
 
@@ -78,8 +124,8 @@ public final class ArrowIpc {
         for (int i = 0; i < n; i++) {
             byte[] buffer = layout.buffers.get(i);
             offsets[i] = body.size();
-            lengths[i] = buffer.length;
-            put(body, buffer);
+            lengths[i] = layout.lengths.get(i);
+            body.write(buffer, 0, (int) lengths[i]);
             put(body, new byte[(int) (pad8(lengths[i]) - lengths[i])]);
         }
         int m = layout.nodes.size();

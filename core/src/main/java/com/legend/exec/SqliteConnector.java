@@ -45,6 +45,12 @@ final class SqliteConnector implements DatabaseConnector {
         return true;
     }
 
+    /** {@inheritDoc} SQLite types each cell: the default facts, but that one. */
+    @Override
+    public DatabaseConnector.Decoding decoding() {
+        return new DatabaseConnector.Decoding(true, false, false, false, true, true);
+    }
+
     @Override
     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
         DatabaseConnector.noSettings(type(), settings);
@@ -66,5 +72,18 @@ final class SqliteConnector implements DatabaseConnector {
     @Override
     public boolean takesTransactions() {
         return true;
+    }
+
+    /** {@inheritDoc} 0: its driver reads an answer as a cursor as it is (the serving path's step 4,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
+
+    /** {@inheritDoc} No: its driver reads a cursor as it is (HOMEWORK.md 19). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
     }
 }

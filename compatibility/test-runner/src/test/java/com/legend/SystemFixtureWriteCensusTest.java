@@ -31,7 +31,8 @@ class SystemFixtureWriteCensusTest extends FixtureWriteCensusTest {
             // writes are the test runner's half's alone (the product's half reads no table)
             Map.entry("test-runner/src/test/java/com/legend/exec/TaggedListProgramTest.java", 2),
             Map.entry("test-runner/src/test/java/com/legend/integration/RelationCellsSortTest.java", 4),
-            Map.entry("test-runner/src/test/java/com/legend/ladder/FrameQuotedColumnTest.java", 2),
+            // (ladder/FrameQuotedColumnTest.java, 2: 0 since 2026-12-15, PR #314, the tests' contract -- its table is
+            // made through its session's fixture, testbackend.Fixture.executeAll)
             Map.entry("test-runner/src/test/java/com/legend/ladder/LadderRender.java", 2),
             // 2026-11-11, B2d.2's audit (M4): the reload's empty-text-as-NULL case seeds a text cell holding the empty
             // text, which no CSV can seed (the test-data reader loads an empty cell as NULL). TestDataPlannerTest's two

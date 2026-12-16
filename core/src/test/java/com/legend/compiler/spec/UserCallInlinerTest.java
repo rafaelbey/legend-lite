@@ -4,14 +4,13 @@ import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,23 +55,23 @@ class UserCallInlinerTest {
             function m::once(x: Float[1]): Float[1] { $x + 1.0 }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (NAME VARCHAR, AGE INTEGER)");
             st.execute("INSERT INTO P VALUES ('Ann', 30), ('Bob', 15), ('Cat', 45)");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private Lean.Result run(String query) throws SQLException {
+    private Lean.Result run(String query) {
         return Lean.run(MODEL, query, "m::RT", conn);
     }
 
@@ -83,7 +82,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("a user call in OBJECT-space filter position — join demand sees through")
-    void objectSpaceCall() throws SQLException {
+    void objectSpaceCall() {
         var r = run("m::Person.all()->filter(p|m::isAdult($p))"
                 + "->project(~[name: p|$p.name])->sort(~name->ascending())");
         assertEquals(java.util.List.of("Ann", "Cat"), col(r));
@@ -91,7 +90,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("nested calls compose (shout(shout(x)))")
-    void nestedCalls() throws SQLException {
+    void nestedCalls() {
         var r = run("m::Person.all()->project(~[loud: p|m::doubleShout($p.name)])"
                 + "->sort(~loud->ascending())");
         assertEquals(java.util.List.of("ANN!!", "BOB!!", "CAT!!"), col(r));
@@ -99,7 +98,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("callee lets reduce forward — one expression comes out")
-    void calleeLets() throws SQLException {
+    void calleeLets() {
         var r = run("m::Person.all()->filter(p|m::span(20, 40, $p.age))"
                 + "->project(~[name: p|$p.name])");
         assertEquals(java.util.List.of("Ann"), col(r));
@@ -107,14 +106,14 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("a CLASS-returning callee splices its getAll chain — H resolves it normally")
-    void classReturningCallee() throws SQLException {
+    void classReturningCallee() {
         var r = run("m::adults()->project(~[name: p|$p.name])->sort(~name->ascending())");
         assertEquals(java.util.List.of("Ann", "Cat"), col(r));
     }
 
     @Test
     @DisplayName("higher-order: eval of a lambda literal β-reduces after substitution")
-    void higherOrderEval() throws SQLException {
+    void higherOrderEval() {
         var r = run("m::Person.all()->filter(p|m::applyTo(v|$v * 2, $p.age) > 80)"
                 + "->project(~[name: p|$p.name])");
         assertEquals(java.util.List.of("Cat"), col(r));
@@ -122,7 +121,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("higher-order map: a lambda bound to a function parameter reduces where the checker saw a variable")
-    void higherOrderMap() throws SQLException {
+    void higherOrderMap() {
         // MapChecker emitted the plain native map($v, $f) over the
         // function-valued parameter; the substitution places the literal
         // lambda there (a term the call site bound), and an exactly-[1]
@@ -138,7 +137,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("capture hygiene: an argument's variable survives a same-named callee binder")
-    void captureHygiene() throws SQLException {
+    void captureHygiene() {
         // shout's body has no lambda, so exercise via applyTo whose eval
         // lambda parameter is named 'v' — the ARGUMENT also reads a var
         // named 'v' from the enclosing filter lambda.
@@ -200,7 +199,7 @@ class UserCallInlinerTest {
 
     @Test
     @DisplayName("a value drawn afresh bound once and read twice, or per row, is refused by name (2026-10-18)")
-    void aDrawBoundOnceIsReadOnce() throws SQLException {
+    void aDrawBoundOnceIsReadOnce() {
         // the substitution writes the bound term at each read, and the database draws at each place: `let r =
         // random(); $r == $r` would be false, m::sq(random()) the product of two draws (the independent review)
         for (String q : java.util.List.of("|let r = random(); $r == $r;",

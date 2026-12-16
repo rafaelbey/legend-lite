@@ -6,11 +6,8 @@ package com.legend.sql.dialect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -70,16 +67,16 @@ class H2KeywordsTest {
         for (String w : words) {
             columns.add(new H2().physicalName(w.toLowerCase(Locale.ROOT)));
         }
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:h2_keywords_bare");
-                Statement st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.H2);
+                Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE " + new H2().physicalName("key") + " (" + String.join(", ",
                     columns.stream().map(col -> col + " INTEGER").toList()) + ")");
             st.execute("INSERT INTO " + new H2().physicalName("key") + " (" + String.join(", ", columns)
                     + ") VALUES (" + String.join(", ", columns.stream().map(col -> "1").toList()) + ")");
-            try (ResultSet rs = st.executeQuery("SELECT " + String.join(", ", columns) + " FROM "
+            try (Fixture.Read rs = st.read("SELECT " + String.join(", ", columns) + " FROM "
                     + new H2().physicalName("key"))) {
                 assertTrue(rs.next());
-                assertEquals(words.size(), rs.getMetaData().getColumnCount());
+                assertEquals(words.size(), rs.columns().size());
             }
         }
     }
@@ -89,13 +86,13 @@ class H2KeywordsTest {
      *  spelling on a BARE H2 -- none of the engine's non-keywords freed: the case the D worker measured failing, the
      *  DDL writing {@code key} bare (the third re-audit's MUST-FIX 2(c), 2026-11-12). */
     @Test
-    void theCypherStoresTablesAreMadeAndReadOnABareSession() throws SQLException {
+    void theCypherStoresTablesAreMadeAndReadOnABareSession() {
         com.legend.sql.SqlDdl.ColumnType text = new com.legend.sql.SqlDdl.ColumnType.Sized("VARCHAR", 4000);
         com.legend.sql.SqlDdl.ColumnType bigint = new com.legend.sql.SqlDdl.ColumnType.Plain(
                 com.legend.sql.SqlDdl.ColumnType.Kind.BIGINT);
         H2 h2 = new H2();
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:h2_keywords_cypher");
-                Statement st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.H2);
+                Fixture st = Fixture.on(c)) {
             for (String table : List.of("node_props", "rel_props")) {
                 String owner = table.equals("node_props") ? "node_id" : "rel_id";
                 st.execute(h2.render(new com.legend.sql.SqlDdl.CreateTable(null, table, com.legend.sql.NameQuoting.BARE,
@@ -104,12 +101,12 @@ class H2KeywordsTest {
                                 new com.legend.sql.SqlDdl.Column("slot", false, text, false, false)), false)));
                 String key = h2.insertColumnName("key", false);
                 assertEquals("\"KEY\"", key, "the DDL's spelling of the column");
-                st.executeUpdate("INSERT INTO " + h2.physicalName(table) + " (" + h2.insertColumnName(owner, false)
+                st.execute("INSERT INTO " + h2.physicalName(table) + " (" + h2.insertColumnName(owner, false)
                         + ", " + key + ", " + h2.insertColumnName("slot", false) + ") VALUES (1, 'name', 'v_str')");
-                try (ResultSet rs = st.executeQuery("SELECT " + h2.physicalName("key") + " FROM "
+                try (Fixture.Read rs = st.read("SELECT " + h2.physicalName("key") + " FROM "
                         + h2.physicalName(table))) {
                     assertTrue(rs.next(), table);
-                    assertEquals("name", rs.getString(1), table);
+                    assertEquals("name", rs.text(1), table);
                 }
             }
         }
@@ -120,23 +117,25 @@ class H2KeywordsTest {
      *  name, never which column it names. (Some freed words parse bare in a column list and not in a select list -- bare
      *  {@code any} is read as the quantifier there -- so the identity is read from the catalog.) */
     @Test
-    void aFreedWordQuotedIsTheColumnItNamedBare() throws SQLException {
+    void aFreedWordQuotedIsTheColumnItNamedBare() {
         // main's H2.FREED_BY_THE_ENGINE, as its own assertion spells it (the port's H2 is the Rust library's, whose Java
         // class holds no such set: the merge of main at 4dfbb5b76, 2026-11-23); the session statement the dialect's
+        // (main's session form since the merge of main at 5947f98e7b, 2026-12-16: the H2 session main's test opens,
+        // the set and the session statement the port's)
         TreeSet<String> freedByTheEngine = new TreeSet<>(List.of("any", "asymmetric", "authorization", "cast",
                 "current_path", "current_role", "day", "default", "else", "end", "hour", "key", "minute", "month", "second",
                 "session_user", "set", "some", "symmetric", "system_user", "to", "uescape", "user", "value", "when",
                 "year"));
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:h2_keywords_freed");
-                Statement st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(com.legend.model.ConnectionDefinition.DatabaseType.H2);
+                Fixture st = Fixture.on(c)) {
             st.execute(new H2().sessionSetup().get(0));
             st.execute("CREATE TABLE T_FREED (plain_name INTEGER, " + String.join(", ", freedByTheEngine.stream()
                     .map(w -> new H2().physicalName(w) + " INTEGER").toList()) + ")");
             List<String> stored = new ArrayList<>();
-            try (ResultSet rs = st.executeQuery("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME"
+            try (Fixture.Read rs = st.read("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME"
                     + " = 'T_FREED' ORDER BY ORDINAL_POSITION")) {
                 while (rs.next()) {
-                    stored.add(rs.getString(1));
+                    stored.add(rs.text(1));
                 }
             }
             List<String> expected = new ArrayList<>(List.of("PLAIN_NAME"));

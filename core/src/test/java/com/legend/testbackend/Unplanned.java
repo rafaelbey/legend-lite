@@ -20,4 +20,10 @@ public final class Unplanned {
     public static PlannedSql sql(String text) {
         return PlannedSql.fromPlan(text);
     }
+
+    /** {@code text} with the raise {@code sites} its plan declares (a rendered statement's own), so a token the
+     *  database raises is read through them as a plan's statement's is. */
+    public static PlannedSql sql(String text, java.util.List<com.legend.executionplan.ExecutionPlan.Site> sites) {
+        return PlannedSql.fromPlan(text, sites);
+    }
 }

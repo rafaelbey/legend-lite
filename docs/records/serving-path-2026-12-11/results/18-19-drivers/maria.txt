@@ -1,0 +1,38 @@
+== -Xmx512m mariadb cancel
+[ WARN] (run) Error: 1317-70100: Query execution was interrupted
+cancel asked at 1001 ms; cancel() returned after 2 ms; the run's thread ended 9 ms after the cancel; it saw: java.sql.SQLTimeoutException [SQLState 70100, code 1317]: (conn=4) Query execution was interrupted
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m mariadb cancel-wait
+[ WARN] (run) Error: 1317-70100: Query execution was interrupted
+cancel asked at 1001 ms; cancel() returned after 2 ms; the run's thread ended 9 ms after the cancel; it saw: java.sql.SQLTimeoutException [SQLState 70100, code 1317]: (conn=6) Query execution was interrupted
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m mariadb timeout
+[ WARN] (main) Error: 1969-70100: Query execution was interrupted (max_statement_time exceeded)
+setQueryTimeout(1): ended at 1011 ms; saw: java.sql.SQLTimeoutException [SQLState 70100, code 1969]: (conn=8) Query execution was interrupted (max_statement_time exceeded)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m mariadb cancel-read 0
+Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+== -Xmx512m mariadb cancel-read 1000
+executeQuery returned after 5 ms
+cancel() returned after 6 ms
+[ WARN] (main) Error: 1317-70100: Query execution was interrupted
+cancelled at row 100000; the read went on to row 182000 of 20000000 and saw: java.sql.SQLTimeoutException [SQLState 70100, code 1317]: (conn=10) Query execution was interrupted (65 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx96m mariadb cursor 0
+mariadb, fetch size 0, heap 96 MiB: OutOfMemoryError: Java heap space; rows read 0 of 5000000; executeQuery returned after never; 526 ms in all; heap in use at most 0 MiB (sampled); 0 chars; the process's peak resident memory 195 MiB
+== -Xmx96m mariadb cursor 1000
+mariadb, fetch size 1000, heap 96 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 4 ms; 999 ms in all; heap in use at most 63 MiB (sampled); 233888896 chars; the process's peak resident memory 172 MiB
+== -Xmx1g mariadb cursor 0
+mariadb, fetch size 0, heap 1024 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 1330 ms; 1672 ms in all; heap in use at most 473 MiB (sampled); 233888896 chars; the process's peak resident memory 595 MiB
+== -Xmx96m postgresauto cursor 1000
+postgresauto, fetch size 1000, heap 96 MiB: OutOfMemoryError: Java heap space; rows read 0 of 5000000; executeQuery returned after never; 1442 ms in all; heap in use at most 0 MiB (sampled); 0 chars; the process's peak resident memory 211 MiB
+== -Xmx512m postgres cancel-read 1000
+executeQuery returned after 1116 ms
+cancel() returned after 2 ms
+cancelled at row 100000; the read went on to row 20000000 of 20000000 and saw: the end of the rows (9096 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m postgres cancel-read 1000
+executeQuery returned after 1148 ms
+cancel() returned after 1 ms
+cancelled at row 100000; the read went on to row 20000000 of 20000000 and saw: the end of the rows (9025 ms in all)
+the connection afterwards: SELECT 1 answers 1

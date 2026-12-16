@@ -1,0 +1,16 @@
+import java.sql.*;
+import java.util.*;
+public class Spike4 {
+    public static void main(String[] a) throws Exception {
+        long machine = ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize();
+        for (String dir : new String[] {"", "/tmp/claude-0/s/003675575947/scratchpad/spike37/tmp/q-" + ProcessHandle.current().pid()}) {
+            Properties p = new Properties(); p.setProperty("memory_limit", (64L << 20) + "B"); p.setProperty("temp_directory", dir);
+            try (Connection c = DriverManager.getConnection("jdbc:duckdb:", p); Statement s = c.createStatement()) {
+                long t = System.nanoTime();
+                try (ResultSet r = s.executeQuery("SELECT count(DISTINCT n) FROM (SELECT md5(CAST(i AS VARCHAR)) AS n FROM range(12000000) t(i))")) {
+                    r.next(); System.out.println("dir='" + dir + "': " + r.getLong(1) + " in " + (System.nanoTime() - t) / 1000000 + " ms; folder after: " + (!dir.isEmpty() && java.nio.file.Files.exists(java.nio.file.Path.of(dir))));
+                } catch (SQLException e) { System.out.println("dir='" + dir + "': refused in " + (System.nanoTime() - t) / 1000000 + " ms: " + e.getMessage().lines().findFirst().orElse("")); }
+            }
+        }
+    }
+}

@@ -3,6 +3,8 @@
 
 package com.legend.lowering;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -11,8 +13,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -41,43 +41,43 @@ class AnyLiteralByteDecidabilityTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (var st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (var st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (ID INTEGER)");
         }
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static long size(String query) throws SQLException {
+    private static long size(String query) {
         Lean.Result r = Lean.run(MODEL, query, "m::RT", conn);
         return ((Number) r.one()).longValue();
     }
 
     @Test
     @DisplayName("a StrictDate and its string print are DIFFERENT values")
-    void dateVsStringIsDecidablyUnequal() throws SQLException {
+    void dateVsStringIsDecidablyUnequal() {
         assertEquals(2L, size(
                 "{| [%2014-01-01, '2014-01-01']->removeDuplicates()->size();}"));
     }
 
     @Test
     @DisplayName("Decimal, its string print, and the Float are THREE values")
-    void decimalVsStringVsFloatAllDistinct() throws SQLException {
+    void decimalVsStringVsFloatAllDistinct() {
         assertEquals(3L, size(
                 "{| [3.0D, '3.0', 3.0]->removeDuplicates()->size();}"));
     }
 
     @Test
     @DisplayName("genuine duplicates still collapse (same kind, same bytes)")
-    void sameKindDuplicatesStillCollapse() throws SQLException {
+    void sameKindDuplicatesStillCollapse() {
         assertEquals(3L, size(
                 "{| ['a', 1, %2014-01-01, 'a', 1]->removeDuplicates()->size();}"));
     }

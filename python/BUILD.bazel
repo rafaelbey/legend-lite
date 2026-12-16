@@ -14,10 +14,12 @@ load("@rules_python//python:py_test.bzl", "py_test")
 load("//rust/lite-ffi:shared_library.bzl", "shared_library_file")
 load("//tools/guards:defs.bzl", "guards_package")
 load("//tools/java_run:defs.bzl", "java_run")
+load("//tools/lint:linters.bzl", "ruff_test", "ty_test")
 load(
     "//tools/platforms:defs.bzl",
     "COMPILER_LIBRARY_PLATFORMS",
     "DUCKDB_PLATFORMS",
+    "LINUX_AND_MACOS",
     "compatible_with",
     "platform_select",
 )
@@ -578,6 +580,9 @@ py_library(
 py_test(
     name = "engine_test",
     size = "medium",
+    # four shards (the CI clean sheet's profile C, 2026-12-07): 358 cases one after another were 242 s on CI and the
+    # warehouse job's critical path; tests/main.py deals them round-robin
+    shard_count = 4,
     # 2026-10-29 (the result boundary program's PR #80): the suite ran 291 s on Windows at main's 9de4d3a8 (gates run
     # 2235) and timed out at the moderate ceiling, 300 s, on three of the branch's heads (the Windows warehouse lane);
     # the ceiling had 3% of headroom, so it is the flake, not the tests -- raised to long (900 s), the suite unchanged
@@ -871,36 +876,50 @@ copy_to_directory(
 # .gz unpacking fails on Windows), each into DuckDB's own extension folder layout (v1.5.5/<DuckDB's platform>/, the
 # names DUCKDB_PLATFORMS gives: //tools/platforms), which Python points its DuckDB at (engine.py): DataCube's INSTALL
 # then finds each installed, and LOAD loads it.
+# ONE GUNZIP PER EXTENSION, its input this platform's own by select, as the warehouse's postgres extension (2026-12-11,
+# classpath_test runs again). From 2026-10-12 (e72301dd0d, PR #31) there was one java_run per extension per platform,
+# each compatible with its own platform alone: guards_package's guard_classpaths reports every java_run, so on every
+# platform the other platforms' twelve made this package's report incompatible, and with it
+# //tools/guards:classpath_test, which Bazel skipped everywhere. Each gunzip's classpath is //tools/gunzip's, as before.
 _DUCKDB_EXTENSIONS = ["httpfs", "iceberg", "avro"]
 
+# where the extensions go in the folder, by platform (DuckDB's name for it), and where DuckDB publishes them
+_DUCKDB_FOLDER, _DUCKDB_CARRIED_COMPATIBLE = platform_select(
+    {bazel: {"duckdb_extensions/": "v1.5.5/" + duckdb + "/"} for bazel, duckdb in DUCKDB_PLATFORMS.items()},
+    "DuckDB's httpfs, iceberg and avro extensions (MODULE.bazel, duckdb_*_extension_*)",
+)
+
+[alias(
+    name = "duckdb_" + extension + "_gz",
+    actual = platform_select(
+        {bazel: "@duckdb_" + extension + "_extension_" + duckdb + "//file" for bazel, duckdb in DUCKDB_PLATFORMS.items()},
+        "DuckDB's %s extension (MODULE.bazel, duckdb_%s_extension_*)" % (extension, extension),
+    )[0],
+    target_compatible_with = _DUCKDB_CARRIED_COMPATIBLE,
+) for extension in _DUCKDB_EXTENSIONS]
+
 [java_run(
-    name = "duckdb_" + extension + "_" + duckdb,
-    srcs = ["@duckdb_" + extension + "_extension_" + duckdb + "//file"],
-    outs = ["duckdb_extensions/v1.5.5/" + duckdb + "/" + extension + ".duckdb_extension"],
+    name = "duckdb_" + extension,
+    srcs = [":duckdb_" + extension + "_gz"],
+    outs = ["duckdb_extensions/" + extension + ".duckdb_extension"],
     arguments = [
-        "$(execpath @duckdb_" + extension + "_extension_" + duckdb + "//file)",
+        "$(execpath :duckdb_" + extension + "_gz)",
         "{OUT}",
     ],
     main_class = "com.legend.tools.gunzip.Gunzip",
     mnemonic = "GunzipDuckdbExtension",
-    target_compatible_with = compatible_with([bazel]),
+    target_compatible_with = _DUCKDB_CARRIED_COMPATIBLE,
     deps = ["//tools/gunzip"],
-) for bazel, duckdb in DUCKDB_PLATFORMS.items() for extension in _DUCKDB_EXTENSIONS]
+) for extension in _DUCKDB_EXTENSIONS]
 
-_DUCKDB_CARRIED, _DUCKDB_CARRIED_COMPATIBLE = platform_select(
-    {
-        bazel: [":duckdb_" + extension + "_" + duckdb for extension in _DUCKDB_EXTENSIONS]
-        for bazel, duckdb in DUCKDB_PLATFORMS.items()
-    },
-    "DuckDB's httpfs, iceberg and avro extensions (MODULE.bazel, duckdb_*_extension_*)",
-)
-
-# the folder, as the package carries it (legend_lite/_duckdb) and as the tests are given it (LEGEND_LITE_DUCKDB_EXTENSIONS)
+# the folder, as the package carries it (legend_lite/_duckdb) and as the tests are given it (LEGEND_LITE_DUCKDB_EXTENSIONS):
+# each gunzipped extension moved from duckdb_extensions/ to v1.5.5/<DuckDB's platform>/
 copy_to_directory(
     name = "wheel_duckdb",
-    srcs = _DUCKDB_CARRIED,
+    srcs = [":duckdb_" + extension for extension in _DUCKDB_EXTENSIONS],
     out = "legend_lite/_duckdb",
-    root_paths = ["python/duckdb_extensions"],
+    replace_prefixes = _DUCKDB_FOLDER,
+    root_paths = ["python"],
     target_compatible_with = _DUCKDB_CARRIED_COMPATIBLE,
     visibility = ["//datacube:__pkg__"],
 )
@@ -1136,6 +1155,60 @@ build_test(
     name = "tools_build_test",
     targets = [":repl"],
     target_compatible_with = _PLATFORMS,
+)
+
+# RUFF AND TY HOLD THE PACKAGE (tools/lint/linters.bzl, their settings //:pyproject.toml's): every Python
+# target here -- the libraries, the tests, the REPL -- with no finding from Ruff's default rules and none from ty. A
+# target added to this package is added here. Not on Windows: rules_lint's actions are bash
+# (aspect-build/rules_lint#1029). Formatting is held beside them by //tools/format:format_test.
+_PYTHON_TARGETS = [
+    ":bindings_test",
+    ":compiler",
+    ":edge",
+    ":edge_test",
+    ":engine_package",
+    ":engine_test",
+    ":frames_test",
+    ":headless",
+    ":headless_test",
+    ":host",
+    ":host_sql_test",
+    ":iceberg_table",
+    ":legend_lite",
+    ":loader",
+    ":markets_test",
+    ":model_test",
+    ":notebook",
+    ":notebook_test",
+    ":planned_guard_test",
+    ":planned_test",
+    ":repl",
+    ":run",
+    ":run_closure_test",
+    ":seam",
+    ":ts_builder_test",
+    ":wheel_test",
+]
+
+# every Python file of the package, for the formatter's check (//tools/format:format_test)
+filegroup(
+    name = "python_sources",
+    srcs = glob(["**/*.py"]),
+    visibility = ["//tools/format:__pkg__"],
+)
+
+ruff_test(
+    name = "ruff_test",
+    size = "small",
+    srcs = _PYTHON_TARGETS,
+    target_compatible_with = LINUX_AND_MACOS,
+)
+
+ty_test(
+    name = "ty_test",
+    size = "small",
+    srcs = _PYTHON_TARGETS,
+    target_compatible_with = LINUX_AND_MACOS,
 )
 
 guards_package()

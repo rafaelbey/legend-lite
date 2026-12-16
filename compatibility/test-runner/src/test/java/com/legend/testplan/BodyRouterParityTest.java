@@ -24,9 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -2475,9 +2472,9 @@ class BodyRouterParityTest {
         boolean edgeStyle = edgeStyle(body);
         // the edge's style in the tests' harness's dialects: the SQL-text assert's arm is the harness's (step 9's S3,
         // 2026-11-30: the shipped edge's styles judge no legend-engine SQL text)
-        try (Connection c = backend.open(edgeStyle ? com.legend.edge.PureText.ENGINE_CONNECTION_DATA
+        try (Sessions.Session c = backend.openSession(edgeStyle ? com.legend.edge.PureText.ENGINE_CONNECTION_DATA
                 : com.legend.model.ConnectionData.PRODUCT)) {
-            try (Statement st = c.createStatement()) {
+            try (com.legend.testbackend.Fixture st = com.legend.testbackend.Fixture.on(c)) {
                 for (String sql : setup) {
                     st.execute(sql);
                 }
@@ -2506,11 +2503,11 @@ class BodyRouterParityTest {
             TypedQuery q = door.apply((!edgeDoor
                     ? com.legend.testing.Lean.Door.LITE : com.legend.testing.EdgeDoors.PURE).typed(typed(ctx, body)));
             Capture capture = new Capture();
-            // every statement the body sends, recorded on the connection it is handed (2026-11-09: the product's
-            // process-wide observer is gone)
+            // every statement the body sends, recorded on the session it is handed (2026-11-09: the product's
+            // process-wide observer is gone; the recording is the test backend's)
             List<String> statements = new ArrayList<>();
-            Sessions.Session session = Sessions.borrowed(com.legend.testbackend.RecordingConnection.wrap(c, statements));
-            com.legend.compat.SqlReplayReferee referee = new StubReferee(c);
+            Sessions.Session session = com.legend.testbackend.TestSessions.recording(c, statements);
+            com.legend.compat.SqlReplayReferee referee = StubReferee.on(c);
             // a body lite cannot fully plan is refused at planning, nothing run (the user's ruling of 2026-11-21,
             // "D"): the refusal itself, before the run's counters are read
             String refused = null;
@@ -2574,86 +2571,21 @@ class BodyRouterParityTest {
         }
     }
 
-    private static String database(Connection c, String check) {
+    /** {@code check}'s first column on the body's session after the run, each value's text and a comma; a check the
+     *  database refuses, the refusal's first line. */
+    private static String database(Sessions.Session c, String check) {
         StringBuilder rows = new StringBuilder();
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(check)) {
-            while (rs.next()) {
-                rows.append(rs.getString(1)).append(',');
+        try (com.legend.testbackend.Fixture asked = com.legend.testbackend.Fixture.on(c)) {
+            for (List<Object> row : asked.read(check).rows()) {
+                rows.append(row.get(0)).append(',');
             }
-        } catch (java.sql.SQLException e) {
-            rows.append("refused: ").append(e.getMessage().lines().findFirst().orElse(""));
+        } catch (com.legend.error.DataError e) {
+            rows.append("refused: ").append(String.valueOf(e.getMessage()).lines().findFirst().orElse(""));
         }
         return rows.toString();
     }
 
     /** The caller's answer sink: the shape asked, the columns' facts and every row. */
-    /** The referee of the engine-text witnesses: the golden replayed on the body's OWN connection (the texts the
-     *  witnesses use run on every in-process backend), its rows against ours as sorted text multisets -- a test
-     *  double of the SPI, not the harness's comparison policy (spec's {@code ReplayReferee}); a golden the connection
-     *  refuses is a decline. The generator's fetch entries are not exercised by any witness here. */
-    private static final class StubReferee implements com.legend.compat.SqlReplayReferee {
-        private final Connection c;
-
-        StubReferee(Connection c) {
-            this.c = c;
-        }
-
-        @Override
-        public RefereeRows rows(String sql) {
-            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-                int n = rs.getMetaData().getColumnCount();
-                List<String> labels = new ArrayList<>();
-                List<Integer> types = new ArrayList<>();
-                for (int i = 1; i <= n; i++) {
-                    labels.add(rs.getMetaData().getColumnLabel(i));
-                    types.add(rs.getMetaData().getColumnType(i));
-                }
-                List<List<Object>> rows = new ArrayList<>();
-                while (rs.next()) {
-                    List<Object> cells = new ArrayList<>();
-                    for (int i = 1; i <= n; i++) {
-                        cells.add(rs.getObject(i));
-                    }
-                    rows.add(cells);
-                }
-                return new RefereeRows(labels, types, rows);
-            } catch (java.sql.SQLException e) {
-                throw new IllegalStateException(e.getMessage(), e);
-            }
-        }
-
-        @Override
-        public RowVerdict verify(ExecutionPlan.Target on, String goldenSql, com.legend.testexecutionplan.TypedSide ours,
-                @com.legend.base.Nullable String mappingFqn, @com.legend.base.Nullable String rootClassFqn,
-                ReplayFacts facts, com.legend.compat.Appeal.Enums enums) {
-            List<String> golden = new ArrayList<>();
-            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(goldenSql)) {
-                int n = rs.getMetaData().getColumnCount();
-                while (rs.next()) {
-                    List<String> cells = new ArrayList<>();
-                    for (int i = 1; i <= n; i++) {
-                        cells.add(String.valueOf(rs.getObject(i)));
-                    }
-                    golden.add(String.join("|", cells));
-                }
-            } catch (java.sql.SQLException e) {
-                return RowVerdict.declined("golden execution: " + e.getMessage());
-            }
-            List<String> mine = new ArrayList<>();
-            for (com.legend.testexecutionplan.Row r : ours.rows()) {
-                List<String> cells = new ArrayList<>();
-                for (Object v : r.values()) {
-                    cells.add(String.valueOf(v));
-                }
-                mine.add(String.join("|", cells));
-            }
-            java.util.Collections.sort(golden);
-            java.util.Collections.sort(mine);
-            return golden.equals(mine) ? RowVerdict.match()
-                    : RowVerdict.diverged("golden rows " + golden + ", ours " + mine);
-        }
-    }
-
     private static final class Capture implements ResultSink {
         private final StringBuilder seen = new StringBuilder();
 
@@ -2663,7 +2595,7 @@ class BodyRouterParityTest {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) {
+        public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
             for (ExecutionPlan.Column c : columns) {
                 seen.append(c.name()).append(':').append(c.type()).append(c.multiplicity()).append(' ');
             }

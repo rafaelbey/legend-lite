@@ -3,17 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,12 +66,12 @@ class ResolveUnionMultiHopProbeTest {
             Runtime m::RT { mappings: [m::M]; }
             """).formatted(UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE O1 (ID INTEGER, PRODFK INTEGER)");
             st.execute("CREATE TABLE O2 (ID INTEGER, PRODFK INTEGER)");
             st.execute("CREATE TABLE PT (ID INTEGER, PNAME VARCHAR, CTYPE VARCHAR)");
@@ -86,7 +84,7 @@ class ResolveUnionMultiHopProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -94,11 +92,11 @@ class ResolveUnionMultiHopProbeTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
             while (rs.next()) {
-                rows.add(rs.getString(1));
+                rows.add(rs.text(1));
             }
         }
         return rows;
@@ -106,7 +104,7 @@ class ResolveUnionMultiHopProbeTest {
 
     @Test
     @DisplayName("filter through union-lifted head's 2nd hop + project same chain")
-    void multiHopThroughLiftedHead() throws SQLException {
+    void multiHopThroughLiftedHead() {
         String sql = sqlOf("m::Order.all()"
                 + "->filter(o|$o.product.classification.description == 'STOCK')"
                 + "->project([o|$o.product.classification.ctype], ['t'])"

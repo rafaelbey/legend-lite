@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -7,7 +9,6 @@ import com.legend.testing.Lean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,7 +83,7 @@ class UnionJoinMappedPropertyTest {
             Runtime ux::rt { mappings: [ ux::m ]; connections: [ ux::db: [ environment: ux::conn ] ]; }
             """;
 
-    private static List<List<Object>> rows(Connection connection, String query) throws Exception {
+    private static List<List<Object>> rows(Sessions.Session connection, String query) throws Exception {
         var result = Lean.run(MODEL, query, "ux::rt", connection);
         List<List<Object>> out = new ArrayList<>();
         for (var row : result.rows()) {
@@ -95,8 +96,8 @@ class UnionJoinMappedPropertyTest {
     @Test
     @DisplayName("a class-typed property join-mapped on one member only: the other member's rows read it as empty")
     void joinMappedOnOneMemberOnly() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 stmt.execute("create table T (id varchar(10) primary key, kind varchar(10), name varchar(20), ref_id varchar(10))");
                 stmt.execute("create table RT (id varchar(10) primary key)");
                 stmt.execute("insert into RT values ('r1')");

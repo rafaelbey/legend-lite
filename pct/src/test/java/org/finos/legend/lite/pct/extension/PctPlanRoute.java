@@ -163,11 +163,10 @@ final class PctPlanRoute {
             // made after the run for the execution that ran the SQL, its door's id as the run named it to the collector
             com.legend.result.ResultSink engine = new com.legend.result.Output.Rows(com.legend.edge.EngineAnswers.engine(
                     json, com.legend.edge.HostAnswers.facts(query))).writerFor(plan, collector.execution());
-            com.legend.result.Batcher batcher = new com.legend.result.Batcher(c.columns(), engine,
-                    com.legend.result.Batcher.DEFAULT_CAPACITY);
-            batcher.start();
-            for (java.util.List<Object> row : c.rows()) {
-                batcher.row(row);
+            com.legend.result.Batcher batcher = new com.legend.result.Batcher(c.columns(), engine);
+            for (com.legend.result.Batch batch : com.legend.result.Batch.of(c.columns(), c.rows(),
+                    com.legend.result.Batcher.DEFAULT_CAPACITY)) {
+                batcher.batch(batch);
             }
             batcher.end();
         }

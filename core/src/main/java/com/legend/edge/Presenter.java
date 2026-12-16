@@ -54,7 +54,7 @@ public final class Presenter {
             case Long l -> Json.num(l);
             case BigInteger b -> Json.Num.ofToken(b.toString(), new BigDecimal(b));
             case Double d -> engineCell(d);
-            case BigDecimal d -> isFloat(c) ? engineCell(d.doubleValue()) : Json.Num.ofToken(d.toPlainString(), d);
+            case BigDecimal d -> isFloat(c) ? engineCell(underFloat(d)) : Json.Num.ofToken(d.toPlainString(), d);
             case Boolean b -> Json.bool(b);
             case String s -> Json.str(s);
             case PureDateLiteral d -> Json.str(engineDay(d, c) ? CellText.dayText(d) : engineJson(d));
@@ -72,10 +72,12 @@ public final class Presenter {
             case null -> w.writeNull();
             case Long l -> w.writeLong(l);
             case BigInteger b -> w.writeToken(b.toString());
-            // a Float's spelling decided in one place, its node's ({@link #engine}): a double, and a decimal the
-            // database holds under a Float column
-            case Double d -> Json.write(w, engine(d, c));
-            case BigDecimal d when isFloat(c) -> Json.write(w, engine(d, c));
+            // a Float's spelling decided in one place, its token's ({@link #engineCellToken}): a double, and a decimal
+            // the database holds under a Float column. The token is written as it is, with no node made of it: a node
+            // holds the value as a BigDecimal too, which no writer reads (2026-12-15: about a quarter of a
+            // Float-heavy answer's time in the tab; CellTextDirectTest holds the two forms equal)
+            case Double d -> writeEngineCell(w, d);
+            case BigDecimal d when isFloat(c) -> writeEngineCell(w, underFloat(d));
             case BigDecimal d -> w.writeToken(d.toPlainString());
             case Boolean b -> w.writeBool(b);
             case String s -> w.writeString(s);
@@ -278,7 +280,28 @@ public final class Presenter {
      *  {@code ExecutionResultObjectMapperFactory.convertPurePrimitiveToJson}, which writes {@code null} for
      *  {@code isNaN} or {@code isInfinite}. */
     private static Json.Node engineCell(double d) {
-        return Double.isFinite(d) ? engineFloat(d) : Json.nil();
+        return engineCellToken(d) == null ? Json.nil() : engineFloat(d);
+    }
+
+    /** A relation's Float cell's token, the double's text ({@link #engineFloat}'s), or null where legend-engine
+     *  writes {@code null}: the one place {@link #engineCell} and {@link #writeEngine} read it from. */
+    private static @com.legend.base.Nullable String engineCellToken(double d) {
+        return Double.isFinite(d) ? Double.toString(d) : null;
+    }
+
+    /** A decimal the database holds under a Float column, as the double legend-engine writes it from: the one place
+     *  the node and the direct writer take it. */
+    private static double underFloat(BigDecimal d) {
+        return d.doubleValue();
+    }
+
+    private static void writeEngineCell(Json.Writer w, double d) {
+        String token = engineCellToken(d);
+        if (token == null) {
+            w.writeNull();
+        } else {
+            w.writeToken(token);
+        }
     }
 
     private static boolean isFloat(ExecutionPlan.Column c) {
@@ -333,10 +356,11 @@ public final class Presenter {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) throws java.io.IOException {
+        public void columns(List<ExecutionPlan.Column> columns,
+                List<com.legend.result.Batch.Unit> units) throws java.io.IOException {
             this.columns = columns;
             this.respells = columns.stream().anyMatch(Presenter::holdsText);
-            writer.columns(columns);
+            writer.columns(columns, units);
         }
 
         @Override

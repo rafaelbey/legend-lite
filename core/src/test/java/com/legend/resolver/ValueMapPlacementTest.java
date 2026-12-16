@@ -3,16 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,12 +51,12 @@ class ValueMapPlacementTest {
             Runtime m::RT { mappings: [m::M]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE ORG (ID INTEGER, PARENT_ID INTEGER,"
                     + " NAME VARCHAR, NICK VARCHAR, NICK2 VARCHAR)");
             // Alpha has children Beta (nick pair differs) and Gamma
@@ -71,7 +69,7 @@ class ValueMapPlacementTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -81,24 +79,24 @@ class ValueMapPlacementTest {
 
     /** {@link #exec}'s rows sorted: for a relation queried with no ORDER BY, whose row order is the database's
      *  (Bazel workplan P3-11). A collection keeps its order: use {@link #exec}. */
-    private List<String> execUnordered(String sql) throws SQLException {
+    private List<String> execUnordered(String sql) {
         List<String> rows = new ArrayList<>(exec(sql));
         rows.sort(null);
         return rows;
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -116,7 +114,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("value read + null-skipping plus: pred drops rows, no phantom mints")
-    void valuePredDropsRows() throws SQLException {
+    void valuePredDropsRows() {
         String sql = sqlOf("m::Org.all()->map(o|"
                 + "$o.children->filter(c|$c.name == 'Beta')->toOne().name + 'T')"
                 + "->from(m::M, m::RT)");
@@ -131,7 +129,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("multi-occurrence, different preds: join copies fork, preds AND one WHERE")
-    void multiOccurrenceForksCopies() throws SQLException {
+    void multiOccurrenceForksCopies() {
         String sql = sqlOf("m::Org.all()->map(o|"
                 + "$o.children->filter(c|$c.name == 'Beta')->toOne().name"
                 + " + $o.children->filter(c|$c.name == 'Gamma')->toOne().name)"
@@ -147,7 +145,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("multi-occurrence, EQUAL preds: one shared join identity")
-    void equalPredsShareOneJoin() throws SQLException {
+    void equalPredsShareOneJoin() {
         String sql = sqlOf("m::Org.all()->map(o|"
                 + "$o.children->filter(c|$c.name == 'Beta')->toOne().name"
                 + " + $o.children->filter(c|$c.name == 'Beta')->toOne().name)"
@@ -159,7 +157,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("FILTER position, null-safe cmp: qual-pred groups with cmp (engine cell)")
-    void filterPositionGroupsQualPredWithCmp() throws SQLException {
+    void filterPositionGroupsQualPredWithCmp() {
         // §4AD P2 R4 witness. Engine form (testQualifierQueryWithOr
         // cell): BARE fanned join, (qual-pred AND cmp) grouped in the
         // WHERE — a parent with NO matching child fails the group
@@ -177,7 +175,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("FILTER position, OR disjuncts: a missing occurrence must not kill the row")
-    void filterPositionOrKeepsRowSurvival() throws SQLException {
+    void filterPositionOrKeepsRowSurvival() {
         // regression pin: filter-position joins stay LEFT (INNER would
         // wrongly drop parents failing occurrence 1 even when
         // occurrence 2's disjunct holds), and the fan is the IN-TARGET
@@ -195,7 +193,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("injected conjunct keeps the filter-position equality rule (double-NULL)")
-    void doubleNullConjunctRuleParity() throws SQLException {
+    void doubleNullConjunctRuleParity() {
         // risk-6 pin (addendum §6): the hoisted predicate lowers under
         // the SAME NullSemantics filter arm as any user filter — the
         // engine's own position-blind rule (nullSafeEqualsOperation
@@ -209,7 +207,7 @@ class ValueMapPlacementTest {
 
     @Test
     @DisplayName("BARE many read reduced by the body: every parent keeps a value (LEFT)")
-    void bareManyReduceKeepsParents() throws SQLException {
+    void bareManyReduceKeepsParents() {
         // batch 70 (user-ratified rule): no toOne narrows the read, and
         // joinStrings over an empty String[*] is '' — an org with no
         // matching child contributes '' + 'T' = 'T', one value per org.

@@ -86,6 +86,13 @@ class TenetRatchetTest {
     // on a TIMESTAMP-slot column, the one read that replaces getObject(i) and its re-read (carriage, C1.2)
     private static final int RESULT_SET_ACCESSOR_SITES = 9;
 
+    // A ratchet of its own (2026-12-14, the serving path's step 8, PR #276): the reads of DuckDB's vectors through its C
+    // library (//duckdb), in a file that reads through the binding -- DuckDbDecode's typed carriers, one read per wire
+    // type (a number, a date's day, a timestamp's microseconds, a list's elements, a struct's fields), each the twin of a
+    // JDBC accessor DuckDB's own driver ran before it. Counted apart, so the JDBC number above stays what it says. It
+    // goes DOWN as the decode's readers are shared.
+    private static final int BINDING_ACCESSOR_SITES = 42;
+
     private static final List<String> DRIVERS = List.of("org.duckdb", "org.h2.", "org.sqlite", "org.postgresql",
             "org.mariadb", "com.mysql", "com.clickhouse", "io.trino", "net.snowflake", "com.databricks", "com.simba",
             "com.google.cloud.bigquery",
@@ -102,6 +109,7 @@ class TenetRatchetTest {
     @Test
     void resultSetConsumptionOnlyShrinks() throws IOException {
         List<String> sites = new ArrayList<>();
+        List<String> binding = new ArrayList<>();
         int scanned = 0;
         // core's main sources: src/main/java and the DuckDB-only src/main/duckdb (Bazel workplan P3-27, CT-N10)
         String root = "core/src/main/java";
@@ -117,8 +125,10 @@ class TenetRatchetTest {
                 String code = src.replaceAll("//.*", "")
                         .replaceAll("(?s)/\\*.*?\\*/", "");
                 Matcher m = ACCESSOR.matcher(code);
+                // a file that reads DuckDB through its C library reads its vectors, not a JDBC result set
+                List<String> into = code.contains("com.legend.duckdb.") ? binding : sites;
                 while (m.find()) {
-                    sites.add(f.getFileName().toString());
+                    into.add(f.getFileName().toString());
                 }
             }
         }
@@ -129,5 +139,9 @@ class TenetRatchetTest {
                 + sites + " — the tenet's number goes DOWN (Charter"
                 + " C1.2: carriage only; computation belongs to the"
                 + " database)");
+        assertTrue(binding.size() <= BINDING_ACCESSOR_SITES,
+                "DuckDB vector-accessor sites grew to " + binding.size()
+                + " (pinned at " + BINDING_ACCESSOR_SITES + "): " + binding
+                + " — the number goes DOWN (Charter C1.2: carriage only)");
     }
 }

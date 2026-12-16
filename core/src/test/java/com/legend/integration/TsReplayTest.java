@@ -5,9 +5,11 @@ package com.legend.integration;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
 import com.legend.sql.dialect.CatalogModel;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
@@ -16,8 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -133,48 +133,37 @@ class TsReplayTest {
     }
 
     /** {@code c} given the samples' tables, as {@code backend}'s dialect writes them, and their rows. */
-    private static void seed(TestBackend backend, Connection c, Json.Obj samples) throws Exception {
-        boolean javaTime = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type())).decoding().bindsJavaTime();
+    private static void seed(TestBackend backend, Sessions.Session c, Json.Obj samples) throws Exception {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(model(backend))
                 .elements().stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
         for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
-            try (java.sql.Statement s = c.createStatement()) {
-                s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
-            }
             String sample = t.name().substring(t.name().indexOf('_') + 1);
             List<CatalogModel.Column> columns = SAMPLES.get(sample);
             List<String> lines = Arrays.asList(samples.getString(sample).split("\n"));
             assertEquals(columns.stream().map(CatalogModel.Column::name).toList(), Arrays.asList(lines.get(0).split(",")),
                     sample + "'s header");
-            String marks = String.join(", ", java.util.Collections.nCopies(columns.size(), "?"));
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + backend.dialect().storedName(t.name(),
-                    t.quoted()) + " VALUES (" + marks + ")")) {
-                for (String line : lines.subList(1, lines.size())) {
-                    if (line.isBlank()) {
-                        continue;
-                    }
-                    String[] cells = line.split(",", -1);
-                    for (int i = 0; i < columns.size(); i++) {
-                        String v = cells[i];
-                        switch (columns.get(i).dataType()) {
-                            case "VARCHAR" -> ps.setString(i + 1, v);
-                            case "DOUBLE" -> ps.setDouble(i + 1, Double.parseDouble(v));
-                            case "BIGINT" -> ps.setLong(i + 1, Long.parseLong(v));
-                            case "DATE" -> {
-                                if (javaTime) {
-                                    ps.setObject(i + 1, LocalDate.parse(v));
-                                } else {
-                                    ps.setDate(i + 1, java.sql.Date.valueOf(LocalDate.parse(v)));
-                                }
-                            }
-                            default -> throw new IllegalStateException("a sample column of type "
-                                    + columns.get(i).dataType());
-                        }
-                    }
-                    ps.addBatch();
+            // a sample's cells are loaded as written, each as its column's typed literal (the product's own load)
+            List<List<String>> rows = new ArrayList<>();
+            for (String line : lines.subList(1, lines.size())) {
+                if (!line.isBlank()) {
+                    rows.add(Arrays.asList(line.split(",", -1)).subList(0, columns.size()));
                 }
-                ps.executeBatch();
+            }
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
+                s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
+                s.load(t, rows);
+            }
+            // PLANNER STATISTICS (heavy failures D1, 2026-12-10, docs/records/heavy-failures-2026-12-10/
+            // D1-root-cause.md): a table loaded and queried at once has none on Postgres until autovacuum's
+            // auto-analyze runs on its own clock, and the Sharpe-over-cash statements then plan a nested loop over
+            // ~1,300 x ~1,300 rows (38 to 120 s, past the lane's statement_timeout) where with statistics they plan
+            // a hash join (0.1 s). The loaded database answers with its statistics: the backend's statements after a
+            // load (TestBackend.afterLoad; the decision is the backend's, never a test's).
+            for (String after : backend.afterLoad(backend.dialect().storedName(t.name(), t.quoted()))) {
+                try (Fixture s = Fixture.on(c)) {
+                    s.execute(after);
+                }
             }
         }
     }
@@ -186,12 +175,12 @@ class TsReplayTest {
         ModelContext model = Compiler.compileModel(model(backend));
         Map<String, Object> out = new LinkedHashMap<>();
         // a server's database outlives a connection: the replay's own workspace there (dropped as it closes)
-        try (Connection c = backend.inProcess() ? backend.open() : backend.openWorkspace()) {
+        try (Sessions.Session c = backend.inProcess() ? backend.openSession() : backend.openWorkspaceSession()) {
             seed(backend, c, samples);
             // the lane's bound on a statement's run, where it sets one (a server's: Postgres's statement_timeout)
             String bound = System.getProperty("ts.replay.session", System.getenv("TS_REPLAY_SESSION"));
             if (bound != null && !backend.name().equals(reference().name())) {
-                try (java.sql.Statement st = c.createStatement()) {
+                try (Fixture st = Fixture.on(c)) {
                     st.execute(bound);
                 }
             }
@@ -211,10 +200,34 @@ class TsReplayTest {
         return out;
     }
 
+    /**
+     * ONE PART OF THE GALLERY (the nightly redesign, 2026-12-08): {@code -Dts.replay.part=i/n} replays every n-th
+     * statement from the i-th, so a database that compiles slowly replays the gallery as n targets at once (Snowflake's
+     * whole replay took 2,017 s, TS_DECISIONS 18b). Without the property, every statement.
+     */
+    private static List<Statement> part(List<Statement> all) {
+        String part = System.getProperty("ts.replay.part");
+        if (part == null || part.isEmpty()) {
+            return all;
+        }
+        String[] in = part.split("/");
+        int i = Integer.parseInt(in[0]);
+        int n = Integer.parseInt(in[1]);
+        if (n < 1 || i < 0 || i >= n) {
+            throw new IllegalArgumentException("ts.replay.part is i/n with 0 <= i < n: " + part);
+        }
+        List<Statement> out = new ArrayList<>();
+        for (int k = i; k < all.size(); k += n) {
+            out.add(all.get(k));
+        }
+        return out;
+    }
+
     @Test
     void everySeriesAnswersAsOnThePlatform() throws Exception {
-        List<Statement> statements = statements();
-        assertTrue(statements.size() > 200, "the gallery's statements: " + statements.size());
+        List<Statement> all = statements();
+        assertTrue(all.size() > 200, "the gallery's statements: " + all.size());
+        List<Statement> statements = part(all);
         Json.Obj samples = Json.parseObject(Files.readString(Runfile.property("ts.replay.samples"),
                 StandardCharsets.UTF_8));
         Map<String, Object> reference = replay(reference(), statements, samples);

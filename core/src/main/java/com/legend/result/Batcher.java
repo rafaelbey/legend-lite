@@ -9,10 +9,13 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Rows into batches (docs/RESULT_BOUNDARY_PROGRAM_2026_10_26.md R8): the session's typed rows, one at a time, gathered
- * into batches of up to {@code capacity} rows and handed to a sink when a batch is full and at the end. Memory is
- * bounded by one batch; a source of one row at a time with a capacity of one is a tick per row. The columns go to the
- * sink first ({@link #start}); {@link #end} hands the last batch, if any, and ends the result.
+ * A result's one hand to its sink (docs/RESULT_BOUNDARY_PROGRAM_2026_10_26.md R8; the serving path's phase 5,
+ * 2026-12-15): the columns first; then each batch as its reader filled it ({@link #batch}); then the end
+ * ({@link #end}), exactly in that order. The columns go once the result's reader has answered -- its first batch, or
+ * its end -- so a statement the database refuses has written nothing to the sink, and the first batch has said the
+ * unit each timestamp column is held in (ruling D20); a caller that wants them sooner says so ({@link #start}).
+ * Memory is bounded by the reader's one batch. There is no row a time here: a reader fills a {@link Batch.Builder}
+ * and hands its batches on.
  */
 public final class Batcher {
 
@@ -22,48 +25,52 @@ public final class Batcher {
 
     private final List<ExecutionPlan.Column> columns;
     private final ResultSink sink;
-    private final int capacity;
-    private Batch.Builder builder;
     private boolean started;
     private boolean ended;
 
-    public Batcher(List<ExecutionPlan.Column> columns, ResultSink sink, int capacity) {
+    public Batcher(List<ExecutionPlan.Column> columns, ResultSink sink) {
         this.columns = List.copyOf(columns);
         this.sink = sink;
-        this.capacity = capacity;
-        this.builder = Batch.builder(this.columns, capacity);
     }
 
-    /** The columns, to the sink, before any row. */
+    /** The columns, to the sink, now: before the result's reader has answered a row, so before any batch says how
+     *  its columns are held -- as carriers, a nanosecond each ({@link Batch#carried}). */
     public void start() throws IOException {
+        start(Batch.carried(columns.size()));
+    }
+
+    private void start(List<Batch.Unit> units) throws IOException {
         if (started) {
             throw new IllegalStateException("a result is started once");
         }
         started = true;
-        sink.columns(columns);
+        sink.columns(columns, units);
     }
 
-    /** One row, its cells in column order. */
-    public void row(List<?> cells) throws IOException {
-        if (!started || ended) {
-            throw new IllegalStateException(started ? "a row after the result's end" : "a row before the columns");
+    /** The result's next rows, as their reader filled them, after the columns. The first batch says how the columns
+     *  are held ({@link Batch#units}), which goes to the sink with the columns; a batch of no row is handed to nobody
+     *  (a reader whose statement answers no row hands one, to say that). */
+    public void batch(Batch batch) throws IOException {
+        if (ended) {
+            throw new IllegalStateException("a batch after the result's end");
         }
-        builder.add(cells);
-        if (builder.full()) {
-            sink.batch(builder.build());
-            builder = Batch.builder(columns, capacity);
+        if (!started) {
+            start(batch.units());
+        }
+        if (batch.size() > 0) {
+            sink.batch(batch);
         }
     }
 
-    /** The last rows, if any, then the end. */
+    /** The end, after the columns. */
     public void end() throws IOException {
-        if (!started || ended) {
-            throw new IllegalStateException(started ? "a result is ended once" : "an end before the columns");
+        if (ended) {
+            throw new IllegalStateException("a result is ended once");
+        }
+        if (!started) {
+            start();
         }
         ended = true;
-        if (builder.size() > 0) {
-            sink.batch(builder.build());
-        }
         sink.end();
     }
 }

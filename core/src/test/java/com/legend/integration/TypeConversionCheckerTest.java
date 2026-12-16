@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,13 +22,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -43,7 +42,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cast column to Integer, then sum — proves cast enables aggregation")
-        void testCastThenSum() throws SQLException {
+        void testCastThenSum() {
             var result = executeRelation("""
                     #TDS
                         product, amount:String
@@ -67,7 +66,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cast to Integer, then filter on numeric comparison — verify surviving rows")
-        void testCastThenFilterNumeric() throws SQLException {
+        void testCastThenFilterNumeric() {
             var result = executeRelation("""
                     #TDS
                         item, price:String
@@ -89,7 +88,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cast to Integer, then extend with arithmetic — verify computed values")
-        void testCastThenArithmetic() throws SQLException {
+        void testCastThenArithmetic() {
             var result = executeRelation("""
                     #TDS
                         item, qty:String, unitPrice:String
@@ -118,7 +117,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot → cast → extend sums pivot columns — verify computed total")
-        void testPivotCastExtendSum() throws SQLException {
+        void testPivotCastExtendSum() {
             var result = executeRelation("""
                     #TDS
                         city, year, trees
@@ -155,7 +154,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot → cast → groupBy aggregates pivot columns by country")
-        void testPivotCastGroupBy() throws SQLException {
+        void testPivotCastGroupBy() {
             var result = executeRelation(
                     """
                             #TDS
@@ -185,7 +184,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot → cast → filter on dynamic pivot column — verify exact surviving row")
-        void testPivotCastFilterOnPivotCol() throws SQLException {
+        void testPivotCastFilterOnPivotCol() {
             var result = executeRelation("""
                     #TDS
                         city, year, trees
@@ -215,7 +214,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project → cast → groupBy max — verify aggregate per group")
-        void testClassProjectCastAggregate() throws SQLException {
+        void testClassProjectCastAggregate() {
             // Test data: John(30), Jane(28), Bob(45) — two Smiths, one Jones
             var result = executeRelation("""
                     model::Person.all()
@@ -240,7 +239,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project → cast schema subset — drops columns, verify remaining data")
-        void testClassProjectCastDropColumns() throws SQLException {
+        void testClassProjectCastDropColumns() {
             var result = executeRelation("""
                     model::Person.all()
                         ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -267,7 +266,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("double cast narrows schema — verify only final columns and data survive")
-        void testDoubleCastNarrows() throws SQLException {
+        void testDoubleCastNarrows() {
             var result = executeRelation("""
                     #TDS
                         name, age, city
@@ -287,7 +286,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("identity cast then filter — verify exact filtered values")
-        void testIdentityCastThenFilter() throws SQLException {
+        void testIdentityCastThenFilter() {
             var result = executeRelation("""
                     #TDS
                         name, age
@@ -314,7 +313,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot → cast with quoted cols → sort — verify order and all values")
-        void testQuotedColumnSort() throws SQLException {
+        void testQuotedColumnSort() {
             var result = executeRelation("""
                     #TDS
                         city, year, value
@@ -349,7 +348,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cast on TDS generates pass-through SQL — no CAST keyword")
-        void testCastSqlNoKeyword() throws SQLException {
+        void testCastSqlNoKeyword() {
             String sql = generateSql("""
                     #TDS
                         name, age
@@ -364,7 +363,7 @@ public class TypeConversionCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot → cast → filter generates SQL with PIVOT and dynamic column reference")
-        void testPivotCastFilterSql() throws SQLException {
+        void testPivotCastFilterSql() {
             String sql = generateSql("""
                     #TDS
                         city, year, trees

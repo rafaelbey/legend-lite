@@ -1,0 +1,117 @@
+# Round 2 (2026-12-16): six lambdaReturnTypes on the PMCD (scripts/profile.mjs ltype 6), builds with TeaVM's names
+# kept: main abf8ae59 (before) and the round's 570c4005 (after); the after profile was taken while the machine was
+# busier (its read side, which the round did not change, rose). Inclusive ms by function (scripts/incl.mjs), then
+# the top of each profile's self time (scripts/prof.mjs).
+
+total 6147 -> 6400 ms
+  1896 ->   1546 ms  MappingNormalizer::normalize
+   567 ->    307 ms  emitHopsForStructuralPm
+   228 ->    177 ms  coerceColumnToDeclared
+   198 ->      9 ms  ModelBuilder::indexedView
+    93 ->     28 ms  declaredSpelling
+    46 ->     19 ms  RelationalOperation::tables
+    44 ->     12 ms  RelationalOperation::navigatesJoin
+   331 ->    262 ms  String::equals
+   135 ->     40 ms  String::length
+   301 ->    344 ms  ProtocolUpgrade::upgrade
+  1030 ->   1223 ms  ModelReader::read
+   536 ->    611 ms  PureModelContext::from
+   527 ->    580 ms  NameResolver::resolveList
+    42 ->     23 ms  JoinChainEmission::mintNavSlotAlias
+   929 ->    990 ms  (garbage collector)
+total 6147 -> 6400 ms
+     0 ->      0 ms  TdsDesugars::tdsSchemaDesugars
+     0 ->      0 ms  TdsLegacy::matches
+   140 ->     15 ms  KnowledgeLayer::columnKind_0
+    38 ->     45 ms  KnowledgeLayer::propertyDef_0
+     5 ->     17 ms  RelationalOperation::descendants
+     0 ->      3 ms  Type$RelationType::<init>_0
+     0 ->      0 ms  Typer::relationColumn
+
+## before
+samples 17232, 6147 ms
+--- self ---
+    929 ms  15.1%  (garbage collector)
+    331 ms   5.4%  java.lang.String::equals
+    327 ms   5.3%  com.legend.json.Json$Parser::parseString
+    280 ms   4.6%  com.legend.protocol.ProtocolUpgrade::upgrade
+    271 ms   4.4%  java.util.LinkedHashMap::getOrDefault
+    263 ms   4.3%  com.legend.json.Json$Parser::parseValue
+    135 ms   2.2%  java.lang.String::length
+    131 ms   2.1%  com.legend.compiler.NameResolver::resolveVs
+    127 ms   2.1%  java.util.HashMap::entryByKey
+     79 ms   1.3%  java.util.HashMap::findNonNullKeyEntry
+     73 ms   1.2%  org.teavm.jso.impl.wasmgc.WasmGCJSRuntime::jsToString
+     72 ms   1.2%  com.legend.compiler.KnowledgeLayer::propertyType_0
+     72 ms   1.2%  wasm-to-js
+     65 ms   1.1%  java.util.stream.impl.StreamOverSpliterator::next
+     64 ms   1.0%  java.util.HashMap::<init>_1
+     57 ms   0.9%  java.lang.String::charAt
+     53 ms   0.9%  java.util.List::copyOf
+     52 ms   0.8%  java.lang.String::hashCode
+     51 ms   0.8%  java.util.HashMap::putImpl
+     51 ms   0.8%  com.legend.protocol.Wire::of
+     50 ms   0.8%  com.legend.compiler.NameResolver::resolveList
+     49 ms   0.8%  com.legend.compiler.ModelBuilder::indexedView
+     47 ms   0.8%  java.util.AbstractList::iterator
+     39 ms   0.6%  com.legend.compiler.NameResolver::decide
+     37 ms   0.6%  java.lang.AbstractStringBuilder::ensureCapacity
+     36 ms   0.6%  com.legend.protocol.Wire::optList
+     33 ms   0.5%  com.legend.normalizer.MappingNormalizer::synthTableBackedParts
+     33 ms   0.5%  java.util.HashMap::rehash_0
+     32 ms   0.5%  java.lang.String::startsWith_0
+     31 ms   0.5%  java.util.LinkedHashMap::putImpl
+     30 ms   0.5%  java.util.TemplateCollections$ImmutableArrayList::size@caller
+     30 ms   0.5%  Array<java.lang.Object>@new
+     28 ms   0.5%  java.lang.StringBuilder::append
+     28 ms   0.5%  com.legend.protocol.Wire::asStr
+     28 ms   0.5%  com.legend.compiler.element.ModelIntegrity::checkClass
+     26 ms   0.4%  java.lang.String::indexOf_0
+     22 ms   0.4%  java.util.AbstractList$1::next
+     22 ms   0.4%  com.legend.compiler.KnowledgeLayer::propertyDef_0
+     22 ms   0.4%  java.lang.String::getChars
+     21 ms   0.3%  java.util.TemplateCollections$ImmutableArrayList::size
+
+## after
+samples 18296, 6400 ms
+--- self ---
+    990 ms  15.5%  (garbage collector)
+    417 ms   6.5%  com.legend.json.Json$Parser::parseString
+    347 ms   5.4%  com.legend.json.Json$Parser::parseValue
+    337 ms   5.3%  com.legend.protocol.ProtocolUpgrade::upgrade
+    308 ms   4.8%  java.util.LinkedHashMap::getOrDefault
+    262 ms   4.1%  java.lang.String::equals
+    144 ms   2.2%  com.legend.compiler.NameResolver::resolveVs
+    103 ms   1.6%  java.util.HashMap::findNonNullKeyEntry
+    100 ms   1.6%  java.util.HashMap::entryByKey
+     95 ms   1.5%  com.legend.compiler.KnowledgeLayer::propertyType_0
+     84 ms   1.3%  wasm-to-js
+     80 ms   1.3%  org.teavm.jso.impl.wasmgc.WasmGCJSRuntime::jsToString
+     67 ms   1.0%  java.util.List::copyOf
+     66 ms   1.0%  com.legend.protocol.Wire::of
+     60 ms   0.9%  com.legend.compiler.NameResolver::resolveList
+     51 ms   0.8%  java.lang.String::startsWith_0
+     49 ms   0.8%  java.util.AbstractList::iterator
+     47 ms   0.7%  java.lang.String::charAt
+     43 ms   0.7%  com.legend.model.RelOpFromProtocol::op
+     42 ms   0.7%  com.legend.protocol.Wire::optList
+     42 ms   0.7%  java.lang.String::hashCode
+     40 ms   0.6%  java.lang.String::length
+     40 ms   0.6%  com.legend.compiler.element.ModelIntegrity::checkClass
+     38 ms   0.6%  com.legend.normalizer.MappingNormalizer::synthTableBackedParts
+     37 ms   0.6%  java.util.TemplateCollections$ImmutableArrayList::size@caller
+     36 ms   0.6%  java.util.LinkedHashMap::putImpl
+     36 ms   0.6%  java.util.HashMap::rehash_0
+     35 ms   0.5%  com.legend.protocol.Wire::asStr
+     34 ms   0.5%  Array<java.lang.Object>@new
+     34 ms   0.5%  com.legend.compiler.KnowledgeLayer::column
+     33 ms   0.5%  com.legend.compiler.NameResolver::decide
+     31 ms   0.5%  java.lang.AbstractStringBuilder::ensureCapacity
+     31 ms   0.5%  com.legend.compiler.element.TypeClassifier::classify
+     31 ms   0.5%  com.legend.compiler.KnowledgeLayer::propertyDef_0
+     30 ms   0.5%  com.legend.protocol.ProtocolReader::genericType
+     25 ms   0.4%  java.lang.String::substring_0
+     24 ms   0.4%  java.lang.StringBuilder::append
+     24 ms   0.4%  java.util.HashMap::<init>_1
+     24 ms   0.4%  com.legend.normalizer.MappingNormalizer::lambda$buildNewInstanceToOne$0
+     23 ms   0.4%  java.lang.String::indexOf_0

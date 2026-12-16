@@ -69,8 +69,8 @@ class ProductRaiseProbeTest {
                     + plan.answerSql().statement().replace(String.valueOf(com.legend.sql.RaiseKind.MARK), "<U+001C>")
                             .replace("\n", " "));
             if (backend.opensJdbc()) {
-                try (java.sql.Connection c = backend.open()) {
-                    PlanRunner.stream(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                try (Sessions.Session c = backend.openSession()) {
+                    PlanRunner.stream(plan, Map.of(), PlanSessions.of(c),
                             PlanCases.Written.JSON.writer(out, plan.answerShape()), java.util.UUID.randomUUID());
                 }
             } else {
@@ -78,7 +78,7 @@ class ProductRaiseProbeTest {
                 PlanRunner.stream(plan, Map.of(), PlanSessions.shared(), PlanCases.Written.JSON.writer(out,
                         plan.answerShape()), java.util.UUID.randomUUID());
             }
-        } catch (RuntimeException | java.io.IOException | java.sql.SQLException failed) {
+        } catch (RuntimeException | java.io.IOException failed) {
             return failed;
         }
         return out.toString();

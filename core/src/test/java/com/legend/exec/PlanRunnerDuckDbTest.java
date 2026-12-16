@@ -36,9 +36,11 @@ class PlanRunnerDuckDbTest {
                 List.of(new ExecutionPlan.Setting("MODE", "LEGACY")), "SELECT 1 WHERE FALSE");
         ExecutionPlan.Target withSettings = new ExecutionPlan.Target(duck.database(), duck.session(), List.of(), null,
                 settings, null);
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.of(DatabaseType.DuckDB).open();
+        try (Sessions.Session session = com.legend.testbackend.TestBackends.of(DatabaseType.DuckDB).openSession();
                 var run = com.legend.base.RunScope.enter()) {
-            JdbcStatements st = new JdbcStatements(c, new SessionState());
+            // the session's own statements, as the product reads DuckDB (its C library's since the serving path's
+            // phase 6, 2026-12-15; the JDBC implementation's until then)
+            Statements st = session.statements();
             com.legend.error.NotImplementedException refused = org.junit.jupiter.api.Assertions.assertThrows(
                     com.legend.error.NotImplementedException.class, () -> st.check(withSettings));
             assertEquals("a plan's target on DuckDB declares no settings, and this one declares"

@@ -38,7 +38,7 @@ public final class Collector implements ResultSink {
     }
 
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
         if (this.columns != null) {
             throw new IllegalStateException("a result's columns come once");
         }

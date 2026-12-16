@@ -6,15 +6,12 @@ package com.legend.exec;
 import com.legend.testing.Lean;
 import com.legend.testing.Program;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -52,11 +49,11 @@ class ExecuteInDbDuckDbTest {
                     + "type=meta::relational::runtime::DatabaseType.DuckDB);\n";
 
     // one connection per method: nothing a test writes reaches the next (Bazel workplan P3-04)
-    private Connection conn;
+    private Sessions.Session conn;
 
     @org.junit.jupiter.api.BeforeEach
     void open() throws Exception {
-        conn = DriverManager.getConnection("jdbc:duckdb:");
+        conn = com.legend.testbackend.TestBackends.platform().openSession();
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -74,11 +71,11 @@ class ExecuteInDbDuckDbTest {
                 + "'Create Table kTest(id INT, default VARCHAR(20));"
                 + " Insert into kTest (id, default) values (7, \\'x\\');', $c, 0, 1000);}";
         Program.last(StorelessRuntime.with("", SESSION), blob, StorelessRuntime.RUNTIME, conn);
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select * from kTest")) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select * from kTest")) {
             assertTrue(rs.next());
-            assertEquals(7, rs.getInt(1));
-            assertEquals("x", rs.getString(2));
+            assertEquals(7, (int) rs.integer(1));
+            assertEquals("x", rs.text(2));
         }
     }
 
@@ -93,15 +90,15 @@ class ExecuteInDbDuckDbTest {
         Program.last(StorelessRuntime.with("", SESSION), CONN_LET
                 + "meta::relational::metamodel::execute::executeInDb('Create Table fLite(f FLOAT);', $c, 0, 1000);}",
                 StorelessRuntime.RUNTIME, conn);
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select table_name, data_type from information_schema.columns"
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select table_name, data_type from information_schema.columns"
                         + " where table_name in ('fOwn', 'fLite') order by table_name")) {
             assertTrue(rs.next());
-            assertEquals("fLite", rs.getString(1));
-            assertEquals("DOUBLE", rs.getString(2), "the engine's FLOAT, an 8-byte double there");
+            assertEquals("fLite", rs.text(1));
+            assertEquals("DOUBLE", rs.text(2), "the engine's FLOAT, an 8-byte double there");
             assertTrue(rs.next());
-            assertEquals("fOwn", rs.getString(1));
-            assertEquals("FLOAT", rs.getString(2), "DuckDB's own FLOAT, as written");
+            assertEquals("fOwn", rs.text(1));
+            assertEquals("FLOAT", rs.text(2), "DuckDB's own FLOAT, as written");
         }
     }
 
@@ -113,11 +110,11 @@ class ExecuteInDbDuckDbTest {
                 + "meta::relational::metamodel::execute::executeInDb("
                 + "'Create Table ' + $tbl + '(id INT); Insert into ' + $tbl"
                 + " + ' (id) values (41 + 1);', $c, 0, 1000);}", StorelessRuntime.RUNTIME, conn);
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select id from kExpr")) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select id from kExpr")) {
             assertTrue(rs.next());
             // "41 + 1" rides INSIDE the sql string: the database folds it
-            assertEquals(42, rs.getInt(1));
+            assertEquals(42, (int) rs.integer(1));
         }
     }
 
@@ -157,11 +154,11 @@ class ExecuteInDbDuckDbTest {
                 "{| my::s::createAndFill();}", StorelessRuntime.RUNTIME, conn);
         assertEquals(true, r.one(),
                 "the sequence's value is its LAST statement");
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select count(*), sum(id) from kSeq")) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.readAs("select count(*), sum(id) from kSeq", "Integer", "Integer")) {
             assertTrue(rs.next());
-            assertEquals(2, rs.getInt(1));
-            assertEquals(3, rs.getInt(2));
+            assertEquals(2, (int) rs.integer(1));
+            assertEquals(3, (int) rs.integer(2));
         }
     }
 
@@ -174,7 +171,7 @@ class ExecuteInDbDuckDbTest {
                 + "let rs = meta::relational::metamodel::execute::executeInDb("
                 + "'Create Table kDrop(id INT);', $c, 0, 1000);\ntrue;}", StorelessRuntime.RUNTIME, conn);
         assertEquals(true, r.one());
-        try (Statement st = conn.createStatement()) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("insert into kDrop values (1)");   // table exists = ran
         }
     }
@@ -220,16 +217,16 @@ class ExecuteInDbDuckDbTest {
                 + "my::store::DB, 'kDdlTable', $c);}";
         Lean.Result r = Program.last(StorelessRuntime.with(model, SESSION), call, StorelessRuntime.RUNTIME, conn);
         assertEquals(true, r.one());
-        try (Statement st = conn.createStatement()) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("Insert into kDdlTable (id, name) values (1, 'a')");
         }
         // drop+create again: the table comes back EMPTY (no constraints —
         // engine-harness parity: milestoned seeds repeat ids)
         Program.last(StorelessRuntime.with(model, SESSION), call, StorelessRuntime.RUNTIME, conn);
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select count(*) from kDdlTable")) {
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select count(*) from kDdlTable")) {
             assertTrue(rs.next());
-            assertEquals(0, rs.getInt(1));
+            assertEquals(0, (int) rs.integer(1));
         }
     }
 
@@ -257,7 +254,7 @@ class ExecuteInDbDuckDbTest {
                 ###Runtime
                 Runtime t9::RT { mappings: [t9::M]; connections: [ t9::DB: [ c0: t9::DBDuckDB ] ]; }
                 """;
-        try (Statement st = conn.createStatement()) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE PT (NAME VARCHAR)");
             st.execute("INSERT INTO PT VALUES ('ann'), ('bob')");
         }
@@ -272,11 +269,11 @@ class ExecuteInDbDuckDbTest {
                         + " values (\\'' + $names + '\\');', $c, 0, 1000);\n"
                         + "true;}", "t9::RT", conn));
         assertTrue(e.getMessage().contains("text hole"), e.getMessage());
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("select count(*) from information_schema.tables"
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = st.read("select count(*) from information_schema.tables"
                         + " where table_name = 'T9OUT'")) {
             assertTrue(rs.next());
-            assertEquals(0, rs.getInt(1), "nothing ran: no T9OUT");
+            assertEquals(0, (int) rs.integer(1), "nothing ran: no T9OUT");
         }
     }
 }

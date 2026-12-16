@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackend;
@@ -12,7 +13,6 @@ import com.legend.testing.Runfile;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,7 +45,7 @@ class SqlParityTest {
         TestBackend platform = TestBackends.platform();
         String model = SqlParity.model(tables, platform.connectionBody());
         Map<String, SqlParity.Outcome> outcomes = new LinkedHashMap<>();
-        try (Connection session = platform.open()) {
+        try (Sessions.Session session = platform.openSession()) {
             SqlParity.seed(platform, session, tables);
             SqlParity.Legend legend = new SqlParity.Legend() {
                 @Override
@@ -55,13 +55,12 @@ class SqlParityTest {
 
                 @Override
                 public void begin() throws Exception {
-                    session.setAutoCommit(false);
+                    com.legend.testbackend.TestSessions.begin(session);
                 }
 
                 @Override
                 public void rollback() throws Exception {
-                    session.rollback();
-                    session.setAutoCommit(true);
+                    com.legend.testbackend.TestSessions.rollback(session);
                 }
             };
             for (SqlParity.Case c : cases) {

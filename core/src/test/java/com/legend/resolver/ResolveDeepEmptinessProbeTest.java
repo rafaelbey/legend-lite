@@ -4,17 +4,15 @@
 package com.legend.resolver;
 
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,18 +63,18 @@ class ResolveDeepEmptinessProbeTest {
             Runtime e::RT { mappings: [e::M]; connections: [ e::DB: [ c0: e::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
+    static void setUp() {
         conn = seeded();
     }
 
     /** A fresh platform database holding the three tables: firm 1's employee has a location, firm 2's has none, firm 3
      *  has no employee. */
-    static Connection seeded() throws SQLException {
-        Connection c = TestBackends.platform().open();
-        try (Statement st = c.createStatement()) {
+    static Sessions.Session seeded() {
+        Sessions.Session c = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE F (ID INTEGER, LEGALNAME VARCHAR(200))");
             st.execute("CREATE TABLE P (ID INTEGER, NAME VARCHAR(200), AGE INTEGER, FIRMID INTEGER)");
             st.execute("CREATE TABLE L (ID INTEGER, PLACE VARCHAR(200), PERSONID INTEGER)");
@@ -90,7 +88,7 @@ class ResolveDeepEmptinessProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -98,11 +96,11 @@ class ResolveDeepEmptinessProbeTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
             while (rs.next()) {
-                rows.add(rs.getString(1));
+                rows.add(rs.text(1));
             }
         }
         return rows;
@@ -110,7 +108,7 @@ class ResolveDeepEmptinessProbeTest {
 
     @Test
     @DisplayName("groupBy after deep-emptiness filter (corpus testWithFilterGroupBy shape)")
-    void groupByAfterEmptinessFilter() throws SQLException {
+    void groupByAfterEmptinessFilter() {
         String sql = sqlOf("e::Person.all()"
                 + "->filter(p|$p.firm.employees->isNotEmpty())"
                 + "->groupBy([k|$k.firm.legalName],"
@@ -120,11 +118,12 @@ class ResolveDeepEmptinessProbeTest {
         assertEquals(List.of("A|30", "B|40"), execTwo(sql + " ORDER BY 1"), sql);
     }
 
-    private List<String> execTwo(String sql) throws SQLException {
+    private List<String> execTwo(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+        // the sum is DuckDB's HUGEINT, which the raw grid names no type for: the test names its two columns
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.readAs(sql, "String", "Integer")) {
             while (rs.next()) {
-                rows.add(rs.getString(1) + "|" + rs.getString(2));
+                rows.add(rs.text(1) + "|" + rs.integer(2));
             }
         }
         return rows;
@@ -132,7 +131,7 @@ class ResolveDeepEmptinessProbeTest {
 
     @Test
     @DisplayName("2-hop to-many isNotEmpty in filter = chained EXISTS, no list lambda")
-    void deepIsNotEmptyInFilter() throws SQLException {
+    void deepIsNotEmptyInFilter() {
         String sql = sqlOf("e::Firm.all()"
                 + "->filter(f|$f.employees.locations->isNotEmpty())"
                 + "->project([f|$f.legalName], ['n'])->from(e::M, e::RT)");

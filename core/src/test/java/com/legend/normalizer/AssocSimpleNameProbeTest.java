@@ -3,15 +3,14 @@
 
 package com.legend.normalizer;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,9 +78,9 @@ class AssocSimpleNameProbeTest {
 
     @Test
     @DisplayName("simple-name AssociationMapping binds by FQN (same-package fallback)")
-    void simpleNameAssociationMapping() throws SQLException {
-        try (Connection conn = TestBackends.platform().open()) {
-            try (Statement st = conn.createStatement()) {
+    void simpleNameAssociationMapping() {
+        try (Sessions.Session conn = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(conn)) {
                 st.execute("CREATE TABLE PT (ID INTEGER, NAME VARCHAR(200))");
                 st.execute("CREATE TABLE CT (ID INTEGER, PLATE VARCHAR(200), OWNER INTEGER)");
                 st.execute("CREATE TABLE BT (ID INTEGER, BRAND VARCHAR(200), OWNER INTEGER)");

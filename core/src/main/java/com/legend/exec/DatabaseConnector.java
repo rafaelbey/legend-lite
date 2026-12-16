@@ -42,6 +42,12 @@ public interface DatabaseConnector {
         throw new com.legend.error.NotImplementedException("no in-memory instance of database type '" + type() + "'");
     }
 
+    /** {@link #openPrivate}'s instance as a session, owned: closing it closes the instance. A database read through a
+     *  library of its own gives its own session (DuckDB's, through its C library: {@code DuckDbConnector}). */
+    default Sessions.Session privateSession(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
+        return Sessions.owned(openPrivate(settings));
+    }
+
     /** {@code settings} refused by name for a database whose instance takes none where it is opened: only a target
      *  that declares none opens it. */
     static void noSettings(com.legend.executionplan.DatabaseType type, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
@@ -80,6 +86,19 @@ public interface DatabaseConnector {
      *  rule 1, the orchestrator's check of 2026-11-10). Each connector answers. */
     boolean takesTransactions();
 
+    /** The rows a read of typed rows asks this database's driver to hold at a time ({@code Statement.setFetchSize}),
+     *  where asking is what makes the driver read an answer as a cursor, row by row, rather than whole into memory
+     *  before its first row; 0 where it is not asked: its driver reads as a cursor already, asking changes nothing, or
+     *  what asking does is not yet run (the serving path's step 4; each database's driver read and run,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). Each connector answers. */
+    int fetchRows();
+
+    /** Whether this database's driver reads an answer by {@link #fetchRows} only inside a transaction (autocommit off):
+     *  then the read of typed rows runs in a transaction of its own, committed after it and rolled back if it fails, or
+     *  joins one the caller holds (PostgreSQL's driver: a fetch size in autocommit is not used, HOMEWORK.md 19; the
+     *  serving path's D10, ruled 2026-12-13). Each connector answers. */
+    boolean fetchesInTransaction();
+
     /** The facts of this database's JDBC driver that reading a row back needs and no plan column's slot can say
      *  (D72, 2026-10-30; until then four {@code SqlDialect} hooks the runtime read through the plan side -- a driver's
      *  fact is the connector's, the execution side's counterpart of a dialect): whether the driver re-fetches a
@@ -90,22 +109,86 @@ public interface DatabaseConnector {
      *  statement that fails before its columns are known with none (its error on the first read: a result with no
      *  columns is then no claim to check), and whether the database's JSON writes a double that is not finite as a
      *  bare token ({@code NaN}, {@code Infinity}, {@code -Infinity}: read as that double, written back as read,
-     *  {@link NonFiniteJson}); and, the one fact of sending a value rather than reading one, whether the driver binds
+     *  {@link NonFiniteJson}), and whether the database types each CELL, not each column (SQLite: a column's
+     *  declared type is an affinity, a product past 64 bits is a REAL, and its driver's metadata describes the first
+     *  row alone; measured on sqlite-jdbc 3.53.1.0 by the audit of the serving path's phase 5, 2026-12-15: over such
+     *  a column {@code getLong} answered 9223372036854775807 for a REAL of 3.7e19 and 0 for a text): no column is
+     *  then read by a typed getter chosen from the metadata, every cell is its carrier, checked by its slot's rule
+     *  ({@code JdbcDecode.Reader}); and, the one fact of sending a value rather than reading one, whether the driver binds
      *  a {@code java.time} date and date-time as a statement's parameter (JDBC 4.2's {@code setObject}; Snowflake's
      *  does not, measured 2026-11-07 in its cloud lane, docs/TS_DECISIONS_2026_11_07.md item 10: those are bound as
      *  {@code java.sql.Date} and {@code java.sql.Timestamp}). Whether it takes a transaction at all is
      *  {@link #takesTransactions}, the one answer (the correctness audit of PR #81, 2026-11-13: a sixth field here
      *  repeated it, read by nothing). Default: re-fetches, keeps the zeros, reports its columns, writes JSON alone,
-     *  binds java.time. */
+     *  types each column, binds java.time. */
     default Decoding decoding() {
-        return new Decoding(true, false, false, false, true);
+        return new Decoding(true, false, false, false, false, true);
     }
 
-    /** {@link #decoding}'s five facts, the reader's four in the order it reads them, then the binder's (the
+    /** The unit a result column holds a timestamp in, where the driver names the column's type {@code typeName}
+     *  (upper case): the column's own unit as this database answers it (the serving path's D20, ruled 2026-12-15),
+     *  which the batch's column is held in. A connector that names one says too that its driver reads that type as
+     *  a {@code java.time.LocalDateTime} exactly, from the first row ({@code JdbcDecode.Reader}). Null where this
+     *  connector names none: the column's cells are then its carriers. */
+    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
+        return null;
+    }
+
+    /** {@link #decoding}'s six facts, the reader's five in the order it reads them, then the binder's (the
      *  connector's own record since the D72 audit: the decoder's package-private class had held it, a
      *  type no caller outside exec could name). */
     record Decoding(boolean javaTime, boolean dropsDecimalZeros, boolean failedWithoutColumns,
-            boolean nonFiniteJson, boolean bindsJavaTime) {
+            boolean nonFiniteJson, boolean typesEachCell, boolean bindsJavaTime) {
+    }
+
+    /** Whether the typed read may ask this database's driver a result column's type name
+     *  ({@code ResultSetMetaData.getColumnTypeName}): what tells a signed 64-bit integer from another the driver
+     *  reports as {@code BIGINT}, and what a timestamp's unit is named by ({@link #timestampUnit}). No where the
+     *  driver answers a name by a statement of its own to the database, which is not the plan's (the execution
+     *  tenet: exec sends only the plan's statements): the connector then says that every column its driver reports
+     *  {@code BIGINT} holds a signed 64-bit integer, and it names no timestamp unit. Yes, by default. */
+    default boolean namesResultTypes() {
+        return true;
+    }
+
+    /** Whether a database FILE this connector's opening names ({@link Sessions.Opening.Url}) is kept open across
+     *  sessions ({@code Keeper}, the serving path's D27, ruled 2026-12-13): held by one connection from its first
+     *  session until idle, every session's own connection beside it. No, by default: such a URL is opened anew for each
+     *  session and closed with it. */
+    default boolean keepsFiles() {
+        return false;
+    }
+
+    /** A kept file's holder ({@link #keepsFiles}): the database file {@code path} opened read-write where
+     *  {@code writable}, else read-only, whose engine every session beside it shares ({@link Keeper.Holder}). */
+    default Keeper.Holder keepFile(String path, boolean writable) {
+        throw new IllegalStateException(type() + " keeps no database file open across sessions (keepsFiles)");
+    }
+
+    /** The driver's properties a connection to a SERVER database this connector's opening names ({@link
+     *  Sessions.Opening.Url}) is opened with, pooled or not (the serving path's step 6, pooling): the bounds of its
+     *  open. None, by default: the driver's own. */
+    default java.util.Properties serverAccess() {
+        return new java.util.Properties();
+    }
+
+    /** Who a connection to a SERVER database this connector opens by URL opens as (the serving path's end-to-end
+     *  design, the database contract's "who is asking": nothing kept or pooled is lent from one identity to another):
+     *  the user its {@link #serverAccess} names, or none of its own, the process's, where it names none. A declared
+     *  connection carries no credential today ({@code Sessions.openingFor} refuses one), so every connector answers
+     *  none; a pool's key holds the answer ({@link Keeper#borrow}), so two identities never share a pool when one
+     *  does. */
+    default String identity() {
+        String user = serverAccess().getProperty("user");
+        return user == null ? "" : user;
+    }
+
+    /** Whether a connection to a SERVER database this connector opens by URL is kept in a pool between requests
+     *  ({@link Keeper#borrow}; the serving path's step 6, pooling): where a request leaves nothing on its connection but
+     *  what its transaction held, and its target's session statements hold once run as the connection opens. No, by
+     *  default: a connection opened for each session and closed after it. */
+    default boolean pooled() {
+        return false;
     }
 
     /** Whether its sessions are its own and not JDBC's (MongoDB's, docs/MONGODB_PLAN_2026_10_16.md D12, 2026-10-17):

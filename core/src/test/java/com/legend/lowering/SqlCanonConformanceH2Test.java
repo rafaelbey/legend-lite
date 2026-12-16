@@ -4,18 +4,17 @@
 package com.legend.lowering;
 
 import com.legend.compiler.element.type.Type;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,8 +35,8 @@ class SqlCanonConformanceH2Test {
         double[] battery = SqlCanonConformanceTest.FLOAT_BATTERY;
         List<String> canons = new java.util.ArrayList<>();
         com.legend.sql.dialect.H2 h2 = new com.legend.sql.dialect.H2();
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(DatabaseType.H2).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 for (String setup : h2.sessionSetup()) {
                     st.execute(setup);
                 }
@@ -60,10 +59,10 @@ class SqlCanonConformanceH2Test {
                                 new SqlExpr.IntLit(i)),
                         List.of(), null, null, List.of(), null, null,
                         List.of(new OutputCol("canon", SqlType.Scalar.VARCHAR, true)));
-                try (Statement st = c.createStatement();
-                        ResultSet rs = st.executeQuery(h2.render(q))) {
+                try (Fixture st = Fixture.on(c);
+                        Fixture.Read rs = st.read(h2.render(q))) {
                     rs.next();
-                    canons.add(rs.getString(1));
+                    canons.add(rs.text(1));
                 }
             }
             // a column's value and the same canon over a column: one carrier here (H2 folds literals at prepare)
@@ -74,10 +73,10 @@ class SqlCanonConformanceH2Test {
                     false, new SqlSource.Dual(), null, List.of(), null, null,
                     List.of(), null, null,
                     List.of(new OutputCol("canon", SqlType.Scalar.VARCHAR, true)));
-            try (Statement st = c.createStatement();
-                    ResultSet rs = st.executeQuery(h2.render(epoch))) {
+            try (Fixture st = Fixture.on(c);
+                    Fixture.Read rs = st.read(h2.render(epoch))) {
                 rs.next();
-                assertEquals("1417706543.123", rs.getString(1));
+                assertEquals("1417706543.123", rs.text(1));
             }
         }
     }

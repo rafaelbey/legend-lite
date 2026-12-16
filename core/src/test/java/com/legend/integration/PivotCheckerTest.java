@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,13 +28,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class PivotCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -47,7 +46,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single pivot column, single aggregate — verifies pivoted values per group")
-        void testSingleColumnSingleAggregate() throws SQLException {
+        void testSingleColumnSingleAggregate() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -88,7 +87,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single pivot column, multiple aggregates — sum + count")
-        void testSingleColumnMultipleAggregates() throws SQLException {
+        void testSingleColumnMultipleAggregates() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -133,7 +132,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot with literal fn1 body — count via |1")
-        void testLiteralCountExpression() throws SQLException {
+        void testLiteralCountExpression() {
             // Use only city+year — no extra columns that would become spurious group-by cols
             var result = executeRelation("""
                 #TDS
@@ -174,7 +173,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot with computed expression — multiplication in fn1")
-        void testComputedMultiplicationExpression() throws SQLException {
+        void testComputedMultiplicationExpression() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted, coefficient
@@ -220,7 +219,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("two pivot columns — uses __|__ separator and EXCLUDE clause")
-        void testTwoColumnPivot() throws SQLException {
+        void testTwoColumnPivot() {
             String pure = """
                 #TDS
                     country, city, year, sales
@@ -271,7 +270,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multi-column pivot with multiple aggregates — sum + count")
-        void testMultiColumnMultipleAggregates() throws SQLException {
+        void testMultiColumnMultipleAggregates() {
             String pure = """
                 #TDS
                     country, city, year, treePlanted
@@ -312,7 +311,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("NULL for missing pivot values — UK has no 2012 data")
-        void testNullForMissingPivotValues() throws SQLException {
+        void testNullForMissingPivotValues() {
             var result = executeRelation("""
                 #TDS
                     city, country, year, treePlanted
@@ -346,7 +345,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single row per group — no aggregation needed, each cell is direct")
-        void testSingleRowPerGroup() throws SQLException {
+        void testSingleRowPerGroup() {
             var result = executeRelation("""
                 #TDS
                     name, year, score
@@ -384,7 +383,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot columns preserve Integer type — not String")
-        void testPivotColumnsPreserveIntegerType() throws SQLException {
+        void testPivotColumnsPreserveIntegerType() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -419,7 +418,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multi-aggregate pivot — both sum and count are Integer")
-        void testMultiAggregateTypesParity() throws SQLException {
+        void testMultiAggregateTypesParity() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -446,7 +445,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot then extend — adds computed column to pivot result")
-        void testPivotThenExtend() throws SQLException {
+        void testPivotThenExtend() {
             var result = executeRelation("""
                 #TDS
                     city, year, value
@@ -470,7 +469,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot then filter — filters on static group column")
-        void testPivotThenFilter() throws SQLException {
+        void testPivotThenFilter() {
             var result = executeRelation("""
                 #TDS
                     city, country, year, treePlanted
@@ -489,7 +488,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot then sort — sorts on static group column")
-        void testPivotThenSort() throws SQLException {
+        void testPivotThenSort() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -509,7 +508,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot then cast then groupBy — cast declares schema for downstream groupBy")
-        void testPivotThenCastThenGroupBy() throws SQLException {
+        void testPivotThenCastThenGroupBy() {
             var result = executeRelation("""
                 #TDS
                     city, country, year, treePlanted
@@ -551,7 +550,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→filter→select→groupBy→pivot — full PCT chain")
-        void testExtendFilterSelectGroupByPivot() throws SQLException {
+        void testExtendFilterSelectGroupByPivot() {
             var result = executeRelation("""
                 #TDS
                     city, country, year, treePlanted
@@ -578,7 +577,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("groupBy→pivot — groupBy as direct source")
-        void testGroupByThenPivot() throws SQLException {
+        void testGroupByThenPivot() {
             var result = executeRelation("""
                 #TDS
                     city, year, treePlanted
@@ -601,7 +600,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("pivot with NULLs — missing pivot values are NULL not 0")
-        void testPivotWithNulls() throws SQLException {
+        void testPivotWithNulls() {
             var result = executeRelation("""
                 #TDS
                     city, country, year, treePlanted
@@ -650,7 +649,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single-column pivot SQL — the keys read from the column itself, a SUM per key, named <key>__|__alias")
-        void testSingleColumnPivotSql() throws SQLException {
+        void testSingleColumnPivotSql() {
             // B3, 2026-11-11: the text plan renders from the execution plan, which runs a pivot whose columns the data
             // names as a KEYED result on every database -- its keys statement first, then its body written once per key
             // (until then the text was DuckDB's native PIVOT ... ON ... USING, which no plan runs)
@@ -677,7 +676,7 @@ public class PivotCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multi-column pivot SQL — EXCLUDE + concatenation + _pivot_key")
-        void testMultiColumnPivotSql() throws SQLException {
+        void testMultiColumnPivotSql() {
             String sql = generateSql("""
                 #TDS
                     country, city, year, sales

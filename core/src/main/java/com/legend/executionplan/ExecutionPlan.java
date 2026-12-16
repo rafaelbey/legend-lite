@@ -485,7 +485,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * step 7 the statement wrote each row as one JSON object the runner parsed back; a document's row still reads
      * that way, {@code result.RowDecode}.) A RELATION of NO column is a raw grid's (the planner-driver seam
      * program's S3c, 2026-10-30): the columns its result reports, read from the real run by the session
-     * ({@code Statements.reportedRows}) and handed on before its rows, never read at planning.
+     * ({@code Statements.reportedBatches}) and handed on before its rows, never read at planning.
      */
     public record TdsResult(Shape shape, List<Column> columns, Sql sql) implements Node {
         public TdsResult {
@@ -704,7 +704,8 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
         DAY,
         /** A relation's time-bearing cell, whatever carried it (a TIMESTAMP's nine digits as the driver hands them,
          *  a literal's text): an instant held at the database's full precision, never a day (the product writes it
-         *  as its time text, {@code result.CellText}; an Arrow column carries it as timestamp[ns, UTC]). legend-engine's
+         *  as its time text, {@code result.CellText}; an Arrow column carries it as a timestamp in the unit its database
+         *  holds the column in, timestamp[ns, UTC] where the connector names none: D20, S125). legend-engine's
          *  TDS spelling of such a cell (nine fraction digits and {@code +0000}, its {@code ValueTransformer}) is the
          *  compatibility edge's ({@code edge.Presenter}; J14 of the edge audit, 2026-11-17). */
         INSTANT,

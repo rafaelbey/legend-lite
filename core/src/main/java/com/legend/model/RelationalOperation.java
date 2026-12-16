@@ -113,26 +113,43 @@ public sealed interface RelationalOperation
     /** This operation and every operation beneath it, pre-order — THE one
      *  walk every reader of a relational expression shares (a
      *  {@link JoinNavigation}'s hop chain is metadata, not a subtree:
-     *  only its terminal is beneath it). */
-    default java.util.stream.Stream<RelationalOperation> descendants() {
-        return java.util.stream.Stream.concat(java.util.stream.Stream.of(this),
-                children().stream().flatMap(RelationalOperation::descendants));
+     *  only its terminal is beneath it). A new list each call, the
+     *  caller's own. */
+    default List<RelationalOperation> descendants() {
+        // a list filled by one loop, where it was a stream concatenated at every node: asked of every join and
+        // property mapping a model's mappings read, the streams were a measured share of reading a large model in the
+        // browser's module (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/)
+        List<RelationalOperation> out = new java.util.ArrayList<>();
+        addDescendants(this, out);
+        return out;
+    }
+
+    private static void addDescendants(RelationalOperation op, List<RelationalOperation> out) {
+        out.add(op);
+        for (RelationalOperation child : op.children()) {
+            addDescendants(child, out);
+        }
     }
 
     /** Whether a join is navigated anywhere in this expression. */
     default boolean navigatesJoin() {
-        return descendants().anyMatch(o -> o instanceof JoinNavigation);
+        for (RelationalOperation o : descendants()) {
+            if (o instanceof JoinNavigation) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Every table this expression's column references read, as spelled,
      *  in reading order (a navigated join's terminal reads count). */
     default java.util.Set<String> tables() {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        descendants().forEach(o -> {
+        for (RelationalOperation o : descendants()) {
             if (o instanceof ColumnRef cr) {
                 out.add(cr.table());
             }
-        });
+        }
         return out;
     }
 

@@ -9,15 +9,9 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.test.PureTestRunner;
 import com.legend.test.PureTests;
 import com.legend.test.TestObserver;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -26,7 +20,7 @@ import java.util.TreeSet;
 /**
  * THE LEAN SQL LADDER's CURRENT EMISSION (docs/LEAN_VERDICT_LADDER_2026_09_20.md): each rung of the model below run
  * through the real runner in DATABASE judge mode on an in-memory DuckDB, every statement it sends captured by a
- * recording JDBC proxy (no product hook), written as {@code <rung>.current.sql}. {@code //core:ladder_report} runs it;
+ * recording session of the test backend (the driver's connection recorded: no product hook), written as {@code <rung>.current.sql}. {@code //core:ladder_report} runs it;
  * {@code bazel run //core:update_ladder} writes the pins, and {@code //core:update_ladder_test} (in //:generated) fails
  * when the emission moves -- a deliberate shape change is re-pinned through that run and reviewed like any other pin
  * move. A rung that does not pass fails the action. {@link LeanSqlLadderTest} reports each rung's distance to its
@@ -172,7 +166,7 @@ public final class LadderRender {
         List<String> sent = new ArrayList<>();
         // the run's judge mode is the runner's (one mode per run, on its options)
         try (PureTestRunner runner = new PureTestRunner(CTX, "l::RT",
-                () -> com.legend.testbackend.TestSessions.owning(recording(freshDuck(), sent)),
+                () -> com.legend.testbackend.TestSessions.recordingOwned(freshDuck(), sent),
                 List.of(), FOUND.setupsByPackage(), TestObserver.NONE,
                 com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.DATABASE))) {
             PureTestRunner.Result r = runner.run(test);
@@ -191,61 +185,12 @@ public final class LadderRender {
         return out;
     }
 
-    private static Connection freshDuck() {
-        try {
-            Connection c = TestBackends.platform().open();
-            try (Statement st = c.createStatement()) {
-                st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(50), AMOUNT DOUBLE)");
-                st.execute("INSERT INTO T VALUES (1, 'a', 0.5), (2, 'b', 1.5), (3, 'c', 2.5)");
-            }
-            return c;
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
+    private static com.legend.exec.Sessions.Session freshDuck() {
+        com.legend.exec.Sessions.Session fresh = TestBackends.platform().openSession();
+        try (com.legend.testbackend.Fixture st = com.legend.testbackend.Fixture.on(fresh)) {
+            st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(50), AMOUNT DOUBLE)");
+            st.execute("INSERT INTO T VALUES (1, 'a', 0.5), (2, 'b', 1.5), (3, 'c', 2.5)");
         }
-    }
-
-    /** A JDBC proxy that records the text of every statement sent through it. */
-    private static Connection recording(Connection inner, List<String> sent) {
-        InvocationHandler h = (proxy, method, args) -> {
-            Object r;
-            try {
-                r = method.invoke(inner, args);
-            } catch (java.lang.reflect.InvocationTargetException e) {
-                throw e.getCause();
-            }
-            if ("prepareStatement".equals(method.getName()) && args != null && args[0] instanceof String sql
-                    && r instanceof PreparedStatement ps) {
-                // a prepare is a metadata probe until the statement EXECUTES —
-                // only an execution is a statement sent (the wire-type probe
-                // prepares a plan to read its reported columns and never runs it)
-                return Proxy.newProxyInstance(LadderRender.class.getClassLoader(),
-                        new Class<?>[] {PreparedStatement.class}, (p2, m2, a2) -> {
-                            if (m2.getName().startsWith("execute")) {
-                                sent.add(sql);
-                            }
-                            try {
-                                return m2.invoke(ps, a2);
-                            } catch (java.lang.reflect.InvocationTargetException e) {
-                                throw e.getCause();
-                            }
-                        });
-            } else if ("createStatement".equals(method.getName()) && r instanceof Statement st) {
-                return Proxy.newProxyInstance(LadderRender.class.getClassLoader(),
-                        new Class<?>[] {Statement.class}, (p2, m2, a2) -> {
-                            if (m2.getName().startsWith("execute") && a2 != null && a2.length > 0
-                                    && a2[0] instanceof String sql) {
-                                sent.add(sql);
-                            }
-                            try {
-                                return m2.invoke(st, a2);
-                            } catch (java.lang.reflect.InvocationTargetException e) {
-                                throw e.getCause();
-                            }
-                        });
-            }
-            return r;
-        };
-        return (Connection) Proxy.newProxyInstance(LadderRender.class.getClassLoader(),
-                new Class<?>[] {Connection.class}, h);
+        return fresh;
     }
 }

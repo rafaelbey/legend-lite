@@ -1,0 +1,63 @@
+import java.sql.*;
+import java.util.*;
+
+public class Spike2 {
+    static Connection open(Properties p) throws SQLException { return DriverManager.getConnection("jdbc:duckdb:", p); }
+    static String one(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { r.next(); return r.getString(1); }
+    }
+    static long time(Connection c, String sql) throws SQLException {
+        long t = System.nanoTime();
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) { while (r.next()) { } }
+        return (System.nanoTime() - t) / 1_000_000;
+    }
+    public static void main(String[] a) throws Exception {
+        Class.forName("org.duckdb.DuckDBDriver");
+        String make = "CREATE TABLE f AS SELECT i AS k, hash(i) % 100000 AS g, (i * 7919) % 1000003 AS v FROM range(40000000) t(i)";
+        String[] qs = {
+            "SELECT g, count(*), sum(v), avg(v) FROM f GROUP BY g",
+            "SELECT count(DISTINCT v) FROM f",
+            "SELECT sum(v) FROM (SELECT v, row_number() OVER (ORDER BY v DESC) rn FROM f) WHERE rn % 1000 = 0",
+            "SELECT count(*) FROM f a JOIN (SELECT k FROM f WHERE k % 4 = 0) b ON a.k = b.k",
+        };
+        for (String th : new String[] {"1", "2", "4"}) {
+            Properties p = new Properties(); p.setProperty("threads", th);
+            try (Connection c = open(p); Statement s = c.createStatement()) {
+                s.execute(make);
+                StringBuilder line = new StringBuilder("threads=" + th + ":");
+                for (String q : qs) {
+                    time(c, q);
+                    long best = Long.MAX_VALUE;
+                    for (int i = 0; i < 2; i++) best = Math.min(best, time(c, q));
+                    line.append(" ").append(best).append(" ms;");
+                }
+                System.out.println(line);
+            }
+        }
+        // a load and a query past memory_limit, with and without a temp directory
+        for (boolean temp : new boolean[] {false, true}) {
+            Properties p = new Properties(); p.setProperty("memory_limit", "200MB"); p.setProperty("threads", "2");
+            if (temp) p.setProperty("temp_directory", "/tmp/claude-0/s/003675575947/scratchpad/spike37/tmp");
+            else p.setProperty("temp_directory", "");
+            try (Connection c = open(p); Statement s = c.createStatement()) {
+                String what = "memory_limit=200MB temp=" + (temp ? "dir" : "none");
+                long t = System.nanoTime();
+                try {
+                    s.execute("CREATE TABLE big AS SELECT i, md5(i::VARCHAR) AS n FROM range(12000000) t(i)");
+                    System.out.println(what + ": 12M rows of md5 text made in " + (System.nanoTime() - t) / 1_000_000
+                        + " ms; " + one(c, "SELECT memory_usage FROM pragma_database_size()"));
+                } catch (SQLException e) {
+                    System.out.println(what + ": the load refused after " + (System.nanoTime() - t) / 1_000_000 + " ms: " + e.getMessage().lines().findFirst().orElse(""));
+                    continue;
+                }
+                t = System.nanoTime();
+                try {
+                    long ms = time(c, "SELECT n, i FROM big ORDER BY n");
+                    System.out.println(what + ": a full sort of it read to the end in " + ms + " ms");
+                } catch (SQLException e) {
+                    System.out.println(what + ": the sort refused after " + (System.nanoTime() - t) / 1_000_000 + " ms: " + e.getMessage().lines().findFirst().orElse(""));
+                }
+            }
+        }
+    }
+}

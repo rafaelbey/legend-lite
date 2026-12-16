@@ -85,7 +85,7 @@ public final class PureRelationTextWriter implements ResultSink {
 
     /** The columns, each one the printer writes, or the run refused by name before any row is read. */
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
         if (form != Form.VALUE) {
             PureRelationText.requirePrintable(columns);
         }

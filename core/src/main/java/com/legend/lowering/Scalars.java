@@ -19,6 +19,7 @@ import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
+import com.legend.sql.Conditions;
 import com.legend.sql.DatePart;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
@@ -163,7 +164,7 @@ final class Scalars {
                             : SqlExpr.Call.of(SqlFn.COALESCE,
                                     new SqlExpr.Call(SqlFn.LIST_BOOL_AND, args),
                                     new SqlExpr.BoolLit(true)))
-                    : Fold.mergeAnd(args.toArray(new SqlExpr[0])));
+                    : Conditions.allOf(args.toArray(new SqlExpr[0])));
         }
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_BOOLEAN_OR, Pure.AT_COLLECTION_OR)) {
             RULES.put(f, (n, args) -> args.size() == 1
@@ -503,7 +504,8 @@ final class Scalars {
         // Math (ROUND is banker's per the semantics contract).
         for (var e : Map.ofEntries(
                 Map.entry(Pure.AT_MATH_CBRT, SqlFn.CBRT),
-                Map.entry(Pure.AT_MATH_EXP, SqlFn.EXP), Map.entry(Pure.AT_MATH_LOG, SqlFn.LN),
+                Map.entry(Pure.AT_MATH_EXP, SqlFn.EXP),
+                // (log: its domain guard's rule, with sqrt's below)
                 Map.entry(Pure.AT_MATH_LOG10, SqlFn.LOG10), Map.entry(Pure.AT_MATH_POW, SqlFn.POW),
                 Map.entry(Pure.AT_MATH_PI, SqlFn.PI),
                 Map.entry(Pure.AT_MATH_SIN, SqlFn.SIN), Map.entry(Pure.AT_MATH_COS, SqlFn.COS),
@@ -1712,6 +1714,10 @@ final class Scalars {
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_SQRT,
                 Pure.AT_LEGEND_LITE_SQRT_AS_THE_DATABASE)) {
             RULES.put(f, (n, args) -> {
+                if (NonNegative.of(args.get(0))) {
+                    // never negative by its construction: the check could never raise (lean SQL, 2026-12-12)
+                    return SqlExpr.Call.of(SqlFn.SQRT, args.get(0));
+                }
                 SqlExpr x = new SqlExpr.Cast(args.get(0), SqlType.Scalar.DOUBLE, SqlExpr.Reason.OPERATOR);
                 return guarded(n,
                         SqlExpr.Call.of(SqlFn.LESS, x, new SqlExpr.IntLit(0)),
@@ -1719,6 +1725,20 @@ final class Scalars {
                         new SqlExpr.RaiseText(com.legend.sql.RaiseKind.SQRT_OF_NEGATIVE, List.of(args.get(0))),
                         SqlExpr.Call.of(SqlFn.SQRT, args.get(0)));
             });
+        }
+        // log of a value at or below 0 RAISES, as legend-pure's interpreter does (Log.java: an infinite or NaN result;
+        // the review of the SQL's guards, 2026-12-12, the user's "yes check add"), where a database refuses in words of
+        // its own (DuckDB 1.5.6, H2, Postgres, Snowflake) or answers NULL (SQLite). A literal above 0 needs no check.
+        // legend-engine's log inside a store query writes none: the database's own answer (census class A, as sqrt's)
+        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_LOG,
+                Pure.AT_LEGEND_LITE_LOG_AS_THE_DATABASE)) {
+            RULES.put(f, (n, args) -> NullGuards.positive(args.get(0)) ? SqlExpr.Call.of(SqlFn.LN, args.get(0))
+                    : guarded(n,
+                            SqlExpr.Call.of(SqlFn.LESS_EQUAL,
+                                    new SqlExpr.Cast(args.get(0), SqlType.Scalar.DOUBLE, SqlExpr.Reason.OPERATOR),
+                                    new SqlExpr.IntLit(0)),
+                            new SqlExpr.RaiseText(com.legend.sql.RaiseKind.LOG_OUT_OF_DOMAIN, List.of()),
+                            SqlExpr.Call.of(SqlFn.LN, args.get(0))));
         }
         // acos and asin outside [-1, 1] RAISE, as legend-pure does ("Unable to compute acos of 2.0"; the user's ruling
         // of 2026-11-25, register S119 reopened for these two: until then the database's NaN, or its own refusal where
@@ -2814,6 +2834,7 @@ final class Scalars {
             java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(com.legend.model.FunctionId.all(
                     Pure.AT_LEGEND_LITE_DIVIDE_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_REM_AS_THE_DATABASE,
                     Pure.AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_SQRT_AS_THE_DATABASE,
+                    Pure.AT_LEGEND_LITE_LOG_AS_THE_DATABASE,
                     Pure.AT_LEGEND_LITE_ASIN_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_ACOS_AS_THE_DATABASE,
                     Pure.AT_LEGEND_LITE_BIT_SHIFT_LEFT_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_BIT_SHIFT_RIGHT_AS_THE_DATABASE,
                     Pure.AT_LEGEND_LITE_RANGE_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_TO_ONE_AS_THE_DATABASE)));
@@ -3095,11 +3116,24 @@ final class Scalars {
 
     /** Truncated elapsed time in {@code unitMs} chunks (Java toHours-style). */
     private static SqlExpr elapsed(SqlExpr d1, SqlExpr d2, long unitMs) {
+        if (sqlDate(d1) && sqlDate(d2)) {
+            // two dates, each its day's midnight: the elapsed time is whole days, exactly, so their difference in days
+            // times the unit's count in a day (a #TS line's number in time, written once a row: the lean SQL design,
+            // 2026-12-12); a BIGINT before the product, as the epoch's count is
+            return SqlExpr.Call.of(SqlFn.TIMES, new SqlExpr.Cast(new SqlExpr.Call(SqlFn.DATE_DIFF, List.of(
+                    new SqlExpr.DatePartLit(DatePart.DAY), d1, d2)), SqlType.Scalar.BIGINT, SqlExpr.Reason.OPERATOR),
+                    new SqlExpr.IntLit(86_400_000L / unitMs));
+        }
         return SqlExpr.Call.of(SqlFn.INT_DIVIDE,
                 SqlExpr.Call.of(SqlFn.MINUS,
                         new SqlExpr.Call(SqlFn.EPOCH_MS, List.of(d2)),
                         new SqlExpr.Call(SqlFn.EPOCH_MS, List.of(d1))),
                 new SqlExpr.IntLit(unitMs));
+    }
+
+    /** Whether {@code e}'s SQL type is a date: a day, no time of day. */
+    private static boolean sqlDate(SqlExpr e) {
+        return e.type() instanceof com.legend.sql.TypeFact.Typed t && t.type() == SqlType.Scalar.DATE;
     }
 
     /**

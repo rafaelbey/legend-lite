@@ -7,6 +7,8 @@ import com.legend.testbackend.TestBackends;
 
 import com.legend.testing.Lean;
 import com.legend.error.LegendCompileException;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testcases.SqlIslandCases;
 import org.junit.jupiter.api.AfterAll;
@@ -16,9 +18,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -40,23 +39,23 @@ class SqlIslandIntegrationTest {
     private static final String MODEL =
             SqlIslandCases.model(PLATFORM.connectionBody());
 
-    private static Connection session;
+    private static Sessions.Session session;
 
     @BeforeAll
-    static void seed() throws SQLException {
-        session = PLATFORM.open();
-        try (Statement s = session.createStatement()) {
+    static void seed() {
+        session = PLATFORM.openSession();
+        try (Fixture s = Fixture.on(session)) {
             s.execute(SqlIslandCases.table(PLATFORM));
             s.execute("INSERT INTO EMP VALUES " + SqlIslandCases.ROWS);
         }
     }
 
     @AfterAll
-    static void close() throws SQLException {
+    static void close() {
         session.close();
     }
 
-    private static Lean.Result run(String query) throws SQLException {
+    private static Lean.Result run(String query) {
         return Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session);
     }
 
@@ -78,7 +77,7 @@ class SqlIslandIntegrationTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
-    void returnsTheRecordedAnswer(String sql, SqlIslandCases.Case c) throws SQLException {
+    void returnsTheRecordedAnswer(String sql, SqlIslandCases.Case c) {
         Lean.Result result = run(c.island());
         assertEquals(c.columns(), result.columns().stream().map(col -> col.name()).toList(), sql);
         List<List<String>> actual = rows(result);
@@ -94,7 +93,7 @@ class SqlIslandIntegrationTest {
     }
 
     @Test
-    void anUnquotedNameMatchesTheModelsNameIgnoringCase() throws SQLException {
+    void anUnquotedNameMatchesTheModelsNameIgnoringCase() {
         // Postgres would fold FIRSTNAME to firstname and find nothing; the study's rule then matches firstName
         Lean.Result result =
                 run("#SQL{select FIRSTNAME, last_name from tb('store::HR.EMP') where id = 1}#");
@@ -103,14 +102,14 @@ class SqlIslandIntegrationTest {
     }
 
     @Test
-    void theIslandComposesWithPure() throws SQLException {
+    void theIslandComposesWithPure() {
         Lean.Result result = run("#SQL{select dept, count(*) as n from tb('store::HR.EMP')"
                 + " where dept is not null group by dept}#->filter(x|$x.n > 2)->select(~[dept])");
         assertEquals(List.of(List.of("eng")), rows(result));
     }
 
     @Test
-    void theIslandsOwnWindowsAreComputedBeforeAPureFilterAfterIt() throws SQLException {
+    void theIslandsOwnWindowsAreComputedBeforeAPureFilterAfterIt() {
         // 2026-10-16 (the IQ landing's review): the island's result is an inline view; the filter after it once folded
         // under its window, which then numbered the filtered rows (1, 2, 3)
         Lean.Result result = run("#SQL{select id, row_number() over (order by id) as rn"
@@ -119,7 +118,7 @@ class SqlIslandIntegrationTest {
     }
 
     @Test
-    void aNameApartFromAColumnOnlyInCaseIsReadAsItself() throws SQLException {
+    void aNameApartFromAColumnOnlyInCaseIsReadAsItself() {
         // 2026-10-16 (the IQ landing's review): "Id" beside ID; DuckDB reads names without regard to case, even quoted,
         // so a select over a subselect showing both read the first. An extend after the island's limit keeps the
         // names apart (it folds where they are not)
@@ -130,7 +129,7 @@ class SqlIslandIntegrationTest {
     }
 
     @Test
-    void aViewsWindowsShareOneSubqueryLevel() throws SQLException {
+    void aViewsWindowsShareOneSubqueryLevel() {
         // 2026-10-16 (the IQ landing's review): only the view's outermost window is a boundary; a level each window
         // passed DuckDB's expression depth at 1,100 windows
         String query = "#SQL{select * from (select id, row_number() over (order by id) as a, rank() over (order by age)"
@@ -168,7 +167,7 @@ class SqlIslandIntegrationTest {
     }
 
     @Test
-    void anAverageIsAFloatWhereTheSpecGivesANumeric() throws SQLException {
+    void anAverageIsAFloatWhereTheSpecGivesANumeric() {
         // A KNOWN DIFFERENCE (docs/LEGEND_SQL_STUDY_2026_10_11.md §3.4): Pure's average is a Float, so avg over
         // integers is 33.333333333333336 here where Postgres's numeric gives 33.3333333333333333
         Lean.Result result = run("#SQL{select avg(age) as a from tb('store::HR.EMP')"

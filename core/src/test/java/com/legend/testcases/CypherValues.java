@@ -778,6 +778,11 @@ public final class CypherValues {
     private static final java.util.regex.Pattern TEMPORAL_TEXT = java.util.regex.Pattern.compile(
             "(Date|LocalDateTime|DateTime|LocalTime|Time|Duration)\\('[^']*'\\)");
 
+    /** A JSON value's text as a database writes it (a stored list or map, read as text), as a value. */
+    public static Value ofJsonText(String json) {
+        return ofJson(com.legend.exec.NonFiniteJson.parse(json));
+    }
+
     /** A JSON value as a Cypher value: a number with no fraction an integer, else a float. */
     private static Value ofJson(com.legend.json.Json.Node node) {
         return switch (node) {

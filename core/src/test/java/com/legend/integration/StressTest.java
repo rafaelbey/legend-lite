@@ -1,9 +1,9 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.*;
 
-import java.sql.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,16 +14,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @DisplayName("Stress Tests")
 class StressTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
+    void setUp() {
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) conn.close();
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) conn.close();
     }
 
     private String withRuntime(String model, String dbName, String mappingName) {
@@ -60,7 +60,7 @@ class StressTest {
      */
     @Test
     @DisplayName("1K hub-spoke model with complex multi-hop query")
-    void test1KModel() throws SQLException {
+    void test1KModel() {
         int HUBS = 100;
         int SATS_PER_HUB = 9;
         int SATS = HUBS * SATS_PER_HUB;

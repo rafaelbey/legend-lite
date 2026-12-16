@@ -3,6 +3,7 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackend;
@@ -13,7 +14,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -101,7 +101,7 @@ class IqCorpusTest {
             List<Result> results = new ArrayList<>();
             List<String[]> verdicts = new ArrayList<>();
             StringBuilder rowsOut = System.getProperty("iq.corpus.rows") != null ? new StringBuilder() : null;
-            try (Connection session = PLATFORM.open()) {
+            try (Sessions.Session session = PLATFORM.openSession()) {
                 IqParity.seed(PLATFORM, session, tables);
                 for (Query q : queries) {
                     IqParity.Case c = new IqParity.Case("corpus/" + name, q.id(), q.sql(), List.of(profile), null,
@@ -242,7 +242,7 @@ class IqCorpusTest {
     /** Whether lite's rows are the live IQ's as a multiset, each cell compared by IQ's type
      *  ({@link IqParity#cellEquals}): a judged FAIL that only orders tied rows otherwise. */
     private static boolean sameRowsUnordered(IqParity.Run run, com.legend.testcases.IqAnswers.Snap snap,
-            String model, String island, Connection session) {
+            String model, String island, Sessions.Session session) {
         try {
             if (!(com.legend.testcases.IqAnswers.expected(run, snap) instanceof SqlParity.Rows rows)) {
                 return false;

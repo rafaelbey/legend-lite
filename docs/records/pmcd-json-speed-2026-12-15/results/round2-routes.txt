@@ -1,0 +1,68 @@
+# Round 2 (2026-12-16): the routes. A is before, B after; a median of A/B per pair above 1 means B is faster.
+# scripts/paired.mjs, 20 pairs a route: both modules in one process, asked in turn, the order swapped each pair.
+
+=== before (A: main 5bddc1f0, the merge base) vs after (B: a92a00ef, the PR's code), every route, 20 pairs
+Wed Dec 16 02:57:40 UTC 2026
+compile JSON (PMCD)      A median  1539  B median  1379  median of A/B per pair 1.122  (B faster in 17/20)
+compile text             A median  1363  B median  1219  median of A/B per pair 1.116  (B faster in 20/20)
+jsonToGrammar/model      A median   449  B median   431  median of A/B per pair 1.052  (B faster in 14/20)
+lambdaReturnType JSON    A median   762  B median   702  median of A/B per pair 1.093  (B faster in 16/20)
+exit 0
+Wed Dec 16 03:00:38 UTC 2026
+
+# The same, on an earlier build of the round (570c4005, before its audit's changes) against main abf8ae59
+
+=== before (A: main abf8ae59) vs after2 (B: 570c4005), every route, 20 pairs
+Wed Dec 16 02:39:31 UTC 2026
+compile JSON (PMCD)      A median  1667  B median  1448  median of A/B per pair 1.172  (B faster in 18/20)
+compile text             A median  1676  B median  1405  median of A/B per pair 1.148  (B faster in 19/20)
+jsonToGrammar/model      A median   454  B median   442  median of A/B per pair 1.003  (B faster in 11/20)
+lambdaReturnType JSON    A median   741  B median   678  median of A/B per pair 1.075  (B faster in 14/20)
+exit 0
+Wed Dec 16 02:42:43 UTC 2026
+
+# scripts/routes-bench.mjs, as round 1 ran it: three rounds of five, the two builds alternating;
+# 'before' is main abf8ae59, 'after2' the build 570c4005
+
+=== round 1 build before
+load 268 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2283, 1969, 2013, 2037, 1922 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1595, 1898, 1506, 1662, 1290 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      499, 552, 421, 512, 492 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    960, 820, 1028, 1150, 923 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 1 build after2
+load 334 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2560, 1751, 1715, 1576, 1613 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1553, 1330, 1670, 1510, 1362 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      508, 458, 595, 437, 526 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    778, 766, 798, 872, 734 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 2 build before
+load 303 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2419, 1763, 1800, 1752, 1696 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1565, 1627, 1921, 1854, 1740 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      578, 644, 498, 864, 564 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    924, 915, 885, 923, 1145 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 2 build after2
+load 264 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2544, 1594, 1726, 1351, 1465 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1404, 1314, 1291, 1401, 1124 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      432, 515, 362, 434, 442 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    696, 713, 819, 752, 770 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 3 build before
+load 319 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2244, 1776, 1752, 1880, 1747 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1834, 1629, 1412, 1527, 1773 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      441, 586, 374, 490, 502 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    737, 821, 764, 776, 820 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 3 build after2
+load 335 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2241, 1703, 1658, 1442, 1371 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1297, 1317, 1416, 1343, 1452 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      537, 466, 505, 570, 511 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    771, 833, 819, 815, 731 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"

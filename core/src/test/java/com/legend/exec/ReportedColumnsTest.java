@@ -9,7 +9,6 @@ import com.legend.result.ResultSink;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestSessions;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -38,10 +37,10 @@ final class ReportedColumnsTest {
                 ExecutionPlan.Sql.of("SELECT CAST(7 AS BIGINT) AS N, CAST('a' AS VARCHAR(10)) AS S", target)));
         List<ExecutionPlan.Column> columns = new ArrayList<>();
         List<List<Object>> rows = new ArrayList<>();
-        try (Connection c = backend.open()) {
-            PlanRunner.stream(plan, Map.of(), PlanSessions.acquired(TestSessions.over(c), target), new ResultSink() {
+        try (Sessions.Session c = backend.openSession()) {
+            PlanRunner.stream(plan, Map.of(), PlanSessions.acquired(c, target), new ResultSink() {
                 @Override
-                public void columns(List<ExecutionPlan.Column> reported) {
+                public void columns(List<ExecutionPlan.Column> reported, List<Batch.Unit> units) {
                     columns.addAll(reported);
                 }
 

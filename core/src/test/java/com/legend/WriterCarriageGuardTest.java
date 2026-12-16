@@ -206,6 +206,9 @@ class WriterCarriageGuardTest {
                     Map.entry("setScale", 1),
                     Map.entry("scale", 2),
                     Map.entry("bitLength", 1),
+                    // (4 for a day, 2026-12-15, the serving path's phase 5: a timestamp column the batch held in a
+                    // coarser unit than the answer's was widened count by count; no reader hands one and no test
+                    // reached it, so the audit of that phase's PR had it deleted, and the pin is 3 again)
                     Map.entry("Math.", 3),
                     Map.entry("Long.parseLong", 2),
                     Map.entry("Integer.parseInt", 2),
@@ -217,6 +220,13 @@ class WriterCarriageGuardTest {
                     // DateTime with its precision, a class's path) and a decimal's own digits' sign
                     Map.entry("startsWith(\"\")", 3),
                     Map.entry("contains(\"\")", 1))),
+            Map.entry("Batch.java", Map.ofEntries(
+                    // the batch's columns in Arrow's layout (2026-12-15, the serving path's phase 5): the read of a
+                    // cell as its carrier from the column's buffer -- a decimal from its unscaled value at the
+                    // column's scale (BigDecimal.valueOf), a timestamp from its count of the column's unit (floorDiv
+                    // and floorMod: the seconds and the rest, exact) -- and a text buffer's growth (Math.max, a size)
+                    Map.entry("BigDecimal.valueOf", 1),
+                    Map.entry("Math.", 3))),
             Map.entry("RowDecode.java", Map.ofEntries(
                     // a decode's carrier reads (the plan path program's step 6; moved here 2026-10-27): a JSON token as
                     // the number its slot says, one conversion each, nothing computed -- a long or a double from a
@@ -260,7 +270,12 @@ class WriterCarriageGuardTest {
                     Map.entry("new BigDecimal", 3),
                     Map.entry("new BigInteger", 1),
                     Map.entry("bitLength", 3),
-                    Map.entry("longValue", 3),
+                    // 3 -> 4 (2026-12-15, the serving path's phase 5): the typed fill writes a decimal's unscaled
+                    // value, where it fits 64 bits at the column's scale, into the batch's buffer (unscaledValue
+                    // .longValue: the digits the carrier would hold); and a timestamp as its epoch second and its
+                    // nanosecond of the second (getNano), for the count of the column's unit it is
+                    Map.entry("longValue", 4),
+                    Map.entry("getNano", 1),
                     Map.entry("doubleValue", 2),
                     Map.entry("Double.valueOf", 1),
                     Map.entry("stripTrailingZeros", 1),
@@ -273,7 +288,9 @@ class WriterCarriageGuardTest {
                     Map.entry("Double.parseDouble", 3),
                     // site 2 (BigQuery's dropped decimal zeros padded to the slot's scale, P3-R2): after D1
                     Map.entry("setScale", 1),
-                    Map.entry("scale", 2),
+                    // 2 -> 3 (2026-12-15, the serving path's phase 5): the typed fill reads a decimal's scale to tell
+                    // whether the batch's buffer, at the column's scale, holds it; a cell at another is its carrier
+                    Map.entry("scale", 3),
                     Map.entry("Integer.parseInt", 1),
                     // site 4 (a BC year's era repair, P3-R4): after D1
                     Map.entry("getYear", 2),
@@ -282,6 +299,27 @@ class WriterCarriageGuardTest {
                     // text tests of the plan's slot and Pure type names (DECIMAL(p,s), Decimal(p,s)), never a cell
                     Map.entry("startsWith(\"\")", 2),
                     Map.entry("endsWith(\"\")", 1))),
+            // DuckDB's carriers read from its vectors through its C library (the serving path's phase 6, 2026-12-15;
+            // its decode from step 8, PR #276), each the conversion DuckDB's JDBC driver made before it: a DECIMAL
+            // from its unscaled integer and its type's scale (BigDecimal.valueOf x3, new BigDecimal x1 for a
+            // HUGEINT's; scale x7, the type's declared scale read: six for a cell's value, and one to say whether a
+            // column's decimals are at the column's own scale, so the batch's buffer holds them, as JdbcDecode's
+            // typed fill reads it); a TIMESTAMP_MS/_NS/microsecond count as its seconds and nanoseconds
+            // (Math.floorDiv and floorMod, x6); a tagged column's tag as the int it is (intValue). 2026-12-15, the
+            // audit of PR #316 (M5: the C read made equal to the JDBC driver's): a BIGNUM cell read as the whole
+            // number its bytes hold, its sign and its magnitude (new BigInteger x1), as that driver answered it
+            Map.entry("DuckDbDecode.java", Map.ofEntries(
+                    Map.entry("BigDecimal.valueOf", 3),
+                    Map.entry("new BigDecimal", 1),
+                    Map.entry("new BigInteger", 1),
+                    Map.entry("scale", 7),
+                    Map.entry("Math.", 6),
+                    Map.entry("intValue", 1))),
+            // a parameter bound through DuckDB's C library (the serving path's step 8, 2026-12-14): a date as its epoch
+            // day and a date-time as its epoch microseconds, an overflow refused (Math.toIntExact x2, addExact,
+            // multiplyExact); a list parameter's date-time finer than its database keeps refused, never cut (S181), and
+            // a date-time's microseconds (getNano x2)
+            Map.entry("DuckDbStatements.java", Map.of("Math.", 4, "getNano", 2)),
             Map.entry("MongoDbDecode.java", Map.ofEntries(
                     // MongoDB's carriers (a BSON number as its slot's carrier; Decimal128 as its exact decimal, its
                     // integral form as its integer; a negative zero's sign read, negate)

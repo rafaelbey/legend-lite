@@ -3,17 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -70,12 +68,12 @@ class ResolveUnionOuterDateProbeTest {
             Runtime u::RT { mappings: [u::M]; }
             """).formatted(UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE CarDetails (id INTEGER, time DATE)");
             st.execute("CREATE TABLE Cars (id INTEGER, description VARCHAR,"
                     + " from_z DATE, thru_z DATE)");
@@ -91,7 +89,7 @@ class ResolveUnionOuterDateProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -99,17 +97,17 @@ class ResolveUnionOuterDateProbeTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -119,7 +117,7 @@ class ResolveUnionOuterDateProbeTest {
 
     @Test
     @DisplayName("union parent, milestoned target, outer-row date composes into the ON")
-    void outerDateOverUnionParent() throws SQLException {
+    void outerDateOverUnionParent() {
         String sql = sqlOf("u::CarDetails.all()"
                 + "->project([x|$x.id, x|$x.car($x.time).description,"
                 + " x|$x.car($x.time).bicycle.bdescription],"

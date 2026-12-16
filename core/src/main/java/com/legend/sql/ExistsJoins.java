@@ -42,8 +42,7 @@ public final class ExistsJoins {
         if (outer.where() == null) {
             return outer;
         }
-        List<SqlExpr> conjs = new ArrayList<>();
-        flatten(outer.where(), conjs);
+        List<SqlExpr> conjs = Conditions.conjunctsAsWritten(outer.where());
         Set<String> outerAliases = new LinkedHashSet<>();
         aliases(outer.from(), outerAliases);
         SqlSource from = outer.from();
@@ -51,11 +50,11 @@ public final class ExistsJoins {
         boolean changed = false;
         for (SqlExpr c : conjs) {
             boolean negated = false;
-            SqlExpr e = ungroup(c);
+            SqlExpr e = Conditions.ungrouped(c);
             if (e instanceof SqlExpr.Call nc && nc.fn() == SqlFn.NOT
                     && nc.args().size() == 1) {
                 negated = true;
-                e = ungroup(nc.args().get(0));
+                e = Conditions.ungrouped(nc.args().get(0));
             }
             if (!(e instanceof SqlExpr.Exists ex)
                     || !which.test(ex)
@@ -68,14 +67,14 @@ public final class ExistsJoins {
             aliases(sub.from(), inner);
             List<SqlExpr> subConjs = new ArrayList<>();
             if (sub.where() != null) {
-                flatten(sub.where(), subConjs);
+                subConjs.addAll(Conditions.conjunctsAsWritten(sub.where()));
             }
             List<CorrPair> corr = new ArrayList<>();
             List<SqlExpr> local = new ArrayList<>();
             boolean eligible = true;
             for (SqlExpr sc : subConjs) {
                 CorrPair pair = corrPair(
-                        ungroup(sc), outerAliases, inner);
+                        Conditions.ungrouped(sc), outerAliases, inner);
                 if (pair != null) {
                     corr.add(pair);
                 } else if (refsOutside(sc, inner)) {
@@ -119,7 +118,7 @@ public final class ExistsJoins {
                                 : new OutputCol(outName, oc.type(), oc.nullable())));
             }
             SqlSelect keys = new SqlSelect(projs, true, sub.from(),
-                    local.isEmpty() ? null : mergeAnd(local.toArray(SqlExpr[]::new)),
+                    local.isEmpty() ? null : Conditions.allOf(local.toArray(SqlExpr[]::new)),
                     List.of(), null, null, List.of(), null, null, List.of());
             SqlSource.Subselect side = new SqlSource.Subselect(
                     keys, alias.get(),
@@ -134,7 +133,7 @@ public final class ExistsJoins {
                                 "exists key alias missing"))));
             }
             from = new SqlSource.Join(from, side, SqlSource.Join.Kind.LEFT,
-                    mergeAnd(on.toArray(SqlExpr[]::new)));
+                    Conditions.allOf(on.toArray(SqlExpr[]::new)));
             SqlExpr key = SqlExpr.Column.derived(side.alias(),
                     java.util.Objects.requireNonNull(
                             aliasFor.get(corr.get(0).inner().table() + " "
@@ -154,7 +153,7 @@ public final class ExistsJoins {
         // buildExistsAsJoinWithNullCheck shape. Predicate-reads left this
         // channel for the fan-out route (charter decision 2).
         SqlSelect joined = outer.withFrom(from).withWhere(
-                mergeAnd(keep.toArray(SqlExpr[]::new)));
+                Conditions.allOf(keep.toArray(SqlExpr[]::new)));
         // a bare `*` stood for the OUTER sources' columns: over the join it would carry the keys
         // too, a second column of the key's name (Postgres: ambiguous; H2: duplicate; DuckDB renamed
         // it silently) -- so it names each original source (found by the Postgres PCT lane,
@@ -232,21 +231,6 @@ public final class ExistsJoins {
                 && s.limit() == null && s.offset() == null;
     }
 
-    private static SqlExpr ungroup(SqlExpr e) {
-        return e instanceof SqlExpr.Group g ? ungroup(g.inner()) : e;
-    }
-
-    private static void flatten(SqlExpr e, List<SqlExpr> out) {
-        SqlExpr u = e instanceof SqlExpr.Group g
-                && g.inner() instanceof SqlExpr.Call c
-                && c.fn() == SqlFn.AND ? g.inner() : e;
-        if (u instanceof SqlExpr.Call c2 && c2.fn() == SqlFn.AND) {
-            c2.args().forEach(x -> flatten(x, out));
-        } else {
-            out.add(e);
-        }
-    }
-
     private static void aliases(SqlSource s, Set<String> out) {
         switch (s) {
             case SqlSource.Join j -> {
@@ -284,25 +268,5 @@ public final class ExistsJoins {
         throw new IllegalStateException("exists join-form key '" + c.table()
                 + "." + c.name() + "' has no schema entry in the inner"
                 + " source tree");
-    }
-
-    /** The conjunction of {@code parts}, an AND's own conjuncts flattened (the lowering's {@code Fold.mergeAnd}). */
-    /** The conjunction of {@code parts}, AND chains flattened (the lowering's own rule, Fold.mergeAnd). */
-    public static SqlExpr mergeAnd(SqlExpr... parts) {
-        List<SqlExpr> flat = new ArrayList<>();
-        for (SqlExpr p2 : parts) {
-            flattenAnd(p2, flat);
-        }
-        return flat.size() == 1 ? flat.get(0) : new SqlExpr.Call(SqlFn.AND, flat);
-    }
-
-    private static void flattenAnd(SqlExpr e, List<SqlExpr> out) {
-        if (e instanceof SqlExpr.Group g && g.inner() instanceof SqlExpr.Call c && c.fn() == SqlFn.AND) {
-            c.args().forEach(x -> flattenAnd(x, out));
-        } else if (e instanceof SqlExpr.Call c2 && c2.fn() == SqlFn.AND) {
-            c2.args().forEach(x -> flattenAnd(x, out));
-        } else {
-            out.add(e);
-        }
     }
 }

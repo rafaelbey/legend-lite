@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class M2MIntegrationTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     // ==================== Complete Pure Model Definition ====================
 
@@ -316,21 +315,21 @@ class M2MIntegrationTest {
     // ==================== Test Setup ====================
 
     @BeforeEach
-    void setUp() throws SQLException {
+    void setUp() {
         // Create in-memory DuckDB with test data
-        connection = LaneFloor.backend().open();
+        connection = LaneFloor.backend().openSession();
         setupTestData();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
     }
 
-    private void setupTestData() throws SQLException {
-        try (Statement stmt = connection.createStatement()) {
+    private void setupTestData() {
+        try (Fixture stmt = Fixture.on(connection)) {
             // Create person table
             stmt.execute("""
                     CREATE TABLE T_RAW_PERSON (
@@ -375,7 +374,7 @@ class M2MIntegrationTest {
      * Executes via Execution.run → GraphResult → JSON string.
      * (Previously used old pipeline's executeGraphFetch; now uses new pipeline)
      */
-    private String executeGraphFetch(String pureQuery) throws SQLException {
+    private String executeGraphFetch(String pureQuery) {
         return executeNew(pureQuery);
     }
 
@@ -383,7 +382,7 @@ class M2MIntegrationTest {
      * NEW PIPELINE: Executes via Execution.run → GraphResult.
      * parse → TypeChecker → PlanGenerator (JSON SQL) → PlanExecutor → GraphResult
      */
-    private String executeNew(String pureQuery) throws SQLException {
+    private String executeNew(String pureQuery) {
         Lean.Result result =
                 Lean.run(PURE_MODEL, pureQuery, "test::TestRuntime", connection);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape(),
@@ -395,7 +394,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: model::Person.all()->graphFetch->serialize via execute()")
-    void testNewPipelinePersonTransform() throws SQLException {
+    void testNewPipelinePersonTransform() {
         String pureQuery = """
                 model::Person.all()
                     ->graphFetch(#{ Person { fullName, upperLastName } }#)
@@ -414,7 +413,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Conditional M2M + graphFetch (PersonView)")
-    void testNewPipelineConditional() throws SQLException {
+    void testNewPipelineConditional() {
         String pureQuery = """
                 model::PersonView.all()
                     ->graphFetch(#{ PersonView { firstName, ageGroup } }#)
@@ -430,7 +429,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Filtered mapping + graphFetch (ActivePerson)")
-    void testNewPipelineFiltered() throws SQLException {
+    void testNewPipelineFiltered() {
         String pureQuery = """
                 model::ActivePerson.all()
                     ->graphFetch(#{ ActivePerson { firstName, lastName } }#)
@@ -447,7 +446,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Salary band conditional (nested if/else)")
-    void testNewPipelineSalaryBand() throws SQLException {
+    void testNewPipelineSalaryBand() {
         String pureQuery = """
                 model::PersonWithSalary.all()
                     ->graphFetch(#{ PersonWithSalary { firstName, salaryBand } }#)
@@ -464,7 +463,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Single property projection")
-    void testNewPipelineSingleProperty() throws SQLException {
+    void testNewPipelineSingleProperty() {
         String pureQuery = """
                 model::Person.all()
                     ->graphFetch(#{ Person { upperLastName } }#)
@@ -483,7 +482,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: JSON output is valid array format")
-    void testNewPipelineJsonFormat() throws SQLException {
+    void testNewPipelineJsonFormat() {
         String pureQuery = """
                 model::Person.all()
                     ->graphFetch(#{ Person { fullName } }#)
@@ -503,7 +502,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Chained M2M graphFetch (PersonSummary→Person→RawPerson)")
-    void testNewPipelineChainedM2M() throws SQLException {
+    void testNewPipelineChainedM2M() {
         // PersonSummary.name resolves through Person.fullName → $src.firstName + ' ' + $src.lastName
         // PersonSummary.nameUpper resolves through Person.upperLastName → $src.lastName->toUpper()
         String pureQuery = """
@@ -522,7 +521,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("NEW PIPELINE: Deep fetch 1-to-1 works for valid data (0 or 1 address)")
-    void testNewPipelineDeepFetch1to1Valid() throws SQLException {
+    void testNewPipelineDeepFetch1to1Valid() {
         // Use ActivePersonWithAddress which filters to isActive==true people.
         // John (1 addr), Jane (1 addr), Alice (0 addr) — all valid [0..1]
         // Bob is inactive AND has 2 addresses, so he's excluded by the filter.
@@ -553,7 +552,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: String concatenation and toUpper() - model::Person.all()->graphFetch")
-    void testPersonTransform() throws SQLException {
+    void testPersonTransform() {
         // GIVEN: A graphFetch query for Person (fullName + upperLastName)
         String pureQuery = """
                 model::Person.all()
@@ -578,7 +577,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: Conditional age grouping - model::PersonView.all()->graphFetch")
-    void testAgeGroupConditional() throws SQLException {
+    void testAgeGroupConditional() {
         // GIVEN: A graphFetch query with conditional ageGroup
         String pureQuery = """
                 model::PersonView.all()
@@ -600,7 +599,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: Salary band conditional - model::PersonWithSalary.all()->graphFetch")
-    void testSalaryBandConditional() throws SQLException {
+    void testSalaryBandConditional() {
         // GIVEN: A graphFetch query with salary band logic
         String pureQuery = """
                 model::PersonWithSalary.all()
@@ -622,7 +621,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: Filter active people - model::ActivePerson.all()->graphFetch")
-    void testFilteredMapping() throws SQLException {
+    void testFilteredMapping() {
         // GIVEN: A graphFetch query with filter (isActive == true)
         String pureQuery = """
                 model::ActivePerson.all()
@@ -647,7 +646,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: JSON output format is valid array")
-    void testJsonOutputFormat() throws SQLException {
+    void testJsonOutputFormat() {
         // GIVEN: Any graphFetch query
         String pureQuery = """
                 model::Person.all()
@@ -666,7 +665,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("M2M: Single property projection works")
-    void testSinglePropertyProjection() throws SQLException {
+    void testSinglePropertyProjection() {
         // GIVEN: graphFetch with single property
         String pureQuery = """
                 model::Person.all()
@@ -717,7 +716,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("Deep Fetch: PersonWithAddress with nested address objects")
-    void testDeepFetchOneToOne() throws SQLException {
+    void testDeepFetchOneToOne() {
         // GIVEN: A graphFetch query with nested address
         String pureQuery = """
                 model::PersonWithAddress.all()
@@ -742,7 +741,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("Deep Fetch 1-to-Many: PersonWithAddresses with nested address array")
-    void testDeepFetchOneToMany() throws SQLException {
+    void testDeepFetchOneToMany() {
         // GIVEN: A graphFetch query with nested addresses collection
         String pureQuery = """
                 model::PersonWithAddresses.all()
@@ -766,7 +765,7 @@ class M2MIntegrationTest {
 
     @Test
     @DisplayName("Deep Fetch null handling: Person without address returns empty")
-    void testDeepFetchNullAddress() throws SQLException {
+    void testDeepFetchNullAddress() {
         // GIVEN: Alice has no address in the database
         String pureQuery = """
                 model::PersonWithAddress.all()

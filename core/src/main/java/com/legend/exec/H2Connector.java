@@ -91,9 +91,19 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
 
     @Override
     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
-        return DriverManager.getConnection("jdbc:h2:mem:private" + PRIVATE_IDS.getAndIncrement() + url(settings), "sa",
-                "");
+        return DriverManager.getConnection("jdbc:h2:mem:private" + PRIVATE_IDS.getAndIncrement() + CURSOR
+                + url(settings), "sa", "");
     }
+
+    /** H2's cursor, a setting of the session the platform opens on an in-memory database it makes
+     *  ({@code LAZY_QUERY_EXECUTION}; the serving path's step 4): a plain read is then read a part at a time, where
+     *  by default H2 builds the whole answer before its first row (5,000,000 rows failed a heap of 96 MiB, and took
+     *  845 MiB of a larger one). What it leaves out, run on 2.5.252
+     *  (docs/records/serving-path-2026-12-11/HOMEWORK.md 21): a query that must see every row first (a sort with no
+     *  index, a DISTINCT, a GROUP BY, a window) is built whole as before; a failure met past the first rows raises on
+     *  the read, never a short answer; another statement on the connection while the answer is open runs, and the
+     *  answer then reads on whole and in order. A file or a server a connection declares is opened as declared. */
+    static final String CURSOR = ";LAZY_QUERY_EXECUTION=1";
 
     /** The settings a plan's target may declare for an H2 database: the dialect's two, the database's own (the C final
      *  audit's J4, 2026-11-12: until then any plain word was written, so a plan could set any of H2's settings). */
@@ -156,7 +166,7 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
 
     private static Connection named(String name, String closeDelay, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings)
             throws SQLException {
-        return DriverManager.getConnection("jdbc:h2:mem:" + name + closeDelay + url(settings));
+        return DriverManager.getConnection("jdbc:h2:mem:" + name + closeDelay + CURSOR + url(settings));
     }
 
     /** {@inheritDoc} No: H2 rolls back the failed statement alone; its transaction goes on. */
@@ -169,5 +179,19 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
     @Override
     public boolean takesTransactions() {
         return true;
+    }
+
+    /** {@inheritDoc} 0: a fetch size changes nothing on H2 (docs/records/serving-path-2026-12-11/HOMEWORK.md 19); its
+     *  cursor is a setting of the session, {@link #CURSOR}. */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}): H2's cursor is a setting of the session,
+     *  {@link #CURSOR}. */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
     }
 }

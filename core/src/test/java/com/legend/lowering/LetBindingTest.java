@@ -5,6 +5,7 @@ package com.legend.lowering;
 
 import com.legend.Compiler;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.StorelessRuntime;
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,9 @@ class LetBindingTest {
     }
 
     private static List<List<Object>> rows(String query) throws Exception {
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             com.legend.testing.Collector collector = new com.legend.testing.Collector();
-            var session = com.legend.testbackend.TestSessions.over(c);
+            var session = c;
             com.legend.Execution.run(MODEL, query, StorelessRuntime.RUNTIME,
                     com.legend.exec.SessionSource.given(session), com.legend.exec.PlanSessions.of(session),
                     new com.legend.result.Output.Rows(collector));

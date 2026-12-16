@@ -10,11 +10,6 @@ import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
@@ -63,27 +58,29 @@ class IdentifierEscapingCloudProbeTest {
     }
 
     @Test
-    void eachNameIsOneColumnLabelledExactlyOnTheLiveDatabase() throws SQLException {
+    void eachNameIsOneColumnLabelledExactlyOnTheLiveDatabase() {
         DatabaseType type = cloud();
         SqlDialect dialect = com.legend.database.Databases.dialect(type);
         List<String> wrong = new ArrayList<>();
         int answered = 0;
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
+        try (com.legend.exec.Sessions.Session session = com.legend.testbackend.TestBackends.of(type).openSession();
+                com.legend.testbackend.Fixture asked = com.legend.testbackend.Fixture.on(session)) {
             for (String name : names()) {
                 SqlSelect select = SqlSelect.starOf(new SqlSource.Dual()).withProjections(List.of(
                         new SqlSelect.Projection(new SqlExpr.IntLit(1), name, null)));
                 String sql = dialect.render(select);
                 String shown = name.replace("\n", "\\n");
-                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-                    ResultSetMetaData md = rs.getMetaData();
-                    if (md.getColumnCount() != 1) {
-                        wrong.add(shown + ": " + md.getColumnCount() + " columns answered by " + sql);
-                    } else if (!name.equals(md.getColumnLabel(1))) {
-                        wrong.add(shown + ": labelled '" + md.getColumnLabel(1).replace("\n", "\\n") + "' by " + sql);
+                try {
+                    // (the answer's own labels, as the session's statement reports them)
+                    List<String> labels = asked.read(sql).columns();
+                    if (labels.size() != 1) {
+                        wrong.add(shown + ": " + labels.size() + " columns answered by " + sql);
+                    } else if (!name.equals(labels.get(0))) {
+                        wrong.add(shown + ": labelled '" + labels.get(0).replace("\n", "\\n") + "' by " + sql);
                     } else {
                         answered++;
                     }
-                } catch (SQLException refused) {
+                } catch (com.legend.error.DataError refused) {
                     wrong.add(shown + ": the database refused " + sql.replace("\n", " ") + ": " + refused.getMessage());
                 }
             }

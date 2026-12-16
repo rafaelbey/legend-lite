@@ -14,7 +14,6 @@ import com.legend.values.PureDateLiteral;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,7 +47,7 @@ class TaggedSelectionTest {
         return Compiler.query(Compiler.compileModel(MODEL), q);
     }
 
-    private static Object value(Connection c, String q) throws Exception {
+    private static Object value(Sessions.Session c, String q) throws Exception {
         QueryPlan plan = query(q).plan("s::RT");
         Object cell = JdbcDecodeCases.row(c, Databases.PLATFORM, plan.sql(), plan.columns()).get(0);
         // the decoder hands a tagged column's cell with its tag (TaggedCell; track F, 2026-10-29): the carrier here
@@ -56,19 +55,19 @@ class TaggedSelectionTest {
     }
 
     /** {@code q}'s one tagged cell as the decoder hands it: its slot and its carrier. */
-    private static com.legend.result.TaggedCell tagged(Connection c, String q) throws Exception {
+    private static com.legend.result.TaggedCell tagged(Sessions.Session c, String q) throws Exception {
         QueryPlan plan = query(q).plan("s::RT");
         return (com.legend.result.TaggedCell) JdbcDecodeCases.row(c, Databases.PLATFORM, plan.sql(), plan.columns())
                 .get(0);
     }
 
     /** {@code q}'s one typed cell through its plan, run on {@code c}. */
-    private static Object planned(Connection c, String q) throws Exception {
+    private static Object planned(Sessions.Session c, String q) throws Exception {
         ExecutionPlan plan = query(q).executionPlan("s::RT");
         PlanRoundTrip.assertRoundTrips(plan, q);
-        return com.legend.testing.PlanRows.of(plan, java.util.Map.of(), (plan.sendsTheAnswer() ? PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c),
-                plan.answerSql().target()) : PlanSessions.of(com.legend.testbackend.TestSessions.over(c))), java.util.UUID.randomUUID()).rows()
-                .get(0).get(0);
+        return com.legend.testing.PlanRows.of(plan, java.util.Map.of(), (plan.sendsTheAnswer()
+                ? PlanSessions.acquired(c, plan.answerSql().target()) : PlanSessions.of(c)),
+                java.util.UUID.randomUUID()).rows().get(0).get(0);
     }
 
     @Test
@@ -94,7 +93,7 @@ class TaggedSelectionTest {
 
     @Test
     void theWinnerIsReadInItsOwnKind() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(new BigDecimal("3.0"), value(c, "|[1, 2.5, 3.0D]->max()"));
             // the tag names the winner's slot (the last of a greatest's: Decimal DECIMAL(2,1)), read with the carrier
             assertEquals(new com.legend.result.TaggedCell(2, new BigDecimal("3.0")), tagged(c, "|[1, 2.5, 3.0D]->max()"));
@@ -129,7 +128,7 @@ class TaggedSelectionTest {
      *  not tagged: its native carrier answers. */
     @Test
     void aDateWinnerKeepsItsWrittenPrecision() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals("TAGGED<StrictDate DATE, DateTime TIMESTAMP>",
                     query("|[%2025-01-10, %2025-02-10T20:10:20]->max()").plan("s::RT").columns().get(0).slot());
             assertEquals(PureDateLiteral.parse("2025-02-10T20:10:20"),
@@ -148,7 +147,7 @@ class TaggedSelectionTest {
 
     @Test
     void thePlansTypedRowsAnswerTheWinnerAsItsKind() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(new java.math.BigDecimal("3.0"), planned(c, "|[1, 2.5, 3.0D]->max()"));
             assertEquals(2.5, planned(c, "|[1, 2.5]->max()"));
             assertEquals(3L, planned(c, "|[1, 2.5, 3]->max()"));

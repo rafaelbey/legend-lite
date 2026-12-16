@@ -39,7 +39,7 @@ public record PlanRows(List<ExecutionPlan.Column> columns, List<List<Object>> ro
     public static PlanRows of(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             java.util.UUID execution) throws IOException {
         Collector collector = new Collector();
-        PlanRunner.stream(plan, values, sessions, collector, com.legend.result.Batcher.DEFAULT_CAPACITY, execution);
+        PlanRunner.stream(plan, values, sessions, collector, execution);
         Collector.Collected c = collector.collected();
         return new PlanRows(c.columns(), c.rows());
     }

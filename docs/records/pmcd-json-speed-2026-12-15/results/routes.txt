@@ -1,0 +1,42 @@
+=== round 1: baseline ===
+load 266 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2743, 2330, 2220, 2559, 2303 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1633, 1488, 1431, 1247, 1230 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      1003, 752, 885, 1050, 837 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    1384, 1372, 1156, 1269, 1514 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 1: final2 ===
+load 241 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      1869, 1601, 1614, 1495, 1607 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1336, 1259, 1222, 1240, 1207 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      469, 429, 400, 443, 420 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    664, 720, 670, 895, 629 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 2: baseline ===
+load 263 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      3012, 2120, 1784, 1852, 1719 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1184, 1238, 1338, 1468, 1417 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      809, 1112, 966, 853, 727 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    1107, 1178, 1135, 1183, 1109 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 2: final2 ===
+load 212 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      1774, 1303, 1227, 1339, 1223 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1246, 1171, 1140, 1198, 1207 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      381, 405, 361, 385, 433 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    854, 761, 725, 677, 828 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 3: baseline ===
+load 243 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      2427, 1878, 2169, 2008, 2234 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1417, 1408, 1554, 1662, 1509 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      1080, 711, 742, 836, 694 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    1218, 1023, 1072, 1274, 1158 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"
+=== round 3: final2 ===
+load 218 ms
+model: 3158571 chars of text, PMCD 9554024 chars, 1570 elements
+compile JSON (PMCD)      1843, 1269, 1379, 1189, 1316 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+compile text             1245, 1268, 1359, 1295, 1232 ms   answer: "OK\n400\napplication/json\n{\"code\":-1,\"errorType\":\"COMPILATION\",\"message\":\"in function 'client_portal::CpoDocumentView$prop"
+jsonToGrammar/model      413, 365, 380, 441, 350 ms   answer: "OK\n200\ntext/plain\n###Mapping\nMapping cash_core::Mapping\n(\n  include mapping core_account::Mapping\n\n  cash_core::CshCashA"
+lambdaReturnType JSON    638, 634, 647, 595, 600 ms   answer: "OK\n200\napplication/json\n{\"returnType\":\"Integer\"}"

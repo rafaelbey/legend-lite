@@ -7,6 +7,7 @@ import static com.legend.integration.DeliveryFixtures.*;
 
 import com.legend.integration.DeliveryFixtures.Data;
 import com.legend.Compiler;
+import com.legend.testbackend.Fixture;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.Execution;
 import com.legend.testdoor.TestExecution;
@@ -15,6 +16,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.exec.PlanSessions;
 import com.legend.exec.ProductRun;
 import com.legend.exec.SessionSource;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.DataStores;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
@@ -23,14 +25,12 @@ import com.legend.testing.Collector;
 import com.legend.result.Output;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
-import com.legend.testbackend.TestSessions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -320,9 +320,9 @@ class DataDeliveryMatrixTest {
         // the execution plan as it travels: its bundle written, read back, and run on a fresh session
         PlanJson.Bundle bundle = PlanJson.writeBundle(typed.executionPlan(data.runtime()));
         ExecutionPlan back = PlanJson.read(bundle.json(), bundle.blobs());
-        try (Connection c = session(db)) {
+        try (Sessions.Session c = session(db)) {
             Collector collector = new Collector();
-            ProductRun.run(back, SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+            ProductRun.run(back, SessionSource.given(c), PlanSessions.of(c),
                     ProductRun.Establish.DECLARED_SETUP, new Output.Rows(collector), 1024, java.util.UUID.randomUUID());
             return strings(collector);
         }
@@ -336,7 +336,7 @@ class DataDeliveryMatrixTest {
                         ? lf.body() : List.of(parsed);
         com.legend.protocol.spec.ValueSpecification resolved = Compiler.resolveQuery(statements,
                 new com.legend.model.ImportScope(List.of()), ctx);
-        try (Connection c = session(db)) {
+        try (Sessions.Session c = session(db)) {
             return testBodyOn(c, data, env.dir());
         }
     }
@@ -420,15 +420,10 @@ class DataDeliveryMatrixTest {
                 .filter(e -> e instanceof com.legend.model.ServiceDefinition s && s.qualifiedName().equals("x::S"))
                 .map(e -> (com.legend.model.ServiceDefinition) e).findFirst().orElseThrow();
         try (com.legend.compat.ServiceTestRunner runner = new com.legend.compat.ServiceTestRunner(ctx,
-                () -> {
-                    try {
-                        // a service's test is a legend-engine project's test (F09, the one-edition program's L4,
-                        // 2026-12-03): its session the database legend-engine's style declares
-                        return TestSessions.owning(session(db, com.legend.edge.PureText.ENGINE_CONNECTION_DATA));
-                    } catch (java.sql.SQLException e) {
-                        throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
-                    }
-                }, com.legend.compat.ServiceTestRunner.Sessions.FRESH_PER_TEST, db)) {
+                // a service's test is a legend-engine project's test (F09, the one-edition program's L4,
+                // 2026-12-03): its session the database legend-engine's style declares
+                () -> session(db, com.legend.edge.PureText.ENGINE_CONNECTION_DATA),
+                com.legend.compat.ServiceTestRunner.Sessions.FRESH_PER_TEST, db)) {
             List<com.legend.compat.ServiceTestRunner.Result> results = runner.run(svc);
             if (results.size() != 1) {
                 throw new AssertionError("one test result, not " + results);
@@ -528,12 +523,12 @@ class DataDeliveryMatrixTest {
     }
 
 
-    static List<List<String>> body(Connection c, String model, String body, Path dir) throws Exception {
+    static List<List<String>> body(Sessions.Session c, String model, String body, Path dir) throws Exception {
         Data data = new Data(model, body, List.of(), "x::RT");
         return testBodyOn(c, data, dir);
     }
 
-    static List<List<String>> testBodyOn(Connection c, Data data, Path dir) throws Exception {
+    static List<List<String>> testBodyOn(Sessions.Session c, Data data, Path dir) throws Exception {
         ModelContext ctx = Compiler.compileModel(data.model());
         com.legend.protocol.spec.ValueSpecification parsed = Compiler.parseQuery(data.query());
         List<com.legend.protocol.spec.ValueSpecification> statements =
@@ -559,7 +554,7 @@ class DataDeliveryMatrixTest {
             }
         };
         TestExecution.runProgram(Compiler.queryResolved(ctx, resolved), data.runtime(),
-                SessionSource.given(TestSessions.over(c)), listener, com.legend.testexec.NoEdgeRun.NONE, options, new Output.Rows(collector));
+                SessionSource.given(c), listener, com.legend.testexec.NoEdgeRun.NONE, options, new Output.Rows(collector));
         if (verdicts[0] > 0) {
             // a body that asserts is judged by its verdicts: its rows are the data's where every assert passes
             if (!failed.isEmpty()) {
@@ -589,7 +584,7 @@ class DataDeliveryMatrixTest {
         Map<String, String> green = new LinkedHashMap<>();
         for (DatabaseType db : databases) {
             // 1. A BAD VALUE: refused naming the table, and the session takes the next load cleanly (§3 rules 1, 2, 5)
-            try (Connection c = session(db)) {
+            try (Sessions.Session c = session(db)) {
                 Outcome bad = attempt(() -> readOn(c, peopleModel(db, peopleCsv("abc,x\\n")), PEOPLE));
                 boolean named = refusesNaming(bad, "PEOPLE");
                 Outcome next = attempt(() -> readOn(c, peopleModel(db, peopleCsv("1,a\\n2,b\\n")), PEOPLE));
@@ -609,7 +604,7 @@ class DataDeliveryMatrixTest {
             Path wellFormed = Files.createDirectories(dir.resolve("wellformed-" + db));
             Files.writeString(wellFormed.resolve("people.csv"), "ID,NAME\n1,a\n2,b\n", StandardCharsets.UTF_8);
             boolean reads = db == DatabaseType.DuckDB || db == DatabaseType.H2;
-            try (Connection c = session(db)) {
+            try (Sessions.Session c = session(db)) {
                 String model = peopleModel(db, TestBackends.of(db).specificationAndAuth() + ";");
                 Outcome control = reads ? attempt(() -> body(c, model, LOAD_PEOPLE, wellFormed)) : null;
                 boolean controlled = control == null || control instanceof Outcome.Rows;
@@ -620,7 +615,7 @@ class DataDeliveryMatrixTest {
             }
             // 3. A MISSING FILE: refused naming it
             Path empty = Files.createDirectories(dir.resolve("missing-" + db));
-            try (Connection c = session(db)) {
+            try (Sessions.Session c = session(db)) {
                 Outcome o = attempt(() -> body(c, peopleModel(db, TestBackends.of(db).specificationAndAuth() + ";"), LOAD_PEOPLE, empty));
                 boolean named = refusesNaming(o, "people.csv");
                 put(named ? green : red, "MISSING_FILE/" + db, verdict(named, describe(o)));
@@ -642,9 +637,9 @@ class DataDeliveryMatrixTest {
                         .withJudgeMode(com.legend.testplan.PlanningOptions.JudgeMode.HOST);
                 var plan = TestExecution.planBody(Compiler.queryResolved(ctx, resolved), "x::RT", options);
                 Files.writeString(changing.resolve("people.csv"), "ID,NAME\n1,z\n", StandardCharsets.UTF_8);
-                try (Connection c = session(db)) {
+                try (Sessions.Session c = session(db)) {
                     Collector collector = new Collector();
-                    TestExecution.runBody(plan, TestSessions.over(c), null, com.legend.testexec.NoEdgeRun.NONE, options, new Output.Rows(collector));
+                    TestExecution.runBody(plan, c, null, com.legend.testexec.NoEdgeRun.NONE, options, new Output.Rows(collector));
                     return strings(collector);
                 }
             });
@@ -763,7 +758,7 @@ class DataDeliveryMatrixTest {
                     + "'"));
             // through a connection's test data, on the product's read
             Outcome read = attempt(() -> {
-                try (Connection c = session(db)) {
+                try (Sessions.Session c = session(db)) {
                     return readOn(c, testData, TYPES_QUERY);
                 }
             });
@@ -790,8 +785,8 @@ class DataDeliveryMatrixTest {
                 java.util.function.Supplier<com.legend.setup.LoadSteps> copyOf = com.legend.testplan.RefereeCopy.of(
                         declared, com.legend.setup.CsvSeed.planned(declared,
                                 com.legend.database.Databases.dialect(DatabaseType.DuckDB)));
-                try (Connection c = session(DatabaseType.H2)) {
-                    try (java.sql.Statement st = c.createStatement()) {
+                try (Sessions.Session c = session(DatabaseType.H2)) {
+                    try (Fixture st = Fixture.on(c)) {
                         com.legend.setup.LoadSteps refereeCopy = copyOf.get();
                         for (com.legend.executionplan.ExecutionPlan.LoadStep step : refereeCopy.steps()) {
                             switch (step) {

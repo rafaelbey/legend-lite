@@ -5,6 +5,7 @@ package com.legend.exec;
 
 import com.legend.testing.Lean;
 import com.legend.database.Databases;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,11 +45,11 @@ class Phase1AuditTest {
             "{| let c = ^meta::external::store::relational::runtime::TestDatabaseConnection("
                     + "type=meta::relational::runtime::DatabaseType." + Databases.PLATFORM.name() + ");\n";
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
     static void open() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll
@@ -60,7 +60,7 @@ class Phase1AuditTest {
     @Test
     @DisplayName("slice 3: a fetchDb catalog grid composes as a relation too")
     void fetchDbGridComposes() throws Exception {
-        try (var st = conn.createStatement()) {
+        try (var st = Fixture.on(conn)) {
             st.execute("CREATE TABLE PHASE1_T(X INT)");
         }
         Lean.Result r = Lean.run(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET

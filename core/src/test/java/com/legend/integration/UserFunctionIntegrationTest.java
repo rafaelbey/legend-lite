@@ -4,12 +4,11 @@ import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import com.legend.error.LegendCompileException;
+import com.legend.exec.Sessions;
 import com.legend.plan.QueryPlan;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.*;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,12 +85,12 @@ class UserFunctionIntegrationTest {
 
     // ==================== Shared DuckDB Connection ====================
 
-    private static Connection connection;
+    private static Sessions.Session connection;
 
     @BeforeAll
-    static void initDb() throws SQLException {
-        connection = LaneFloor.backend().open();
-        try (Statement stmt = connection.createStatement()) {
+    static void initDb() {
+        connection = LaneFloor.backend().openSession();
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                 CREATE TABLE T_PERSON (
                     ID INTEGER PRIMARY KEY,
@@ -116,8 +115,8 @@ class UserFunctionIntegrationTest {
     }
 
     @AfterAll
-    static void closeDb() throws SQLException {
-        if (connection != null && !connection.isClosed()) connection.close();
+    static void closeDb() {
+        if (connection != null && !Sessions.closed(connection)) connection.close();
     }
 
     // ==================== Helpers ====================
@@ -132,7 +131,7 @@ class UserFunctionIntegrationTest {
         return com.legend.Compiler.query(com.legend.Compiler.compileModel(pureSource), query).plan("test::TestRuntime");
     }
 
-    private static Lean.Result exec(String pureSource, String query) throws SQLException {
+    private static Lean.Result exec(String pureSource, String query) {
         return Lean.run(pureSource, query, "test::TestRuntime", connection);
     }
 
@@ -158,7 +157,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Zero-param function returning literal")
-        void testZeroParamFunction() throws SQLException {
+        void testZeroParamFunction() {
             String model = modelWith("""
                     function test::greeting():String[1]
                     {
@@ -173,7 +172,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Single-param function — standalone call")
-        void testSingleParamStandaloneCall() throws SQLException {
+        void testSingleParamStandaloneCall() {
             String model = modelWith("""
                     function test::doubleAge(a: Integer[1]):Integer[1]
                     {
@@ -192,7 +191,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Multi-param function")
-        void testMultiParamFunction() throws SQLException {
+        void testMultiParamFunction() {
             String model = modelWith("""
                     function test::fullName(first: String[1], last: String[1]):String[1]
                     {
@@ -215,7 +214,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Let chain with intermediate computation")
-        void testMultiStatementLetChain() throws SQLException {
+        void testMultiStatementLetChain() {
             String model = modelWith("""
                     function test::compute(x: Integer[1]):Integer[1]
                     {
@@ -235,7 +234,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Let as last statement (value is the result)")
-        void testLetAsLastStatement() throws SQLException {
+        void testLetAsLastStatement() {
             String model = modelWith("""
                     function test::lastLet(x: Integer[1]):Integer[1]
                     {
@@ -259,7 +258,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Nested user function call — f() calls g()")
-        void testNestedUserFunctionCall() throws SQLException {
+        void testNestedUserFunctionCall() {
             String model = modelWith("""
                     function test::inner(x: Integer[1]):Integer[1]
                     {
@@ -281,7 +280,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("User function calling built-in functions")
-        void testFunctionCallingBuiltin() throws SQLException {
+        void testFunctionCallingBuiltin() {
             String model = modelWith("""
                     function test::isAdult(age: Integer[1]):Boolean[1]
                     {
@@ -298,7 +297,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Complex expression as argument")
-        void testComplexArgExpression() throws SQLException {
+        void testComplexArgExpression() {
             String model = modelWith("""
                     function test::check(val: Integer[1]):Boolean[1]
                     {
@@ -321,7 +320,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Lambda param shadows function param (capture-avoiding)")
-        void testParamShadowedByLambda() throws SQLException {
+        void testParamShadowedByLambda() {
             String model = modelWith("""
                     function test::filterAdults(threshold: Integer[1]):Boolean[1]
                     {
@@ -336,7 +335,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Prefix-safe: param 'x' does not match 'xx' (AST, not textual)")
-        void testPrefixSafeSubstitution() throws SQLException {
+        void testPrefixSafeSubstitution() {
             String model = modelWith("""
                     function test::calc(x: Integer[1]):Integer[1]
                     {
@@ -361,7 +360,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Bounded score — apply scoring fn, clamp to [0, cap]")
-        void testBoundedScore() throws SQLException {
+        void testBoundedScore() {
             String model = modelWith("""
                     function risk::boundedScore(scoreFn: {Integer[1]->Integer[1]}[1], value: Integer[1], cap: Integer[1]):Integer[1]
                     {
@@ -387,7 +386,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Lambda passed as function param — apply(fn, val)")
-        void testHigherOrderLambdaParam() throws SQLException {
+        void testHigherOrderLambdaParam() {
             String model = modelWith("""
                     function test::apply(f: {Integer[1]->Integer[1]}[1], x: Integer[1]):Integer[1]
                     {
@@ -421,7 +420,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Higher-order with let chain in body")
-        void testHigherOrderWithLetChain() throws SQLException {
+        void testHigherOrderWithLetChain() {
             String model = modelWith("""
                     function test::applyAndAdd(f: {Integer[1]->Integer[1]}[1], x: Integer[1], bonus: Integer[1]):Integer[1]
                     {
@@ -439,7 +438,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Higher-order composed with regular params")
-        void testHigherOrderMixedParams() throws SQLException {
+        void testHigherOrderMixedParams() {
             String model = modelWith("""
                     function test::applyWithOffset(f: {Integer[1]->Integer[1]}[1], x: Integer[1], offset: Integer[1]):Integer[1]
                     {
@@ -456,7 +455,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Nested higher-order — user fn calls another user fn with lambda forwarding")
-        void testNestedHigherOrder() throws SQLException {
+        void testNestedHigherOrder() {
             String model = modelWith("""
                     function test::apply(f: {Integer[1]->Integer[1]}[1], x: Integer[1]):Integer[1]
                     {
@@ -485,7 +484,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Overload by arity — 1-arg vs 2-arg")
-        void testOverloadByArity() throws SQLException {
+        void testOverloadByArity() {
             String model = modelWith("""
                     function test::fmt(val: String[1]):String[1]
                     {
@@ -617,7 +616,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Integer arg accepted for Number param (numeric hierarchy)")
-        void testNumericHierarchy() throws SQLException {
+        void testNumericHierarchy() {
             String model = modelWith("""
                     function test::doubleNum(n: Number[1]):Number[1]
                     {
@@ -634,7 +633,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Overload resolved by type — Integer vs String")
-        void testOverloadByType() throws SQLException {
+        void testOverloadByType() {
             String model = modelWith("""
                     function test::show(x: Integer[1]):Integer[1]
                     {
@@ -688,7 +687,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Nested call + let chain + built-in + filter")
-        void testNestedLetChainBuiltinFilter() throws SQLException {
+        void testNestedLetChainBuiltinFilter() {
             String model = modelWith("""
                     function test::ageCategory(age: Integer[1]):Integer[1]
                     {
@@ -709,7 +708,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("User function in both filter and project")
-        void testFunctionInFilterAndProject() throws SQLException {
+        void testFunctionInFilterAndProject() {
             String model = modelWith("""
                     function test::isOldEnough(age: Integer[1]):Boolean[1]
                     {
@@ -731,7 +730,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Overloaded function + nested call")
-        void testOverloadPlusNesting() throws SQLException {
+        void testOverloadPlusNesting() {
             String model = modelWith("""
                     function test::transform(x: Integer[1]):Integer[1]
                     {
@@ -753,7 +752,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("User function with multiple column references")
-        void testFunctionWithMultipleColumns() throws SQLException {
+        void testFunctionWithMultipleColumns() {
             String model = modelWith("""
                     function test::nameAndAge(name: String[1], age: Integer[1]):String[1]
                     {
@@ -769,7 +768,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Let chain + prefix safety + nested call composed")
-        void testFullComposition() throws SQLException {
+        void testFullComposition() {
             String model = modelWith("""
                     function test::step1(val: Integer[1]):Integer[1]
                     {
@@ -801,7 +800,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Zero-param class query function, chain project at call site")
-        void testZeroParamClassQuery() throws SQLException {
+        void testZeroParamClassQuery() {
             String model = modelWith("""
                     function test::allPersons():model::Person[*]
                     {
@@ -818,7 +817,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Parameterized class query, chain project at call site")
-        void testParameterizedClassQuery() throws SQLException {
+        void testParameterizedClassQuery() {
             String model = modelWith("""
                     function test::olderThan(minAge: Integer[1]):model::Person[*]
                     {
@@ -833,7 +832,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Class query + chain filter at call site")
-        void testClassQueryChainFilter() throws SQLException {
+        void testClassQueryChainFilter() {
             String model = modelWith("""
                     function test::smiths():model::Person[*]
                     {
@@ -849,7 +848,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Class query + chain sort at call site")
-        void testClassQueryChainSort() throws SQLException {
+        void testClassQueryChainSort() {
             String model = modelWith("""
                     function test::allPersons():model::Person[*]
                     {
@@ -865,7 +864,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Multi-param class query: name filter + age threshold")
-        void testMultiParamClassQuery() throws SQLException {
+        void testMultiParamClassQuery() {
             String model = modelWith("""
                     function test::nameAndAge(surname: String[1], minAge: Integer[1]):model::Person[*]
                     {
@@ -880,7 +879,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Relation-returning: table reference in body, chain filter at call site")
-        void testRelationReturningTableRef() throws SQLException {
+        void testRelationReturningTableRef() {
             String model = modelWith("""
                     function test::personRelation():Relation<(FIRST_NAME:String, AGE_VAL:Integer)>[1]
                     {
@@ -895,7 +894,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Parameterized relation-returning: threshold in body filter")
-        void testParameterizedRelationReturning() throws SQLException {
+        void testParameterizedRelationReturning() {
             String model = modelWith("""
                     function test::personAbove(minAge: Integer[1]):Relation<(FIRST_NAME:String, AGE_VAL:Integer)>[1]
                     {
@@ -912,7 +911,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Class query as parameter: addLabel processes filtered input")
-        void testClassQueryAsParameter() throws SQLException {
+        void testClassQueryAsParameter() {
             String model = modelWith("""
                     function test::nameList(people: model::Person[*]):Any[*]
                     {
@@ -930,7 +929,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Query-returning fn calls another query-returning fn (nested inlining)")
-        void testNestedQueryFunctions() throws SQLException {
+        void testNestedQueryFunctions() {
             String model = modelWith("""
                     function test::adults():model::Person[*]
                     {
@@ -951,7 +950,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Scalar fn applied to query-returning fn result in project")
-        void testScalarOnQueryReturning() throws SQLException {
+        void testScalarOnQueryReturning() {
             String model = modelWith("""
                     function test::adults():model::Person[*]
                     {
@@ -992,7 +991,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Type check: class query matches declared class param")
-        void testClassParamTypeChecked() throws SQLException {
+        void testClassParamTypeChecked() {
             String model = modelWith("""
                     function test::getNames(people: model::Person[*]):Any[*]
                     {
@@ -1006,7 +1005,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Type check: subtype accepted for supertype param (Employee extends Person)")
-        void testSubtypeAccepted() throws SQLException {
+        void testSubtypeAccepted() {
             // Full standalone model: Employee extends Person, own table, own mapping
             String model = """
                     ###Pure
@@ -1133,7 +1132,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Return type check: Class[*] return — caller chains Person-specific props E2E")
-        void testClassReturnTypeValidated() throws SQLException {
+        void testClassReturnTypeValidated() {
             // Declares Person[*], body returns model::Person.all()->filter(...)
             // Caller chains filter($p.lastName) + project($p.firstName, $p.age) — Person-specific
             String model = modelWith("""
@@ -1152,7 +1151,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Baseline: graphFetch on model::Person.all() directly (no user function)")
-        void testGraphFetchBaseline() throws SQLException {
+        void testGraphFetchBaseline() {
             var result = exec(BASE_MODEL,
                     "|model::Person.all()->graphFetch(#{model::Person{firstName, age}}#)->serialize(#{model::Person{firstName, age}}#)");
             assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
@@ -1163,7 +1162,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Return type check: Class[*] return — graphFetch requires Person, full E2E")
-        void testClassReturnGraphFetch() throws SQLException {
+        void testClassReturnGraphFetch() {
             String model = modelWith("""
                     function test::youngPeople():model::Person[*]
                     {
@@ -1182,7 +1181,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Typed Relation: superset param accepted, typed return validated")
-        void testTypedRelationParamSuperset() throws SQLException {
+        void testTypedRelationParamSuperset() {
             // Param declares (FIRST_NAME:String), return declares same.
             // Caller passes superset (FIRST_NAME + AGE_VAL) — param superset OK.
             // Body filter preserves all columns — body schema ⊇ return schema (covariant OK).
@@ -1218,7 +1217,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Typed Relation: column type hierarchy — Integer satisfies Number")
-        void testTypedRelationParamColumnTypeHierarchy() throws SQLException {
+        void testTypedRelationParamColumnTypeHierarchy() {
             // Declares AGE_VAL as Number — actual is Integer (subtype). Covariant return same.
             String model = modelWith("""
                     function test::ageFilter(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
@@ -1252,7 +1251,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Typed Relation param: works with explicit schema declaration")
-        void testBareRelationParamStillWorks() throws SQLException {
+        void testBareRelationParamStillWorks() {
             // Under decoupled check(PureFunction), bodies validate against declared signatures.
             // Property access on a relation param requires the declared type to be a typed
             // Relation<(...)> — Any[*] no longer structurally implies relation shape.
@@ -1270,7 +1269,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Typed Relation: multi-column schema with typed return, full E2E")
-        void testTypedRelationParamMultiColumn() throws SQLException {
+        void testTypedRelationParamMultiColumn() {
             // Both param and return declare full schema — covariant return check passes
             String model = modelWith("""
                     function test::nameAndAge(data: Relation<(FIRST_NAME:String, AGE_VAL:Integer)>[1]):Relation<(FIRST_NAME:String, AGE_VAL:Integer)>[1]
@@ -1286,7 +1285,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Covariant return: param has superset, return declares subset — body preserves all")
-        void testCovariantReturnSubsetDeclared() throws SQLException {
+        void testCovariantReturnSubsetDeclared() {
             // Param declares (FIRST_NAME, AGE_VAL), return declares only (FIRST_NAME).
             // filter preserves all columns → body schema ⊇ return schema → covariant OK.
             // Caller chains on AGE_VAL (available via inlining even though not in return decl).
@@ -1306,7 +1305,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Multiplicity: [1] param accepts scalar [1] argument")
-        void testMultiplicityOneAcceptsOne() throws SQLException {
+        void testMultiplicityOneAcceptsOne() {
             // Integer[1] param with a scalar literal → OK
             String model = modelWith("""
                     function test::addOne(x: Integer[1]):Integer[1]
@@ -1321,7 +1320,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Multiplicity: [0..1] param accepts scalar [1] argument")
-        void testMultiplicityOptionalAcceptsOne() throws SQLException {
+        void testMultiplicityOptionalAcceptsOne() {
             // Integer[0..1] param — passing [1] is valid (narrower range fits).
             // The body spells ->toOne(): real pure REJECTS [0..1] into
             // plus's [1] slot (MultiplicityMatch; multiplicity audit
@@ -1351,7 +1350,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 1 — same user-fn called twice in one query (alias uniqueness)")
-        void testSameFnCalledTwice() throws SQLException {
+        void testSameFnCalledTwice() {
             String model = modelWith("""
                     function test::adults(): model::Person[*]
                     {
@@ -1368,7 +1367,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 2 — let-binds user-call result, chained relationally")
-        void testLetBoundUserCallChained() throws SQLException {
+        void testLetBoundUserCallChained() {
             String model = modelWith("""
                     function test::adults(): model::Person[*]
                     {
@@ -1390,7 +1389,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 3 — user-call inside project lambda body")
-        void testUserCallInsideProjectLambda() throws SQLException {
+        void testUserCallInsideProjectLambda() {
             String model = modelWith("""
                     function test::label(s: String[1]): String[1]
                     {
@@ -1408,7 +1407,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 4 — let-binding name shadows function param")
-        void testLetShadowsFunctionParam() throws SQLException {
+        void testLetShadowsFunctionParam() {
             String model = modelWith("""
                     function test::doubleThenInc(x: Integer[1]): Integer[1]
                     {
@@ -1428,7 +1427,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 5 — function param in both branches of TypedIf")
-        void testFunctionParamInBothIfBranches() throws SQLException {
+        void testFunctionParamInBothIfBranches() {
             String model = modelWith("""
                     function test::safeAge(a: Integer[1]): Integer[1]
                     {
@@ -1447,7 +1446,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 6 — f(g(x)) chained user-calls as scalar arg")
-        void testChainedUserCallsScalarArg() throws SQLException {
+        void testChainedUserCallsScalarArg() {
             String model = modelWith("""
                     function test::dbl(x: Integer[1]): Integer[1]
                     {
@@ -1470,7 +1469,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 7 — nested TypedIf with multiple function params")
-        void testNestedIfWithMultipleParams() throws SQLException {
+        void testNestedIfWithMultipleParams() {
             String model = modelWith("""
                     function test::clamp(v: Integer[1], lo: Integer[1], hi: Integer[1]): Integer[1]
                     {
@@ -1489,7 +1488,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("Probe 8 — relational + scalar user-call in same query")
-        void testRelationalAndScalarUserCallSameQuery() throws SQLException {
+        void testRelationalAndScalarUserCallSameQuery() {
             String model = modelWith("""
                     function test::adults(): model::Person[*]
                     {
@@ -1530,7 +1529,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a function a helper was given and evaluates is written back as the call named it")
-        void aFunctionPassedOnWhole() throws SQLException {
+        void aFunctionPassedOnWhole() {
             // TypeToken, as EnumToken before it: test::up_String_1__String_1_ bound and used whole ($f->eval($s)) was left
             // a variable no binder held -- inside a helper, and as the element of a map unrolled
             String model = modelWith("""
@@ -1555,7 +1554,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a helper's parameters are its own: an argument is read in the caller's scope, never captured")
-        void aHelpersParametersAreItsOwn() throws SQLException {
+        void aHelpersParametersAreItsOwn() {
             // swap(a, b) calling cat($b, $a) answered y-y in a body (cat's a read as swap's b already bound), and a row
             // the caller named b was read as the helper's b ('q')
             String model = modelWith("""
@@ -1581,7 +1580,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("an enumeration's value against a string or another enumeration's is false, in a body and a query")
-        void anEnumerationAgainstAString() throws SQLException {
+        void anEnumerationAgainstAString() {
             // legend-pure's equal compares values of one classifier only (EqualityUtilities.equal, CompiledSupport.equal):
             // Stat.mean == 'mean' is false (the user, 2026-10-30, S169). The database, given the value's name, had
             // answered true, and the fold had left it to the database so a body and a query answered alike
@@ -1663,7 +1662,7 @@ class UserFunctionIntegrationTest {
         }
 
         @Test
-        void aColumnSpecificationsColumnTypePicksTheOverload() throws SQLException {
+        void aColumnSpecificationsColumnTypePicksTheOverload() {
             // register S146 (2026-11-03): a library function's columns come as column specifications over a relation
             // parameter's row (ColSpec<X⊆T>); two overloads that differ only in that column's type are two functions,
             // ranked as m3 ranks the type argument once T is bound -- a key of All picks the All overload, a text key
@@ -1683,7 +1682,7 @@ class UserFunctionIntegrationTest {
         }
 
         @Test
-        void aColumnsTypePicksTheOverload() throws SQLException {
+        void aColumnsTypePicksTheOverload() {
             // register S146 (2a, the user, 2026-11-03): two overloads differing only in a relation parameter's column
             // type are two functions, ranked as m3's RelationTypeMatch ranks them -- a key of All picks the All
             // overload, a text key the generic one
@@ -1709,7 +1708,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a window and an aggregate as parameters: the call's own, placed by the body")
-        void windowAndAggregateAsParameters() throws SQLException {
+        void windowAndAggregateAsParameters() {
             var result = exec(modelWith(LIBRARY), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::rolled(over(~LAST_NAME, [~AGE_VAL->ascending()], rows(unbounded(), 0)), ~total:{p,w,r|$r.AGE_VAL}:y|$y->sum())");
             // Smith: Jane 28, then John 28 + 30; Jones: Bob 45
@@ -1718,7 +1717,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("columns as parameters: the partition and the sort the caller names")
-        void columnsAsParameters() throws SQLException {
+        void columnsAsParameters() {
             var result = exec(modelWith(LIBRARY), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::running(~LAST_NAME, [~AGE_VAL->ascending()], ~total:{p,w,r|$r.AGE_VAL}:y|$y->sum())");
             assertEquals(java.util.Map.of("Bob", 45, "Jane", 28, "John", 58), byName(result, 0, 3));
@@ -1726,7 +1725,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a window's length as a parameter: rows(1 - $w, 0) over the call's own w")
-        void windowLengthAsParameter() throws SQLException {
+        void windowLengthAsParameter() {
             var result = exec(modelWith(LIBRARY), "|" + PEOPLE + "->select(~[FIRST_NAME, AGE_VAL])->extend(~all:x|'all')"
                     + "->test::lastN(~all, [~AGE_VAL->ascending()], 2, ~two:{p,w,r|$r.AGE_VAL}:y|$y->sum())");
             // by age 28, 30, 45: 28, 28 + 30, 30 + 45
@@ -1735,7 +1734,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("one function nested in its own argument: expanded within itself, never recursion")
-        void nestedInItsOwnArgument() throws SQLException {
+        void nestedInItsOwnArgument() {
             var result = exec(modelWith(LIBRARY), "|" + PEOPLE + "->select(~[FIRST_NAME, AGE_VAL])->extend(~all:x|'all')"
                     + "->test::lastN(~all, [~AGE_VAL->ascending()], 2, ~two:{p,w,r|$r.AGE_VAL}:y|$y->sum())"
                     + "->test::lastN(~all, [~AGE_VAL->ascending()], 2, ~four:{p,w,r|$r.two}:y|$y->sum())");
@@ -1745,7 +1744,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("over any table: the same function over another table's columns")
-        void overAnyTable() throws SQLException {
+        void overAnyTable() {
             // the database declares T_EMPLOYEE too, a table of other columns
             String model = modelWith(LIBRARY).replace("Table T_PERSON (", """
                     Table T_EMPLOYEE (ID INTEGER PRIMARY KEY, FIRST_NAME VARCHAR(100), LAST_NAME VARCHAR(100), AGE_VAL INTEGER, DEPT VARCHAR(100))
@@ -1796,7 +1795,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a column read and a column written by name: the call's own, through the body's")
-        void columnsByName() throws SQLException {
+        void columnsByName() {
             var result = exec(modelWith(NAMED), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::mean(~LAST_NAME, [~FIRST_NAME->ascending()], ~AGE_VAL, 2, ~avg)->sort(~FIRST_NAME->ascending())");
             assertEquals(List.of("FIRST_NAME", "LAST_NAME", "AGE_VAL", "avg"), result.columns().stream().map(c -> c.name()).toList());
@@ -1807,7 +1806,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a call by name nested in its own: the mean of a mean, each its own columns")
-        void columnsByNameNested() throws SQLException {
+        void columnsByNameNested() {
             var result = exec(modelWith(NAMED), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::mean(~LAST_NAME, [~FIRST_NAME->ascending()], ~AGE_VAL, 1, ~a)"
                     + "->test::mean(~LAST_NAME, [~FIRST_NAME->ascending()], ~a, 2, ~b)->sort(~FIRST_NAME->ascending())");
@@ -1831,7 +1830,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a body drops the columns it made (without): the answer is the call's table and its own column")
-        void dropsItsWorkingColumns() throws SQLException {
+        void dropsItsWorkingColumns() {
             var result = exec(modelWith(FROM_MEAN), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::fromMean(~LAST_NAME, ~AGE_VAL, ~gap)->sort(~FIRST_NAME->ascending())");
             assertEquals(List.of("FIRST_NAME", "LAST_NAME", "AGE_VAL", "gap"), result.columns().stream().map(c -> c.name()).toList());
@@ -1849,7 +1848,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a body compares two of the caller's columns: one type compares, two types are that call's mistake")
-        void comparesTheCallersColumns() throws SQLException {
+        void comparesTheCallersColumns() {
             // the user's ruling of 2026-11-27 ("the split with compile error when we know"): the function's author
             // cannot know the columns' types, each call fixes them, so two different types are refused where the
             // function is used, naming it -- as the same comparison written in the query is -- never answered by an
@@ -1872,7 +1871,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("hygiene: a caller's columns named as the body's working ones are the caller's, untouched")
-        void callerColumnsOfWorkingNames() throws SQLException {
+        void callerColumnsOfWorkingNames() {
             var result = exec(modelWith(FROM_MEAN), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->extend(~[t_m:x|7, t_v:x|'mine'])->test::fromMean(~LAST_NAME, ~AGE_VAL, ~gap)"
                     + "->sort(~FIRST_NAME->ascending())");
@@ -1885,7 +1884,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("hygiene: a function over its own answer, each expansion's working columns its own")
-        void overItsOwnAnswer() throws SQLException {
+        void overItsOwnAnswer() {
             var result = exec(modelWith(FROM_MEAN), "|" + PEOPLE + "->select(~[FIRST_NAME, LAST_NAME, AGE_VAL])"
                     + "->test::fromMean(~LAST_NAME, ~AGE_VAL, ~gap)->test::fromMean(~LAST_NAME, ~gap, ~gap2)"
                     + "->sort(~FIRST_NAME->ascending())");
@@ -1897,7 +1896,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("hygiene: a column the declared return names leaves under its own name")
-        void aDeclaredColumnKeepsItsName() throws SQLException {
+        void aDeclaredColumnKeepsItsName() {
             String model = modelWith("""
                     function test::counted<T>(r: Relation<T>[1]): Relation<T+(n:Integer)>[1]
                     {
@@ -1911,7 +1910,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("read: a function takes its window whole and reads the column its caller names, nothing renamed")
-        void aWholeWindowAndARead() throws SQLException {
+        void aWholeWindowAndARead() {
             String model = modelWith("""
                     function test::meanOf<T,V,O>(t: Relation<T>[1], win: _Window<T>[1], value: ColSpec<V⊆T>[1], ramp: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
                     {
@@ -1929,7 +1928,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("an option an enumeration: the type checker refuses a value it has not, and the branch it names alone reaches the SQL")
-        void anOptionAnEnumeration() throws SQLException {
+        void anOptionAnEnumeration() {
             // the user, 2026-10-28 ("I hope it is the second": checked when the query compiles, never in its SQL): a
             // function's option typed by an enumeration -- a value it has not refused by the type checker, and an if on
             // it folded to the branch the call's value names, as a spelled string's is (StaticFold.EnumToken)
@@ -1956,7 +1955,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("an enumeration's value a body passes on whole is written back as the call spelled it: a helper's parameter, a map's element")
-        void anEnumerationPassedOnWhole() throws SQLException {
+        void anEnumerationPassedOnWhole() {
             // the independent review, 2026-10-28, and the corpus's testExtendDigest_Relational (lost the day StaticFold
             // first folded an enumeration's value): a value bound to a helper's parameter, or to the element of a map it
             // unrolls, and used whole (hash($h)) was left a variable no binder held
@@ -1980,7 +1979,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("an enumeration's value a generic body compares a mapped column to reads as the database's code")
-        void anEnumerationMappedToTheDatabasesCodes() throws SQLException {
+        void anEnumerationMappedToTheDatabasesCodes() {
             // the user, 2026-10-28 ("enums that have mappings like in the database its 'A' but the Enum is ACTIVE"): the
             // static fold writes the enumeration's value back as the call spelled it, and the mapping, not the fold,
             // reads it as the database's code -- here a family's name, 'Smith', for model::Family.SMITH
@@ -2037,7 +2036,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("a chain of calls of a generic function plans once each: twenty calls, each over the answer of the last")
-        void aChainOfCallsIsTypedOnceEach() throws SQLException {
+        void aChainOfCallsIsTypedOnceEach() {
             // the focused Pure audit, 2026-10-28: each call typed the chain under it twice -- its check and its inlined
             // body -- so a chain of k calls planned in 2^k (sixteen in 13 s), and past sixteen was refused as an
             // expansion of the function within itself; each table a call typed is typed once
@@ -2068,7 +2067,7 @@ class UserFunctionIntegrationTest {
 
         @Test
         @DisplayName("hygiene: the column a body has another generic function write for its own use is the body's own")
-        void aNestedCallsColumnIsTheBodys() throws SQLException {
+        void aNestedCallsColumnIsTheBodys() {
             String model = modelWith("""
                     function test::meanOf<T,V,O>(t: Relation<T>[1], win: _Window<T>[1], value: ColSpec<V⊆T>[1], ramp: Integer[1], out: ColSpec<O>[1]): Relation<T+O>[1]
                     {

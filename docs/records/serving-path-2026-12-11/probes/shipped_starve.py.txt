@@ -1,0 +1,37 @@
+# RECORD (2026-12-12): the script of the first audit of steps 1 and 2 (PR #270), kept as the auditor wrote it
+#   (HOMEWORK.md, section 16): every slot of both limits held on the shipped server by requests whose body never
+#   comes, then /health asked. python3 shipped_starve.py PORT QUERIES OTHERS warm|cold, against
+#   java -XX:ActiveProcessorCount=N -jar server_deploy.jar PORT --write-stall 29
+import socket, sys, time, threading
+port = int(sys.argv[1]); q = int(sys.argv[2]); c = int(sys.argv[3]); warm = sys.argv[4] == "warm"
+def health(timeout=15):
+    t0 = time.time()
+    try:
+        s = socket.create_connection(("127.0.0.1", port), timeout=5)
+        s.settimeout(timeout)
+        s.sendall(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        b = s.recv(4096)
+        s.close()
+        return (b.split(b"\r\n")[0].decode() if b else "EOF, no answer"), time.time() - t0
+    except socket.timeout:
+        return "NO ANSWER in %d s" % timeout, time.time() - t0
+if warm:
+    for r in range(5):
+        ts = [threading.Thread(target=health) for _ in range(32)]
+        [t.start() for t in ts]; [t.join() for t in ts]
+print("alone:", health())
+held = []
+def hold(path):
+    s = socket.create_connection(("127.0.0.1", port))
+    # the headers and a body that never comes: the route is inside, reading its body, until the write stall
+    s.sendall(b"POST " + path + b" HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n")
+    held.append(s)
+for i in range(q): hold(b"/api/lite/v1/query/run")
+for i in range(c): hold(b"/lsp")
+time.sleep(1.5)
+print("with %d query/run and %d lsp requests inside (each reading a body that has not come):" % (q, c))
+for i in range(3):
+    print("  /health:", health(8))
+for s in held: s.close()
+time.sleep(1)
+print("after the held requests' clients closed:", health(8))

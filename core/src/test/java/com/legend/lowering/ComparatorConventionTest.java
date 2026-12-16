@@ -6,13 +6,13 @@ package com.legend.lowering;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -34,7 +34,7 @@ class ComparatorConventionTest {
     private static final String FQ = "meta::pure::functions::";
 
     private static Object one(String q) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             return (Lean.run(StorelessRuntime.with(MODEL, Databases.PLATFORM), q, StorelessRuntime.RUNTIME, c))
                     .value();
         }

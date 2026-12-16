@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.error.AssertFailed;
+import com.legend.exec.Sessions;
 import com.legend.testing.EdgeProgram;
 
-import java.sql.Connection;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * strings differ, the compatibility rules compare an unsorted query's tokens as a multiset. Under the lane's judge.
  */
 class RenderedTextEdgeTest {
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
     void setUp() throws Exception {

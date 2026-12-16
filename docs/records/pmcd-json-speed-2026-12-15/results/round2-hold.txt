@@ -1,0 +1,11 @@
+# Round 2 (2026-12-16): scripts/hold.mjs on the tab's module (//wasm:planner) built at this PR's code (a92a00ef), the
+# model text and its PMCD
+
+heap before 48.7 MB; holding the model 94.0 MB: the held model 45.3 MB
+the first hold (its compile): 711 ms
+a second hold of the same text (hashing 3158571 chars, then the lookup): 102, 102, 84, 85, 83 ms
+query/type answer "OK\n{\"columns\":[{\"name\":\"value\",\"type\":\"Integer\"}]}"
+query/type of {|1} against the held model: 3.6, 0.1, 0.0, 0.0, 0.0 ms
+after the release: 48.8 MB
+the PMCD held as text answers "ERR\n{\"kind\":\"parse\",\"message\":\"[1:1] Unexpected token '{'\",\"where\":\"[1:1]\"}"
+the PMCD (9554024 chars): hashed in the module, with the refusal: 394, 427, 311, 311, 424 ms; by Node's crypto: 15.3, 11.3, 10.9, 10.1, 10.7 ms

@@ -6,14 +6,12 @@ package com.legend.sql.dialect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.exec.Sessions;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import com.legend.testbackend.Fixture;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -47,10 +45,10 @@ class InfixOrderTest {
     void theSumFitsOnDuckDb() throws Exception {
         SqlExpr sum = SqlExpr.Call.of(SqlFn.PLUS, new SqlExpr.IntLit(BIGINT_MAX), SqlExpr.Call.of(SqlFn.MINUS,
                 new SqlExpr.IntLit(2000), new SqlExpr.IntLit(2020)));
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement();
-                ResultSet rs = st.executeQuery(new DuckDb().render(projected(sum)))) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession(); Fixture st = Fixture.on(c);
+                Fixture.Read rs = st.read(new DuckDb().render(projected(sum)))) {
             assertTrue(rs.next());
-            assertEquals(BIGINT_MAX - 20, rs.getLong(1));
+            assertEquals(BIGINT_MAX - 20, rs.integer(1));
         }
     }
 }

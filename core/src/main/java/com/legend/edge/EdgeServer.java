@@ -6,6 +6,7 @@ package com.legend.edge;
 import com.legend.queries.SavedQueries;
 import com.legend.server.LegendHttpServer;
 import com.legend.server.LiteV1Api;
+import com.legend.server.Transport;
 
 import java.io.IOException;
 import java.util.List;
@@ -26,20 +27,35 @@ public final class EdgeServer {
     /** The store's path upstream's clients call (legend-engine's query store). */
     static final String QUERY_STORE = "/api/pure/v1/query";
 
+    /** The pure/v1 routes that run a query on a database ({@link LegendHttpServer.Mounted#runs}: plain data the
+     *  server hands its transport, which bounds how many are inside at once): {@code execution/execute}, and the three
+     *  test-data routes that take the runner ({@link PureV1Routes#asLegendEngine}). */
+    static final List<String> RUNS = List.of(
+            PureV1Routes.PREFIX + "execution/execute",
+            PureV1Routes.PREFIX + "execution/testDataGeneration/");
+
     /** legend-engine's API, mounted beside lite's own routes. Its routes answer legend-engine's meaning, with no setting
      *  (the user's ruling of 2026-11-20 ~07:55: {@link PureV1Routes#asLegendEngine}). */
-    public static final LegendHttpServer.Mount UPSTREAM = context -> List.of(
-            pureV1(runner(context.sources())),
+    public static final LegendHttpServer.Mount UPSTREAM = context -> new LegendHttpServer.Mounted(List.of(
+            pureV1(context.sources()),
             engineStore(context.queryStore(), context.cubeStore()),
-            currentUser());
+            currentUser()), RUNS);
 
     /** The run of an upstream execute: the product's door, planned in the edge's dialects, its file: sources fenced
      *  to {@code sources} as the server's own runner fences them. */
     public static Shipped runner(@com.legend.base.Nullable String sources) {
+        return runner(sources, com.legend.base.RunControl::new);
+    }
+
+    /** {@link #runner(String)}, each run under the control {@code control} hands it when the run starts (the serving
+     *  path's D29, ruled 2026-12-13: the server's request's, which its transport stops, as lite's runner's,
+     *  {@code ConnectionResolver.liteRunner}). */
+    public static Shipped runner(@com.legend.base.Nullable String sources,
+            java.util.function.Supplier<com.legend.base.RunControl> control) {
         // planned in the edge's style; a raise says the one catalog's sentence, legend-pure's, as the product's run
         // words it (stage B's BE, 2026-11-21: until then RaisedWords reworded it here)
         return (query, runtime, output) -> com.legend.Execution.runOnProjectDatabases(
-                query, runtime, sources, output);
+                query, runtime, sources, java.util.Map.of(), output, control.get());
     }
 
     /** The shipped route's runner, by its type: what an edge golden net that claims to record pure/v1 must run
@@ -47,8 +63,10 @@ public final class EdgeServer {
     public interface Shipped extends LiteV1Api.Runner {
     }
 
-    /** {@code /api/pure/v1/...}: POST only, as upstream serves it. */
-    static LegendHttpServer.Routes pureV1(LiteV1Api.Runner runner) {
+    /** {@code /api/pure/v1/...}: POST only, as upstream serves it; each request's runs under its control, asked of its
+     *  response when a run starts ({@link LiteV1Api.Response#control}: the serving path's D29), its live sources fenced
+     *  to {@code sources}. */
+    static LegendHttpServer.Routes pureV1(@com.legend.base.Nullable String sources) {
         return new LegendHttpServer.Routes() {
             @Override
             public String prefix() {
@@ -57,11 +75,12 @@ public final class EdgeServer {
 
             @Override
             public LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery,
-                    String body) {
+                    String body, LiteV1Api.Response response) {
                 if (!"POST".equals(method)) {
                     return new LiteV1Api.Answer(405, "{\"error\":\"Method not allowed\"}");
                 }
-                return PureV1Routes.route(path, rawQuery, body, runner, LiteV1Api.Models.COMPILED);
+                return PureV1Routes.route(path, rawQuery, body, runner(sources, response::control),
+                        LiteV1Api.Models.COMPILED, response);
             }
         };
     }
@@ -76,22 +95,21 @@ public final class EdgeServer {
 
             @Override
             public LiteV1Api.Answer answer(String method, String path, @com.legend.base.Nullable String rawQuery,
-                    String body) {
+                    String body, LiteV1Api.Response response) {
                 return new LiteV1Api.Answer(200, "\"" + SavedQueries.ANONYMOUS + "\"");
             }
         };
     }
 
     /** The shipped server on {@code port} of the loopback interface, loopback origins only, no saved-query store and no
-     *  file: source read: the development server, with legend-engine's API mounted. */
-    public static LegendHttpServer loopback(int port) throws IOException {
-        return new LegendHttpServer(port, java.net.InetAddress.getLoopbackAddress(), LegendHttpServer.Origins.LOOPBACK,
-                null, LegendHttpServer.NO_SOURCES, UPSTREAM);
-    }
-
-    /** The shipped server, as {@link LegendHttpServer#serve} starts one, with legend-engine's API mounted. */
-    public static void main(String[] args) throws IOException {
-        LegendHttpServer.serve(args, UPSTREAM);
+     *  file: source read: the development server, with legend-engine's API mounted, carried by the transport
+     *  {@code transport} makes (the edge names none, as the core names none: the serving path's step 2, 2026-12-12,
+     *  which also took this class's {@code main}; the shipped root mounts the edge by {@code --engine legend-engine}). */
+    public static LegendHttpServer loopback(int port, Transport.Maker transport) throws IOException {
+        return new LegendHttpServer(LegendHttpServer.Origins.LOOPBACK, null, LegendHttpServer.NO_SOURCES, UPSTREAM,
+                transport.at(new Transport.Listen(java.net.InetAddress.getLoopbackAddress(), port,
+                        Transport.Listen.DEFAULT_STALL, Transport.Listen.DEFAULT_KEEP_ALIVE,
+                        Transport.Limits.named(null, null, null, null, null))), LegendHttpServer.BUSY_WAIT);
     }
     /** The product store's routes at legend-engine's path, each answer in legend-engine's shape and words ({@link
      *  StoreWords#engineAnswer}; J9 of the edge audit, 2026-11-17: the envelope moved here from the product's store;
@@ -111,7 +129,7 @@ public final class EdgeServer {
 
             @Override
             public com.legend.server.LiteV1Api.Answer answer(String method, String path,
-                    @com.legend.base.Nullable String rawQuery, String body) {
+                    @com.legend.base.Nullable String rawQuery, String body, LiteV1Api.Response response) {
                 com.legend.queries.SavedQueries.Answer a =
                         LegendHttpServer.storeAnswer(QUERY_STORE, queryStore, cubeStore, method, path, rawQuery, body);
                 return new com.legend.server.LiteV1Api.Answer(a.status(), StoreWords.engineAnswer(a));

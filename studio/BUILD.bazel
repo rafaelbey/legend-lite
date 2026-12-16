@@ -189,8 +189,9 @@ browser_test(
     ],
     entry_point = "demo/verify.mjs",
     env = {"SDLC_SERVER": "$(rlocationpath //sdlc-client:sdlc_server)"},
-    # CI runs it on Linux only (gates-run.yml filters the tag on macOS and Windows; the build rebuild's L1b)
-    tags = ["ci-linux-only"],
+    # wherever the pinned Chromium is (a desk's too); CI runs it on Linux x86-64 alone: it is gates/BUILD.bazel's
+    # `browser` lane's, which lanes_every_platform leaves out (CI where Bazel judges, PR 5, 2026-12-11; from PR 3 of
+    # 2026-12-10 until then, a Linux x86-64 constraint; before it, CI's tag `ci-linux-only`)
 )
 
 # Studio's node tests, one per test/*.test.ts, by the name each is made under: the suite below is derived from the same
@@ -253,7 +254,7 @@ typescript.tsc_test(
     ],
 )
 
-# every test here but the browser harness (verify_test, in //gates:ui, tagged ci-linux-only): the local gate and CI run it
+# every test here but the browser harness (verify_test, in //gates:browser): the local gate and CI run it
 test_suite(
     name = "tests",
     tests = [":" + name for name in _NODE_TESTS.values()] + [":typecheck_test"],

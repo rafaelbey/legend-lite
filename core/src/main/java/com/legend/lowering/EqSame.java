@@ -373,4 +373,12 @@ public final class EqSame {
         return SqlExpr.Call.of(SqlFn.LIST_ZIP, SqlExpr.Call.of(SqlFn.MAP_KEYS, map),
                 SqlExpr.Call.of(SqlFn.MAP_VALUES, map));
     }
+
+    /** Whether {@code c} is a two-sided equality ({@code a = b}): read, never written, by the lean SQL's NULL guards
+     *  (NullGuards: a guard's {@code d = 0} term, its divisor then written NULLIF(d, 0)), 2026-12-12, and by the
+     *  answer's not-null filter (NotNullColumns: an earlier CASE condition's {@code d = 0}, so d is never zero in the
+     *  arms after it), 2026-12-13. */
+    static boolean isEquality(SqlExpr.Call c) {
+        return c.fn() == com.legend.sql.SqlFn.EQUAL && c.args().size() == 2;
+    }
 }

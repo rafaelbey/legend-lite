@@ -3,11 +3,10 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,8 +33,8 @@ class H2RegexpReplaceTest {
             """;
 
     private static Object run(String query) throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:regexp" + System.nanoTime()
-                + com.legend.testbackend.TestBackends.h2UrlSettings())) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(
+                com.legend.model.ConnectionDefinition.DatabaseType.H2).openSession()) {
             return Lean.run(MODEL, query, "local::RT", c).rows().get(0).get(0);
         }
     }

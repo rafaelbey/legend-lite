@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,7 +38,7 @@ class LetsTest {
     @Test
     void aLetIsDissolved_aClockReadIsOneValue_aValueComputedAnewEachCallReadTwiceIsRefused() throws Exception {
         var ctx = Compiler.compileModel(MODEL);
-        try (Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             ExecutionPlan twice = Compiler.query(ctx, "|let x = 2 + 3; $x * $x;").executionPlan("s::RT");
             assertTrue(twice.answerSql().statement().contains("2 + 3"));
             assertEquals("[{\"value\":25}]", PlanCases.write(twice, c, java.util.Map.of(), PlanCases.Written.JSON::writer));

@@ -1,0 +1,130 @@
+diff --git a/core/src/main/java/com/legend/exec/DuckDbConnector.java b/core/src/main/java/com/legend/exec/DuckDbConnector.java
+index 8b91b8151a..cf3c00b7fe 100644
+--- a/core/src/main/java/com/legend/exec/DuckDbConnector.java
++++ b/core/src/main/java/com/legend/exec/DuckDbConnector.java
+@@ -16,6 +16,19 @@ final class DuckDbConnector implements DatabaseConnector {
+ 
+     static final DuckDbConnector INSTANCE = new DuckDbConnector();
+ 
++    /**
++     * EVERY ANSWER IS READ AS A CURSOR (the serving path's step 4, docs/designs/2026-12-11-serving-path.md, signed off
++     * by the user 2026-12-12): the driver's own setting, given on every connection this connector opens, that a
++     * result is handed over as the engine produces it. Without it the driver builds the whole answer in native memory
++     * before the first row is read: measured on a read of 10M rows by 5 columns, 681 MB resident at its peak and
++     * 613 ms to the first row, against 216 MB and 7 ms with it, the read taking as long either way
++     * (docs/records/serving-path-2026-12-11/HOMEWORK.md 17). What it asks of the caller: a connection has one
++     * streamed result open at a time, so no statement is sent on it while a result is being read (a second
++     * statement ends the first's result), and a failure the engine meets late in a query is met on the read, not
++     * on the statement's send.
++     */
++    static final String STREAMED = ";jdbc_stream_results=true";
++
+     private DuckDbConnector() {
+     }
+ 
+@@ -32,7 +45,7 @@ final class DuckDbConnector implements DatabaseConnector {
+     @Override
+     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
+         if (def.specification() instanceof ConnectionSpecification.LocalFile(String path)) {
+-            return new Sessions.Opening.Url("jdbc:duckdb:" + path);
++            return new Sessions.Opening.Url("jdbc:duckdb:" + path + STREAMED);
+         }
+         if (def.specification() instanceof ConnectionSpecification.InMemory) {
+             return new Sessions.Opening.Held(this);
+@@ -48,7 +61,7 @@ final class DuckDbConnector implements DatabaseConnector {
+     @Override
+     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
+         DatabaseConnector.noSettings(type(), settings);
+-        return DriverManager.getConnection("jdbc:duckdb:");
++        return DriverManager.getConnection("jdbc:duckdb:" + STREAMED);
+     }
+ 
+     @Override
+diff --git a/core/src/test/java/com/legend/exec/ConnectorsTest.java b/core/src/test/java/com/legend/exec/ConnectorsTest.java
+index 72f28f1dff..1358856115 100644
+--- a/core/src/test/java/com/legend/exec/ConnectorsTest.java
++++ b/core/src/test/java/com/legend/exec/ConnectorsTest.java
+@@ -121,7 +121,14 @@ class ConnectorsTest {
+         Function<String, String> server = prefix -> spec instanceof ConnectionSpecification.StaticDatasource s
+                 ? "url " + prefix + s.host() + ":" + s.port() + "/" + s.database() : refused;
+         return switch (type) {
+-            case DuckDB -> fileOrHeld.apply("jdbc:duckdb:");
++            // since the serving path's step 4 (2026-12-12, docs/designs/2026-12-11-serving-path.md): a DuckDB file's
++            // URL carries the driver's streamed-results setting, so its answers are read as a cursor
++            // (DuckDbConnector.STREAMED; the private instance's connection carries it too)
++            case DuckDB -> switch (spec) {
++                case ConnectionSpecification.LocalFile f -> "url jdbc:duckdb:" + f.path() + ";jdbc_stream_results=true";
++                case ConnectionSpecification.InMemory m -> "held";
++                default -> refused;
++            };
+             case SQLite -> fileOrHeld.apply("jdbc:sqlite:");
+             case H2 -> switch (spec) {
+                 case ConnectionSpecification.LocalFile f -> "url jdbc:h2:file:" + f.path();
+diff --git a/core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java b/core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java
+index 2734923612..880bb2e902 100644
+--- a/core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java
++++ b/core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java
+@@ -17,6 +17,8 @@ import static com.legend.exec.PlanRunnerTest.plan;
+ import static com.legend.exec.PlanRunnerTest.run;
+ import static com.legend.exec.PlanRunnerTest.statement;
+ import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
+ 
+ /**
+  * The runner on DuckDB ({@link PlanRunnerTest}'s case that is DuckDB's own; moved here from it by the dialect program's
+@@ -46,6 +48,54 @@ class PlanRunnerDuckDbTest {
+         }
+     }
+ 
++    /**
++     * A DuckDB answer is READ AS A CURSOR (the serving path's step 4, 2026-12-12; {@link DuckDbConnector#STREAMED}), on
++     * its private instance and on a file's: of a statement that fails at its row 5,000,000, the first rows reach the
++     * writer before the failure does, the failure is the typed one a send's is, and the kept session answers the next
++     * statement. A result built whole before its first row is read (the driver's default, until this step) fails on
++     * the send, no row written.
++     */
++    @Test
++    void anAnswerIsReadAsACursor_itsFirstRowsReachTheWriterBeforeALateFailure(
++            @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
++        String late = "SELECT CASE WHEN i = 5000000 THEN error('met late') ELSE CAST(i AS VARCHAR) END"
++                + " FROM range(10000000) t(i)";
++        List<ExecutionPlan.Database> databases = List.of(
++                new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(DatabaseType.DuckDB), null),
++                new ExecutionPlan.Database.Declared(com.legend.planner.ConnectionPlans.of(inMemory("s::File",
++                        DatabaseType.DuckDB, new ConnectionSpecification.LocalFile(
++                                dir.resolve("streamed.db").toString()))), null));
++        for (ExecutionPlan.Database database : databases) {
++            ExecutionPlan.Target target = new ExecutionPlan.Target(database, List.of(), List.of(), null, null, null);
++            ExecutionPlan rows = ExecutionPlan.reading(List.of(), new ExecutionPlan.TdsResult(
++                    ExecutionPlan.TdsResult.Shape.RELATION, List.of(new ExecutionPlan.Column("n", "String",
++                            new ExecutionPlan.Multiplicity(1, 1), "VARCHAR", null, null)),
++                    new ExecutionPlan.Sql(late, List.of(), target, null)));
++            long[] written = {0};
++            com.legend.result.ResultSink counting = new com.legend.result.ResultSink() {
++                @Override
++                public void columns(List<ExecutionPlan.Column> columns) {
++                }
++
++                @Override
++                public void batch(com.legend.result.Batch batch) {
++                    written[0] += batch.size();
++                }
++
++                @Override
++                public void end() {
++                }
++            };
++            com.legend.error.DataError failed = assertThrows(com.legend.error.DataError.class,
++                    () -> PlanRunner.stream(rows, Map.of(), PlanSessions.shared(), counting,
++                            java.util.UUID.randomUUID()), String.valueOf(database));
++            assertTrue(failed.getMessage().contains("met late"), database + ": " + failed.getMessage());
++            assertTrue(written[0] > 0 && written[0] < 5_000_000,
++                    database + ": " + written[0] + " rows reached the writer before the failure");
++            assertEquals("after", run(plan("SELECT 'after'", target), PlanSessions.shared()), String.valueOf(database));
++        }
++    }
++
+     /** Two targets are one database only when their content is equal, cell for cell: a cell holding a comma and a
+      *  null cell are spelled apart from their look-alikes (the audit's S4: a key of the targets' printed text gave
+      *  {@code ["a, b", "c"]} and {@code ["a", "b, c"]} one database). */

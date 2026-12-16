@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -33,11 +32,11 @@ class EqualityWorldsConformanceTest {
     private static final HostRules LITE = HostRules.LITE;
 
 
-    private static Connection conn;
+    private static com.legend.exec.Sessions.Session conn;
 
     @BeforeAll
     static void open() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll

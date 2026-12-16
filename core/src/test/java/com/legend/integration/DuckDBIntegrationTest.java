@@ -2,9 +2,11 @@ package com.legend.integration;
 
 import com.legend.testing.Lean;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.model.ClassMapping;
 import com.legend.model.PropertyMapping;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterEach;
@@ -12,10 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,14 +38,14 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -80,7 +78,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: model::Person.all()->filter({p | $p.lastName == 'Smith'})->project(...)")
-    void testPureFindSmithsQuery() throws SQLException {
+    void testPureFindSmithsQuery() {
         // GIVEN: A Pure query to find all Smiths
         // Note: Pure lambdas use curly braces: {param | body}
         String pureQuery = """
@@ -100,7 +98,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Complex filter with AND - lastName == 'Smith' && age > 25")
-    void testPureComplexFilterWithAnd() throws SQLException {
+    void testPureComplexFilterWithAnd() {
         // GIVEN: A Pure query with AND condition
         String pureQuery = """
                 model::Person.all()
@@ -121,7 +119,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter by age only - age >= 30")
-    void testPureFilterByAgeOnly() throws SQLException {
+    void testPureFilterByAgeOnly() {
         // GIVEN: A Pure query filtering by age
         String pureQuery = """
                 model::Person.all()
@@ -140,7 +138,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Get all people (no filter)")
-    void testPureGetAllPeople() throws SQLException {
+    void testPureGetAllPeople() {
         // GIVEN: A Pure query to get all people
         String pureQuery = """
                 model::Person.all()
@@ -156,7 +154,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter with OR condition")
-    void testPureFilterWithOr() throws SQLException {
+    void testPureFilterWithOr() {
         // GIVEN: A Pure query with OR condition
         String pureQuery = """
                 model::Person.all()
@@ -173,7 +171,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter with string equality")
-    void testPureFilterByFirstName() throws SQLException {
+    void testPureFilterByFirstName() {
         // GIVEN: A Pure query filtering by firstName
         String pureQuery = """
                 model::Person.all()
@@ -193,7 +191,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter with less than comparison")
-    void testPureFilterLessThan() throws SQLException {
+    void testPureFilterLessThan() {
         // GIVEN: A Pure query with < comparison
         String pureQuery = """
                 model::Person.all()
@@ -377,7 +375,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("Pure: model::Person.all()->filter({p | $p.addresses.street == '...'})")
-    void testPureAssociationNavigationInFilter() throws SQLException {
+    void testPureAssociationNavigationInFilter() {
         // GIVEN: A Pure query that filters through a to-many association
         // This is the EXACT Pure syntax a user would write
         String pureQuery = """
@@ -411,7 +409,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Project through association - model::Person.all()->project(~[firstName:p|$p.firstName, street:p|$p.addresses.street])")
-    void testPureProjectThroughAssociation() throws SQLException {
+    void testPureProjectThroughAssociation() {
         // GIVEN: A Pure query that PROJECTS through a to-many association
         // This uses LEFT JOIN (not EXISTS) because we want the actual data
         String pureQuery = """
@@ -452,7 +450,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Project multiple properties through same association")
-    void testPureProjectMultiplePropertiesThroughAssociation() throws SQLException {
+    void testPureProjectMultiplePropertiesThroughAssociation() {
         // GIVEN: A Pure query that projects MULTIPLE properties from the association
         String pureQuery = """
                 model::Person.all()
@@ -489,7 +487,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Mix local and association projections")
-    void testPureMixLocalAndAssociationProjections() throws SQLException {
+    void testPureMixLocalAndAssociationProjections() {
         // GIVEN: A Pure query mixing local properties and association navigation
         String pureQuery = """
                 model::Person.all()
@@ -525,7 +523,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Combine filter AND project through association")
-    void testPureCombineFilterAndProjectThroughAssociation() throws SQLException {
+    void testPureCombineFilterAndProjectThroughAssociation() {
         // THE ULTIMATE TEST: Both filter and project navigate through associations!
         //
         // Query: Find people who have an address in New York,
@@ -580,7 +578,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter on one association property, project different property")
-    void testPureFilterAndProjectDifferentAssociationProperties() throws SQLException {
+    void testPureFilterAndProjectDifferentAssociationProperties() {
         // Filter by city, project street - shows the pattern clearly
         String pureQuery = """
                 model::Person.all()
@@ -617,7 +615,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter local property, project through association")
-    void testPureFilterLocalProjectAssociation() throws SQLException {
+    void testPureFilterLocalProjectAssociation() {
         // Filter by local property (lastName), project through association
         // This is a simpler case: no EXISTS needed for filter, just LEFT JOIN for
         // projection
@@ -657,14 +655,14 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Association navigation prevents row explosion")
-    void testPureAssociationNoRowExplosion() throws SQLException {
+    void testPureAssociationNoRowExplosion() {
         // John has 2 addresses (123 Main St, 456 Oak Ave)
         // If we query for people with addresses in 'New York' or 'Boston',
         // John should appear only ONCE (not twice!)
 
         // First, let's modify address data so both of John's addresses match a
         // condition
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             // Both of John's addresses are in cities we'll filter for
             // Address 1: 123 Main St, New York (PERSON_ID=1)
             // Address 2: 456 Oak Ave, Boston (PERSON_ID=1)
@@ -701,9 +699,9 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter on association with multiple matches still returns person once")
-    void testPureAssociationMultipleMatchesOneResult() throws SQLException {
+    void testPureAssociationMultipleMatchesOneResult() {
         // Add a second 'Main' address for John to test no explosion
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("INSERT INTO T_ADDRESS VALUES (100, 1, '999 Main Blvd', 'Seattle')");
         }
 
@@ -732,7 +730,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         assertEquals(1, count, "John should appear exactly once despite multiple matching addresses");
 
         // Cleanup
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DELETE FROM T_ADDRESS WHERE ID = 100");
         }
     }
@@ -767,9 +765,9 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Multi-column join: EXISTS filter with AND join condition")
-    void testMultiColumnJoinExistsFilter() throws SQLException {
+    void testMultiColumnJoinExistsFilter() {
         // Create tables with a composite key relationship
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("CREATE TABLE T_EMP_MC (ID INTEGER, DEPT_CODE VARCHAR(10), REGION VARCHAR(10), NAME VARCHAR(100))");
             stmt.execute("CREATE TABLE T_DEPT_MC (ID INTEGER, DEPT_CODE VARCHAR(10), REGION VARCHAR(10), DEPT_NAME VARCHAR(100))");
             stmt.execute("INSERT INTO T_EMP_MC VALUES (1, 'ENG', 'US', 'Alice'), (2, 'ENG', 'EU', 'Bob'), (3, 'SALES', 'US', 'Carol')");
@@ -826,7 +824,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         assertEquals(1, result.rows().size(), "Only Alice is in US Engineering");
         assertEquals("Alice", result.rows().get(0).get(0));
 
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE T_EMP_MC");
             stmt.execute("DROP TABLE T_DEPT_MC");
         }
@@ -834,9 +832,9 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Multi-column join: LEFT JOIN projection with AND join condition")
-    void testMultiColumnJoinProjection() throws SQLException {
+    void testMultiColumnJoinProjection() {
         // Create tables with a composite key relationship
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("CREATE TABLE T_EMP_MC2 (ID INTEGER, DEPT_CODE VARCHAR(10), REGION VARCHAR(10), NAME VARCHAR(100))");
             stmt.execute("CREATE TABLE T_DEPT_MC2 (ID INTEGER, DEPT_CODE VARCHAR(10), REGION VARCHAR(10), DEPT_NAME VARCHAR(100))");
             stmt.execute("INSERT INTO T_EMP_MC2 VALUES (1, 'ENG', 'US', 'Alice'), (2, 'ENG', 'EU', 'Bob')");
@@ -899,7 +897,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         assertEquals("US Engineering", empToDept.get("Alice"), "Alice should match US Engineering");
         assertEquals("EU Engineering", empToDept.get("Bob"), "Bob should match EU Engineering");
 
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE T_EMP_MC2");
             stmt.execute("DROP TABLE T_DEPT_MC2");
         }
@@ -913,7 +911,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("Demonstrate: INNER JOIN causes row explosion on to-many")
-    void testDemonstrateRowExplosionWithJoin() throws SQLException {
+    void testDemonstrateRowExplosionWithJoin() {
         // BAD: Using INNER JOIN for filtering (causes row explosion)
         // This is what we DON'T want the Pure compiler to generate
         String wrongJoinSql = """
@@ -923,14 +921,14 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 WHERE "a"."CITY" = 'New York' OR "a"."CITY" = 'Boston'
                 """;
 
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(wrongJoinSql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(wrongJoinSql)) {
 
             int johnCount = 0;
             int totalCount = 0;
             while (rs.next()) {
                 totalCount++;
-                if ("John".equals(rs.getString("firstName"))) {
+                if ("John".equals(rs.text("firstName"))) {
                     johnCount++;
                 }
             }
@@ -952,14 +950,14 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 )
                 """;
 
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(correctExistsSql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(correctExistsSql)) {
 
             int johnCount = 0;
             int totalCount = 0;
             while (rs.next()) {
                 totalCount++;
-                if ("John".equals(rs.getString("firstName"))) {
+                if ("John".equals(rs.text("firstName"))) {
                     johnCount++;
                 }
             }
@@ -974,7 +972,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure syntax: Class.all()->project()->groupBy()")
     void testPureSyntaxProjectThenGroupBy() throws Exception {
         // GIVEN: Create employee table and data
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EMP");
             stmt.execute("CREATE TABLE T_EMP (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_EMP VALUES (1, 'Engineering', 80000)");
@@ -1083,7 +1081,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         // THEN: Should fail somewhere in the compile/execute pipeline
         assertThrows(Exception.class,
                 () -> {
-                    try (var conn = java.sql.DriverManager.getConnection("jdbc:duckdb:")) {
+                    try (var conn = com.legend.testbackend.TestBackends.platform().openSession()) {
                         Lean.run(model, invalidQuery, "test::TestRuntime", conn);
                     }
                 },
@@ -1141,7 +1139,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Create test data
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EMP");
             stmt.execute("CREATE TABLE T_EMP (ID INTEGER, NAME VARCHAR(100), SAL INTEGER)");
             stmt.execute(
@@ -1214,7 +1212,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Create test data
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EMP");
             stmt.execute("CREATE TABLE T_EMP (ID INTEGER, NAME VARCHAR(100), SAL INTEGER)");
             stmt.execute(
@@ -1291,9 +1289,9 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Setup test data
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "CREATE TABLE T_ADULT (ID INTEGER, NAME VARCHAR(100), AGE INTEGER)");
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "INSERT INTO T_ADULT VALUES (1, 'Alice', 25), (2, 'Bob', 15), (3, 'Charlie', 30)");
 
         // Execute the function body via Execution.run
@@ -1369,9 +1367,9 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Setup test data
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "CREATE TABLE T_WORKER (ID INTEGER, DEPT VARCHAR(50), SALARY INTEGER)");
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "INSERT INTO T_WORKER VALUES (1, 'Engineering', 100000), (2, 'Engineering', 120000), (3, 'Sales', 80000)");
 
         // Execute the function body via Execution.run
@@ -1421,7 +1419,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure Relation: distinct() - remove duplicate rows")
     void testRelationDistinct() throws Exception {
         // GIVEN: Create a table with duplicate data
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_ITEMS");
             stmt.execute("CREATE TABLE T_ITEMS (ID INTEGER, CATEGORY VARCHAR(50), VALUE INTEGER)");
             stmt.execute("INSERT INTO T_ITEMS VALUES (1, 'A', 100)");
@@ -1500,7 +1498,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure Relation: concatenate() - union two relations")
     void testRelationConcatenate() throws Exception {
         // GIVEN: Create two separate tables
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_ACTIVE_USERS");
             stmt.execute("DROP TABLE IF EXISTS T_INACTIVE_USERS");
             stmt.execute("CREATE TABLE T_ACTIVE_USERS (ID INTEGER, NAME VARCHAR(100))");
@@ -1566,7 +1564,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure syntax: groupBy with stdDev() aggregate")
     void testPureSyntaxGroupByWithStdDev() throws Exception {
         // GIVEN: Create employee table with numeric data
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_STATS");
             stmt.execute("CREATE TABLE T_STATS (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             // Engineering: 100000, 90000, 80000 - stddev should be ~10000
@@ -1642,7 +1640,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure syntax: groupBy with variance() aggregate")
     void testPureSyntaxGroupByWithVariance() throws Exception {
         // Reuse T_STATS table from previous test or create it
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_VAR");
             stmt.execute("CREATE TABLE T_VAR (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_VAR VALUES (1, 'Engineering', 100000)");
@@ -1692,7 +1690,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with median() aggregate")
     void testPureSyntaxGroupByWithMedian() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_MED");
             stmt.execute("CREATE TABLE T_MED (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_MED VALUES (1, 'Team', 100000)");
@@ -1741,7 +1739,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with stdDevSample() aggregate")
     void testPureSyntaxGroupByWithStdDevSample() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_STDDEV_SAMP");
             stmt.execute("CREATE TABLE T_STDDEV_SAMP (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_STDDEV_SAMP VALUES (1, 'Team', 100000)");
@@ -1787,7 +1785,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with stdDevPopulation() aggregate")
     void testPureSyntaxGroupByWithStdDevPopulation() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_STDDEV_POP");
             stmt.execute("CREATE TABLE T_STDDEV_POP (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_STDDEV_POP VALUES (1, 'Team', 100000)");
@@ -1834,7 +1832,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with varianceSample() aggregate")
     void testPureSyntaxGroupByWithVarianceSample() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_VAR_SAMP");
             stmt.execute("CREATE TABLE T_VAR_SAMP (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_VAR_SAMP VALUES (1, 'Team', 100000)");
@@ -1880,7 +1878,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with variancePopulation() aggregate")
     void testPureSyntaxGroupByWithVariancePopulation() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_VAR_POP");
             stmt.execute("CREATE TABLE T_VAR_POP (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             stmt.execute("INSERT INTO T_VAR_POP VALUES (1, 'Team', 100000)");
@@ -1927,7 +1925,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with corr() bi-variate aggregate (correlation)")
     void testPureSyntaxGroupByWithCorr() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_CORR");
             stmt.execute("CREATE TABLE T_CORR (ID INTEGER, DEPT VARCHAR, SAL INTEGER, YEARS INTEGER)");
             // Strong positive correlation: salary increases with years
@@ -1979,7 +1977,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with covarSample() bi-variate aggregate")
     void testPureSyntaxGroupByWithCovarSample() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_COVAR_SAMP");
             stmt.execute("CREATE TABLE T_COVAR_SAMP (ID INTEGER, DEPT VARCHAR, SAL INTEGER, YEARS INTEGER)");
             // Perfect positive covariance: salary increases with years
@@ -2030,7 +2028,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with covarPopulation() bi-variate aggregate")
     void testPureSyntaxGroupByWithCovarPopulation() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_COVAR_POP");
             stmt.execute("CREATE TABLE T_COVAR_POP (ID INTEGER, DEPT VARCHAR, SAL INTEGER, YEARS INTEGER)");
             // Perfect positive covariance: salary increases with years
@@ -2081,7 +2079,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with percentile-continuous() ordered-set aggregate")
     void testPureSyntaxGroupByWithPercentileContinuous() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_PERCENTILE");
             stmt.execute("CREATE TABLE T_PERCENTILE (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             // Engineering: 80k, 90k, 100k -> median = 90k
@@ -2143,7 +2141,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: groupBy with percentile-discrete() ordered-set aggregate")
     void testPureSyntaxGroupByWithPercentileDiscrete() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_PERCENTILE_DISC");
             stmt.execute("CREATE TABLE T_PERCENTILE_DISC (ID INTEGER, DEPT VARCHAR, SAL INTEGER)");
             // Engineering: 80k, 90k, 100k -> Q3 (75th percentile) discrete = 100k
@@ -2196,7 +2194,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: date extraction functions (year, month, dayOfMonth)")
     void testPureSyntaxDateExtraction() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DATE_TEST");
             stmt.execute("CREATE TABLE T_DATE_TEST (ID INTEGER, NAME VARCHAR, BIRTH_DATE DATE)");
             stmt.execute("INSERT INTO T_DATE_TEST VALUES (1, 'Alice', '1990-06-15')");
@@ -2268,7 +2266,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: time extraction functions (hour, minute, second)")
     void testPureSyntaxTimeExtraction() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_TIME_TEST");
             stmt.execute("CREATE TABLE T_TIME_TEST (ID INTEGER, NAME VARCHAR, EVENT_TIME TIMESTAMP)");
             stmt.execute("INSERT INTO T_TIME_TEST VALUES (1, 'Meeting', '2024-06-15 14:30:45')");
@@ -2331,7 +2329,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: quarter() date extraction")
     void testPureSyntaxQuarterExtraction() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_QUARTER_TEST");
             stmt.execute("CREATE TABLE T_QUARTER_TEST (ID INTEGER, SALE_DATE DATE, AMOUNT INTEGER)");
             stmt.execute("INSERT INTO T_QUARTER_TEST VALUES (1, '2024-02-15', 1000)"); // Q1
@@ -2386,7 +2384,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: dayOfWeek() and dayOfYear() extraction")
     void testPureSyntaxDayOfWeekAndYear() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DOW_TEST");
             stmt.execute("CREATE TABLE T_DOW_TEST (ID INTEGER, EVENT_DATE DATE)");
             // 2024-01-01 is a Monday (DOW=1), and it's day 1 of the year
@@ -2442,7 +2440,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: weekOfYear() extraction")
     void testPureSyntaxWeekOfYear() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_WEEK_TEST");
             stmt.execute("CREATE TABLE T_WEEK_TEST (ID INTEGER, EVENT_DATE DATE)");
             // First week of January
@@ -2496,7 +2494,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: StrictDate and DateTime types")
     void testPureSyntaxStrictDateAndDateTime() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DATETIME_TEST");
             stmt.execute(
                     "CREATE TABLE T_DATETIME_TEST (ID INTEGER, NAME VARCHAR, BIRTH_DATE DATE, LAST_LOGIN TIMESTAMP)");
@@ -2558,7 +2556,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: now() and today() current date functions")
     void testPureSyntaxNowAndToday() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_NOW_TEST");
             stmt.execute("CREATE TABLE T_NOW_TEST (ID INTEGER, NAME VARCHAR)");
             stmt.execute("INSERT INTO T_NOW_TEST VALUES (1, 'Test')");
@@ -2609,7 +2607,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: firstDayOfMonth() date truncation")
     void testPureSyntaxFirstDayOfMonth() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_FIRST_DAY_TEST");
             stmt.execute("CREATE TABLE T_FIRST_DAY_TEST (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_FIRST_DAY_TEST VALUES (1, '2024-06-15')");
@@ -2661,7 +2659,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: firstDayOfYear() and firstDayOfQuarter() truncation")
     void testPureSyntaxFirstDayOfYearAndQuarter() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_TRUNC_TEST");
             stmt.execute("CREATE TABLE T_TRUNC_TEST (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_TRUNC_TEST VALUES (1, '2024-05-15')"); // Q2, mid-year
@@ -2711,7 +2709,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: dateDiff() date difference")
     void testPureSyntaxDateDiff() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DATE_DIFF_TEST");
             stmt.execute("CREATE TABLE T_DATE_DIFF_TEST (ID INTEGER, START_DATE DATE, END_DATE DATE)");
             stmt.execute("INSERT INTO T_DATE_DIFF_TEST VALUES (1, '2024-01-01', '2024-01-10')"); // 9 days
@@ -2763,7 +2761,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: adjust() date arithmetic")
     void testPureSyntaxAdjust() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_ADJUST_TEST");
             stmt.execute("CREATE TABLE T_ADJUST_TEST (ID INTEGER, BASE_DATE DATE)");
             stmt.execute("INSERT INTO T_ADJUST_TEST VALUES (1, '2024-01-15')");
@@ -2814,7 +2812,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     void testDateLiteralAdjustMethodCall() throws Exception {
         // This matches the PCT pattern: |%2016-02-29->adjust(10, DurationUnit.DAYS)
         // Create test data so we can test the relation path
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_ADJUST_METHOD_TEST");
             stmt.execute("CREATE TABLE T_ADJUST_METHOD_TEST (ID INTEGER, BASE_DATE DATE)");
             stmt.execute("INSERT INTO T_ADJUST_METHOD_TEST VALUES (1, '2024-01-15')");
@@ -2883,10 +2881,10 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         System.out.println("1. Positive days: " + sql);
         assertTrue(sql.contains("to_days(") || sql.contains("* INTERVAL"),
                 "interval arithmetic present (to_days(n) is core's spelling): " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1));
+            System.out.println("   Result: " + rs.value(1));
         }
 
         // Test 2: Negative amount (subtract hours)
@@ -2895,70 +2893,70 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         System.out.println("2. Negative hours: " + sql);
         assertTrue(sql.contains("to_hours(") || sql.contains("INTERVAL '1' HOUR"),
                 "Should use HOUR interval arithmetic: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 09:00:00
+            System.out.println("   Result: " + rs.value(1)); // Expected: 09:00:00
         }
 
         // Test 3: Minutes
         sql = generateSql(
                 "|%2024-01-15T12:30:00->meta::pure::functions::date::adjust(45, meta::pure::functions::date::DurationUnit.MINUTES)");
         System.out.println("3. Minutes: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 13:15:00
+            System.out.println("   Result: " + rs.value(1)); // Expected: 13:15:00
         }
 
         // Test 4: Seconds
         sql = generateSql(
                 "|%2024-01-15T12:00:00->meta::pure::functions::date::adjust(90, meta::pure::functions::date::DurationUnit.SECONDS)");
         System.out.println("4. Seconds: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 12:01:30
+            System.out.println("   Result: " + rs.value(1)); // Expected: 12:01:30
         }
 
         // Test 5: Milliseconds
         sql = generateSql(
                 "|%2024-01-15T12:00:00.000->meta::pure::functions::date::adjust(500, meta::pure::functions::date::DurationUnit.MILLISECONDS)");
         System.out.println("5. Milliseconds: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 12:00:00.500
+            System.out.println("   Result: " + rs.value(1)); // Expected: 12:00:00.500
         }
 
         // Test 6: Microseconds (newly added)
         sql = generateSql(
                 "|%2024-01-15T12:00:00.000000->meta::pure::functions::date::adjust(1, meta::pure::functions::date::DurationUnit.MICROSECONDS)");
         System.out.println("6. Microseconds: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1));
+            System.out.println("   Result: " + rs.value(1));
         }
 
         // Test 7: Months
         sql = generateSql(
                 "|%2024-01-15->meta::pure::functions::date::adjust(3, meta::pure::functions::date::DurationUnit.MONTHS)");
         System.out.println("7. Months: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 2024-04-15
+            System.out.println("   Result: " + rs.value(1)); // Expected: 2024-04-15
         }
 
         // Test 8: Years
         sql = generateSql(
                 "|%2024-01-15->meta::pure::functions::date::adjust(2, meta::pure::functions::date::DurationUnit.YEARS)");
         System.out.println("8. Years: " + sql);
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 2026-01-15
+            System.out.println("   Result: " + rs.value(1)); // Expected: 2026-01-15
         }
 
         // Test 9: Partial date - year-month only (should default to first of month)
@@ -2966,10 +2964,10 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 "|%2024-03->meta::pure::functions::date::adjust(1, meta::pure::functions::date::DurationUnit.MONTHS)");
         System.out.println("9. Partial date (year-month): " + sql);
         assertTrue(sql.contains("DATE '2024-03-01'"), "Year-month should default to -01");
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 2024-04-01
+            System.out.println("   Result: " + rs.value(1)); // Expected: 2024-04-01
         }
 
         // Test 10: Partial date - year only (should default to Jan 1)
@@ -2977,10 +2975,10 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
                 "|%2024->meta::pure::functions::date::adjust(6, meta::pure::functions::date::DurationUnit.MONTHS)");
         System.out.println("10. Partial date (year only): " + sql);
         assertTrue(sql.contains("DATE '2024-01-01'"), "Year only should default to -01-01");
-        try (Statement stmt = connection.createStatement();
-                ResultSet rs = stmt.executeQuery(sql)) {
+        try (Fixture stmt = Fixture.on(connection);
+                Fixture.Read rs = stmt.read(sql)) {
             assertTrue(rs.next());
-            System.out.println("   Result: " + rs.getObject(1)); // Expected: 2024-07-01
+            System.out.println("   Result: " + rs.value(1)); // Expected: 2024-07-01
         }
 
         System.out.println("=== All adjust() tests passed ===");
@@ -2989,7 +2987,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: toEpochValue() converts date to unix timestamp")
     void testPureSyntaxToEpochValue() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EPOCH_TEST");
             stmt.execute("CREATE TABLE T_EPOCH_TEST (ID INTEGER, EVENT_DATE TIMESTAMP)");
             // 2024-01-01 00:00:00 UTC = 1704067200 seconds since epoch
@@ -3036,7 +3034,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: fromEpochValue() converts unix timestamp to date")
     void testPureSyntaxFromEpochValue() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_FROM_EPOCH_TEST");
             stmt.execute("CREATE TABLE T_FROM_EPOCH_TEST (ID INTEGER, EPOCH_SECONDS BIGINT)");
             // 1704067200 = 2024-01-01 00:00:00 UTC
@@ -3083,7 +3081,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: isOnDay() compares dates at day level")
     void testPureSyntaxIsOnDay() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DATE_COMPARE");
             stmt.execute("CREATE TABLE T_DATE_COMPARE (ID INTEGER, DATE1 TIMESTAMP, DATE2 TIMESTAMP)");
             // Same day (different times)
@@ -3133,7 +3131,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: isAfterDay() and isBeforeDay()")
     void testPureSyntaxIsAfterBeforeDay() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_AFTER_BEFORE");
             stmt.execute("CREATE TABLE T_AFTER_BEFORE (ID INTEGER, DATE1 DATE, DATE2 DATE)");
             stmt.execute("INSERT INTO T_AFTER_BEFORE VALUES (1, '2024-01-20', '2024-01-15')");
@@ -3183,7 +3181,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: isOnOrAfterDay() and isOnOrBeforeDay()")
     void testPureSyntaxIsOnOrAfterBeforeDay() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_ON_OR");
             stmt.execute("CREATE TABLE T_ON_OR (ID INTEGER, DATE1 DATE, DATE2 DATE)");
             // Same day
@@ -3235,7 +3233,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: datePart() extracts date from datetime")
     void testPureSyntaxDatePart() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DATEPART");
             stmt.execute("CREATE TABLE T_DATEPART (ID INTEGER, EVENT_TIME TIMESTAMP)");
             stmt.execute("INSERT INTO T_DATEPART VALUES (1, '2024-03-15 14:30:45')");
@@ -3282,7 +3280,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: firstHourOfDay() truncates to midnight")
     void testPureSyntaxFirstHourOfDay() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_FIRST_HOUR");
             stmt.execute("CREATE TABLE T_FIRST_HOUR (ID INTEGER, EVENT_TIME TIMESTAMP)");
             stmt.execute("INSERT INTO T_FIRST_HOUR VALUES (1, '2024-03-15 14:30:45')");
@@ -3329,7 +3327,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: timeBucket() calculates time buckets")
     void testPureSyntaxTimeBucket() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_TIMEBUCKET");
             stmt.execute("CREATE TABLE T_TIMEBUCKET (ID INTEGER, EVENT_TIME TIMESTAMP)");
             stmt.execute("INSERT INTO T_TIMEBUCKET VALUES (1, '2024-01-31 00:32:34')");
@@ -3383,7 +3381,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: timeBucket() with day buckets")
     void testPureSyntaxTimeBucketDays() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_TIMEBUCKET_DAYS");
             stmt.execute("CREATE TABLE T_TIMEBUCKET_DAYS (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_TIMEBUCKET_DAYS VALUES (1, '2024-01-05')");
@@ -3434,7 +3432,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: monthNumber() extracts month as integer 1-12")
     void testPureSyntaxMonthNumber() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_MONTH");
             stmt.execute("CREATE TABLE T_MONTH (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_MONTH VALUES (1, '2024-01-15')");
@@ -3484,7 +3482,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: quarterNumber() extracts quarter as integer 1-4")
     void testPureSyntaxQuarterNumber() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_QUARTER");
             stmt.execute("CREATE TABLE T_QUARTER (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_QUARTER VALUES (1, '2024-02-15')"); // Q1
@@ -3536,7 +3534,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: min() and max() for dates")
     void testPureSyntaxMinMaxDates() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_MINMAX_DATE");
             stmt.execute("CREATE TABLE T_MINMAX_DATE (ID INTEGER, DATE1 DATE, DATE2 DATE)");
             stmt.execute("INSERT INTO T_MINMAX_DATE VALUES (1, '2024-01-15', '2024-03-20')"); // min=Jan, max=Mar
@@ -3585,7 +3583,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: isLeapYear() check")
     void testPureSyntaxIsLeap() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_LEAP");
             stmt.execute("CREATE TABLE T_LEAP (ID INTEGER, YEAR_VAL INTEGER)");
             stmt.execute("INSERT INTO T_LEAP VALUES (1, 2024)"); // Leap year
@@ -3597,12 +3595,12 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         // Note: DuckDB doesn't have a native isleap function, but we could use
         // (year % 4 = 0 AND (year % 100 != 0 OR year % 400 = 0))
         // For now, just test using DuckDB SQL directly
-        try (Statement stmt = connection.createStatement();
-                var rs = stmt.executeQuery(
+        try (Fixture stmt = Fixture.on(connection);
+                var rs = stmt.read(
                         "SELECT YEAR_VAL, (YEAR_VAL % 4 = 0 AND (YEAR_VAL % 100 != 0 OR YEAR_VAL % 400 = 0)) AS is_leap FROM T_LEAP")) {
             while (rs.next()) {
-                int year = rs.getInt("YEAR_VAL");
-                boolean isLeap = rs.getBoolean("is_leap");
+                int year = (int) rs.integer("YEAR_VAL");
+                boolean isLeap = rs.truth("is_leap");
                 System.out.printf("  Year %d: isLeap=%s%n", year, isLeap);
             }
         }
@@ -3611,7 +3609,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: dayOfWeekNumber() returns 1-7 (Monday=1)")
     void testPureSyntaxDayOfWeekNumber() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DOW");
             stmt.execute("CREATE TABLE T_DOW (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_DOW VALUES (1, '2024-01-15')"); // Monday
@@ -3663,7 +3661,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @Test
     @DisplayName("Pure syntax: dayOfYear() returns day number 1-366")
     void testPureSyntaxDayOfYear() throws Exception {
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_DOY");
             stmt.execute("CREATE TABLE T_DOY (ID INTEGER, EVENT_DATE DATE)");
             stmt.execute("INSERT INTO T_DOY VALUES (1, '2024-01-01')"); // Day 1
@@ -4207,7 +4205,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure: Date literal %2024-01-15 in filter")
     void testDateLiteralInFilter() throws Exception {
         // GIVEN: Create employee table with hire dates
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EMPLOYEE");
             stmt.execute("""
                         CREATE TABLE T_EMPLOYEE (
@@ -4272,7 +4270,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure: Date literal comparison %2024-01-01 in range filter")
     void testDateLiteralRangeFilter() throws Exception {
         // Reuse table from previous test
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EMPLOYEE");
             stmt.execute("""
                         CREATE TABLE T_EMPLOYEE (
@@ -4337,7 +4335,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure: Date literal in Relation API")
     void testDateLiteralInRelationApi() throws Exception {
         // Create a simple table for testing with dates
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_EVENTS");
             stmt.execute("""
                         CREATE TABLE T_EVENTS (
@@ -4381,7 +4379,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure: DateTime literal %2024-01-15T10:30:00 in filter")
     void testDateTimeLiteralInFilter() throws Exception {
         // GIVEN: Create table with timestamp column
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_APPOINTMENTS");
             stmt.execute("""
                         CREATE TABLE T_APPOINTMENTS (
@@ -4447,7 +4445,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     @DisplayName("Pure: DateTime comparison with > operator")
     void testDateTimeComparisonOperator() throws Exception {
         // Reuse table from previous test
-        try (Statement stmt = connection.createStatement()) {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("DROP TABLE IF EXISTS T_APPOINTMENTS");
             stmt.execute("""
                         CREATE TABLE T_APPOINTMENTS (
@@ -4514,7 +4512,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("select() with no arguments returns all columns (SELECT *)")
-    void testSelectAllColumns() throws SQLException {
+    void testSelectAllColumns() {
         // This matches the PCT pattern: #TDS...#->select()
         String pureQuery = """
                 #TDS
@@ -4535,7 +4533,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("select(~col) selects specific column")
-    void testSelectSpecificColumn() throws SQLException {
+    void testSelectSpecificColumn() {
         String pureQuery = """
                 #TDS
                     val, str, other
@@ -4555,7 +4553,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("select(~[col1, col2]) selects multiple columns")
-    void testSelectMultipleColumns() throws SQLException {
+    void testSelectMultipleColumns() {
         String pureQuery = """
                 #TDS
                     val, str, other
@@ -4577,7 +4575,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     // ========================================
 
     @Test
-    void testAsOfJoinSimple() throws SQLException {
+    void testAsOfJoinSimple() {
         // GIVEN: Two TDS literals - trades and quotes with timestamps
         // Trade times: 10:30, 11:30, 12:30
         // Quote times: 10:15, 10:45, 11:15, 12:00, 12:45
@@ -4614,7 +4612,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testAsOfJoinWithKeyMatch() throws SQLException {
+    void testAsOfJoinWithKeyMatch() {
         // GIVEN: Trades and quotes with symbol keys
         // Each trade should match with the most recent quote for the SAME symbol
 
@@ -4649,7 +4647,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testAsOfJoinSqlGeneration() throws SQLException {
+    void testAsOfJoinSqlGeneration() {
         // Verify the generated SQL syntax is correct for ASOF join
         String pureQuery = """
                 #TDS
@@ -4677,7 +4675,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     // ========================================
 
     @Test
-    void testAggregateSimple() throws SQLException {
+    void testAggregateSimple() {
         // GIVEN: A TDS with numeric values to sum
         String pureQuery = """
                 #TDS
@@ -4706,7 +4704,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Expected: SUM(id) OVER() as col1, SUM(grp) OVER() as col2
      */
     @Test
-    void testOlapAggregateNoWindowMultipleColumns() throws SQLException {
+    void testOlapAggregateNoWindowMultipleColumns() {
         // Same data as PCT test
         String pureQuery = """
                 #TDS
@@ -4752,7 +4750,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testAggregateMultipleColumns() throws SQLException {
+    void testAggregateMultipleColumns() {
         // GIVEN: A TDS with values for multiple aggregations
         String pureQuery = """
                 #TDS
@@ -4773,7 +4771,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void aFilterOfAnAggregateWithNoKeysFiltersItsOneRow() throws SQLException {
+    void aFilterOfAnAggregateWithNoKeysFiltersItsOneRow() {
         // an aggregate with no group keys is one row; a filter that reads no column filters that row, not the rows
         // aggregated (merged into the aggregate's WHERE, a false filter answered one row: #SQL's HAVING 1 = 0)
         String source = """
@@ -4789,7 +4787,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void anAggregateOfAnAggregateWithNoKeysCountsItsOneRow() throws SQLException {
+    void anAggregateOfAnAggregateWithNoKeysCountsItsOneRow() {
         // merged into the first aggregate, the second counted the three rows the first read, not its one row (a
         // second aggregate that reads the first's column was isolated already: the read cannot be merged)
         var result = executeRelation("""
@@ -4804,7 +4802,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void aColumnThatReadsNoneOfAnAggregateWithNoKeysKeepsItsOneRow() throws SQLException {
+    void aColumnThatReadsNoneOfAnAggregateWithNoKeysKeepsItsOneRow() {
         // merged into the aggregate, a projection that dropped its aggregate read a row per row (the review, 2026-10-14)
         String source = """
                 #TDS
@@ -4818,7 +4816,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void twoEmptyColumnsAreEqual() throws SQLException {
+    void twoEmptyColumnsAreEqual() {
         // [] == [] is true in Pure; two empty constant columns, inlined as NULLs, were compared NULL = NULL (never
         // true): #SQL's SELECT NULL INTERSECT SELECT NULL answered no row
         var result = executeRelation("""
@@ -4831,7 +4829,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testAggregateJoinStrings() throws SQLException {
+    void testAggregateJoinStrings() {
         // GIVEN: A TDS with string values to concatenate
         String pureQuery = """
                 #TDS
@@ -4862,7 +4860,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Expected: SUM(id) OVER (PARTITION BY grp)
      */
     @Test
-    void testWindowAggregateWithPartition() throws SQLException {
+    void testWindowAggregateWithPartition() {
         // GIVEN: A TDS with groups for partition testing
         // grp=0: id=10 -> sum=10
         // grp=1: id=2,6,8 -> sum=16
@@ -4923,7 +4921,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Expected: SUM(id) OVER (PARTITION BY grp)
      */
     @Test
-    void testWindowAggregateWithCast() throws SQLException {
+    void testWindowAggregateWithCast() {
         // Same data as PCT test
         String pureQuery = """
                 #TDS
@@ -4980,7 +4978,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * (not cumulative) because of the unbounded frame.
      */
     @Test
-    void testOLAPAggStringWithPartitionAndOrderASCUnboundedWindow() throws SQLException {
+    void testOLAPAggStringWithPartitionAndOrderASCUnboundedWindow() {
         // Exact data from PCT test
         String pureQuery = """
                 #TDS
@@ -5044,7 +5042,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * ~[newCol:...:y|$y->joinStrings(''), other:...:y|$y->plus()])
      */
     @Test
-    void testOLAPAggWithPartitionAndOrderUnboundedWindowMultipleColumns() throws SQLException {
+    void testOLAPAggWithPartitionAndOrderUnboundedWindowMultipleColumns() {
         // Exact data from PCT test
         String pureQuery = """
                 #TDS
@@ -5106,7 +5104,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * ~[newCol:{p,w,r|$p->lead($r).id}, other:{p,w,r|$p->first($w,$r).name}])
      */
     @Test
-    void testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter() throws SQLException {
+    void testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter() {
         // Simplified version of PCT test to verify ORDER BY array parsing
         String pureQuery = """
                 #TDS
@@ -5142,7 +5140,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: extend(~name:c|$c.val->toOne() + 1)
      */
     @Test
-    void testSimpleExtendInt() throws SQLException {
+    void testSimpleExtendInt() {
         String pureQuery = """
                 #TDS
                     val, str
@@ -5186,7 +5184,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * BY "order" DESC)
      */
     @Test
-    void testNthValueWindowFunction() throws SQLException {
+    void testNthValueWindowFunction() {
         String pureQuery = """
                 #TDS
                     id, grp, name
@@ -5221,7 +5219,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: #TDS...#->project(~[col:x|$x.col->toLower()])
      */
     @Test
-    void testRelationProjectWithTransformation() throws SQLException {
+    void testRelationProjectWithTransformation() {
         String pureQuery = """
                 #TDS
                     id, name
@@ -5255,7 +5253,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * {...})->project(~[...])
      */
     @Test
-    void testTdsProjectJoinProject() throws SQLException {
+    void testTdsProjectJoinProject() {
         String pureQuery = """
                 #TDS
                     id, name
@@ -5302,7 +5300,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * ~newCol:...)->filter(x|$x.newCol > n)
      */
     @Test
-    void testDistinctGroupByFilterChain() throws SQLException {
+    void testDistinctGroupByFilterChain() {
         String pureQuery = """
                 #TDS
                     val, str, str2
@@ -5339,7 +5337,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * ~[aggSpec])
      */
     @Test
-    void testGroupByPivot() throws SQLException {
+    void testGroupByPivot() {
         // Simple pivot on TDS
         String pureQuery = """
                 #TDS
@@ -5366,7 +5364,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Mirrors PCT test: test_Extend_Filter_Select_ComplexGroupBy_Pivot
      */
     @Test
-    void testExtendFilterSelectGroupByPivot() throws SQLException {
+    void testExtendFilterSelectGroupByPivot() {
         String pureQuery = """
                 #TDS
                     city, country, year, treePlanted
@@ -5406,7 +5404,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: ->pivot()->extend()
      */
     @Test
-    void testPivotExtend() throws SQLException {
+    void testPivotExtend() {
         // Test that pivot expression is recognized as valid RelationExpression
         String pureQuery = """
                 #TDS
@@ -5443,7 +5441,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: ->pivot()->cast(@Relation)->groupBy()->extend()
      */
     @Test
-    void testPivotCastGroupByExtend() throws SQLException {
+    void testPivotCastGroupByExtend() {
         String pureQuery = """
                 #TDS
                     city, country, year, treePlanted
@@ -5476,7 +5474,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: ->pivot()->cast(@Relation)->filter()
      */
     @Test
-    void testPivotCastFilter() throws SQLException {
+    void testPivotCastFilter() {
         String pureQuery = """
                 #TDS
                     city, country, year, treePlanted
@@ -5507,7 +5505,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * This tests that |1 is correctly handled as an expression, not a column.
      */
     @Test
-    void testPivotWithLiteralCountExpression() throws SQLException {
+    void testPivotWithLiteralCountExpression() {
         String pureQuery = """
                 #TDS
                     city, country, year, treePlanted
@@ -5544,7 +5542,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * This tests that binary expressions are correctly compiled to SQL.
      */
     @Test
-    void testPivotWithComputedMultiplicationExpression() throws SQLException {
+    void testPivotWithComputedMultiplicationExpression() {
         String pureQuery = """
                 #TDS
                     city, country, year, treePlanted, coefficient
@@ -5583,7 +5581,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Not: country_city__|__aggName (which DuckDB would produce natively)
      */
     @Test
-    void testMultiColumnPivotColumnNaming() throws SQLException {
+    void testMultiColumnPivotColumnNaming() {
         // Use data with multiple rows per year to verify aggregation works
         String pureQuery = """
                 #TDS
@@ -5634,7 +5632,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * pivot values.
      */
     @Test
-    void testPivotNullForMissingValues() throws SQLException {
+    void testPivotNullForMissingValues() {
         // Exact data from PCT test - UK only has 2011 data (LDN), no 2012 data
         String pureQuery = """
                 #TDS
@@ -5707,7 +5705,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: let a = #TDS...#; let b = $a->filter(...); $b->filter(...);
      */
     @Test
-    void testLetBindingWithMultipleFilters() throws SQLException {
+    void testLetBindingWithMultipleFilters() {
         String pureQuery = """
                 |let a = #TDS
                     val
@@ -5743,7 +5741,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Bug: only produces 6 rows (one UNION ALL instead of two)
      */
     @Test
-    void testLetBindingWithConcatenateChain() throws SQLException {
+    void testLetBindingWithConcatenateChain() {
         String pureQuery = """
                 |let a = #TDS
                     val, str
@@ -5781,7 +5779,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: #TDS...#->sort(~col->ascending())->groupBy(...)
      */
     @Test
-    void testSortThenGroupBy() throws SQLException {
+    void testSortThenGroupBy() {
         String pureQuery = """
                 #TDS
                     id, grp, name
@@ -5812,7 +5810,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Tests the two-lambda pattern: ~col:x|$x.name:y|$y->joinStrings(',')
      */
     @Test
-    void testGroupByWithJoinStrings() throws SQLException {
+    void testGroupByWithJoinStrings() {
         String pureQuery = """
                 #TDS
                     id, grp, name
@@ -5857,7 +5855,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Pattern: let t = #TDS...#; $t->groupBy(...)
      */
     @Test
-    void testLetBindingWithGroupBy() throws SQLException {
+    void testLetBindingWithGroupBy() {
         String pureQuery = """
                 |let t = #TDS
                     id, grp, name
@@ -5885,7 +5883,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Should compile to: (SELECT COUNT(*) FROM ...) > 0
      */
     @Test
-    void testComparisonOperationAfterSize() throws SQLException {
+    void testComparisonOperationAfterSize() {
         String pureQuery = """
                 |#TDS
                     val, str
@@ -5911,7 +5909,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Tests that size() is recognized as an aggregate function (COUNT).
      */
     @Test
-    void testSizeAsAggregateInGroupBy() throws SQLException {
+    void testSizeAsAggregateInGroupBy() {
         String pureQuery = """
                 |#TDS
                     id, grp, name, employeeNumber
@@ -5950,7 +5948,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Tests that size() maps to COUNT in window context.
      */
     @Test
-    void testSizeAsWindowAggregate() throws SQLException {
+    void testSizeAsWindowAggregate() {
         String pureQuery = """
                 |#TDS
                     id, grp, name
@@ -5989,7 +5987,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Tests that sort array arguments are flattened correctly.
      */
     @Test
-    void testSortWithArrayOfSortSpecs() throws SQLException {
+    void testSortWithArrayOfSortSpecs() {
         String pureQuery = """
                 |#TDS
                     id, name
@@ -6023,7 +6021,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * Tests that descending() is correctly detected.
      */
     @Test
-    void testSortWithDescending() throws SQLException {
+    void testSortWithDescending() {
         String pureQuery = """
                 |#TDS
                     id, name
@@ -6057,7 +6055,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      * wasn't creating an empty context when context was null.
      */
     @Test
-    void testCollectionMapWithAt() throws SQLException {
+    void testCollectionMapWithAt() {
         // GIVEN: A Pure query that uses map() with a lambda, then at()
         String pureQuery = "|['a', 'b', 'c']->map(x: String[1]|$x + 'z')->at(0)";
 
@@ -6081,7 +6079,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant array column with reverse - toMany(@Integer)->reverse()->toVariant()")
-    void testVariantArrayColumn_reverse() throws SQLException {
+    void testVariantArrayColumn_reverse() {
         // GIVEN: The exact Pure expression from PCT
         String pureQuery = """
                 |#TDS
@@ -6123,7 +6121,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant array column with sort - toMany(@Integer)->sort()->toVariant()")
-    void testVariantArrayColumn_sort() throws SQLException {
+    void testVariantArrayColumn_sort() {
         // GIVEN: The exact Pure expression from PCT
         String pureQuery = """
                 |#TDS
@@ -6168,7 +6166,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant index extraction with filter - get(0)->to(@Integer)")
-    void testVariantColumn_indexExtraction_filter() throws SQLException {
+    void testVariantColumn_indexExtraction_filter() {
         // GIVEN: The exact Pure expression from PCT
         String pureQuery = """
                 |#TDS
@@ -6216,7 +6214,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant collection filter - toMany(@Integer)->filter(t|mod(2)==0)->toVariant()")
-    void testVariantColumn_filter() throws SQLException {
+    void testVariantColumn_filter() {
         // GIVEN: The exact Pure expression from PCT
         String pureQuery = """
                 |#TDS
@@ -6262,7 +6260,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant JSON object key extraction - get('key')")
-    void testVariantColumn_keyExtraction() throws SQLException {
+    void testVariantColumn_keyExtraction() {
         // GIVEN: JSON objects with escaped quotes in TDS literal
         String pureQuery = """
                 |#TDS
@@ -6306,7 +6304,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Variant function composition with filter - user-defined Pure function inlining")
-    void testVariantColumn_functionComposition() throws SQLException {
+    void testVariantColumn_functionComposition() {
         // GIVEN: TDS with integer arrays, filter using a user-defined Pure function
         // The function testVariantColumn_functionComposition_filterValues filters to
         // evens and checks size == 2
@@ -6355,7 +6353,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
      */
     @Test
     @DisplayName("PCT: Relation write() returns count of rows written")
-    void testRelationWrite() throws SQLException {
+    void testRelationWrite() {
         // GIVEN: A TDS with 5 rows, write to an accessor
         String pureQuery = """
                 |#TDS
@@ -6389,7 +6387,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     // ========================================
 
     @Test
-    void testMaxNumbers_preservesIntegerType() throws SQLException {
+    void testMaxNumbers_preservesIntegerType() {
         // PCT: |1.23->meta::pure::functions::math::max(2) -- a Float and an Integer ordered against each other: refused
         // by the one equality's rule (B3 step 5, the user's ruling of 2026-11-24: ordering is held to it); PCT's own
         // run answers it at legend-pure's door. A list of both kinds is ordered when it runs (greatest, below).
@@ -6400,7 +6398,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testMinNumbers_preservesOriginalType() throws SQLException {
+    void testMinNumbers_preservesOriginalType() {
         // PCT: |2->meta::pure::functions::math::min(1.23) -- refused by the one equality's rule (B3 step 5), as max above
         com.legend.error.ModelException refused = org.junit.jupiter.api.Assertions.assertThrows(
                 com.legend.error.ModelException.class, () -> Lean.run(getCompletePureModelWithRuntime(),
@@ -6409,7 +6407,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testGreatestNumber_preservesIntegerType() throws SQLException {
+    void testGreatestNumber_preservesIntegerType() {
         // PCT: |[1.23, 2]->meta::pure::functions::collection::greatest()
         // LIST_MAX promotes to DECIMAL, but result 2 was originally Integer
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[1.23, 2]->meta::pure::functions::collection::greatest()", "test::TestRuntime", connection);
@@ -6419,7 +6417,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testLeastNumber_preservesOriginalType() throws SQLException {
+    void testLeastNumber_preservesOriginalType() {
         // PCT: |[4.23, 7.345, 1.0, 3, 4]->meta::pure::functions::collection::least()
         // Result 1.0 should preserve its original Float type
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[4.23, 7.345, 1.0, 3, 4]->meta::pure::functions::collection::least()", "test::TestRuntime", connection);
@@ -6427,7 +6425,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testModeNumber_preservesIntegerType() throws SQLException {
+    void testModeNumber_preservesIntegerType() {
         // PCT: |[3, 3.0, 3, 2, 2]->meta::pure::functions::math::mode()
         // LIST_AGGR mode promotes to DECIMAL, but most frequent value 3 was Integer
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[3, 3.0, 3, 2, 2]->meta::pure::functions::math::mode()", "test::TestRuntime", connection);
@@ -6439,7 +6437,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     // Regression: stdDev/variance are NOT value-selecting — must NOT match back to
     // input args
     @Test
-    void testStdDevSample_doesNotMatchInputArgs() throws SQLException {
+    void testStdDevSample_doesNotMatchInputArgs() {
         // PCT: |[1, 2, 3]->meta::pure::functions::math::stdDevSample()
         // DuckDB returns 1 (INTEGER), but Pure expects 1.0 (Float)
         // Value-matching must NOT convert this to Integer
@@ -6449,7 +6447,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testStdDevSample_negativeNumbers() throws SQLException {
+    void testStdDevSample_negativeNumbers() {
         // PCT: |[-5, 0, 5]->meta::pure::functions::math::stdDevSample()
         // DuckDB returns 5 (INTEGER), but Pure expects 5.0 (Float)
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[-5, 0, 5]->meta::pure::functions::math::stdDevSample()", "test::TestRuntime", connection);
@@ -6458,7 +6456,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testVarianceSample_doesNotMatchInputArgs() throws SQLException {
+    void testVarianceSample_doesNotMatchInputArgs() {
         // PCT: |[2, 4, 6]->meta::pure::functions::math::varianceSample()
         // DuckDB returns 4 (INTEGER), but Pure expects 4.0 (Float)
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[2, 4, 6]->meta::pure::functions::math::varianceSample()", "test::TestRuntime", connection);
@@ -6467,7 +6465,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testMode_MixedNumericList_returnsDouble() throws SQLException {
+    void testMode_MixedNumericList_returnsDouble() {
         // PCT: |[3, 2, 3.0, 7.0, 2, 2, 3, 2.0,
         // 2.0]->meta::pure::functions::math::mode()
         // Mixed Integer+Float list — mode value is 2 (most frequent)
@@ -6477,7 +6475,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testMode_IntegerOnlyList_returnsLong() throws SQLException {
+    void testMode_IntegerOnlyList_returnsLong() {
         // PCT: |[3, 3, 3, 2, 2]->mode() — Integer-only list → result should stay
         // Integer
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[3, 3, 3, 2, 2]->meta::pure::functions::math::mode()", "test::TestRuntime", connection);
@@ -6486,7 +6484,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testGreatest_MixedDateTypes_preservesStrictDate() throws SQLException {
+    void testGreatest_MixedDateTypes_preservesStrictDate() {
         // PCT: |[%2025-02-09, %2025-04-09, %2025-02-09T01:15:20+0000,
         // %2025-01-10T15:25:30+0000]->greatest()
         // StrictDate %2025-04-09 is greatest — VARIANT preserves original DATE type
@@ -6499,7 +6497,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testGreatest_MixedDateTypes_preservesDateTime() throws SQLException {
+    void testGreatest_MixedDateTypes_preservesDateTime() {
         // PCT: |[%2025-02-10T20:10:20+0000, %2025-02-10]->greatest()
         // DateTime wins — VARIANT preserves original TIMESTAMP type
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[%2025-02-10T20:10:20+0000, %2025-02-10]->meta::pure::functions::collection::greatest()", "test::TestRuntime", connection);
@@ -6509,7 +6507,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testLeast_MixedDateTypes_preservesStrictDate() throws SQLException {
+    void testLeast_MixedDateTypes_preservesStrictDate() {
         // PCT: |[%2025-02-10T20:10:20+0000, %2025-02-10]->least()
         // StrictDate %2025-02-10 is least — VARIANT preserves original DATE type
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[%2025-02-10T20:10:20+0000, %2025-02-10]->meta::pure::functions::collection::least()", "test::TestRuntime", connection);
@@ -6519,7 +6517,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testVariance_Sample_doesNotMatchInputArgs() throws SQLException {
+    void testVariance_Sample_doesNotMatchInputArgs() {
         // PCT: |[2, 4, 6]->meta::pure::functions::math::variance(true)
         // Same as varianceSample - DuckDB returns 4, Pure expects 4.0
         var result = Lean.run(getCompletePureModelWithRuntime(), "|[2, 4, 6]->meta::pure::functions::math::variance(true)", "test::TestRuntime", connection);
@@ -6574,7 +6572,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_CurrentRow_NFollowing")
-    void testPCT_testRows_CurrentRow_NFollowing() throws SQLException {
+    void testPCT_testRows_CurrentRow_NFollowing() {
         String pureQuery = windowFrameQuery("0->meta::pure::functions::relation::rows(1)");
         assertWindowSQL(pureQuery);
         var result = executeRelation(pureQuery);
@@ -6583,7 +6581,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_CurrentRow_UnboundedFollowing")
-    void testPCT_testRows_CurrentRow_UnboundedFollowing() throws SQLException {
+    void testPCT_testRows_CurrentRow_UnboundedFollowing() {
         String pureQuery = windowFrameQuery(
                 "0->meta::pure::functions::relation::rows(meta::pure::functions::relation::unbounded())");
         assertWindowSQL(pureQuery);
@@ -6593,7 +6591,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NFollowing_NFollowing")
-    void testPCT_testRows_NFollowing_NFollowing() throws SQLException {
+    void testPCT_testRows_NFollowing_NFollowing() {
         String pureQuery = windowFrameQuery("1->meta::pure::functions::relation::rows(2)");
         assertWindowSQL(pureQuery);
         var result = executeRelation(pureQuery);
@@ -6602,7 +6600,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NFollowing_UnboundedFollowing")
-    void testPCT_testRows_NFollowing_UnboundedFollowing() throws SQLException {
+    void testPCT_testRows_NFollowing_UnboundedFollowing() {
         String pureQuery = windowFrameQuery(
                 "1->meta::pure::functions::relation::rows(meta::pure::functions::relation::unbounded())");
         assertWindowSQL(pureQuery);
@@ -6612,7 +6610,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NPreceding_CurrentRow")
-    void testPCT_testRows_NPreceding_CurrentRow() throws SQLException {
+    void testPCT_testRows_NPreceding_CurrentRow() {
         String pureQuery = windowFrameQuery("meta::pure::functions::relation::rows(-1, 0)");
         assertWindowSQL(pureQuery);
         var result = executeRelation(pureQuery);
@@ -6621,7 +6619,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NPreceding_NFollowing")
-    void testPCT_testRows_NPreceding_NFollowing() throws SQLException {
+    void testPCT_testRows_NPreceding_NFollowing() {
         String pureQuery = windowFrameQuery("meta::pure::functions::relation::rows(-1, 1)");
         assertWindowSQL(pureQuery);
         var result = executeRelation(pureQuery);
@@ -6630,7 +6628,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NPreceding_NPreceding")
-    void testPCT_testRows_NPreceding_NPreceding() throws SQLException {
+    void testPCT_testRows_NPreceding_NPreceding() {
         String pureQuery = windowFrameQuery("meta::pure::functions::relation::rows(-2, -1)");
         assertWindowSQL(pureQuery);
         var result = executeRelation(pureQuery);
@@ -6639,7 +6637,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_NPreceding_UnboundedFollowing")
-    void testPCT_testRows_NPreceding_UnboundedFollowing() throws SQLException {
+    void testPCT_testRows_NPreceding_UnboundedFollowing() {
         String pureQuery = windowFrameQuery(
                 "meta::pure::functions::relation::rows(-1, meta::pure::functions::relation::unbounded())");
         assertWindowSQL(pureQuery);
@@ -6649,7 +6647,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_UnboundedPreceding_CurrentRow")
-    void testPCT_testRows_UnboundedPreceding_CurrentRow() throws SQLException {
+    void testPCT_testRows_UnboundedPreceding_CurrentRow() {
         String pureQuery = windowFrameQuery(
                 "meta::pure::functions::relation::unbounded()->meta::pure::functions::relation::rows(0)");
         assertWindowSQL(pureQuery);
@@ -6659,7 +6657,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_UnboundedPreceding_NFollowing")
-    void testPCT_testRows_UnboundedPreceding_NFollowing() throws SQLException {
+    void testPCT_testRows_UnboundedPreceding_NFollowing() {
         String pureQuery = windowFrameQuery(
                 "meta::pure::functions::relation::unbounded()->meta::pure::functions::relation::rows(1)");
         assertWindowSQL(pureQuery);
@@ -6669,7 +6667,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testRows_UnboundedPreceding_NPreceding")
-    void testPCT_testRows_UnboundedPreceding_NPreceding() throws SQLException {
+    void testPCT_testRows_UnboundedPreceding_NPreceding() {
         String pureQuery = windowFrameQuery(
                 "meta::pure::functions::relation::unbounded()->meta::pure::functions::relation::rows(-1)");
         assertWindowSQL(pureQuery);
@@ -6679,7 +6677,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testOLAPWithPartitionAndMultipleOrderWindowMultipleColumns")
-    void testPCT_testOLAPWithPartitionAndMultipleOrderWindowMultipleColumns() throws SQLException {
+    void testPCT_testOLAPWithPartitionAndMultipleOrderWindowMultipleColumns() {
         String pureQuery = """
                 |#TDS
                     id, grp, name, height
@@ -6702,7 +6700,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter")
-    void testPCT_testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter() throws SQLException {
+    void testPCT_testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter() {
         String pureQuery = """
                 |#TDS
                     id, grp, name, height
@@ -6727,7 +6725,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Regression: test_Extend_Filter_Select_Pivot_GroupBy_Extend_Sort")
-    void testPCT_test_Extend_Filter_Select_Pivot_GroupBy_Extend_Sort() throws SQLException {
+    void testPCT_test_Extend_Filter_Select_Pivot_GroupBy_Extend_Sort() {
         // the PCT original's own ->toOne() on year and country (relation/tests/composition.pure): a relation
         // column written without a multiplicity is [0..1], as the engine and legend-pure read it (leg 8 step 2)
         String pureQuery = """
@@ -6750,7 +6748,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPAggNoWindowChainedWithSimple - chained OLAP extend + simple extend")
-    void testOLAPAggNoWindowChainedWithSimple() throws SQLException {
+    void testOLAPAggNoWindowChainedWithSimple() {
         String pureQuery = """
                 #TDS
                     id, grp, name
@@ -6783,7 +6781,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPWithMultiplePartitionsAndOrderWindowMultipleColumns - PARTITION BY with ColSpecArray")
-    void testOLAPWithMultiplePartitionsAndOrderWindowMultipleColumns() throws SQLException {
+    void testOLAPWithMultiplePartitionsAndOrderWindowMultipleColumns() {
         // This is the exact failing PCT test. The over(~[grp,grp2]) uses a ColSpecArray
         // for partition columns. lead() and first() operate within each partition.
         String pureQuery = """

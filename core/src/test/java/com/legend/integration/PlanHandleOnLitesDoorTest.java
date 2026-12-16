@@ -3,6 +3,7 @@ package com.legend.integration;
 import com.legend.builtin.NativeFn;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import org.junit.jupiter.api.AfterEach;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Test;
 
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,16 +52,16 @@ class PlanHandleOnLitesDoorTest {
             + "|model::Employee.all()->project([e|$e.name], ['col']), model::EmployeeMapping,"
             + " test::TestRuntime.runtimeValue, [])";
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
     void setUp() throws Exception {
-        connection = LaneFloor.backend().open();
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
     void tearDown() throws Exception {
-        if (connection != null && !connection.isClosed()) {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }

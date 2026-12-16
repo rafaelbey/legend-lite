@@ -160,6 +160,39 @@ final class ArchitectureTest {
     }
 
     /**
+     * <strong>The core names no transport</strong> (the serving path's steps 1 and 2,
+     * docs/designs/2026-12-11-serving-path.md, signed off by the user 2026-12-12). Three halves of one wall:
+     * <ul>
+     *   <li>no class of the product or its edge depends on the JDK's HTTP server ({@code com.sun.net.httpserver}),
+     *       which carried the routes until step 2 and is gone from the product (the warehouse and the SDLC server are
+     *       other modules, with servers of their own, and are not judged here);</li>
+     *   <li>Jetty and slf4j are named by the transport's module alone ({@code com.legend.server.jetty},
+     *       {@code //core:jetty_transport}: the server's five jars, {@code tools/deps}' {@code SERVER_JARS}, have that
+     *       one user);</li>
+     *   <li>and nothing names the module: the server is handed its transport ({@code Transport.Binder}) by the
+     *       module's own {@code Main}, so the core and the edge stand without it.</li>
+     * </ul>
+     */
+    @Test
+    void theCoreNamesNoTransport() {
+        noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage("com.sun.net.httpserver..")
+            .as("the serving path's step 2 (2026-12-12): no class of the product or its edge depends on the JDK's HTTP"
+              + " server -- the routes are carried by the transport the server is handed (server.Transport)")
+            .check(CORE_AND_EDGE_CLASSES);
+        noClasses().that().resideOutsideOfPackage("com.legend.server.jetty..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.eclipse.jetty..", "org.slf4j..")
+            .as("the serving path's step 1 (2026-12-12): Jetty and slf4j are named by the transport's module alone"
+              + " (com.legend.server.jetty)")
+            .check(CORE_AND_EDGE_CLASSES);
+        noClasses().that().resideOutsideOfPackage("com.legend.server.jetty..")
+            .should().dependOnClassesThat().resideInAPackage("com.legend.server.jetty..")
+            .as("the serving path's step 2 (2026-12-12): nothing names the transport's module -- the server is handed"
+              + " its transport, and the module's own Main is what names both")
+            .check(CORE_AND_EDGE_CLASSES);
+    }
+
+    /**
      * <strong>The legend-sql wall (LEGEND_SQL_VISION.md).</strong> The SQL
      * layer is built to stand alone: it must not import the Pure compiler.
      * Frontend types meet SQL types only at the lowering boundary
@@ -1578,10 +1611,16 @@ final class ArchitectureTest {
         PRODUCT_BORROWS_NO_CONNECTION.check(CORE_PROD_CLASSES);
     }
 
-    /** D70 (the rule of {@link #theProductBorrowsNoConnection}): a call or a reference ({@link #invokes}). */
+    /** D70 (the rule of {@link #theProductBorrowsNoConnection}): a call or a reference ({@link #invokesWhere}) of EVERY
+     *  {@code borrowed} overload. Widened 2026-12-10 (A2b's follow-up, the high audit's 3): it named the one-connection
+     *  form alone, and {@code Sessions.borrowed(Connection, FileFolder)}, added for the test side by the same follow-up,
+     *  would have escaped it; matched by owner and name, every overload is caught by construction -- a tightening, no
+     *  pin moved. */
     static final com.tngtech.archunit.lang.ArchRule PRODUCT_BORROWS_NO_CONNECTION = noClasses()
             .that().resideInAPackage("com.legend..")
-            .should().accessTargetWhere(invokes(com.legend.exec.Sessions.class, "borrowed", java.sql.Connection.class))
+            .should().accessTargetWhere(invokesWhere("com.legend.exec.Sessions.borrowed(any)",
+                    a -> a.getTargetOwner().isEquivalentTo(com.legend.exec.Sessions.class)
+                            && a.getName().equals("borrowed")))
             .as("D70: Sessions.borrowed is the test side's door; a product session owns its connection");
 
     /** Public or protected: what a class offers beyond its package. */
@@ -1704,10 +1743,13 @@ final class ArchitectureTest {
      *  ({@code duckdb_load}, {@code postgres_cells}) hold exec classes this rule judges too, and a blacklist left the
      *  root and the judge open to them. The model left the list with exec's model dependency (2026-11-08, the
      *  plan-as-data design's step 7a: exec opens a session from the plan's own connection description; the slice 2
-     *  audit closed the class-level half). */
+     *  audit closed the class-level half). The binding of DuckDB's C library joined it 2026-12-14 (the serving path's
+     *  step 8, PR #276: exec reads DuckDB through {@code //duckdb}, a driver, as it reads the others through JDBC;
+     *  core-layers.txt's exec line names it). */
     static final java.util.Set<String> EXEC_MAY_REACH = java.util.Set.of("com.legend.exec", "com.legend.base",
             "com.legend.json", "com.legend.cache", "com.legend.diagnostics", "com.legend.error",
-            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values");
+            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values",
+            "com.legend.duckdb");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at
      * its widest, five after D71 (the judges and the probes out), none after D72 (the seam-and-wall program's B2: the
@@ -2167,9 +2209,11 @@ final class ArchitectureTest {
 
     /** The seam: the runners, the session owners and the implementations (ProgramRunner since 2026-11-08, the
      *  plan-as-data design's step 3, the user's ruling: the runner's program half, its own target until step 9's S8 folded it into exec -- the program's
-     *  transaction bracket and snapshot, as the runner took them before the split). */
+     *  transaction bracket and snapshot, as the runner took them before the split). DuckDB's since 2026-12-14 (the
+     *  serving path's step 8: DuckDB read through its C library, never its JDBC driver): its implementation,
+     *  {@code DuckDbStatements}, and the session owner that makes it, {@code DuckDbSessions}, as MongoDB's are. */
     static final String SESSION_SEAM = "com\\.legend\\.exec\\.(PlanRunner|ProgramRunner|PlanSessions|Sessions"
-            + "|JdbcStatements|MongoDbStatements|Statements)(\\$.*)?";
+            + "|JdbcStatements|MongoDbStatements|DuckDbStatements|DuckDbSessions|Statements)(\\$.*)?";
 
     /** THE DOORS (the rule of {@link #theRunnerIsTheOneCallerOfTheSessionsStatements}). */
     static final com.tngtech.archunit.lang.ArchRule RUNNER_IS_THE_ONE_CALLER = noClasses()
@@ -2211,6 +2255,12 @@ final class ArchitectureTest {
             .orShould().accessTargetWhere(invokes(StrictMath.class, "random"))
             // SecureRandom and ThreadLocalRandom are Randoms
             .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            // and each by its name: the import holds the product's classes, not the JDK's, so a JDK class's supertype
+            // is unknown to it and ThreadLocalRandom passed the line above (2026-12-13, PR #276: the pool's lifetime
+            // spread drew from it, seen by reading the rule's words; the planted Drawn and DrawnSecurely show it bites)
+            .orShould().dependOnClassesThat().belongToAnyOf(java.util.Random.class, java.util.SplittableRandom.class,
+                    java.util.concurrent.ThreadLocalRandom.class, java.security.SecureRandom.class,
+                    java.util.random.RandomGenerator.class)
             .as("exec makes no value of its own: an execution's id is its door's (Execution, TestExecution), passed in"
                     + " and bound, never made by exec, the test's run, the result library or the run's scope -- not"
                     + " drawn at random, built, parsed nor named");
@@ -2281,6 +2331,12 @@ final class ArchitectureTest {
                     a -> a.getName().equals("now") && a.getTargetOwner().getPackageName().equals("java.time")))
             // SecureRandom and ThreadLocalRandom are Randoms
             .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            // and each by its name: the import holds the product's classes, not the JDK's, so a JDK class's supertype
+            // is unknown to it and ThreadLocalRandom passed the line above (2026-12-13, PR #276: the pool's lifetime
+            // spread drew from it, seen by reading the rule's words; the planted Drawn and DrawnSecurely show it bites)
+            .orShould().dependOnClassesThat().belongToAnyOf(java.util.Random.class, java.util.SplittableRandom.class,
+                    java.util.concurrent.ThreadLocalRandom.class, java.security.SecureRandom.class,
+                    java.util.random.RandomGenerator.class)
             .as("planning makes no value of its own: the same model and query plan to the same plan, byte for byte");
     }
 
@@ -2318,7 +2374,9 @@ final class ArchitectureTest {
                 com.legend.exec.PlantedRandomUuid.Built.class, com.legend.exec.PlantedRandomUuid.Parsed.class,
                 com.legend.exec.PlantedRandomUuid.Named.class,
                 // an id built by the constructor's reference (2026-11-13, the orchestrator's completion B)
-                com.legend.exec.PlantedRandomUuid.BuiltByReference.class)) {
+                com.legend.exec.PlantedRandomUuid.BuiltByReference.class,
+                // a value drawn from a generator of the JDK's, the thread's or a secure one (2026-12-13, PR #276)
+                com.legend.exec.PlantedRandomUuid.Drawn.class, com.legend.exec.PlantedRandomUuid.DrawnSecurely.class)) {
             bites(EXEC_MAKES_NO_VALUE, planted);
         }
     }
@@ -3007,6 +3065,39 @@ final class ArchitectureTest {
                                     && !a.getName().equals("<init>"))))
             .as("Whether an edition swapped a call is never a decision: no main class but the call reads"
                     + " TypedNativeCall.written");
+
+    /**
+     * A comparison's provenance ({@code TypedNativeCall.bodyOf}, heavy failures A1's option c2, 2026-12-10) is asked one
+     * question, {@code TypedNativeCall.theQuerysOwn()}: no main class reads the field itself, but the call (its rebuilds
+     * carry it) and the two rebuilds that carry it before the mark ({@code LiteCrossTypeRule.byValueThenType},
+     * {@code Typer.doorsOwn}). Run again over the system's jars (GENERIC_ARCHITECTURE_RULES).
+     */
+    @Test
+    void aComparisonsProvenanceIsAskedOneQuestion() {
+        PROVENANCE_ASKED_ONE_QUESTION.check(CORE_AND_EDGE_CLASSES);
+    }
+
+    /** {@link #aComparisonsProvenanceIsAskedOneQuestion} fails on a class that reads {@code bodyOf} itself
+     *  ({@code PlantedProvenanceReader}, planted for this alone). */
+    @Test
+    void theProvenanceRuleBitesAPlantedReader() {
+        bites(PROVENANCE_ASKED_ONE_QUESTION, PlantedProvenanceReader.class);
+    }
+
+    /** The rule of {@link #aComparisonsProvenanceIsAskedOneQuestion}. */
+    static final com.tngtech.archunit.lang.ArchRule PROVENANCE_ASKED_ONE_QUESTION = noClasses()
+            .that().resideInAPackage("com.legend..")
+            .and().doNotHaveFullyQualifiedName("com.legend.compiler.spec.typed.TypedNativeCall")
+            .should().accessTargetWhere(reachesCodeUnitWhere("a comparison's provenance (TypedNativeCall.bodyOf)",
+                    a -> a.getTargetOwner().getFullName().equals("com.legend.compiler.spec.typed.TypedNativeCall")
+                            && a.getName().equals("bodyOf")
+                            && !(a.getOrigin().getOwner().getFullName().equals("com.legend.compiler.spec.LiteCrossTypeRule")
+                                    && a.getOrigin().getName().equals("byValueThenType"))
+                            && !(a.getOrigin().getOwner().getFullName().equals("com.legend.compiler.spec.Typer")
+                                    && a.getOrigin().getName().equals("doorsOwn")
+                                    && a.getOrigin().getRawParameterTypes().size() == 2)))
+            .as("A comparison's provenance is asked one question, TypedNativeCall.theQuerysOwn(): no main class but the"
+                    + " call and the two pre-mark rebuilds that carry it reads TypedNativeCall.bodyOf");
 
     /**
      * <strong>P2, one constructor (docs/DATA_IN_THE_PLAN_2026_11_09.md 6; turned on 2026-11-09 after the M1 tenets

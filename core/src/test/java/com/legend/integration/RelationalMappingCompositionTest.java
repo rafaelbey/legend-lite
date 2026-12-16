@@ -1,11 +1,12 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -34,16 +35,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class RelationalMappingCompositionTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) conn.close();
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) conn.close();
     }
 
     // ==================== Helpers ====================
@@ -63,7 +64,7 @@ class RelationalMappingCompositionTest {
                 """.formatted(mappingName, dbName);
     }
 
-    private Lean.Result exec(String model, String query) throws SQLException {
+    private Lean.Result exec(String model, String query) {
         return Lean.run(model, query, "test::RT", conn);
     }
 
@@ -71,8 +72,8 @@ class RelationalMappingCompositionTest {
         return com.legend.Compiler.query(com.legend.Compiler.compileModel(model), query).plan("test::RT").sql();
     }
 
-    private void sql(String... statements) throws SQLException {
-        try (Statement s = conn.createStatement()) {
+    private void sql(String... statements) {
+        try (Fixture s = Fixture.on(conn)) {
             for (String stmt : statements) s.execute(stmt);
         }
     }
@@ -110,7 +111,7 @@ class RelationalMappingCompositionTest {
 
     // ==================== Shared Models ====================
 
-    private void setupThreeTableData() throws SQLException {
+    private void setupThreeTableData() {
         sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
             "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT, BUDGET INT)",
             "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100), COUNTRY VARCHAR(50))",
@@ -188,7 +189,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: project local returns correct rows")
-        void dataProjectLocal() throws SQLException {
+        void dataProjectLocal() {
             setupThreeTableData();
             var r = exec(threeHopModel(), "model::Person.all()->project(~[name:p|$p.name])");
             assertEquals(5, r.rowCount());
@@ -237,7 +238,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: project deptName returns correct department names")
-        void dataProjectDept() throws SQLException {
+        void dataProjectDept() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName])");
@@ -251,7 +252,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter on deptName returns correct subset")
-        void dataFilterDept() throws SQLException {
+        void dataFilterDept() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->project(~[name:p|$p.name])");
@@ -260,7 +261,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: project deptBudget returns correct numbers")
-        void dataProjectBudget() throws SQLException {
+        void dataProjectBudget() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, budget:p|$p.deptBudget])");
@@ -311,7 +312,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: project orgName returns correct orgs")
-        void dataProjectOrg() throws SQLException {
+        void dataProjectOrg() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, org:p|$p.orgName])");
@@ -325,7 +326,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter on orgName returns correct subset")
-        void dataFilterOrg() throws SQLException {
+        void dataFilterOrg() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.orgName == 'Acme Corp'})->project(~[name:p|$p.name])");
@@ -334,7 +335,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter orgCountry + project name")
-        void dataFilterOrgCountry() throws SQLException {
+        void dataFilterOrgCountry() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.orgCountry == 'UK'})->project(~[name:p|$p.name])");
@@ -378,7 +379,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: project all properties returns correct values")
-        void dataProjectAll() throws SQLException {
+        void dataProjectAll() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName, org:p|$p.orgName])");
@@ -395,7 +396,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter dept + project org")
-        void dataFilterDeptProjectOrg() throws SQLException {
+        void dataFilterDeptProjectOrg() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->project(~[name:p|$p.name, org:p|$p.orgName])");
@@ -418,7 +419,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: sort by local returns ordered results")
-        void dataSortLocal() throws SQLException {
+        void dataSortLocal() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name])->sort(~name->ascending())");
@@ -435,7 +436,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: sort + limit returns correct top-N")
-        void dataSortLimit() throws SQLException {
+        void dataSortLimit() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name])->sort(~name->ascending())->limit(3)");
@@ -459,7 +460,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: groupBy deptName returns correct counts")
-        void dataGroupByDept() throws SQLException {
+        void dataGroupByDept() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName])->groupBy(~dept, ~cnt:x|$x.name:y|$y->count())->sort(~dept->ascending())");
@@ -476,7 +477,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: groupBy orgName returns correct counts")
-        void dataGroupByOrg() throws SQLException {
+        void dataGroupByOrg() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, org:p|$p.orgName])->groupBy(~org, ~cnt:x|$x.name:y|$y->count())->sort(~org->ascending())");
@@ -506,7 +507,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter + sort + limit with local props")
-        void dataFilterSortLimitLocal() throws SQLException {
+        void dataFilterSortLimitLocal() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.name != 'Eve'})->project(~[name:p|$p.name])->sort(~name->ascending())->limit(2)");
@@ -523,7 +524,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter dept + sort + project")
-        void dataFilterDeptSortProject() throws SQLException {
+        void dataFilterDeptSortProject() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->project(~[name:p|$p.name, dept:p|$p.deptName])->sort(~name->ascending())");
@@ -539,7 +540,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter org + project dept + sort")
-        void dataFilterOrgProjectDeptSort() throws SQLException {
+        void dataFilterOrgProjectDeptSort() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.orgName == 'Acme Corp'})->project(~[name:p|$p.name, dept:p|$p.deptName])->sort(~dept->ascending())");
@@ -566,7 +567,7 @@ class RelationalMappingCompositionTest {
     class NullLeftJoinSemantics {
 
         @Test @DisplayName("Data: NULL FK produces NULL for 1-hop chain")
-        void dataNullFk1Hop() throws SQLException {
+        void dataNullFk1Hop() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName])");
@@ -577,7 +578,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: NULL FK propagates through 2-hop chain")
-        void dataNullFk2Hop() throws SQLException {
+        void dataNullFk2Hop() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name, org:p|$p.orgName])");
@@ -588,7 +589,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: filter on chain prop excludes NULL FK rows")
-        void dataFilterExcludesNull() throws SQLException {
+        void dataFilterExcludesNull() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->project(~[name:p|$p.name])");
@@ -597,7 +598,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: all rows present when projecting local (incl NULL FK)")
-        void dataAllRowsWithLocalProject() throws SQLException {
+        void dataAllRowsWithLocalProject() {
             setupThreeTableData();
             var r = exec(threeHopModel(), "model::Person.all()->project(~[name:p|$p.name])");
             assertEquals(5, r.rowCount(), "All 5 persons including Eve (NULL FK) should appear");
@@ -627,7 +628,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: double filter narrows correctly")
-        void dataDoubleFilter() throws SQLException {
+        void dataDoubleFilter() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->filter({p|$p.orgName == 'Acme Corp'})->project(~[name:p|$p.name])");
@@ -671,7 +672,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: limit returns correct number of rows")
-        void dataLimit() throws SQLException {
+        void dataLimit() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name])->sort(~name->ascending())->limit(3)");
@@ -686,7 +687,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: slice returns correct window")
-        void dataSlice() throws SQLException {
+        void dataSlice() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name])->sort(~name->ascending())->slice(1, 3)");
@@ -716,7 +717,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: distinct dept names")
-        void dataDistinctDept() throws SQLException {
+        void dataDistinctDept() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[dept:p|$p.deptName])->distinct()->sort(~dept->ascending())");
@@ -746,7 +747,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: extend computes correctly")
-        void dataExtendLocal() throws SQLException {
+        void dataExtendLocal() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->project(~[name:p|$p.name])->extend(~upper:x|$x.name->toUpper())->sort(~name->ascending())->limit(1)");
@@ -769,7 +770,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: empty result set returns 0 rows")
-        void dataEmptyResult() throws SQLException {
+        void dataEmptyResult() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.name == 'NONEXISTENT'})->project(~[name:p|$p.name])");
@@ -777,7 +778,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Single row: filter to one person → correct chain joins")
-        void singleRowWithChain() throws SQLException {
+        void singleRowWithChain() {
             setupThreeTableData();
             var r = exec(threeHopModel(),
                     "model::Person.all()->filter({p|$p.name == 'Alice'})->project(~[name:p|$p.name, org:p|$p.orgName])");
@@ -807,7 +808,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("14. Association: to-one (Person → Firm)")
     class AssociationToOne {
 
-        private void setupAssocData() throws SQLException {
+        private void setupAssocData() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(200))",
                 "INSERT INTO T_FIRM VALUES (1, 'Acme Corp'), (2, 'Beta Inc')",
@@ -848,7 +849,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project through to-one assoc → firm JOIN present")
-        void projectThroughAssoc() throws SQLException {
+        void projectThroughAssoc() {
             setupAssocData();
             var r = exec(assocToOneModel(),
                     "model::Person.all()->project(~[name:p|$p.name, firm:p|$p.firm.legalName])");
@@ -862,7 +863,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter on assoc prop + project local → JOIN for filter")
-        void filterAssocProjectLocal() throws SQLException {
+        void filterAssocProjectLocal() {
             setupAssocData();
             var r = exec(assocToOneModel(),
                     "model::Person.all()->filter({p|$p.firm.legalName == 'Acme Corp'})->project(~[name:p|$p.name])");
@@ -871,7 +872,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter local + project through assoc")
-        void filterLocalProjectAssoc() throws SQLException {
+        void filterLocalProjectAssoc() {
             setupAssocData();
             var r = exec(assocToOneModel(),
                     "model::Person.all()->filter({p|$p.name == 'Alice'})->project(~[name:p|$p.name, firm:p|$p.firm.legalName])");
@@ -880,7 +881,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter assoc + project assoc (same prop)")
-        void filterAndProjectAssoc() throws SQLException {
+        void filterAndProjectAssoc() {
             setupAssocData();
             var r = exec(assocToOneModel(),
                     "model::Person.all()->filter({p|$p.firm.legalName == 'Beta Inc'})->project(~[name:p|$p.name, firm:p|$p.firm.legalName])");
@@ -896,7 +897,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("15. Association: to-many (Person → Address)")
     class AssociationToMany {
 
-        private void setupToManyData() throws SQLException {
+        private void setupToManyData() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100))",
                 "CREATE TABLE T_ADDRESS (ID INT PRIMARY KEY, PERSON_ID INT, STREET VARCHAR(200), CITY VARCHAR(100))",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice'), (2, 'Bob'), (3, 'Charlie')",
@@ -937,7 +938,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project through to-many → LEFT JOIN with row expansion")
-        void projectThroughToMany() throws SQLException {
+        void projectThroughToMany() {
             setupToManyData();
             var r = exec(assocToManyModel(),
                     "model::Person.all()->project(~[name:p|$p.name, street:p|$p.addresses.street])");
@@ -946,7 +947,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter on to-many uses EXISTS (no row explosion)")
-        void filterToManyExists() throws SQLException {
+        void filterToManyExists() {
             setupToManyData();
             var r = exec(assocToManyModel(),
                     "model::Person.all()->filter({p|$p.addresses.city == 'New York'})->project(~[name:p|$p.name])");
@@ -955,7 +956,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter to-many: implicit crossing duplicates parent (one row per matching child)")
-        void filterToManyNoExplosion() throws SQLException {
+        void filterToManyNoExplosion() {
             // Alice has 2 matching addresses (New York, Boston) → appears twice.
             // Engine row semantics (corpus testInNegated golden): one row per matching
             // child; explicit exists() keeps the semi-join.
@@ -967,7 +968,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("person with no addresses still appears (LEFT JOIN)")
-        void noAddressLeftJoin() throws SQLException {
+        void noAddressLeftJoin() {
             setupToManyData();
             var r = exec(assocToManyModel(),
                     "model::Person.all()->project(~[name:p|$p.name, street:p|$p.addresses.street])");
@@ -976,7 +977,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter local + project through to-many")
-        void filterLocalProjectToMany() throws SQLException {
+        void filterLocalProjectToMany() {
             setupToManyData();
             var r = exec(assocToManyModel(),
                     "model::Person.all()->filter({p|$p.name == 'Alice'})->project(~[name:p|$p.name, street:p|$p.addresses.street])");
@@ -990,7 +991,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("16. Association + join chain on same class")
     class AssociationPlusJoinChain {
 
-        private void setupData() throws SQLException {
+        private void setupData() {
             sql("CREATE TABLE T_EMP (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT, FIRM_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50))",
                 "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(200))",
@@ -1051,7 +1052,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project assoc prop only → firm JOIN present")
-        void projectAssocOnly() throws SQLException {
+        void projectAssocOnly() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->project(~[name:e|$e.name, firm:e|$e.firm.legalName])");
@@ -1063,7 +1064,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project chain + assoc → both JOINs present")
-        void projectChainAndAssoc() throws SQLException {
+        void projectChainAndAssoc() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->project(~[name:e|$e.name, dept:e|$e.deptName, firm:e|$e.firm.legalName])");
@@ -1074,7 +1075,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("filter on chain + project assoc")
-        void filterChainProjectAssoc() throws SQLException {
+        void filterChainProjectAssoc() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->filter({e|$e.deptName == 'Engineering'})->project(~[name:e|$e.name, firm:e|$e.firm.legalName])");
@@ -1084,7 +1085,7 @@ class RelationalMappingCompositionTest {
 
         @Test
         @DisplayName("filter on assoc + project chain")
-        void filterAssocProjectChain() throws SQLException {
+        void filterAssocProjectChain() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->filter({e|$e.firm.legalName == 'Acme Corp'})->project(~[name:e|$e.name, dept:e|$e.deptName])");
@@ -1093,7 +1094,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("sortBy assoc property → scalar subquery in ORDER BY")
-        void sortByAssocProperty() throws SQLException {
+        void sortByAssocProperty() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->sortBy({e|$e.firm.legalName})->project(~[name:e|$e.name, firm:e|$e.firm.legalName])");
@@ -1107,7 +1108,7 @@ class RelationalMappingCompositionTest {
 
         @Test
         @DisplayName("groupBy (class-source) with assoc in key function")
-        void groupByClassSourceWithAssocKey() throws SQLException {
+        void groupByClassSourceWithAssocKey() {
             setupData();
             var r = exec(assocPlusChainModel(),
                     "model::Employee.all()->project(~[firm:e|$e.firm.legalName, name:e|$e.name])->groupBy(~firm, ~cnt:x|$x.name:y|$y->count())");
@@ -1121,7 +1122,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("17. Pure M2M mappings")
     class M2MMappings {
 
-        private void setupM2MData() throws SQLException {
+        private void setupM2MData() {
             sql("CREATE TABLE T_RAW (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), SCORE INT)",
                 "INSERT INTO T_RAW VALUES (1, 'Alice', 'Smith', 90), (2, 'Bob', 'Jones', 75), (3, 'Charlie', 'Brown', 85)");
         }
@@ -1147,7 +1148,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M project all")
-        void projectAll() throws SQLException {
+        void projectAll() {
             setupM2MData();
             var r = exec(m2mModel(), "model::Person.all()->project(~[name:p|$p.fullName, score:p|$p.score])");
             assertEquals(3, r.rowCount());
@@ -1155,14 +1156,14 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M project single prop")
-        void projectSingle() throws SQLException {
+        void projectSingle() {
             setupM2MData();
             var r = exec(m2mModel(), "model::Person.all()->project(~[name:p|$p.fullName])");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("M2M filter + project")
-        void filterProject() throws SQLException {
+        void filterProject() {
             setupM2MData();
             var r = exec(m2mModel(),
                     "model::Person.all()->filter({p|$p.score > 80})->project(~[name:p|$p.fullName])");
@@ -1171,7 +1172,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M filter + sort + limit")
-        void filterSortLimit() throws SQLException {
+        void filterSortLimit() {
             setupM2MData();
             var r = exec(m2mModel(),
                     "model::Person.all()->filter({p|$p.score >= 75})->project(~[name:p|$p.fullName, score:p|$p.score])->sort(~score->descending())->limit(2)");
@@ -1181,7 +1182,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M groupBy")
-        void groupBy() throws SQLException {
+        void groupBy() {
             setupM2MData();
             var r = exec(m2mModel(),
                     "model::Person.all()->project(~[name:p|$p.fullName, score:p|$p.score])->groupBy(~[], ~avg:x|$x.score:y|$y->average())");
@@ -1195,7 +1196,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("18. M2M with join chain on source class")
     class M2MWithJoinChain {
 
-        private void setupData() throws SQLException {
+        private void setupData() {
             sql("CREATE TABLE T_EMP (ID INT, NAME VARCHAR(50), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T_DEPT VALUES (1, 'Engineering'), (2, 'Sales')",
@@ -1231,7 +1232,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M that uses source join chain prop → JOINs present")
-        void m2mUsesChainProp() throws SQLException {
+        void m2mUsesChainProp() {
             setupData();
             var r = exec(m2mJoinChainModel(),
                     "model::Employee.all()->project(~[label:e|$e.label])");
@@ -1242,7 +1243,7 @@ class RelationalMappingCompositionTest {
 
         @Test
         @DisplayName("M2M filter on target prop that references chain")
-        void m2mFilterOnChainDerived() throws SQLException {
+        void m2mFilterOnChainDerived() {
             setupData();
             var r = exec(m2mJoinChainModel(),
                     "model::Employee.all()->filter({e|$e.label->contains('Engineering')})->project(~[label:e|$e.label])");
@@ -1250,7 +1251,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M sort on target prop from chain")
-        void m2mSortOnChainDerived() throws SQLException {
+        void m2mSortOnChainDerived() {
             setupData();
             var r = exec(m2mJoinChainModel(),
                     "model::Employee.all()->project(~[label:e|$e.label])->sort(~label->ascending())->limit(1)");
@@ -1265,7 +1266,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("19. M2M with association on source class")
     class M2MWithAssociation {
 
-        private void setupData() throws SQLException {
+        private void setupData() {
             sql("CREATE TABLE T_EMP (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T_DEPT VALUES (1, 'Engineering'), (2, 'Sales')",
@@ -1302,7 +1303,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M project (source has assoc, but M2M only uses local props)")
-        void m2mLocalOnly() throws SQLException {
+        void m2mLocalOnly() {
             setupData();
             var r = exec(m2mAssocModel(),
                     "model::Employee.all()->project(~[name:e|$e.fullName])");
@@ -1311,7 +1312,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("M2M filter + sort")
-        void m2mFilterSort() throws SQLException {
+        void m2mFilterSort() {
             setupData();
             var r = exec(m2mAssocModel(),
                     "model::Employee.all()->project(~[name:e|$e.fullName])->sort(~name->ascending())->limit(1)");
@@ -1326,7 +1327,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("20. Multi-class relational (independent queries)")
     class MultiClassRelational {
 
-        private void setupData() throws SQLException {
+        private void setupData() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), AGE INT)",
                 "CREATE TABLE T_PRODUCT (ID INT PRIMARY KEY, TITLE VARCHAR(100), PRICE INT)",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice', 30), (2, 'Bob', 25)",
@@ -1369,7 +1370,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: Person query returns persons only")
-        void dataQueryPerson() throws SQLException {
+        void dataQueryPerson() {
             setupData();
             var r = exec(multiClassModel(), "model::Person.all()->project(~[name:p|$p.name, age:p|$p.age])");
             assertEquals(2, r.rowCount());
@@ -1377,7 +1378,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: Product query returns products only")
-        void dataQueryProduct() throws SQLException {
+        void dataQueryProduct() {
             setupData();
             var r = exec(multiClassModel(), "model::Product.all()->project(~[title:p|$p.title, price:p|$p.price])");
             assertEquals(3, r.rowCount());
@@ -1385,7 +1386,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: Product filter + sort")
-        void dataProductFilterSort() throws SQLException {
+        void dataProductFilterSort() {
             setupData();
             var r = exec(multiClassModel(),
                     "model::Product.all()->filter({p|$p.price > 75})->project(~[title:p|$p.title])->sort(~title->ascending())");
@@ -1394,7 +1395,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: Person groupBy age")
-        void dataPersonGroupBy() throws SQLException {
+        void dataPersonGroupBy() {
             setupData();
             var r = exec(multiClassModel(),
                     "model::Person.all()->project(~[name:p|$p.name, age:p|$p.age])->groupBy(~age, ~cnt:x|$x.name:y|$y->count())->sort(~age->ascending())");
@@ -1408,7 +1409,7 @@ class RelationalMappingCompositionTest {
     @DisplayName("21. Full combo: join chain + assoc + multi-class")
     class FullCombo {
 
-        private void setupData() throws SQLException {
+        private void setupData() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -1475,7 +1476,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project assoc only → address present, no dept/org")
-        void projectAssocOnly() throws SQLException {
+        void projectAssocOnly() {
             setupData();
             var r = exec(fullComboModel(),
                     "model::Person.all()->project(~[name:p|$p.name, city:p|$p.addresses.city])");
@@ -1485,7 +1486,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("project chain + assoc → dept + address JOINs")
-        void projectChainAndAssoc() throws SQLException {
+        void projectChainAndAssoc() {
             setupData();
             var r = exec(fullComboModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName, city:p|$p.addresses.city])");
@@ -1494,7 +1495,7 @@ class RelationalMappingCompositionTest {
 
         @Test 
         @DisplayName("filter on assoc + project chain")
-        void filterAssocProjectChain() throws SQLException {
+        void filterAssocProjectChain() {
             setupData();
             var r = exec(fullComboModel(),
                     "model::Person.all()->filter({p|$p.addresses.city == 'New York'})->project(~[name:p|$p.name, dept:p|$p.deptName])");
@@ -1513,7 +1514,7 @@ class RelationalMappingCompositionTest {
         }
 
         @Test @DisplayName("Data: NULL FK + association interaction")
-        void nullFkWithAssoc() throws SQLException {
+        void nullFkWithAssoc() {
             setupData();
             var r = exec(fullComboModel(),
                     "model::Person.all()->project(~[name:p|$p.name, dept:p|$p.deptName, city:p|$p.addresses.city])");
@@ -1524,7 +1525,7 @@ class RelationalMappingCompositionTest {
 
         @Test
         @DisplayName("filter chain + filter assoc combined")
-        void filterChainAndAssoc() throws SQLException {
+        void filterChainAndAssoc() {
             setupData();
             var r = exec(fullComboModel(),
                     "model::Person.all()->filter({p|$p.deptName == 'Engineering'})->filter({p|$p.addresses.city == 'New York'})->project(~[name:p|$p.name])");

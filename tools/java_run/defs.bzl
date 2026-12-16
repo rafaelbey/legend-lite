@@ -97,8 +97,11 @@ def _java_run_impl(ctx):
         "-Duser.country=US",
         "-Dfile.encoding=UTF-8",
         "-Djava.io.tmpdir=" + scratch.path,
-        "--enable-native-access=ALL-UNNAMED",
         "-Dlegend.lite.library=" + lite_ffi[0].path,
+        # DuckDB's C library, by path, as every junit_test and binary carries it: a program that reaches the
+        # product's DuckDB reads it through this file (the serving path's step 8, 2026-12-14), its downcalls allowed
+        "-Dlegend.duckdb.library=" + ctx.file._duckdb_library.path,
+        "--enable-native-access=ALL-UNNAMED",
     ]
     memory = ctx.attr.memory_mb
     if memory and memory not in _RESOURCE_SETS:
@@ -118,7 +121,10 @@ def _java_run_impl(ctx):
     ctx.actions.run(
         executable = runtime.java_executable_exec_path,
         arguments = [args],
-        inputs = depset(ctx.files.srcs + ctx.files.roots + lite_ffi, transitive = [jars, runtime.files]),
+        inputs = depset(
+            ctx.files.srcs + ctx.files.roots + lite_ffi + [ctx.file._duckdb_library],
+            transitive = [jars, runtime.files],
+        ),
         outputs = ctx.outputs.outs + [scratch],
         mnemonic = ctx.attr.mnemonic,
         progress_message = "%s %%{label}" % ctx.attr.mnemonic,
@@ -155,6 +161,12 @@ _java_run = rule(
         "memory_mb": attr.int(
             default = 0,
             doc = "The program's heap (-Xmx) and the scheduler's memory for the action; 0 leaves the JVM's default.",
+        ),
+        # the library for the machine the action runs on (the exec configuration), as the Java runtime is
+        "_duckdb_library": attr.label(
+            default = "//duckdb:library",
+            allow_single_file = True,
+            cfg = "exec",
         ),
         "_java_runtime": attr.label(
             default = "@rules_java//toolchains:current_host_java_runtime",

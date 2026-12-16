@@ -7,11 +7,11 @@ import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -97,8 +97,8 @@ class RoutedEquiJoinTest {
     @Test
     @DisplayName("every (arm, target set) pair on one join navigates the right rows")
     void rectangleNavigates() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE OPS (ID INTEGER, KIND VARCHAR, TYPE_ID INTEGER)");
                 st.execute("CREATE TABLE TYS (ID INTEGER, KIND VARCHAR, NAME VARCHAR)");
                 st.execute("INSERT INTO OPS VALUES (1,'A',10), (2,'B',20), (3,'A',30), (4,'B',NULL)");

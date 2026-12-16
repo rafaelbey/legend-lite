@@ -6,13 +6,13 @@ package com.legend.compiler.spec;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,7 +39,7 @@ class VarianceD4Test {
     @Test
     @DisplayName("wrong-accept dies: an Integer[1] lambda cannot fill a Number[1] slot")
     void unsoundDirectionRejected() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             var ex = assertThrows(Exception.class, () -> Lean.run(StorelessRuntime.with(FNS, Databases.PLATFORM), "{|m::relay({i: Integer[1] | ($i + 1)->toString()})}", StorelessRuntime.RUNTIME,
                     c));
             assertTrue(ex.getMessage() != null,
@@ -50,7 +50,7 @@ class VarianceD4Test {
     @Test
     @DisplayName("sound direction accepted: a wider-param function fills a narrower slot")
     void soundDirectionAccepted() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // a Number-taking function in an Integer-taking slot — the
             // USEFUL case the covariant order refused
             Lean.Result r = Lean.run(StorelessRuntime.with("""
@@ -67,7 +67,7 @@ class VarianceD4Test {
     @Test
     @DisplayName("an inheritance cycle refuses/answers finitely (no StackOverflowError)")
     void inheritanceCycleIsFinite() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             try {
                 Lean.run(StorelessRuntime.with("""
                         Class m::A extends m::B {}

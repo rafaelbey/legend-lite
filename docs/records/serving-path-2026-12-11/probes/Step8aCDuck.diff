@@ -1,0 +1,2113 @@
+diff --git a/core/src/main/java/com/legend/exec/CDuck.java b/core/src/main/java/com/legend/exec/CDuck.java
+new file mode 100644
+index 0000000000..777a55ceef
+--- /dev/null
++++ b/core/src/main/java/com/legend/exec/CDuck.java
+@@ -0,0 +1,1826 @@
++// Copyright 2026 Legend Contributors
++// SPDX-License-Identifier: Apache-2.0
++
++package com.legend.exec;
++
++import static java.lang.foreign.ValueLayout.ADDRESS;
++import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
++import static java.lang.foreign.ValueLayout.JAVA_BYTE;
++import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
++import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
++import static java.lang.foreign.ValueLayout.JAVA_INT;
++import static java.lang.foreign.ValueLayout.JAVA_LONG;
++import static java.lang.foreign.ValueLayout.JAVA_SHORT;
++
++import java.lang.foreign.Arena;
++import java.lang.foreign.FunctionDescriptor;
++import java.lang.foreign.Linker;
++import java.lang.foreign.MemoryLayout;
++import java.lang.foreign.MemorySegment;
++import java.lang.foreign.StructLayout;
++import java.lang.foreign.SymbolLookup;
++import java.lang.invoke.MethodHandle;
++import java.lang.reflect.InvocationHandler;
++import java.lang.reflect.InvocationTargetException;
++import java.lang.reflect.Method;
++import java.lang.reflect.Proxy;
++import java.math.BigDecimal;
++import java.math.BigInteger;
++import java.nio.charset.StandardCharsets;
++import java.sql.Connection;
++import java.sql.SQLException;
++import java.sql.SQLFeatureNotSupportedException;
++import java.sql.Timestamp;
++import java.sql.Types;
++import java.time.LocalDate;
++import java.time.LocalDateTime;
++import java.time.LocalTime;
++import java.time.OffsetDateTime;
++import java.time.OffsetTime;
++import java.time.ZoneOffset;
++import java.util.ArrayList;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Properties;
++import java.util.concurrent.atomic.AtomicLong;
++
++/**
++ * SPIKE, never merged (the serving path's step 8a, D16): DuckDB answered through its C library, called by Java's FFM,
++ * not through its JDBC driver. A JDBC facade (dynamic proxies) over the C API, so that core's statements, decode,
++ * keeper and transactions run unchanged over it: every JDBC call core makes that the facade does not answer throws
++ * "spike: JDBC method not answered", every type it does not decode "spike: not decoded", every value it does not bind
++ * "spike: bind missing". Reads stream ({@code duckdb_execute_prepared_streaming}) for a SELECT and ask
++ * {@code duckdb_result_error} after the last chunk; a statement sent on a connection while a streamed result on it is
++ * still open is counted and logged ("SPIKE-OVERLAP"), and the open result then refuses its next read.
++ */
++@SuppressWarnings({"NullAway", "unchecked", "rawtypes"})
++public final class CDuck {
++    private CDuck() {
++    }
++
++    static final Linker L = Linker.nativeLinker();
++    static final StructLayout RESULT = MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG, JAVA_LONG, ADDRESS, ADDRESS,
++            ADDRESS);
++    static final StructLayout DECIMAL = MemoryLayout.structLayout(JAVA_BYTE, JAVA_BYTE, MemoryLayout.paddingLayout(6),
++            JAVA_LONG, JAVA_LONG);
++    static final StructLayout DATE = MemoryLayout.structLayout(JAVA_INT);
++    static final StructLayout TS = MemoryLayout.structLayout(JAVA_LONG);
++
++    /** Statements sent while a streamed result on the same connection was open (the inventory's open question). */
++    public static final AtomicLong OVERLAPS = new AtomicLong();
++    /** Connections opened through the C library (to tell which tests reached it). */
++    public static final AtomicLong OPENS = new AtomicLong();
++    /** Statements executed and rows read through the C library. */
++    public static final AtomicLong STATEMENTS = new AtomicLong();
++    public static final AtomicLong ROWS = new AtomicLong();
++    /** The test classes on the stack when a connection opened through the C library (where one is). */
++    static final java.util.Set<String> CALLERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
++
++    private static volatile boolean loaded;
++    static MethodHandle openExt, createConfig, setConfig, destroyConfig, createCache, fromCache, connect, disconnect,
++            closeDb, interrupt, extract, prepareExtracted, extractError, destroyExtracted, prepareError, destroyPrepare,
++            nparams, stmtType, psColCount, psColName, psColType, bindValue, bindBool, bindInt64, bindFloat, bindDouble,
++            bindVarchar, bindNull, bindDecimal, bindDate, bindTimestamp, bindBlob, execPrepared, execStreaming,
++            returnType, rowsChanged, colCount, colName, colType, fetchChunk, resultError, destroyResult, chunkSize,
++            chunkVector, destroyChunk, vecData, vecValidity, listChild, arrayChild, structChild, typeId, decWidth,
++            decScale, decInternal, enumInternal, enumValue, listType, arrayType, arraySize, mapKey, mapValue,
++            structCount, structName, structType, alias, destroyType, createInt64, createVarchar, createDouble,
++            createBool, createDate, createTimestamp, createDecimal, createNull, createFloat, createList, destroyValue,
++            createType, valueType, free;
++    static MemorySegment cache;
++
++    private static MethodHandle fn(SymbolLookup lib, String name, FunctionDescriptor d) {
++        return L.downcallHandle(lib.find(name).orElseThrow(() -> new IllegalStateException("spike: no " + name)), d);
++    }
++
++    /** Loads the library: the pinned JDBC jar's own native library (which exports DuckDB's C API), copied out of the
++     *  jar to a file of the spike's own: so a second copy of DuckDB beside the driver's, as the plan's trap says. */
++    static synchronized void load() {
++        if (loaded) {
++            return;
++        }
++        try {
++            java.nio.file.Path p = java.nio.file.Files.createTempFile("legend-spike-duckdb-c", ".so");
++            p.toFile().deleteOnExit();
++            try (java.io.InputStream in = CDuck.class.getClassLoader().getResourceAsStream(
++                    "libduckdb_java.so_linux_amd64")) {
++                if (in == null) {
++                    throw new IllegalStateException("spike: no libduckdb_java.so_linux_amd64 on the classpath");
++                }
++                java.nio.file.Files.copy(in, p, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
++            }
++            SymbolLookup lib = SymbolLookup.libraryLookup(p, Arena.global());
++            FunctionDescriptor pp = FunctionDescriptor.ofVoid(ADDRESS);
++            openExt = fn(lib, "duckdb_open_ext", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
++            createConfig = fn(lib, "duckdb_create_config", FunctionDescriptor.of(JAVA_INT, ADDRESS));
++            setConfig = fn(lib, "duckdb_set_config", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
++            destroyConfig = fn(lib, "duckdb_destroy_config", pp);
++            createCache = fn(lib, "duckdb_create_instance_cache", FunctionDescriptor.of(ADDRESS));
++            fromCache = fn(lib, "duckdb_get_or_create_from_cache",
++                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
++            connect = fn(lib, "duckdb_connect", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
++            disconnect = fn(lib, "duckdb_disconnect", pp);
++            closeDb = fn(lib, "duckdb_close", pp);
++            interrupt = fn(lib, "duckdb_interrupt", pp);
++            extract = fn(lib, "duckdb_extract_statements", FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS, ADDRESS));
++            prepareExtracted = fn(lib, "duckdb_prepare_extracted_statement",
++                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
++            extractError = fn(lib, "duckdb_extract_statements_error", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            destroyExtracted = fn(lib, "duckdb_destroy_extracted", pp);
++            prepareError = fn(lib, "duckdb_prepare_error", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            destroyPrepare = fn(lib, "duckdb_destroy_prepare", pp);
++            nparams = fn(lib, "duckdb_nparams", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            stmtType = fn(lib, "duckdb_prepared_statement_type", FunctionDescriptor.of(JAVA_INT, ADDRESS));
++            psColCount = fn(lib, "duckdb_prepared_statement_column_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            psColName = fn(lib, "duckdb_prepared_statement_column_name",
++                    FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            psColType = fn(lib, "duckdb_prepared_statement_column_logical_type",
++                    FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            bindValue = fn(lib, "duckdb_bind_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
++            bindBool = fn(lib, "duckdb_bind_boolean", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_BOOLEAN));
++            bindInt64 = fn(lib, "duckdb_bind_int64", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_LONG));
++            bindFloat = fn(lib, "duckdb_bind_float", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_FLOAT));
++            bindDouble = fn(lib, "duckdb_bind_double", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_DOUBLE));
++            bindVarchar = fn(lib, "duckdb_bind_varchar", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
++            bindNull = fn(lib, "duckdb_bind_null", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG));
++            bindDecimal = fn(lib, "duckdb_bind_decimal", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, DECIMAL));
++            bindDate = fn(lib, "duckdb_bind_date", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, DATE));
++            bindTimestamp = fn(lib, "duckdb_bind_timestamp", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, TS));
++            bindBlob = fn(lib, "duckdb_bind_blob",
++                    FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
++            execPrepared = fn(lib, "duckdb_execute_prepared", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
++            execStreaming = fn(lib, "duckdb_execute_prepared_streaming",
++                    FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
++            returnType = fn(lib, "duckdb_result_return_type", FunctionDescriptor.of(JAVA_INT, RESULT));
++            rowsChanged = fn(lib, "duckdb_rows_changed", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            colCount = fn(lib, "duckdb_column_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            colName = fn(lib, "duckdb_column_name", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            colType = fn(lib, "duckdb_column_logical_type", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            fetchChunk = fn(lib, "duckdb_fetch_chunk", FunctionDescriptor.of(ADDRESS, RESULT));
++            resultError = fn(lib, "duckdb_result_error", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            destroyResult = fn(lib, "duckdb_destroy_result", pp);
++            chunkSize = fn(lib, "duckdb_data_chunk_get_size", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            chunkVector = fn(lib, "duckdb_data_chunk_get_vector", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            destroyChunk = fn(lib, "duckdb_destroy_data_chunk", pp);
++            vecData = fn(lib, "duckdb_vector_get_data", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            vecValidity = fn(lib, "duckdb_vector_get_validity", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            listChild = fn(lib, "duckdb_list_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            arrayChild = fn(lib, "duckdb_array_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            structChild = fn(lib, "duckdb_struct_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            typeId = fn(lib, "duckdb_get_type_id", FunctionDescriptor.of(JAVA_INT, ADDRESS));
++            decWidth = fn(lib, "duckdb_decimal_width", FunctionDescriptor.of(JAVA_BYTE, ADDRESS));
++            decScale = fn(lib, "duckdb_decimal_scale", FunctionDescriptor.of(JAVA_BYTE, ADDRESS));
++            decInternal = fn(lib, "duckdb_decimal_internal_type", FunctionDescriptor.of(JAVA_INT, ADDRESS));
++            enumInternal = fn(lib, "duckdb_enum_internal_type", FunctionDescriptor.of(JAVA_INT, ADDRESS));
++            enumValue = fn(lib, "duckdb_enum_dictionary_value", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            listType = fn(lib, "duckdb_list_type_child_type", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            arrayType = fn(lib, "duckdb_array_type_child_type", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            arraySize = fn(lib, "duckdb_array_type_array_size", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            mapKey = fn(lib, "duckdb_map_type_key_type", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            mapValue = fn(lib, "duckdb_map_type_value_type", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            structCount = fn(lib, "duckdb_struct_type_child_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
++            structName = fn(lib, "duckdb_struct_type_child_name", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            structType = fn(lib, "duckdb_struct_type_child_type", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
++            alias = fn(lib, "duckdb_logical_type_get_alias", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            destroyType = fn(lib, "duckdb_destroy_logical_type", pp);
++            createInt64 = fn(lib, "duckdb_create_int64", FunctionDescriptor.of(ADDRESS, JAVA_LONG));
++            createVarchar = fn(lib, "duckdb_create_varchar", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            createDouble = fn(lib, "duckdb_create_double", FunctionDescriptor.of(ADDRESS, JAVA_DOUBLE));
++            createFloat = fn(lib, "duckdb_create_float", FunctionDescriptor.of(ADDRESS, JAVA_FLOAT));
++            createBool = fn(lib, "duckdb_create_bool", FunctionDescriptor.of(ADDRESS, JAVA_BOOLEAN));
++            createDate = fn(lib, "duckdb_create_date", FunctionDescriptor.of(ADDRESS, DATE));
++            createTimestamp = fn(lib, "duckdb_create_timestamp", FunctionDescriptor.of(ADDRESS, TS));
++            createDecimal = fn(lib, "duckdb_create_decimal", FunctionDescriptor.of(ADDRESS, DECIMAL));
++            createNull = fn(lib, "duckdb_create_null_value", FunctionDescriptor.of(ADDRESS));
++            createList = fn(lib, "duckdb_create_list_value",
++                    FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG));
++            destroyValue = fn(lib, "duckdb_destroy_value", pp);
++            createType = fn(lib, "duckdb_create_logical_type", FunctionDescriptor.of(ADDRESS, JAVA_INT));
++            valueType = fn(lib, "duckdb_get_value_type", FunctionDescriptor.of(ADDRESS, ADDRESS));
++            free = fn(lib, "duckdb_free", pp);
++            cache = (MemorySegment) createCache.invokeExact();
++            Runtime.getRuntime().addShutdownHook(new Thread(() -> System.err.println("SPIKE-STATS opens=" + OPENS.get()
++                    + " statements=" + STATEMENTS.get() + " rows=" + ROWS.get() + " overlaps=" + OVERLAPS.get()
++                    + " callers=" + new java.util.TreeSet<>(CALLERS))));
++            loaded = true;
++        } catch (RuntimeException e) {
++            throw e;
++        } catch (Throwable t) {
++            throw new IllegalStateException("spike: the C library did not load", t);
++        }
++    }
++
++    static MemorySegment all(MemorySegment p) {
++        return p.reinterpret(Long.MAX_VALUE);
++    }
++
++    static String str(MemorySegment p) {
++        return p.equals(MemorySegment.NULL) ? null : all(p).getString(0);
++    }
++
++    /** A C string the caller owns: read, then freed with duckdb_free. */
++    static String owned(MemorySegment p) throws Throwable {
++        if (p.equals(MemorySegment.NULL)) {
++            return null;
++        }
++        String s = all(p).getString(0);
++        free.invokeExact(p);
++        return s;
++    }
++
++    static SQLException fail(Throwable t) {
++        if (t instanceof SQLException e) {
++            return e;
++        }
++        if (t instanceof RuntimeException r) {
++            throw r;
++        }
++        if (t instanceof Error e) {
++            throw e;
++        }
++        return new SQLException("spike: " + t, t);
++    }
++
++    static void destroy(MethodHandle h, MemorySegment handle) throws Throwable {
++        try (Arena a = Arena.ofConfined()) {
++            MemorySegment p = a.allocate(ADDRESS);
++            p.set(ADDRESS, 0, handle);
++            h.invokeExact(p);
++        }
++    }
++
++    // ---------------------------------------------------------------------------------------------------- opening
++
++    /** The JDBC driver's private in-memory database, as core opened it before the spike: the test fixtures' side. */
++    public static Connection jdbcPrivate() throws SQLException {
++        Properties budget = new Properties();
++        budget.setProperty("temp_directory", Keeper.spillFolder());
++        long memory = Keeper.engineMemory();
++        if (memory > 0) {
++            budget.setProperty("memory_limit", memory + "B");
++        }
++        return java.sql.DriverManager.getConnection("jdbc:duckdb:", budget);
++    }
++
++    /** A private in-memory database and its one connection (core's {@code openPrivate}). */
++    public static Connection openMemory(Properties props) throws SQLException {
++        load();
++        return connection(open(null, props, false), "memory");
++    }
++
++    /** A {@code jdbc:duckdb:} URL: a file through the instance cache (one engine a file, as the driver's), or memory. */
++    public static Connection connectUrl(String url, Properties props) throws SQLException {
++        if (!url.startsWith("jdbc:duckdb:")) {
++            return java.sql.DriverManager.getConnection(url, props);
++        }
++        load();
++        String path = url.substring("jdbc:duckdb:".length());
++        if (path.isEmpty() || path.equals(":memory:")) {
++            return openMemory(props);
++        }
++        return connection(open(path, props, true), path);
++    }
++
++    private static MemorySegment open(String path, Properties props, boolean cached) throws SQLException {
++        try (Arena a = Arena.ofConfined()) {
++            MemorySegment cfgOut = a.allocate(ADDRESS);
++            if ((int) createConfig.invokeExact(cfgOut) != 0) {
++                throw new SQLException("spike: no config");
++            }
++            MemorySegment cfg = cfgOut.get(ADDRESS, 0);
++            try {
++                for (String k : props.stringPropertyNames()) {
++                    int s = (int) setConfig.invokeExact(cfg, a.allocateFrom(k), a.allocateFrom(props.getProperty(k)));
++                    if (s != 0) {
++                        throw new SQLException("spike: the config option " + k + " was refused");
++                    }
++                }
++                MemorySegment dbOut = a.allocate(ADDRESS);
++                MemorySegment err = a.allocate(ADDRESS);
++                MemorySegment p = path == null ? MemorySegment.NULL : a.allocateFrom(path);
++                int s = cached ? (int) fromCache.invokeExact(cache, p, dbOut, cfg, err)
++                        : (int) openExt.invokeExact(p, dbOut, cfg, err);
++                if (s != 0) {
++                    String m = str(err.get(ADDRESS, 0));
++                    throw new SQLException(m == null ? "could not open " + path : m);
++                }
++                return dbOut.get(ADDRESS, 0);
++            } finally {
++                destroyConfig.invokeExact(cfgOut);
++            }
++        } catch (Throwable t) {
++            throw fail(t);
++        }
++    }
++
++    private static Connection connection(MemorySegment db, String name) throws SQLException {
++        MemorySegment con;
++        try (Arena a = Arena.ofConfined()) {
++            MemorySegment out = a.allocate(ADDRESS);
++            if ((int) connect.invokeExact(db, out) != 0) {
++                destroy(closeDb, db);
++                throw new SQLException("spike: could not connect to " + name);
++            }
++            con = out.get(ADDRESS, 0);
++        } catch (Throwable t) {
++            throw fail(t);
++        }
++        OPENS.incrementAndGet();
++        StackWalker.getInstance().forEach(f -> {
++            String c = f.getClassName();
++            if (c.endsWith("Test") || c.contains("Test$")) {
++                CALLERS.add(c.replaceAll("\\$.*", ""));
++            }
++        });
++        Conn c = new Conn(db, con, name);
++        c.self = (Connection) Proxy.newProxyInstance(CDuck.class.getClassLoader(), new Class<?>[] {Connection.class},
++                c);
++        return c.self;
++    }
++
++    static Object answer(Object proxy, Method m, Object[] args, String what) throws Throwable {
++        switch (m.getName()) {
++            case "toString":
++                return what;
++            case "hashCode":
++                return System.identityHashCode(proxy);
++            case "equals":
++                return proxy == args[0];
++            case "unwrap":
++                if (((Class<?>) args[0]).isInstance(proxy)) {
++                    return proxy;
++                }
++                throw new SQLException("spike: " + what + " is no " + args[0]);
++            case "isWrapperFor":
++                return ((Class<?>) args[0]).isInstance(proxy);
++            case "getWarnings":
++                return null;
++            case "clearWarnings":
++                return null;
++            default:
++                throw new SQLFeatureNotSupportedException("spike: JDBC method not answered: " + what + "."
++                        + m.getName() + java.util.Arrays.toString(m.getParameterTypes()));
++        }
++    }
++
++    static Object invoked(InvocationHandler h, Object proxy, Method m, Object[] args) throws Throwable {
++        try {
++            return h.invoke(proxy, m, args);
++        } catch (InvocationTargetException e) {
++            throw e.getCause();
++        }
++    }
++
++    // ---------------------------------------------------------------------------------------------------- connection
++
++    static final class Conn implements InvocationHandler {
++        final MemorySegment db;
++        final MemorySegment con;
++        final String name;
++        Connection self;
++        volatile boolean closed;
++        boolean autoCommit = true;
++        Rs openStream;
++
++        Conn(MemorySegment db, MemorySegment con, String name) {
++            this.db = db;
++            this.con = con;
++            this.name = name;
++        }
++
++        void open() throws SQLException {
++            if (closed) {
++                throw new SQLException("Connection was closed");
++            }
++        }
++
++        /** Before any statement goes out on this connection: a streamed result still open on it is overlapped. */
++        void sending(String sql) {
++            Rs open = openStream;
++            if (open != null && !open.done && !open.closed) {
++                OVERLAPS.incrementAndGet();
++                open.overlapped = sql;
++                System.err.println("SPIKE-OVERLAP: a statement sent while a streamed result was open on its"
++                        + " connection: " + oneLine(sql) + " (the open one: " + oneLine(open.sql) + ")");
++            }
++            openStream = null;
++        }
++
++        void exec(String sql) throws SQLException {
++            MemorySegment ps = prepare(sql);
++            try {
++                Outcome o = run(ps, sql);
++                if (o.rows != null) {
++                    o.rows.close();
++                }
++            } finally {
++                destroyPs(ps);
++            }
++        }
++
++        /** Every statement of {@code sql} but the last run now; the last prepared and returned. */
++        MemorySegment prepare(String sql) throws SQLException {
++            open();
++            sending(sql);
++            try (Arena a = Arena.ofConfined()) {
++                MemorySegment exOut = a.allocate(ADDRESS);
++                long n = (long) extract.invokeExact(con, a.allocateFrom(sql), exOut);
++                MemorySegment ex = exOut.get(ADDRESS, 0);
++                try {
++                    if (n == 0) {
++                        String e = str((MemorySegment) extractError.invokeExact(ex));
++                        throw new SQLException(e == null ? "No statement to prepare!" : e);
++                    }
++                    MemorySegment last = MemorySegment.NULL;
++                    for (long i = 0; i < n; i++) {
++                        MemorySegment psOut = a.allocate(ADDRESS);
++                        int s = (int) prepareExtracted.invokeExact(con, ex, i, psOut);
++                        MemorySegment ps = psOut.get(ADDRESS, 0);
++                        if (s != 0) {
++                            String e = str((MemorySegment) prepareError.invokeExact(ps));
++                            destroyPrepare.invokeExact(psOut);
++                            throw new SQLException(e == null ? "could not prepare " + sql : e);
++                        }
++                        if (i < n - 1) {
++                            try {
++                                Outcome o = run(ps, sql);
++                                if (o.rows != null) {
++                                    o.rows.close();
++                                }
++                            } finally {
++                                destroyPs(ps);
++                            }
++                        } else {
++                            last = ps;
++                        }
++                    }
++                    return last;
++                } finally {
++                    destroyExtracted.invokeExact(exOut);
++                }
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        void destroyPs(MemorySegment ps) throws SQLException {
++            try {
++                destroy(destroyPrepare, ps);
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        /** Executes a prepared statement, its parameters bound: a SELECT streamed, every other materialized. */
++        Outcome run(MemorySegment ps, String sql) throws SQLException {
++            try {
++                int type = (int) stmtType.invokeExact(ps);
++                boolean stream = type == 1;
++                STATEMENTS.incrementAndGet();
++                Arena arena = Arena.ofShared();
++                MemorySegment res = arena.allocate(RESULT);
++                int s = stream ? (int) execStreaming.invokeExact(ps, res) : (int) execPrepared.invokeExact(ps, res);
++                if (s != 0) {
++                    String m = str((MemorySegment) resultError.invokeExact(res));
++                    destroyResult.invokeExact(res);
++                    arena.close();
++                    throw new SQLException(m == null ? "the statement failed" : m);
++                }
++                int rt = (int) returnType.invokeExact(res);
++                if (rt == 3) {
++                    Rs rs = new Rs(this, arena, res, stream, sql);
++                    if (stream) {
++                        openStream = rs;
++                    }
++                    return new Outcome(rs, -1);
++                }
++                long changed = rt == 1 ? (long) rowsChanged.invokeExact(res) : -1;
++                destroyResult.invokeExact(res);
++                arena.close();
++                return new Outcome(null, changed);
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        @Override
++        public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
++            switch (m.getName()) {
++                case "createStatement":
++                    open();
++                    return Stmt.make(this, null);
++                case "prepareStatement":
++                    open();
++                    if (args.length != 1) {
++                        break;
++                    }
++                    return Stmt.make(this, (String) args[0]);
++                case "setAutoCommit": {
++                    open();
++                    boolean on = (Boolean) args[0];
++                    if (on != autoCommit) {
++                        exec(on ? "COMMIT" : "BEGIN TRANSACTION");
++                        autoCommit = on;
++                    }
++                    return null;
++                }
++                case "getAutoCommit":
++                    open();
++                    return autoCommit;
++                case "commit":
++                    open();
++                    exec("COMMIT");
++                    if (!autoCommit) {
++                        exec("BEGIN TRANSACTION");
++                    }
++                    return null;
++                case "rollback":
++                    open();
++                    if (args != null && args.length > 0) {
++                        break;
++                    }
++                    exec("ROLLBACK");
++                    if (!autoCommit) {
++                        exec("BEGIN TRANSACTION");
++                    }
++                    return null;
++                case "getTransactionIsolation":
++                    return Connection.TRANSACTION_REPEATABLE_READ;
++                case "setTransactionIsolation":
++                    return null;
++                case "close":
++                case "abort":
++                    if (!closed) {
++                        closed = true;
++                        destroy(disconnect, con);
++                        destroy(closeDb, db);
++                    }
++                    return null;
++                case "isClosed":
++                    return closed;
++                case "isValid":
++                    return !closed;
++                case "getMetaData":
++                    open();
++                    return Meta.make(this);
++                case "createArrayOf":
++                    return ArrayVal.make((String) args[0], (Object[]) args[1]);
++                case "getCatalog":
++                    return scalar("SELECT current_database()");
++                case "getSchema":
++                    return scalar("SELECT current_schema()");
++                case "setReadOnly":
++                    return null;
++                case "isReadOnly":
++                    return false;
++                case "nativeSQL":
++                    return args[0];
++                default:
++                    break;
++            }
++            return answer(proxy, m, args, "Connection");
++        }
++
++        String scalar(String sql) throws SQLException {
++            MemorySegment ps = prepare(sql);
++            try {
++                Outcome o = run(ps, sql);
++                try (Rs rs = o.rows) {
++                    return rs.next() ? String.valueOf(rs.get(1)) : null;
++                }
++            } finally {
++                destroyPs(ps);
++            }
++        }
++    }
++
++    record Outcome(Rs rows, long count) {
++    }
++
++    static String oneLine(String sql) {
++        String s = sql == null ? "" : sql.replaceAll("\\s+", " ");
++        return s.length() > 160 ? s.substring(0, 160) + "..." : s;
++    }
++
++    // ---------------------------------------------------------------------------------------------------- statements
++
++    static final Object SQL_NULL = new Object();
++
++    static final class Stmt implements InvocationHandler {
++        final Conn conn;
++        final String sql;   // a prepared statement's text, or null for a plain statement
++        MemorySegment ps = MemorySegment.NULL;
++        Object[] params = new Object[0];
++        Rs current;
++        long count = -1;
++        boolean closed;
++        final List<Object[]> batch = new ArrayList<>();
++        final List<String> textBatch = new ArrayList<>();
++
++        Stmt(Conn conn, String sql) {
++            this.conn = conn;
++            this.sql = sql;
++        }
++
++        static Object make(Conn conn, String sql) throws SQLException {
++            Stmt s = new Stmt(conn, sql);
++            if (sql != null) {
++                s.ps = conn.prepare(sql);
++                try {
++                    s.params = new Object[(int) (long) nparams.invokeExact(s.ps)];
++                } catch (Throwable t) {
++                    throw fail(t);
++                }
++            }
++            Class<?> iface = sql == null ? java.sql.Statement.class : java.sql.PreparedStatement.class;
++            return Proxy.newProxyInstance(CDuck.class.getClassLoader(), new Class<?>[] {iface}, s);
++        }
++
++        void closeCurrent() throws SQLException {
++            if (current != null) {
++                current.close();
++                current = null;
++            }
++            count = -1;
++        }
++
++        /** Runs a plain statement's text: every statement in it, the last one's outcome kept. */
++        boolean runText(String text) throws SQLException {
++            closeCurrent();
++            MemorySegment p = conn.prepare(text);
++            try {
++                Outcome o = conn.run(p, text);
++                current = o.rows;
++                count = o.count;
++                return current != null;
++            } finally {
++                conn.destroyPs(p);
++            }
++        }
++
++        boolean runPrepared() throws SQLException {
++            closeCurrent();
++            conn.open();
++            conn.sending(sql);
++            try (Arena a = Arena.ofConfined()) {
++                for (int i = 0; i < params.length; i++) {
++                    bind(a, ps, i + 1, params[i]);
++                }
++                Outcome o = conn.run(ps, sql);
++                current = o.rows;
++                count = o.count;
++                return current != null;
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        void set(Object[] args, Object v) throws SQLException {
++            int at = (Integer) args[0];
++            if (at < 1 || at > params.length) {
++                throw new SQLException("spike: parameter index " + at + " out of range (" + params.length + ")");
++            }
++            params[at - 1] = v == null ? SQL_NULL : v;
++        }
++
++        @Override
++        public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
++            String n = m.getName();
++            int argc = args == null ? 0 : args.length;
++            switch (n) {
++                case "execute":
++                    if (argc == 0) {
++                        return runPrepared();
++                    }
++                    if (argc == 1) {
++                        return runText((String) args[0]);
++                    }
++                    break;
++                case "executeQuery":
++                    if (argc == 0) {
++                        runPrepared();
++                    } else {
++                        runText((String) args[0]);
++                    }
++                    if (current == null) {
++                        throw new SQLException("spike: executeQuery of a statement that answers no rows");
++                    }
++                    return current.proxy();
++                case "executeUpdate":
++                case "executeLargeUpdate": {
++                    if (argc == 0) {
++                        runPrepared();
++                    } else if (argc == 1) {
++                        runText((String) args[0]);
++                    } else {
++                        break;
++                    }
++                    long c = current != null ? drainCount() : Math.max(count, 0);
++                    return n.equals("executeUpdate") ? (Object) (int) c : (Object) c;
++                }
++                case "getResultSet":
++                    return current == null ? null : current.proxy();
++                case "getUpdateCount":
++                    return current != null ? -1 : (int) count;
++                case "getLargeUpdateCount":
++                    return current != null ? -1L : count;
++                case "getMoreResults":
++                    closeCurrent();
++                    return false;
++                case "cancel":
++                    if (!conn.closed) {
++                        interrupt.invokeExact(conn.con);
++                    }
++                    return null;
++                case "close":
++                    if (!closed) {
++                        closed = true;
++                        closeCurrent();
++                        if (!ps.equals(MemorySegment.NULL)) {
++                            conn.destroyPs(ps);
++                            ps = MemorySegment.NULL;
++                        }
++                    }
++                    return null;
++                case "isClosed":
++                    return closed;
++                case "getConnection":
++                    return conn.self;
++                case "setFetchSize":
++                case "setMaxRows":
++                case "setQueryTimeout":
++                case "setEscapeProcessing":
++                case "closeOnCompletion":
++                case "setPoolable":
++                case "setFetchDirection":
++                    return null;
++                case "getFetchSize":
++                case "getMaxRows":
++                case "getQueryTimeout":
++                    return 0;
++                case "clearParameters":
++                    java.util.Arrays.fill(params, null);
++                    return null;
++                case "setNull":
++                    set(args, null);
++                    return null;
++                case "setObject":
++                case "setLong":
++                case "setInt":
++                case "setShort":
++                case "setByte":
++                case "setDouble":
++                case "setFloat":
++                case "setString":
++                case "setNString":
++                case "setBoolean":
++                case "setBigDecimal":
++                case "setDate":
++                case "setTimestamp":
++                case "setTime":
++                case "setBytes":
++                case "setArray":
++                    set(args, args[1]);
++                    return null;
++                case "addBatch":
++                    if (argc == 0) {
++                        batch.add(params.clone());
++                    } else {
++                        textBatch.add((String) args[0]);
++                    }
++                    return null;
++                case "clearBatch":
++                    batch.clear();
++                    textBatch.clear();
++                    return null;
++                case "executeBatch": {
++                    List<Long> counts = new ArrayList<>();
++                    for (String t : textBatch) {
++                        runText(t);
++                        counts.add(Math.max(count, 0));
++                    }
++                    for (Object[] row : batch) {
++                        params = row;
++                        runPrepared();
++                        counts.add(Math.max(count, 0));
++                    }
++                    batch.clear();
++                    textBatch.clear();
++                    int[] out = new int[counts.size()];
++                    for (int i = 0; i < out.length; i++) {
++                        out[i] = (int) (long) counts.get(i);
++                    }
++                    return out;
++                }
++                case "getMetaData":
++                    if (sql == null) {
++                        break;
++                    }
++                    return Rsmd.ofPrepared(ps);
++                case "getParameterMetaData":
++                    return Proxy.newProxyInstance(CDuck.class.getClassLoader(),
++                            new Class<?>[] {java.sql.ParameterMetaData.class}, (p, mm, a) -> {
++                                if (mm.getName().equals("getParameterCount")) {
++                                    return params.length;
++                                }
++                                return answer(p, mm, a, "ParameterMetaData");
++                            });
++                default:
++                    break;
++            }
++            return answer(proxy, m, args, sql == null ? "Statement" : "PreparedStatement");
++        }
++
++        long drainCount() throws SQLException {
++            // an INSERT ... RETURNING read for its count: its rows counted
++            long c = 0;
++            while (current.next()) {
++                c++;
++            }
++            closeCurrent();
++            return c;
++        }
++    }
++
++    static void bind(Arena a, MemorySegment ps, long at, Object v) throws Throwable {
++        int s;
++        if (v == null || v == SQL_NULL) {
++            s = (int) bindNull.invokeExact(ps, at);
++        } else if (v instanceof Boolean b) {
++            s = (int) bindBool.invokeExact(ps, at, (boolean) b);
++        } else if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
++            s = (int) bindInt64.invokeExact(ps, at, ((Number) v).longValue());
++        } else if (v instanceof Double d) {
++            s = (int) bindDouble.invokeExact(ps, at, (double) d);
++        } else if (v instanceof Float f) {
++            s = (int) bindFloat.invokeExact(ps, at, (float) f);
++        } else if (v instanceof String t) {
++            s = (int) bindVarchar.invokeExact(ps, at, a.allocateFrom(t));
++        } else if (v instanceof BigDecimal d) {
++            s = (int) bindDecimal.invokeExact(ps, at, decimal(a, d));
++        } else if (v instanceof LocalDate d) {
++            MemorySegment x = a.allocate(DATE);
++            x.set(JAVA_INT, 0, (int) d.toEpochDay());
++            s = (int) bindDate.invokeExact(ps, at, x);
++        } else if (v instanceof java.sql.Date d) {
++            MemorySegment x = a.allocate(DATE);
++            x.set(JAVA_INT, 0, (int) d.toLocalDate().toEpochDay());
++            s = (int) bindDate.invokeExact(ps, at, x);
++        } else if (v instanceof LocalDateTime t) {
++            MemorySegment x = a.allocate(TS);
++            x.set(JAVA_LONG, 0, micros(t));
++            s = (int) bindTimestamp.invokeExact(ps, at, x);
++        } else if (v instanceof Timestamp t) {
++            MemorySegment x = a.allocate(TS);
++            x.set(JAVA_LONG, 0, micros(t.toLocalDateTime()));
++            s = (int) bindTimestamp.invokeExact(ps, at, x);
++        } else if (v instanceof byte[] b) {
++            MemorySegment x = a.allocate(Math.max(1, b.length));
++            MemorySegment.copy(b, 0, x, JAVA_BYTE, 0, b.length);
++            s = (int) bindBlob.invokeExact(ps, at, x, (long) b.length);
++        } else if (v instanceof java.sql.Array arr && Proxy.isProxyClass(arr.getClass())
++                && Proxy.getInvocationHandler(arr) instanceof ArrayVal list) {
++            MemorySegment value = list.value(a);
++            try {
++                s = (int) bindValue.invokeExact(ps, at, value);
++            } finally {
++                destroy(destroyValue, value);
++            }
++        } else {
++            throw new SQLException("spike: bind missing " + v.getClass().getName());
++        }
++        if (s != 0) {
++            throw new SQLException("spike: could not bind parameter " + at + " (" + v.getClass().getSimpleName() + ")");
++        }
++    }
++
++    static MemorySegment decimal(Arena a, BigDecimal d) throws SQLException {
++        int scale = Math.max(d.scale(), 0);
++        BigDecimal scaled = d.setScale(scale);
++        int width = Math.max(scaled.precision(), scale);
++        if (width > 38) {
++            throw new SQLException("spike: bind missing a decimal of " + width + " digits");
++        }
++        BigInteger u = scaled.unscaledValue();
++        MemorySegment x = a.allocate(DECIMAL);
++        x.set(JAVA_BYTE, 0, (byte) Math.max(width, 1));
++        x.set(JAVA_BYTE, 1, (byte) scale);
++        x.set(JAVA_LONG, 8, u.longValue());
++        x.set(JAVA_LONG, 16, u.shiftRight(64).longValue());
++        return x;
++    }
++
++    static long micros(LocalDateTime t) {
++        return Math.addExact(Math.multiplyExact(t.toEpochSecond(ZoneOffset.UTC), 1_000_000L), t.getNano() / 1000);
++    }
++
++    static LocalDateTime fromMicros(long m) {
++        return LocalDateTime.ofEpochSecond(Math.floorDiv(m, 1_000_000L), (int) Math.floorMod(m, 1_000_000L) * 1000,
++                ZoneOffset.UTC);
++    }
++
++    // ---------------------------------------------------------------------------------------------------- lists bound
++
++    /** A list for a bind ({@code Connection.createArrayOf}), and a list read ({@code java.sql.Array}). */
++    static final class ArrayVal implements InvocationHandler {
++        final String base;
++        final Object[] items;
++
++        ArrayVal(String base, Object[] items) {
++            this.base = base;
++            this.items = items;
++        }
++
++        static java.sql.Array make(String base, Object[] items) {
++            return (java.sql.Array) Proxy.newProxyInstance(CDuck.class.getClassLoader(),
++                    new Class<?>[] {java.sql.Array.class}, new ArrayVal(base, items));
++        }
++
++        @Override
++        public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
++            switch (m.getName()) {
++                case "getArray":
++                    return items;
++                case "getBaseTypeName":
++                    return base;
++                case "free":
++                    return null;
++                case "toString":
++                    return java.util.Arrays.toString(items);
++                default:
++                    return answer(proxy, m, args, "Array");
++            }
++        }
++
++        MemorySegment value(Arena a) throws Throwable {
++            MemorySegment values = a.allocate(ADDRESS, Math.max(1, items.length));
++            for (int i = 0; i < items.length; i++) {
++                values.setAtIndex(ADDRESS, i, item(a, items[i]));
++            }
++            MemorySegment child;
++            boolean own;
++            if (items.length > 0 && items[0] != null) {
++                child = (MemorySegment) valueType.invokeExact(values.getAtIndex(ADDRESS, 0));
++                own = false;
++            } else {
++                child = (MemorySegment) createType.invokeExact(typeOf(base));
++                own = true;
++            }
++            MemorySegment list = (MemorySegment) createList.invokeExact(child, values, (long) items.length);
++            for (int i = 0; i < items.length; i++) {
++                destroy(destroyValue, values.getAtIndex(ADDRESS, i));
++            }
++            if (own) {
++                destroy(destroyType, child);
++            }
++            if (list.equals(MemorySegment.NULL)) {
++                throw new SQLException("spike: bind missing a list of " + base + " (DuckDB refused the list value)");
++            }
++            return list;
++        }
++
++        static MemorySegment item(Arena a, Object v) throws Throwable {
++            if (v == null) {
++                return (MemorySegment) createNull.invokeExact();
++            }
++            if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {
++                return (MemorySegment) createInt64.invokeExact(((Number) v).longValue());
++            }
++            if (v instanceof String s) {
++                return (MemorySegment) createVarchar.invokeExact(a.allocateFrom(s));
++            }
++            if (v instanceof Double d) {
++                return (MemorySegment) createDouble.invokeExact((double) d);
++            }
++            if (v instanceof Float f) {
++                return (MemorySegment) createFloat.invokeExact((float) f);
++            }
++            if (v instanceof Boolean b) {
++                return (MemorySegment) createBool.invokeExact((boolean) b);
++            }
++            if (v instanceof BigDecimal d) {
++                return (MemorySegment) createDecimal.invokeExact(decimal(a, d));
++            }
++            if (v instanceof LocalDate d) {
++                MemorySegment x = a.allocate(DATE);
++                x.set(JAVA_INT, 0, (int) d.toEpochDay());
++                return (MemorySegment) createDate.invokeExact(x);
++            }
++            if (v instanceof Timestamp || v instanceof LocalDateTime) {
++                LocalDateTime t = v instanceof Timestamp ts ? ts.toLocalDateTime() : (LocalDateTime) v;
++                MemorySegment x = a.allocate(TS);
++                x.set(JAVA_LONG, 0, micros(t));
++                return (MemorySegment) createTimestamp.invokeExact(x);
++            }
++            throw new SQLException("spike: bind missing a list item " + v.getClass().getName());
++        }
++
++        static int typeOf(String base) throws SQLException {
++            String b = base.toUpperCase(java.util.Locale.ROOT);
++            int paren = b.indexOf('(');
++            if (paren >= 0) {
++                b = b.substring(0, paren).trim();
++            }
++            return switch (b) {
++                case "BOOLEAN", "BOOL" -> 1;
++                case "TINYINT" -> 2;
++                case "SMALLINT" -> 3;
++                case "INTEGER", "INT" -> 4;
++                case "BIGINT" -> 5;
++                case "FLOAT", "REAL" -> 10;
++                case "DOUBLE" -> 11;
++                case "TIMESTAMP" -> 12;
++                case "DATE" -> 13;
++                case "VARCHAR", "TEXT", "STRING" -> 17;
++                case "DECIMAL", "NUMERIC" -> 11;
++                default -> throw new SQLException("spike: bind missing an empty list of " + base);
++            };
++        }
++    }
++
++    // ---------------------------------------------------------------------------------------------------- results
++
++    static final class Rs implements InvocationHandler, AutoCloseable {
++        final Conn conn;
++        final Arena arena;
++        final MemorySegment res;
++        final boolean streaming;
++        final String sql;
++        final int columns;
++        final MemorySegment[] types;
++        final int[] ids;
++        final String[] names;
++        MemorySegment chunk = MemorySegment.NULL;
++        long size;
++        long row = -1;
++        MemorySegment[] vectors;
++        MemorySegment[] data;
++        MemorySegment[] validity;
++        boolean done;
++        boolean closed;
++        boolean lastNull;
++        String overlapped;
++        Object proxy;
++
++        Rs(Conn conn, Arena arena, MemorySegment res, boolean streaming, String sql) throws Throwable {
++            this.conn = conn;
++            this.arena = arena;
++            this.res = res;
++            this.streaming = streaming;
++            this.sql = sql;
++            this.columns = (int) (long) colCount.invokeExact(res);
++            this.types = new MemorySegment[columns];
++            this.ids = new int[columns];
++            this.names = new String[columns];
++            for (int i = 0; i < columns; i++) {
++                types[i] = (MemorySegment) colType.invokeExact(res, (long) i);
++                ids[i] = (int) typeId.invokeExact(types[i]);
++                names[i] = str((MemorySegment) colName.invokeExact(res, (long) i));
++            }
++            this.vectors = new MemorySegment[columns];
++            this.data = new MemorySegment[columns];
++            this.validity = new MemorySegment[columns];
++        }
++
++        Object proxy() {
++            if (proxy == null) {
++                proxy = Proxy.newProxyInstance(CDuck.class.getClassLoader(), new Class<?>[] {java.sql.ResultSet.class},
++                        this);
++            }
++            return proxy;
++        }
++
++        boolean next() throws SQLException {
++            if (closed) {
++                throw new SQLException("spike: the result set is closed");
++            }
++            if (done) {
++                return false;
++            }
++            if (overlapped != null) {
++                throw new SQLException("spike: the streamed result was invalidated by a later statement on its"
++                        + " connection: " + oneLine(overlapped));
++            }
++            row++;
++            try {
++                while (chunk.equals(MemorySegment.NULL) || row >= size) {
++                    if (!chunk.equals(MemorySegment.NULL)) {
++                        destroy(destroyChunk, chunk);
++                        chunk = MemorySegment.NULL;
++                    }
++                    MemorySegment c = (MemorySegment) fetchChunk.invokeExact(res);
++                    if (c.equals(MemorySegment.NULL)) {
++                        done = true;
++                        String e = str((MemorySegment) resultError.invokeExact(res));
++                        if (e != null) {
++                            throw new SQLException(e);
++                        }
++                        return false;
++                    }
++                    long n = (long) chunkSize.invokeExact(c);
++                    if (n == 0) {
++                        destroy(destroyChunk, c);
++                        continue;
++                    }
++                    chunk = c;
++                    size = n;
++                    row = 0;
++                    ROWS.addAndGet(n);
++                    for (int i = 0; i < columns; i++) {
++                        vectors[i] = (MemorySegment) chunkVector.invokeExact(c, (long) i);
++                        data[i] = all((MemorySegment) vecData.invokeExact(vectors[i]));
++                        MemorySegment v = (MemorySegment) vecValidity.invokeExact(vectors[i]);
++                        validity[i] = v.equals(MemorySegment.NULL) ? v : all(v);
++                    }
++                }
++                return true;
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        Object get(int col) throws SQLException {
++            if (col < 1 || col > columns) {
++                throw new SQLException("spike: column " + col + " out of range (" + columns + ")");
++            }
++            if (chunk.equals(MemorySegment.NULL) || row < 0 || row >= size) {
++                throw new SQLException("spike: no current row");
++            }
++            int i = col - 1;
++            try {
++                MemorySegment valid = validity[i];
++                if (!valid.equals(MemorySegment.NULL)) {
++                    long word = valid.get(JAVA_LONG, (row >>> 6) * 8);
++                    if ((word >>> (row & 63) & 1L) == 0) {
++                        lastNull = true;
++                        return null;
++                    }
++                }
++                Object v = read(ids[i], types[i], vectors[i], data[i], row);
++                lastNull = v == null;
++                return v;
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++
++        @Override
++        public void close() throws SQLException {
++            if (closed) {
++                return;
++            }
++            closed = true;
++            try {
++                if (!chunk.equals(MemorySegment.NULL)) {
++                    destroy(destroyChunk, chunk);
++                    chunk = MemorySegment.NULL;
++                }
++                for (MemorySegment t : types) {
++                    destroy(destroyType, t);
++                }
++                destroyResult.invokeExact(res);
++                arena.close();
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++            if (conn.openStream == this) {
++                conn.openStream = null;
++            }
++        }
++
++        int column(String label) throws SQLException {
++            for (int i = 0; i < columns; i++) {
++                if (names[i].equalsIgnoreCase(label)) {
++                    return i + 1;
++                }
++            }
++            throw new SQLException("spike: no column " + label);
++        }
++
++        @Override
++        public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
++            String n = m.getName();
++            switch (n) {
++                case "next":
++                    return next();
++                case "close":
++                    close();
++                    return null;
++                case "isClosed":
++                    return closed;
++                case "wasNull":
++                    return lastNull;
++                case "findColumn":
++                    return column((String) args[0]);
++                case "getMetaData":
++                    return Rsmd.of(types, names);
++                case "getStatement":
++                    return null;
++                case "setFetchSize":
++                    return null;
++                case "getFetchSize":
++                    return 0;
++                case "getType":
++                    return java.sql.ResultSet.TYPE_FORWARD_ONLY;
++                case "getConcurrency":
++                    return java.sql.ResultSet.CONCUR_READ_ONLY;
++                default:
++                    break;
++            }
++            if (n.startsWith("get") && args != null && args.length >= 1) {
++                int col = args[0] instanceof String label ? column(label) : (Integer) args[0];
++                Object v = get(col);
++                if (n.equals("getObject") && args.length == 2) {
++                    return as(v, (Class<?>) args[1], col);
++                }
++                return switch (n) {
++                    case "getObject" -> v;
++                    case "getString", "getNString" -> v == null ? null : text(v, ids[col - 1]);
++                    case "getLong" -> v == null ? 0L : ((Number) numeric(v)).longValue();
++                    case "getInt" -> v == null ? 0 : ((Number) numeric(v)).intValue();
++                    case "getShort" -> v == null ? (short) 0 : ((Number) numeric(v)).shortValue();
++                    case "getByte" -> v == null ? (byte) 0 : ((Number) numeric(v)).byteValue();
++                    case "getDouble" -> v == null ? 0d : ((Number) numeric(v)).doubleValue();
++                    case "getFloat" -> v == null ? 0f : ((Number) numeric(v)).floatValue();
++                    case "getBoolean" -> v != null && (v instanceof Boolean b ? b : ((Number) numeric(v)).intValue() != 0);
++                    case "getBigDecimal" -> v == null ? null : v instanceof BigDecimal d ? d
++                            : new BigDecimal(String.valueOf(v));
++                    case "getTimestamp" -> v == null ? null : v instanceof Timestamp t ? t
++                            : Timestamp.valueOf((LocalDateTime) as(v, LocalDateTime.class, col));
++                    case "getDate" -> v == null ? null : java.sql.Date.valueOf((LocalDate) as(v, LocalDate.class, col));
++                    case "getBytes" -> v == null ? null : v instanceof byte[] b ? b
++                            : String.valueOf(v).getBytes(StandardCharsets.UTF_8);
++                    case "getArray" -> v;
++                    default -> answer(proxy, m, args, "ResultSet");
++                };
++            }
++            return answer(proxy, m, args, "ResultSet");
++        }
++
++        static Object numeric(Object v) throws SQLException {
++            if (v instanceof Number) {
++                return v;
++            }
++            if (v instanceof String s) {
++                try {
++                    return new BigDecimal(s.trim());
++                } catch (NumberFormatException e) {
++                    throw new SQLException("spike: not a number: " + s);
++                }
++            }
++            throw new SQLException("spike: not a number: " + v.getClass().getName());
++        }
++
++        /** {@code getObject(i, type)}: the driver's conversions, as far as core asks them. */
++        Object as(Object v, Class<?> type, int col) throws SQLException {
++            if (v == null) {
++                return null;
++            }
++            int id = ids[col - 1];
++            if (type == LocalDateTime.class) {
++                if (v instanceof Timestamp) {
++                    try {
++                        if (id == 22) {
++                            // a TIMESTAMP_NS keeps its nanoseconds (found by OutputMatrixTest: the first cut read micros)
++                            long ns = data[col - 1].get(JAVA_LONG, row * 8);
++                            return LocalDateTime.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L),
++                                    (int) Math.floorMod(ns, 1_000_000_000L), ZoneOffset.UTC);
++                        }
++                        return fromMicros(rawMicros(id, col));
++                    } catch (Throwable t) {
++                        throw fail(t);
++                    }
++                }
++                if (v instanceof LocalDate d) {
++                    return d.atStartOfDay();
++                }
++                if (v instanceof OffsetDateTime o) {
++                    return o.toLocalDateTime();
++                }
++                throw new SQLException("spike: no LocalDateTime of a " + nameOf(types[col - 1]));
++            }
++            if (type == LocalDate.class) {
++                if (v instanceof LocalDate) {
++                    return v;
++                }
++                throw new SQLException("spike: no LocalDate of a " + nameOf(types[col - 1]));
++            }
++            if (type == LocalTime.class) {
++                if (v instanceof LocalTime) {
++                    return v;
++                }
++                throw new SQLException("spike: no LocalTime of a " + nameOf(types[col - 1]));
++            }
++            if (type == String.class) {
++                return text(v, id);
++            }
++            if (type.isInstance(v)) {
++                return v;
++            }
++            if (type == Long.class) {
++                return ((Number) numeric(v)).longValue();
++            }
++            if (type == Integer.class) {
++                return ((Number) numeric(v)).intValue();
++            }
++            if (type == Double.class) {
++                return ((Number) numeric(v)).doubleValue();
++            }
++            if (type == BigDecimal.class) {
++                return new BigDecimal(String.valueOf(v));
++            }
++            throw new SQLException("spike: no " + type.getSimpleName() + " of a " + nameOf(types[col - 1]));
++        }
++
++        /** A timestamp column's cell in microseconds (the BC-faithful re-read). */
++        long rawMicros(int id, int col) throws Throwable {
++            long raw = data[col - 1].get(JAVA_LONG, row * 8);
++            return switch (id) {
++                case 20 -> raw * 1_000_000L;
++                case 21 -> raw * 1000L;
++                case 22 -> Math.floorDiv(raw, 1000L);
++                default -> raw;
++            };
++        }
++    }
++
++    /** The text the driver's {@code getString} gives: its object's {@code toString()}, a list and a struct DuckDB's. */
++    static String text(Object v, int id) {
++        if (v instanceof java.sql.Array arr && Proxy.isProxyClass(arr.getClass())
++                && Proxy.getInvocationHandler(arr) instanceof ArrayVal list) {
++            StringBuilder b = new StringBuilder("[");
++            for (int i = 0; i < list.items.length; i++) {
++                if (i > 0) {
++                    b.append(", ");
++                }
++                Object x = list.items[i];
++                b.append(x == null ? "NULL" : x instanceof Timestamp t ? "'" + t + "'" : text(x, 0));
++            }
++            return b.append(']').toString();
++        }
++        if (v instanceof byte[] b) {
++            return new String(b, StandardCharsets.UTF_8);
++        }
++        return String.valueOf(v);
++    }
++
++    static Object read(int id, MemorySegment type, MemorySegment vec, MemorySegment data, long i) throws Throwable {
++        return switch (id) {
++            case 1 -> data.get(JAVA_BYTE, i) != 0;
++            case 2 -> data.get(JAVA_BYTE, i);
++            case 3 -> data.get(JAVA_SHORT, i * 2);
++            case 4 -> data.get(JAVA_INT, i * 4);
++            case 5 -> data.get(JAVA_LONG, i * 8);
++            case 6 -> (short) Byte.toUnsignedInt(data.get(JAVA_BYTE, i));
++            case 7 -> Short.toUnsignedInt(data.get(JAVA_SHORT, i * 2));
++            case 8 -> Integer.toUnsignedLong(data.get(JAVA_INT, i * 4));
++            case 9 -> new BigInteger(Long.toUnsignedString(data.get(JAVA_LONG, i * 8)));
++            case 10 -> data.get(JAVA_FLOAT, i * 4);
++            case 11 -> data.get(JAVA_DOUBLE, i * 8);
++            case 12 -> Timestamp.valueOf(fromMicros(data.get(JAVA_LONG, i * 8)));
++            case 13 -> LocalDate.ofEpochDay(data.get(JAVA_INT, i * 4));
++            case 14 -> LocalTime.ofNanoOfDay(data.get(JAVA_LONG, i * 8) * 1000);
++            case 15 -> interval(data.get(JAVA_INT, i * 16), data.get(JAVA_INT, i * 16 + 4),
++                    data.get(JAVA_LONG, i * 16 + 8));
++            case 16 -> huge(data.get(JAVA_LONG, i * 16 + 8), data.get(JAVA_LONG, i * 16));
++            case 32 -> new BigInteger(Long.toUnsignedString(data.get(JAVA_LONG, i * 16 + 8))).shiftLeft(64)
++                    .add(new BigInteger(Long.toUnsignedString(data.get(JAVA_LONG, i * 16))));
++            case 17 -> new String(bytes(data, i), StandardCharsets.UTF_8);
++            case 18 -> bytes(data, i);
++            case 19 -> decimalAt(type, data, i);
++            case 20 -> Timestamp.valueOf(fromMicros(data.get(JAVA_LONG, i * 8) * 1_000_000L));
++            case 21 -> Timestamp.valueOf(fromMicros(data.get(JAVA_LONG, i * 8) * 1000L));
++            case 22 -> {
++                long ns = data.get(JAVA_LONG, i * 8);
++                LocalDateTime t = LocalDateTime.ofEpochSecond(Math.floorDiv(ns, 1_000_000_000L),
++                        (int) Math.floorMod(ns, 1_000_000_000L), ZoneOffset.UTC);
++                yield Timestamp.valueOf(t);
++            }
++            case 23 -> {
++                int internal = (int) enumInternal.invokeExact(type);
++                long idx = switch (internal) {
++                    case 6 -> Byte.toUnsignedLong(data.get(JAVA_BYTE, i));
++                    case 7 -> Short.toUnsignedLong(data.get(JAVA_SHORT, i * 2));
++                    default -> Integer.toUnsignedLong(data.get(JAVA_INT, i * 4));
++                };
++                yield owned((MemorySegment) enumValue.invokeExact(type, idx));
++            }
++            case 24 -> {
++                long offset = data.get(JAVA_LONG, i * 16);
++                long length = data.get(JAVA_LONG, i * 16 + 8);
++                MemorySegment child = (MemorySegment) listType.invokeExact(type);
++                try {
++                    MemorySegment cv = (MemorySegment) listChild.invokeExact(vec);
++                    Object[] items = items(child, cv, offset, length);
++                    yield ArrayVal.make(typeName(child), items);
++                } finally {
++                    destroy(destroyType, child);
++                }
++            }
++            case 33 -> {
++                long n = (long) arraySize.invokeExact(type);
++                MemorySegment child = (MemorySegment) arrayType.invokeExact(type);
++                try {
++                    MemorySegment cv = (MemorySegment) arrayChild.invokeExact(vec);
++                    yield ArrayVal.make(typeName(child), items(child, cv, i * n, n));
++                } finally {
++                    destroy(destroyType, child);
++                }
++            }
++            case 25 -> {
++                long n = (long) structCount.invokeExact(type);
++                Object[] attrs = new Object[(int) n];
++                List<String> fields = new ArrayList<>();
++                for (long k = 0; k < n; k++) {
++                    MemorySegment ct = (MemorySegment) structType.invokeExact(type, k);
++                    try {
++                        MemorySegment cv = (MemorySegment) structChild.invokeExact(vec, k);
++                        attrs[(int) k] = cell(ct, cv, i);
++                        fields.add(owned((MemorySegment) structName.invokeExact(type, k)));
++                    } finally {
++                        destroy(destroyType, ct);
++                    }
++                }
++                yield StructVal.make(typeName(type), fields, attrs);
++            }
++            case 26 -> {
++                long offset = data.get(JAVA_LONG, i * 16);
++                long length = data.get(JAVA_LONG, i * 16 + 8);
++                MemorySegment kt = (MemorySegment) mapKey.invokeExact(type);
++                MemorySegment vt = (MemorySegment) mapValue.invokeExact(type);
++                try {
++                    MemorySegment entries = (MemorySegment) listChild.invokeExact(vec);
++                    MemorySegment kv = (MemorySegment) structChild.invokeExact(entries, 0L);
++                    MemorySegment vv = (MemorySegment) structChild.invokeExact(entries, 1L);
++                    Map<Object, Object> out = new LinkedHashMap<>();
++                    for (long k = offset; k < offset + length; k++) {
++                        out.put(cell(kt, kv, k), cell(vt, vv, k));
++                    }
++                    yield out;
++                } finally {
++                    destroy(destroyType, kt);
++                    destroy(destroyType, vt);
++                }
++            }
++            case 27 -> new java.util.UUID(data.get(JAVA_LONG, i * 16 + 8) ^ Long.MIN_VALUE, data.get(JAVA_LONG, i * 16));
++            case 30 -> {
++                long bits = data.get(JAVA_LONG, i * 8);
++                long micros = bits >>> 24;
++                int offset = 16 * 60 * 60 - 1 - (int) (bits & 0xFFFFFF);
++                yield OffsetTime.of(LocalTime.ofNanoOfDay(micros * 1000), ZoneOffset.ofTotalSeconds(offset));
++            }
++            case 31 -> OffsetDateTime.of(fromMicros(data.get(JAVA_LONG, i * 8)), ZoneOffset.UTC);
++            default -> throw new SQLException("spike: not decoded " + typeName(type));
++        };
++    }
++
++    /** A nested vector's cell, its validity read. */
++    static Object cell(MemorySegment type, MemorySegment vec, long i) throws Throwable {
++        MemorySegment v = (MemorySegment) vecValidity.invokeExact(vec);
++        if (!v.equals(MemorySegment.NULL)) {
++            long word = all(v).get(JAVA_LONG, (i >>> 6) * 8);
++            if ((word >>> (i & 63) & 1L) == 0) {
++                return null;
++            }
++        }
++        int id = (int) typeId.invokeExact(type);
++        return read(id, type, vec, all((MemorySegment) vecData.invokeExact(vec)), i);
++    }
++
++    static Object[] items(MemorySegment type, MemorySegment vec, long offset, long length) throws Throwable {
++        Object[] out = new Object[(int) length];
++        for (long k = 0; k < length; k++) {
++            out[(int) k] = cell(type, vec, offset + k);
++        }
++        return out;
++    }
++
++    static BigInteger huge(long upper, long lower) {
++        return BigInteger.valueOf(upper).shiftLeft(64).add(new BigInteger(Long.toUnsignedString(lower)));
++    }
++
++    static byte[] bytes(MemorySegment data, long i) {
++        long at = i * 16;
++        int len = data.get(JAVA_INT, at);
++        byte[] out = new byte[len];
++        if (len <= 12) {
++            MemorySegment.copy(data, JAVA_BYTE, at + 4, out, 0, len);
++        } else {
++            MemorySegment p = data.get(ADDRESS, at + 8).reinterpret(len);
++            MemorySegment.copy(p, JAVA_BYTE, 0, out, 0, len);
++        }
++        return out;
++    }
++
++    static BigDecimal decimalAt(MemorySegment type, MemorySegment data, long i) throws Throwable {
++        int scale = Byte.toUnsignedInt((byte) decScale.invokeExact(type));
++        int internal = (int) decInternal.invokeExact(type);
++        BigInteger u = switch (internal) {
++            case 3 -> BigInteger.valueOf(data.get(JAVA_SHORT, i * 2));
++            case 4 -> BigInteger.valueOf(data.get(JAVA_INT, i * 4));
++            case 5 -> BigInteger.valueOf(data.get(JAVA_LONG, i * 8));
++            default -> huge(data.get(JAVA_LONG, i * 16 + 8), data.get(JAVA_LONG, i * 16));
++        };
++        return new BigDecimal(u, scale);
++    }
++
++    static String interval(int months, int days, long micros) {
++        List<String> parts = new ArrayList<>();
++        int years = months / 12;
++        int mons = months % 12;
++        if (years != 0) {
++            parts.add(years + (Math.abs(years) == 1 ? " year" : " years"));
++        }
++        if (mons != 0) {
++            parts.add(mons + (Math.abs(mons) == 1 ? " month" : " months"));
++        }
++        if (days != 0) {
++            parts.add(days + (Math.abs(days) == 1 ? " day" : " days"));
++        }
++        if (micros != 0 || parts.isEmpty()) {
++            long m = Math.abs(micros);
++            String t = String.format(java.util.Locale.ROOT, "%s%02d:%02d:%02d", micros < 0 ? "-" : "", m / 3_600_000_000L,
++                    m / 60_000_000L % 60, m / 1_000_000L % 60);
++            if (m % 1_000_000L != 0) {
++                t += String.format(java.util.Locale.ROOT, ".%06d", m % 1_000_000L);
++            }
++            parts.add(t);
++        }
++        return String.join(" ", parts);
++    }
++
++    // ---------------------------------------------------------------------------------------------------- structs
++
++    static final class StructVal implements InvocationHandler {
++        final String typeName;
++        final List<String> fields;
++        final Object[] attrs;
++
++        StructVal(String typeName, List<String> fields, Object[] attrs) {
++            this.typeName = typeName;
++            this.fields = fields;
++            this.attrs = attrs;
++        }
++
++        static java.sql.Struct make(String typeName, List<String> fields, Object[] attrs) {
++            return (java.sql.Struct) Proxy.newProxyInstance(CDuck.class.getClassLoader(),
++                    new Class<?>[] {java.sql.Struct.class}, new StructVal(typeName, fields, attrs));
++        }
++
++        @Override
++        public Object invoke(Object proxy, Method m, Object[] args) throws Throwable {
++            switch (m.getName()) {
++                case "getAttributes":
++                    return attrs;
++                case "getSQLTypeName":
++                    return typeName;
++                case "toString": {
++                    StringBuilder b = new StringBuilder("{");
++                    for (int i = 0; i < attrs.length; i++) {
++                        if (i > 0) {
++                            b.append(", ");
++                        }
++                        b.append(fields.get(i)).append('=').append(attrs[i]);
++                    }
++                    return b.append('}').toString();
++                }
++                default:
++                    return answer(proxy, m, args, "Struct");
++            }
++        }
++    }
++
++    // ---------------------------------------------------------------------------------------------------- metadata
++
++    static String nameOf(MemorySegment type) {
++        try {
++            return typeName(type);
++        } catch (Throwable t) {
++            return "(a type: " + t + ")";
++        }
++    }
++
++    static String typeName(MemorySegment type) throws Throwable {
++        return typeName(type, true);
++    }
++
++    static String typeName(MemorySegment type, boolean top) throws Throwable {
++        int id = (int) typeId.invokeExact(type);
++        return switch (id) {
++            case 1 -> "BOOLEAN";
++            case 2 -> "TINYINT";
++            case 3 -> "SMALLINT";
++            case 4 -> "INTEGER";
++            case 5 -> "BIGINT";
++            case 6 -> "UTINYINT";
++            case 7 -> "USMALLINT";
++            case 8 -> "UINTEGER";
++            case 9 -> "UBIGINT";
++            case 10 -> "FLOAT";
++            case 11 -> "DOUBLE";
++            case 12 -> "TIMESTAMP";
++            case 13 -> "DATE";
++            case 14 -> "TIME";
++            case 15 -> "INTERVAL";
++            case 16 -> "HUGEINT";
++            case 17 -> "JSON".equals(owned((MemorySegment) alias.invokeExact(type))) ? "JSON" : "VARCHAR";
++            case 18 -> "BLOB";
++            case 19 -> "DECIMAL(" + Byte.toUnsignedInt((byte) decWidth.invokeExact(type)) + ","
++                    + Byte.toUnsignedInt((byte) decScale.invokeExact(type)) + ")";
++            case 20 -> "TIMESTAMP_S";
++            case 21 -> "TIMESTAMP_MS";
++            case 22 -> "TIMESTAMP_NS";
++            case 23 -> "ENUM";
++            case 24 -> {
++                MemorySegment c = (MemorySegment) listType.invokeExact(type);
++                try {
++                    yield typeName(c, false) + "[]";
++                } finally {
++                    destroy(destroyType, c);
++                }
++            }
++            case 33 -> {
++                MemorySegment c = (MemorySegment) arrayType.invokeExact(type);
++                try {
++                    yield typeName(c, false) + "[" + (long) arraySize.invokeExact(type) + "]";
++                } finally {
++                    destroy(destroyType, c);
++                }
++            }
++            case 25 -> {
++                long n = (long) structCount.invokeExact(type);
++                StringBuilder b = new StringBuilder("STRUCT(");
++                for (long k = 0; k < n; k++) {
++                    if (k > 0) {
++                        b.append(", ");
++                    }
++                    String f = owned((MemorySegment) structName.invokeExact(type, k));
++                    b.append(f.matches("[A-Za-z_][A-Za-z0-9_]*") ? f : '"' + f.replace("\"", "\"\"") + '"').append(' ');
++                    MemorySegment c = (MemorySegment) structType.invokeExact(type, k);
++                    try {
++                        b.append(typeName(c, false));
++                    } finally {
++                        destroy(destroyType, c);
++                    }
++                }
++                yield b.append(')').toString();
++            }
++            case 26 -> {
++                MemorySegment k = (MemorySegment) mapKey.invokeExact(type);
++                MemorySegment v = (MemorySegment) mapValue.invokeExact(type);
++                try {
++                    yield "MAP(" + typeName(k, false) + ", " + typeName(v, false) + ")";
++                } finally {
++                    destroy(destroyType, k);
++                    destroy(destroyType, v);
++                }
++            }
++            case 27 -> "UUID";
++            case 28 -> "UNION";
++            case 29 -> "BIT";
++            case 30 -> "TIME WITH TIME ZONE";
++            case 31 -> "TIMESTAMP WITH TIME ZONE";
++            case 32 -> "UHUGEINT";
++            case 36 -> "NULL";
++            default -> "TYPE" + id;
++        };
++    }
++
++    static int sqlType(int id, String name) {
++        return switch (id) {
++            case 1 -> Types.BOOLEAN;
++            case 2 -> Types.TINYINT;
++            case 3, 6 -> Types.SMALLINT;
++            case 4, 7 -> Types.INTEGER;
++            case 5, 8 -> Types.BIGINT;
++            case 10 -> Types.FLOAT;
++            case 11 -> Types.DOUBLE;
++            case 12, 20, 21, 22 -> Types.TIMESTAMP;
++            case 13 -> Types.DATE;
++            case 14 -> Types.TIME;
++            case 17 -> name.equals("JSON") ? Types.OTHER : Types.VARCHAR;
++            case 18 -> Types.BLOB;
++            case 19 -> Types.DECIMAL;
++            case 24, 33 -> Types.ARRAY;
++            case 25 -> Types.STRUCT;
++            case 30 -> Types.TIME_WITH_TIMEZONE;
++            case 31 -> Types.TIMESTAMP_WITH_TIMEZONE;
++            default -> Types.OTHER;
++        };
++    }
++
++    static int precision(int id, MemorySegment type) throws Throwable {
++        return switch (id) {
++            case 1 -> 5;
++            case 2, 6 -> 3;
++            case 3, 7 -> 5;
++            case 4, 8 -> 10;
++            case 5, 9 -> 19;
++            case 10 -> 8;
++            case 11 -> 17;
++            case 12, 20, 21, 22 -> 29;
++            case 13 -> 13;
++            case 14 -> 15;
++            case 16, 32 -> 38;
++            case 17, 18 -> Integer.MAX_VALUE;
++            case 19 -> Byte.toUnsignedInt((byte) decWidth.invokeExact(type));
++            case 31 -> 35;
++            default -> 0;
++        };
++    }
++
++    static final class Rsmd {
++        static java.sql.ResultSetMetaData of(MemorySegment[] types, String[] names) throws SQLException {
++            int n = types.length;
++            int[] ids = new int[n];
++            String[] typeNames = new String[n];
++            int[] precisions = new int[n];
++            int[] scales = new int[n];
++            try {
++                for (int i = 0; i < n; i++) {
++                    ids[i] = (int) typeId.invokeExact(types[i]);
++                    typeNames[i] = typeName(types[i]);
++                    precisions[i] = precision(ids[i], types[i]);
++                    scales[i] = ids[i] == 19 ? Byte.toUnsignedInt((byte) decScale.invokeExact(types[i])) : 0;
++                }
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++            return (java.sql.ResultSetMetaData) Proxy.newProxyInstance(CDuck.class.getClassLoader(),
++                    new Class<?>[] {java.sql.ResultSetMetaData.class}, (p, m, a) -> {
++                        if (m.getName().equals("getColumnCount")) {
++                            return n;
++                        }
++                        if (a == null || a.length != 1 || !(a[0] instanceof Integer)) {
++                            return answer(p, m, a, "ResultSetMetaData");
++                        }
++                        int i = (Integer) a[0] - 1;
++                        if (i < 0 || i >= n) {
++                            throw new SQLException("Column index out of bounds");
++                        }
++                        return switch (m.getName()) {
++                            case "getColumnLabel", "getColumnName" -> names[i];
++                            case "getColumnType" -> sqlType(ids[i], typeNames[i]);
++                            case "getColumnTypeName" -> typeNames[i];
++                            case "getPrecision" -> precisions[i];
++                            case "getScale" -> scales[i];
++                            case "isNullable" -> java.sql.ResultSetMetaData.columnNullable;
++                            case "getColumnDisplaySize" -> precisions[i];
++                            case "getTableName", "getSchemaName", "getCatalogName" -> "";
++                            case "isAutoIncrement", "isCurrency", "isWritable", "isDefinitelyWritable" -> false;
++                            case "isCaseSensitive", "isSearchable", "isReadOnly", "isSigned" -> true;
++                            default -> answer(p, m, a, "ResultSetMetaData");
++                        };
++                    });
++        }
++
++        /** A prepared statement's columns, before it runs; types destroyed after reading. */
++        static java.sql.ResultSetMetaData ofPrepared(MemorySegment ps) throws SQLException {
++            try {
++                int n = (int) (long) psColCount.invokeExact(ps);
++                MemorySegment[] types = new MemorySegment[n];
++                String[] names = new String[n];
++                for (int i = 0; i < n; i++) {
++                    names[i] = str((MemorySegment) psColName.invokeExact(ps, (long) i));
++                    types[i] = (MemorySegment) psColType.invokeExact(ps, (long) i);
++                    if ((int) typeId.invokeExact(types[i]) == 0) {
++                        throw new SQLException("spike: the description waits on its parameters' types");
++                    }
++                }
++                try {
++                    return of(types, names);
++                } finally {
++                    for (MemorySegment t : types) {
++                        destroy(destroyType, t);
++                    }
++                }
++            } catch (Throwable t) {
++                throw fail(t);
++            }
++        }
++    }
++
++    static final class Meta {
++        static java.sql.DatabaseMetaData make(Conn conn) {
++            return (java.sql.DatabaseMetaData) Proxy.newProxyInstance(CDuck.class.getClassLoader(),
++                    new Class<?>[] {java.sql.DatabaseMetaData.class}, (p, m, a) -> switch (m.getName()) {
++                        case "getDatabaseProductName" -> "DuckDB";
++                        case "getDatabaseProductVersion" -> "v1.5.6";
++                        case "getDriverName" -> "DuckDB C (spike)";
++                        case "getDriverVersion" -> "1.5.6.0";
++                        case "getURL" -> "jdbc:duckdb:" + (conn.name.equals("memory") ? "" : conn.name);
++                        case "getUserName" -> "";
++                        case "getConnection" -> conn.self;
++                        case "getIdentifierQuoteString" -> "\"";
++                        case "supportsTransactions" -> true;
++                        case "getDefaultTransactionIsolation" -> Connection.TRANSACTION_REPEATABLE_READ;
++                        case "getJDBCMajorVersion" -> 4;
++                        case "getJDBCMinorVersion" -> 1;
++                        case "getDatabaseMajorVersion" -> 1;
++                        case "getDatabaseMinorVersion" -> 5;
++                        default -> answer(p, m, a, "DatabaseMetaData");
++                    });
++        }
++    }
++}
+diff --git a/core/src/main/java/com/legend/exec/DuckDbConnector.java b/core/src/main/java/com/legend/exec/DuckDbConnector.java
+index f242b607d6..c0e6f1f0b1 100644
+--- a/core/src/main/java/com/legend/exec/DuckDbConnector.java
++++ b/core/src/main/java/com/legend/exec/DuckDbConnector.java
+@@ -7,7 +7,6 @@ import com.legend.executionplan.DatabaseType;
+ import com.legend.executionplan.ConnectionSpecification;
+ 
+ import java.sql.Connection;
+-import java.sql.DriverManager;
+ import java.sql.SQLException;
+ 
+ /** DuckDB's sessions: a file or an in-memory database, which lives exactly as long as its one connection
+@@ -75,7 +74,8 @@ final class DuckDbConnector implements DatabaseConnector {
+         if (memory > 0) {
+             budget.setProperty("memory_limit", memory + "B");
+         }
+-        return DriverManager.getConnection("jdbc:duckdb:", budget);
++        // SPIKE (step 8a): the C library, not the JDBC driver
++        return CDuck.openMemory(budget);
+     }
+ 
+     @Override
+diff --git a/core/src/main/java/com/legend/exec/Keeper.java b/core/src/main/java/com/legend/exec/Keeper.java
+index 2f144173fe..9dff82d4b6 100644
+--- a/core/src/main/java/com/legend/exec/Keeper.java
++++ b/core/src/main/java/com/legend/exec/Keeper.java
+@@ -4,7 +4,6 @@
+ package com.legend.exec;
+ 
+ import java.sql.Connection;
+-import java.sql.DriverManager;
+ import java.sql.SQLException;
+ import java.time.Duration;
+ import java.util.ArrayList;
+@@ -257,7 +256,7 @@ final class Keeper {
+                     boolean joins = holder != null && (writes ? s.writable()
+                             : s.writable() ? s.sessions() > 0 : s.writers() == 0);
+                     if (joins) {
+-                        Connection own = DriverManager.getConnection(url, connector.keptFileAccess(s.writable()));
++                        Connection own = CDuck.connectUrl(url, connector.keptFileAccess(s.writable()));
+                         file.state.set(file.state.get().sessions(1));
+                         return new Lease(file, own);
+                     }
+@@ -274,7 +273,7 @@ final class Keeper {
+                             if (holder != null) {
+                                 holder.close();
+                             }
+-                            held = DriverManager.getConnection(url, connector.keptFileAccess(writes));
++                            held = CDuck.connectUrl(url, connector.keptFileAccess(writes));
+                         } finally {
+                             // taken again whatever happened, to record it (held briefly by every other: no stop here)
+                             file.lock.lock();
+diff --git a/core/src/test/java/com/legend/exec/CDuckSpikeTest.java b/core/src/test/java/com/legend/exec/CDuckSpikeTest.java
+new file mode 100644
+index 0000000000..9b6b3a0eb9
+--- /dev/null
++++ b/core/src/test/java/com/legend/exec/CDuckSpikeTest.java
+@@ -0,0 +1,187 @@
++// Copyright 2026 Legend Contributors
++// SPDX-License-Identifier: Apache-2.0
++
++package com.legend.exec;
++
++import org.junit.jupiter.api.Test;
++
++import java.sql.Connection;
++import java.sql.ResultSet;
++import java.sql.ResultSetMetaData;
++import java.sql.SQLException;
++import java.sql.Statement;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Properties;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/**
++ * SPIKE, never merged (the serving path's step 8a): the C library's facade set beside the JDBC driver on the same
++ * questions, each difference printed ("SPIKE-DIFF"), not asserted: what a cell is, its text, its column's metadata, an
++ * error's text, and when a late failure is seen.
++ */
++final class CDuckSpikeTest {
++
++    private static final String LATE = "SELECT i, CASE WHEN i < 1500000 THEN i ELSE error('failed late at ' || i) END"
++            + " AS v FROM range(3000000) t(i)";
++
++    @Test
++    void aLateFailureIsSeenAfterRowsThroughTheCLibrary_andBeforeAnyThroughTheDriver() throws Exception {
++        long[] c = late(CDuck.openMemory(new Properties()), "C");
++        long[] j = late(CDuck.jdbcPrivate(), "JDBC");
++        assertTrue(c[0] > 0, "the C library's read failed before its first row");
++        assertTrue(c[1] == 1 && j[1] == 1, "both failed");
++    }
++
++    private static long[] late(Connection c, String side) throws SQLException {
++        long rows = 0;
++        SQLException failed = null;
++        long t0 = System.nanoTime();
++        try (c; Statement s = c.createStatement()) {
++            try (ResultSet rs = s.executeQuery(LATE)) {
++                while (rs.next()) {
++                    rows++;
++                }
++            } catch (SQLException e) {
++                failed = e;
++            }
++        }
++        System.err.println("SPIKE-LATE " + side + ": rows read before the failure=" + rows + ", after "
++                + (System.nanoTime() - t0) / 1_000_000 + " ms, failure: "
++                + (failed == null ? "none" : failed.getMessage().replace('\n', ' ')));
++        return new long[] {rows, failed == null ? 0 : 1};
++    }
++
++    private static final String[] VALUES = {"true", "2::TINYINT", "3::SMALLINT", "4::INTEGER", "5::BIGINT",
++        "6::UTINYINT", "7::USMALLINT", "8::UINTEGER", "9::UBIGINT", "1.5::FLOAT", "2.5::DOUBLE",
++        "TIMESTAMP '2024-01-02 03:04:05.123456'", "DATE '2024-01-02'", "TIME '03:04:05.123456'", "INTERVAL 3 DAY",
++        "INTERVAL '1 year 2 months 3 days 04:05:06.5'", "123::HUGEINT", "'abc'::VARCHAR", "'a much longer string than twelve'",
++        "'ab'::BLOB", "1.25::DECIMAL(4,2)", "1.25::DECIMAL(18,2)", "1.25::DECIMAL(38,2)", "12::DECIMAL(10,0)",
++        "0.0000001::DECIMAL(18,7)", "TIMESTAMP_S '2024-01-02 03:04:05'", "TIMESTAMP_MS '2024-01-02 03:04:05.123'",
++        "TIMESTAMP_NS '2024-01-02 03:04:05.123456789'", "'x'::ENUM_T", "[1,2]::INTEGER[]", "['a',NULL]",
++        "{'a': 1, 'b': 'z'}", "MAP {'k': 1}", "'4ac7a9e9-607c-4c8a-84f3-843f0191e3fd'::UUID", "TIMETZ '03:04:05+01'",
++        "TIMESTAMPTZ '2024-01-02 03:04:05.123456+00'", "5::UHUGEINT", "[1,2]::INTEGER[2]", "'{\"a\":1}'::JSON", "NULL",
++        "[[1],[2,3]]", "[{'a':1}]", "DATE '-0044-03-15'", "TIMESTAMP '-0044-03-15 01:02:03'", "'infinity'::DOUBLE",
++        "1e300::DOUBLE", "0.1::DOUBLE", "123456789.0::DOUBLE", "'NaN'::FLOAT", "[1.5, 2.0]::DOUBLE[]",
++        "[DATE '2024-01-02']", "[TIMESTAMP '2024-01-02 03:04:05']", "[1.25::DECIMAL(4,2)]", "'infinity'::TIMESTAMP",
++        "'infinity'::DATE", "170141183460469231731687303715884105727::HUGEINT", "18446744073709551615::UBIGINT",
++        "'2024-01-02'::TIMESTAMP::VARCHAR", "[]::INTEGER[]", "union_value(num := 2)", "'101'::BIT",
++        "TIME_NS '03:04:05.123456789'", "123456789012345678901234567890::VARINT"};
++
++    private static final String[] ERRORS = {"SELEC 1", "SELECT nope", "SELECT 'a'::INTEGER", "SELECT [1][5]",
++        "SELECT error('boom')", "CREATE TABLE x(i INT PRIMARY KEY); INSERT INTO x VALUES (1),(1)",
++        "SELECT * FROM missing_table", "SELECT 1 FROM range(3) t(i) WHERE i::VARCHAR::INTEGER / 0 > 0"};
++
++    @Test
++    void cellsTextsMetadataAndErrorsSetBesideTheDriver() throws Exception {
++        List<String> diffs = new ArrayList<>();
++        int same = 0;
++        try (Connection c = CDuck.openMemory(new Properties()); Connection j = CDuck.jdbcPrivate()) {
++            for (Connection x : List.of(c, j)) {
++                try (Statement s = x.createStatement()) {
++                    s.execute("SET TimeZone='UTC'");
++                    s.execute("CREATE TYPE ENUM_T AS ENUM ('x','y')");
++                }
++            }
++            for (String v : VALUES) {
++                String a = describe(c, "SELECT " + v + " AS v");
++                String b = describe(j, "SELECT " + v + " AS v");
++                if (a.equals(b)) {
++                    same++;
++                } else {
++                    diffs.add(v + "\n      C:    " + a + "\n      JDBC: " + b);
++                }
++            }
++            for (String e : ERRORS) {
++                String a = error(c, e);
++                String b = error(j, e);
++                if (a.equals(b)) {
++                    same++;
++                } else {
++                    diffs.add("error of " + e + "\n      C:    " + a + "\n      JDBC: " + b);
++                }
++            }
++        }
++        System.err.println("SPIKE-DIFF same=" + same + " different=" + diffs.size());
++        for (String d : diffs) {
++            System.err.println("SPIKE-DIFF " + d);
++        }
++        assertNotNull(diffs);
++    }
++
++    private static String describe(Connection c, String sql) {
++        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
++            r.next();
++            ResultSetMetaData m = r.getMetaData();
++            Object o = r.getObject(1);
++            String obj = o == null ? "null" : kind(o) + "=" + render(o);
++            String str = r.getString(1);
++            String ldt;
++            try {
++                ldt = String.valueOf(r.getObject(1, java.time.LocalDateTime.class));
++            } catch (Exception e) {
++                ldt = "!";
++            }
++            return "type=" + m.getColumnType(1) + " name=" + m.getColumnTypeName(1) + " prec=" + m.getPrecision(1)
++                    + " scale=" + m.getScale(1) + " | obj=" + obj + " | str=" + str + " | ldt=" + ldt;
++        } catch (Exception e) {
++            return "FAILED " + e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).replace('\n', ' ');
++        }
++    }
++
++    /** A cell's kind: its class, a list's and a struct's by what they are (the facade's are proxies). */
++    private static String kind(Object o) {
++        if (o instanceof java.sql.Array) {
++            return "Array";
++        }
++        if (o instanceof java.sql.Struct) {
++            return "Struct";
++        }
++        if (o instanceof java.sql.Blob || o instanceof byte[]) {
++            return "Bytes";
++        }
++        return o.getClass().getName();
++    }
++
++    private static String render(Object o) throws SQLException {
++        if (o instanceof java.sql.Array a) {
++            Object[] items = (Object[]) a.getArray();
++            StringBuilder b = new StringBuilder("[");
++            for (Object i : items) {
++                b.append(i == null ? "null" : kind(i) + ":" + render(i)).append(';');
++            }
++            return b.append(']').toString();
++        }
++        if (o instanceof java.sql.Struct s) {
++            StringBuilder b = new StringBuilder("{");
++            for (Object i : s.getAttributes()) {
++                b.append(i == null ? "null" : kind(i) + ":" + render(i)).append(';');
++            }
++            return b.append('}').toString();
++        }
++        if (o instanceof java.sql.Blob blob) {
++            return new String(blob.getBytes(1, (int) blob.length()), java.nio.charset.StandardCharsets.UTF_8);
++        }
++        if (o instanceof byte[] bytes) {
++            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
++        }
++        return String.valueOf(o);
++    }
++
++    private static String error(Connection c, String sql) {
++        try (Statement s = c.createStatement()) {
++            if (s.execute(sql)) {
++                try (ResultSet r = s.getResultSet()) {
++                    while (r.next()) {
++                        r.getObject(1);
++                    }
++                }
++            }
++            return "no error";
++        } catch (SQLException e) {
++            return "state=" + e.getSQLState() + " " + String.valueOf(e.getMessage()).replace('\n', ' ');
++        }
++    }
++}
+diff --git a/core/src/test/java/com/legend/testbackend/DuckDbBackend.java b/core/src/test/java/com/legend/testbackend/DuckDbBackend.java
+index 54a426fb8c..1cbb7cf0ef 100644
+--- a/core/src/test/java/com/legend/testbackend/DuckDbBackend.java
++++ b/core/src/test/java/com/legend/testbackend/DuckDbBackend.java
+@@ -22,7 +22,8 @@ final class DuckDbBackend extends InProcessBackend {
+     private final DuckDbWorkspaces workspaces = new DuckDbWorkspaces(new DuckDbWorkspaces.Instance() {
+         @Override
+         public Connection root() throws SQLException {
+-            return DriverManager.getConnection("jdbc:duckdb:");
++            // SPIKE (step 8a), variant B: a workspace's root through the C library
++            return com.legend.exec.CDuck.openMemory(new java.util.Properties());
+         }
+ 
+         @Override
+@@ -38,7 +39,8 @@ final class DuckDbBackend extends InProcessBackend {
+      *  raw read, the reference its speed is measured against (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3,
+      *  2026-12-07). */
+     static Connection openFile(java.nio.file.Path file) throws SQLException {
+-        return DriverManager.getConnection("jdbc:duckdb:" + file);
++        // SPIKE (step 8a), variant B: the platform's file through the C library
++        return com.legend.exec.CDuck.connectUrl("jdbc:duckdb:" + file, new java.util.Properties());
+     }
+ 
+     @Override
+diff --git a/core/src/test/java/com/legend/testbackend/InProcessBackend.java b/core/src/test/java/com/legend/testbackend/InProcessBackend.java
+index 60ede638fd..5dcc323528 100644
+--- a/core/src/test/java/com/legend/testbackend/InProcessBackend.java
++++ b/core/src/test/java/com/legend/testbackend/InProcessBackend.java
+@@ -34,6 +34,7 @@ abstract class InProcessBackend implements TestBackend {
+         com.legend.executionplan.DatabaseType t = com.legend.planner.ConnectionPlans.type(type());
+         com.legend.executionplan.ExecutionPlan.Target target = com.legend.planner.Targets.of(
+                 new com.legend.executionplan.ExecutionPlan.Database.Platform(t, null), com.legend.database.Databases.dialect(type(), com.legend.database.Databases.settings(style.sessionSettings())));
++        // SPIKE (step 8a), variant B: the fixtures on the product's side too (the C library)
+         Connection c = Connectors.of(t).openPrivate(target.settings());
+         try (java.sql.Statement st = c.createStatement()) {
+             for (String statement : target.session()) {

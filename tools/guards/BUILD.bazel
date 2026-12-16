@@ -99,6 +99,11 @@ junit_test(
 
 # G11 (Bazel workplan P6-11): no runtime classpath holds two versions of one Maven coordinate; every package's
 # guard_classpaths report (guards_package) from the inventory's package list. Replaces pools_are_disjoint.
+# WHERE IT RUNS: wherever every report is compatible, which is Linux x86-64 alone today: //core's and //pct's reports
+# cover tests that run there alone (the embedded MariaDB, MySQL, ClickHouse and MongoDB), so Bazel skips the guard
+# elsewhere through them, with no constraint of its own to go stale when they gain platforms. From 2026-10-12 to
+# 2026-12-11 //python's report was incompatible everywhere and Bazel skipped the guard on every platform (classpath.bzl
+# says why; classpath_test runs again).
 filegroup(
     name = "classpath_reports",
     testonly = True,
@@ -243,9 +248,15 @@ git_marker(
     testonly = True,
 )
 
+# IN CI ON LINUX X86-64 ALONE (the nightly redesign, 2026-12-08, NIGHTLY-DESIGN.md §6): the workflows' text is the same
+# on every platform, and on Windows shellcheck over main's 32 scripts (472 lines since the CI clean sheet) ran past the
+# 60 s of `small` 4 times of 4 (run 48097695554); 0.4 s on Linux. A choice of where CI runs it, not a fact: it runs
+# wherever actionlint and shellcheck are pinned (a desk's too; `medium` gives a Windows desk room), and it is
+# gates/BUILD.bazel's `browser` lane's, which lanes_every_platform leaves out (CI where Bazel judges, PR 5, 2026-12-11;
+# from PR 3 of 2026-12-10 until then, a Linux x86-64 constraint; before it, CI's tag `ci-linux-only`).
 native_test(
     name = "workflows_test",
-    size = "small",
+    size = "medium",
     src = _ACTIONLINT,
     args = [
         "-shellcheck=$(rootpath :shellcheck)",
@@ -389,6 +400,17 @@ py_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# the lanes' lists in label order (2026-12-09, the contribution-friction fixes: two changes that each add a test merge
+# without a conflict)
+py_test(
+    name = "lanes_sorted_test",
+    size = "small",
+    srcs = ["lanes_sorted_test.py"],
+    args = ["$(rootpath //gates:BUILD.bazel)"],
+    data = ["//gates:BUILD.bazel"],
+    main = "lanes_sorted_test.py",
+)
+
 # ... and the check itself, HEAD against its merge-base with origin/main: it reads the repository's history, so it runs
 # outside the sandbox (local), is never answered from the cache (external: its inputs are the history and the guard
 # files, none of them declared -- the review of C.13-CI, M2, 2026-11-18: cached, //gates:local answered "PASSED"
@@ -412,4 +434,18 @@ py_test(
     ],
     visibility = ["//gates:__pkg__"],
     deps = [":shrink_only_lib"],
+)
+
+# THE CI POLICY, READ FROM THE WORKFLOWS (the CI clean sheet, 2026-12-07, step 0): the required check fails closed (it
+# needs every job and reds on any result but success), no schedule on the busy half hour and each has a backup time,
+# and no Actions cache holds Bazel's downloads (CI where Bazel judges, PR 4, 2026-12-10: until then, the downloads
+# cache was keyed by every pinned tools/**/*.bzl, and the test read every tools/ package's files). Each rule is bitten on
+# a planted copy. It reads the workflows.
+py_test(
+    name = "ci_policy_test",
+    size = "small",
+    srcs = ["ci_policy_test.py"],
+    data = ["//:workflows"],
+    main = "ci_policy_test.py",
+    deps = ["@pypi//pyyaml"],
 )

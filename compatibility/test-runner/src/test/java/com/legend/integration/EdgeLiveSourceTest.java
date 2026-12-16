@@ -8,14 +8,13 @@ import com.legend.testdoor.ExecuteOptions;
 import com.legend.testdoor.TestExecution;
 import com.legend.compiler.element.ModelContext;
 import com.legend.exec.SessionSource;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.DataStores;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testing.Collector;
 import com.legend.result.Output;
-import com.legend.testbackend.TestSessions;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,12 +48,12 @@ class EdgeLiveSourceTest {
         // the compatibility edge's run: its style and its hook together (census C1, 2026-11-17)
         ExecuteOptions options = ExecuteOptions.recording(new com.legend.compat.CompatEdge(recorder, DataStores.none()),
                 DataStores.none());
-        try (Connection c = DeliveryFixtures.session(PLATFORM)) {
+        try (Sessions.Session c = DeliveryFixtures.session(PLATFORM)) {
             Collector edged = new Collector();
             TestExecution.runProgram(
                     com.legend.testing.EdgeDoors.PURE.typed(Compiler.queryResolved(ctx, resolved)),
                     "x::RT",
-                    SessionSource.given(TestSessions.over(c)), (name, pass, detail) -> { }, com.legend.compat.AppealRun.with(null), options,
+                    SessionSource.given(c), (name, pass, detail) -> { }, com.legend.compat.AppealRun.with(null), options,
                     new Output.Rows(edged));
             assertEquals(DeliveryFixtures.ROWS, DeliveryFixtures.strings(edged));
             // no load of the payload's, so none in the ledger
@@ -62,7 +61,7 @@ class EdgeLiveSourceTest {
             // lite's own test door, on the same session, answers it
             Collector collector = new Collector();
             TestExecution.runProgram(Compiler.queryResolved(ctx, resolved), "x::RT",
-                    SessionSource.given(TestSessions.over(c)), (name, pass, detail) -> { }, com.legend.testexec.NoEdgeRun.NONE,
+                    SessionSource.given(c), (name, pass, detail) -> { }, com.legend.testexec.NoEdgeRun.NONE,
                     new ExecuteOptions(com.legend.testexecutionplan.NoEdge.NONE, DataStores.none(), java.util.Set.of()), new Output.Rows(collector));
             assertEquals(DeliveryFixtures.ROWS, DeliveryFixtures.strings(collector));
         }

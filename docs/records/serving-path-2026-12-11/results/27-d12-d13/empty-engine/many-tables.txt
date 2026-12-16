@@ -1,0 +1,9 @@
+tables=1 cols=10 rows/table=12 duckdb_memory=260 KiB rssDelta(open)=2556 KiB rssDelta(tables)=2416 KiB
+  IN_MEMORY_TABLE 260 KiB
+tables=100 cols=10 rows/table=12 duckdb_memory=26000 KiB rssDelta(open)=2556 KiB rssDelta(tables)=15952 KiB
+  IN_MEMORY_TABLE 26000 KiB
+tables=400 cols=10 rows/table=12 duckdb_memory=104000 KiB rssDelta(open)=2652 KiB rssDelta(tables)=53884 KiB
+  IN_MEMORY_TABLE 104000 KiB
+tables=400 cols=2 rows/table=12 duckdb_memory=20800 KiB rssDelta(open)=2616 KiB rssDelta(tables)=15272 KiB
+  IN_MEMORY_TABLE 20800 KiB
+tables=400 cols=10 rows/table=0 duckdb_memory=0 KiB rssDelta(open)=2604 KiB rssDelta(tables)=7680 KiB

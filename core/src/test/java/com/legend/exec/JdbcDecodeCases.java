@@ -47,14 +47,50 @@ final class JdbcDecodeCases {
 
     static List<List<Object>> rows(Connection c, com.legend.model.ConnectionDefinition.DatabaseType type, String sql,
             List<ExecutionPlan.Column> columns) throws Exception {
+        JdbcStatements made = new JdbcStatements(c, new SessionState());
+        return rows(() -> made, type, sql, columns, 3);
+    }
+
+    /** {@link #rows(Connection, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} on a session's own
+     *  statements: the read the product makes on it, whichever library reads its database (the serving path's
+     *  phase 6, 2026-12-15: DuckDB's sessions are its C library's). */
+    static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
+            String sql, List<ExecutionPlan.Column> columns) throws Exception {
+        return rows(session::statements, type, sql, columns, 3);
+    }
+
+    /** {@link #rows(Sessions.Session, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} in batches
+     *  of {@code capacity} rows: a capacity the database's own chunk fits in reads each chunk as one batch. */
+    static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
+            String sql, List<ExecutionPlan.Column> columns, int capacity) throws Exception {
+        return rows(session::statements, type, sql, columns, capacity);
+    }
+
+    /** The read, on the statements {@code statements} gives inside the run (a session's are a run's alone). */
+    private static List<List<Object>> rows(java.util.function.Supplier<Statements> statements,
+            com.legend.model.ConnectionDefinition.DatabaseType type, String sql, List<ExecutionPlan.Column> columns,
+            int capacity) throws Exception {
         List<List<Object>> out = new ArrayList<>();
         // checked against its database first, as the runner checks every session (the timestamp re-read is its fact)
-        JdbcStatements st = new JdbcStatements(c, new SessionState());
         // the seam's acts are a run's (THE WALL's rule 3, 2026-11-06)
         try (var run = com.legend.base.RunScope.enter()) {
+            Statements st = statements.get();
             st.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(type), null),
                     List.of(), List.of(), null, com.legend.testbackend.TestBackends.settings(type), null));
-            st.rows(com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns, out::add);
+            // batches of three rows where no capacity is asked, so a read of more crosses a batch's end
+            st.batches(com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns, capacity, batch -> {
+                for (int r = 0; r < batch.size(); r++) {
+                    List<Object> cells = new ArrayList<>(batch.row(r));
+                    for (int i = 0; i < cells.size(); i++) {
+                        // a tagged column's cell with its tag: the batch keeps the two apart (TaggedCell)
+                        if (cells.get(i) != null && com.legend.result.RowDecode.slotWord(columns.get(i).slot())
+                                .equals("TAGGED")) {
+                            cells.set(i, new com.legend.result.TaggedCell(batch.tag(r, i), cells.get(i)));
+                        }
+                    }
+                    out.add(cells);
+                }
+            });
         }
         return out;
     }
@@ -62,6 +98,14 @@ final class JdbcDecodeCases {
     static List<Object> row(Connection c, com.legend.model.ConnectionDefinition.DatabaseType type, String sql,
             List<ExecutionPlan.Column> columns) throws Exception {
         List<List<Object>> rows = rows(c, type, sql, columns);
+        assertEquals(1, rows.size(), sql);
+        return rows.get(0);
+    }
+
+    /** {@link #row(Connection, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} on a session. */
+    static List<Object> row(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
+            String sql, List<ExecutionPlan.Column> columns) throws Exception {
+        List<List<Object>> rows = rows(session, type, sql, columns);
         assertEquals(1, rows.size(), sql);
         return rows.get(0);
     }

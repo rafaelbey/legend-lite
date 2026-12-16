@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.database.Databases;
 import com.legend.error.AssertFailed;
 import com.legend.diagnostics.Census;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
 import com.legend.testbackend.StorelessRuntime;
 
-import java.sql.Connection;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -27,11 +27,11 @@ import org.junit.jupiter.api.Test;
  */
 class QuantifiedRowsTest {
     private static final String MODEL = "###Pure\nClass t::Marker {}\n";
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
     static void setUp() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll

@@ -46,15 +46,107 @@ public final class LiteV1Api {
             this(status, json, contentType, null, Map.of());
         }
 
-        /** A BINARY answer (the ARROW_IPC execute, track A, 2026-10-29): its bytes, and the headers upstream sends
-         *  beside the media type; its {@code json} is empty. */
-        public static Answer bytes(int status, byte[] bytes, String contentType, Map<String, String> headers) {
-            return new Answer(status, "", contentType, bytes, headers);
+        // (bytes(status, bytes, contentType, headers), a binary answer's factory: deleted 2026-12-07 with the held
+        // Arrow answers it made, the Arrow data path's P0 -- a binary answer is the canonical constructor's, its json
+        // empty)
+
+        /** The answer of a route that wrote its body to its {@link Response}: a 200 with no body of its own (the Arrow
+         *  data path's P0, 2026-12-07). */
+        public static Answer written() {
+            return new Answer(200, "", "", null, Map.of());
+        }
+
+        /** Whether this is {@link #written}'s answer: a 200 with no body, no media type and no headers of its own. */
+        public boolean isWritten() {
+            return status == 200 && json.isEmpty() && bytes == null && contentType.isEmpty() && headers.isEmpty();
         }
 
         /** The body as bytes: the binary body, else the text as UTF-8. */
         public byte[] body() {
             return bytes != null ? bytes : json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * WHERE A STREAMED ANSWER IS WRITTEN (the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 4,
+     * 2026-12-07): a route whose answer is a stream ({@code query/run} and legend-engine's execute in Arrow) opens its
+     * response once -- a 200, its media type and headers -- writes its body as the run makes it, and answers
+     * {@link Answer#written}. What the client sees is the host's: the server holds the body's first bytes, so a failure
+     * before they go is answered as any refusal and a small body keeps its length; a failure after they go cuts the
+     * answer short, with no terminal chunk (the plan's decision 4, accepted by the owner 2026-12-09: "An explicit
+     * end-of-answer status on lite's own API comes later (#171). legend-engine's door keeps the cut, to match its
+     * format."). A host that holds whole answers ({@link Buffered}) hands the body back as bytes. The stream is
+     * the host's: a route never closes it. A host's response is a class of the product's (the server's,
+     * {@link Buffered}): one the compatibility edge made would be a hook (AGENTS.md, the one-seam goal).
+     */
+    public abstract static class Response {
+
+        /** The body, opened once, under a 200, {@code contentType} and {@code headers}. */
+        public abstract java.io.OutputStream open(String contentType, Map<String, String> headers)
+                throws java.io.IOException;
+
+        /** The control of the run this request starts, asked once its body is read and when its run starts, the same
+         *  however often it is asked: the server's request's ({@code Exchange#runControl}: the transport stops the run
+         *  at its deadline, when its client leaves, or when the server stops), or, for a host with no transport, one
+         *  nobody holds. Both doors ask it here, lite's and a mounted module's, legend-engine's, which is handed no
+         *  exchange, only its answer's response (the serving path's D29, ruled 2026-12-13). */
+        public abstract com.legend.base.RunControl control();
+
+        /** Whether any of the opened body has gone to the client. Until some has, the host still answers a failure
+         *  as its refusal, so a stream that failed writes no ending into what is held (the serving path's step 7;
+         *  the audit of PR #300, S1, 2026-12-15: the ending, written into the held bytes, could push them out as a
+         *  200 where the refusal was owed). No, for a host that holds whole answers. */
+        boolean sent() {
+            return false;
+        }
+    }
+
+    /** A response held whole in memory: the answer of a host with no stream of its own (the browser's edge and the
+     *  tests), its body handed back as the answer's bytes. */
+    public static final class Buffered extends Response {
+        private final java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
+        private @com.legend.base.Nullable String contentType;
+        private Map<String, String> headers = Map.of();
+        /** The run's control, made at the first {@link #control} and held, so every ask is answered the same. */
+        private final java.util.concurrent.atomic.AtomicReference<com.legend.base.RunControl> control =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        /** {@inheritDoc} One nobody holds: this host has no transport to stop a run (the browser's edge, the tests). The
+         *  server holds an HTTP/1.0 client's answer whole in one of these, and answers the exchange's control itself
+         *  ({@code LegendHttpServer.HeldWhole}). */
+        @Override
+        public com.legend.base.RunControl control() {
+            return control.updateAndGet(held -> held != null ? held : new com.legend.base.RunControl());
+        }
+
+        @Override
+        public java.io.OutputStream open(String contentType, Map<String, String> headers) {
+            if (this.contentType != null) {
+                throw new IllegalStateException("an answer's body is opened once");
+            }
+            this.contentType = contentType;
+            this.headers = headers;
+            return body;
+        }
+
+        /** {@code routed}, the route's answer, with the body written to this response where the route wrote one: a
+         *  refusal stands (the held body dropped); a route that answered {@link Answer#written} with no body opened, or
+         *  opened one and answered a body of its own too, is refused by name (G7: neither is guessed at). */
+        public Answer answer(Answer routed) {
+            String type = contentType;
+            if (type == null) {
+                if (routed.isWritten()) {
+                    throw new IllegalStateException("a route answered that it wrote its body, and opened none");
+                }
+                return routed;
+            }
+            if (routed.status() != 200) {
+                return routed;
+            }
+            if (!routed.isWritten()) {
+                throw new IllegalStateException("a route wrote a body and answered a body of its own too");
+            }
+            return new Answer(200, "", type, body.toByteArray(), headers);
         }
     }
 
@@ -116,11 +208,14 @@ public final class LiteV1Api {
      * ONE OPERATION OF LITE'S API BY ITS PATH ({@code /api/lite/v1/<operation>}, lite's API v1 spec §2; the user's go of
      * 2026-11-17), as the server routes it: {@code query/run} through {@code runner} ({@link LiteV1Planning#queryRun}),
      * every other operation through {@link #operate}, its failure answered as lite's refusal ({@link #answer}). The
-     * server compiles a model by {@code models} and plans on its project databases ({@code TypedQuery::projectPlan}).
+     * server compiles a model by {@code models} and plans on its project databases ({@code TypedQuery::projectPlan}). A
+     * streamed answer's body is written to {@code response} as the run makes it (the Arrow data path's P0, 2026-12-07:
+     * the server's {@code LegendHttpServer.Streamed}; a host that holds whole answers passes a {@link Buffered}).
      */
-    public static Answer route(String path, String body, LiteV1Planning.Runner runner, Models models) {
+    public static Answer route(String path, String body, LiteV1Planning.Runner runner, Models models,
+            Response response) {
         return switch (path) {
-            case "/api/lite/v1/query/run" -> LiteV1Planning.queryRun(body, runner, models);
+            case "/api/lite/v1/query/run" -> LiteV1Planning.queryRun(body, runner, models, response);
             default -> answer(() -> operate(path, body, models, com.legend.TypedQuery::projectPlan));
         };
     }
@@ -301,6 +396,17 @@ public final class LiteV1Api {
         REQUEST(400, "request"),
         /** A saved query or saved page the request names does not exist (the user, 2026-11-17 ~23:31; spec §3). */
         NOT_FOUND(404, "notFound"),
+        /** A run stopped at its deadline before its answer began (the serving path's step 3, 2026-12-12; D9 of its
+         *  plan, ruled 2026-12-13): {@code --run-deadline}. A 504, as gRPC's {@code DEADLINE_EXCEEDED} is mapped. */
+        DEADLINE(504, "deadline"),
+        /** A run stopped because the server is stopping (step 3, D9): a 503, as {@code UNAVAILABLE} is. */
+        STOPPING(503, "stopping"),
+        /** A run stopped because its client is gone (step 3, D9): no client reads it; a 499, the status servers log for
+         *  a client that closed its request, so the request's log line says so. */
+        GONE(499, "gone"),
+        /** The kept database the run needs was in another request's use past the server's wait (the serving path's
+         *  step 6, D13): nothing ran; a 503 with {@code Retry-After}, so a client asks again after it. */
+        BUSY(503, "busy"),
         /** Anything else: a defect, said as one. */
         INTERNAL(500, "internal");
 
@@ -350,6 +456,14 @@ public final class LiteV1Api {
         public Answer answer() {
             return new Answer(kind.status(), json());
         }
+
+        /** {@link #answer}, telling the client when to ask again ({@code Retry-After}, whole seconds, one at least):
+         *  a {@code busy} refusal's. */
+        public Answer answer(java.time.Duration retryAfter) {
+            long seconds = Math.max(1L, (retryAfter.toMillis() + 999L) / 1000L);
+            return new Answer(kind.status(), json(), "application/json", null,
+                    Map.of("Retry-After", Long.toString(seconds)));
+        }
     }
 
     /** A request lite cannot read: not a JSON object, a key it does not read or one it lacks, a value of the wrong kind
@@ -374,7 +488,7 @@ public final class LiteV1Api {
             if (r.kind() == Kind.INTERNAL) {
                 e.printStackTrace();
             }
-            return r.answer();
+            return e instanceof com.legend.error.Busy busy ? r.answer(busy.retryAfter()) : r.answer();
         }
     }
 
@@ -388,7 +502,10 @@ public final class LiteV1Api {
      * and Python bindings' folds): the text does not parse ({@code parse}); the model or the query does not compile
      * ({@code compile}, where its position is known); a construct refused by name ({@code unsupported}); a run's raise
      * ({@code data}, its kind in {@code raise}); a run's parameter values ({@code parameters}); a malformed request
-     * ({@code request}); anything else a defect ({@code internal}, its class named).
+     * ({@code request}); a run stopped by its control, by its reason ({@code deadline}, {@code stopping}, {@code gone};
+     * the serving path's step 3); a kept database in another request's use past the wait its door named ({@code busy},
+     * step 6: lite's own door names the server's {@code --busy-wait}); anything else a defect ({@code internal}, its
+     * class named).
      */
     public static Refusal refusal(Throwable e) {
         if (e instanceof com.legend.parser.ParseException p) {
@@ -409,6 +526,17 @@ public final class LiteV1Api {
         }
         if (e instanceof MalformedRequest) {
             return new Refusal(Kind.REQUEST, String.valueOf(e.getMessage()), null, null);
+        }
+        if (e instanceof com.legend.base.RunControl.Stopped stopped) {
+            // why the run stopped is its control's, never the failure it met (the serving path's step 3)
+            return new Refusal(switch (stopped.reason()) {
+                case DEADLINE -> Kind.DEADLINE;
+                case STOPPING -> Kind.STOPPING;
+                case GONE -> Kind.GONE;
+            }, String.valueOf(stopped.getMessage()), null, null);
+        }
+        if (e instanceof com.legend.error.Busy) {
+            return new Refusal(Kind.BUSY, String.valueOf(e.getMessage()), null, null);
         }
         return new Refusal(Kind.INTERNAL, e.getClass().getSimpleName() + ": " + e.getMessage(), null, null);
     }

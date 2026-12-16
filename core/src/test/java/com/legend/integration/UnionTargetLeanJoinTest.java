@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 
 import com.legend.resolver.ResolvedSql;
+import com.legend.testbackend.Fixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -92,7 +93,7 @@ class UnionTargetLeanJoinTest {
             Runtime ul::rt { mappings: [ ul::m ]; connections: [ ul::db: [ environment: ul::conn ] ]; }
             """;
 
-    private static List<List<Object>> rows(Connection connection, String query) throws Exception {
+    private static List<List<Object>> rows(Sessions.Session connection, String query) throws Exception {
         var result = Lean.run(MODEL, query, "ul::rt", connection);
         List<List<Object>> out = new ArrayList<>();
         for (var row : result.rows()) {
@@ -131,8 +132,8 @@ class UnionTargetLeanJoinTest {
     @Test
     @DisplayName("routes sharing one condition into a union target: one equi-join, outer semantics kept")
     void leanUnionJoinKeepsRows() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 stmt.execute("create table FIRM (ID int primary key, NAME varchar(20))");
                 stmt.execute("create table P1 (ID int primary key, LAST varchar(20), FIRM_ID int)");
                 stmt.execute("create table P2 (ID int primary key, LAST varchar(20), FIRM_ID int)");

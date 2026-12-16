@@ -6,12 +6,12 @@ package com.legend.compiler.spec;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +28,7 @@ class CaptureStressTest {
     private static final String SOURCE = "[1, 2]->filter(z | $z > 0)";
 
     private static List<String> values(String model, String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.run(StorelessRuntime.with(model, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c);
             if (!(r.value() instanceof List<?> col)) {
                 throw new IllegalStateException("expected a collection frame for " + query + ", got " + r);

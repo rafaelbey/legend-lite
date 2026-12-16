@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,13 +30,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class FromCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -50,7 +49,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("from() on class-based source preserves schema through project")
-        void testFromClassSource() throws SQLException {
+        void testFromClassSource() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -63,7 +62,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("from() preserves exact values through passthrough")
-        void testFromPreservesValues() throws SQLException {
+        void testFromPreservesValues() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.firstName})
@@ -88,7 +87,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→project→from() — type preserved through chain")
-        void testFilterProjectFrom() throws SQLException {
+        void testFilterProjectFrom() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 30)
@@ -101,7 +100,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→from() preserves filtering")
-        void testFilterFrom() throws SQLException {
+        void testFilterFrom() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.lastName == 'Smith')
@@ -122,7 +121,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort→project→from() — ordering preserved")
-        void testSortProjectFrom() throws SQLException {
+        void testSortProjectFrom() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.age})
@@ -147,7 +146,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort→limit→project→from() — limit preserved")
-        void testSortLimitProjectFrom() throws SQLException {
+        void testSortLimitProjectFrom() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sortBy({p|$p.age})
@@ -168,7 +167,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("TDS→from() — passthrough on inline data")
-        void testTdsFrom() throws SQLException {
+        void testTdsFrom() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -185,7 +184,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("TDS→filter→from() — passthrough preserves filter")
-        void testTdsFilterFrom() throws SQLException {
+        void testTdsFilterFrom() {
             var result = executeRelation("""
                     |#TDS
                     id, val
@@ -208,7 +207,7 @@ public class FromCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("from() preserves all columns through extend→from")
-        void testExtendFromSchema() throws SQLException {
+        void testExtendFromSchema() {
             var result = executeRelation("""
                     |#TDS
                     id, name

@@ -16,8 +16,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,7 +53,7 @@ class CypherParityNativeTest {
                 Runfile.property("cypher.parity.decisions"), "duckdb");
         List<String> problems = new ArrayList<>();
         Map<String, SqlParity.Outcome> outcomes;
-        try (Connection session = PLATFORM.open()) {
+        try (com.legend.exec.Sessions.Session session = PLATFORM.openSession()) {
             outcomes = CypherParity.run(cases, answers.answers(), decisions, new CypherParity.Lane() {
                 @Override
                 public String connection() {
@@ -67,43 +65,36 @@ class CypherParityNativeTest {
                     SqlParity.seed(PLATFORM, session, tables);
                 }
 
+                // each graph's model compiled once and held (the CI clean sheet's profile B, 2026-12-07)
+                private final Lean.Held held = new Lean.Held();
+
                 @Override
                 public Lean.Result run(String model, String island) throws Exception {
-                    return Lean.run(model, island, CypherGraph.RUNTIME, session);
+                    return held.run(model, island, CypherGraph.RUNTIME, session);
                 }
 
                 @Override
                 public void begin() throws Exception {
-                    session.setAutoCommit(false);
+                    com.legend.testbackend.TestSessions.begin(session);
                 }
 
                 @Override
                 public void rollback() throws Exception {
-                    session.rollback();
-                    session.setAutoCommit(true);
+                    com.legend.testbackend.TestSessions.rollback(session);
                 }
 
                 @Override
                 public void execute(String sql) throws Exception {
-                    try (Statement s = session.createStatement()) {
+                    try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session)) {
                         s.execute(sql);
                     }
                 }
 
                 @Override
-                public List<List<Object>> query(String sql) throws Exception {
-                    List<List<Object>> rows = new ArrayList<>();
-                    try (Statement s = session.createStatement(); java.sql.ResultSet rs = s.executeQuery(sql)) {
-                        int n = rs.getMetaData().getColumnCount();
-                        while (rs.next()) {
-                            List<Object> row = new ArrayList<>();
-                            for (int i = 1; i <= n; i++) {
-                                row.add(rs.getObject(i));
-                            }
-                            rows.add(row);
-                        }
+                public List<List<Object>> query(String sql, String... kinds) throws Exception {
+                    try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(session)) {
+                        return s.readAs(sql, kinds).rows();
                     }
-                    return rows;
                 }
             }, problems, CypherGraph.Realization.NATIVE);
         }

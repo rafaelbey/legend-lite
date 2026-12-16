@@ -5,7 +5,9 @@ package com.legend.integration;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
@@ -15,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -225,36 +226,22 @@ class TsDocumentsTest {
     }
 
     /** {@code c} given the tables, as {@code backend}'s dialect writes them, and their rows. */
-    private static void seed(TestBackend backend, Connection c) throws java.sql.SQLException {
+    private static void seed(TestBackend backend, Sessions.Session c) {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(STORE).elements()
                 .stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
         Map<String, List<Object[]>> rows = rowsOf();
-        boolean javaTime = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type())).decoding().bindsJavaTime();
-        try (java.sql.Statement s = c.createStatement()) {
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
             for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
                 s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
             }
-        }
-        for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
-            List<Object[]> these = rows.get(t.name());
-            String row = "(" + String.join(", ", java.util.Collections.nCopies(these.get(0).length, "?")) + ")";
-            // 500 rows a statement: one row a statement takes seconds for the tables' 40,000
-            for (int from = 0; from < these.size(); from += 500) {
-                List<Object[]> chunk = these.subList(from, Math.min(these.size(), from + 500));
-                try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO "
-                        + backend.dialect().storedName(t.name(), t.quoted()) + " VALUES "
-                        + String.join(", ", java.util.Collections.nCopies(chunk.size(), row)))) {
-                    int at = 1;
-                    for (Object[] r : chunk) {
-                        for (Object v : r) {
-                            // a driver that binds no java.time value (its connector's fact) takes a java.sql one
-                            ps.setObject(at++, v instanceof java.time.LocalDate d && !javaTime ? java.sql.Date.valueOf(d)
-                                    : v);
-                        }
-                    }
-                    ps.execute();
+            // each table's rows as the product loads model data: the tables' 40,000 in inserts of 1,000 rows
+            for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
+                List<List<String>> cells = new ArrayList<>();
+                for (Object[] r : rows.get(t.name())) {
+                    cells.add(com.legend.testbackend.Fixture.cells(r));
                 }
+                s.load(t, cells);
             }
         }
     }
@@ -307,7 +294,7 @@ class TsDocumentsTest {
     }
 
     /** {@code query}'s rows, each by its column's name: a value's text, or null where it has none. */
-    private static List<Map<String, String>> rows(ModelContext model, Connection c, String query) throws Exception {
+    private static List<Map<String, String>> rows(ModelContext model, Sessions.Session c, String query) throws Exception {
         ExecutionPlan plan = Compiler.query(model, query).executionPlan("docs::RT");
         int size = sqlSize(plan.root());
         if (size > SQL_CAP) {
@@ -337,7 +324,7 @@ class TsDocumentsTest {
         List<String> wrong = new ArrayList<>();
         Map<String, String> notYet = new java.util.TreeMap<>();
         int ran = 0;
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             seed(backend, c);
             for (Map.Entry<String, String> e : examples.entrySet()) {
                 ran++;
@@ -382,7 +369,7 @@ class TsDocumentsTest {
      */
     @Test
     void everyExampleAnswersAsOnThePlatform() throws Exception {
-        String named = System.getProperty("ts.backend");
+        String named = TsAnswers.lane();
         if (named == null) {
             throw new IllegalStateException("the documents' lane names its database (-Dts.backend): its targets select"
                     + " this method alone");
@@ -433,10 +420,10 @@ class TsDocumentsTest {
         ModelContext model = Compiler.compileModel(model(backend));
         Map<String, Object> out = new LinkedHashMap<>();
         // a server's database outlives a connection: the run's own workspace there (dropped as it closes)
-        try (Connection c = backend.inProcess() ? backend.open() : backend.openWorkspace()) {
+        try (Sessions.Session c = backend.inProcess() ? backend.openSession() : backend.openWorkspaceSession()) {
             seed(backend, c);
             if (bound != null) {
-                try (java.sql.Statement st = c.createStatement()) {
+                try (Fixture st = Fixture.on(c)) {
                     st.execute(bound);
                 }
             }
@@ -466,7 +453,7 @@ class TsDocumentsTest {
 
     /** Why {@code example} does not run and answer -- refused, no rows, a column of no value, SQL past the cap -- or
      *  null where it does. */
-    private static @com.legend.base.Nullable String why(ModelContext model, Connection c, String example) {
+    private static @com.legend.base.Nullable String why(ModelContext model, Sessions.Session c, String example) {
         try {
             List<Map<String, String>> got = rows(model, c, "|#TS{" + example + "}#");
             if (got.isEmpty()) {

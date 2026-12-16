@@ -3,6 +3,8 @@
 
 package com.legend.lowering;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import org.junit.jupiter.api.DisplayName;
@@ -10,8 +12,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import com.legend.testbackend.TestBackend;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,8 +57,8 @@ class QuotedColumnNameTest {
     /** {@code query}'s rows on {@code backend}: each in-process database (the dialect program's Phase 6, 2026-10-16:
      *  until then DuckDB and H2, by name). */
     private static List<String> run(TestBackend backend, String query) throws Exception {
-        try (Connection c = backend.open()) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = backend.openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE t (\"total pnl\" DOUBLE, \"x,y\" VARCHAR(32), \"a\"\"b\" VARCHAR(32),"
                         + " \"sales region\" VARCHAR(32), \"製品\" VARCHAR(32), \"مبلغ\" DOUBLE,"
                         + " \"firstName\" VARCHAR(32), plain VARCHAR(32))");

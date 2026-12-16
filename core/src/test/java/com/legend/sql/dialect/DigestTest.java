@@ -3,16 +3,14 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.exec.Sessions;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
@@ -34,10 +32,10 @@ class DigestTest {
     @Test
     void theInProcessDatabasesDigestAsJavaDoes() throws Exception {
         Map<SqlFn, String> algorithms = Map.of(SqlFn.MD5, "MD5", SqlFn.SHA1, "SHA-1", SqlFn.SHA256, "SHA-256");
-        for (var db : List.<Map.Entry<SqlDialect, String>>of(Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new H2(), "jdbc:h2:mem:digest"))) {
+        for (var db : List.<Map.Entry<SqlDialect, com.legend.model.ConnectionDefinition.DatabaseType>>of(Map.entry(new DuckDb(), com.legend.model.ConnectionDefinition.DatabaseType.DuckDB),
+                Map.entry(new H2(), com.legend.model.ConnectionDefinition.DatabaseType.H2))) {
             String name = db.getKey().getClass().getSimpleName();
-            try (Connection c = DriverManager.getConnection(db.getValue()); Statement st = c.createStatement()) {
+            try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(db.getValue()); Fixture st = Fixture.on(c)) {
                 for (var a : algorithms.entrySet()) {
                     for (String s : List.of("Scott", "Firm X", "é ü")) {
                         assertEquals(java(a.getValue(), s), one(st, db.getKey().render(digest(a.getKey(), s))),
@@ -51,9 +49,9 @@ class DigestTest {
     /** A NULL's digest is NULL on each (the PR audit of 2026-10-16). */
     @Test
     void aNullsDigestIsNull() throws Exception {
-        for (var db : List.<Map.Entry<SqlDialect, String>>of(Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new H2(), "jdbc:h2:mem:digest_null"))) {
-            try (Connection c = DriverManager.getConnection(db.getValue()); Statement st = c.createStatement()) {
+        for (var db : List.<Map.Entry<SqlDialect, com.legend.model.ConnectionDefinition.DatabaseType>>of(Map.entry(new DuckDb(), com.legend.model.ConnectionDefinition.DatabaseType.DuckDB),
+                Map.entry(new H2(), com.legend.model.ConnectionDefinition.DatabaseType.H2))) {
+            try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(db.getValue()); Fixture st = Fixture.on(c)) {
                 for (SqlFn fn : List.of(SqlFn.MD5, SqlFn.SHA1, SqlFn.SHA256)) {
                     SqlSelect q = SqlSelect.starOf(new SqlSource.Dual()).withProjections(List.of(new SqlSelect.Projection(
                             SqlExpr.Call.of(fn, new SqlExpr.NullLit()), "v", null)));
@@ -69,10 +67,10 @@ class DigestTest {
         return java.util.HexFormat.of().formatHex(d);
     }
 
-    private static Object one(Statement st, String sql) throws Exception {
-        try (ResultSet rs = st.executeQuery(sql)) {
+    private static Object one(Fixture st, String sql) throws Exception {
+        try (Fixture.Read rs = st.read(sql)) {
             assertTrue(rs.next(), sql);
-            return rs.getObject(1);
+            return rs.value(1);
         }
     }
 }

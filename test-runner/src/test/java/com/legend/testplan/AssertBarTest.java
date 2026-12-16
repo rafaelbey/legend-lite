@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.database.Databases;
 import com.legend.error.AssertFailed;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -385,7 +385,7 @@ class AssertBarTest {
 
     @Test
     void aFailingAssertsMessageThatRaisesRaisesItsOwnError() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                 // the product's kind, in the one catalog's words: legend-pure's (stage B's BE, 2026-11-21)
                 String said = outcome(c, "{|let x = [1, 2]; assertEmpty([1], | $x->at(5)->toString());}", mode);
@@ -403,7 +403,7 @@ class AssertBarTest {
     void anAssertErrorOverAnAssertWhoseMessageRaisesCatchesThatError() throws Exception {
         String body = "{|let x = [1, 2]; assertError(|assertEmpty([1], | $x->at(5)->toString()),"
                 + " 'The system is trying to get an element at offset 5 where the collection is of size 2');}";
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                 String said = outcome(c, body, mode);
                 assertTrue(mode == com.legend.testplan.PlanningOptions.JudgeMode.HOST ? said.equals("pass")
@@ -441,7 +441,7 @@ class AssertBarTest {
         judged.put("{|let x = 2.5D; assertEquals(2.5, $x);}", "pass");
         judged.put("{|assertEquals([1, 'a'], [1, 'a'])}", "pass");
         List<String> wrong = new ArrayList<>();
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                 for (var e : refused.entrySet()) {
                     String got = outcome(c, e.getKey(), mode);
@@ -464,7 +464,7 @@ class AssertBarTest {
     void everyAssertDoesWhatItSaysUnderEveryJudge() throws Exception {
         List<String> missed = new ArrayList<>();
         List<String> closed = new ArrayList<>();
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (Probe p : PROBES) {
                 List<String> wrong = new ArrayList<>();
                 for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
@@ -1460,7 +1460,7 @@ class AssertBarTest {
             for (var e : want.entrySet()) {
                 for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                     String got;
-                    try (Connection c = backend.open()) {
+                    try (Sessions.Session c = backend.openSession()) {
                         Program.run(StorelessRuntime.with(MODEL, backend.type()), e.getKey(), StorelessRuntime.RUNTIME,
                                 c, ExecuteOptions.NONE.withJudgeMode(mode));
                         got = "pass";
@@ -1500,7 +1500,7 @@ class AssertBarTest {
         for (int run = 0; run < 10; run++) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                 String got;
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     Program.run(StorelessRuntime.with(MODEL, backend.type()), body, StorelessRuntime.RUNTIME, c,
                             ExecuteOptions.NONE.withJudgeMode(mode));
                     got = "pass";
@@ -1583,7 +1583,7 @@ class AssertBarTest {
      *  'fuse' step to do all assert together in one go"). Measured as the statements a passing body sends. */
     @Test
     void aSegmentsAssertsAreOneStatementUnderTheDatabaseJudge() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (String body : List.of(
                     "{|assertEquals(1, 1); assertEquals('a', 'a'); assert(2 > 1);}",
                     "{|assertEquals(1, 1, 'one'); assertEquals('a', 'a', 'got %s', ['a']); assert(2 > 1, | 'two');}")) {
@@ -1604,7 +1604,7 @@ class AssertBarTest {
     @Test
     void aComparedJoinIsTheDatabasesAndAMessageKeepsItsJoin() throws Exception {
         String model = StorelessRuntime.with(MODEL, Databases.PLATFORM);
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : JUDGES) {
                 assertEquals("pass", outcome(c, "{|assertEquals('ab', 'a' + 'b')}", mode), mode + ": a compared join");
                 assertEquals("AssertFailed: got it", outcome(c, "{|assertEquals('ab', 'a' + 'c', 'got ' + 'it')}", mode),
@@ -1636,7 +1636,7 @@ class AssertBarTest {
         }
     }
 
-    private static String outcome(Connection c, String body, com.legend.testplan.PlanningOptions.JudgeMode mode) {
+    private static String outcome(Sessions.Session c, String body, com.legend.testplan.PlanningOptions.JudgeMode mode) {
         try {
             Program.last(StorelessRuntime.with(MODEL, Databases.PLATFORM), body, StorelessRuntime.RUNTIME, c,
                     ExecuteOptions.NONE.withJudgeMode(mode));

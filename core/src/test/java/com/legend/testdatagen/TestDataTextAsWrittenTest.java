@@ -9,12 +9,11 @@ import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.setup.CsvSeed;
 import com.legend.sql.dialect.SqlDialect;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,7 +39,7 @@ class TestDataTextAsWrittenTest {
             )
             """;
 
-    static List<DatabaseType> inMemory() throws java.sql.SQLException {
+    static List<DatabaseType> inMemory() {
         return ReservedNamesGenerationTest.inMemory();
     }
 
@@ -53,8 +52,8 @@ class TestDataTextAsWrittenTest {
         ModelContext ctx = Compiler.compileModel(MODEL);
         // the first block's schema line is where upstream's reading of a CRLF text fails ("default\r")
         String crlf = "default\r\nK\r\nID,NAME\r\n1, ann \r\n2,bob\r\n-----\r\n";
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(crlf, "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -87,8 +86,8 @@ class TestDataTextAsWrittenTest {
     void aHeaderNamesItsColumnAsUpstreamMatchesIt(DatabaseType type) throws Exception {
         SqlDialect dialect = Databases.dialect(type);
         ModelContext ctx = Compiler.compileModel(MODEL);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls("default\nQ\n id , \"NAME\"\n1,ann\n", "t::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -144,8 +143,8 @@ class TestDataTextAsWrittenTest {
         List<CsvSeed.Step> steps = CsvSeed.declaredSteps("s::RT", ctx, dialect);
         // the connection's two statements once, not once per store it serves (they are H2's text: not run here)
         assertEquals(2, steps.stream().filter(st -> st instanceof CsvSeed.Step.Sql).count(), type.name());
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (CsvSeed.Step step : steps) {
                     if (!(step instanceof CsvSeed.Step.Sql)) {
                         for (String sql : step.texts(dialect)) {
@@ -165,14 +164,14 @@ class TestDataTextAsWrittenTest {
     }
 
     /** {@code sql}'s rows, each its cells joined by {@code |}. */
-    private static List<String> rows(Connection c, String sql) throws Exception {
+    private static List<String> rows(Sessions.Session c, String sql) throws Exception {
         List<String> out = new ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
-            int n = r.getMetaData().getColumnCount();
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(sql)) {
+            int n = r.columns().size();
             while (r.next()) {
                 List<String> cells = new ArrayList<>(n);
                 for (int i = 1; i <= n; i++) {
-                    cells.add(String.valueOf(r.getObject(i)));
+                    cells.add(String.valueOf(r.value(i)));
                 }
                 out.add(String.join("|", cells));
             }

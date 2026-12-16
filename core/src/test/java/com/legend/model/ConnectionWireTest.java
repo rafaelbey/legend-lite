@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The connection codec ({@link ConnectionWire}, the vocabulary's) reads back what it writes, through the lite plan
@@ -61,5 +63,37 @@ class ConnectionWireTest {
                 }
             }
         }
+    }
+
+    /** A connection's query timeout, as the model reads it from the connection's text, is carried into the plan and
+     *  read back (the serving path's follow-up, ruled 2026-12-13: "1 - B yes"); one that declares none writes none. */
+    @Test
+    void aQueryTimeoutIsCarriedFromTheModelIntoThePlanAndReadBack() {
+        String text = """
+                ###Relational
+                Database t::DB ( Table T ( ID INTEGER PRIMARY KEY ) )
+                ###Connection
+                RelationalDatabaseConnection t::Timed { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; queryTimeOutInSeconds: 42; }
+                RelationalDatabaseConnection t::Plain { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                """;
+        var ctx = com.legend.Compiler.compileModel(text);
+        for (String name : List.of("t::Timed", "t::Plain")) {
+            ConnectionDefinition d = ctx.findConnection(name).orElseThrow();
+            com.legend.executionplan.Connection c = com.legend.planner.ConnectionPlans.of(d);
+            assertEquals(name.equals("t::Timed") ? Long.valueOf(42) : null, c.queryTimeOutInSeconds(), name);
+            Target t = new Target(new Database.Declared(c, null), List.of(), List.of(), null, null, null);
+            ExecutionPlan plan = ExecutionPlan.reading(List.of(), new TdsResult(TdsResult.Shape.RELATION, List.of(),
+                    new Sql("select 1", List.of(), t, null)));
+            String json = PlanJson.write(plan);
+            assertEquals(name.equals("t::Timed"), json.contains("\"queryTimeOutInSeconds\":42"), json);
+            assertEquals(plan, PlanJson.read(json), name);
+        }
+        // an Integer, as legend-engine's grammar reads it: one past it is refused where it is written (the round 10
+        // audit of #276, 2026-12-13: it had parsed, then failed the run with an overflow)
+        RuntimeException tooLong = assertThrows(RuntimeException.class,
+                () -> com.legend.Compiler.compileModel(text.replace("queryTimeOutInSeconds: 42;",
+                        "queryTimeOutInSeconds: 2147483648;")));
+        assertTrue(String.valueOf(tooLong.getMessage()).contains("queryTimeOutInSeconds out of range: 2147483648"),
+                tooLong.getMessage());
     }
 }

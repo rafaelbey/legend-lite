@@ -1,13 +1,12 @@
 package com.legend.integration;
 
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,14 +29,14 @@ import static org.junit.jupiter.api.Assertions.*;
 public class WriteCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
         setupWriteTargets();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -45,8 +44,8 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
      * Creates target tables for write operations.
      * These tables exist alongside the Person/Address source tables.
      */
-    private void setupWriteTargets() throws SQLException {
-        try (Statement stmt = connection.createStatement()) {
+    private void setupWriteTargets() {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                     CREATE TABLE T_PERSON_COPY (
                         ID INTEGER,
@@ -73,7 +72,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("write returns Integer — type check validates output")
-        void testWriteReturnsInteger() throws SQLException {
+        void testWriteReturnsInteger() {
             // The write function's return type is Integer[1] per the signature.
             // We can verify this through the SQL compilation path.
             String sql = generateSql("""
@@ -92,7 +91,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("write() source must compile as relational — TDS accepted")
-        void testWriteTdsSource() throws SQLException {
+        void testWriteTdsSource() {
             // TDS is relational, so write() should type-check its source as Relation<T>
             String sql = generateSql("""
                     |#TDS
@@ -106,7 +105,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("write() source after filter — relational type preserved")
-        void testWriteFilteredSource() throws SQLException {
+        void testWriteFilteredSource() {
             String sql = generateSql("""
                     model::Person.all()
                       ->filter(p|$p.age > 30)
@@ -117,7 +116,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("write() source after sort+limit — relational type preserved")
-        void testWriteSortedLimitedSource() throws SQLException {
+        void testWriteSortedLimitedSource() {
             String sql = generateSql("""
                     model::Person.all()
                       ->sortBy({p|$p.age})
@@ -136,7 +135,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→from compiles — schema propagated correctly for write target")
-        void testProjectFromForWrite() throws SQLException {
+        void testProjectFromForWrite() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[fn:p|$p.firstName, ln:p|$p.lastName])
@@ -149,7 +148,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→project→from compiles — filtered schema for write")
-        void testFilterProjectFromForWrite() throws SQLException {
+        void testFilterProjectFromForWrite() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 30)
@@ -162,7 +161,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend→from compiles — extended schema for write target")
-        void testExtendFromForWrite() throws SQLException {
+        void testExtendFromForWrite() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[fn:p|$p.firstName, age:p|$p.age])
@@ -181,7 +180,7 @@ public class WriteCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("TDS source compiles for write — schema has correct columns")
-        void testWriteTdsSchema() throws SQLException {
+        void testWriteTdsSchema() {
             var result = executeRelation("""
                     |#TDS
                     id, name, score

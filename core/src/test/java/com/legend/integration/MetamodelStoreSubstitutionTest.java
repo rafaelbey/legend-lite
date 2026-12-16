@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -9,8 +10,6 @@ import com.legend.testbackend.StorelessRuntime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,26 +43,26 @@ class MetamodelStoreSubstitutionTest {
             Mapping ss::mRef ( ss::A[a]: Relational { ~mainTable [ss::db]T id: [ss::db]T.id } )
             """;
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
-    private List<Object> values(String query) throws SQLException {
+    private List<Object> values(String query) {
         Lean.Result r = Lean.run(StorelessRuntime.with(MODEL, LaneFloor.backend().type()), query, StorelessRuntime.RUNTIME, connection);
         return r.values();
     }
 
     @Test
     @DisplayName("resolveStore: an include's substitution answers, an unsubstituted store is itself, substitutions compose through includes")
-    void resolveStoreThroughIncludes() throws SQLException {
+    void resolveStoreThroughIncludes() {
         assertEquals(List.of("dbInc"), values("ss::mInc->meta::pure::mapping::resolveStore(ss::dbInc).name"),
                 "no includes: the store itself");
         assertEquals(List.of("db"), values("ss::m->meta::pure::mapping::resolveStore(ss::dbInc).name"),
@@ -95,7 +94,7 @@ class MetamodelStoreSubstitutionTest {
 
     @Test
     @DisplayName("extractDBs: the REFERENCED database of each visible root set, deduplicated")
-    void extractDbsNamesTheReferencedStore() throws SQLException {
+    void extractDbsNamesTheReferencedStore() {
         assertEquals(List.of("db"), values("ss::mRef->meta::relational::runtime::extractDBs().name"),
                 "[ss::db]T names db even though T is declared by the included dbInc");
         assertEquals(List.of("dbInc"), values("ss::mInc->meta::relational::runtime::extractDBs().name"));
@@ -105,7 +104,7 @@ class MetamodelStoreSubstitutionTest {
 
     @Test
     @DisplayName("the engine tests' assert shapes: identity of a reference and a row, a positional pick, a size")
-    void corpusAssertShapes() throws SQLException {
+    void corpusAssertShapes() {
         assertEquals(List.of(1L), values("ss::mInc->meta::relational::runtime::extractDBs()->size()"));
         assertEquals(List.of(true), values("ss::m->meta::pure::mapping::resolveStore(ss::dbInc) == ss::db"));
         assertEquals(List.of(true), values("ss::mInc->meta::relational::runtime::extractDBs()->at(0) == ss::dbInc"));

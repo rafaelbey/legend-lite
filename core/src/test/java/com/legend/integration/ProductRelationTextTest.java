@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -60,7 +60,7 @@ class ProductRelationTextTest {
                 + " m: r|$r.x : y|$y->average()])->sort(~g->ascending())", "#TDS\n   g,s,m\n   a,3,1.5\n   b,3,3.0\n#");
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             java.util.List<String> differ = new java.util.ArrayList<>();
             for (var e : texts.entrySet()) {
                 String got = Lean.run(model, "|" + e.getKey() + "->toString()", StorelessRuntime.RUNTIME, c).rows().get(0)
@@ -117,7 +117,7 @@ class ProductRelationTextTest {
                 "i,e\n1,RED\n");
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("Enum t::Color { RED, GREEN }");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             java.util.List<String> differ = new java.util.ArrayList<>();
             for (var e : texts.entrySet()) {
                 String got = Lean.run(model, "|" + e.getKey(), StorelessRuntime.RUNTIME, c).rows().get(0).get(0)
@@ -147,7 +147,7 @@ class ProductRelationTextTest {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
         String got;
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             got = Lean.run(model, q, StorelessRuntime.RUNTIME, c).rows().get(0).get(0).toString();
         }
         String[] lines = got.split("\n");
@@ -191,7 +191,7 @@ class ProductRelationTextTest {
                 "a relation's toCSV whose renderTdsNull is no literal is not written by the product");
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (var e : refusals.entrySet()) {
                 Exception refused = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
                         () -> Lean.run(model, e.getKey(), StorelessRuntime.RUNTIME, c), e.getKey());

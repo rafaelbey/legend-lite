@@ -191,6 +191,55 @@ final class JdbcStatements implements Statements {
             return null;
         }
         com.legend.base.RunScope.statement("a declared error read-back");   // the charter's A3(c), a run's act
+        // the read-back and its reset undo what the failed statement left on the session: sent whether or not the run
+        // was stopped (the audit of PR #274, should-fix c), so no stale raise attaches to a later run's failure
+        try (var undoing = com.legend.base.RunScope.control().undoing()) {
+            return heldUnwatched(c, readBack, failure, state);
+        }
+    }
+
+    /**
+     * A pooled connection's setup, as it is opened (the serving path's step 6, pooling; PR #276): exactly its target's
+     * session statements ({@code ExecutionPlan.Target#session}: the dialect's, sent as written), on the connection's
+     * own auto-commit, outside any transaction, so they hold for its life (a rollback undoes a PostgreSQL {@code SET}
+     * made inside one): in the run on this thread, stopped with it, or in a run of their own where none runs (a
+     * session is opened before its run as often as inside it). A failure is the caller's: the connection is then
+     * closed, never pooled.
+     */
+    static void setUp(Connection c, List<PlannedSql> opening) throws SQLException {
+        if (com.legend.base.RunScope.running()) {
+            setUpNow(c, opening);
+        } else {
+            try (var run = com.legend.base.RunScope.enter()) {
+                setUpNow(c, opening);
+            }
+        }
+    }
+
+    /** {@link #setUp}'s statements, sent. */
+    private static void setUpNow(Connection c, List<PlannedSql> opening) throws SQLException {
+        for (PlannedSql statement : opening) {
+            StatementOrigin.sent(StatementOrigin.SESSION, statement.text());
+            send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+        }
+    }
+
+    /**
+     * A pooled connection's transaction ended before it is given back (the serving path's step 6, pooling): an open
+     * one rolled back and auto-commit set again, JDBC's own acts, as the transaction bracket's. No statement is sent: a
+     * request leaves nothing on its connection but what its transaction held. A failure is the caller's: the
+     * connection is then closed, never pooled.
+     */
+    static void endTransaction(Connection c) throws SQLException {
+        if (!c.getAutoCommit()) {
+            c.rollback();
+            c.setAutoCommit(true);
+        }
+    }
+
+    /** {@link #held(Connection, ExecutionPlan.RaiseReadBack, SQLException, SessionState)}'s statements, sent. */
+    private static @com.legend.base.Nullable String heldUnwatched(Connection c, ExecutionPlan.RaiseReadBack readBack,
+            SQLException failure, SessionState state) throws SQLException {
         PlannedSql read = readBack.plannedRead();
         PlannedSql reset = readBack.plannedReset();
         String held;
@@ -273,8 +322,10 @@ final class JdbcStatements implements Statements {
     /** Each row's one text, in order: the database's own, passed on unread (a plan's read-back answers texts). */
     private static List<String> texts(ResultSet rs) throws SQLException {
         List<String> out = new java.util.ArrayList<>();
+        com.legend.base.RunControl control = com.legend.base.RunScope.control();
         while (rs.next()) {
-            out.add(rs.getString(1));
+            control.check();   // a stopped run reads no further row (the serving path's step 3)
+            out.add(JdbcDecode.text(rs, 1));
         }
         return out;
     }
@@ -397,8 +448,10 @@ final class JdbcStatements implements Statements {
         try {
             send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
                 ResultSet rs = rowsOf(a);
+                com.legend.base.RunControl control = com.legend.base.RunScope.control();
                 while (rs.next()) {
-                    rows.row(rs.getString(1));
+                    control.check();   // a stopped run reads no further row (the serving path's step 3)
+                    rows.row(JdbcDecode.text(rs, 1));
                 }
                 return Boolean.TRUE;   // the rows went to the act's sink
             });
@@ -407,85 +460,110 @@ final class JdbcStatements implements Statements {
         }
     }
 
-    /** {@inheritDoc} Each row's cells read from the driver by the plan's columns ({@link JdbcDecode}), the i-th
-     *  column from the i-th result column; a statement answering another number of columns than the plan declares
-     *  is refused by name before a row is read. */
+    /** {@inheritDoc} Each row's cells read from the driver by the plan's columns ({@link JdbcDecode.Reader#fill}:
+     *  the driver's typed getters into each column's buffer), the i-th column from the i-th result column; a
+     *  statement answering another number of columns than the plan declares is refused by name before a row is
+     *  read. */
     @Override
-    public void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
-        act();   // THE WALL's rule 3, per act (2026-11-06)
-        DatabaseConnector.Decoding driver = this.driver;
-        if (driver == null) {
-            throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
-                    + " how its driver answers is its database's fact");
-        }
-        try {
-            send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
-                ResultSet rs = rowsOf(a);
-                int answered = rs.getMetaData().getColumnCount();
-                if (answered == 0 && driver.failedWithoutColumns()) {
-                    // a failing statement's result opened with no columns: the first read raises its own error (the
-                    // database's message, never the column count's; 2026-10-27, measured on the Trino lane)
-                    rs.next();
+    public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
+        typed(statement, slots, values, capacity, batches, (md, driver) -> {
+            int answered = md.getColumnCount();
+            int declared = com.legend.result.RowDecode.physicalColumns(columns);
+            if (answered != declared) {
+                throw new IllegalStateException("the statement answers " + answered + " columns, and the plan"
+                        + " declares " + declared + " " + columns.stream().map(ExecutionPlan.Column::name)
+                        .toList() + ": a typed-rows statement answers the plan's columns in their order"
+                        + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
+            }
+            // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
+            List<ExecutionPlan.Column> read = columns;
+            if (columns.stream().anyMatch(c -> c.slot() == null
+                    && com.legend.result.RowDecode.ANY.equals(c.type()))) {
+                List<Reported> reported = reported(md);
+                read = new java.util.ArrayList<>(columns.size());
+                int at = 0;   // the physical column (a tagged column answers its slots beside it)
+                for (ExecutionPlan.Column c : columns) {
+                    read.add(WireTypes.decodedAs(c, reported.get(at)));
+                    at += com.legend.result.RowDecode.physicalColumns(List.of(c));
                 }
-                int declared = com.legend.result.RowDecode.physicalColumns(columns);
-                if (answered != declared) {
-                    throw new IllegalStateException("the statement answers " + answered + " columns, and the plan"
-                            + " declares " + declared + " " + columns.stream().map(ExecutionPlan.Column::name)
-                            .toList() + ": a typed-rows statement answers the plan's columns in their order"
-                            + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
-                }
-                // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
-                List<ExecutionPlan.Column> read = columns;
-                if (columns.stream().anyMatch(c -> c.slot() == null
-                        && com.legend.result.RowDecode.ANY.equals(c.type()))) {
-                    List<Reported> reported = reported(rs.getMetaData());
-                    read = new java.util.ArrayList<>(columns.size());
-                    int at = 0;   // the physical column (a tagged column answers its slots beside it)
-                    for (ExecutionPlan.Column c : columns) {
-                        read.add(WireTypes.decodedAs(c, reported.get(at)));
-                        at += com.legend.result.RowDecode.physicalColumns(List.of(c));
-                    }
-                }
-                // the decode kind of each column read once (main's product-path tier 1), over the columns as read
-                JdbcDecode.Reader reader = new JdbcDecode.Reader(read, driver);
-                while (rs.next()) {
-                    cells.row(reader.row(rs));
-                }
-                return Boolean.TRUE;   // the rows went to the act's sink
-            });
-        } catch (SQLException e) {
-            throw naming(e, failed(e, statement), slots);
-        }
+            }
+            return new Read(columns, read);
+        });
     }
 
     /** {@inheritDoc} Each reported column named by the wire table ({@link WireTypes#column}). */
     @Override
-    public void reportedRows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            ReportedColumns columns, Cells cells) throws IOException {
+    public void reportedBatches(PlannedSql statement, List<ExecutionPlan.Slot> slots,
+            List<PlanParameters.Checked> values, ReportedColumns columns, int capacity, Batches batches)
+            throws IOException {
+        typed(statement, slots, values, capacity, batches, (md, driver) -> {
+            List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
+            for (Reported r : reported(md)) {
+                reported.add(WireTypes.column(r));
+            }
+            columns.columns(reported);
+            return new Read(reported, reported);
+        });
+    }
+
+    /** The columns a typed read's batches hold, and the columns each cell is decoded by. */
+    private record Read(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> decodedBy) { }
+
+    /** A typed read's columns, decided from the result's metadata once the statement has answered. */
+    @FunctionalInterface
+    private interface Columns {
+        Read of(java.sql.ResultSetMetaData md, DatabaseConnector.Decoding driver) throws SQLException, IOException;
+    }
+
+    /** The one typed read (the serving path's phase 5, 2026-12-15): the statement sent, its columns decided by
+     *  {@code columns}, then every row filled into a batch of up to {@code capacity} rows as it is read, each full
+     *  batch handed on before the next row. */
+    private void typed(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            int capacity, Batches batches, Columns columns) throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         DatabaseConnector.Decoding driver = this.driver;
-        if (driver == null) {
+        DatabaseConnector connector = this.declared;
+        if (driver == null || connector == null) {
             throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
                     + " how its driver answers is its database's fact");
         }
-        try {
-            send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
-                ResultSet rs = rowsOf(a);
-                List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
-                for (Reported r : reported(rs.getMetaData())) {
-                    reported.add(WireTypes.column(r));
-                }
-                columns.columns(reported);
-                JdbcDecode.Reader reader = new JdbcDecode.Reader(reported, driver);
-                while (rs.next()) {
-                    cells.row(reader.row(rs));
-                }
-                return Boolean.TRUE;   // the rows went to the act's sink
-            });
-        } catch (SQLException e) {
-            throw naming(e, failed(e, statement), slots);
-        }
+        cursorRead(connector, () -> {
+            try {
+                send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
+                    ResultSet rs = rowsOf(a);
+                    java.sql.ResultSetMetaData md = rs.getMetaData();
+                    if (md.getColumnCount() == 0 && driver.failedWithoutColumns()) {
+                        // a failing statement's result opened with no columns: the first read raises its own error (the
+                        // database's message, never the column count's; 2026-10-27, measured on the Trino lane)
+                        rs.next();
+                    }
+                    Read read = columns.of(md, driver);
+                    // what each column's cells need, decided once (main's product-path tier 1), over the columns as read
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(read.held(), read.decodedBy(), driver, md, connector);
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    com.legend.result.Batch.Builder b = reader.builder(capacity);
+                    boolean handed = false;
+                    while (rs.next()) {
+                        control.check();   // a stopped run reads no further row (the serving path's step 3)
+                        reader.fill(rs, b);
+                        if (b.full()) {
+                            batches.batch(b.build());
+                            handed = true;
+                            b = reader.builder(capacity);
+                        }
+                    }
+                    // an answer of no rows is one batch of none: it says how the columns are held (a timestamp
+                    // column's unit, ruling D20), so an empty answer's schema is the one its rows would have
+                    if (b.size() > 0 || !handed) {
+                        batches.batch(b.build());
+                    }
+                    return Boolean.TRUE;   // the rows went to the act's sink
+                });
+            } catch (SQLException e) {
+                throw naming(e, failed(e, statement), slots);
+            }
+        });
     }
 
     /** {@inheritDoc} JDBC: auto-commit off for the work, at the snapshot's isolation (the database's own kept for
@@ -500,10 +578,15 @@ final class JdbcStatements implements Statements {
             return;
         }
         boolean autoCommit;
-        int isolation;
+        // the isolation to set back, read only where the snapshot sets one: pgjdbc asks the server for it each time,
+        // a round trip each PostgreSQL read in its own transaction would pay (the serving path's step 4, its audit)
+        @com.legend.base.Nullable Integer isolation;
         try {
             autoCommit = c.getAutoCommit();
-            isolation = c.getTransactionIsolation();
+            isolation = switch (snapshot) {
+                case REPEATABLE_READ, SERIALIZABLE -> c.getTransactionIsolation();
+                case TRANSACTION, NONE -> null;
+            };
             c.setAutoCommit(false);
             switch (snapshot) {
                 case REPEATABLE_READ -> c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
@@ -526,7 +609,7 @@ final class JdbcStatements implements Statements {
                 // transaction, autocommit off and the isolation set, and every later request joined it; as
                 // Sessions.inTransaction catches it) -- the session rolled back and set back as it can be
                 try {
-                    restore(snapshot, autoCommit, isolation, true);
+                    restore(autoCommit, isolation, true);
                 } catch (SQLException restore) {
                     e.addSuppressed(restore);
                 }
@@ -535,14 +618,14 @@ final class JdbcStatements implements Statements {
                 // the commit failed: rolled back and set back as it can be, the commit's failure told
                 RuntimeException failure = failed(e);
                 try {
-                    restore(snapshot, autoCommit, isolation, true);
+                    restore(autoCommit, isolation, true);
                 } catch (SQLException restore) {
                     failure.addSuppressed(restore);
                 }
                 throw failure;
             }
             try {
-                restore(snapshot, autoCommit, isolation, false);
+                restore(autoCommit, isolation, false);
             } catch (SQLException e) {
                 throw failed(e);
             }
@@ -552,8 +635,8 @@ final class JdbcStatements implements Statements {
     }
 
     /** The connection set back after a snapshot: rolled back first when the work failed, its isolation (where the
-     *  snapshot set one) and its auto-commit as they were. */
-    private void restore(ExecutionPlan.Keyed.Snapshot snapshot, boolean autoCommit, int isolation, boolean rollback)
+     *  snapshot set one, {@code isolation} the one it had; null where it set none) and its auto-commit as they were. */
+    private void restore(boolean autoCommit, @com.legend.base.Nullable Integer isolation, boolean rollback)
             throws SQLException {
         if (rollback) {
             // a session statement run inside the transaction may be undone with it (Postgres's SET is transactional):
@@ -562,7 +645,7 @@ final class JdbcStatements implements Statements {
             state.rolledBack();
             c.rollback();
         }
-        if (snapshot != ExecutionPlan.Keyed.Snapshot.TRANSACTION) {
+        if (isolation != null) {
             c.setTransactionIsolation(isolation);
         }
         c.setAutoCommit(autoCommit);
@@ -592,6 +675,37 @@ final class JdbcStatements implements Statements {
         }
     }
 
+    /** {@code bind}, and the driver asked to hold {@code rows} at a time, the plan's target's connector's
+     *  ({@link DatabaseConnector#fetchRows}), where it declares any: a read of typed rows as a cursor where asking makes
+     *  the driver read one (the serving path's step 4). */
+    private static Bind read(int rows, Bind bind) {
+        if (rows == 0) {
+            return bind;
+        }
+        return st -> {
+            st.setFetchSize(rows);
+            bind.bind(st);
+        };
+    }
+
+    /** {@code read}, a read of typed rows, run where its database's driver reads it as a cursor: inside a transaction
+     *  where the driver uses its fetch size only with autocommit off ({@link DatabaseConnector#fetchesInTransaction},
+     *  PostgreSQL's; the serving path's step 4, D10, ruled 2026-12-13), a snapshot's own transaction at the database's
+     *  isolation ({@link #inSnapshot}: committed after the read, rolled back if it fails or is stopped, autocommit set
+     *  back), or the transaction a caller holds, joined; anywhere else as it is. A read held in a transaction keeps its
+     *  snapshot open while the answer is written, which holds back PostgreSQL's cleanup of old rows and makes a change
+     *  to the table's schema wait: both end with the read, by its end or, on the server, by the run's deadline (a run
+     *  through the library has no deadline but its caller's). A database set with
+     *  {@code idle_in_transaction_session_timeout} ends a read whose answer's writer waits longer than that between two
+     *  fetches (a slow client): the session is closed and the read fails. */
+    private void cursorRead(DatabaseConnector connector, Work read) throws IOException {
+        if (connector.fetchRows() > 0 && connector.fetchesInTransaction()) {
+            inSnapshot(ExecutionPlan.Keyed.Snapshot.TRANSACTION, read);
+        } else {
+            read.run();
+        }
+    }
+
     /** A prepared statement's slots bound: setters only, nothing sent. */
     @FunctionalInterface
     private interface Bind {
@@ -615,11 +729,21 @@ final class JdbcStatements implements Statements {
      * {@code Statement.execute*} and {@code addBatch}, of the product is here and nowhere else
      * ({@code ArchitectureTest.jdbcSendsAtOneChokePoint}): until then each act prepared and executed for itself, so a
      * helper beside them could have sent text of its own with every guard green.
+     *
+     * <p><b>Each statement is watched by the run's control while it is open</b> (the serving path's step 3,
+     * 2026-12-12; {@link com.legend.base.RunControl}): a stop from another thread calls the driver's
+     * {@code Statement.cancel} on it, which only signals the driver, and nothing else. A stopped run sends nothing
+     * further: its watch refuses the next statement, and a stop that came while a statement was made is read just
+     * before it is sent (a driver's cancel that reaches a statement before it runs is lost: the audit of PR #274,
+     * should-fix b; the transport sends the cancel again while the statement stays open). What undoes the run's own
+     * work is sent inside {@code RunControl.undoing}: neither refused nor watched.
      */
     private static <T, X extends Exception> T send(Connection c, PlannedSql statement, Send how, Bind bind,
             Answer<T, X> answer) throws SQLException, X {
+        com.legend.base.RunControl control = com.legend.base.RunScope.control();
         if (how == Send.TEXT_QUERY || how == Send.TEXT_EXECUTE) {
-            try (Statement st = c.createStatement()) {
+            try (Statement st = c.createStatement(); var watched = control.watch(st::cancel)) {
+                control.check();   // a stop that came while the statement was made: it is not sent
                 if (how == Send.TEXT_EXECUTE) {
                     return answer.of(new Answered.Executed(st.execute(statement.text())));
                 }
@@ -628,8 +752,9 @@ final class JdbcStatements implements Statements {
                 }
             }
         }
-        try (PreparedStatement st = c.prepareStatement(statement.text())) {
+        try (PreparedStatement st = c.prepareStatement(statement.text()); var watched = control.watch(st::cancel)) {
             bind.bind(st);
+            control.check();   // a stop that came while the statement was prepared and bound: it is not sent
             switch (how) {
                 case QUERY -> {
                     try (ResultSet rs = st.executeQuery()) {

@@ -1,0 +1,21 @@
+# Round 2 (2026-12-16): scripts/Probe.java's module run by scripts/probe.mjs; 2,000,000 calls each, the median of
+# seven runs in ms (ns a call: ms / 2). The first build has TeaVM's TString, the second the corrected one; the rest
+# of the class library is lite's corrected one in both. internCheck 11011: a string built at run time, and one
+# handed in from JavaScript, interned, is the literal; a new string interned whose literal exists is that literal.
+
+Wed Dec 16 03:00:38 UTC 2026
+stock internCheck 11011
+  equals x2000000 len 5: distinct 18.5 ms, identical 1.3 ms
+  equals x2000000 len 12: distinct 35.4 ms, identical 1.2 ms
+  equals x2000000 len 40: distinct 129.3 ms, identical 1.3 ms
+  HashMap.get x2000000: distinct 42.4 ms, identical 14.1 ms
+  LinkedHashMap.get x2000000: distinct 55.0 ms, identical 29.1 ms
+  intern 17000 distinct: 5.3 ms
+fast  internCheck 11011
+  equals x2000000 len 5: distinct 11.8 ms, identical 1.3 ms
+  equals x2000000 len 12: distinct 26.7 ms, identical 1.3 ms
+  equals x2000000 len 40: distinct 70.1 ms, identical 1.9 ms
+  HashMap.get x2000000: distinct 32.7 ms, identical 14.2 ms
+  LinkedHashMap.get x2000000: distinct 32.6 ms, identical 20.7 ms
+  intern 17000 distinct: 4.0 ms
+exit 0

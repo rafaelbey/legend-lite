@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,11 +31,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class AssertErrorNativeTest {
 
-    private static Connection conn;
+    private static com.legend.exec.Sessions.Session conn;
 
     @BeforeAll
     static void open() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll

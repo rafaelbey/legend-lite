@@ -3,17 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,12 +56,12 @@ class ResolveOuterDatedNavTest {
             Runtime n::RT { mappings: [n::M]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE OrderT (ID INTEGER, PID INTEGER, orderDate DATE)");
             st.execute("INSERT INTO OrderT VALUES (1, 10, DATE '2015-03-01'),"
                     + " (2, 10, DATE '2015-08-01')");
@@ -80,7 +78,7 @@ class ResolveOuterDatedNavTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -88,17 +86,17 @@ class ResolveOuterDatedNavTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -108,7 +106,7 @@ class ResolveOuterDatedNavTest {
 
     @Test
     @DisplayName("filter-position: $o.product($o.orderDate).kind — window against outer column")
-    void outerDatedFilterPosition() throws SQLException {
+    void outerDatedFilterPosition() {
         String sql = sqlOf("n::Order.all()"
                 + "->filter(o|$o.product($o.orderDate->toOne()).kind == 'STOCK')"
                 + "->project([o|$o.id], ['id'])->from(n::M, n::RT)");
@@ -119,7 +117,7 @@ class ResolveOuterDatedNavTest {
 
     @Test
     @DisplayName("project-position: $o.product($o.orderDate).kind projects per-row version")
-    void outerDatedProjectPosition() throws SQLException {
+    void outerDatedProjectPosition() {
         String sql = sqlOf("n::Order.all()"
                 + "->project([o|$o.id, o|$o.product($o.orderDate->toOne()).kind],"
                 + " ['id','kind'])->from(n::M, n::RT)");
@@ -130,7 +128,7 @@ class ResolveOuterDatedNavTest {
 
     @Test
     @DisplayName("form 2: $o.product($o.orderDetails.settlementDate).kind — one nav join only")
-    void outerNavDateNoDoubleFan() throws SQLException {
+    void outerNavDateNoDoubleFan() {
         String sql = sqlOf("n::Order.all()"
                 + "->project([o|$o.id, o|$o.product("
                 + "$o.orderDetails.settlementDate->toOne()).kind],"
@@ -142,7 +140,7 @@ class ResolveOuterDatedNavTest {
 
     @Test
     @DisplayName("two dates on one chain: filter($o.orderDate) + project($o.orderDetails.settlementDate)")
-    void twoDatesOneChain() throws SQLException {
+    void twoDatesOneChain() {
         // Engine golden testBusinessDateMilestoning:577 — the corpus
         // WithProject shape: first identity windowed in its join ON,
         // second identity (product#d0) reads through ITS OWN dated

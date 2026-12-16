@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -10,8 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,33 +73,33 @@ class MetamodelMappingStoreTest {
     static final String BY_ID = "meta::pure::mapping::classMappingById";
     static final String MAIN_TABLE = "meta::relational::metamodel::mainTable";
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
     /** {@code query} through the product's door (step 9's S4, 2026-11-30: through the test door until then; the two
      *  tests whose body asserts are {@link MetamodelMappingStoreAssertsTest}'s, on the test runner's list). */
-    private Lean.Result run(String query) throws SQLException {
+    private Lean.Result run(String query) {
         return Lean.run(StorelessRuntime.with(MODEL, LaneFloor.backend().type()), query, StorelessRuntime.RUNTIME,
                 connection);
     }
 
-    private List<Object> values(String query) throws SQLException {
+    private List<Object> values(String query) {
         Lean.Result r = run(query);
         return r.values();
     }
 
     @Test
     @DisplayName("the mapping extent is seeded: Mapping.all() names every mapping")
-    void mappingExtentIsSeeded() throws SQLException {
+    void mappingExtentIsSeeded() {
         List<Object> names = values("meta::pure::mapping::Mapping.all().name");
         assertTrue(names.containsAll(List.of("AMapping", "B1Mapping", "B2Mapping",
                 "C1Mapping", "MetamodelMapping")), names.toString());
@@ -108,14 +107,14 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("SetImplementation.all() reads through the inheritance Operation over the metaclass hierarchy")
-    void setImplementationExtentThroughInheritanceOp() throws SQLException {
+    void setImplementationExtentThroughInheritanceOp() {
         List<Object> ids = values("meta::pure::mapping::SetImplementation.all().id");
         assertTrue(ids.containsAll(List.of("a", "b1", "b2", "c1")), ids.toString());
     }
 
     @Test
     @DisplayName("Table.all() names every store table, the system store's included")
-    void tableExtentIsSeeded() throws SQLException {
+    void tableExtentIsSeeded() {
         List<Object> names = values("meta::relational::metamodel::relation::Table.all().name");
         assertTrue(names.containsAll(List.of("ABC", "classes", "mappings",
                 "class_mappings", "relational_elements")), names.toString());
@@ -123,7 +122,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("classMappingById is a Pure body over the rows: own set, and an INCLUDED mapping's set")
-    void classMappingByIdIsAQuery() throws SQLException {
+    void classMappingByIdIsAQuery() {
         assertEquals(List.of("b1"),
                 values("ext::B1Mapping->" + BY_ID + "('b1').id"));
         // 'a' is declared in AMapping and visible from B1Mapping through
@@ -137,7 +136,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("D3: an element reference is its row — navigations off ext::B1Mapping are store reads")
-    void elementReferenceIsItsRow() throws SQLException {
+    void elementReferenceIsItsRow() {
         List<Object> visible = values(
                 "ext::B1Mapping->map(m|$m.visibility.visible.name)");
         assertEquals(List.of("AMapping", "B1Mapping"),
@@ -148,7 +147,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("mainTable's navigation: the set's alias, its table — the extends chain resolved by the compiler")
-    void mainTableNavigation() throws SQLException {
+    void mainTableNavigation() {
         assertEquals(List.of("ABC"), values(ROOT_SET
                 + ".all()->filter(s|$s.id == 'b1').mainTableAlias.name"));
         assertEquals(List.of("ABC"), values(ROOT_SET
@@ -159,7 +158,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("mainTable() as a Pure body over a set row")
-    void mainTableFunctionOverASetRow() throws SQLException {
+    void mainTableFunctionOverASetRow() {
         assertEquals(List.of("ABC"), values(ROOT_SET
                 + ".all()->filter(s|$s.id == 'b1')->map(x|$x->" + MAIN_TABLE
                 + "()).name"));
@@ -169,7 +168,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("superMapping / allSuperSetImplementations read the extends chain as ancestry rows")
-    void extendsChainAsRows() throws SQLException {
+    void extendsChainAsRows() {
         assertEquals(List.of("b1"), values("ext::C1Mapping->" + BY_ID
                 + "('c1')->cast(@" + PMI + ")->toOne()->meta::pure::mapping::superMapping().id"));
         List<Object> supers = values("meta::pure::mapping::allSuperSetImplementations("
@@ -183,7 +182,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("resolvePrimaryKey: the engine's this-vs-super precedence over the compiled keys, as rows")
-    void resolvePrimaryKeyPrecedence() throws SQLException {
+    void resolvePrimaryKeyPrecedence() {
         String tac = "meta::relational::metamodel::TableAliasColumn";
         String pk = "->cast(@" + ROOT_SET + ")->toOne()->meta::relational::mapping::resolvePrimaryKey()"
                 + "->cast(@" + tac + ").column.name";
@@ -217,7 +216,7 @@ class MetamodelMappingStoreTest {
 
     @Test
     @DisplayName("a VIEW as main table: the alias's element is the View row; mainTable() is the view's base TABLE (the real match body)")
-    void viewAsMainTable() throws SQLException {
+    void viewAsMainTable() {
         assertEquals(List.of("AV"), values("ext::AOnView->" + BY_ID
                 + "('a')->cast(@" + ROOT_SET + ").mainTableAlias.relationalElement"
                 + "->cast(@meta::relational::metamodel::relation::View).name"));

@@ -16,10 +16,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -441,62 +437,48 @@ public final class IqParity {
         return !quoted(name).equals(name);
     }
 
-    /** Creates and fills the schema's tables on {@code backend}'s database, each rendered by its dialect: each value
-     *  bound by its column's type, a quoted value read by it. */
-    public static void seed(TestBackend backend, Connection c, List<SqlParity.Table> tables) throws SQLException {
+    /** Creates and fills the schema's tables on {@code backend}'s database, each rendered by its dialect, and its
+     *  rows loaded as the product loads model data ({@code setup.RowLoad}: inserts of the dialect's typed literals,
+     *  each cell by its column's type). */
+    public static void seed(TestBackend backend, com.legend.exec.Sessions.Session c, List<SqlParity.Table> tables) {
         com.legend.sql.dialect.SqlDialect dialect = backend.dialect();
         for (SqlParity.Table t : tables) {
             com.legend.sql.NameQuoting quoting = new com.legend.sql.NameQuoting(false, declaredQuoted(t.name()));
             List<com.legend.sql.SqlDdl.Column> columns = new ArrayList<>();
+            List<com.legend.sql.SqlDdl.ColumnType> types = new ArrayList<>();
             for (SqlParity.Column col : t.columns()) {
                 columns.add(new com.legend.sql.SqlDdl.Column(col.name(), declaredQuoted(col.name()),
                         columnType(col.type()), false, false));
+                types.add(columnType(col.type()));
             }
-            try (Statement s = c.createStatement()) {
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
                 s.execute(dialect.render(new com.legend.sql.SqlDdl.DropTable(null, t.name(), quoting)));
                 s.execute(dialect.render(new com.legend.sql.SqlDdl.CreateTable(null, t.name(), quoting, columns)));
-            }
-            if (t.rows().isEmpty()) {
-                continue;
-            }
-            String marks = String.join(", ", java.util.Collections.nCopies(t.columns().size(), "?"));
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + quoted(t.name()) + " VALUES (" + marks
-                    + ")")) {
-                for (List<Object> row : t.rows()) {
-                    for (int i = 0; i < row.size(); i++) {
-                        bind(ps, i + 1, row.get(i), relationalType(t.columns().get(i).type()));
-                    }
-                    ps.addBatch();
+                if (t.rows().isEmpty()) {
+                    continue;
                 }
-                ps.executeBatch();
+                List<List<String>> rows = new ArrayList<>(t.rows().size());
+                for (List<Object> row : t.rows()) {
+                    List<String> cells = new ArrayList<>(row.size());
+                    for (int i = 0; i < row.size(); i++) {
+                        cells.add(cell(row.get(i), relationalType(t.columns().get(i).type())));
+                    }
+                    rows.add(cells);
+                }
+                s.load(new com.legend.setup.RowLoad(null, t.name(), quoting, List.of(), Set.of(), t.columns().size(),
+                        rows, types));
             }
         }
     }
 
-    private static void bind(PreparedStatement ps, int i, @com.legend.base.Nullable Object v, String type)
-            throws SQLException {
+    /** A value's cell: the text it is written as; a BIT's is true unless it is written {@code 0} (the schema's
+     *  rule), none a null. */
+    private static @com.legend.base.Nullable String cell(@com.legend.base.Nullable Object v, String type) {
         if (v == null) {
-            ps.setNull(i, java.sql.Types.NULL);
-            return;
+            return null;
         }
         String text = v.toString();
-        if (type.equals("BIT")) {
-            ps.setBoolean(i, !text.equals("0"));
-        } else if (type.equals("SMALLINT") || type.equals("INTEGER") || type.equals("TINYINT")) {
-            ps.setInt(i, Integer.parseInt(text));
-        } else if (type.equals("BIGINT")) {
-            ps.setLong(i, Long.parseLong(text));
-        } else if (type.startsWith("NUMERIC") || type.startsWith("DECIMAL")) {
-            ps.setBigDecimal(i, new BigDecimal(text));
-        } else if (type.equals("DOUBLE") || type.equals("FLOAT") || type.equals("REAL")) {
-            ps.setDouble(i, Double.parseDouble(text));
-        } else if (type.equals("DATE")) {
-            ps.setDate(i, java.sql.Date.valueOf(text));
-        } else if (type.equals("TIMESTAMP")) {
-            ps.setTimestamp(i, java.sql.Timestamp.valueOf(text));
-        } else {
-            ps.setString(i, text);
-        }
+        return type.equals("BIT") ? text.equals("0") ? "false" : "true" : text;
     }
 
     /** The names of the schema's tables, as the rewrite matches them. */

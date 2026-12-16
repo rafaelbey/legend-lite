@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,7 +32,7 @@ class CellTextsTest {
         String model = backend.withStorelessRuntime("");
         String query = "|" + ROWS + "->extend(~t: r|$r.values->makeString(','))->select(~t)";
         String wrapped = "|" + ROWS + "->extend(~t: r|$r.values->makeString('[', ',', ']'))->select(~t)";
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             assertEquals(List.of("1,a", "2"), column(Lean.run(model, query, StorelessRuntime.RUNTIME, c)),
                     backend.name());
             assertEquals(List.of("[1,a]", "[2]"), column(Lean.run(model, wrapped, StorelessRuntime.RUNTIME, c)),

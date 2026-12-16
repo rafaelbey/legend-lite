@@ -11,18 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlSource;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.SqlIslandCases;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -50,20 +48,20 @@ class ScaleCostsDuckDbTest {
             SqlIslandCases.model(DUCKDB.connectionBody());
     private static final String EMP = SqlIslandCases.SOURCE;
     private static ModelContext ctx;
-    private static Connection session;
+    private static Sessions.Session session;
 
     @BeforeAll
-    static void seed() throws SQLException {
+    static void seed() {
         ctx = Compiler.compileModel(MODEL);
-        session = DUCKDB.open();
-        try (Statement s = session.createStatement()) {
+        session = DUCKDB.openSession();
+        try (Fixture s = Fixture.on(session)) {
             s.execute(SqlIslandCases.table(DUCKDB));
             s.execute("INSERT INTO EMP VALUES " + SqlIslandCases.ROWS);
         }
     }
 
     @AfterAll
-    static void close() throws SQLException {
+    static void close() {
         session.close();
     }
 
@@ -103,15 +101,14 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("a computed column read twice at every level of nesting stays linear in the SQL")
-    void aDoublingChainStaysLinear() throws SQLException {
+    void aDoublingChainStaysLinear() {
         // level k reads level k-1's x twice: without the budget each level doubled the text (2^k reads of age)
         String twelve = render(nest(12));
         int reads = count(twelve, "age");
-        // x + x lowers null-safe (CASE WHEN x IS NULL OR x IS NULL THEN NULL ELSE x + x END): four reads of x, eleven
-        // nodes. A level over a plain column costs nothing; the next folds into it (three further reads of eleven
-        // nodes, 30); the one after would cost three of fifty-one, past the budget, so it isolates. Two levels a
-        // select, and the base column is read by the first level alone, four times (4^11 before)
-        assertEquals(4, reads, "reads of the base column in 12 levels");
+        // x + x is NULL where x is, with no guard written (NullGuards, the lean SQL, 2026-12-12; a null-safe CASE of
+        // four reads until then): two reads of x a level, the budget folding and isolating as before, and the base
+        // column read by the first level alone, twice (4 with the guard, 4^11 before the budget)
+        assertEquals(2, reads, "reads of the base column in 12 levels");
         assertTrue(twelve.length() < 6_000, "chars: " + twelve.length());
         // the answer is DuckDB's own, across the isolation the budget forces
         assertEquals(direct(nest(9)), island(nest(9)));
@@ -142,14 +139,17 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("a computed column a rule writes again and again stays in the select below, read by name")
-    void aRuleCopiedArgumentIsReadByName() throws SQLException {
+    void aRuleCopiedArgumentIsReadByName() {
         // sqrt's domain guard writes its argument three times here (its test, its message's print, its value), and
         // the budget charged each read once (2026-10-30: a 63-day volatility read its periods-a-year CASE under two
         // sqrts, its warm-up's count and its deviation, and wrote it 59 times, 74% of its SQL); the copies are counted
         // as written (Fold.overCopied), and past the budget the column stays in the select below, read by name. An
         // extend, as the timeseries library writes one (a SQL island writes a subquery's column into its reader itself)
+        // (x - 0): a value not non-negative by its construction, whose root writes its check (the band's own root
+        // writes none, NonNegative: aRootNonNegativeByConstructionWritesNoCheck)
         String query = AGED + "->extend(~x: r|" + BAND + ")"
-                + "->extend(~[s: r|$r.x->sqrt(), t: r|$r.x->sqrt() + 1])->select(~[ID, s, t])->sort(~ID->ascending())";
+                + "->extend(~[s: r|($r.x - 0)->sqrt(), t: r|($r.x - 0)->sqrt() + 1])->select(~[ID, s, t])"
+                + "->sort(~ID->ascending())";
         String rendered = renderQuery(query);
         assertEquals(1, count(rendered, "< 26"), rendered);
         List<List<Double>> expected = new ArrayList<>();
@@ -160,12 +160,146 @@ class ScaleCostsDuckDbTest {
     }
 
     @Test
+    @DisplayName("the root of a value non-negative by its construction writes no check")
+    void aRootNonNegativeByConstructionWritesNoCheck() {
+        // the band's arms are 1 to 7: its root can never raise, so sqrt writes no CASE WHEN x < 0 THEN <raise> check,
+        // which read x a second time (NonNegative, the lean SQL, 2026-12-12); a square and a clamp are so too
+        String query = AGED + "->extend(~[s: r|" + BAND + "->sqrt(),"
+                + " q: r|($r.age->toOne() * $r.age->toOne())->sqrt(),"
+                + " c: r|if(($r.age->toOne() - 30) < 0, |0, |$r.age->toOne() - 30)->sqrt()])->select(~[ID, s, q, c])"
+                + "->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        List<List<Double>> expected = new ArrayList<>();
+        int[] ages = {30, 40, 25, 35, 30};
+        for (int i = 0; i < BANDS.size(); i++) {
+            expected.add(List.of(Math.sqrt(BANDS.get(i)), (double) ages[i], Math.sqrt(Math.max(ages[i] - 30, 0))));
+        }
+        assertEquals(expected, doubles(query, 1, 2, 3));
+    }
+
+    @Test
+    @DisplayName("the root of a column non-negative by its definition below writes no check")
+    void aRootOfAColumnNonNegativeBelowWritesNoCheck() {
+        // x, the band (1 to 7), stays a column of the select below, read by name by both roots: its definition there
+        // can never be negative, so neither root writes its check (NonNegative.roots, the review of the SQL's
+        // guards, 2026-12-12: a volatility's periods a year, read so, was checked at every root)
+        // (read by six columns, x stays in the select below: the budget charges each copy)
+        String query = AGED + "->extend(~x: r|" + BAND + ")"
+                + "->extend(~[s: r|$r.x->sqrt(), t: r|$r.x->sqrt() + 1, u: r|$r.x->sqrt() + 2, v: r|$r.x->sqrt() + 3,"
+                + " w: r|$r.x->sqrt() + 4, y: r|$r.x->sqrt() + 5])->select(~[ID, s, y])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(1, count(rendered, "< 26"), rendered);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        List<List<Double>> expected = new ArrayList<>();
+        for (int b : BANDS) {
+            expected.add(List.of(Math.sqrt(b), Math.sqrt(b) + 5));
+        }
+        assertEquals(expected, doubles(query, 1, 2));
+    }
+
+    @Test
+    @DisplayName("a guard over a divisor holding a root of a non-negative column is left out once the root's check is")
+    void aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs() {
+        // y, the root of the band (1 to 7) plus 5, is its ratio's divisor: when the guard's CASE is written, the root
+        // still holds its check, which NonNegative leaves out only in the final passes, so the guard was kept, its
+        // divisor read three times (the rows form of sharpe_ratio's ramp, 2026-12-13); NonNegative.roots, after
+        // NonNegative, writes it age / NULLIF(y, 0), the root read once (x read by six columns stays a column below)
+        String query = AGED + "->extend(~x: r|" + BAND + ")"
+                + "->extend(~[s: r|$r.x->sqrt(), t: r|$r.x->sqrt() + 1, u: r|$r.x->sqrt() + 2, v: r|$r.x->sqrt() + 3,"
+                + " w: r|$r.x->sqrt() + 4, y: r|$r.x->sqrt() + 5])"
+                + "->extend(~q: r|if($r.y->isEmpty() || $r.age->isEmpty() || ($r.y->toOne() == 0), |[],"
+                + " |$r.age->toOne() / $r.y->toOne()))->select(~[ID, q])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(1, count(rendered, "sqrt("), rendered);
+        assertEquals(1, count(rendered, "nullif("), rendered);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        List<Integer> ages = List.of(30, 40, 25, 35, 30);
+        List<List<Double>> expected = new ArrayList<>();
+        for (int i = 0; i < BANDS.size(); i++) {
+            expected.add(List.of(ages.get(i) / (Math.sqrt(BANDS.get(i)) + 5)));
+        }
+        assertEquals(expected, doubles(query, 1));
+    }
+
+    @Test
+    @DisplayName("a value read again under its own condition, and a null test beside a comparison, are written once")
+    void aValueKnownUnderItsConditionIsReadOnce() {
+        // KnownConditions (the lean SQL's finishing plan, step 2, 2026-12-13): in the arm where age > 30 holds, the
+        // inner if of the same condition is its value; in an arm's condition, age IS NOT NULL beside age > 25 is left
+        // out (a WHEN that is NULL is not taken, as one that is FALSE is not); the source's WHERE keeps its own
+        // (ages 30, 40, 25, 35 and 30)
+        String query = AGED + "->extend(~q: r|if($r.age->toOne() > 30, |if($r.age->toOne() > 30, |$r.age->toOne(),"
+                + " |[])->toOne() + 1, |[]))->extend(~p: r|if($r.age->isNotEmpty() && ($r.age->toOne() > 25), |1, |0))"
+                + "->select(~[ID, q, p])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(1, count(rendered, "> 30"), rendered);
+        assertEquals(1, count(rendered, "IS NOT NULL"), rendered);
+        List<List<Double>> expected = new ArrayList<>();
+        for (int age : List.of(30, 40, 25, 35, 30)) {
+            expected.add(java.util.Arrays.asList(age > 30 ? age + 1.0 : null, age > 25 ? 1.0 : 0.0));
+        }
+        List<List<Double>> got = new ArrayList<>();
+        for (List<Object> row : Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session).rows()) {
+            got.add(java.util.Arrays.asList(row.get(1) == null ? null : ((Number) row.get(1)).doubleValue(),
+                    ((Number) row.get(2)).doubleValue()));
+        }
+        assertEquals(expected, got);
+    }
+
+    @Test
+    @DisplayName("a Float division by zero and a log of 0 raise, as legend-pure does; a guarded division writes no check")
+    void aFloatDivisionByZeroAndALogOfZeroRaise() {
+        // legend-pure raises for a zero divisor of every number and for a log at or below 0, in its own words, where
+        // DuckDB 1.5.6 answers inf for a Float divided by zero and refuses ln(0) in words of its own ("cannot take
+        // logarithm of zero"): each raise here is Pure's (register: zero-divisor-and-log-domain, the user's "yes check
+        // add", 2026-12-12); ages 30, 40, 25, 35 and 30: age - 30 is 0 for IDs 1, 6
+        String divided = AGED + "->extend(~q: r|$r.age->toOne() / ($r.age->toOne() - 30.0))->select(~[ID, q])";
+        Exception byZero = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                () -> Lean.run(MODEL, divided, SqlIslandCases.RUNTIME, session));
+        assertTrue(String.valueOf(byZero.getMessage()).contains("Division by zero"), byZero.getMessage());
+        String logged = AGED + "->extend(~l: r|log($r.age->toOne() - 30))->select(~[ID, l])";
+        Exception ofZero = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+                () -> Lean.run(MODEL, logged, SqlIslandCases.RUNTIME, session));
+        assertTrue(String.valueOf(ofZero.getMessage()).contains("The log result overflows Java's Double.MAX_VALUE"),
+                ofZero.getMessage());
+        // the program's own guard answers NULL where the divisor is 0: the division's check can never fire there, and
+        // the division is written x / NULLIF(d, 0), as before (NullGuards.lean, unguarded)
+        String guarded = AGED + "->extend(~q: r|if(($r.age->toOne() - 30) == 0, |[], |$r.age->toOne() / ($r.age->toOne()"
+                + " - 30)))->select(~[ID, q])->sort(~ID->ascending())";
+        assertEquals(0, count(renderQuery(guarded), "LG#"), renderQuery(guarded));
+        List<Object> qs = new ArrayList<>();
+        for (List<Object> row : Lean.run(MODEL, guarded, SqlIslandCases.RUNTIME, session).rows()) {
+            qs.add(row.get(1) == null ? null : ((Number) row.get(1)).doubleValue());
+        }
+        assertEquals(java.util.Arrays.asList(null, 4.0, -5.0, 7.0, null), qs);
+    }
+
+    @Test
+    @DisplayName("an unread column that moves a date is dropped")
+    void anUnreadColumnThatMovesADateIsDropped() {
+        // a date moved by a period raises only where the database cannot hold the answer (SQLite and MariaDB past
+        // 9999; Pure answers it up to java.time's 999,999,999 years): a column nobody reads is dropped, since it shows
+        // in no answer (SqlExpr.droppableUnread, the review of the SQL's guards, the user's "yes to D", 2026-12-12)
+        // (t is read twice, so it is written once, a common table expression, which keeps what it wrote until pruned)
+        String query = "|let t = #>{store::HR.EMP}#->filter(r|$r.hired->isNotEmpty())"
+                + "->extend(~[later: r|$r.hired->toOne()->adjust(3, meta::pure::functions::date::DurationUnit.MONTHS),"
+                + " twice: r|$r.ID * 2]);"
+                + " $t->select(~[ID, twice])->concatenate($t->select(~[ID, twice]))->sort(~ID->ascending());";
+        String rendered = renderQuery(query);
+        assertEquals(0, count(rendered, "later"), rendered);
+        assertEquals(List.of(List.of(1.0, 2.0), List.of(1.0, 2.0), List.of(2.0, 4.0), List.of(2.0, 4.0),
+                List.of(3.0, 6.0), List.of(3.0, 6.0), List.of(5.0, 10.0), List.of(5.0, 10.0), List.of(6.0, 12.0),
+                List.of(6.0, 12.0)), doubles(query, 0, 1));
+    }
+
+    @Test
     @DisplayName("a window's columns that write a computed column again and again read it by name too")
-    void aWindowsCopiedArgumentIsReadByName() throws SQLException {
+    void aWindowsCopiedArgumentIsReadByName() {
         // the window's pass (Lowerer.extendWindow), the shape of the 63-day volatility itself: two aggregates of the
         // band's square root over each department
         String query = AGED + "->extend(~x: r|" + BAND + ")"
-                + "->extend(over(~dept), ~[s: {p,w,r|$r.x->sqrt()}:y|$y->sum(), t: {p,w,r|$r.x->sqrt()}:y|$y->max()])"
+                + "->extend(over(~dept), ~[s: {p,w,r|($r.x - 0)->sqrt()}:y|$y->sum(), t: {p,w,r|($r.x - 0)->sqrt()}:y|$y->max()])"
                 + "->select(~[ID, s, t])->sort(~ID->ascending())";
         String rendered = renderQuery(query);
         assertEquals(1, count(rendered, "< 26"), rendered);
@@ -174,7 +308,7 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("a fold that copies too much stays folded over two names alike without regard to case")
-    void aCopiedFoldStaysOverNamesAlikeWithoutCase() throws SQLException {
+    void aCopiedFoldStaysOverNamesAlikeWithoutCase() {
         // PR #81's review, 2026-10-30 (Fold.isolatesAsItReads): isolated, DuckDB bound the subselect's x to X, and every
         // s was 10. It stays folded: its copies written, its answer as before
         String clash = AGED + "->extend(~X: r|100)->extend(~x: r|" + BAND + ")"
@@ -188,7 +322,7 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("a fold that copies too much stays folded over an order a window reads after it")
-    void aCopiedFoldStaysOverAnOrder() throws SQLException {
+    void aCopiedFoldStaysOverAnOrder() {
         // PR #81's review, 2026-10-30 (Fold.isolatesAsItReads): isolated, the window computed outside the subselect and
         // the sort's order was lost (3, 6, 2, 1, 5). It stays folded: its copies written, its order as before
         String ordered = AGED + "->extend(~x: r|" + BAND + ")->sort(~ID->descending())"
@@ -223,7 +357,7 @@ class ScaleCostsDuckDbTest {
     }
 
     /** {@code query}'s rows on DuckDB, each its columns {@code columns} as doubles. */
-    private static List<List<Double>> doubles(String query, int... columns) throws SQLException {
+    private static List<List<Double>> doubles(String query, int... columns) {
         List<List<Double>> out = new ArrayList<>();
         for (List<Object> row : Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session).rows()) {
             List<Double> cells = new ArrayList<>();
@@ -237,7 +371,7 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("an integer division by a written literal other than 0 carries no zero guard")
-    void aLiteralDivisorNeedsNoGuard() throws SQLException {
+    void aLiteralDivisorNeedsNoGuard() {
         // the literal's token is compared, nothing computed (2026-10-30: Wilder's (w - 1) / w was guarded at each
         // of RSI's 64 terms); a divisor of 0, or one read from a row, keeps the guard that raises Pure's error. Pure's
         // Integer / Integer (a SQL island's integer division is SQL's, not this rule)
@@ -256,6 +390,22 @@ class ScaleCostsDuckDbTest {
         assertEquals(1, count(renderQuery(rows + "->extend(~h: r|$r.age->toOne() / $r.ID)"), "LG#"));
     }
 
+    @Test
+    @DisplayName("a shared relation's column nobody reads is not written, through a filter's star")
+    void aSharedRelationsUnreadColumnIsNotWritten() {
+        // t is read twice, so it is written once, a common table expression; its y is read by neither read, through
+        // the filter's SELECT * (SubselectPrune, the lean SQL, 2026-12-12: a CTE kept every column it wrote)
+        String query = "|let t = #>{store::HR.EMP}#->filter(r|$r.age->isNotEmpty())"
+                + "->extend(~[x: r|$r.age->toOne() * 2, y: r|$r.age->toOne() * 7]);"
+                + " let u = $t->filter(r|$r.x > 55);"
+                + " $u->select(~[ID, x])->concatenate($u->select(~[ID, x]))->sort(~ID->ascending());";
+        String rendered = renderQuery(query);
+        assertEquals(0, count(rendered, "* 7"), rendered);
+        // x is twice the age, 30, 40, 25, 35 and 30: above 55 for the IDs 1, 2, 5 and 6, each read twice
+        assertEquals(List.of(List.of(1.0, 60.0), List.of(1.0, 60.0), List.of(2.0, 80.0), List.of(2.0, 80.0),
+                List.of(5.0, 70.0), List.of(5.0, 70.0), List.of(6.0, 60.0), List.of(6.0, 60.0)), doubles(query, 0, 1));
+    }
+
     private static SqlSource.Table table(String alias, OutputCol column) {
         return new SqlSource.Table("EMP", alias, List.of(column), false, java.util.Map.of(),
                 com.legend.sql.NameQuoting.BARE);
@@ -263,16 +413,16 @@ class ScaleCostsDuckDbTest {
 
     @Test
     @DisplayName("an extend chain whose each column adds the two before it stays linear in the SQL")
-    void anExtendChainStaysLinear() throws SQLException {
+    void anExtendChainStaysLinear() {
         // every level keeps its columns (an extend) and adds one: the kept computed columns are the budget's first
         // writes, so a new column's read of one costs, and the pass isolates once the level's growth passes 100
         // nodes; without that the sizes grew as Fibonacci's numbers (the audit's find)
         String twenty = render(fib(20));
         int reads = count(twenty, "age");
-        // the budget folds c2, c3 and c4 into the base's select (the null-safe sum reads each operand twice, so c4
-        // alone reads the base column 28 times: 1 + 1 + 4 + 10 + 28), and c5's reads of c3 and c4 would add more than
-        // 100 nodes, so it isolates; every later block reads the aliases below it (Fibonacci's growth before)
-        assertEquals(44, reads, "reads of the base column in 20 levels");
+        // each sum reads its operands once, no guard written (NullGuards, 2026-12-12: the null-safe sum read each twice
+        // and the count was 44), so each level is smaller and the budget folds more of them before one's growth passes
+        // 100 nodes and it isolates; every later block reads the aliases below it (Fibonacci's growth before)
+        assertEquals(54, reads, "reads of the base column in 20 levels");
         assertTrue(twenty.length() < 12_000, "chars: " + twenty.length());
         assertEquals(direct(fib(9)), island(fib(9)));
     }
@@ -320,7 +470,7 @@ class ScaleCostsDuckDbTest {
         return n;
     }
 
-    private static List<List<String>> island(String sql) throws SQLException {
+    private static List<List<String>> island(String sql) {
         Lean.Result result = Lean.run(MODEL, "|#SQL{" + sql + "}#", SqlIslandCases.RUNTIME,
                 session);
         List<List<String>> rows = new ArrayList<>();
@@ -334,14 +484,14 @@ class ScaleCostsDuckDbTest {
         return rows;
     }
 
-    private static List<List<String>> direct(String sql) throws SQLException {
+    private static List<List<String>> direct(String sql) {
         List<List<String>> rows = new ArrayList<>();
-        try (Statement s = session.createStatement(); ResultSet rs = s.executeQuery(sql.replace(EMP, "EMP"))) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture s = Fixture.on(session); Fixture.Read rs = s.read(sql.replace(EMP, "EMP"))) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 List<String> cells = new ArrayList<>();
                 for (int i = 1; i <= n; i++) {
-                    cells.add(SqlIslandCases.cell(rs.getObject(i)));
+                    cells.add(SqlIslandCases.cell(rs.value(i)));
                 }
                 rows.add(cells);
             }

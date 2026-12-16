@@ -1,5 +1,7 @@
 package com.legend.warehouse.server.duck;
 
+import com.legend.duckdb.Duck;
+
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;

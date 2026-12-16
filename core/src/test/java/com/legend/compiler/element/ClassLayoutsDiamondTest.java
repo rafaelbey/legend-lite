@@ -59,7 +59,7 @@ class ClassLayoutsDiamondTest {
     @DisplayName("the executed value follows: a [1] diamond property"
             + " reads back as a SCALAR, never a list")
     void diamondInstancePropertyIsScalar() throws Exception {
-        try (var conn = TestBackends.platform().open()) {
+        try (var conn = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.run(StorelessRuntime.with(MODEL, Databases.PLATFORM),
                     "{|let d = ^m::D(w=1); $d.w;}", StorelessRuntime.RUNTIME, conn);
             Object v = r.one();

@@ -1,0 +1,117 @@
+# Round 2 (2026-12-16): four compiles of the PMCD (scripts/profile.mjs compile 4), builds with TeaVM's names kept:
+# main abf8ae59 (before) and the round's 570c4005 (after). Inclusive ms by function (scripts/incl.mjs), then the
+# top of each profile's self time (scripts/prof.mjs).
+
+total 9354 -> 8230 ms
+     0 ->      0 ms  TdsLegacy::tdsSchemaDesugars
+   234 ->    208 ms  Type$RelationType::<init>_0
+   152 ->     61 ms  Typer::relationColumn
+   543 ->    402 ms  String::equals
+   224 ->     54 ms  String::length
+  4273 ->   3468 ms  SpecCompiler::compile
+  1219 ->    944 ms  MappingNormalizer::normalize
+   150 ->      6 ms  ModelBuilder::indexedView
+    26 ->     11 ms  RelationalOperation::tables
+    22 ->     13 ms  RelationalOperation::navigatesJoin
+   146 ->    208 ms  ProtocolUpgrade::upgrade
+     0 ->      0 ms  NativeFn$Member::matches
+    21 ->      7 ms  KnowledgeLayer::propertyType
+     0 ->      0 ms  KnowledgeLayer::columnKind
+   380 ->    362 ms  NameResolver::resolveList
+    28 ->     17 ms  JoinChainEmission::mintNavSlotAlias
+  1201 ->   1225 ms  (garbage collector)
+total 9354 -> 8230 ms
+   264 ->     68 ms  TdsDesugars::tdsSchemaDesugars
+    72 ->      0 ms  TdsLegacy::matches
+    88 ->      9 ms  KnowledgeLayer::columnKind_0
+    25 ->     25 ms  KnowledgeLayer::propertyDef_0
+     2 ->     14 ms  RelationalOperation::descendants
+     0 ->      2 ms  Type$RelationType::firstRepeatedName
+
+## before
+samples 27051, 9354 ms
+--- self ---
+   1201 ms  12.8%  (garbage collector)
+    543 ms   5.8%  java.lang.String::equals
+    243 ms   2.6%  java.util.LinkedHashMap::getOrDefault
+    236 ms   2.5%  com.legend.json.Json$Parser::parseString
+    224 ms   2.4%  java.lang.String::length
+    163 ms   1.7%  java.util.stream.impl.StreamOverSpliterator::next
+    160 ms   1.7%  com.legend.json.Json$Parser::parseValue
+    137 ms   1.5%  java.util.HashMap::entryByKey
+    136 ms   1.4%  java.util.HashMap::<init>_1
+    133 ms   1.4%  com.legend.compiler.spec.InferenceKernel::resolve
+    133 ms   1.4%  com.legend.protocol.ProtocolUpgrade::upgrade
+    128 ms   1.4%  java.lang.String::substring_0
+    122 ms   1.3%  com.legend.compiler.element.type.Type$RelationType::<init>_0
+    102 ms   1.1%  java.util.AbstractList::iterator
+    101 ms   1.1%  java.util.HashMap::findNonNullKeyEntry
+     98 ms   1.0%  java.util.List::copyOf
+     94 ms   1.0%  Array<java.lang.Object>@new
+     91 ms   1.0%  com.legend.compiler.NameResolver::resolveVs
+     91 ms   1.0%  com.legend.compiler.spec.Typer::applyFunction
+     87 ms   0.9%  java.util.HashMap::rehash_0
+     77 ms   0.8%  com.legend.compiler.spec.Typer::synth
+     68 ms   0.7%  com.legend.compiler.spec.CrossTypeComparisons::first
+     65 ms   0.7%  java.lang.String::lastIndexOf_1
+     62 ms   0.7%  java.lang.String::charAt
+     59 ms   0.6%  java.util.TemplateCollections$ImmutableArrayList::size@caller
+     58 ms   0.6%  com.legend.compiler.spec.InferenceKernel::unify
+     56 ms   0.6%  com.legend.compiler.spec.TdsDesugars::tdsSchemaDesugars
+     55 ms   0.6%  java.util.TemplateCollections$NElementSet::contains
+     55 ms   0.6%  org.teavm.jso.impl.wasmgc.WasmGCJSRuntime::jsToString
+     51 ms   0.5%  java.lang.String::hashCode
+     47 ms   0.5%  com.legend.protocol.Wire::of
+     47 ms   0.5%  java.lang.AbstractStringBuilder::ensureCapacity
+     46 ms   0.5%  takeStackTrace
+     45 ms   0.5%  java.util.HashMap::putImpl
+     44 ms   0.5%  com.legend.compiler.spec.Overloads::typeLambdaHere
+     43 ms   0.5%  com.legend.compiler.KnowledgeLayer::propertyType_0
+     40 ms   0.4%  java.util.AbstractList$1::next
+     40 ms   0.4%  java.util.LinkedHashMap::putImpl
+     39 ms   0.4%  java.lang.String::contains
+     39 ms   0.4%  com.legend.compiler.element.PureModelContext::findFunction
+
+## after
+samples 23594, 8230 ms
+--- self ---
+   1225 ms  14.9%  (garbage collector)
+    402 ms   4.9%  java.lang.String::equals
+    258 ms   3.1%  com.legend.json.Json$Parser::parseString
+    246 ms   3.0%  java.util.LinkedHashMap::getOrDefault
+    204 ms   2.5%  com.legend.protocol.ProtocolUpgrade::upgrade
+    200 ms   2.4%  com.legend.json.Json$Parser::parseValue
+    139 ms   1.7%  com.legend.compiler.spec.InferenceKernel::resolve
+    116 ms   1.4%  java.util.HashMap::findNonNullKeyEntry
+    115 ms   1.4%  java.util.HashMap::entryByKey
+    109 ms   1.3%  java.util.AbstractList::iterator
+     98 ms   1.2%  Array<java.lang.Object>@new
+     92 ms   1.1%  java.util.HashMap::<init>_1
+     88 ms   1.1%  java.util.HashMap::putImpl
+     85 ms   1.0%  java.util.List::copyOf
+     75 ms   0.9%  com.legend.compiler.spec.Typer::applyFunction
+     75 ms   0.9%  com.legend.compiler.NameResolver::resolveVs
+     71 ms   0.9%  java.util.stream.impl.StreamOverSpliterator::next
+     65 ms   0.8%  java.util.TemplateCollections$ImmutableArrayList::size@caller
+     65 ms   0.8%  com.legend.compiler.element.TypeClassifier::classify
+     61 ms   0.7%  com.legend.compiler.spec.Typer::synth
+     61 ms   0.7%  com.legend.compiler.spec.Typer::relationColumn
+     61 ms   0.7%  com.legend.compiler.spec.CrossTypeComparisons::first
+     54 ms   0.7%  java.lang.String::length
+     50 ms   0.6%  org.teavm.jso.impl.wasmgc.WasmGCJSRuntime::jsToString
+     49 ms   0.6%  java.util.AbstractList$1::next
+     47 ms   0.6%  takeStackTrace
+     46 ms   0.6%  java.lang.String::charAt
+     45 ms   0.6%  com.legend.compiler.KnowledgeLayer::propertyType_0
+     45 ms   0.5%  java.util.LinkedHashMap::putImpl
+     44 ms   0.5%  java.util.TemplateCollections$NElementSet::contains
+     44 ms   0.5%  com.legend.protocol.Wire::of
+     44 ms   0.5%  java.util.HashMap::rehash_0
+     42 ms   0.5%  com.legend.compiler.spec.Overloads::typeLambdaHere
+     37 ms   0.5%  com.legend.compiler.NameResolver::resolveList
+     37 ms   0.5%  java.lang.String::hashCode
+     37 ms   0.4%  com.legend.model.SignatureMangle::segment
+     37 ms   0.4%  com.legend.compiler.spec.InferenceKernel::resolveOverload_0
+     36 ms   0.4%  com.legend.model.RelOpFromProtocol::op
+     35 ms   0.4%  java.util.LinkedHashMap::putAllImpl
+     35 ms   0.4%  com.legend.compiler.spec.InferenceKernel::match

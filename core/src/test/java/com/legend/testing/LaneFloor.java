@@ -165,21 +165,17 @@ public final class LaneFloor implements InvocationInterceptor {
      *  whatever the lane). A model that names a database by any other spelling is a test of that database and is
      *  not touched. The twin's reader and the program helper apply it to every model they run (T-d2, 2026-10-29:
      *  681 tests of the laned classes carried the platform's clause in their own text and could only report "the
-     *  query executes on DuckDB"). */
-    public static String model(String model, java.sql.Connection c) {
+     *  query executes on DuckDB"). The session's database is its backend's type ({@code TestSessions.typeOf}; the
+     *  tests' contract, T, 2026-12-15: a test holds the session). */
+    public static String model(String model, com.legend.exec.Sessions.Session s) {
         if (lane() == null) {
             return model;
         }
-        TestBackend on;
-        try {
-            on = TestBackends.of(c);
-        } catch (java.sql.SQLException e) {
-            throw new IllegalStateException("the lane cannot tell the session's database", e);
-        }
-        return respell(model, on);
+        return respell(model, TestBackends.of(com.legend.testbackend.TestSessions.typeOf(s)));
     }
 
-    /** {@link #model(String, java.sql.Connection)} for a run with no caller's session: the lane's backend. */
+    /** {@link #model(String, com.legend.exec.Sessions.Session)} for a run with no caller's session: the lane's
+     *  backend. */
     public static String model(String model) {
         return lane() == null ? model : respell(model, backend());
     }

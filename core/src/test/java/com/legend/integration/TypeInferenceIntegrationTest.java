@@ -1,12 +1,12 @@
 package com.legend.integration;
 
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -36,10 +36,10 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @BeforeEach
-        void setUp() throws SQLException {
-                connection = backend().open();
+        void setUp() {
+                connection = backend().openSession();
                 // the backend's own session set-up (the platform's: UTC, so TIMESTAMPTZ values come back in UTC)
-                try (var stmt = connection.createStatement()) {
+                try (var stmt = Fixture.on(connection)) {
                         for (String sql : backend().sessionSetUp()) {
                                 stmt.execute(sql);
                         }
@@ -48,7 +48,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @AfterEach
-        void tearDown() throws SQLException {
+        void tearDown() {
                 if (connection != null) {
                         connection.close();
                 }
@@ -57,21 +57,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== round() must return Integer ====================
 
         @Test
-        void testRoundFloatReturnsInteger() throws SQLException {
+        void testRoundFloatReturnsInteger() {
                 // Pure: |round(17.6) -> 18 (Integer, not 18.0 Double)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|17.6->round()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 18L);
         }
 
         @Test
-        void testRoundNegativeFloatReturnsInteger() throws SQLException {
+        void testRoundNegativeFloatReturnsInteger() {
                 // Pure: |round(-17.6) -> -18 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|round(-17.6)", "test::TestRuntime", connection);
                 assertScalarInteger(result, -18L);
         }
 
         @Test
-        void testRoundIntegerReturnsInteger() throws SQLException {
+        void testRoundIntegerReturnsInteger() {
                 // Pure: |round(17) -> 17 (Integer, not 17.0 Double)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|17->round()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 17L);
@@ -80,14 +80,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== sign() must return Integer ====================
 
         @Test
-        void testSignNegativeReturnsInteger() throws SQLException {
+        void testSignNegativeReturnsInteger() {
                 // Pure: |sign(-10) -> -1 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|-10->sign()", "test::TestRuntime", connection);
                 assertScalarInteger(result, -1L);
         }
 
         @Test
-        void testSignPositiveReturnsInteger() throws SQLException {
+        void testSignPositiveReturnsInteger() {
                 // Pure: |sign(5) -> 1 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|5->sign()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 1L);
@@ -97,14 +97,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testFloorReturnsInteger() throws SQLException {
+        void testFloorReturnsInteger() {
                 // Pure: |floor(3.7) -> 3 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3.7->floor()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 3L);
         }
 
         @Test
-        void testCeilingReturnsInteger() throws SQLException {
+        void testCeilingReturnsInteger() {
                 // Pure: |ceiling(3.2) -> 4 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3.2->ceiling()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 4L);
@@ -113,7 +113,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== hashCode() must return Integer ====================
 
         @Test
-        void testHashCodeReturnsInteger() throws SQLException {
+        void testHashCodeReturnsInteger() {
                 // Pure: |'a'->hashCode() -> Integer (DuckDB HASH returns UBIGINT/BigInteger)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'a'->hashCode()", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -127,14 +127,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Integer arithmetic stays Integer ====================
 
         @Test
-        void testIntegerAdditionReturnsInteger() throws SQLException {
+        void testIntegerAdditionReturnsInteger() {
                 // Pure: |1 + 2 -> 3 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1 + 2", "test::TestRuntime", connection);
                 assertScalarInteger(result, 3L);
         }
 
         @Test
-        void testIntegerMultiplicationReturnsInteger() throws SQLException {
+        void testIntegerMultiplicationReturnsInteger() {
                 // Pure: |3 * 4 -> 12 (Integer)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3 * 4", "test::TestRuntime", connection);
                 assertScalarInteger(result, 12L);
@@ -143,21 +143,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== coalesce ====================
 
         @Test
-        void testCoalesceFirstEmpty() throws SQLException {
+        void testCoalesceFirstEmpty() {
                 // PCT: coalesce([], 'world') → 'world' ([] is empty/absent, return second arg)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->coalesce('world')", "test::TestRuntime", connection);
                 assertEquals("world", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testCoalesceNotEmptyDefaultEmpty() throws SQLException {
+        void testCoalesceNotEmptyDefaultEmpty() {
                 // PCT: coalesce('hello', []) → 'hello' (first is non-empty, return it)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'hello'->coalesce([])", "test::TestRuntime", connection);
                 assertEquals("hello", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testCoalesce2SecondNotEmptyAllOthersEmpty() throws SQLException {
+        void testCoalesce2SecondNotEmptyAllOthersEmpty() {
                 // PCT: coalesce([], 'world', []) → 'world'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->coalesce('world', [])", "test::TestRuntime", connection);
                 assertEquals("world", result.rows().get(0).get(0).toString());
@@ -166,7 +166,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== toString ====================
 
         @Test
-        void testFloatToStringWithNegativeExponent() throws SQLException {
+        void testFloatToStringWithNegativeExponent() {
                 // PCT: 0.000000013421->toString() → '0.000000013421' (fixed-point, not scientific notation) is
                 // legend-pure's print, written in Java at the doors where the print is a last step (the edition
                 // program's step 8, 2026-11-26: edge.PrintedRelations; PctPlanRoutePrintTest runs it). A query planned
@@ -182,7 +182,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testClassToString() throws SQLException {
+        void testClassToString() {
                 // PCT: STR_Person->toString() → class name as string
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::string::tests::toString::STR_Person->toString()", "test::TestRuntime", connection);
                 assertEquals("STR_Person", result.rows().get(0).get(0).toString());
@@ -191,7 +191,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== joinStrings on empty list ====================
 
         @Test
-        void testJoinStringsNoStrings() throws SQLException {
+        void testJoinStringsNoStrings() {
                 // PCT: 'a'->tail()->joinStrings(',') → '' (tail of single-element is empty,
                 // joinStrings returns '')
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'a'->tail()->joinStrings(',')", "test::TestRuntime", connection);
@@ -199,7 +199,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testJoinStringsSingleString() throws SQLException {
+        void testJoinStringsSingleString() {
                 // PCT: 'a'->joinStrings(',') → 'a' (scalar string treated as single-element
                 // list)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'a'->joinStrings(',')", "test::TestRuntime", connection);
@@ -207,7 +207,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testJoinStringsNoStringsPrefixSuffix() throws SQLException {
+        void testJoinStringsNoStringsPrefixSuffix() {
                 // PCT: 'a'->tail()->joinStrings('[', ',', ']') → '[]' (empty list with
                 // prefix/suffix)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'a'->tail()->joinStrings('[', ',', ']')", "test::TestRuntime", connection);
@@ -217,7 +217,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== match() ====================
 
         @Test
-        void testMatchWithFunctions() throws SQLException {
+        void testMatchWithFunctions() {
                 // PCT testMatchWithFunctions: 1->match([a: Integer[1]|1, a: String[1]|[1, 2],
                 // a: Date[1]|[4, 5, 6]]) → 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->match([a: Integer[1]|1, a: String[1]|2, a: Date[1]|3])", "test::TestRuntime", connection);
@@ -225,7 +225,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithFunctionsAsParam() throws SQLException {
+        void testMatchWithFunctionsAsParam() {
                 // PCT testMatchWithFunctionsAsParam: 1->match([a: Integer[1]|1, a:
                 // String[1]|[6,7,1,2], a: String[*]|$a, a: Date[1]|[4,5,6]]) → 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->match([a: Integer[1]|1, a: String[1]|2, a: Date[1]|3])", "test::TestRuntime", connection);
@@ -233,7 +233,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithFunctionsManyMatch() throws SQLException {
+        void testMatchWithFunctionsManyMatch() {
                 // PCT testMatchWithFunctionsManyMatch: ['1','2']->match([a: Integer[1]|1, a:
                 // String[1]|[6,7,1,2], a: String[*]|$a, a: Date[1]|[4,5,6]])
                 // Array of 2 strings: size=2 doesn't match String[1], matches String[*],
@@ -243,7 +243,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithFunctionsAsParamManyMatch() throws SQLException {
+        void testMatchWithFunctionsAsParamManyMatch() {
                 // PCT testMatchWithFunctionsAsParamManyMatch: ['1','2']->match([...]) with
                 // String[*]|$a
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['1', '2']->match([a: Integer[1]|1, a: String[1]|[6, 7, 1, 2], a: String[*]|$a, a: Date[1]|[4, 5, 6]])", "test::TestRuntime", connection);
@@ -251,7 +251,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchOneWithZeroOne() throws SQLException {
+        void testMatchOneWithZeroOne() {
                 // PCT testMatchOneWithZeroOne: 1->match([i: Integer[0..1]|1, s:
                 // String[1]|'address:']) → 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->match([i: Integer[0..1]|1, s: String[1]|'address:'])", "test::TestRuntime", connection);
@@ -259,7 +259,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchOneWith() throws SQLException {
+        void testMatchOneWith() {
                 // PCT testMatchOneWith: 'Digby'->match([i: Integer[1..4]|[1,2,3], s:
                 // String[1]|'address:' + $s]) → 'address:Digby'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Digby'->match([i: Integer[1..4]|'nope', s: String[1]|'address:' + $s])", "test::TestRuntime", connection);
@@ -267,7 +267,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchOneWithMany() throws SQLException {
+        void testMatchOneWithMany() {
                 // PCT testMatchOneWithMany: 'Digby'->match([i: Integer[1..4]|[1,2,3], s:
                 // String[1..2]|'address:Digby']) → 'address:Digby'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Digby'->match([i: Integer[1..4]|'nope', s: String[1..2]|'address:Digby'])", "test::TestRuntime", connection);
@@ -275,7 +275,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchManyWithMany() throws SQLException {
+        void testMatchManyWithMany() {
                 // PCT testMatchManyWithMany: ['w','w','w']->match([i: Integer[1..4]|'z', s:
                 // String[*]|'address:' + $s->size()->toString()])
                 // Array of 3 strings matches String[*] branch, $s->size() = 3
@@ -284,7 +284,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithExtraParam() throws SQLException {
+        void testMatchWithExtraParam() {
                 // PCT testMatchWithExtraParam: 1->match([{i: Integer[1], b|'good_' + $b}, {s:
                 // String[1], b|'bad'}], 'other') → 'good_other'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->match([{i: Integer[1], b|'good_' + $b}, {s: String[1], b|'bad'}], 'other')", "test::TestRuntime", connection);
@@ -292,7 +292,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithExtraParamsAndFunctionsAsParam() throws SQLException {
+        void testMatchWithExtraParamsAndFunctionsAsParam() {
                 // PCT: '1'->match([{a: String[1], b: String[1]|'1' + $b}, {a: Integer[1], b:
                 // String[1]|$b}, {a: Date[1], b: String[1]|'5' + $b}], '1') → '11'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'1'->match([{a: String[1], b: String[1]|'1' + $b}, {a: Integer[1], b: String[1]|$b}, {a: Date[1], b: String[1]|'5' + $b}], '1')", "test::TestRuntime", connection);
@@ -300,7 +300,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchWithMixedReturnType() throws SQLException {
+        void testMatchWithMixedReturnType() {
                 // PCT testMatchWithMixedReturnType: similar to testMatch but with class
                 // instances — skip class-based matching
                 // Use simplified version: same type dispatch, mixed return types
@@ -309,7 +309,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchZeroWithMany() throws SQLException {
+        void testMatchZeroWithMany() {
                 // PCT: []->cast(@String)->match([i: Integer[1..4]|[1,2,3], s:
                 // String[*]|'address']) → 'address'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->cast(@String)->match([i: Integer[1..4]|'nope', s: String[*]|'address'])", "test::TestRuntime", connection);
@@ -317,7 +317,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMatchZeroWithZero() throws SQLException {
+        void testMatchZeroWithZero() {
                 // PCT: []->cast(@String)->match([i: Integer[1..4]|[1,2,3], s:
                 // String[0]|'address']) → 'address'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->cast(@String)->match([i: Integer[1..4]|'nope', s: String[0]|'address'])", "test::TestRuntime", connection);
@@ -327,7 +327,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== multi-if with pair ====================
 
         @Test
-        void testMultiIf() throws SQLException {
+        void testMultiIf() {
                 // PCT: [pair(|5 == 1, |2), pair(|5 == 2, |22)]->if(|4) + 3
                 // Should be: CASE WHEN 5=1 THEN 2 WHEN 5=2 THEN 22 ELSE 4 END + 3 = 7
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[meta::pure::functions::collection::pair(|5 == 1, |2), meta::pure::functions::collection::pair(|5 == 2, |22)]->meta::pure::functions::lang::if(|4) + 3", "test::TestRuntime", connection);
@@ -338,21 +338,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testDateDiffDays() throws SQLException {
+        void testDateDiffDays() {
                 // Pure: |%2015-01-01->dateDiff(%2015-01-10, DurationUnit.DAYS) -> 9
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-01-01->dateDiff(%2015-01-10, meta::pure::functions::date::DurationUnit.DAYS)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 9L);
         }
 
         @Test
-        void testDateDiffYears() throws SQLException {
+        void testDateDiffYears() {
                 // Pure: |%2015->dateDiff(%2016, DurationUnit.YEARS) -> 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015->dateDiff(%2016, meta::pure::functions::date::DurationUnit.YEARS)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 1L);
         }
 
         @Test
-        void testDateDiffWeeks() throws SQLException {
+        void testDateDiffWeeks() {
                 // Exact PCT test: testDateDiffWeeks
                 // Same day → 0
                 var result1 = Lean.run(getCompletePureModelWithRuntime(), "|%2015-07-05->dateDiff(%2015-07-05, meta::pure::functions::date::DurationUnit.WEEKS)", "test::TestRuntime", connection);
@@ -370,7 +370,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== date() with time components ====================
 
         @Test
-        void testDateFromHourPrecision() throws SQLException {
+        void testDateFromHourPrecision() {
                 // PCT: date(1973, 11, 13, 23) → %1973-11-13T23 (hour precision); the product's JSON
                 // writes a time-bearing value as register S312's six digits and Z (W4, 2026-11-16), so it
                 // reads back at microseconds (legend-pure's own form is the edge's)
@@ -379,14 +379,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDateFromMinutePrecision() throws SQLException {
+        void testDateFromMinutePrecision() {
                 // PCT: date(1973, 11, 13, 23, 9) → %1973-11-13T23:09 (minute precision)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1973->date(11, 13, 23, 9)", "test::TestRuntime", connection);
                 assertEquals("1973-11-13T23:09:00.000000000", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testDateFromSubSecondPrecision() throws SQLException {
+        void testDateFromSubSecondPrecision() {
                 // PCT: date(1973, 11, 13, 23, 9, 11.0) → %1973-11-13T23:09:11.0 (subsecond
                 // precision)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1973->date(11, 13, 23, 9, 11.0)", "test::TestRuntime", connection);
@@ -394,7 +394,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDateWithTimeComponentsReturnsTimestamp() throws SQLException {
+        void testDateWithTimeComponentsReturnsTimestamp() {
                 // Pure: |1973->date(11, 13, 23, 9) -> DateTime (not StrictDate)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1973->date(11, 13, 23, 9)", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -405,7 +405,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPartialTimestampPadding() throws SQLException {
+        void testPartialTimestampPadding() {
                 // Pure: |%2015-04-15T17 should generate TIMESTAMP '2015-04-15 17:00:00'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-15T17->hour()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 17L);
@@ -414,28 +414,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== format() / printf ====================
 
         @Test
-        void testFormatStringSubstitution() throws SQLException {
+        void testFormatStringSubstitution() {
                 // Pure: |'hello %s'->format('world') -> 'hello world'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown %s jumps over the lazy %s'->format(['fox', 'dog'])", "test::TestRuntime", connection);
                 assertEquals("the quick brown fox jumps over the lazy dog", result.rows().get(0).get(0));
         }
 
         @Test
-        void testFormatIntegerSubstitution() throws SQLException {
+        void testFormatIntegerSubstitution() {
                 // Pure: |'value is %d'->format(42) -> 'value is 42'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown %s jumps over the lazy %d'->format(['fox', 3])", "test::TestRuntime", connection);
                 assertEquals("the quick brown fox jumps over the lazy 3", result.rows().get(0).get(0));
         }
 
         @Test
-        void testFormatFloatSubstitution() throws SQLException {
+        void testFormatFloatSubstitution() {
                 // Pure: |'pi is %.2f'->format(3.14159) -> 'pi is 3.14'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown %s jumps over the lazy %.2f'->format(['fox', 1.338])", "test::TestRuntime", connection);
                 assertEquals("the quick brown fox jumps over the lazy 1.34", result.rows().get(0).get(0));
         }
 
         @Test
-        void testFormatDateSubstitution() throws SQLException {
+        void testFormatDateSubstitution() {
                 // Pure: |'on %t{yyyy-MM-dd}'->format(%2014-03-10) -> 'on 2014-03-10'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'on %t{yyyy-MM-dd}'->format(%2014-03-10)", "test::TestRuntime", connection);
                 assertEquals("on 2014-03-10", result.rows().get(0).get(0));
@@ -444,7 +444,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== between() ====================
 
         @Test
-        void testBetweenInteger() throws SQLException {
+        void testBetweenInteger() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->between(0, 3)", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
@@ -452,7 +452,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== char() -> chr() ====================
 
         @Test
-        void testCharSpace() throws SQLException {
+        void testCharSpace() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|32->char()", "test::TestRuntime", connection);
                 assertEquals(" ", result.rows().get(0).get(0));
         }
@@ -461,13 +461,13 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testParseInteger() throws SQLException {
+        void testParseInteger() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'17'->parseInteger()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 17L);
         }
 
         @Test
-        void testParseFloat() throws SQLException {
+        void testParseFloat() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'3.14'->parseFloat()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -475,7 +475,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testParseBoolean() throws SQLException {
+        void testParseBoolean() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'true'->parseBoolean()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
@@ -483,31 +483,31 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== ArrayLiteral collection operations ====================
 
         @Test
-        void testArrayDrop() throws SQLException {
+        void testArrayDrop() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->drop(1)", "test::TestRuntime", connection);
                 assertEquals(List.of(2L, 3L), result.values());
         }
 
         @Test
-        void testArrayTake() throws SQLException {
+        void testArrayTake() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->take(2)", "test::TestRuntime", connection);
                 assertEquals(List.of(1L, 2L), result.values());
         }
 
         @Test
-        void testArraySlice() throws SQLException {
+        void testArraySlice() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->slice(1, 3)", "test::TestRuntime", connection);
                 assertEquals(List.of(2L, 3L), result.values());
         }
 
         @Test
-        void testArrayFirst() throws SQLException {
+        void testArrayFirst() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[10, 20, 30]->first()", "test::TestRuntime", connection);
                 assertEquals(10, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testArrayConcatenate() throws SQLException {
+        void testArrayConcatenate() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->concatenate([4, 5])", "test::TestRuntime", connection);
                 assertEquals(List.of(1L, 2L, 3L, 4L, 5L), result.values());
         }
@@ -515,7 +515,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== List aggregate functions ====================
 
         @Test
-        void testListSum() throws SQLException {
+        void testListSum() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[12.5, 13.5, 4.0, 1.5, 0.5]->sum()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -523,7 +523,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListSumIntegers() throws SQLException {
+        void testListSumIntegers() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->sum()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -531,7 +531,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListMode() throws SQLException {
+        void testListMode() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[5.0, 5.0, 5.0, 2.0, 2.0]->mode()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -539,7 +539,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListModeSingleValue() throws SQLException {
+        void testListModeSingleValue() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1.0->mode()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -547,7 +547,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListMedian() throws SQLException {
+        void testListMedian() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4, 5]->median()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -555,7 +555,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListVarianceSample() throws SQLException {
+        void testListVarianceSample() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1.0, 2.0, 3.0]->varianceSample()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -563,7 +563,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListVariancePopulation() throws SQLException {
+        void testListVariancePopulation() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->variancePopulation()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -571,7 +571,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListCorr() throws SQLException {
+        void testListCorr() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->corr([10, 20])", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -579,7 +579,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testListCovarPopulation() throws SQLException {
+        void testListCovarPopulation() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->covarPopulation([10, 20])", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
                 assertInstanceOf(Number.class, val);
@@ -587,7 +587,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testEvalFunctionReference() throws SQLException {
+        void testEvalFunctionReference() {
                 // acos_Number_1__Float_1_->eval(0.5) should compile to ACOS(0.5)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::math::acos_Number_1__Float_1_->eval(0.5)", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
@@ -596,7 +596,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testHashCodeAggregate() throws SQLException {
+        void testHashCodeAggregate() {
                 // hashCode as aggregate in groupBy -> HASH(LIST(col))
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|#TDS\n" +
                                                 "  id, grp, val\n" +
@@ -619,38 +619,38 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // list_*) ====================
 
         @Test
-        void testScalarAverageFloat() throws SQLException {
+        void testScalarAverageFloat() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1.0->average()", "test::TestRuntime", connection);
                 assertEquals(1.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testScalarSumFloat() throws SQLException {
+        void testScalarSumFloat() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.5->sum()", "test::TestRuntime", connection);
                 assertEquals(2.5, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testScalarSumInteger() throws SQLException {
+        void testScalarSumInteger() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|7->sum()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 7);
         }
 
         @Test
-        void testScalarModeFloat() throws SQLException {
+        void testScalarModeFloat() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3.14->mode()", "test::TestRuntime", connection);
                 assertEquals(3.14, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testScalarAverageInteger() throws SQLException {
+        void testScalarAverageInteger() {
                 // average() always returns Float, even for integer input
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|11->average()", "test::TestRuntime", connection);
                 assertEquals(11.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testScalarMeanFloat() throws SQLException {
+        void testScalarMeanFloat() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|5.0->mean()", "test::TestRuntime", connection);
                 assertEquals(5.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
@@ -658,42 +658,42 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== AND/OR collection functions ====================
 
         @Test
-        void testAndSingleTrue() throws SQLException {
+        void testAndSingleTrue() {
                 // and(true) via function-call syntax -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|and(true)", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testAndFunctionCallWithList() throws SQLException {
+        void testAndFunctionCallWithList() {
                 // and([true, false]) via function-call syntax -> false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|and([true, false])", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testAndListTrue() throws SQLException {
+        void testAndListTrue() {
                 // and([true, true]) -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[true, true]->and()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testAndListFalse() throws SQLException {
+        void testAndListFalse() {
                 // and([true, false]) -> false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[true, false]->and()", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testOrListTrue() throws SQLException {
+        void testOrListTrue() {
                 // or([false, true]) -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[false, true]->or()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testOrListFalse() throws SQLException {
+        void testOrListFalse() {
                 // or([false, false]) -> false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[false, false]->or()", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
@@ -702,21 +702,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Cast on arrays ====================
 
         @Test
-        void testGreatestScalar() throws SQLException {
+        void testGreatestScalar() {
                 // -1->greatest() should return -1 (scalar passthrough, not LIST_MAX)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|-1->greatest()", "test::TestRuntime", connection);
                 assertScalarInteger(result, -1);
         }
 
         @Test
-        void testLeastScalar() throws SQLException {
+        void testLeastScalar() {
                 // 42->least() should return 42 (scalar passthrough)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|42->least()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 42);
         }
 
         @Test
-        void testCastEmptyArrayToInteger() throws SQLException {
+        void testCastEmptyArrayToInteger() {
                 // []->cast(@Integer)->greatest() should generate CAST([] AS INTEGER[])
                 // DuckDB returns empty list for list_max of empty typed array
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->cast(@Integer)->greatest()", "test::TestRuntime", connection);
@@ -727,7 +727,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== TimeBucket ====================
 
         @Test
-        void testTimeBucketStrictDate1Day() throws SQLException {
+        void testTimeBucketStrictDate1Day() {
                 // timeBucket(1, DAYS) on StrictDate should return same date (as DATE, not
                 // TIMESTAMP)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2024-01-31->timeBucket(1, meta::pure::functions::date::DurationUnit.DAYS)", "test::TestRuntime", connection);
@@ -735,7 +735,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTimeBucketStrictDate2Days() throws SQLException {
+        void testTimeBucketStrictDate2Days() {
                 // timeBucket(2, DAYS) on 2024-01-31 should return 2024-01-30
                 // (2-day buckets from Unix epoch 1970-01-01)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2024-01-31->timeBucket(2, meta::pure::functions::date::DurationUnit.DAYS)", "test::TestRuntime", connection);
@@ -743,7 +743,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTimeBucketDateTime() throws SQLException {
+        void testTimeBucketDateTime() {
                 // timeBucket(1, DAYS) on DateTime should return midnight of that day as
                 // TIMESTAMP_NS
                 // PCT asserts nanosecond precision (.000000000), so SQL must use TIMESTAMP_NS
@@ -764,7 +764,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTimeBucketStrictDate2Weeks() throws SQLException {
+        void testTimeBucketStrictDate2Weeks() {
                 // timeBucket(2, WEEKS) on 2024-01-31 (Wednesday) should return 2024-01-29
                 // (Monday)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2024-01-31->timeBucket(2, meta::pure::functions::date::DurationUnit.WEEKS)", "test::TestRuntime", connection);
@@ -772,7 +772,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTimeBucketDateTime2Weeks() throws SQLException {
+        void testTimeBucketDateTime2Weeks() {
                 // timeBucket(2, WEEKS) on DateTime should return Monday of that week
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2024-01-31T00:32:34+0000->timeBucket(2, meta::pure::functions::date::DurationUnit.WEEKS)", "test::TestRuntime", connection);
                 assertEquals(com.legend.values.PureDateLiteral.parse(
@@ -783,7 +783,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== GenerateGuid ====================
 
         @Test
-        void testGenerateGuidScalar() throws SQLException {
+        void testGenerateGuidScalar() {
                 // generateGuid() should return a UUID string
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::string::generation::generateGuid()", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -794,7 +794,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testGenerateGuidInRelationExtend() throws SQLException {
+        void testGenerateGuidInRelationExtend() {
                 // generateGuid() used in extend should produce a column of UUIDs
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|#TDS\nval, str\n1, a\n3, ewe\n#->extend(~uid:x|meta::pure::functions::string::generation::generateGuid())", "test::TestRuntime", connection);
                 var buffered = result;
@@ -817,42 +817,42 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Math Functions ====================
 
         @Test
-        void testPi() throws SQLException {
+        void testPi() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::math::pi()", "test::TestRuntime", connection);
                 double pi = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(Math.PI, pi, 1e-10);
         }
 
         @Test
-        void testLog() throws SQLException {
+        void testLog() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.718281828->log()", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(1.0, val, 1e-5);
         }
 
         @Test
-        void testLog10() throws SQLException {
+        void testLog10() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|100.0->log10()", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(2.0, val, 1e-10);
         }
 
         @Test
-        void testExp() throws SQLException {
+        void testExp() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1.0->exp()", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(Math.E, val, 1e-10);
         }
 
         @Test
-        void testPow() throws SQLException {
+        void testPow() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.0->pow(10.0)", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(1024.0, val, 1e-10);
         }
 
         @Test
-        void testSqrt() throws SQLException {
+        void testSqrt() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|9.0->sqrt()", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
                 assertEquals(3.0, val, 1e-10);
@@ -860,7 +860,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- toDecimal: should cast to DECIMAL, tracked through IR ---
         @Test
-        void testIntToDecimal() throws SQLException {
+        void testIntToDecimal() {
                 // PCT: |8->meta::pure::functions::math::toDecimal()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|8->toDecimal()", "test::TestRuntime", connection);
                 assertEquals("Decimal", result.columns().get(0).type(), "toDecimal should produce a Decimal");
@@ -869,7 +869,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDecimalLiteralTracking() throws SQLException {
+        void testDecimalLiteralTracking() {
                 // Pure Decimal literal 3.0D should be tracked as DECIMAL through IR
                 var result = decimalOrRefused("|1.0D + 2.0D + 3.0D");
                 if (result == null) {
@@ -880,7 +880,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDecimalAbs() throws SQLException {
+        void testDecimalAbs() {
                 // PCT: |meta::pure::functions::math::abs(-3.0D)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::math::abs(-3.0D)", "test::TestRuntime", connection);
                 assertTrue(result.columns().get(0).type().startsWith("Decimal"), "abs of Decimal should produce Decimal Pure type");
@@ -889,7 +889,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- mod: Pure mod always returns non-negative ---
         @Test
-        void testModWithNegativeNumbers() throws SQLException {
+        void testModWithNegativeNumbers() {
                 // PCT: |meta::pure::functions::math::mod(-12, 5) => expected 3
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::math::mod(-12, 5)", "test::TestRuntime", connection);
                 assertEquals(3, ((Number) result.rows().get(0).get(0)).intValue());
@@ -897,7 +897,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- round with scale: round(3.14159D, 2) => 3.14 ---
         @Test
-        void testRoundWithScale() throws SQLException {
+        void testRoundWithScale() {
                 // PCT: |3.14159D->meta::pure::functions::math::round(2)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3.14159->round(2)", "test::TestRuntime", connection);
                 double val = ((Number) result.rows().get(0).get(0)).doubleValue();
@@ -906,14 +906,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- round half-even (banker's rounding): 16.5->round() => 16 ---
         @Test
-        void testRoundHalfEvenDown() throws SQLException {
+        void testRoundHalfEvenDown() {
                 // PCT: |16.5->meta::pure::functions::math::round() => expected 16
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|16.5->round()", "test::TestRuntime", connection);
                 assertEquals(16, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testRoundHalfEvenUp() throws SQLException {
+        void testRoundHalfEvenUp() {
                 // PCT: |meta::pure::functions::math::round(-16.5) => expected -16
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::math::round(-16.5)", "test::TestRuntime", connection);
                 assertEquals(-16, ((Number) result.rows().get(0).get(0)).intValue());
@@ -924,7 +924,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // Legend-engine has the same limitation (needsInvestigation). Our fix strips
         // the d/D suffix so at least the CAST doesn't error.
         @Test
-        void testParseDecimalWithSuffix() throws SQLException {
+        void testParseDecimalWithSuffix() {
                 // PCT: |'3.14159d'->parseDecimal() - d suffix stripped, value parsed
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'3.14159d'->parseDecimal()", "test::TestRuntime", connection);
                 assertEquals("Decimal", result.columns().get(0).type(), "parseDecimal should produce a Decimal");
@@ -934,7 +934,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testParseDecimalSimple() throws SQLException {
+        void testParseDecimalSimple() {
                 // PCT: |'3.14'->parseDecimal() - no suffix
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'3.14'->parseDecimal()", "test::TestRuntime", connection);
                 assertEquals("Decimal", result.columns().get(0).type(), "parseDecimal should produce a Decimal");
@@ -944,35 +944,35 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: min/max method-call for scalar comparison ---
         @Test
-        void testMinFloats() throws SQLException {
+        void testMinFloats() {
                 // PCT: |2.8->meta::pure::functions::math::min(1.23)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.8->min(1.23)", "test::TestRuntime", connection);
                 assertEquals(1.23, ((Number) result.rows().get(0).get(0)).doubleValue(), 1e-10);
         }
 
         @Test
-        void testMaxFloats() throws SQLException {
+        void testMaxFloats() {
                 // PCT: |2.8->meta::pure::functions::math::max(1.23)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.8->max(1.23)", "test::TestRuntime", connection);
                 assertEquals(2.8, ((Number) result.rows().get(0).get(0)).doubleValue(), 1e-10);
         }
 
         @Test
-        void testMinIntegers() throws SQLException {
+        void testMinIntegers() {
                 // PCT: |2->meta::pure::functions::math::min(1)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2->min(1)", "test::TestRuntime", connection);
                 assertEquals(1, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testMaxIntegers() throws SQLException {
+        void testMaxIntegers() {
                 // PCT: |2->meta::pure::functions::math::max(1)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2->max(1)", "test::TestRuntime", connection);
                 assertEquals(2, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testMinNumbers() throws SQLException {
+        void testMinNumbers() {
                 // PCT: |2->meta::pure::functions::math::min(1.23D) => 1.23D -- an Integer ordered against a Decimal: two
                 // exact numbers, ordered by their value (the user's ruling of 2026-11-27; refused from B3 step 5,
                 // 2026-11-24, until then)
@@ -1002,7 +1002,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDecimalTimes() throws SQLException {
+        void testDecimalTimes() {
                 // PCT: |19.905D * 17774D => 353791.470D
                 var result = decimalOrRefused("|19.905D * 17774D");
                 if (result == null) {
@@ -1014,28 +1014,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: min/max scalar and aggregate ---
         @Test
-        void testMinScalar() throws SQLException {
+        void testMinScalar() {
                 // PCT sub-expression: |2.8->min(1.23) => 1.23
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.8->min(1.23)", "test::TestRuntime", connection);
                 assertEquals(1.23, ((Number) result.rows().get(0).get(0)).doubleValue(), 1e-10);
         }
 
         @Test
-        void testMaxScalar() throws SQLException {
+        void testMaxScalar() {
                 // PCT sub-expression: |1.23->max(2.8) => 2.8
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1.23->max(2.8)", "test::TestRuntime", connection);
                 assertEquals(2.8, ((Number) result.rows().get(0).get(0)).doubleValue(), 1e-10);
         }
 
         @Test
-        void testMinNoArgs() throws SQLException {
+        void testMinNoArgs() {
                 // PCT sub-expression: |[3, 1, 2]->min() => 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[3, 1, 2]->min()", "test::TestRuntime", connection);
                 assertEquals(1, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testMaxNoArgs() throws SQLException {
+        void testMaxNoArgs() {
                 // PCT sub-expression: |[3, 1, 2]->max() => 3
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[3, 1, 2]->max()", "test::TestRuntime", connection);
                 assertEquals(3, ((Number) result.rows().get(0).get(0)).intValue());
@@ -1043,7 +1043,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: variance population vs sample ---
         @Test
-        void testVariancePopulation() throws SQLException {
+        void testVariancePopulation() {
                 // PCT: |[1, 2]->variance(false) => 0.25 (population)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->variance(false)", "test::TestRuntime", connection);
                 assertEquals(0.25, ((Number) result.rows().get(0).get(0)).doubleValue(), 1e-10);
@@ -1051,28 +1051,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: exp, log, log10, pow ---
         @Test
-        void testPowMethodCall() throws SQLException {
+        void testPowMethodCall() {
                 // PCT sub-expression: |3.33->pow(4.33)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|3.33->pow(4.33)", "test::TestRuntime", connection);
                 assertTrue(((Number) result.rows().get(0).get(0)).doubleValue() > 100);
         }
 
         @Test
-        void testExpMethodCall() throws SQLException {
+        void testExpMethodCall() {
                 // PCT sub-expression: |1->exp()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->exp()", "test::TestRuntime", connection);
                 assertEquals(Math.E, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testLogMethodCall() throws SQLException {
+        void testLogMethodCall() {
                 // PCT sub-expression: |2.718281828459045->log()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2.718281828459045->log()", "test::TestRuntime", connection);
                 assertEquals(1.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testLog10MethodCall() throws SQLException {
+        void testLog10MethodCall() {
                 // PCT sub-expression: |100->log10()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|100->log10()", "test::TestRuntime", connection);
                 assertEquals(2.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
@@ -1080,14 +1080,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: decodeBase64 returns string, not BLOB ---
         @Test
-        void testDecodeBase64() throws SQLException {
+        void testDecodeBase64() {
                 // PCT: |'SGVsbG8sIFdvcmxkIQ=='->meta::pure::functions::string::decodeBase64()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'SGVsbG8sIFdvcmxkIQ=='->decodeBase64()", "test::TestRuntime", connection);
                 assertEquals("Hello, World!", result.rows().get(0).get(0));
         }
 
         @Test
-        void testDecodeBase64RoundTrip() throws SQLException {
+        void testDecodeBase64RoundTrip() {
                 // PCT: |'Any Random String'->encodeBase64()->decodeBase64()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Any Random String'->encodeBase64()->decodeBase64()", "test::TestRuntime", connection);
                 assertEquals("Any Random String", result.rows().get(0).get(0));
@@ -1095,21 +1095,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: splitPart(string, delimiter, index) - 0-based index ---
         @Test
-        void testSplitPart() throws SQLException {
+        void testSplitPart() {
                 // PCT: |'Hello World'->splitPart(' ', 0) => 'Hello'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Hello World'->splitPart(' ', 0)", "test::TestRuntime", connection);
                 assertEquals("Hello", result.rows().get(0).get(0));
         }
 
         @Test
-        void testSplitPartSecondToken() throws SQLException {
+        void testSplitPartSecondToken() {
                 // PCT: |'Hello World'->splitPart(' ', 1) => 'World'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Hello World'->splitPart(' ', 1)", "test::TestRuntime", connection);
                 assertEquals("World", result.rows().get(0).get(0));
         }
 
         @Test
-        void testSplitPartNoSplit() throws SQLException {
+        void testSplitPartNoSplit() {
                 // PCT: |'Hello World'->splitPart(';', 0) => 'Hello World'
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
@@ -1119,7 +1119,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSplitPartTypicalToken() throws SQLException {
+        void testSplitPartTypicalToken() {
                 // PCT: |'Sunglasses, Keys, Phone, SL-card'->splitPart(', ', 2) => 'Phone'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Sunglasses, Keys, Phone, SL-card'->splitPart(', ', 2)", "test::TestRuntime", connection);
                 assertEquals("Phone", result.rows().get(0).get(0));
@@ -1127,14 +1127,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: indexOf on lists - 0-based ---
         @Test
-        void testIndexOfList() throws SQLException {
+        void testIndexOfList() {
                 // PCT: |['a', 'b', 'c', 'd']->indexOf('c') => 2
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c', 'd']->indexOf('c')", "test::TestRuntime", connection);
                 assertEquals(2, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testIndexOfOneElement() throws SQLException {
+        void testIndexOfOneElement() {
                 // CORRECTED (stamp C1): ['a'] is String[1] — resolution
                 // picks string::indexOf over collection::indexOf<T[*]>
                 // (concrete beats generic; real pure resolves the same).
@@ -1148,7 +1148,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- PCT: DateTime toString format ---
         @Test
-        void testDateTimeToString() throws SQLException {
+        void testDateTimeToString() {
                 // PCT: |%2014-01-01T00:00:00.000+0000->toString() =>
                 // '2014-01-01T00:00:00.000+0000'
                 // legend-pure's text, at the written precision: the compatibility edge's since D1.2 (2026-11-15)
@@ -1162,7 +1162,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSplitPartEmptyString() throws SQLException {
+        void testSplitPartEmptyString() {
                 // PCT: |[]->splitPart(' ', 0) => [] (empty collection)
                 // Empty list [] source returns NULL (represents empty collection)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->splitPart(' ', 0)", "test::TestRuntime", connection);
@@ -1170,7 +1170,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSplitPartEmptyDelimiter() throws SQLException {
+        void testSplitPartEmptyDelimiter() {
                 // PCT sub-expression: |'Hello World'->splitPart('', 0) => 'Hello World'
                 // Splitting by empty string should return the whole string at index 0
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'Hello World'->splitPart('', 0)", "test::TestRuntime", connection);
@@ -1180,14 +1180,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== XOR ====================
 
         @Test
-        void testXorMethodCall() throws SQLException {
+        void testXorMethodCall() {
                 // true->xor(true) should be false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|true->xor(true)", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testXorFunctionCall() throws SQLException {
+        void testXorFunctionCall() {
                 // xor(1 == 1, not(2 == 3)) -> xor(true, true) -> false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::boolean::xor(1 == 1, meta::pure::functions::boolean::not(2 == 3))", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
@@ -1197,7 +1197,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 12c: date() with 0 or 1 args ---
         @Test
-        void testDateYearOnly() throws SQLException {
+        void testDateYearOnly() {
                 // PCT: |2015->date() => year-only date
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2015->date()", "test::TestRuntime", connection);
                 // year-only date(2015) creates 2015-01-01
@@ -1205,7 +1205,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDateYearMonth() throws SQLException {
+        void testDateYearMonth() {
                 // PCT: |2015->date(4) => year-month date
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2015->date(4)", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
@@ -1213,28 +1213,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- Date precision equality ---
         @Test
-        void testDatePrecisionYearEqualsYear() throws SQLException {
+        void testDatePrecisionYearEqualsYear() {
                 // %2014 == %2014 → true (same precision, same value)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014 == %2014", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testDatePrecisionYearNotEqualsDate() throws SQLException {
+        void testDatePrecisionYearNotEqualsDate() {
                 // %2014 == %2014-01-01 → false (different precision: Year vs Date)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014 == %2014-01-01", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testDatePrecisionYearMonthNotEqualsDate() throws SQLException {
+        void testDatePrecisionYearMonthNotEqualsDate() {
                 // %2014-01 == %2014-01-01 → false (different precision: Month vs Date)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014-01 == %2014-01-01", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testDatePrecisionDateEqualsDate() throws SQLException {
+        void testDatePrecisionDateEqualsDate() {
                 // %2014-01-01 == %2014-01-01 → true (same precision, same value)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014-01-01 == %2014-01-01", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
@@ -1242,14 +1242,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- Date precision preservation in adjust() ---
         @Test
-        void testAdjustByMonthsPreservesYearMonthPrecision() throws SQLException {
+        void testAdjustByMonthsPreservesYearMonthPrecision() {
                 // %2012-03 + 36 MONTHS → %2015-03 (not %2015-03-01)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2012-03->adjust(36, meta::pure::functions::date::DurationUnit.MONTHS)", "test::TestRuntime", connection);
                 assertEquals("2015-03", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testAdjustByYearsPreservesYearPrecision() throws SQLException {
+        void testAdjustByYearsPreservesYearPrecision() {
                 // %2014 + 3 YEARS → %2017 (not %2017-01-01)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014->adjust(3, meta::pure::functions::date::DurationUnit.YEARS)", "test::TestRuntime", connection);
                 assertEquals("2017", result.rows().get(0).get(0).toString());
@@ -1257,14 +1257,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 12b: parseDate without format ---
         @Test
-        void testParseDateNoFormat() throws SQLException {
+        void testParseDateNoFormat() {
                 // PCT: |'2014-02-27T10:01:35.231+0000'->parseDate()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'2014-02-27T10:01:35.231+0000'->parseDate()", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
         }
 
         @Test
-        void testParseDateNoFormatSimple() throws SQLException {
+        void testParseDateNoFormatSimple() {
                 // PCT: |'2014-02-27'->parseDate()
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'2014-02-27'->parseDate()", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
@@ -1272,28 +1272,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 12a: datepart ---
         @Test
-        void testDatePartOnYearMonth() throws SQLException {
+        void testDatePartOnYearMonth() {
                 // PCT: |%1973-11->datePart() => should preserve year-month precision
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%1973-11->datePart()", "test::TestRuntime", connection);
                 assertEquals("1973-11", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testDatePartOnYear() throws SQLException {
+        void testDatePartOnYear() {
                 // PCT: |%1973->datePart() => should preserve year precision
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%1973->datePart()", "test::TestRuntime", connection);
                 assertEquals("1973", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testDatePartOnDate() throws SQLException {
+        void testDatePartOnDate() {
                 // PCT: |%1973-11-05->datePart() => date truncated to day
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%1973-11-05->datePart()", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
         }
 
         @Test
-        void testDatePartOnTimestamp() throws SQLException {
+        void testDatePartOnTimestamp() {
                 // PCT: |%1973-11-05T13:01:25+0000->datePart() => date part only
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%1973-11-05T13:01:25+0000->datePart()", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
@@ -1301,7 +1301,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 12d: adjust as function call ---
         @Test
-        void testAdjustFunctionCall() throws SQLException {
+        void testAdjustFunctionCall() {
                 // PCT: |adjust(%2015-02-28, 1, meta::pure::functions::date::DurationUnit.YEARS)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-02-28->adjust(1, meta::pure::functions::date::DurationUnit.YEARS)", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0));
@@ -1309,7 +1309,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 12e: hasMonth as function call ---
         @Test
-        void testHasMonthOnFullDate() throws SQLException {
+        void testHasMonthOnFullDate() {
                 // PCT: |hasMonth(%2015-04-01) => true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-01->hasMonth()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
@@ -1319,28 +1319,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 13a: lpad/rpad ---
         @Test
-        void testLpadDefaultFill() throws SQLException {
+        void testLpadDefaultFill() {
                 // PCT: |'abcd'->lpad(10) => ' abcd' (6 spaces + abcd)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abcd'->lpad(10)", "test::TestRuntime", connection);
                 assertEquals("      abcd", result.rows().get(0).get(0));
         }
 
         @Test
-        void testLpadShorterThanString() throws SQLException {
+        void testLpadShorterThanString() {
                 // PCT: |'abcdefghij'->lpad(5) => 'abcde' (truncate)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abcdefghij'->lpad(5)", "test::TestRuntime", connection);
                 assertEquals("abcde", result.rows().get(0).get(0));
         }
 
         @Test
-        void testRpadDefaultFill() throws SQLException {
+        void testRpadDefaultFill() {
                 // PCT: |'abcd'->rpad(10) => 'abcd ' (abcd + 6 spaces)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abcd'->rpad(10)", "test::TestRuntime", connection);
                 assertEquals("abcd      ", result.rows().get(0).get(0));
         }
 
         @Test
-        void testRpadShorterThanString() throws SQLException {
+        void testRpadShorterThanString() {
                 // PCT: |'abcdefghij'->rpad(5) => 'abcde' (truncate)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abcdefghij'->rpad(5)", "test::TestRuntime", connection);
                 assertEquals("abcde", result.rows().get(0).get(0));
@@ -1348,14 +1348,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 13b: contains on strings ---
         @Test
-        void testContainsOnString() throws SQLException {
+        void testContainsOnString() {
                 // PCT: |'the quick brown fox jumps over the lazy dog'->contains('fox') => true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown fox jumps over the lazy dog'->contains('fox')", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testContainsOnStringNotFound() throws SQLException {
+        void testContainsOnStringNotFound() {
                 // PCT: |'the quick brown fox'->contains('cat') => false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown fox'->contains('cat')", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
@@ -1363,14 +1363,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 13c: percentile-continuous on lists ---
         @Test
-        void testPercentileContinuousOnList() throws SQLException {
+        void testPercentileContinuousOnList() {
                 // PCT: |[1, 2, 3, 4, 5]->percentile(0.5, true, true) => 3.0 (median)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4, 5]->percentile(0.5, true, true)", "test::TestRuntime", connection);
                 assertEquals(3.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.01);
         }
 
         @Test
-        void testPercentileContinuousOnListQuartile() throws SQLException {
+        void testPercentileContinuousOnListQuartile() {
                 // PCT: |[1, 2, 3, 4, 5]->percentile(0.25, true, true) => 2.0
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4, 5]->percentile(0.25, true, true)", "test::TestRuntime", connection);
                 assertEquals(2.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.01);
@@ -1378,7 +1378,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // --- 13d: base64 decode without padding ---
         @Test
-        void testDecodeBase64NoPadding() throws SQLException {
+        void testDecodeBase64NoPadding() {
                 // PCT: |'SGVsbG8sIFdvcmxkIQ'->decodeBase64() => 'Hello, World!'
                 // The base64 string is missing the trailing '=' padding
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'SGVsbG8sIFdvcmxkIQ'->decodeBase64()", "test::TestRuntime", connection);
@@ -1388,14 +1388,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Collection function tests ====================
 
         @Test
-        void testAddToList() throws SQLException {
+        void testAddToList() {
                 // PCT: |['a', 'b']->add('c') → list_append(['a', 'b'], 'c')
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b']->meta::pure::functions::collection::add('c')", "test::TestRuntime", connection);
                 assertEquals(List.of("a", "b", "c"), result.values());
         }
 
         @Test
-        void testAddToListWithOffset() throws SQLException {
+        void testAddToListWithOffset() {
                 // PCT: |['a', 'b']->add(1, 'c') → insert 'c' at index 1 → ['a', 'c', 'b']
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b']->meta::pure::functions::collection::add(1, 'c')", "test::TestRuntime", connection);
                 assertEquals(List.of("a", "c", "b"), result.values());
@@ -1404,7 +1404,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Mixed-type list tests (JSON[]) ====================
 
         @Test
-        void testConcatenateMixedType() throws SQLException {
+        void testConcatenateMixedType() {
                 // PCT: |[1, 2, 3]->concatenate(['a', 'b']) -> [1, 2, 3, 'a', 'b']
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::concatenate(['a', 'b'])", "test::TestRuntime", connection);
                 // UNNEST produces N rows. VARIANT[] elements are unwrapped to native Java types.
@@ -1418,7 +1418,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testConcatenateHomogeneous() throws SQLException {
+        void testConcatenateHomogeneous() {
                 // PCT: |[1, 2, 3]->concatenate([4, 5]) -> [1, 2, 3, 4, 5]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::concatenate([4, 5])", "test::TestRuntime", connection);
                 // UNNEST produces individual integer rows
@@ -1429,7 +1429,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testConcatenateHeterogeneousStructs() throws SQLException {
+        void testConcatenateHeterogeneousStructs() {
                 // PCT: concatenate([^meta::pure::functions::collection::tests::model::CO_Address(name='Hoboken'), ^meta::pure::functions::collection::tests::model::CO_Address(name='Jersey City')],
                 //                  [^meta::pure::functions::collection::tests::model::CO_Location(place='Hoboken, NJ'), ^meta::pure::functions::collection::tests::model::CO_Location(place='Jersey City, NJ')])
                 // Expected: result type should be CO_GeographicEntity (their common supertype)
@@ -1444,28 +1444,28 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testContainsPrimitive() throws SQLException {
+        void testContainsPrimitive() {
                 // PCT: |[1, 2, 5, 2, 'a', true, %2014-02-01, 'c']->contains(1) -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 5, 2, 'a', true, %2014-02-01, 'c']->meta::pure::functions::collection::contains(1)", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testContainsPrimitiveString() throws SQLException {
+        void testContainsPrimitiveString() {
                 // PCT: |[1, 2, 5, 2, 'a', true, %2014-02-01, 'c']->contains('a') -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 5, 2, 'a', true, %2014-02-01, 'c']->meta::pure::functions::collection::contains('a')", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testInPrimitive() throws SQLException {
+        void testInPrimitive() {
                 // PCT: |1->in([1, 2, 5, 2, 'a', true, %2014-02-01, 'c']) -> true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::collection::in([1, 2, 5, 2, 'a', true, %2014-02-01, 'c'])", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testInPrimitiveNotFound() throws SQLException {
+        void testInPrimitiveNotFound() {
                 // PCT: |'z'->in([1, 2, 5, 2, 'a', true, %2014-02-01, 'c']) -> false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'z'->meta::pure::functions::collection::in([1, 2, 5, 2, 'a', true, %2014-02-01, 'c'])", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
@@ -1475,7 +1475,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testSumMixedNumbers() throws SQLException {
+        void testSumMixedNumbers() {
                 // PCT: |[15, 13, 2.0, 1, 1.0]->sum() -> 32.0
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[15, 13, 2.0, 1, 1.0]->meta::pure::functions::math::sum()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
@@ -1483,7 +1483,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testAverageMixedNumbers() throws SQLException {
+        void testAverageMixedNumbers() {
                 // PCT: |[5D, 1.0, 2, 8, 3]->average() -> 3.8
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[5.0, 1.0, 2, 8, 3]->meta::pure::functions::math::average()", "test::TestRuntime", connection);
                 Object val = result.rows().get(0).get(0);
@@ -1493,42 +1493,42 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Lambda compilation tests ====================
 
         @Test
-        void testSimpleIf() throws SQLException {
+        void testSimpleIf() {
                 // PCT: |if(1 == 1, |'truesentence', |'falsesentence')
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::lang::if(1 == 1, |'truesentence', |'falsesentence')", "test::TestRuntime", connection);
                 assertEquals("truesentence", result.rows().get(0).get(0));
         }
 
         @Test
-        void testIfMethodStyle() throws SQLException {
+        void testIfMethodStyle() {
                 // PCT: |true->if(|'truesentence', |'falsesentence')
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|true->meta::pure::functions::lang::if(|'truesentence', |'falsesentence')", "test::TestRuntime", connection);
                 assertEquals("truesentence", result.rows().get(0).get(0));
         }
 
         @Test
-        void testEvalLambdaExp() throws SQLException {
+        void testEvalLambdaExp() {
                 // PCT: |eval(a: Number[1]|$a->exp(), 1.0)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::lang::eval(a: Number[1]|$a->meta::pure::functions::math::exp(), 1.0)", "test::TestRuntime", connection);
                 assertEquals(Math.E, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
         }
 
         @Test
-        void testForAllTrue() throws SQLException {
+        void testForAllTrue() {
                 // PCT: |[1, 2, 3]->forAll(e|$e > 0)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::forAll(e|$e > 0)", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testForAllFalse() throws SQLException {
+        void testForAllFalse() {
                 // PCT: |[1, 2, 3]->forAll(e|$e > 1)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::forAll(e|$e > 1)", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testFindLiteral() throws SQLException {
+        void testFindLiteral() {
                 // PCT: |['Smith', 'Branche', 'Doe']->find(s: String[1]|$s->length() < 4)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['Smith', 'Branche', 'Doe']->meta::pure::functions::collection::find(s: String[1]|$s->meta::pure::functions::string::length() < 4)", "test::TestRuntime", connection);
                 assertEquals("Doe", result.rows().get(0).get(0));
@@ -1537,7 +1537,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Parser fix tests ====================
 
         @Test
-        void testDropNegative() throws SQLException {
+        void testDropNegative() {
                 // PCT: |[1, 2, 3]->drop(-1) — negative drop should return full list
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::drop(-1)", "test::TestRuntime", connection);
                 // negative drop returns full list
@@ -1545,7 +1545,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTakeNegative() throws SQLException {
+        void testTakeNegative() {
                 // PCT: |[1, 2, 3]->take(-1) — negative take should return empty list
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::take(-1)", "test::TestRuntime", connection);
                 // negative take returns empty list — UNNEST produces 0 rows
@@ -1554,7 +1554,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSliceNegativeStart() throws SQLException {
+        void testSliceNegativeStart() {
                 // PCT: |[2, 3, 4, 5]->slice(-1, 10)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[2, 3, 4, 5]->meta::pure::functions::collection::slice(-1, 10)", "test::TestRuntime", connection);
                 // slice with negative start returns full list
@@ -1562,7 +1562,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testRelationAggregateWithCast() throws SQLException {
+        void testRelationAggregateWithCast() {
                 // PCT: Relation aggregate with ->cast(@Number) in extend window expression
                 // Tests that extractPropertyName handles CastExpression wrapping
                 // PropertyAccessExpression
@@ -1592,35 +1592,35 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // the compatibility edge's meaning now.
 
         @Test
-        void testStringIndexOf() throws SQLException {
+        void testStringIndexOf() {
                 // Pure: |'c'->indexOf('c') = 0
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'c'->meta::pure::functions::string::indexOf('c')", "test::TestRuntime", connection);
                 assertScalarInteger(result, 0);
         }
 
         @Test
-        void testStringIndexOfSimple() throws SQLException {
+        void testStringIndexOfSimple() {
                 // Pure: indexOf('quick') = 4 (PCT's indexOf::testSimple)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown fox jumps over the lazy dog'->meta::pure::functions::string::indexOf('quick')", "test::TestRuntime", connection);
                 assertScalarInteger(result, 4);
         }
 
         @Test
-        void testStringIndexOfFromIndex() throws SQLException {
+        void testStringIndexOfFromIndex() {
                 // Pure: |'the the'->indexOf('h', 0) = 1 (Java's String.indexOf)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the the'->meta::pure::functions::string::indexOf('h', 0)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 1);
         }
 
         @Test
-        void testSubstringStartEnd() throws SQLException {
+        void testSubstringStartEnd() {
                 // PCT: |'the quick brown fox jumps over the lazy dog'->substring(0, 43)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown fox jumps over the lazy dog'->meta::pure::functions::string::substring(0, 43)", "test::TestRuntime", connection);
                 assertEquals("the quick brown fox jumps over the lazy dog", result.rows().get(0).get(0));
         }
 
         @Test
-        void testSubstringStart() throws SQLException {
+        void testSubstringStart() {
                 // Pure's substring: 0-based start (S130), so substring(s, 1)
                 // drops the first character. Re-pinned by A3 piece 2,
                 // 2026-11-19 (see the note above testStringIndexOf); it held
@@ -1631,21 +1631,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testJoinStringsWithPrefixSuffix() throws SQLException {
+        void testJoinStringsWithPrefixSuffix() {
                 // PCT: |['a', 'b', 'c']->joinStrings('[', ',', ']') should return '[a,b,c]'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c']->meta::pure::functions::string::joinStrings('[', ',', ']')", "test::TestRuntime", connection);
                 assertEquals("[a,b,c]", result.rows().get(0).get(0));
         }
 
         @Test
-        void testJoinStringsSeparatorOnly() throws SQLException {
+        void testJoinStringsSeparatorOnly() {
                 // PCT: |['a', 'b', 'c']->joinStrings(',') should return 'a,b,c'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c']->meta::pure::functions::string::joinStrings(',')", "test::TestRuntime", connection);
                 assertEquals("a,b,c", result.rows().get(0).get(0));
         }
 
         @Test
-        void testSortDescending() throws SQLException {
+        void testSortDescending() {
                 // PCT: |['Smith', 'Branche', 'Doe']->sort({x, y | $y->compare($x)})
                 // Expected: descending order ['Smith', 'Doe', 'Branche'].
                 // (The old ascending pin froze a comparator-direction bug
@@ -1657,7 +1657,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Variant type mapping tests ====================
 
         @Test
-        void testVariantMapsToJson() throws SQLException {
+        void testVariantMapsToJson() {
                 // Verify that Variant type maps to JSON, not VARIANT (which DuckDB doesn't
                 // have)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->map(x|$x->meta::pure::functions::variant::convert::toVariant())->meta::pure::functions::variant::convert::toMany(@Integer)", "test::TestRuntime", connection);
@@ -1665,7 +1665,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldFromVariantAsPrimitive() throws SQLException {
+        void testFoldFromVariantAsPrimitive() {
                 // toVariant()->toMany(@Integer)->fold({val, acc | $acc + $val}, 1) = 1+1+2+3 =
                 // 7
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::variant::convert::toVariant()->meta::pure::functions::variant::convert::toMany(@Integer)->meta::pure::functions::collection::fold({val: Integer[1], acc: Integer[1]|$acc + $val}, 1)", "test::TestRuntime", connection);
@@ -1681,14 +1681,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testSingleInstanceStruct() throws SQLException {
+        void testSingleInstanceStruct() {
                 // ^Pair(first='a', second='b') -> struct literal
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|^meta::pure::functions::collection::Pair<String, String>(first='hello', second='world')->meta::pure::functions::string::toString()", "test::TestRuntime", connection);
                 assertNotNull(result.rows().get(0).get(0), "struct toString should produce a result");
         }
 
         @Test
-        void testInstanceArrayWithMap() throws SQLException {
+        void testInstanceArrayWithMap() {
                 // [^model::Person(firstName='A', lastName='B'), ...].map(p|$p.lastName) -> list of
                 // lastNames
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::map::model::M_Person(firstName='Fabrice',lastName='Smith'), ^meta::pure::functions::collection::tests::map::model::M_Person(firstName='Pierre',lastName='Doe')]->meta::pure::functions::collection::map(p: meta::pure::functions::collection::tests::map::model::M_Person[1]|$p.lastName)", "test::TestRuntime", connection);
@@ -1696,7 +1696,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testInstanceEquality() throws SQLException {
+        void testInstanceEquality() {
                 // eq is identity: two constructions are two objects, however alike
                 // (legend-pure eq.pure, testEqNonPrimitive: assertFalse(eq($side1, $side2)))
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|^meta::pure::functions::boolean::tests::equalitymodel::SideClass(stringId='firstSide',intId=1)->meta::pure::functions::boolean::eq(^meta::pure::functions::boolean::tests::equalitymodel::SideClass(stringId='firstSide',intId=1))", "test::TestRuntime", connection);
@@ -1704,7 +1704,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testContainsStructVsPrimitiveReturnsFalse() throws SQLException {
+        void testContainsStructVsPrimitiveReturnsFalse() {
                 // [^Firm(legalName='f1'), ^Firm(legalName='f2')]->contains(3): a Firm list against an Integer -- refused by the
                 // one equality's rule (B3 step 5; legend-pure's answer, false, is its door's: edge.PureComparisons)
                 com.legend.error.ModelException refused = org.junit.jupiter.api.Assertions.assertThrows(
@@ -1713,7 +1713,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testContainsStructReturnsTrue() throws SQLException {
+        void testContainsStructReturnsTrue() {
                 // [^Firm(legalName='f1'), ^Firm(legalName='f2')]->contains(^Firm(legalName='f1')) = true:
                 // CO_Firm's key is its legalName (legend-pure's collection testModel.pure)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::model::CO_Firm(legalName='f1'), ^meta::pure::functions::collection::tests::model::CO_Firm(legalName='f2')]->meta::pure::functions::collection::contains(^meta::pure::functions::collection::tests::model::CO_Firm(legalName='f1'))", "test::TestRuntime", connection);
@@ -1721,7 +1721,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testLetInstancePropertyAccess() throws SQLException {
+        void testLetInstancePropertyAccess() {
                 // let person = ^model::Person(firstName='John', lastName='Doe'); $person.firstName
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
@@ -1731,7 +1731,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testIsEmptyOnStructField() throws SQLException {
+        void testIsEmptyOnStructField() {
                 // $p.lastName->isEmpty()->not() inside find lambda
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::model::CO_Person(firstName='Fabrice',lastName='Smith'), ^meta::pure::functions::collection::tests::model::CO_Person(firstName='Pierre',lastName='Doe')]->meta::pure::functions::collection::find(p: meta::pure::functions::collection::tests::model::CO_Person[1]|$p.lastName->meta::pure::functions::collection::isEmpty()->meta::pure::functions::boolean::not() && ($p.lastName->meta::pure::functions::multiplicity::toOne()->meta::pure::functions::string::length() < 6))", "test::TestRuntime", connection);
                 // find should return the matching struct (Doe has 3-char lastName < 6)
@@ -1739,14 +1739,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testIsEmptyNotOnValue() throws SQLException {
+        void testIsEmptyNotOnValue() {
                 // 'hello'->isEmpty() = false
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'hello'->meta::pure::functions::collection::isEmpty()", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testFindOnStructArrayReturnsMap() throws SQLException {
+        void testFindOnStructArrayReturnsMap() {
                 // find on struct list should return a Map (unwrapped DuckDB struct)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::model::CO_Person(firstName='Fabrice',lastName='Smith'), ^meta::pure::functions::collection::tests::model::CO_Person(firstName='Pierre',lastName='Doe')]->meta::pure::functions::collection::find(p: meta::pure::functions::collection::tests::model::CO_Person[1]|$p.lastName->meta::pure::functions::multiplicity::toOne()->meta::pure::functions::string::length() < 6)", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -1759,7 +1759,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testExistsOnStructArray() throws SQLException {
+        void testExistsOnStructArray() {
                 // [^Firm(legalName='f1'), ^Firm(legalName='f2')]->exists(f|$f.legalName ==
                 // 'f1') = true
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::model::CO_Firm(legalName='f1'), ^meta::pure::functions::collection::tests::model::CO_Firm(legalName='f2')]->meta::pure::functions::collection::exists(f: meta::pure::functions::collection::tests::model::CO_Firm[1]|$f.legalName == 'f1')", "test::TestRuntime", connection);
@@ -1771,47 +1771,47 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Fold function tests ====================
 
         @Test
-        void testFoldIntegerSumWithInitialValue() throws SQLException {
+        void testFoldIntegerSumWithInitialValue() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->meta::pure::functions::collection::fold({x: Integer[1], y: Integer[1]|$x + $y}, 7)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 17); // 7+1+2+3+4 = 17
         }
 
         @Test
-        void testFoldIntegerSumZeroInit() throws SQLException {
+        void testFoldIntegerSumZeroInit() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->meta::pure::functions::collection::fold({x: Integer[1], y: Integer[1]|$x + $y}, 0)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 10); // 0+1+2+3+4 = 10
         }
 
         @Test
-        void testFoldStringConcat() throws SQLException {
+        void testFoldStringConcat() {
                 // ['a','b','c','d']->fold({x,y|$y+$x}, '') = 'abcd'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c', 'd']->meta::pure::functions::collection::fold({x: String[1], y: String[1]|$y + $x}, '')", "test::TestRuntime", connection);
                 assertEquals("abcd", result.rows().get(0).get(0));
         }
 
         @Test
-        void testFoldStringConcatWithPrefix() throws SQLException {
+        void testFoldStringConcatWithPrefix() {
                 // ['a','b','c','d']->fold({x,y|$y+$x}, 'z') = 'zabcd'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c', 'd']->meta::pure::functions::collection::fold({x: String[1], y: String[1]|$y + $x}, 'z')", "test::TestRuntime", connection);
                 assertEquals("zabcd", result.rows().get(0).get(0));
         }
 
         @Test
-        void testFoldIntegerWithExtraArithmetic() throws SQLException {
+        void testFoldIntegerWithExtraArithmetic() {
                 // [1,2,3,4]->fold({x,y|$x+$y+2}, 7) = 25
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->meta::pure::functions::collection::fold({x: Integer[1], y: Integer[1]|$x + $y + 2}, 7)", "test::TestRuntime", connection);
                 assertScalarInteger(result, 25); // 7 -> 7+1+2=10 -> 10+2+2=14 -> 14+3+2=19 -> 19+4+2=25
         }
 
         @Test
-        void testForAllOnEmptySet() throws SQLException {
+        void testForAllOnEmptySet() {
                 // []->forAll(e|$e == 0) should return true (vacuous truth)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->meta::pure::functions::collection::forAll(e|$e == 0)", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testParseDateWithTimezone() throws SQLException {
+        void testParseDateWithTimezone() {
                 // '2014-02-27T10:01:35.231-0500'->parseDate(): the ONE
                 // temporal carrier is NAIVE UTC (host-logic audit
                 // 2026-08-20 — the offset shifts the instant to GMT at
@@ -1833,13 +1833,13 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Hash function tests ====================
 
         @Test
-        void testMD5Hash() throws SQLException {
+        void testMD5Hash() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::hash::hash('Hello, World!', meta::pure::functions::hash::HashType.MD5)", "test::TestRuntime", connection);
                 assertEquals("65a8e27d8879283831b664bd8b7f0ad4", result.rows().get(0).get(0));
         }
 
         @Test
-        void testSHA256Hash() throws SQLException {
+        void testSHA256Hash() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::hash::hash('Hello, World!', meta::pure::functions::hash::HashType.SHA256)", "test::TestRuntime", connection);
                 assertEquals("dffd6021bb2bd5b0af676290809ec3a53191dd81c7f70a4b28688a362182986f",
                                 result.rows().get(0).get(0));
@@ -1848,25 +1848,25 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Date precision tests ====================
 
         @Test
-        void testHasHourWithHour() throws SQLException {
+        void testHasHourWithHour() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-15T17->meta::pure::functions::date::hasHour()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testHasHourWithoutHour() throws SQLException {
+        void testHasHourWithoutHour() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-15->meta::pure::functions::date::hasHour()", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
 
         @Test
-        void testHasMinuteWithMinute() throws SQLException {
+        void testHasMinuteWithMinute() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-15T17:09+0000->meta::pure::functions::date::hasMinute()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testHasMinuteWithoutMinute() throws SQLException {
+        void testHasMinuteWithoutMinute() {
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2015-04-15T17->meta::pure::functions::date::hasMinute()", "test::TestRuntime", connection);
                 assertEquals(false, result.rows().get(0).get(0));
         }
@@ -1876,7 +1876,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // Look for [ANY-Tn] tags in stderr to confirm which path was hit.
 
         @Test
-        void anyAudit_T1_path5_classTypeParamWithClassDefs() throws SQLException {
+        void anyAudit_T1_path5_classTypeParamWithClassDefs() {
                 // T1: PATH5 — typed lambda param, class defs PROVIDED → should resolve, no ANY
                 // map(p: CO_Person[1]|$p.lastName) with class defs → lastName should be STRING
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[^meta::pure::functions::collection::tests::model::CO_Person(firstName='A',lastName='B')]->meta::pure::functions::collection::map(p: meta::pure::functions::collection::tests::model::CO_Person[1]|$p.lastName)", "test::TestRuntime", connection);
@@ -1894,7 +1894,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T2_path6_nestedStructProperty() throws SQLException {
+        void anyAudit_T2_path6_nestedStructProperty() {
                 // T2: PATH6 — nested struct property access on unnested element
                 // Tests the actual pattern that produces 8 PATH6 hits: accessing .val on
                 // unnested structs
@@ -1907,7 +1907,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T2b_path6_nestedStructValAccess() throws SQLException {
+        void anyAudit_T2b_path6_nestedStructValAccess() {
                 // T2b: The actual PATH6 pattern — accessing .val on unnested struct elements
                 // This mirrors the flatten test pattern where extCols=[name, addresses, values]
                 // but .val is on the nested struct, not in extendedColumns
@@ -1918,7 +1918,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T3_path6_letBoundVariablePropertyAccess() throws SQLException {
+        void anyAudit_T3_path6_letBoundVariablePropertyAccess() {
                 // T3: PATH6 — let-bound variable property access
                 // let firm = ^Firm(legalName='f'); $firm.legalName
                 // The let-bound $firm should carry type context through SCALAR binding
@@ -1931,7 +1931,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T4_projectColumnType() throws SQLException {
+        void anyAudit_T4_projectColumnType() {
                 // T4: ProjectExpression column type resolution
                 // project({p|$p.firstName}, ['first']) → 'first' column should know it's STRING
                 // Then filter on 'first' column — if type is ANY, might cause issues
@@ -1941,7 +1941,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T5_instancePropertyVarRef() throws SQLException {
+        void anyAudit_T5_instancePropertyVarRef() {
                 // T5: inferInstancePropertyType with PureExpression (variable ref)
                 // let name = 'John'; ^model::Person(firstName=$name) — $name is a var ref
                 var result = Lean.run(
@@ -1954,7 +1954,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void anyAudit_T6_mixedTypeListDetected() throws SQLException {
+        void anyAudit_T6_mixedTypeListDetected() {
                 // T6: Mixed type detection works — [1, 'hello'] gets VARIANT-wrapped
                 // Verifies hasMixedTypes correctly identifies INTEGER vs STRING
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 'hello']", "test::TestRuntime", connection);
@@ -1969,7 +1969,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testHeadComplex() throws SQLException {
+        void testHeadComplex() {
                 // Exact same data as PCT testHeadComplex:
                 // CO_Firm { legalName: String[1]; employees: CO_Person[*]; }
                 // CO_Person { firstName: String[1]; lastName: String[1]; }
@@ -2007,7 +2007,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testEmptySetCollectionOps() throws SQLException {
+        void testEmptySetCollectionOps() {
                 // []->head() should return null (empty)
                 var headResult = Lean.run(getCompletePureModelWithRuntime(), "|[]->meta::pure::functions::collection::head()", "test::TestRuntime", connection);
                 assertNull(headResult.rows().get(0).get(0), "head() on empty set should be null");
@@ -2032,7 +2032,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testScalarInitAndTail() throws SQLException {
+        void testScalarInitAndTail() {
                 // 'a'->init() should return empty list (all but last of single element)
                 // UNNEST on empty result produces 0 rows
                 var initResult = Lean.run(getCompletePureModelWithRuntime(), "|'a'->meta::pure::functions::collection::init()", "test::TestRuntime", connection);
@@ -2047,7 +2047,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSliceInList() throws SQLException {
+        void testSliceInList() {
                 // PCT: assertEquals(list([2, 3]), |list([1, 2, 3, 4]->slice(1, 3)))
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::collection::list([1, 2, 3, 4]->meta::pure::functions::collection::slice(1, 3))", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -2061,7 +2061,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testSortWithKeyFunction() throws SQLException {
+        void testSortWithKeyFunction() {
                 // Pure's substring (see testSubstringStart; re-pinned by A3
                 // piece 2, 2026-11-19): substring(s, 1, 2) keys — Doe->'o',
                 // Smith->'m', Branche->'r' → m<o<r → [Smith, Doe, Branche],
@@ -2071,7 +2071,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testTailOnList() throws SQLException {
+        void testTailOnList() {
                 // PCT: assertEquals(['b', 'c'], |['a', 'b', 'c']->tail())
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['a', 'b', 'c']->meta::pure::functions::collection::tail()", "test::TestRuntime", connection);
                 assertEquals(List.of("b", "c"), result.values());
@@ -2080,7 +2080,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Zip Tests ====================
 
         @Test
-        void testZipBothListsEmpty() throws SQLException {
+        void testZipBothListsEmpty() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = []; let b = []; $a->meta::pure::functions::collection::zip($b);",
@@ -2090,7 +2090,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testZipFirstListEmpty() throws SQLException {
+        void testZipFirstListEmpty() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = []; let b = ['a', 'b', 'c', 'd']; $a->meta::pure::functions::collection::zip($b);",
@@ -2100,7 +2100,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testZipSecondListEmpty() throws SQLException {
+        void testZipSecondListEmpty() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3, 4]; let b = []; $a->meta::pure::functions::collection::zip($b);",
@@ -2111,7 +2111,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipBothListsSameLength() throws SQLException {
+        void testZipBothListsSameLength() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3, 4]; let b = ['a', 'b', 'c', 'd']; $a->meta::pure::functions::collection::zip($b);",
@@ -2126,7 +2126,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipFirstListLonger() throws SQLException {
+        void testZipFirstListLonger() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3, 4]; let b = ['a', 'b']; $a->meta::pure::functions::collection::zip($b);",
@@ -2141,7 +2141,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipSecondListLonger() throws SQLException {
+        void testZipSecondListLonger() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2]; let b = ['a', 'b', 'c', 'd']; $a->meta::pure::functions::collection::zip($b);",
@@ -2156,7 +2156,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipBothListsAreOfPairs() throws SQLException {
+        void testZipBothListsAreOfPairs() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3]; let b = ['a', 'b', 'c']; let c = [4, 5, 6]; let d = ['d', 'e', 'f']; let x = $a->meta::pure::functions::collection::zip($b); let y = $c->meta::pure::functions::collection::zip($d); $x->meta::pure::functions::collection::zip($y);",
@@ -2177,7 +2177,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipFirstListsIsOfPairs() throws SQLException {
+        void testZipFirstListsIsOfPairs() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3]; let b = ['a', 'b', 'c']; let c = [4, 5, 6]; let x = $a->meta::pure::functions::collection::zip($b); $x->meta::pure::functions::collection::zip($c);",
@@ -2195,7 +2195,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         @SuppressWarnings("unchecked")
         @Test
-        void testZipSecondListsIsOfPairs() throws SQLException {
+        void testZipSecondListsIsOfPairs() {
                 var result = Lean.run(
                                 getCompletePureModelWithRuntime(),
                                 "|let a = [1, 2, 3]; let c = [4, 5, 6]; let d = ['d', 'e', 'f']; let x = $c->meta::pure::functions::collection::zip($d); $a->meta::pure::functions::collection::zip($x);",
@@ -2215,7 +2215,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // testPlusInIterate) ====================
 
         @Test
-        void testFoldOnStructListWithStringAccumulator() throws SQLException {
+        void testFoldOnStructListWithStringAccumulator() {
                 // PCT test: testPlusInIterate - fold over list of P_Person structs with string
                 // accumulator
                 // This fails with: "Binder Error: The initial value type must be the same as
@@ -2234,7 +2234,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // (PCT: testPlusInCollect) ====================
 
         @Test
-        void testMapOnStructListWithAtOnScalarProperties() throws SQLException {
+        void testMapOnStructListWithAtOnScalarProperties() {
                 // PCT test: testPlusInCollect - map over list of P_Person structs, accessing
                 // scalar properties via at(0)
                 // at(0) on a scalar struct property (multiplicity [1]) should be a no-op, not
@@ -2248,7 +2248,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testLargeIntegerMultiplication() throws SQLException {
+        void testLargeIntegerMultiplication() {
                 // PCT test: testLargeTimes - 2 * Long.MAX_VALUE overflows INT64 in DuckDB
                 // Needs HUGEINT promotion for large literals
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|2 * 9223372036854775807", "test::TestRuntime", connection);
@@ -2263,7 +2263,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testDecimalMultiplicationPreservesScale() throws SQLException {
+        void testDecimalMultiplicationPreservesScale() {
                 // PCT test: testDecimalTimes - 19.905D * 17774D should produce 353791.470D
                 // (scale 3)
                 // not 353791.4700D (scale 4) from spurious .0 on integer-valued decimals
@@ -2278,7 +2278,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testHugeIntegerLiteralSubtraction() throws SQLException {
+        void testHugeIntegerLiteralSubtraction() {
                 // PCT test: testLargeMinus - literal 9223372036854775898 exceeds Long.MAX_VALUE
                 // Parser must handle BigInteger, SQL must emit ::HUGEINT
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|9223372036854775898 - 132", "test::TestRuntime", connection);
@@ -2289,7 +2289,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDivideWithScale() throws SQLException {
+        void testDivideWithScale() {
                 // PCT test: testDecimalDivide - divide(3.1415D, 0.1D, 2) should give 31.42
                 // Pure's divide(a, b, scale) divides and rounds to scale decimal places
                 var result = decimalOrRefused("|meta::pure::functions::math::divide(3.1415D, 0.1D, 2)");
@@ -2303,7 +2303,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDivideNonTerminatingPrecision() throws SQLException {
+        void testDivideNonTerminatingPrecision() {
                 // PCT test: testDivideWithNonTerminatingExpansion - 1/96 needs ~34 digit
                 // precision
                 // Pure uses Decimal128-level precision for division results
@@ -2318,7 +2318,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testLetAsLastStatement() throws SQLException {
+        void testLetAsLastStatement() {
                 // PCT: testLetAsLastStatement - user-defined function with let as last
                 // statement
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|meta::pure::functions::lang::tests::letFn::letAsLastStatement()", "test::TestRuntime", connection);
@@ -2326,42 +2326,42 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testLetWithParam() throws SQLException {
+        void testLetWithParam() {
                 // PCT: testLetWithParam - user-defined function with parameter and let
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'echo'->meta::pure::functions::lang::tests::letFn::letWithParam()->meta::pure::functions::multiplicity::toOne()", "test::TestRuntime", connection);
                 assertEquals("echo", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testFormatFloatMinimalRepr() throws SQLException {
+        void testFormatFloatMinimalRepr() {
                 // PCT: testFormatFloat - %f should produce minimal float representation
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'the quick brown %s jumps over the lazy %f'->meta::pure::functions::string::format(['fox', 1.5])", "test::TestRuntime", connection);
                 assertEquals("the quick brown fox jumps over the lazy 1.5", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testFormatDate12HourAmPm() throws SQLException {
+        void testFormatDate12HourAmPm() {
                 // PCT: testFormatDate - format with 12-hour clock and AM/PM
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'on %t{yyyy-MM-dd h:mm:ssa}'->meta::pure::functions::string::format(%2014-03-10T13:07:44.001+0000)", "test::TestRuntime", connection);
                 assertEquals("on 2014-03-10 1:07:44PM", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testFormatDateIsoWithTimezone() throws SQLException {
+        void testFormatDateIsoWithTimezone() {
                 // PCT: testFormatDate - ISO format with quoted "T" literal and Z timezone
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'on %t{yyyy-MM-dd\"T\"HH:mm:ss.SSSZ}'->meta::pure::functions::string::format(%2014-03-10T13:07:44.001+0000)", "test::TestRuntime", connection);
                 assertEquals("on 2014-03-10T13:07:44.001+0000", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testFormatDateIsoWithXTimezone() throws SQLException {
+        void testFormatDateIsoWithXTimezone() {
                 // PCT: testFormatDate - ISO format with X timezone (Z for UTC)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'on %t{yyyy-MM-dd HH:mm:ss.SSSX}'->meta::pure::functions::string::format(%2014-03-10T13:07:44.001+0000)", "test::TestRuntime", connection);
                 assertEquals("on 2014-03-10 13:07:44.001Z", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testBitShiftLeft46Bits() throws SQLException {
+        void testBitShiftLeft46Bits() {
                 // PCT: testBitShiftLeft_UpTo62Bits - shift by 46 requires BIGINT
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::math::bitShiftLeft(46)", "test::TestRuntime", connection);
                 assertEquals(70368744177664L, ((Number) result.rows().get(0).get(0)).longValue());
@@ -2370,14 +2370,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testMaxBy assertions ===
 
         @Test
-        void testMaxBy_Simple() throws SQLException {
+        void testMaxBy_Simple() {
                 // |[1, 2]->maxBy([10, 20]) == 2
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->meta::pure::functions::math::maxBy([10, 20])", "test::TestRuntime", connection);
                 assertEquals(2L, ((Number) result.rows().get(0).get(0)).longValue());
         }
 
         @Test
-        void testMaxBy_LargerList() throws SQLException {
+        void testMaxBy_LargerList() {
                 // |[1001, 1020, 1030, 900, 2010, 2020]->maxBy([10000, 9000, 8000, 15000, 15000,
                 // 8000]) == 900
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1001, 1020, 1030, 900, 2010, 2020]->meta::pure::functions::math::maxBy([10000, 9000, 8000, 15000, 15000, 8000])", "test::TestRuntime", connection);
@@ -2385,7 +2385,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMaxBy_TopK() throws SQLException {
+        void testMaxBy_TopK() {
                 // |[1001, 1020, 1030, 900, 2010, 2020]->maxBy([10000, 9000, 8000, 15000, 15000,
                 // 8000], 3) == [900, 2010, 1001]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1001, 1020, 1030, 900, 2010, 2020]->meta::pure::functions::math::maxBy([10000, 9000, 8000, 15000, 15000, 8000], 3)", "test::TestRuntime", connection);
@@ -2400,7 +2400,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testFold* assertions ===
 
         @Test
-        void testFoldCollectionAccumulator() throws SQLException {
+        void testFoldCollectionAccumulator() {
                 // |[1, 2, 3, 4]->fold({x, y | y->add(x)}, [-1, 0]) == [-1, 0, 1, 2, 3, 4]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->meta::pure::functions::collection::fold({x: Integer[1], y: Integer[2]|$y->meta::pure::functions::collection::add($x)}, [-1, 0])", "test::TestRuntime", connection);
                 // REAL pure: fold's V[m] widens covariantly — a COLLECTION, one row per element.
@@ -2415,7 +2415,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldCollectionAccumulator_WithIfSizeTail() throws SQLException {
+        void testFoldCollectionAccumulator_WithIfSizeTail() {
                 // |[1, 2, 3, 4]->fold({x, y | if(y->size() < 3, |y->add(x),
                 // |y->add(x)->tail())}, [-1, 0]) == [2, 3, 4]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3, 4]->meta::pure::functions::collection::fold({x: Integer[1], y: Integer[1..3]|meta::pure::functions::lang::if($y->meta::pure::functions::collection::size() < 3, |$y->meta::pure::functions::collection::add($x), |$y->meta::pure::functions::collection::add($x)->meta::pure::functions::collection::tail())}, [-1, 0])", "test::TestRuntime", connection);
@@ -2428,7 +2428,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldWithEmptyAccumulator() throws SQLException {
+        void testFoldWithEmptyAccumulator() {
                 // |[1, 2, 3]->fold({val, acc | acc->add(val)}, []) == [1, 2, 3]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::collection::fold({val: Integer[1], acc: meta::pure::metamodel::type::Nil[0]|$acc->meta::pure::functions::collection::add($val)}, [])", "test::TestRuntime", connection);
                 // REAL pure: fold's V[m] widens covariantly — a COLLECTION, one row per element.
@@ -2440,7 +2440,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldEmptyListAndEmptyIdentity() throws SQLException {
+        void testFoldEmptyListAndEmptyIdentity() {
                 // |[]->cast(@Integer)->fold({val, acc | acc->add(val)}, []->cast(@Any)) == []
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->meta::pure::functions::lang::cast(@Integer)->meta::pure::functions::collection::fold({val: Integer[1], acc: meta::pure::metamodel::type::Any[0]|$acc->meta::pure::functions::collection::add($val)}, []->meta::pure::functions::lang::cast(@meta::pure::metamodel::type::Any))", "test::TestRuntime", connection);
                 // REAL pure: an empty fold is the EMPTY collection — zero rows.
@@ -2448,7 +2448,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldWithSingleValue() throws SQLException {
+        void testFoldWithSingleValue() {
                 // |1->fold({val, acc | acc->add(val)}, []) == [1]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::collection::fold({val: Integer[1], acc: meta::pure::metamodel::type::Nil[0]|$acc->meta::pure::functions::collection::add($val)}, [])", "test::TestRuntime", connection);
                 // REAL pure: fold's V[m] widens covariantly — a COLLECTION shape.
@@ -2458,14 +2458,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testFoldMixedAccumulatorTypes() throws SQLException {
+        void testFoldMixedAccumulatorTypes() {
                 // |['one', 'two']->fold({val, acc | acc + length(val)}, 1) == 7
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|['one', 'two']->meta::pure::functions::collection::fold({val: String[1], acc: Integer[1]|$acc + $val->meta::pure::functions::string::length()}, 1)", "test::TestRuntime", connection);
                 assertEquals(7, ((Number) result.rows().get(0).get(0)).intValue());
         }
 
         @Test
-        void testFold_FromVariant() throws SQLException {
+        void testFold_FromVariant() {
                 // |[1, 2, 3]->toVariant()->toMany(@Variant)->fold({val, acc | acc +
                 // val->to(@Integer)->toOne()}, 1) == 7
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2, 3]->meta::pure::functions::variant::convert::toVariant()->meta::pure::functions::variant::convert::toMany(@meta::pure::metamodel::variant::Variant)->meta::pure::functions::collection::fold({val: meta::pure::metamodel::variant::Variant[1], acc: Integer[1]|$acc + $val->meta::pure::functions::variant::convert::to(@Integer)->meta::pure::functions::multiplicity::toOne()}, 1)", "test::TestRuntime", connection);
@@ -2475,7 +2475,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testContainsWithFunction assertion ===
 
         @Test
-        void testContainsWithFunction() throws SQLException {
+        void testContainsWithFunction() {
                 // PCT: [^Class(name='f1'), ^Class(name='f2')]->contains(^Class(name='f1'),
                 // {a:T[1], b:T[1] | $a.name == $b.name}) — REAL typed-lambda
                 // spelling (the inline comparator invention is deleted)
@@ -2486,7 +2486,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testBigFloatAbs assertion ===
 
         @Test
-        void testBigFloatAbs() throws SQLException {
+        void testBigFloatAbs() {
                 // |abs(-123456789123456789.99) == 123456789123456789.99
                 // The PCT reference (the interpreted runtime) backs a Float
                 // with a BigDecimal and asserts the exact digits; the engine's
@@ -2510,21 +2510,21 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testPercentile assertions ===
 
         @Test
-        void testPercentile_Continuous() throws SQLException {
+        void testPercentile_Continuous() {
                 // |10->range()->map(x|$x+1)->percentile(0.75) == 7.75 (continuous)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|10->meta::pure::functions::collection::range()->meta::pure::functions::collection::map(x: Integer[1]|$x + 1)->meta::pure::functions::math::percentile(0.75)", "test::TestRuntime", connection);
                 assertEquals(7.75, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.001);
         }
 
         @Test
-        void testPercentile_Discrete() throws SQLException {
+        void testPercentile_Discrete() {
                 // |10->range()->map(x|$x+1)->percentile(0.75, true, false) == 8 (discrete)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|10->meta::pure::functions::collection::range()->meta::pure::functions::collection::map(x: Integer[1]|$x + 1)->meta::pure::functions::math::percentile(0.75, true, false)", "test::TestRuntime", connection);
                 assertEquals(8L, ((Number) result.rows().get(0).get(0)).longValue());
         }
 
         @Test
-        void testPercentile_Descending() throws SQLException {
+        void testPercentile_Descending() {
                 // |10->range()->map(x|$x+1)->percentile(0.75, false, true) == 3.25 (continuous,
                 // descending)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|10->meta::pure::functions::collection::range()->meta::pure::functions::collection::map(x: Integer[1]|$x + 1)->meta::pure::functions::math::percentile(0.75, false, true)", "test::TestRuntime", connection);
@@ -2535,7 +2535,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         private static final String PERCENTILE_TDS = "#TDS\nid, val\n                1, 1.0\n                1, 2.0\n                1, 3\n                2, 1.5\n                2, 2.5\n                2, 3.5\n                3, 1\n                3, 1.5\n                3, 2.0\n#";
 
-        private java.util.Map<Integer, Double> executePercentileGroupBy(String percentileArgs) throws SQLException {
+        private java.util.Map<Integer, Double> executePercentileGroupBy(String percentileArgs) {
                 String pure = "|" + PERCENTILE_TDS
                                 + "->meta::pure::functions::relation::groupBy(~[id], ~[newCol:x: (id:Integer, val:Float)[1]|$x.val:y: Float[*]|$y->meta::pure::functions::math::percentile("
                                 + percentileArgs + ")])";
@@ -2555,7 +2555,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_GroupBy_Continuous_Ascending() throws SQLException {
+        void testPercentile_GroupBy_Continuous_Ascending() {
                 // percentile(0.6) == percentile(0.6, true, true) -> quantile_cont(0.6).
                 // TRUE float interpolation (Float-declared TDS cells seed
                 // DOUBLE since the §4bZ-V C seed fix): pos = 0.6*(3-1) = 1.2
@@ -2570,7 +2570,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_GroupBy_Discrete_Ascending() throws SQLException {
+        void testPercentile_GroupBy_Discrete_Ascending() {
                 // PCT: percentile(0.6, true, false) -> quantile_disc(0.6)
                 var map = executePercentileGroupBy("0.6, true, false");
                 assertEquals(2.0, map.get(1), 0.001);
@@ -2579,7 +2579,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_GroupBy_Continuous_Descending() throws SQLException {
+        void testPercentile_GroupBy_Continuous_Descending() {
                 // percentile(0.6, false, true) -> quantile_cont(1-0.6=0.4)
                 var map = executePercentileGroupBy("0.6, false, true");
                 assertEquals(1.8, map.get(1), 0.001);
@@ -2588,7 +2588,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_GroupBy_Discrete_Descending() throws SQLException {
+        void testPercentile_GroupBy_Discrete_Descending() {
                 // percentile(0.6, false, false) -> quantile_disc(1-0.6=0.4)
                 var map = executePercentileGroupBy("0.6, false, false");
                 assertEquals(2.0, map.get(1), 0.001);
@@ -2597,7 +2597,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_GroupBy_Discrete_Descending_AtZero() throws SQLException {
+        void testPercentile_GroupBy_Discrete_Descending_AtZero() {
                 // percentile(0.0, false, false): the first value of the descending order, each group's largest
                 // (pure's percentile, Postgres's percentile_disc); the sorted list's position 0 was NULL
                 var map = executePercentileGroupBy("0.0, false, false");
@@ -2608,7 +2608,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
 
         // === PCT: testPercentile window assertions ===
 
-        private java.util.Map<String, Double> executePercentileWindow(String percentileArgs) throws SQLException {
+        private java.util.Map<String, Double> executePercentileWindow(String percentileArgs) {
                 String pure = "|" + PERCENTILE_TDS
                                 + "->meta::pure::functions::relation::extend(~id->meta::pure::functions::relation::over(), ~newCol:{p: meta::pure::metamodel::relation::Relation<(id:Integer, val:Float)>[1], w: meta::pure::functions::relation::_Window<(id:Integer, val:Float)>[1], r: (id:Integer, val:Float)[1]|$r.val}:y: Float[*]|$y->meta::pure::functions::math::percentile("
                                 + percentileArgs + "))";
@@ -2635,7 +2635,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_Window_Continuous_Ascending() throws SQLException {
+        void testPercentile_Window_Continuous_Ascending() {
                 // percentile(0.6, true, true) -> quantile_cont(0.6) OVER
                 // (PARTITION BY id) — same true-float values as the
                 // groupBy twin (see its derivation note)
@@ -2646,7 +2646,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_Window_Discrete_Ascending() throws SQLException {
+        void testPercentile_Window_Discrete_Ascending() {
                 // percentile(0.6, true, false) -> quantile_disc(0.6) OVER (PARTITION BY id)
                 var map = executePercentileWindow("0.6, true, false");
                 assertEquals(2.0, map.get("1"), 0.001);
@@ -2655,7 +2655,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_Window_Continuous_Descending() throws SQLException {
+        void testPercentile_Window_Continuous_Descending() {
                 // PCT: percentile(0.6, false, true) -> quantile_cont(1-0.6=0.4) OVER (PARTITION
                 // BY id)
                 var map = executePercentileWindow("0.6, false, true");
@@ -2665,7 +2665,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testPercentile_Window_Discrete_Descending() throws SQLException {
+        void testPercentile_Window_Discrete_Descending() {
                 // percentile(0.6, false, false) -> quantile_disc(1-0.6=0.4) OVER (PARTITION BY
                 // id)
                 var map = executePercentileWindow("0.6, false, false");
@@ -2677,14 +2677,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // === PCT: testMinBy assertions ===
 
         @Test
-        void testMinBy_Simple() throws SQLException {
+        void testMinBy_Simple() {
                 // |[1, 2]->minBy([10, 20]) == 1
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1, 2]->meta::pure::functions::math::minBy([10, 20])", "test::TestRuntime", connection);
                 assertEquals(1L, ((Number) result.rows().get(0).get(0)).longValue());
         }
 
         @Test
-        void testMinBy_LargerList() throws SQLException {
+        void testMinBy_LargerList() {
                 // |[1001, 1020, 1030, 900, 2010, 2020]->minBy([10000, 9000, 8000, 15000, 14000,
                 // 7000]) == 2020
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1001, 1020, 1030, 900, 2010, 2020]->meta::pure::functions::math::minBy([10000, 9000, 8000, 15000, 14000, 7000])", "test::TestRuntime", connection);
@@ -2692,7 +2692,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMinBy_TopK() throws SQLException {
+        void testMinBy_TopK() {
                 // |[1001, 1020, 1030, 900, 2010, 2020]->minBy([10000, 9000, 8000, 15000, 14000,
                 // 7000], 3) == [2020, 1030, 1020]
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[1001, 1020, 1030, 900, 2010, 2020]->meta::pure::functions::math::minBy([10000, 9000, 8000, 15000, 14000, 7000], 3)", "test::TestRuntime", connection);
@@ -2705,41 +2705,41 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testCorrScalarWithEmptyList() throws SQLException {
+        void testCorrScalarWithEmptyList() {
                 // PCT: testCorr - scalar->corr([]) should return null (not UNNEST error)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::math::corr([])", "test::TestRuntime", connection);
                 assertNull(result.rows().get(0).get(0));
         }
 
         @Test
-        void testBitShiftRightOverflowThrows() throws SQLException {
+        void testBitShiftRightOverflowThrows() {
                 // PCT: testBitShiftRight_MoreThan62Bits - shift by 63 should throw error
                 assertThrows(Exception.class, () -> Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::math::bitShiftRight(63)", "test::TestRuntime", connection));
         }
 
         @Test
-        void testMaxOnScalar() throws SQLException {
+        void testMaxOnScalar() {
                 // PCT: testMax_Integers - 1->max() on scalar should return the value itself
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|1->meta::pure::functions::math::max()", "test::TestRuntime", connection);
                 assertEquals(1L, ((Number) result.rows().get(0).get(0)).longValue());
         }
 
         @Test
-        void testFirstOnScalarLiteral() throws SQLException {
+        void testFirstOnScalarLiteral() {
                 // PCT: testFirstOnOneElement - 'a'->first() should return 'a'
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'a'->meta::pure::functions::collection::first()", "test::TestRuntime", connection);
                 assertEquals("a", result.rows().get(0).get(0).toString());
         }
 
         @Test
-        void testIsEmptyOnEmptyList() throws SQLException {
+        void testIsEmptyOnEmptyList() {
                 // PCT: testIsEmpty - []->isEmpty() should be true (empty array is not null)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|[]->meta::pure::functions::collection::isEmpty()", "test::TestRuntime", connection);
                 assertEquals(true, result.rows().get(0).get(0));
         }
 
         @Test
-        void testDecimalLiteralWithExplicitScale() throws SQLException {
+        void testDecimalLiteralWithExplicitScale() {
                 // Regression guard: 1.0D must preserve scale 1 and return DECIMAL, not INTEGER
                 // (stripTrailingZeros approach would strip to "1" → DuckDB returns INTEGER)
                 var result = decimalOrRefused("|1.0D + 0.0D");
@@ -2752,7 +2752,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testIntegerValuedDecimalPreservesType() throws SQLException {
+        void testIntegerValuedDecimalPreservesType() {
                 // Regression guard: 17774D (no decimal point in source) must stay DECIMAL type
                 var result = decimalOrRefused("|17774D + 0.0D");
                 if (result == null) {
@@ -2765,7 +2765,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testMixedDecimalIntegerArithmetic() throws SQLException {
+        void testMixedDecimalIntegerArithmetic() {
                 // Regression guard: mixing decimals with integers should produce correct scale
                 // |19.905D * 17774 should give scale 3 (from 19.905)
                 var result = decimalOrRefused("|19.905D * 17774");
@@ -2780,35 +2780,35 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== ascii ====================
 
         @Test
-        void testAsciiUpper() throws SQLException {
+        void testAsciiUpper() {
                 // PCT: testAsciiUpper - 'A'->ascii() = 65
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'A'->ascii()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 65);
         }
 
         @Test
-        void testAsciiNewline() throws SQLException {
+        void testAsciiNewline() {
                 // PCT: testAsciiNewline - '\n'->ascii() = 10
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'\\n'->ascii()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 10);
         }
 
         @Test
-        void testAsciiWhitespace() throws SQLException {
+        void testAsciiWhitespace() {
                 // PCT: testAsciiWhitespace - ' '->ascii() = 32
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|' '->ascii()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 32);
         }
 
         @Test
-        void testAsciiMultiCharString() throws SQLException {
+        void testAsciiMultiCharString() {
                 // PCT: testAsciiMultiCharString - 'abc'->ascii() = 97
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abc'->ascii()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 97);
         }
 
         @Test
-        void testAsciiEmptyChar() throws SQLException {
+        void testAsciiEmptyChar() {
                 // PCT: testAsciiEmptyChar - ''->ascii() = 0
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|''->ascii()", "test::TestRuntime", connection);
                 assertScalarInteger(result, 0);
@@ -2820,7 +2820,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testWindowCorr() throws SQLException {
+        void testWindowCorr() {
                 // PCT: testSimpleWindowCorr - CORR(valA, valB) OVER (PARTITION BY id)
                 String pure = "|#TDS\n" +
                                 "id, valA, valB\n" +
@@ -2841,7 +2841,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testWindowCovarSample() throws SQLException {
+        void testWindowCovarSample() {
                 // PCT: testSimpleWindowCovarSample - COVAR_SAMP(valA, valB) OVER (PARTITION BY
                 // id)
                 String pure = "|#TDS\n" +
@@ -2862,7 +2862,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testWindowCovarPopulation() throws SQLException {
+        void testWindowCovarPopulation() {
                 // PCT: testSimpleWindowCovarPopulation - COVAR_POP(valA, valB) OVER (PARTITION
                 // BY id)
                 String pure = "|#TDS\n" +
@@ -2902,7 +2902,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== rowMapper: groupBy wavg/maxBy/minBy ====================
 
         @Test
-        void testGroupByWavg() throws SQLException {
+        void testGroupByWavg() {
                 // PCT: testSimpleGroupByWavg
                 // Expected (sorted by grp asc):
                 // grp,wavgCol
@@ -2936,7 +2936,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testGroupByMultipleWavg() throws SQLException {
+        void testGroupByMultipleWavg() {
                 // PCT: testSimpleGroupByMultipleWavg
                 // Expected (sorted by grp asc):
                 // grp,wavgCol1,wavgCol2
@@ -2976,7 +2976,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testGroupByMaxBy() throws SQLException {
+        void testGroupByMaxBy() {
                 // PCT: testSimpleGroupByMaxBy
                 // Expected (sorted by grp asc):
                 // grp,newCol
@@ -3004,7 +3004,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testGroupByMinBy() throws SQLException {
+        void testGroupByMinBy() {
                 // PCT: testSimpleGroupByMinBy
                 // Expected (sorted by grp asc):
                 // grp,newCol
@@ -3051,7 +3051,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testLongMinValueCast() throws SQLException {
+        void testLongMinValueCast() {
                 // PCT edge case: CAST of Long.MIN_VALUE must use BIGINT, not INTEGER (INT32
                 // overflows)
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|parseInteger('-9223372036854775808')", "test::TestRuntime", connection);
@@ -3059,14 +3059,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testLongMaxValueCast() throws SQLException {
+        void testLongMaxValueCast() {
                 // PCT edge case: CAST of Long.MAX_VALUE must use BIGINT
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|parseInteger('9223372036854775807')", "test::TestRuntime", connection);
                 assertScalarInteger(result, Long.MAX_VALUE);
         }
 
         @Test
-        void testLargeIntegerArithmetic() throws SQLException {
+        void testLargeIntegerArithmetic() {
                 // PCT edge case: large integer arithmetic should not overflow
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|9223372036854775807 - 1", "test::TestRuntime", connection);
                 assertScalarInteger(result, Long.MAX_VALUE - 1);
@@ -3076,7 +3076,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testStrictDateLiteralScalar() throws SQLException {
+        void testStrictDateLiteralScalar() {
                 // PCT edge case: date literal returns as the WIRE temporal, not
                 // String
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2025-02-10", "test::TestRuntime", connection);
@@ -3090,7 +3090,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testDateTimeLiteralScalar() throws SQLException {
+        void testDateTimeLiteralScalar() {
                 // PCT edge case: datetime literal should return as Timestamp, not String
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2025-02-10T20:10:20+0000", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -3100,7 +3100,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         }
 
         @Test
-        void testStrictDateFromAdjust() throws SQLException {
+        void testStrictDateFromAdjust() {
                 // PCT edge case: adjust() on StrictDate should preserve StrictDate type
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|%2014-02-27->adjust(0, meta::pure::functions::date::DurationUnit.DAYS)", "test::TestRuntime", connection);
                 Object value = result.rows().get(0).get(0);
@@ -3114,14 +3114,14 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ====================
 
         @Test
-        void testRpadWithLargeLength() throws SQLException {
+        void testRpadWithLargeLength() {
                 // PCT edge case: rpad length arg needs CAST to INTEGER for DuckDB
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abc'->rpad(10)", "test::TestRuntime", connection);
                 assertEquals("abc       ", result.rows().get(0).get(0));
         }
 
         @Test
-        void testLpadWithFill() throws SQLException {
+        void testLpadWithFill() {
                 // PCT edge case: lpad also needs CAST to INTEGER for DuckDB
                 var result = Lean.run(getCompletePureModelWithRuntime(), "|'abc'->lpad(7, '*')", "test::TestRuntime", connection);
                 assertEquals("****abc", result.rows().get(0).get(0));
@@ -3133,7 +3133,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
          * track AggregateExpression output columns.
          */
         @Test
-        void testAggregateWithFilter() throws SQLException {
+        void testAggregateWithFilter() {
                 String query = """
                                 |#TDS
                                   id,grp,name
@@ -3170,7 +3170,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
          * Verifies that SUM(treePlanted) grouped by year produces Integer pivot columns.
          */
         @Test
-        void testPivotSingleAggregate() throws SQLException {
+        void testPivotSingleAggregate() {
                 String pure = "|" + PIVOT_TDS
                                 + "->meta::pure::functions::relation::pivot(~[year], ~[newCol:x: (city:String, country:String, year:Integer, treePlanted:Integer)[1]|$x.treePlanted:y: Integer[*]|$y->plus()])";
                 var result = Lean.run(getCompletePureModelWithRuntime(), pure, "test::TestRuntime", connection);
@@ -3198,7 +3198,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
          * not String. This tests the inferLiteralType fix.
          */
         @Test
-        void testPivotMultiAggregateWithCount() throws SQLException {
+        void testPivotMultiAggregateWithCount() {
                 String pure = "|" + PIVOT_TDS
                                 + "->meta::pure::functions::relation::pivot(~[year], ~[sum:x: (city:String, country:String, year:Integer, treePlanted:Integer)[1]|$x.treePlanted:y: Integer[*]|$y->plus(), count:x: (city:String, country:String, year:Integer, treePlanted:Integer)[1]|1:y: Integer[*]|$y->plus()])";
                 var result = Lean.run(getCompletePureModelWithRuntime(), pure, "test::TestRuntime", connection);
@@ -3243,7 +3243,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
          * mapping).
          */
         @Test
-        void testPivotMultiAggregateWithExpressionValue() throws SQLException {
+        void testPivotMultiAggregateWithExpressionValue() {
                 String pure = "|#TDS\n"
                                 + "city, country, year, treePlanted, coefficient\n"
                                 + "NYC, USA, 2011, 5000, 1\n"
@@ -3288,7 +3288,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
          * so $x.city in the final extend lambda can't resolve.
          */
         @Test
-        void testExtendFilterSelectGroupByPivotExtendSortLimit() throws SQLException {
+        void testExtendFilterSelectGroupByPivotExtendSortLimit() {
                 String query = """
                                 |#TDS
                                   city, country, year, treePlanted
@@ -3314,7 +3314,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== extend column type inference ====================
 
         @Test
-        void testExtendColumnTypeInference_StringConcat() throws SQLException {
+        void testExtendColumnTypeInference_StringConcat() {
                 // Exact PCT that failed when inferExtendColumnType didn't have sourceType:
                 // extend(~newCol: str + toString(val)) -> filter(newCol == 'qw4')
                 // Without sourceType, the compiler couldn't resolve $x.str / $x.val
@@ -3350,7 +3350,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== ColSpec eval (PCT: testSimpleEval) ====================
 
         @Test
-        void testColSpecEvalInFilter() throws SQLException {
+        void testColSpecEvalInFilter() {
                 // PCT test: ~colName->eval($row) inside filter lambda
                 // ~total->eval($row)->toOne() extracts column 'total' from the row
                 // This is equivalent to $row.total but uses the ColSpec->eval pattern
@@ -3373,7 +3373,7 @@ public class TypeInferenceIntegrationTest extends AbstractDatabaseTest {
         // ==================== Nullable comparison (PCT: testVariantColumn_filterOnIndexExtractionValue) ====================
 
         @Test
-        void testNullableComparisonWithVariantTo() throws SQLException {
+        void testNullableComparisonWithVariantTo() {
                 // to(@Integer) returns Integer[0..1], so lessThan must accept nullable args.
                 // This mirrors the PCT test: $x.payload->get(0)->to(@Integer) < 7 — upstream's
                 // to(variant:Variant[0..1], type:T[0..1]) converts a VARIANT, so the cell

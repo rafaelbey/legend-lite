@@ -3,6 +3,7 @@
 
 package com.legend.server;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,7 +62,7 @@ class LiteV1PlanningTest {
 
     /** The operation's answer, run nothing. */
     private static LiteV1Api.Answer call(String operation, Map<String, Object> request) {
-        return LiteV1Api.route(LiteV1Planning.API + operation, Json.toCompact(request), (q, r, values, output) -> {
+        return Held.route(LiteV1Planning.API + operation, Json.toCompact(request), (q, r, values, output) -> {
             throw new AssertionError("nothing is run here");
         }, LiteV1Api.Models.COMPILED);
     }
@@ -181,7 +182,7 @@ class LiteV1PlanningTest {
                 "a query/type request names no query (it holds model, query)");
         refused(call("model/elements", request("model", request("_type", "text", "code", MODEL))), "request", 400,
                 "the request's model is not a string");
-        refused(LiteV1Api.route(LiteV1Planning.API + "query/parse", "[1]", (q, r, v, o) -> {
+        refused(Held.route(LiteV1Planning.API + "query/parse", "[1]", (q, r, v, o) -> {
             throw new AssertionError();
         }, LiteV1Api.Models.COMPILED), "request", 400, "a query/parse request is not a JSON object");
         // a model action's request lacking a key it needs (until 2026-11-17 the JSON reader's "Missing required field",
@@ -248,7 +249,7 @@ class LiteV1PlanningTest {
 
     /** The operation's answer, its run the server's product door over its project databases. */
     private static LiteV1Api.Answer run(String operation, Map<String, Object> request) {
-        return LiteV1Api.route(LiteV1Planning.API + operation, Json.toCompact(request),
+        return Held.route(LiteV1Planning.API + operation, Json.toCompact(request),
                 ConnectionResolver.liteRunner(null), LiteV1Api.Models.COMPILED);
     }
 
@@ -296,6 +297,55 @@ class LiteV1PlanningTest {
     }
 
     @Test
+    @DisplayName("query/run in Arrow on a kept database: an answer whose client fails mid-write lets the database go")
+    void aFailedStreamLetsItsKeptDatabaseGo() throws Exception {
+        // the client's stream fails at its first write, as a stalled client's does once the server cuts it
+        // (the transport's write stall, Transport.Listen, decision 10, accepted by the owner 2026-12-09)
+        LiteV1Api.Response gone = new LiteV1Api.Response() {
+            private final com.legend.base.RunControl control = new com.legend.base.RunControl();
+
+            @Override
+            public com.legend.base.RunControl control() {
+                return control;
+            }
+
+            @Override
+            public java.io.OutputStream open(String contentType, Map<String, String> headers) {
+                return new java.io.OutputStream() {
+                    @Override
+                    public void write(int b) throws java.io.IOException {
+                        throw new java.io.IOException("the client accepted no bytes: its answer is cut short");
+                    }
+
+                    @Override
+                    public void write(byte[] b, int off, int len) throws java.io.IOException {
+                        write(0);
+                    }
+                };
+            }
+        };
+        String arrow = Json.toCompact(request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
+                "params", request("since", "2020-01-01"), "format", "arrow"));
+        LiteV1Api.Answer failed = LiteV1Api.route(LiteV1Planning.API + "query/run", arrow,
+                ConnectionResolver.liteRunner(null), LiteV1Api.Models.COMPILED, gone);
+        assertNotEquals(200, failed.status(), failed.json());
+        assertTrue(failed.json().contains("its answer is cut short"), failed.json());
+        // the same kept database from another thread (its lock is reentrant: this thread would take it again even if
+        // it were still held): were it held, that request would wait for it, and this test's wait would run out (its
+        // worker then stays parked on the lock, past the test: the test fails all the same)
+        java.util.concurrent.ExecutorService other = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            LiteV1Api.Answer next = other.submit(() -> run("query/run", request("model", PARTY, "query",
+                    lambdaOf(SINCE), "runtime", RUNTIME, "params", request("since", "2020-01-01"), "format", "json")))
+                    .get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, next.status(), next.json());
+            assertEquals(2, Json.parseObject(next.json()).getArr("rows").items().size(), next.json());
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
+    @Test
     @DisplayName("query/run binds an Integer parameter in the 64-bit range, exact: 2^63-1 itself")
     void anIntegerParameterTakesThe64BitRange() {
         LiteV1Api.Answer max = run("query/run", request("model", PARTY, "query", lambdaOf(UP_TO), "runtime", RUNTIME,
@@ -332,6 +382,120 @@ class LiteV1PlanningTest {
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "params", request("since", "2020-01-01"), "format", "csv")), "request", 400,
                 "a query runs in the format json or arrow, not 'csv'");
+    }
+
+    /** Arrow's end-of-stream marker: the continuation marker and a length of 0. */
+    private static final byte[] END_MARKER = {-1, -1, -1, -1, 0, 0, 0, 0};
+
+    /** What {@code body} holds after its last end marker, as text ({@code null}: no end marker). */
+    private static String afterTheEnd(byte[] body) {
+        for (int at = body.length - END_MARKER.length; at >= 0; at--) {
+            if (java.util.Arrays.equals(body, at, at + END_MARKER.length, END_MARKER, 0, END_MARKER.length)) {
+                return new String(body, at + END_MARKER.length, body.length - at - END_MARKER.length,
+                        StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("query/run in Arrow ends by saying it is whole: its status after Arrow's end marker, its row count")
+    void anArrowAnswerEndsWhole() {
+        LiteV1Api.Answer a = run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
+                "params", request("since", "2020-01-01"), "format", "arrow"));
+        assertEquals(200, a.status(), a.json());
+        assertEquals("{\"end\":\"whole\",\"rows\":2}", afterTheEnd(a.body()));
+        // the run's id is the header's, so the same query's answer is the same bytes from one run to the next
+        LiteV1Api.Answer again = run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime",
+                RUNTIME, "params", request("since", "2020-01-01"), "format", "arrow"));
+        assertArrayEquals(a.body(), again.body());
+    }
+
+    @Test
+    @DisplayName("query/run in Arrow that fails once its stream began ends with Arrow's end marker and its status, failed")
+    void anArrowAnswerThatFailsEndsSayingSo() throws Exception {
+        java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        // a host whose body goes to its client as it is written
+        LiteV1Api.Answer failed = LiteV1Api.route(LiteV1Planning.API + "query/run", arrowSince(), failsLate(),
+                LiteV1Api.Models.COMPILED, writingTo(sent, true));
+        assertEquals(422, failed.status(), failed.json());
+        assertEquals("{\"end\":\"failed\",\"rows\":2,\"error\":" + failed.json() + "}",
+                afterTheEnd(sent.toByteArray()));
+        assertEquals("data", Json.parseObject(failed.json()).getString("kind"), failed.json());
+    }
+
+    @Test
+    @DisplayName("query/run in Arrow that fails while its host still holds the body writes no ending into it")
+    void anArrowAnswerThatFailsWhileHeldWritesNoEnding() throws Exception {
+        // the audit of PR #300, S1 (2026-12-15): the host answers the refusal whole while none of the body has gone,
+        // and an ending written into the held bytes could push them out as a 200. So nothing follows the batch.
+        java.io.ByteArrayOutputStream held = new java.io.ByteArrayOutputStream();
+        LiteV1Api.Answer failed = LiteV1Api.route(LiteV1Planning.API + "query/run", arrowSince(), failsLate(),
+                LiteV1Api.Models.COMPILED, writingTo(held, false));
+        assertEquals(422, failed.status(), failed.json());
+        String text = new String(held.toByteArray(), java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(held.size() > 0 && !text.contains("\"end\""), "an ending was written into a held body: "
+                + text.substring(Math.max(0, text.length() - 120)));
+    }
+
+    /** A response whose body is {@code body}, gone to its client as it is written ({@code sent}) or still held. */
+    private static LiteV1Api.Response writingTo(java.io.ByteArrayOutputStream body, boolean sent) {
+        return new LiteV1Api.Response() {
+            private final com.legend.base.RunControl control = new com.legend.base.RunControl();
+
+            @Override
+            public com.legend.base.RunControl control() {
+                return control;
+            }
+
+            @Override
+            public java.io.OutputStream open(String contentType, Map<String, String> headers) {
+                return body;
+            }
+
+            @Override
+            boolean sent() {
+                return sent;
+            }
+        };
+    }
+
+    private static String arrowSince() {
+        return Json.toCompact(request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
+                "params", request("since", "2020-01-01"), "format", "arrow"));
+    }
+
+    /** The product's run, its answer failing after its first batch was written (as a database's error that arrives
+     *  with a later batch does). */
+    private static LiteV1Planning.Runner failsLate() {
+        LiteV1Planning.Runner product = ConnectionResolver.liteRunner(null);
+        return (query, runtime, values, output) -> product.run(query, runtime, values,
+                new com.legend.result.Output.Rows(new com.legend.result.ResultSink() {
+                    private final com.legend.result.ResultSink to = ((com.legend.result.Output.Rows) output).sink();
+
+                    @Override
+                    public void answers(com.legend.result.Answer answer) {
+                        to.answers(answer);
+                    }
+
+                    @Override
+                    public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                            List<com.legend.result.Batch.Unit> units)
+                            throws java.io.IOException {
+                        to.columns(columns, units);
+                    }
+
+                    @Override
+                    public void batch(com.legend.result.Batch batch) throws java.io.IOException {
+                        to.batch(batch);
+                        throw new com.legend.error.DataError("the database failed after the first batch");
+                    }
+
+                    @Override
+                    public void end() throws java.io.IOException {
+                        to.end();
+                    }
+                }));
     }
 
     @Test
@@ -371,34 +535,30 @@ class LiteV1PlanningTest {
     @Test
     @DisplayName("lite's server mounts its operations: query/run over HTTP; a GET refused; user from the store")
     void theServerMountsThem() throws Exception {
-        LegendHttpServer server = new LegendHttpServer(0);
-        server.start();
-        try {
-            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-            String base = "http://localhost:" + server.getPort() + LiteV1Planning.API;
-            java.net.http.HttpResponse<String> r = client.send(java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(base + "query/run"))
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(Json.toCompact(request("model", PARTY,
-                            "query", lambdaOf(SINCE), "runtime", RUNTIME, "format", "json",
-                            "params", request("since", "2022-01-01")))))
-                    .build(), java.net.http.HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, r.statusCode(), r.body());
-            assertEquals("[[9223372036854775807,\"Halberd Securities\",\"2022-05-06\"]]",
-                    Json.toCompact(Json.parseObject(r.body()).get("rows")));
-            java.net.http.HttpResponse<String> get = client.send(java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(base + "query/run")).GET().build(),
-                    java.net.http.HttpResponse.BodyHandlers.ofString());
-            assertEquals(400, get.statusCode(), get.body());
-            assertEquals("{\"kind\":\"request\",\"message\":\"lite's operations take POST, not GET: "
-                    + LiteV1Planning.API + "query/run\"}", get.body());
-            java.net.http.HttpResponse<String> user = client.send(java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(base + "user"))
-                    .POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
-                    java.net.http.HttpResponse.BodyHandlers.ofString());
-            assertEquals(200, user.statusCode(), user.body());
-            assertEquals("{\"user\":\"anonymous\"}", user.body());
-        } finally {
-            server.stop();
-        }
+        // the server's routes asked with no socket (Call): that they are mounted is the routes' answer
+        LegendHttpServer server = Call.lite();
+        java.net.http.HttpClient client = Call.client(server);
+        String base = "http://localhost" + LiteV1Planning.API;
+        java.net.http.HttpResponse<String> r = client.send(java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(base + "query/run"))
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(Json.toCompact(request("model", PARTY,
+                        "query", lambdaOf(SINCE), "runtime", RUNTIME, "format", "json",
+                        "params", request("since", "2022-01-01")))))
+                .build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, r.statusCode(), r.body());
+        assertEquals("[[9223372036854775807,\"Halberd Securities\",\"2022-05-06\"]]",
+                Json.toCompact(Json.parseObject(r.body()).get("rows")));
+        java.net.http.HttpResponse<String> get = client.send(java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(base + "query/run")).GET().build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(400, get.statusCode(), get.body());
+        assertEquals("{\"kind\":\"request\",\"message\":\"lite's operations take POST, not GET: "
+                + LiteV1Planning.API + "query/run\"}", get.body());
+        java.net.http.HttpResponse<String> user = client.send(java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(base + "user"))
+                .POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, user.statusCode(), user.body());
+        assertEquals("{\"user\":\"anonymous\"}", user.body());
     }
 }

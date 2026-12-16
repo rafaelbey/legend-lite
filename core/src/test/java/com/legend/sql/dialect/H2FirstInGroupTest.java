@@ -3,13 +3,12 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,9 +33,9 @@ class H2FirstInGroupTest {
             """;
 
     private static List<String> run(String query) throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:firstgrp" + System.nanoTime()
-                + com.legend.testbackend.TestBackends.h2UrlSettings())) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(
+                com.legend.model.ConnectionDefinition.DatabaseType.H2).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE t (k INTEGER, s VARCHAR(32), n INTEGER)");
                 st.execute("INSERT INTO t VALUES (1, NULL, NULL), (1, 'b', 2), (2, 'z', 9)");
             }

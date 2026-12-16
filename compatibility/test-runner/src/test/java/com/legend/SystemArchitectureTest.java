@@ -461,6 +461,9 @@ class SystemArchitectureTest {
             // read the Java lexer's tokens, and ModelIndex was theirs alone)
             java.util.Map.entry("test", "com.legend.test.PureTestRunner"),
             java.util.Map.entry("server_lib", "com.legend.server.ConnectionResolver"),
+            // the server's transport, Jetty's core behind the server's contract (the serving path's step 2,
+            // 2026-12-12): the one library that names Jetty, judged as product code
+            java.util.Map.entry("jetty_transport", "com.legend.server.jetty.JettyTransport"),
             // DuckDB's cell types (:duckdb_load, with its Appender, until A2, 2026-11-10)
             java.util.Map.entry("duckdb_cells", "com.legend.exec.DuckDbCells"),
             // MongoDB's connector, beside the drivers (2026-10-17, docs/MONGODB_PLAN_2026_10_16.md D12)
@@ -1304,6 +1307,11 @@ class SystemArchitectureTest {
      * statement's session -- the caller's code deciding inside the run. (Planning's inputs are not a run's: the test
      * door's planning options carry a resource resolver, a function the planner calls for a CSV load's path -- D3,
      * which the user moved into the data-in-the-plan design session, 2026-11-09.)
+     *
+     * <p>A run's control ({@code com.legend.base.RunControl}; the serving path's step 3, 2026-12-13,
+     * docs/designs/2026-12-11-serving-path.md, D7 of its plan, ruled 2026-12-13) passes as a final class: the reason
+     * the caller's other thread marks, read by the run between rows. It carries no code of the caller's into the run:
+     * the cancels it calls are the run's own statements', registered by the run's thread, and it decides no value.
      */
     @Test
     void aRunTakesDataSealedSourcesAndNamedReceiversAlone() {
@@ -1331,8 +1339,9 @@ class SystemArchitectureTest {
     /** The open types a run may take, each named for what it is: receivers that decide nothing the run does (the
      *  answer's rows, the verdicts: {@code theListenerIsOutputOnly}; the stream an answer is written to), the edge's
      *  extension point, referee and data marker (the compatibility mode's, G5: every {@code Extension} is a record,
-     *  {@code PlanTypesAreDataTest}), the host's connection (a resource, as a data source is), and a session, which exec
-     *  alone makes ({@code onlyTheSeamMakesSessions}). */
+     *  {@code PlanTypesAreDataTest}), the host's connection (a resource, as a data source is: its opener answers a session
+     *  exec's makers made since the serving path's step 8, 2026-12-14, PR #276), and a session, which exec alone makes
+     *  ({@code onlyTheSeamMakesSessions}). */
     static final java.util.Set<Class<?>> CALLER_INTERFACES = java.util.Set.of(
             com.legend.result.ResultSink.class, com.legend.testexecutionplan.AssertListener.class,
             java.io.Writer.class, java.io.OutputStream.class,
@@ -2095,6 +2104,26 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.SystemDatabase.CURRENT", StaticKind.RESOURCE),
             // a private in-memory database's unique name
             java.util.Map.entry("com.legend.exec.H2Connector.PRIVATE_IDS", StaticKind.RESOURCE),
+            // 2026-12-13, the serving path's D27 (ruled that day, PR #276): the database files the process keeps open
+            // across requests, each with its holder and its sessions, and whether the sweep that closes an idle one runs
+            // renamed 2026-12-13 to the one keeper (PR #276, step 6; D35 ruled "3 - okay": one keeper for files and
+            // in-memory databases), which also holds every kind of kept in-memory database (it has no lock of its own
+            // since the one wait, layer 3 of the serving path: each kind waits on an exec.Wait it holds, no static), and
+            // the limits in force: how long a thing kept may idle, how many are kept, the wait before busy
+            java.util.Map.entry("com.legend.exec.Keeper.FILES", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.Keeper.SWEEPING", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.Keeper.KINDS", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.Keeper.LIMITS", StaticKind.RESOURCE),
+            // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
+            // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test);
+            // the keeper numbers them (Keeper.spillFolder), for the one in-process database that spills (the row named
+            // DuckDB's connector while the counter stood there, PR #276's step 8; the serving path's phase 6,
+            // 2026-12-15, reads it from the keeper, so the row names where the field is)
+            java.util.Map.entry("com.legend.exec.Keeper.SPILLS", StaticKind.RESOURCE),
+            // 2026-12-13, PR #276's step 6 (the pool for server databases): each server database's pool of connections,
+            // by its URL, its idle ones and how many are open
+            java.util.Map.entry("com.legend.exec.Keeper.POOLS", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
             // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM
@@ -2340,7 +2369,10 @@ class SystemArchitectureTest {
                     java.util.Map.entry("com.legend.compiler.spec.Overloads", 2),
                     java.util.Map.entry("com.legend.compiler.spec.ProjectChecker", 15),
                     java.util.Map.entry("com.legend.compiler.spec.SortChecker", 8),
-                    java.util.Map.entry("com.legend.compiler.spec.SourceSubst", 10),
+                    // 10 -> 11 (2026-12-12, PR #250, the lean SQL's let sharing): inlineLets(lam, keep) rebuilds a generic
+                    // function's own lambda with its table lets kept as statements, to bind once (Overloads' expansion),
+                    // a sibling of inlineLets' own rebuild -- no program spelled by hand
+                    java.util.Map.entry("com.legend.compiler.spec.SourceSubst", 11),
                     java.util.Map.entry("com.legend.compiler.spec.StaticFold", 12),
                     // 58 -> 55 (2026-11-16, W1 of docs/records/d-plan-2026-11-16.md: D1.3's merge -- a TDS cell's text is
                     // one cellText call, the TDSNull desugar the edge's -- shrinkage, ratcheted down)

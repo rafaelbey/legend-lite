@@ -24,7 +24,8 @@
 # planner reaches `setup` (a target's declared test data written into the plan) and database reaches
 # `execution_plan` (the server versions a database's statements are written for, Databases.servers).
 # 2026-10-09: step 3, the runner (§9): exec reaches `execution_plan` (PlanRunner runs the plan records) and `cache`
-# (PlanSessions shares a target's database in the content-keyed HandleStore, decision A); setup reaches
+# (PlanSessions shared a target's database in the content-keyed HandleStore, decision A; since 2026-12-13 the one
+# keeper, exec.Keeper, PR #276's step 6, and exec reaches `cache` for its Hash); setup reaches
 # `execution_plan` (a staged row load is the plan's SetupStep.Rows, which the bulk loader takes).
 # 2026-10-08: `pure_v1` (server/PureV1Api: legend-engine's pure/v1 API, the plan side, so the compiler's boundary
 # answers with the server's code; docs/DATACUBE_PYTHON_SHOW_DESIGN_2026_10_08.md); server_lib reaches it.
@@ -111,7 +112,10 @@ setup	base cache compiler error execution_plan model protocol sql sql_dialect
 # D72, 2026-10-30 (B2, the wall): exec depends on no planning library -- compiler, compiler_element_type, database, setup and
 # sql_dialect gone with the judges' column and row (`judge`), the driver's decode facts (the connector's), the session source
 # and the system database (the driver's), and the wire table's compiler type (a name in the plan's vocabulary).
-exec	base cache diagnostics error execution_plan json result sql values
+# 2026-12-14 (the serving path's step 8, PR #276, docs/records/serving-path-2026-12-11/PLAN.md D16): exec reaches `duckdb`
+# (//duckdb, below core beside base and json: DuckDB's C library through FFM, the binding) -- a DuckDB session is the
+# binding's connection, its rows read from DuckDB's vectors, never DuckDB's JDBC driver; no other layer reaches it.
+exec	base cache diagnostics duckdb error execution_plan json result sql values
 # 2026-11-08 (docs/PLAN_AS_DATA_2026_11_07.md, step 3, the user's ruling): `exec_program`, the program runner -- the exec
 # package's program half, its own target; the driver reaches it.
 # 2026-11-30 (step 9's S8, the user's ruling D6): `exec_program` folded into `exec` -- the program runner is exec's one
@@ -244,3 +248,8 @@ rust_dialect	base error execution_plan ffi json sql sql_dialect
 # record"): rust_parser reaches `error`, its decoder rebuilding an error the library raised as a catalog kind with its
 # ErrorRecord (RustParserProvider.recorded).
 rust_parser	base error ffi json parser protocol values
+# 2026-12-12 (the serving path's step 2, docs/designs/2026-12-11-serving-path.md): `jetty_transport`, Jetty's core as the
+# server's one transport and the shipped server's main. It reaches `server_lib` (the transport contract it adapts, and
+# the server it starts) and base, and it is the ONE library that reaches the server's five jars (tools/deps' SERVER_JARS:
+# CoreClosureTest holds them out of //core:core and the planners' closures); no layer reaches it.
+jetty_transport	@@+product_jars+jetty_http//jar:jar @@+product_jars+jetty_io//jar:jar @@+product_jars+jetty_server//jar:jar @@+product_jars+jetty_util//jar:jar @@+product_jars+slf4j_api//jar:jar base server_lib

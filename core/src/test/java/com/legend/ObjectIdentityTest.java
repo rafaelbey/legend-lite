@@ -3,11 +3,11 @@
 
 package com.legend;
 
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -107,7 +107,7 @@ class ObjectIdentityTest {
             DatabaseType type = backend.type();
             String model = com.legend.testbackend.StorelessRuntime.with(MODEL, type);
             for (String[] c : CASES) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     String got = PlanCases.pureText(Compiler.query(Compiler.compileModel(model), c[1])
                             .executionPlan(com.legend.testbackend.StorelessRuntime.RUNTIME), connection);
                     if (!got.equals(c[0])) {
@@ -131,7 +131,7 @@ class ObjectIdentityTest {
             "|[1, 2]->map(i | let a = ^s::P(n=$i); [3, 4]->map(j | $a);)->removeDuplicates()->size()",
         };
         for (String q : queries) {
-            try (Connection connection = com.legend.testbackend.TestBackends.platform().open()) {
+            try (Sessions.Session connection = com.legend.testbackend.TestBackends.platform().openSession()) {
                 var plan = Compiler.query(Compiler.compileModel(model), q)
                         .executionPlan(com.legend.testbackend.StorelessRuntime.RUNTIME);
                 RuntimeException e = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
@@ -174,7 +174,7 @@ class ObjectIdentityTest {
             {"2", "|[^s::Q(xs=[1, 2]), ^s::Q(xs=[3])]->map(q | $q.xs->size())->size()"},
         };
         for (String[] c : cases) {
-            try (Connection connection = com.legend.testbackend.TestBackends.platform().open()) {
+            try (Sessions.Session connection = com.legend.testbackend.TestBackends.platform().openSession()) {
                 assertEquals(c[0], PlanCases.pureText(Compiler.query(Compiler.compileModel(model), c[1])
                         .executionPlan(com.legend.testbackend.StorelessRuntime.RUNTIME), connection), c[1]);
             }

@@ -5,6 +5,7 @@ import com.legend.TypedQuery;
 import com.legend.database.Databases;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.plan.QueryPlan;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanRoundTrip;
 import com.legend.testing.Lean;
@@ -13,7 +14,6 @@ import com.legend.testbackend.StorelessRuntime;
 import com.legend.values.PureDateLiteral;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,7 +38,7 @@ class TaggedListProgramTest {
                     + "let rs = meta::relational::metamodel::execute::executeInDb("
                     + "'select * from (select 1 as A, \\'x\\' as B union all select 2, \\'y\\') t order by A', $c);\n";
 
-    private static Object program(Connection c, String body) throws Exception {
+    private static Object program(Sessions.Session c, String body) throws Exception {
         return Program.last(StorelessRuntime.with(MODEL, Databases.PLATFORM), CONN_LET + body + "}",
                 StorelessRuntime.RUNTIME, c).one();
     }
@@ -57,7 +57,7 @@ class TaggedListProgramTest {
             Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c0: t::C ] ]; }
             """;
 
-    private static Object stored(Connection c, String body) throws Exception {
+    private static Object stored(Sessions.Session c, String body) throws Exception {
         return Program.last(STORE_MODEL, body, "t::RT", c).one();
     }
 
@@ -65,8 +65,8 @@ class TaggedListProgramTest {
     void aTypedRelationsCellsKeepTheRelationsOrder() throws Exception {
         // the tagged flatten over TYPED columns (ValueCollections.rowMajorTaggedList; the L2 audit, 2026-10-29):
         // rows numbered by the relation's own sort keys, a sorted star frame's too (a sorted table threw)
-        try (Connection c = TestBackends.platform().open()) {
-            try (java.sql.Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE P (ID INTEGER, NAME VARCHAR(200), AGE INTEGER)");
                 st.execute("INSERT INTO P VALUES (10, 'p1', 30), (20, 'p2', 40)");
             }
@@ -97,7 +97,7 @@ class TaggedListProgramTest {
                         "expected the elements [\"a\", \"c\"] in any order, got [\"b\", \"a\"]"},
                 {"select 10 as A, \\'b\\' as B union all select 2, \\'a\\'", "[2, 'a', 11, 'b']",
                         "expected the elements [2, \"a\", 11, \"b\"] in any order, got [10, \"b\", 2, \"a\"]"}};
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (String[] q : cases) {
                 String let = "{| let c = ^meta::external::store::relational::runtime::TestDatabaseConnection("
                         + "type=meta::relational::runtime::DatabaseType.DuckDB);\n"
@@ -130,7 +130,7 @@ class TaggedListProgramTest {
                 + "'select count(*) as N from (select 1 union all select 2) t', $c);\n"
                 + "assertSize([1, 2], 2);\n"
                 + "assertEquals(2, $rs.rows->at(0).getInteger('N'));}";
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             for (com.legend.testplan.PlanningOptions.JudgeMode mode : java.util.List.of(com.legend.testplan.PlanningOptions.JudgeMode.HOST, com.legend.testplan.PlanningOptions.JudgeMode.BOTH)) {
                 Program.last(StorelessRuntime.with(MODEL, Databases.PLATFORM), body, StorelessRuntime.RUNTIME, c,
                         com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(mode));
@@ -144,7 +144,7 @@ class TaggedListProgramTest {
         // .values, under == and under assertEquals) over an executeInDb grid, whose columns are UNTYPED: the
         // variant lane, one LIST over the grid in its own order (the typed columns' tagged flatten is the test
         // above; the L2 audit, 2026-10-29, found this test named for the flatten it never reached)
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // a raw grid's order is its SQL text's, which the planner does not read (B3 step 4, 2026-11-24): == compares
             // in order, so it is refused by name, as the assert of the same side is (the edition program's step 6,
             // 2026-11-27, the third review's M1: until then the cells were compared in the order they arrived, whatever

@@ -54,7 +54,7 @@ public final class MirJson {
 
     enum QueryTag { select, union, with }
 
-    enum SourceTag { table, subselect, cte, join, pivot, values, dual, sourceUrl, rawSql, catalog, gridReport }
+    enum SourceTag { table, subselect, cte, join, pivot, values, dual, sourceUrl, rawSql, catalog, gridReport, listElements }
 
     enum ExprTag {
         rowOrder, storedRead, reduceCollection, membership, column, starExcept, star, stringLit, intLit, floatLit,
@@ -270,6 +270,13 @@ public final class MirJson {
                 if (named != null) {
                     o.put("payload", source(named, seam));
                 }
+            }
+            case SqlSource.ListElements le -> {
+                o.put("_type", SourceTag.listElements.name());
+                o.put("list", expr(le.list(), seam));
+                o.put("alias", le.alias());
+                o.put("element", outputCol(le.element()));
+                o.put("ordinal", outputCol(le.ordinal()));
             }
             case SqlSource.Dual d -> o.put("_type", SourceTag.dual.name());
             case SqlSource.SourceUrl u -> {
@@ -1186,6 +1193,8 @@ public final class MirJson {
                         named == null ? null : (SqlSource.SourceUrl) readSource(named, seam));
             }
             case dual -> new SqlSource.Dual();
+            case listElements -> new SqlSource.ListElements(readExpr(o.getObj("list"), seam), o.getString("alias"),
+                    readOutputCol(o.getObj("element")), readOutputCol(o.getObj("ordinal")));
             case sourceUrl -> new SqlSource.SourceUrl(o.getString("url"), o.getString("alias"),
                     readOutputCols(o.getArr("outputs")), named(SqlSource.SourceUrl.Form.class, o.getString("form"),
                             "form"));

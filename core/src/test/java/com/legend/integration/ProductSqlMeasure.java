@@ -4,9 +4,11 @@
 package com.legend.integration;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
@@ -119,7 +121,7 @@ public final class ProductSqlMeasure {
                         : backend.type().name().equals("SQLite") ? "json_extract('{}', '$raised')"
                         : "error('raised')");
                 String answer;
-                try (java.sql.Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     answer = "rows " + rows(c, sql);
                     // the best of three runs, after the first (E-5's homework: a staged Float canon against the inline)
                     long best = Long.MAX_VALUE;
@@ -275,7 +277,7 @@ public final class ProductSqlMeasure {
                     String after = ((Json.Str) p.get("after")).value();
                     String id = Json.toCompact(p.get("case"));
                     String row = backend.type() + "\t" + id + "\t" + before.length() + "\t" + after.length() + "\t";
-                    try (java.sql.Connection c = backend.open()) {
+                    try (Sessions.Session c = backend.openSession()) {
                         List<String> a;
                         try {
                             a = rows(c, before);
@@ -305,14 +307,14 @@ public final class ProductSqlMeasure {
         }
     }
 
-    private static List<String> rows(java.sql.Connection c, String sql) throws java.sql.SQLException {
+    private static List<String> rows(Sessions.Session c, String sql) throws java.sql.SQLException {
         List<String> out = new ArrayList<>();
-        try (java.sql.Statement st = c.createStatement(); java.sql.ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder row = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
-                    row.append(rs.getString(i)).append('\u0001');
+                    row.append(rs.text(i)).append('\u0001');
                 }
                 out.add(row.toString());
             }
@@ -321,7 +323,7 @@ public final class ProductSqlMeasure {
     }
 
     /** The median microseconds of {@code runs} executions (prepare, run, read every row), after one warm run. */
-    private static long median(java.sql.Connection c, String sql, int runs) throws java.sql.SQLException {
+    private static long median(Sessions.Session c, String sql, int runs) throws java.sql.SQLException {
         rows(c, sql);
         long[] us = new long[runs];
         for (int i = 0; i < runs; i++) {

@@ -8,10 +8,7 @@ import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,12 +57,15 @@ class LowerRelationDuckDbTest {
             """;
 
     // one connection per method: nothing a test writes reaches the next (Bazel workplan P3-04)
-    private Connection conn;
+    private com.legend.exec.Sessions.Session conn;
+    private com.legend.testbackend.Fixture db;
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() throws SQLException {
-        conn = DUCKDB.open();
-        try (Statement st = conn.createStatement()) {
+        conn = DUCKDB.openSession();
+        db = com.legend.testbackend.Fixture.on(conn);
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_PERSON (NAME VARCHAR NOT NULL, AGE INTEGER NOT NULL,"
                     + " FIRM VARCHAR)");
             st.execute("INSERT INTO T_PERSON VALUES ('Ann', 25, 'ACME'),"
@@ -85,7 +85,7 @@ class LowerRelationDuckDbTest {
     }
 
     @org.junit.jupiter.api.AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() throws Exception {
         conn.close();
     }
 
@@ -111,21 +111,12 @@ class LowerRelationDuckDbTest {
         return rows;
     }
 
-    /** Execute; return rows as "cell|cell" strings. */
-    private List<String> exec(String sql) throws SQLException {
+    /** Execute; return rows as "cell|cell" strings, each cell DuckDB's own text ({@code Fixture.texts}; the
+     *  driver's object printed until 2026-12-15). */
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
-            while (rs.next()) {
-                StringBuilder b = new StringBuilder();
-                for (int i = 1; i <= n; i++) {
-                    if (i > 1) {
-                        b.append("|");
-                    }
-                    b.append(rs.getObject(i));
-                }
-                rows.add(b.toString());
-            }
+        for (List<String> row : db.texts(sql)) {
+            rows.add(String.join("|", row.stream().map(String::valueOf).toList()));
         }
         return rows;
     }
@@ -155,7 +146,7 @@ class LowerRelationDuckDbTest {
         // reads the expression by its own name, and the database stops the recursion
         String sql = sqlOf("#TDS{n\n1\n}#->meta::legend::lite::recurse(r|$r->filter(x|$x.n < 5)"
                 + "->project(~[n:x|$x.n + 1]))->sort(~n->ascending())");
-        assertTrue(sql.contains("WITH RECURSIVE __walk0 AS ("), sql);
+        assertTrue(sql.contains("WITH RECURSIVE __WALK0 AS ("), sql);
         assertTrue(sql.contains("UNION ALL"), sql);
         assertEquals(List.of("1", "2", "3", "4", "5"), exec(sql), sql);
     }
@@ -319,10 +310,7 @@ class LowerRelationDuckDbTest {
     void emptyTds() throws SQLException {
         String sql = sqlOf("#TDS\n  id, name\n#->select(~[id, name])");
         assertEquals(List.of(), exec(sql), "no rows survive the 1=0 gate");
-        try (var st = conn.createStatement(); var rs = st.executeQuery(sql)) {
-            assertEquals("id", rs.getMetaData().getColumnName(1), "schema survives");
-            assertEquals("name", rs.getMetaData().getColumnName(2));
-        }
+        assertEquals(List.of("id", "name"), db.labels(sql), "schema survives");
     }
 
     @Test
@@ -758,7 +746,8 @@ class LowerRelationDuckDbTest {
     @Test
     @DisplayName("flatten explodes a variant column via UNNEST; other columns ride along")
     void flattenVariant() throws SQLException {
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_ORDERS (ID INTEGER NOT NULL, ITEMS VARCHAR)");
             st.execute("INSERT INTO T_ORDERS VALUES (1, '[10, 20]'), (2, '[30]'), (3, NULL)");
         }
@@ -813,7 +802,8 @@ class LowerRelationDuckDbTest {
     @Test
     @DisplayName("variant get chain + to(@T): -> hops, ->> under the scalar cast")
     void variantGetChain() throws SQLException {
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_DOCS (ID INTEGER NOT NULL, PAYLOAD VARCHAR)");
             st.execute("INSERT INTO T_DOCS VALUES"
                     + " (1, '{\"items\": [{\"sku\": \"A-7\"}], \"qty\": 3}'),"
@@ -840,7 +830,8 @@ class LowerRelationDuckDbTest {
 
         // the same Pure over the same data stored NATIVELY (a STRUCT holding a LIST of
         // STRUCTs), declared SEMISTRUCTURED alike: the same rows
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_DOCS_N AS SELECT ID, CAST(PAYLOAD AS"
                     + " STRUCT(items STRUCT(sku VARCHAR)[], qty INTEGER)) AS PAYLOAD FROM T_DOCS");
         }
@@ -877,7 +868,8 @@ class LowerRelationDuckDbTest {
 
     /** One Variant column held three ways: JSON text in a VARCHAR, DuckDB JSON, a native STRUCT. */
     private void createVariantStorages() throws SQLException {
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_VS (ID INTEGER NOT NULL, V VARCHAR)");
             st.execute("INSERT INTO T_VS VALUES (1, '{\"a\":1,\"b\":\"x\"}'), (2, '{\"a\":1,\"b\":\"x\"}'),"
                     + " (3, '{\"a\":2,\"b\":null}')");
@@ -887,17 +879,12 @@ class LowerRelationDuckDbTest {
     }
 
     /** The type the database itself reports for {@code column} of {@code sql}'s result: what a result decoder sees. */
-    private String columnTypeName(String sql, String column) throws SQLException {
-        try (Statement st = conn.createStatement();
-                ResultSet rs = st.executeQuery("SELECT * FROM (" + sql + ") AS q LIMIT 0")) {
-            var md = rs.getMetaData();
-            for (int i = 1; i <= md.getColumnCount(); i++) {
-                if (md.getColumnLabel(i).equals(column)) {
-                    return md.getColumnTypeName(i);
-                }
-            }
+    private String columnTypeName(String sql, String column) {
+        String type = db.reportedTypes("SELECT * FROM (" + sql + ") AS q LIMIT 0").get(column);
+        if (type == null) {
             throw new AssertionError("no column " + column + " in: " + sql);
         }
+        return type;
     }
 
     @Test
@@ -947,7 +934,8 @@ class LowerRelationDuckDbTest {
     @Test
     @DisplayName("toMany(@Variant)->map->fold: the engine aggregation idiom, executed")
     void variantToManyMapFold() throws SQLException {
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_CARTS (ID INTEGER NOT NULL, NUMS VARCHAR)");
             st.execute("INSERT INTO T_CARTS VALUES (1, '[1, 2, 3]'), (2, '[10]')");
         }
@@ -984,7 +972,8 @@ class LowerRelationDuckDbTest {
 
         // the same two over a NATIVE LIST column declared SEMISTRUCTURED: the same rows (a
         // cast and the JSON[] elements read either storage as it is)
-        try (var st = conn.createStatement()) {
+        {
+            com.legend.testbackend.Fixture st = db;
             st.execute("CREATE TABLE T_CARTS_N AS SELECT ID, CAST(NUMS AS INTEGER[]) AS NUMS FROM T_CARTS");
         }
         String nativeModel = model.replace("T_CARTS", "T_CARTS_N");

@@ -1,0 +1,20 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+NOTE: no --sources DIR given: a model's file: sources are refused (any widens to every file).
+2026-12-12T20:48:59.272+0000 INFO org.eclipse.jetty.server.Server: jetty-12.1.16; built: 2026-12-02T05:03:45.067Z; git: dce2fbc10abcc2da9f2bbbe3cebbc319102b21a8; jvm 25.0.4+7-LTS
+2026-12-12T20:48:59.320+0000 INFO org.eclipse.jetty.server.AbstractConnector: Started oejs.ServerConnector@290d210d{HTTP/1.1, (http/1.1)}{127.0.0.1:18511}
+2026-12-12T20:48:59.321+0000 INFO org.eclipse.jetty.server.Server: Started oejs.Server@10db82ae{STARTING}[12.1.16,sto=1000] @53ms
+Legend HTTP server started on port 18511
+Limits: 8 queries at once (--max-queries), 4 other requests (--max-control), a body of 64 MiB at most (--max-body), a stop that waits 1 s (--stop-wait); 4 processors
+
+======================================
+  Legend Studio Lite - Backend Ready
+======================================
+
+Endpoints:
+  POST http://localhost:18511/lsp         - LSP Protocol
+  POST http://localhost:18511/api/lite/v1/<operation> - legend-lite's own API
+  POST http://localhost:18511/api/lite/v1/model/check - every compile error
+  GET  http://localhost:18511/health         - Health check
+
+Press Ctrl+C to stop
+2026-12-12T20:48:59.418+0000 INFO com.legend.server.request: GET /health 200 0 15 30

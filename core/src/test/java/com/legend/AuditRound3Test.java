@@ -2,13 +2,13 @@ package com.legend;
 
 import com.legend.testing.Lean;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,14 +29,14 @@ class AuditRound3Test {
             """;
 
     private static Object scalar(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             return Lean.run(StorelessRuntime.with(MODEL, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c).rows().get(0).get(0);
         }
     }
 
     /** {@link #scalar} at the compatibility edge ({@code edge.PureText.ENGINE_CONNECTION_DATA}): legend-pure's print forms. */
     private static Object scalarAtTheEdge(String query) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             return Lean.runAt(StorelessRuntime.with(MODEL, Databases.PLATFORM), query, StorelessRuntime.RUNTIME, c,com.legend.testing.EdgeDoors.PURE).rows().get(0).get(0);
         }
     }
@@ -65,7 +65,7 @@ class AuditRound3Test {
         // return-position check fires there; compileQuery types calls from
         // signatures alone.
         var ex = assertThrows(Exception.class, () -> {
-            try (Connection c = TestBackends.platform().open()) {
+            try (Sessions.Session c = TestBackends.platform().openSession()) {
                 Lean.run(StorelessRuntime.with(MODEL + "function test::f(): Integer[1] { [] }\n", Databases.PLATFORM),
                         "|test::f()", StorelessRuntime.RUNTIME, c);
             }

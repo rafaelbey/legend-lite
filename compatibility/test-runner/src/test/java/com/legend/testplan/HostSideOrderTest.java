@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.testdoor.ExecuteOptions;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
 
-import java.sql.Connection;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +32,7 @@ class HostSideOrderTest {
     @Test
     void theFirstSidesErrorEveryTime() throws Exception {
         for (int run = 0; run < 25; run++) {
-            try (Connection c = TestBackends.platform().open()) {
+            try (Sessions.Session c = TestBackends.platform().openSession()) {
                 RuntimeException e = assertThrows(RuntimeException.class, () -> Program.run(
                         StorelessRuntime.with(MODEL, Databases.PLATFORM), BODY, StorelessRuntime.RUNTIME, c,
                         ExecuteOptions.NONE.withJudgeMode(PlanningOptions.JudgeMode.HOST)));
@@ -47,7 +47,7 @@ class HostSideOrderTest {
     @Test
     void theFirstSidesErrorUnderTheCompatibilityRules() throws Exception {
         for (int run = 0; run < 25; run++) {
-            try (Connection c = TestBackends.platform().open()) {
+            try (Sessions.Session c = TestBackends.platform().openSession()) {
                 RuntimeException e = assertThrows(RuntimeException.class, () -> com.legend.testing.EdgeProgram.run(
                         StorelessRuntime.with(MODEL, Databases.PLATFORM), BODY, StorelessRuntime.RUNTIME, c,
                         com.legend.testing.EdgeProgram.compat(PlanningOptions.JudgeMode.HOST)));

@@ -1,15 +1,13 @@
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,12 +51,12 @@ class ChainTypeDispatchTest {
             Runtime rt::RT { mappings: [rt::M]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE CAR(ID INTEGER, NAME VARCHAR, ENGINE VARCHAR)");
             st.execute("INSERT INTO CAR VALUES (1,'Sedan','V8'),(3,'Hatch','electric')");
             st.execute("CREATE TABLE BIKE(ID INTEGER, NAME VARCHAR, GEARS INTEGER)");
@@ -69,20 +67,19 @@ class ChainTypeDispatchTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
-    private static String sqlOf(String chain) {
-        return ResolvedSql.of(MODEL, "|" + chain + "->from(rt::M, rt::RT)");
-    }
-
-    private static List<String> rows(String chain) throws SQLException {
+    private static List<String> rows(String chain) {
         List<String> out = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sqlOf(chain))) {
+        // sent with its sites, as a plan's statement is: a token the database raises is read through them
+        var statement = ResolvedSql.statement(MODEL, "|" + chain + "->from(rt::M, rt::RT)");
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(com.legend.testbackend.Unplanned.sql(statement.sql(),
+                     com.legend.planner.PlanMaker.sites(statement.sites())))) {
             while (rs.next()) {
-                out.add(rs.getString(1));
+                out.add(rs.text(1));
             }
         }
         return out;
@@ -90,7 +87,7 @@ class ChainTypeDispatchTest {
 
     @Test
     @DisplayName("cast(@Sub) in chain position: the narrowed rows read the subtype's own property")
-    void chainCastReadsThroughTheGate() throws SQLException {
+    void chainCastReadsThroughTheGate() {
         assertEquals(List.of("V8"),
                 rows("rt::Vehicle.all()->filter(v|$v.id == 1)->cast(@rt::Car).engineType"));
         assertEquals(List.of("1"),
@@ -103,22 +100,23 @@ class ChainTypeDispatchTest {
         for (String chain : List.of(
                 "rt::Vehicle.all()->cast(@rt::Car).engineType",
                 "rt::Vehicle.all()->cast(@rt::Car)->size()")) {
-            SQLException ex = assertThrows(SQLException.class, () -> rows(chain), chain);
-            // the product's raise of its kind (W5, 2026-11-16); legend-pure's "Cast exception" sentence is the edge's
-            assertTrue(ex.getMessage().contains(com.legend.sql.RaiseKind.TOKEN), ex.getMessage());
+            com.legend.error.DataError ex = assertThrows(com.legend.error.DataError.class, () -> rows(chain), chain);
+            // the product's raise of its kind (W5, 2026-11-16), which exec read through the statement's sites;
+            // legend-pure's "Cast exception" sentence is the edge's
+            assertTrue(ex.getCause() instanceof com.legend.exec.RaisedErrors.Raised, String.valueOf(ex.getCause()));
         }
     }
 
     @Test
     @DisplayName("match([...]) in chain position dispatches per row")
-    void chainMatch() throws SQLException {
+    void chainMatch() {
         assertEquals(List.of("V8", "electric", "bike"),
                 rows("rt::Vehicle.all()->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike'])"));
     }
 
     @Test
     @DisplayName("match with ROW arms is the union of one filtered, cast branch per arm")
-    void chainMatchWithRowArms() throws SQLException {
+    void chainMatchWithRowArms() {
         assertEquals(List.of("Hatch", "Roadster", "Sedan"),
                 rows("rt::Vehicle.all()->match([c:rt::Car[1]|$c, b:rt::Bicycle[1]|$b]).name")
                         .stream().sorted().toList());
@@ -126,17 +124,18 @@ class ChainTypeDispatchTest {
 
     @Test
     @DisplayName("dispatch over a navigation routed to TWO sets: chain match, map-body match, chain cast")
-    void dispatchOverATwoRouteNavigation() throws SQLException {
+    void dispatchOverATwoRouteNavigation() {
         assertEquals(List.of("V8", "bike"),
                 rows("rt::Owner.all().vehicle->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike'])"));
         assertEquals(List.of("V8", "bike"),
                 rows("rt::Owner.all()->map(o|$o.vehicle->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike']))"));
         assertEquals(List.of("V8"),
                 rows("rt::Owner.all()->filter(o|$o.name == 'ann').vehicle->cast(@rt::Car).engineType"));
-        SQLException ex = assertThrows(SQLException.class,
+        com.legend.error.DataError ex = assertThrows(com.legend.error.DataError.class,
                 () -> rows("rt::Owner.all().vehicle->cast(@rt::Car).engineType"),
                 "bob's vehicle is a bicycle");
-        // the product's raise of its kind (W5, 2026-11-16); legend-pure's "Cast exception" sentence is the edge's
-        assertTrue(ex.getMessage().contains(com.legend.sql.RaiseKind.TOKEN), ex.getMessage());
+        // the product's raise of its kind (W5, 2026-11-16), which exec read through the statement's sites;
+        // legend-pure's "Cast exception" sentence is the edge's
+        assertTrue(ex.getCause() instanceof com.legend.exec.RaisedErrors.Raised, String.valueOf(ex.getCause()));
     }
 }

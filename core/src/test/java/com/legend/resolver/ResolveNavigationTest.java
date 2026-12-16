@@ -6,17 +6,15 @@ import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.spec.SpecCompiler;
+import com.legend.exec.Sessions;
 import com.legend.lowering.Lowerer;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,12 +63,12 @@ class ResolveNavigationTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE P (NAME VARCHAR, CITY VARCHAR, FID INTEGER,"
                     + " BOSS INTEGER, ID INTEGER)");
             st.execute("INSERT INTO P VALUES ('Ann', 'NYC', 1, 2, 1),"
@@ -83,7 +81,7 @@ class ResolveNavigationTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -97,17 +95,20 @@ class ResolveNavigationTest {
         return ResolvedSql.of(MODEL, query, "m::RT");
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    /** {@code sql}'s rows; {@code kinds} names its columns' kinds where the database's report names none the raw
+     *  grid reads (a sum is DuckDB's HUGEINT). */
+    private List<String> exec(String sql, String... kinds) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn);
+                Fixture.Read rs = kinds.length == 0 ? st.read(sql) : st.readAs(sql, kinds)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -123,7 +124,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("11: two properties through one association — ONE join")
-    void twoPropsOneAssociation() throws SQLException {
+    void twoPropsOneAssociation() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " legal: p|$p.employer.legal])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -135,7 +136,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("12: same navigation in filter AND project — ONE join (whole-chain dedup)")
-    void filterAndProjectShareTheJoin() throws SQLException {
+    void filterAndProjectShareTheJoin() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.employer.legal == 'ACME')"
                 + "->project(~[legal: p|$p.employer.legal])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"),
@@ -148,7 +149,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("14: self-association — distinct aliases, right orientation")
-    void selfAssociation() throws SQLException {
+    void selfAssociation() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " bossName: p|$p.boss.name])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -162,7 +163,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("16: embedded navigation — parent-alias column, ZERO joins")
-    void embeddedIsJoinless() throws SQLException {
+    void embeddedIsJoinless() {
         String sql = sqlOf("m::Person.all()->project(~[city: p|$p.addr.city])"
                 + "->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"), sql);
@@ -173,7 +174,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("18: association declared but NOT navigated — ZERO joins")
-    void unNavigatedAssociationCostsNothing() throws SQLException {
+    void unNavigatedAssociationCostsNothing() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name])"
                 + "->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"), sql);
@@ -182,7 +183,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("14b: self-association property2 (to-many) projection EXPLODES with correct orientation")
-    void selfAssociationOtherEnd() throws SQLException {
+    void selfAssociationOtherEnd() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " r: p|$p.reports.name])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -194,7 +195,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("two DIFFERENT associations in one chain — two joins, one SELECT")
-    void twoAssociationsOneChain() throws SQLException {
+    void twoAssociationsOneChain() {
         String sql = sqlOf("m::Person.all()->project(~[legal: p|$p.employer.legal,"
                 + " bossName: p|$p.boss.name])->from(m::RT)");
         assertEquals(2, count(sql, "LEFT OUTER JOIN"), sql);
@@ -205,7 +206,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("toOne()-wrapped navigation is transparent to the path (audit R3)")
-    void toOneWrappedNavigation() throws SQLException {
+    void toOneWrappedNavigation() {
         String sql = sqlOf("m::Person.all()"
                 + "->project(~[legal: p|$p.employer->toOne().legal])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -292,7 +293,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("25a: class-typed Join PM navigated — ONE LEFT JOIN against the target pipeline")
-    void classTypedJoinPmNavigates() throws SQLException {
+    void classTypedJoinPmNavigates() {
         String sql = sqlOfA7("m::P.all()->project(~[name: p|$p.name,"
                 + " legal: p|$p.firm.legal])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -303,7 +304,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("25b: class-typed Join PM NOT navigated — the step strips, ZERO joins")
-    void classTypedJoinPmElides() throws SQLException {
+    void classTypedJoinPmElides() {
         String sql = sqlOfA7("m::P.all()->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"),
                 "un-navigated class slot must cancel (was the A7 lowerer wall):\n" + sql);
@@ -312,7 +313,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("23: multiple nav paths in ONE computed expression")
-    void multiplePathsOneExpression() throws SQLException {
+    void multiplePathsOneExpression() {
         String sql = sqlOf("m::Person.all()->project(~[combo:"
                 + " p|$p.employer.legal + '/' + $p.boss.name])->from(m::RT)");
         assertEquals(2, count(sql, "LEFT OUTER JOIN"), sql);
@@ -351,7 +352,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("15: to-many exists(pred) — correlated EXISTS, no top-level join")
-    void toManyExists() throws SQLException {
+    void toManyExists() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff->exists(s|$s.name == 'Ann'))"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
         assertEquals(0, count(sql, "LEFT OUTER JOIN"), sql);
@@ -362,7 +363,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("15b: to-many isEmpty — NOT EXISTS, executed")
-    void toManyIsEmpty() throws SQLException {
+    void toManyIsEmpty() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff->isEmpty())"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
         assertEquals(1, count(sql, "NOT EXISTS"), sql);
@@ -371,7 +372,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("26: to-one-OPTIONAL class-typed isEmpty — NOT EXISTS (any-multiplicity rule)")
-    void toOneOptionalIsEmpty() throws SQLException {
+    void toOneOptionalIsEmpty() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.employer->isEmpty())"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(1, count(sql, "NOT EXISTS"), sql);
@@ -381,7 +382,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("implicit to-many crossing in a filter — LEFT JOIN row semantics (engine testIn golden)")
-    void filterCrossingJoinsWithRowSemantics() throws SQLException {
+    void filterCrossingJoinsWithRowSemantics() {
         // AUDIT 9: the engine's golden for an implicit crossing is a BARE
         // LEFT JOIN with the predicate in WHERE — result rows DUPLICATE the
         // parent per matching child (the distinct-subselect semi-join is
@@ -395,7 +396,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("projection-position to-many — LEFT JOIN with ROW EXPLOSION")
-    void projectionToManyExplodes() throws SQLException {
+    void projectionToManyExplodes() {
         String sql = sqlOf("m::Firm.all()->project(~[legal: f|$f.legal,"
                 + " who: f|$f.staff.name])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -406,7 +407,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("mixed position: filter and projection SHARE the join (merge-by-identity); WHERE filters the exploded rows")
-    void mixedPositionSameHead() throws SQLException {
+    void mixedPositionSameHead() {
         // Engine merge-by-identity (§A.1): the filter thread and the
         // projection thread reference the same association — ONE join; the
         // filter lands in WHERE over the exploded rows, so only matching
@@ -420,7 +421,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("P02: filter-ONLY to-one navigation — flat LEFT JOIN, never EXISTS (audit R4)")
-    void filterOnlyToOneNavIsFlatJoin() throws SQLException {
+    void filterOnlyToOneNavIsFlatJoin() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.employer.legal == 'ACME')"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"),
@@ -433,7 +434,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("P03: NOT over a to-one filter navigation — SQL NULL semantics (engine parity)")
-    void notOverToOneNavKeepsNullSemantics() throws SQLException {
+    void notOverToOneNavKeepsNullSemantics() {
         String sql = sqlOf("m::Person.all()->filter(p|!($p.employer.legal == 'ACME'))"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(0, count(sql, "EXISTS"), sql);
@@ -451,7 +452,7 @@ class ResolveNavigationTest {
     @Test
     @DisplayName("WINDOW COL in project (real tds.pure:233 col(window, func, name),"
             + " name LAST) — modern windowed extend; hidden inputs restricted away")
-    void windowColProjectDesugars() throws SQLException {
+    void windowColProjectDesugars() {
         String sql = sqlOf("m::Person.all()->project(["
                 + "col(p|$p.name, 'name'), "
                 + "col(window(p|$p.employer.legal), "
@@ -461,12 +462,12 @@ class ResolveNavigationTest {
         // ACME partition {Ann, Cat} sums name lengths 3+3; Bob's NULL
         // employer is its own partition (SQL PARTITION BY null-group)
         assertEquals(List.of("Ann|6", "Bob|3", "Cat|6"),
-                exec(sql).stream().sorted().toList());
+                exec(sql, "String", "Integer").stream().sorted().toList());
     }
 
     @Test
     @DisplayName("AUTO-MAP: the class-terminal hop FLATTENS over the joined source (Firm.all().staff.name)")
-    void autoMapHopChainFolds() throws SQLException {
+    void autoMapHopChainFolds() {
         String sql = sqlOfDriver("m::Firm.all().staff.name");
         // SCALAR flattens ride the projection FUNNEL (LEFT JOIN — the full
         // demand machinery: union dispatch, otherwise, navigate slots);
@@ -478,7 +479,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("AUTO-MAP: ->map(e|scalar) over a hop chain rides the same flatten")
-    void autoMapHopMapComposes() throws SQLException {
+    void autoMapHopMapComposes() {
         String sql = sqlOfDriver("m::Firm.all().staff->map(p|$p.name)");
         assertEquals(1, count(sql, "JOIN"), sql);
         assertEquals(List.of("Ann", "Cat"), exec(sql).stream().sorted().toList());
@@ -486,7 +487,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("AUTO-MAP: scalar filter over the exploded column becomes a relation filter")
-    void autoMapScalarFilterOverExplodedColumn() throws SQLException {
+    void autoMapScalarFilterOverExplodedColumn() {
         String sql = sqlOfDriver("m::Firm.all().staff.name->filter(n|$n == 'Cat')");
         assertEquals(1, count(sql, "JOIN"), sql);
         assertEquals(List.of("Cat"), exec(sql));
@@ -494,7 +495,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("AUTO-MAP: class-RESULT map (->map(f|$f.staff->filter(...))) re-roots at the target")
-    void autoMapClassResultMapReroots() throws SQLException {
+    void autoMapClassResultMapReroots() {
         var r = Lean.run(MODEL,
                 "{| m::Firm.all()->map(f|$f.staff->filter(e|$e.name != 'Ann'))"
                         + "->map(p|$p.name);}", "m::RT", conn);
@@ -506,7 +507,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("AUTO-MAP: explicit project KEEPS parent null rows (engine projection semantics)")
-    void projectKeepsParentNullRows() throws SQLException {
+    void projectKeepsParentNullRows() {
         // project is NOT the flatten: the engine's projection golden keeps
         // firms without staff as null rows via LEFT JOIN — only the
         // class-terminal flatten drops them (pure collection semantics)
@@ -516,7 +517,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("AUTO-MAP: a toOne-headed class chain in root position evaluates (eager-let shape)")
-    void toOneHeadedRootEvaluates() throws SQLException {
+    void toOneHeadedRootEvaluates() {
         // the eager run of `let row = ...->toOne()` — the chain resolver owns
         // the head natives; scalar reads off the binding then evaluate per
         // statement (toOne = the documented pass-through stand-in: a
@@ -531,7 +532,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("P01: scalar isEmpty ACROSS a to-one crossing — IS NULL via the join, not EXISTS")
-    void scalarIsEmptyAcrossToOneCrossing() throws SQLException {
+    void scalarIsEmptyAcrossToOneCrossing() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.employer.legal->isEmpty())"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -543,7 +544,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("P04: OUTER var inside an explicit exists predicate — correlated, no overflow")
-    void outerVarInsideExistsPredicate() throws SQLException {
+    void outerVarInsideExistsPredicate() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff->exists(s|$s.name != $f.legal))"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
         assertEquals(1, count(sql, "EXISTS"), sql);
@@ -553,7 +554,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("emptiness leaf over a to-many crossing — row-level IS NULL through the join")
-    void emptinessLeafOverToManyCrossingIsRowLevel() throws SQLException {
+    void emptinessLeafOverToManyCrossingIsRowLevel() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff.name->isEmpty())"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -564,7 +565,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("21: class-source groupBy with an association-path KEY — GROUP BY the joined column")
-    void classSourceGroupByAssociationKey() throws SQLException {
+    void classSourceGroupByAssociationKey() {
         String sql = sqlOf("m::Person.all()->project(~[legal : p|$p.employer.legal, name : p|$p.name])"
                 + "->groupBy(~legal, ~cnt : x|$x.name : y|$y->count())->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -576,7 +577,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("21b: filter + class-source groupBy — both lambdas through the one funnel")
-    void classSourceGroupByAfterFilter() throws SQLException {
+    void classSourceGroupByAfterFilter() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.name != 'Bob')"
                 + "->project(~[legal : p|$p.employer.legal, name : p|$p.name])"
                 + "->groupBy(~legal, ~cnt : x|$x.name : y|$y->count())->from(m::RT)");
@@ -586,7 +587,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("21c: LEGACY 4-arg class-source groupBy (the plangen form) — desugars and resolves")
-    void legacyClassSourceGroupBy() throws SQLException {
+    void legacyClassSourceGroupBy() {
         String sql = sqlOf("m::Person.all()->groupBy([{p|$p.employer.legal}],"
                 + " [agg({x|$x.name}, {y|$y->count()})], ['legal', 'cnt'])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -595,7 +596,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("relation-space groupBy ABOVE a resolved projection (the corpus shape)")
-    void relationGroupByOverResolvedChain() throws SQLException {
+    void relationGroupByOverResolvedChain() {
         String sql = sqlOf("m::Person.all()->project(~[legal: p|$p.employer.legal])"
                 + "->groupBy(~legal, ~cnt : x|$x : y|$y->count())->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
@@ -604,7 +605,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("implicit EXISTS on != — the negation stays INSIDE: ∃(¬X), never ¬∃(X)")
-    void notEqualCrossingKeepsNegationInsideExists() throws SQLException {
+    void notEqualCrossingKeepsNegationInsideExists() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff.name != 'Ann')"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
         // Engine negation isolation over the JOIN (testInNegated golden:
@@ -621,7 +622,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("negated emptiness over a crossing — row-level through the join")
-    void notOverEmptinessCrossingIsRowLevel() throws SQLException {
+    void notOverEmptinessCrossingIsRowLevel() {
         // not(isNotEmpty(crossing)): the emptiness call substitutes through
         // the JOIN (row-level IS NOT NULL) and the not applies per row —
         // both staffers have names, no row survives.
@@ -651,7 +652,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("3-hop across two associations: boss.employer.legal — 2 chained LEFT joins")
-    void threeHopAcrossTwoAssociations() throws SQLException {
+    void threeHopAcrossTwoAssociations() {
         String sql = sqlOf("m::Person.all()->project(~[n: p|$p.name,"
                 + " bn: p|$p.boss.name, bl: p|$p.boss.employer.legal])->from(m::RT)");
         // boss.name and boss.employer.legal SHARE the boss join (chain dedup);
@@ -664,7 +665,7 @@ class ResolveNavigationTest {
 
     @Test
     @DisplayName("3-hop SELF-association: boss.boss.name — two joins, distinct prefixes")
-    void threeHopSelfAssociation() throws SQLException {
+    void threeHopSelfAssociation() {
         String sql = sqlOf("m::Person.all()->project(~[n: p|$p.name,"
                 + " bb: p|$p.boss.boss.name])->from(m::RT)");
         assertEquals(2, count(sql, "LEFT OUTER JOIN"), sql);
@@ -678,7 +679,7 @@ class ResolveNavigationTest {
             + " slot take the grouped-subselect route (engine"
             + " testDateAggregationWithMax; fails-before: 3 exploded rows"
             + " per kid and the reducer silently dropped)")
-    void embeddedHeadAggregation() throws SQLException {
+    void embeddedHeadAggregation() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name,"
                 + " m: p|$p.kids.age->max()])->from(m::RT)");
         assertTrue(sql.contains("MAX("), sql);

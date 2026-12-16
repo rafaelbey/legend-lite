@@ -4,6 +4,7 @@
 package com.legend.planner;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
@@ -11,7 +12,6 @@ import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,7 +39,7 @@ class TypeToStringTest {
             for (Map.Entry<String, String> c : cases.entrySet()) {
                 ExecutionPlan plan = Compiler.query(Compiler.compileModel(model), c.getKey())
                         .executionPlan(StorelessRuntime.RUNTIME);
-                try (Connection conn = backend.open()) {
+                try (Sessions.Session conn = backend.openSession()) {
                     assertEquals(c.getValue(), PlanCases.write(plan, conn, Map.of(), PlanCases.Written.JSON::writer),
                             backend.type() + ": " + c.getKey());
                 }

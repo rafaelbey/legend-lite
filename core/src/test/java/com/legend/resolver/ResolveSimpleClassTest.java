@@ -7,16 +7,14 @@ import com.legend.Compiler;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.error.MappingResolutionException;
+import com.legend.exec.Sessions;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -70,12 +68,12 @@ class ResolveSimpleClassTest {
             Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T (NAME VARCHAR, AGE INTEGER, ACTIVE INTEGER)");
             st.execute("INSERT INTO T VALUES ('Ann', 25, 1), ('Bob', 35, 1),"
                     + " ('Cat', 45, 0), ('Dan', 55, 1)");
@@ -91,7 +89,7 @@ class ResolveSimpleClassTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -100,17 +98,17 @@ class ResolveSimpleClassTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -136,7 +134,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 1: project only ----
     @Test
     @DisplayName("1: getAll->project — flat SELECT, mapping ~filter present")
-    void projectOnly() throws SQLException {
+    void projectOnly() {
         String sql = sqlOf("m::Person.all()->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals("""
                 SELECT t0.NAME AS name
@@ -149,7 +147,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 2: filter + project ----
     @Test
     @DisplayName("2: getAll->filter->project — ONE flat SELECT, AND-merged WHERE")
-    void filterProject() throws SQLException {
+    void filterProject() {
         // The 3-arg from(): explicit mapping wins (context precedence pin).
         String sql = sqlOf("m::Person.all()->filter(p|$p.age > 30)"
                 + "->project(~[name: p|$p.name, age: p|$p.age])->from(m::M, m::RT)");
@@ -164,7 +162,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 3: mapping ~filter ordering ----
     @Test
     @DisplayName("3: mapping ~filter fires even with no user filter (ordering pin)")
-    void mappingFilterAlone() throws SQLException {
+    void mappingFilterAlone() {
         String sql = sqlOf("m::Person.all()->project(~[age: p|$p.age])->from(m::RT)");
         assertTrue(sql.contains("WHERE t0.ACTIVE = 1"), sql);
         assertEquals(List.of("25", "35", "55"), exec(sql));
@@ -173,7 +171,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 4: dynafunction PM in both positions ----
     @Test
     @DisplayName("4: expression PM (toUpper) inlines in BOTH project and filter")
-    void dynafunctionBothPositions() throws SQLException {
+    void dynafunctionBothPositions() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.nick == 'ANN')"
                 + "->project(~[nick: p|$p.nick])->from(m::RT)");
         assertEquals(1, count(sql, "SELECT"), sql);
@@ -185,7 +183,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 5: enum PM projected ----
     @Test
     @DisplayName("5: enum PM projects as the decode expression (CASE form)")
-    void enumProjected() throws SQLException {
+    void enumProjected() {
         String sql = sqlOf("m::Coded.all()->project(~[label: c|$c.label, code: c|$c.code])"
                 + "->from(m::RT)");
         assertEquals(1, count(sql, "SELECT"), sql);
@@ -196,7 +194,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 6: whole chain stays one select ----
     @Test
     @DisplayName("6: filter->project->sort->limit — still ONE flat SELECT")
-    void wholeChainOneSelect() throws SQLException {
+    void wholeChainOneSelect() {
         String sql = sqlOf("m::Person.all()->filter(p|$p.age > 30)"
                 + "->project(~[name: p|$p.name, age: p|$p.age])"
                 + "->sort(descending(~age))->limit(1)->from(m::RT)");
@@ -224,7 +222,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 8: slot elision (the H2 preview of join cancellation) ----
     @Test
     @DisplayName("8: join-carrying mapping, main-table-only query — ZERO JOIN")
-    void slotElision() throws SQLException {
+    void slotElision() {
         String sql = sqlOf("m::Emp.all()->project(~[name: e|$e.name])->from(m::RT)");
         assertEquals(0, count(sql, "JOIN"),
                 "un-demanded @PF slot must be elided:\n" + sql);
@@ -235,7 +233,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 10 (M-H3a): the demanded slot becomes ONE LEFT JOIN ----
     @Test
     @DisplayName("10: slot-mapped property consumed — exactly ONE LEFT JOIN, flat, prefixed read")
-    void slotDemandJoins() throws SQLException {
+    void slotDemandJoins() {
         String sql = sqlOf("m::Emp.all()->project(~[name: e|$e.name,"
                 + " firmName: e|$e.firmName])->from(m::RT)");
         assertEquals("""
@@ -251,7 +249,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 12 preview: same slot in filter AND project — ONE join ----
     @Test
     @DisplayName("12(slot): filter and project through the same slot share ONE join")
-    void slotSharedAcrossFilterAndProject() throws SQLException {
+    void slotSharedAcrossFilterAndProject() {
         String sql = sqlOf("m::Emp.all()->filter(e|$e.firmName == 'ACME')"
                 + "->project(~[firmName: e|$e.firmName])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"),
@@ -264,7 +262,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 20: sortBy through the slot SHARES the projection's join ----
     @Test
     @DisplayName("20: sortBy($e.firmName) + project of the same path — ONE join (beats-plangen)")
-    void sortBysSharesTheJoin() throws SQLException {
+    void sortBysSharesTheJoin() {
         String sql = sqlOf("m::Emp.all()->sortBy(e|$e.firmName)"
                 + "->project(~[firmName: e|$e.firmName])->from(m::RT)");
         assertEquals(1, count(sql, "LEFT OUTER JOIN"),
@@ -284,7 +282,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 20b: plain object-space sortBy folds flat ----
     @Test
     @DisplayName("20b: object-space sortBy on a scalar property — flat ORDER BY")
-    void objectSpaceSortBy() throws SQLException {
+    void objectSpaceSortBy() {
         String sql = sqlOf("m::Person.all()->sortBy(p|$p.age)"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         assertEquals(1, count(sql, "SELECT"), sql);
@@ -295,7 +293,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 13 (slot variant): two-hop chain — 2 chained LEFT JOINs, flat ----
     @Test
     @DisplayName("13(slot): @PF > @FO chain — two chained LEFT JOINs, one SELECT")
-    void multiHopSlotChain() throws SQLException {
+    void multiHopSlotChain() {
         String sql = sqlOf("m::Emp.all()->project(~[name: e|$e.name,"
                 + " org: e|$e.orgName])->from(m::RT)");
         assertEquals(2, count(sql, "LEFT OUTER JOIN"), sql);
@@ -306,7 +304,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 13b: only the SECOND hop's property consumed pulls BOTH hops ----
     @Test
     @DisplayName("13b: transitive slot demand — hop-2 consumption pulls hop-1's join")
-    void transitiveSlotDemand() throws SQLException {
+    void transitiveSlotDemand() {
         String sql = sqlOf("m::Emp.all()->project(~[org: e|$e.orgName])->from(m::RT)");
         assertEquals(2, count(sql, "LEFT OUTER JOIN"),
                 "hop 2's condition reads hop 1's sub-row — both joins:\n" + sql);
@@ -316,7 +314,7 @@ class ResolveSimpleClassTest {
     // ---- M-H2c: the driver seam — no-from query + driver runtime ----
     @Test
     @DisplayName("H2c: from-less query resolves via the 4-arg execute (the corpus shape)")
-    void driverSeamNoFrom() throws SQLException {
+    void driverSeamNoFrom() {
         var result = Lean.run(MODEL,
                 "m::Person.all()->filter(p|$p.age > 30)->project(~[name: p|$p.name])",
                 "m::RT", conn);
@@ -329,7 +327,7 @@ class ResolveSimpleClassTest {
     // ---- fixture 9: limit family passes through object space ----
     @Test
     @DisplayName("9: object-space limit stacks on the pipeline (limit-not-last isolates: 2 SELECTs)")
-    void objectSpaceLimit() throws SQLException {
+    void objectSpaceLimit() {
         String sql = sqlOf("m::Person.all()->limit(2)"
                 + "->project(~[name: p|$p.name])->from(m::RT)");
         // INTENTIONAL nesting: projection over a limited source isolates

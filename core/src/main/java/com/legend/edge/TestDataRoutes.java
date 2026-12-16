@@ -558,7 +558,8 @@ public final class TestDataRoutes {
         }
 
         @Override
-        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns) {
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                List<com.legend.result.Batch.Unit> units) {
             if (columns.size() != 1) {
                 throw new IllegalStateException("the generator's statement answers one column, not " + columns.size());
             }

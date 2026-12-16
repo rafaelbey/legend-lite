@@ -3,13 +3,12 @@
 
 package com.legend.exec;
 
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,8 +41,8 @@ class MissingValueInComputedColumnTest {
                 """.formatted(backend.connectionBody());
     }
 
-    private static List<List<Object>> run(Connection conn, TestBackend type, String query) throws Exception {
-        try (Statement st = conn.createStatement()) {
+    private static List<List<Object>> run(Sessions.Session conn, TestBackend type, String query) throws Exception {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, STR VARCHAR(10), N INTEGER)");
             st.execute("INSERT INTO T VALUES (1, 'a', 5), (2, NULL, NULL)");
         }
@@ -51,7 +50,7 @@ class MissingValueInComputedColumnTest {
         return r.rows();
     }
 
-    private static void probe(Connection conn, TestBackend type) throws Exception {
+    private static void probe(Sessions.Session conn, TestBackend type) throws Exception {
         // a computed column over a missing value: false, legend-pure's own value (the lowering guards the missing
         // value; plain SQL three-valued logic would give NULL), on every database
         List<List<Object>> rows = run(conn, type, "|#>{h5::db.T}#->extend(~[inA: c|$c.STR->in(['a']), big: c|$c.N > 3])"
@@ -62,7 +61,7 @@ class MissingValueInComputedColumnTest {
         assertEquals(false, rows.get(1).get(1), type + ": a missing value is not in ['a']");
         assertEquals(false, rows.get(1).get(2), type + ": a missing value is not > 3");
         // the same predicates in a filter keep the same rows as legend-pure would (the missing row is out)
-        try (Statement st = conn.createStatement()) {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("DROP TABLE T");
         }
         // (parenthesized: Pure reads binary operators left to right, without precedence)
@@ -74,7 +73,7 @@ class MissingValueInComputedColumnTest {
     @ParameterizedTest(name = "{0}: a computed column over a missing value is false; a filter keeps the same rows")
     @MethodSource("com.legend.testbackend.TestBackends#inProcess")
     void aMissingValueInAComputedColumn(TestBackend backend) throws Exception {
-        try (Connection conn = backend.open()) {
+        try (Sessions.Session conn = backend.openSession()) {
             probe(conn, backend);
         }
     }

@@ -4,6 +4,12 @@
 package com.legend.server;
 
 import com.legend.testing.Lean;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
+import com.legend.testbackend.TestSessions;
+import com.legend.testcases.PostgresReferee;
 
 import com.legend.testcases.PostgresSeed;
 import com.legend.testcases.SqlParity;
@@ -12,12 +18,6 @@ import com.legend.testing.Runfile;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +48,9 @@ class SqlParityPostgresTest {
         Set<String> names = SqlParity.tableNames(tables);
         EmbeddedPostgres pg = EmbeddedPostgres.shared();
         List<String> problems = new ArrayList<>();
-        try (Connection admin = DriverManager.getConnection(pg.jdbcUrl("postgres"))) {
+        try (Sessions.Session admin = TestBackends.of(DatabaseType.Postgres).openSession()) {
+            // Postgres answering for itself, by its own driver, on this session
+            PostgresReferee postgres = PostgresReferee.on(admin);
             PostgresSeed.seed(admin, tables);
             grantToThisAccount(admin, tables);
 
@@ -58,19 +60,18 @@ class SqlParityPostgresTest {
                 if (c.skip() == null && c.check() != null) {
                     // a statement that writes a table, and the query that reads what it wrote, in a transaction
                     // rolled back after
-                    admin.setAutoCommit(false);
+                    TestSessions.begin(admin);
                     try {
-                        SqlParity.Answer written = written(admin, c.sql());
+                        SqlParity.Answer written = postgres.written(c.sql());
                         live.put(SqlParity.key(c), written);
                         if (written instanceof SqlParity.Rows) {
-                            live.put(SqlParity.key(c) + SqlParity.CHECK, answer(admin, c.check()));
+                            live.put(SqlParity.key(c) + SqlParity.CHECK, postgres.answer(c.check()));
                         }
                     } finally {
-                        admin.rollback();
-                        admin.setAutoCommit(true);
+                        TestSessions.rollback(admin);
                     }
                 } else if (c.skip() == null) {
-                    live.put(SqlParity.key(c), answer(admin, c.sql()));
+                    live.put(SqlParity.key(c), postgres.answer(c.sql()));
                 }
             }
             String snap = System.getProperty("sql.parity.snap");
@@ -104,13 +105,12 @@ class SqlParityPostgresTest {
 
                 @Override
                 public void begin() throws Exception {
-                    admin.setAutoCommit(false);
+                    TestSessions.begin(admin);
                 }
 
                 @Override
                 public void rollback() throws Exception {
-                    admin.rollback();
-                    admin.setAutoCommit(true);
+                    TestSessions.rollback(admin);
                 }
             };
             for (SqlParity.Case c : cases) {
@@ -123,49 +123,17 @@ class SqlParityPostgresTest {
         assertTrue(problems.isEmpty(), problems.size() + " problems:\n" + String.join("\n", problems));
     }
 
-    /** What Postgres answers {@code sql}, a statement that writes a table: its count of rows (one column,
-     *  {@code count}), the rows it returns (RETURNING), or its error; a failed statement leaves the transaction to its
-     *  rollback. */
-    private static SqlParity.Answer written(Connection pg, String sql) {
-        try (Statement s = pg.createStatement()) {
-            if (s.execute(sql)) {
-                // (RETURNING: the rows it returns)
-                try (ResultSet rs = s.getResultSet()) {
-                    return new SqlParity.Rows(SqlParity.grid(rs));
-                }
-            }
-            long count = s.getLargeUpdateCount();
-            return new SqlParity.Rows(new SqlParity.Grid(List.of("count"), List.of(List.of((Object) count))));
-        } catch (SQLException e) {
-            String message = e.getMessage() == null ? "" : e.getMessage().split("\n")[0];
-            return new SqlParity.Rejected(e.getSQLState() == null ? "" : e.getSQLState(), message);
-        }
-    }
-
-    /** What Postgres answers {@code sql}: its rows, or its error. */
-    private static SqlParity.Answer answer(Connection pg, String sql) {
-        try (Statement s = pg.createStatement(); ResultSet rs = s.executeQuery(sql)) {
-            return new SqlParity.Rows(SqlParity.grid(rs));
-        } catch (SQLException e) {
-            String message = e.getMessage() == null ? "" : e.getMessage().split("\n")[0];
-            return new SqlParity.Rejected(e.getSQLState() == null ? "" : e.getSQLState(), message);
-        }
-    }
-
     /** A connection with {@code auth: Test} logs in as this operating-system account (as SqlIslandPostgresTest):
      *  it needs a login role that reads the tables. */
-    private static void grantToThisAccount(Connection admin, List<SqlParity.Table> tables) throws SQLException {
+    private static void grantToThisAccount(Sessions.Session admin, List<SqlParity.Table> tables) {
         String user = System.getProperty("user.name");
         String account = "\"" + user.replace("\"", "\"\"") + "\"";
-        try (PreparedStatement exists = admin.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")) {
-            exists.setString(1, user);
-            try (ResultSet r = exists.executeQuery(); Statement s = admin.createStatement()) {
-                if (!r.next()) {
-                    s.execute("CREATE ROLE " + account + " LOGIN");
-                }
-                for (SqlParity.Table t : tables) {
-                    s.execute("GRANT SELECT ON " + t.name() + " TO " + account);
-                }
+        try (Fixture s = Fixture.on(admin)) {
+            if (s.readBound("SELECT 1 FROM pg_roles WHERE rolname = ?", user).rows().isEmpty()) {
+                s.execute("CREATE ROLE " + account + " LOGIN");
+            }
+            for (SqlParity.Table t : tables) {
+                s.execute("GRANT SELECT ON " + t.name() + " TO " + account);
             }
         }
     }

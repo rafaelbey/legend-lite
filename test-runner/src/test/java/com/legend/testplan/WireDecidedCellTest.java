@@ -9,14 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
+import com.legend.exec.Sessions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.dialect.SqlDialect;
+import com.legend.testbackend.Fixture;
 
-import java.sql.Connection;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -46,14 +47,14 @@ class WireDecidedCellTest {
                 Multiplicity.Bounded.ONE);
     }
 
-    private static void battery(Connection conn, com.legend.model.ConnectionDefinition.DatabaseType type,
+    private static void battery(Sessions.Session conn, com.legend.model.ConnectionDefinition.DatabaseType type,
             SqlDialect dialect) throws Exception {
-        conn.createStatement().execute("create table t(\"id\" varchar(200))");
-        conn.createStatement().execute("insert into t values ('7')");
-        conn.createStatement().execute("insert into t values ('a''b')");
-        conn.createStatement().execute("insert into t values (null)");
-        conn.createStatement().execute("create table n(\"id\" integer)");
-        conn.createStatement().execute("insert into n values (7)");
+        Fixture.on(conn).execute("create table t(\"id\" varchar(200))");
+        Fixture.on(conn).execute("insert into t values ('7')");
+        Fixture.on(conn).execute("insert into t values ('a''b')");
+        Fixture.on(conn).execute("insert into t values (null)");
+        Fixture.on(conn).execute("create table n(\"id\" integer)");
+        Fixture.on(conn).execute("insert into n values (7)");
         // a String-declared column stamped INTEGER (the store's declaration): the cell is the database's kind
         // a present null cell spells lite's bare null (C5 step C, C-2, 2026-11-17: the TDSNull sentinel gone)
         assertEquals(java.util.Set.of("'7'", "'a\\'b'", com.legend.lowering.CanonicalRenderSql.NULL_CELL), java.util.Set.copyOf(cells(conn, dialect, "t")),
@@ -62,14 +63,14 @@ class WireDecidedCellTest {
     }
 
     /** The grid canon's cells of {@code SELECT id FROM table}, its column declared String and stamped INTEGER. */
-    private static List<String> cells(Connection conn, SqlDialect dialect, String table) throws Exception {
+    private static List<String> cells(Sessions.Session conn, SqlDialect dialect, String table) throws Exception {
         var w = CanonWrapSql.wrapTdsCanon(plan(SqlType.Scalar.INTEGER, table),
                 (Type.RelationType) grid(Type.Primitive.STRING).type());
         assertEquals(null, w.declineReason());
         List<String> out = new java.util.ArrayList<>();
-        try (var s = conn.createStatement(); var r = s.executeQuery(dialect.render(w.plan()))) {
+        try (var s = Fixture.on(conn); var r = s.read(dialect.render(w.plan()))) {
             while (r.next()) {
-                out.add(r.getString(CanonWrapSql.CELL_CANON + "0"));
+                out.add(r.text(CanonWrapSql.CELL_CANON + "0"));
             }
         }
         return out;
@@ -79,7 +80,7 @@ class WireDecidedCellTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("com.legend.testbackend.TestBackends#inProcess")
     void eachDatabaseTellsItsKind(com.legend.testbackend.TestBackend backend) throws Exception {
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             battery(c, backend.type(), backend.dialect());
         }
     }

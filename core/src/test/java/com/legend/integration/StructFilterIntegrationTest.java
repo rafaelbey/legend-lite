@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,13 +20,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class StructFilterIntegrationTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
@@ -38,7 +37,7 @@ public class StructFilterIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: filter struct collection with exists, extract .legalName (match p1)")
-    void testExistsInSelectFilterLegalName() throws SQLException {
+    void testExistsInSelectFilterLegalName() {
         // Exact PCT expression: filter firms where any employee has lastName == 'p1', then get legalName
         // Expected: only firm 'f' has an employee with lastName 'p1'
         var result = executeRelation(
@@ -60,7 +59,7 @@ public class StructFilterIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: filter struct collection with exists, extract .legalName (match p3)")
-    void testExistsInSelectFilterLegalNameP3() throws SQLException {
+    void testExistsInSelectFilterLegalNameP3() {
         // Same structure, but filter where lastName == 'p3'
         // Expected: both firms have an employee with lastName matching:
         //   f2 has p3 (firstName='p3',lastName='p3')
@@ -84,7 +83,7 @@ public class StructFilterIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: filter struct collection with exists, no match")
-    void testExistsInSelectFilterNoMatch() throws SQLException {
+    void testExistsInSelectFilterNoMatch() {
         // Filter where lastName == 'nonexistent' — no firm matches
         var result = executeRelation(
                 "|[^meta::pure::functions::collection::tests::model::CO_Firm(" +
@@ -103,7 +102,7 @@ public class StructFilterIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: simple struct filter without exists")
-    void testStructFilterSimpleProperty() throws SQLException {
+    void testStructFilterSimpleProperty() {
         // Simpler case: filter struct collection by direct property, then extract
         var result = executeRelation(
                 "|[^meta::pure::functions::collection::tests::model::CO_Firm(" +

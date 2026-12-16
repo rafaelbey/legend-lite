@@ -51,10 +51,27 @@ public final class ProductRun {
     public static ExecutionPlan run(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
             Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution)
             throws IOException {
-        // a receiver of the caller's is told the answer here, before the plan's run opens: it plans nothing
-        try (var callbacks = com.legend.base.RunScope.callingBack()) {
+        return run(plan, sessions, planSessions, establish, values, output, batchRows, execution,
+                new com.legend.base.RunControl());
+    }
+
+    /** {@link #run(ExecutionPlan, SessionSource, PlanSessions.Source, Establish, Map, Output, int, java.util.UUID)},
+     *  the run under {@code control}: data its caller sets and the run reads, deciding no value, by which another
+     *  thread of the caller's may stop it (the serving path's step 3, 2026-12-12; D7 of its plan, ruled 2026-12-13:
+     *  one more thing a run's entry takes, beside its data). */
+    public static ExecutionPlan run(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
+            Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution,
+            com.legend.base.RunControl control) throws IOException {
+        // the run bounded by its connections' query timeouts before any session of it is opened, so a wait for one is
+        // bounded too (the serving path's follow-up, ruled 2026-12-13: "1 - B yes")
+        PlanRunner.bound(plan, control);
+        // a receiver of the caller's is told the answer here, before the plan's run opens: it plans nothing; and the
+        // run's control is this thread's from here, so a wait for a database the run opens before its run enters is
+        // stopped with it (the serving path's D27; the round 9 audit of PR #276, must-fix 1)
+        try (var serving = com.legend.base.RunScope.serving(control);
+                var callbacks = com.legend.base.RunScope.callingBack()) {
             ResultSink sink = output.writerFor(plan, execution);
-            runCalledBack(plan, sessions, planSessions, establish, values, sink, batchRows, execution);
+            runCalledBack(plan, sessions, planSessions, establish, values, sink, batchRows, execution, control);
         }
         return plan;
     }
@@ -82,28 +99,36 @@ public final class ProductRun {
      *  Output, int, java.util.UUID)}): lite's own execute route (the edge program's H7, 2026-11-17). */
     public static ExecutionPlan onProjectDatabases(ExecutionPlan plan, @com.legend.base.Nullable String admittedSources,
             Map<String, ?> values, Output output, java.util.UUID execution) throws IOException {
+        return onProjectDatabases(plan, admittedSources, values, output, execution, new com.legend.base.RunControl());
+    }
+
+    /** {@link #onProjectDatabases(ExecutionPlan, String, Map, Output, java.util.UUID)}, the run under {@code control}
+     *  (the serving path's step 3: the server's request's, which its transport stops). */
+    public static ExecutionPlan onProjectDatabases(ExecutionPlan plan, @com.legend.base.Nullable String admittedSources,
+            Map<String, ?> values, Output output, java.util.UUID execution, com.legend.base.RunControl control)
+            throws IOException {
         return run(plan, PlanSessions.PROJECT_DATABASES, PlanSessions.admitting(PlanSessions.shared(),
                 SourceAdmission.configured(admittedSources).onTheServer()), Establish.DECLARED_SETUP, values, output,
-                com.legend.result.Batcher.DEFAULT_CAPACITY, execution);
+                com.legend.result.Batcher.DEFAULT_CAPACITY, execution, control);
     }
 
     /** {@link #run} inside the scope that refuses planning while the caller's sessions are opened. */
     private static void runCalledBack(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
-            Establish establish, Map<String, ?> values, ResultSink sink, int batchRows, java.util.UUID execution)
-            throws IOException {
+            Establish establish, Map<String, ?> values, ResultSink sink, int batchRows, java.util.UUID execution,
+            com.legend.base.RunControl control) throws IOException {
         // a write on the caller's session, its declared setup established, is established as a read is: the program's
         // target's acquisition loads run on the session first (A5, 2026-11-10: until then the caller's session refused
         // them, so a write never read its declared test data)
         boolean establishedOnTheCallers = establish == Establish.DECLARED_SETUP
                 && sessions instanceof SessionSource.Given;
         if (!plan.writes() && !plan.sendsTheAnswer()) {
-            PlanRunner.stream(plan, values, NOTHING_SENT, sink, batchRows, execution);
+            PlanRunner.stream(plan, values, NOTHING_SENT, sink, batchRows, execution, control);
             return;
         }
         ExecutionPlan.Target target = plan.writes() ? home(plan) : plan.answerSql().target();
         if (plan.writes() && !establishedOnTheCallers
                 && !(target.database() instanceof ExecutionPlan.Database.System)) {
-            PlanRunner.stream(plan, values, planSessions, sink, batchRows, execution);
+            PlanRunner.stream(plan, values, planSessions, sink, batchRows, execution, control);
             return;
         }
         if (target.database() instanceof ExecutionPlan.Database.System) {
@@ -112,7 +137,7 @@ public final class ProductRun {
             // caller's session, which holds no catalog
             try (SystemDatabase.Leases leases = SystemDatabase.leases()) {
                 PlanRunner.stream(plan, values, PlanSessions.admitting(PlanSessions.system(leases),
-                        planSessions.admitted()), sink, batchRows, execution);
+                        planSessions.admitted()), sink, batchRows, execution, control);
             }
             return;
         }
@@ -134,7 +159,8 @@ public final class ProductRun {
                 }
             };
             // the caller's admission of live sources holds on the answer's session too (L6, 2026-11-10)
-            PlanRunner.stream(plan, values, PlanSessions.admitting(on, planSessions.admitted()), sink, batchRows, execution);
+            PlanRunner.stream(plan, values, PlanSessions.admitting(on, planSessions.admitted()), sink, batchRows,
+                    execution, control);
         }
     }
 

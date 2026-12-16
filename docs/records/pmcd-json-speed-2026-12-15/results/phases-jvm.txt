@@ -1,0 +1,7 @@
+=== JVM (JDK 25.0.4, the build's own), after: 15 runs after a warm-up ===
+Json.parse         min 32 ms, median 33 ms   [33 33 33 33 33 33 33 33 33 91 33 33 32 33 33]
+upgrade            min 14 ms, median 15 ms   [16 21 15 15 14 15 15 15 15 16 16 15 15 15 15]
+ModelReader.read   min 35 ms, median 36 ms   [37 36 37 37 38 37 36 36 36 36 35 35 37 36 36]
+parse+read         min 67 ms, median 69 ms   [68 69 68 111 69 69 70 70 69 68 68 68 70 69 67]
+compileModel       min 97 ms, median 102 ms   [110 103 101 101 99 97 116 101 102 103 98 104 114 101 107]
+compileFailures    min 210 ms, median 231 ms   [235 240 214 250 233 234 231 236 227 215 237 214 210 226 230]

@@ -83,6 +83,8 @@ COMPAT_TEST_SRCS = [
     "src/test/java/com/legend/testplan/JudgeJsonTest.java",
     "src/test/java/com/legend/testplan/NumberKindsEdgeTest.java",
     "src/test/java/com/legend/testplan/RenderedTextEdgeTest.java",
+    # BodyRouterParityTest's stub of the SQL replay referee, its own file (phase 4.4, 2026-12-15)
+    "src/test/java/com/legend/testplan/StubReferee.java",
     "src/test/java/com/legend/testplan/TestPlanJsonRoundTripTest.java",
 ]
 
@@ -152,6 +154,8 @@ COMPAT_GUARD_SRCS = [
     "src/test/java/com/legend/SystemRawSqlLedgerTest.java",
     "src/test/java/com/legend/SystemSqlTextRatchetTest.java",
     "src/test/java/com/legend/SystemTerminalRowsFrozenTest.java",
+    # the tests that still hold JDBC, counted over the system (the serving path's phase 4, 2026-12-15)
+    "src/test/java/com/legend/SystemTestsHoldSessionsCensusTest.java",
     "src/test/java/com/legend/SystemTestLaneOrderGuardrailTest.java",
     "src/test/java/com/legend/SystemWriterCarriageGuardTest.java",
     # (SystemNativeCallStampGuardTest and core's NativeCallStampGuardTest: gone 2026-12-02 with their subject, the
@@ -211,6 +215,9 @@ GENERIC_ARCHITECTURE_RULES = [
     # 2026-12-02: a select of a method the class does not have fails the engine's discovery)
     # what an edition swapped, read by no main class of any module (2026-12-03)
     "nothingDecidesByWhatAnEditionSwapped",
+    # a comparison's provenance (TypedNativeCall.bodyOf) read by no main class of any module but through theQuerysOwn,
+    # its two pre-mark rebuilds excepted (2026-12-10, heavy failures A1's follow-up)
+    "aComparisonsProvenanceIsAskedOneQuestion",
     "noJdbcTypeInAPublicSignatureOutsideTheSeam",
     # no main class of any module extends or implements a dialect outside its package (the one-edition program's raw-SQL
     # build, 2026-12-04)

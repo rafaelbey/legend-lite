@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,13 +30,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -49,7 +48,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat two TDS with same schema")
-        void testConcatSameSchema() throws SQLException {
+        void testConcatSameSchema() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -69,7 +68,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat then filter keeps matching rows from both sides")
-        void testConcatFilter() throws SQLException {
+        void testConcatFilter() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -90,7 +89,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat then sort by name")
-        void testConcatSort() throws SQLException {
+        void testConcatSort() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -112,7 +111,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat of sorted, limited sides keeps each side's own slice")
-        void testConcatLimitedSides() throws SQLException {
+        void testConcatLimitedSides() {
             // a union's branch has no ORDER BY or LIMIT of its own in SQL: each side is a subselect
             var result = executeRelation("""
                     |#TDS
@@ -203,7 +202,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat two class queries with same type")
-        void testConcatSameClass() throws SQLException {
+        void testConcatSameClass() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 30)
@@ -248,7 +247,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat→distinct on specific column")
-        void testConcatDistinct() throws SQLException {
+        void testConcatDistinct() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -268,7 +267,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat→rename→filter chain")
-        void testConcatRenameFilter() throws SQLException {
+        void testConcatRenameFilter() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -294,7 +293,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat single-row TDS")
-        void testConcatSingleRow() throws SQLException {
+        void testConcatSingleRow() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -313,7 +312,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chained 3-way concat")
-        void testConcatThreeWay() throws SQLException {
+        void testConcatThreeWay() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -338,7 +337,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat preserves duplicates (UNION ALL, not UNION)")
-        void testConcatPreservesDuplicates() throws SQLException {
+        void testConcatPreservesDuplicates() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -365,7 +364,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("homogeneous integer list concat")
-        void testConcatIntLists() throws SQLException {
+        void testConcatIntLists() {
             var result = executeRelation(
                     "|[1, 2, 3]->meta::pure::functions::collection::concatenate([4, 5])");
             var values = result.values();
@@ -376,7 +375,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("homogeneous string list concat")
-        void testConcatStringLists() throws SQLException {
+        void testConcatStringLists() {
             var result = executeRelation(
                     "|['a', 'b']->meta::pure::functions::collection::concatenate(['c', 'd'])");
             var values = result.values();
@@ -385,7 +384,7 @@ public class ConcatenateFlattenCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mixed-type list concat (int + string)")
-        void testConcatMixedType() throws SQLException {
+        void testConcatMixedType() {
             var result = executeRelation(
                     "|[1, 2, 3]->meta::pure::functions::collection::concatenate(['a', 'b'])");
             var values = result.values();

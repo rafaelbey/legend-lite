@@ -14,7 +14,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -42,11 +41,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VerdictWorld2ConsistencyTest {
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
     static void open() throws Exception {
-        conn = TestBackends.platform().open();
+        conn = TestBackends.platform().openSession();
     }
 
     @AfterAll

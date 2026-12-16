@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,12 +56,12 @@ class RoutedChainKeyTest {
             Runtime u::RT { mappings: [u::M]; }
             """).formatted(UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE srcT (pk INTEGER, fk INTEGER)");
             st.execute("CREATE TABLE bT1 (pk INTEGER, fk INTEGER)");
             st.execute("CREATE TABLE bT2 (pk INTEGER, fk INTEGER)");
@@ -79,7 +77,7 @@ class RoutedChainKeyTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -87,17 +85,17 @@ class RoutedChainKeyTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -107,7 +105,7 @@ class RoutedChainKeyTest {
 
     @Test
     @DisplayName("chained route: the arm carries its mid, the navigator reads one link key")
-    void chainedRouteReadsOneLinkKey() throws SQLException {
+    void chainedRouteReadsOneLinkKey() {
         String sql = sqlOf("u::A.all()->project([a|$a.pk, a|$a.b.pk], ['a_pk', 'b_pk'])"
                 + "->from(u::M, u::RT)");
         assertEquals(List.of("1|11", "2|22"), exec(sql + " ORDER BY 1"), sql);

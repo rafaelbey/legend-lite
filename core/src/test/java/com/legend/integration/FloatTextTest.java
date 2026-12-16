@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,7 +34,7 @@ class FloatTextTest {
     void aFloatsTextIsSixDecimalsTrimmed() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             // a whole value keeps one fraction digit (S311 amended, the user's ruling of 2026-11-23, "I think we do it
             // as 2.0"; B2a, 2026-11-24)
             assertEquals(List.of("1.5", "2.0", "-1.25", "1234567.89", "100000000000000000000.0"),
@@ -65,7 +65,7 @@ class FloatTextTest {
     void aFloatsTextInAnEdgeQueryIsLitesOwn() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (String query : List.of("|0.000000013421->toString()", "|1.3421e-8->toString()", "|1.3421e8->toString()",
                     "|17.000->toString()", "|(1.0 / 3.0)->toString()")) {
                 assertEquals(scalar(model, c, query), edge(model, c, query), backend.name() + " " + query);
@@ -124,7 +124,7 @@ class FloatTextTest {
         }
     }
 
-    private static String edge(String model, Connection c, String query) throws Exception {
+    private static String edge(String model, Sessions.Session c, String query) throws Exception {
         return Lean.runAt(model, query, StorelessRuntime.RUNTIME, LaneFloor.backend(), com.legend.testing.EdgeDoors.PURE).rows()
                 .get(0).get(0).toString();
     }
@@ -134,7 +134,7 @@ class FloatTextTest {
     // replacement is a row of legend-engine's table: edge.EngineFloatTextRowTest holds the same SQL, and the corpus's
     // validation showcase the answer, "Quantity not in range: 1000000".)
 
-    private static String scalar(String model, Connection c, String query) throws Exception {
+    private static String scalar(String model, Sessions.Session c, String query) throws Exception {
         return Lean.run(model, query, StorelessRuntime.RUNTIME, c).rows().get(0).get(0).toString();
     }
 

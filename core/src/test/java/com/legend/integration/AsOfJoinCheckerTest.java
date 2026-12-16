@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -37,13 +36,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -56,7 +55,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("basic time-based asOf join with timestamps — verifies matched values")
-        void testBasicAsOfJoinTimestamps() throws SQLException {
+        void testBasicAsOfJoinTimestamps() {
             var result = executeRelation("""
                     #TDS
                         trade_id, trade_time:DateTime
@@ -86,7 +85,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("basic integer-based asOf join — verifies matched values")
-        void testBasicAsOfJoinIntegers() throws SQLException {
+        void testBasicAsOfJoinIntegers() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -114,7 +113,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join with no matching right rows — left preserved with NULLs")
-        void testAsOfJoinNoMatch() throws SQLException {
+        void testAsOfJoinNoMatch() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -134,7 +133,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join against empty right table")
-        void testAsOfJoinEmptyRight() throws SQLException {
+        void testAsOfJoinEmptyRight() {
             var result = executeRelation("""
                     #TDS
                         id, event_time:Integer
@@ -160,7 +159,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join single row each side — match verified")
-        void testAsOfJoinSingleRowMatch() throws SQLException {
+        void testAsOfJoinSingleRowMatch() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -180,7 +179,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join single row each side — no match gives NULLs")
-        void testAsOfJoinSingleRowNoMatch() throws SQLException {
+        void testAsOfJoinSingleRowNoMatch() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -208,7 +207,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName(">= operator — includes exact match")
-        void testGreaterThanEqualOperator() throws SQLException {
+        void testGreaterThanEqualOperator() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -236,7 +235,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName(">= with timestamps — includes exact time match")
-        void testGreaterThanEqualTimestamps() throws SQLException {
+        void testGreaterThanEqualTimestamps() {
             var result = executeRelation("""
                     #TDS
                         trade_id, trade_time:DateTime
@@ -260,7 +259,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("< operator — left time before right time")
-        void testLessThanOperator() throws SQLException {
+        void testLessThanOperator() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -289,7 +288,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("<= operator — includes exact match from above")
-        void testLessThanEqualOperator() throws SQLException {
+        void testLessThanEqualOperator() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -326,7 +325,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join with symbol key — timestamp match — verifies per-symbol matching")
-        void testAsOfJoinWithKeyConditionTimestamps() throws SQLException {
+        void testAsOfJoinWithKeyConditionTimestamps() {
             var result = executeRelation("""
                     #TDS
                         trade_id, symbol, trade_time:DateTime
@@ -359,7 +358,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join with key — integer time match — verifies closest within key group")
-        void testAsOfJoinWithKeyConditionIntegers() throws SQLException {
+        void testAsOfJoinWithKeyConditionIntegers() {
             var result = executeRelation("""
                     #TDS
                         trade_id, symbol, trade_time
@@ -386,7 +385,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOf join with key — no match in key group → NULLs")
-        void testAsOfJoinKeyNoMatch() throws SQLException {
+        void testAsOfJoinKeyNoMatch() {
             var result = executeRelation("""
                     #TDS
                         trade_id, symbol, trade_time
@@ -414,7 +413,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("overlapping columns — match+key+prefix (5-param) — verifies prefixed values")
-        void testAsOfJoinOverlappingWithPrefix() throws SQLException {
+        void testAsOfJoinOverlappingWithPrefix() {
             var result = executeRelation("""
                     #TDS
                         symbol, ts, value
@@ -451,7 +450,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("non-overlapping schemas — no prefix needed")
-        void testAsOfJoinNonOverlapping() throws SQLException {
+        void testAsOfJoinNonOverlapping() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -491,7 +490,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("partial overlap — only overlapping columns get prefix")
-        void testAsOfJoinPartialOverlapPrefix() throws SQLException {
+        void testAsOfJoinPartialOverlapPrefix() {
             var result = executeRelation("""
                     #TDS
                         symbol, ts, name
@@ -526,7 +525,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("match+key with prefix (5-param variant)")
-        void testAsOfJoinMatchKeyWithPrefix() throws SQLException {
+        void testAsOfJoinMatchKeyWithPrefix() {
             var result = executeRelation("""
                     #TDS
                         symbol, ts, qty
@@ -567,7 +566,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOfJoin then filter — verifies filtered values")
-        void testAsOfJoinThenFilter() throws SQLException {
+        void testAsOfJoinThenFilter() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -593,7 +592,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOfJoin then select — verifies selected columns and values")
-        void testAsOfJoinThenSelect() throws SQLException {
+        void testAsOfJoinThenSelect() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -618,7 +617,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter then asOfJoin — only active rows participate")
-        void testFilterThenAsOfJoin() throws SQLException {
+        void testFilterThenAsOfJoin() {
             var result = executeRelation("""
                     #TDS
                         id, event_time, active
@@ -646,7 +645,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOfJoin then sort — verifies sort order with values")
-        void testAsOfJoinThenSort() throws SQLException {
+        void testAsOfJoinThenSort() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -677,7 +676,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("asOfJoin then extend — computes derived column from join result")
-        void testAsOfJoinThenExtend() throws SQLException {
+        void testAsOfJoinThenExtend() {
             var result = executeRelation("""
                     #TDS
                         id, event_time, qty
@@ -708,7 +707,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("custom lambda param names")
-        void testCustomLambdaParamNames() throws SQLException {
+        void testCustomLambdaParamNames() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -730,7 +729,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("both sides empty → empty result")
-        void testBothSidesEmpty() throws SQLException {
+        void testBothSidesEmpty() {
             var result = executeRelation("""
                     #TDS
                         id, event_time:Integer
@@ -745,7 +744,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple right matches — picks closest, verifies value")
-        void testMultipleMatchesPicksClosest() throws SQLException {
+        void testMultipleMatchesPicksClosest() {
             var result = executeRelation("""
                     #TDS
                         id, event_time:DateTime
@@ -767,7 +766,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("all left rows match same right row — all get same value")
-        void testAllMatchSameRightRow() throws SQLException {
+        void testAllMatchSameRightRow() {
             var result = executeRelation("""
                     #TDS
                         id, event_time
@@ -801,7 +800,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
          *  and a star over it answers the join's own columns, never the pass's. */
         @Test
         @DisplayName("keys and >=: one window pass, the join's own columns, each row's match")
-        void oneWindowPassTheJoinsOwnColumns() throws SQLException {
+        void oneWindowPassTheJoinsOwnColumns() {
             String query = """
                     #TDS
                         id, k, event_time
@@ -861,7 +860,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
          *  database without one answered both. */
         @Test
         @DisplayName("keys and >=, two quotes at the matched time: one row, the greatest, on every database")
-        void tiedRightRowsAnswerOneTheGreatest() throws SQLException {
+        void tiedRightRowsAnswerOneTheGreatest() {
             var result = executeRelation("""
                     #TDS
                         id, k, event_time
@@ -891,7 +890,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
          *  an older quote. */
         @Test
         @DisplayName("a condition of the right side alone: the greatest of the quotes it keeps")
-        void aRightSideConditionFiltersBeforeTheGreatestIsKept() throws SQLException {
+        void aRightSideConditionFiltersBeforeTheGreatestIsKept() {
             var result = executeRelation("""
                     #TDS
                         id, k, event_time
@@ -916,7 +915,7 @@ public class AsOfJoinCheckerTest extends AbstractDatabaseTest {
          *  read scalars alone and kept the one the database chose. */
         @Test
         @DisplayName("quotes tied but for a decimal: the greater decimal is kept")
-        void aDecimalBreaksTheTie() throws SQLException {
+        void aDecimalBreaksTheTie() {
             var result = executeRelation("""
                     #TDS
                         id, k, event_time

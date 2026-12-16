@@ -38,7 +38,7 @@ public final class JsonRowsWriter implements ResultSink {
     }
 
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
         List<Named> named = new java.util.ArrayList<>(columns.size());
         for (ExecutionPlan.Column c : columns) {
             // a column's name as the plan states it: a pivot's generated name bare (the user's ruling of 2026-11-10,

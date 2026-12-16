@@ -647,20 +647,45 @@ public sealed interface Type permits
             // duplicates; engine-lite's map-keyed schema silently last-wins — both
             // classes of silent wrongness become unrepresentable here). Checker-level
             // sites (schema UNION, colspec arrays) pre-check for friendlier messages.
-            java.util.Set<String> seen = new java.util.HashSet<>();
+            String repeated = firstRepeatedName(columns);
+            if (repeated != null) {
+                throw new IllegalArgumentException(
+                        "duplicate column '" + repeated + "' in relation type");
+            }
+            String dynRepeated = firstRepeatedName(dynamicColumns);
+            if (dynRepeated != null) {
+                throw new IllegalArgumentException(
+                        "duplicate dynamic (pivot template) column '" + dynRepeated + "'");
+            }
+        }
+
+        /** Up to this many columns, {@link #firstRepeatedName} compares each name with the ones before it. */
+        private static final int FEW_COLUMNS = 16;
+
+        /** The name of the first column, in order, that an earlier column of {@code columns} already has; null when
+         *  every name differs. A few columns are compared pairwise, more through a set sized for them: the typer
+         *  builds a relation type for every relation it types, and the two sets each one built were a measured share
+         *  of a large model's compile in the browser's module (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/). */
+        private static @com.legend.base.Nullable String firstRepeatedName(List<Column> columns) {
+            int n = columns.size();
+            if (n <= FEW_COLUMNS) {
+                for (int i = 1; i < n; i++) {
+                    String name = columns.get(i).name();
+                    for (int j = 0; j < i; j++) {
+                        if (columns.get(j).name().equals(name)) {
+                            return name;
+                        }
+                    }
+                }
+                return null;
+            }
+            java.util.Set<String> seen = new java.util.HashSet<>(n * 4 / 3 + 1);
             for (Column c : columns) {
                 if (!seen.add(c.name())) {
-                    throw new IllegalArgumentException(
-                            "duplicate column '" + c.name() + "' in relation type");
+                    return c.name();
                 }
             }
-            java.util.Set<String> dynSeen = new java.util.HashSet<>();
-            for (Column c : dynamicColumns) {
-                if (!dynSeen.add(c.name())) {
-                    throw new IllegalArgumentException(
-                            "duplicate dynamic (pivot template) column '" + c.name() + "'");
-                }
-            }
+            return null;
         }
 
         @Override

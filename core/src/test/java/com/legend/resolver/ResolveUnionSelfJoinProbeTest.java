@@ -3,16 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Rows;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,7 +60,7 @@ class ResolveUnionSelfJoinProbeTest {
 
     @Test
     @DisplayName("union self-join: per-pair route matrix into the same union")
-    void unionSelfJoin() throws SQLException {
+    void unionSelfJoin() {
         String sql = sqlOf("u::Person.all()"
                 + "->project([p|$p.lastName, p|$p.manager.lastName],"
                 + " ['Name','manager'])->from(u::M, u::RT)");
@@ -70,14 +68,14 @@ class ResolveUnionSelfJoinProbeTest {
         // cross-set routes find no one with a different last name; a join that lost its condition would pair Smith
         // and Brown)
         List<List<Object>> rows = new ArrayList<>();
-        try (Connection c = TestBackends.platform().open(); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.platform().openSession(); Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE P1 (ID INTEGER PRIMARY KEY, lastName_s1 VARCHAR(200))");
             st.execute("CREATE TABLE P2 (ID INTEGER PRIMARY KEY, lastName_s2 VARCHAR(200))");
             st.execute("INSERT INTO P1 VALUES (1, 'Smith'), (3, 'Brown')");
             st.execute("INSERT INTO P2 VALUES (2, 'Jones')");
-            try (ResultSet rs = st.executeQuery(sql)) {
+            try (Fixture.Read rs = st.read(sql)) {
                 while (rs.next()) {
-                    rows.add(java.util.Arrays.asList(rs.getString(1), rs.getString(2)));
+                    rows.add(java.util.Arrays.asList(rs.text(1), rs.text(2)));
                 }
             }
         }

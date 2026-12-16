@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Program;
@@ -8,8 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 
 import static com.legend.integration.MetamodelQueryFunctionsTest.MODEL;
@@ -26,22 +25,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class MetamodelQueryFunctionsAssertsTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
     @Test
     @DisplayName("an if whose runtime condition reads a metamodel table words an assert's message under every judge,"
             + " read only where it fails")
-    void aRuntimeIfOverATableWordsAnAssertsMessage() throws SQLException {
+    void aRuntimeIfOverATableWordsAnAssertsMessage() {
         String model = StorelessRuntime.with(MODEL, LaneFloor.backend().type());
         for (com.legend.testplan.PlanningOptions.JudgeMode judge : com.legend.testplan.PlanningOptions.JudgeMode.values()) {
             com.legend.testdoor.ExecuteOptions options = com.legend.testdoor.ExecuteOptions.NONE.withJudgeMode(judge);

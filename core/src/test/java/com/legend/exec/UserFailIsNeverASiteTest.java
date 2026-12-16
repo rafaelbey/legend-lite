@@ -37,8 +37,8 @@ class UserFailIsNeverASiteTest {
         assertTrue(!plan.answerSql().sites().isEmpty(), "the statement declares a site: " + plan.answerSql());
         StringWriter out = new StringWriter();
         com.legend.error.DataError raised = assertThrows(com.legend.error.DataError.class, () -> {
-            try (java.sql.Connection c = backend.open()) {
-                PlanRunner.stream(plan, Map.of(), PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+            try (Sessions.Session c = backend.openSession()) {
+                PlanRunner.stream(plan, Map.of(), PlanSessions.of(c),
                         PlanCases.Written.JSON.writer(out, plan.answerShape()), java.util.UUID.randomUUID());
             }
         });

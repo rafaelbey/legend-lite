@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,13 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FloatCarrierExactTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
@@ -43,8 +42,6 @@ class FloatCarrierExactTest extends AbstractDatabaseTest {
         } catch (com.legend.sql.DialectCapability unsupported) {
             assertTrue(String.valueOf(unsupported.getMessage()).contains("list encoding"), unsupported.getMessage());
             return;
-        } catch (SQLException e) {
-            throw new AssertionError(e);
         }
         assertEquals(exact, ((Number) v).doubleValue(), query);
     }

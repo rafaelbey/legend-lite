@@ -10,7 +10,6 @@ import com.legend.platform.Feature;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.List;
 import java.util.Set;
 
@@ -46,7 +45,7 @@ class SubstringRangeTest {
     void substringAndIndexOfArePures() throws Exception {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
-            try (Connection c = backend.open()) {
+            try (Sessions.Session c = backend.openSession()) {
                 Lean.Result r = Lean.established(model, "|p::Party.all()->project(~[a: p|$p.name->substring(0, 3),"
                         + " b: p|$p.name->substring(1), c: p|$p.name->substring(8), d: p|$p.name->indexOf('r'),"
                         + " e: p|$p.name->indexOf('zz'), f: p|$p.name->indexOf('i', 4)])", "p::RT", c);
@@ -61,7 +60,7 @@ class SubstringRangeTest {
             String model = MODEL.formatted(backend.type());
             // a start below 0; an end past the length (8); an end before the start; the 1-argument form past the end
             for (String call : List.of("substring(-1)", "substring(0, 9)", "substring(4, 2)", "substring(9)")) {
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     var e = assertThrows(com.legend.error.DataError.class, () -> Lean.established(model,
                             "|p::Party.all()->project(~[s: p|$p.name->" + call + "])", "p::RT", c), backend.type() + ": " + call);
                     assertEquals(com.legend.error.ErrorKind.SUBSTRING_OUT_OF_RANGE, e.kind(), backend.type() + ": " + call);
@@ -82,14 +81,14 @@ class SubstringRangeTest {
             String model = MODEL.formatted(backend.type());
             for (String range : OUT_OF_RANGE) {
                 // substr, Pure's synonym of substring: the same rule
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     var e = assertThrows(com.legend.error.DataError.class, () -> Lean.established(model,
                             "|p::Party.all()->project(~[s: p|$p.name->substr" + range + "])", "p::RT", c),
                             backend.type() + ": substr" + range);
                     assertEquals(com.legend.error.ErrorKind.SUBSTRING_OUT_OF_RANGE, e.kind(), backend.type() + ": substr" + range);
                 }
                 // substring under CORRECT_SQL_SUBSTRING_INDEXING: the flag selects the same rule
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     var e = assertThrows(com.legend.error.DataError.class, () -> Lean.run(model,
                             "|'Meridian'->substring" + range, "p::RT", c, FLAGGED),
                             backend.type() + ": flagged substring" + range);
@@ -97,7 +96,7 @@ class SubstringRangeTest {
                             backend.type() + ": flagged substring" + range);
                 }
             }
-            try (Connection c = backend.open()) {
+            try (Sessions.Session c = backend.openSession()) {
                 assertEquals("eri", Lean.run(model, "|'Meridian'->substring(1, 4)", "p::RT", c, FLAGGED).one(),
                         String.valueOf(backend.type()));
             }
@@ -109,13 +108,13 @@ class SubstringRangeTest {
         for (var backend : TestBackends.inProcess()) {
             // a second row whose id (9) is past its text's length (2): the index is the row's own column
             String model = MODEL.formatted(backend.type()).replace("1,Meridian\\n", "1,Meridian\\n9,Al\\n");
-            try (Connection c = backend.open()) {
+            try (Sessions.Session c = backend.openSession()) {
                 Lean.Result r = Lean.established(model, "|p::Party.all()->filter(p|$p.id == 1)->project(~[a: p|$p.name"
                         + "->substring($p.id), b: p|$p.name->substring(0, $p.id)])", "p::RT", c);
                 assertEquals(List.of(List.of("eridian", "M")), r.rows(), backend.type() + ": " + r.text());
             }
             for (String call : List.of("substring($p.id)", "substring(0, $p.id)")) {
-                try (Connection c = backend.open()) {
+                try (Sessions.Session c = backend.openSession()) {
                     var e = assertThrows(com.legend.error.DataError.class, () -> Lean.established(model,
                             "|p::Party.all()->project(~[s: p|$p.name->" + call + "])", "p::RT", c), backend.type() + ": " + call);
                     assertEquals(com.legend.error.ErrorKind.SUBSTRING_OUT_OF_RANGE, e.kind(), backend.type() + ": " + call);
@@ -128,7 +127,7 @@ class SubstringRangeTest {
     void anEmptySearchPastTheEndFindsTheLength() throws Exception {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
-            try (Connection c = backend.open()) {
+            try (Sessions.Session c = backend.openSession()) {
                 // Java's String.indexOf clamps from to [0, the length]: 'Meridian' is 8 long
                 Lean.Result r = Lean.established(model, "|p::Party.all()->project(~[a: p|$p.name->indexOf('', 20),"
                         + " b: p|$p.name->indexOf('', 3), c: p|$p.name->indexOf('', -2), d: p|$p.name->indexOf('n', 20),"

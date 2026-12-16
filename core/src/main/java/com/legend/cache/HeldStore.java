@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 /**
  * Values HELD by their users, keyed by content {@link Hash} -- Invariant 3's home for a store whose entries live exactly
  * as long as someone holds them (a compiled model while a planner over it lives: docs/DATACUBE_MODEL_DESIGN_2026_10_10.md
- * §9). Content-keyed like {@link ContentStore} and {@link HandleStore} (the caller hashes the value's DEFINITION, so an
+ * §9). Content-keyed like {@link ContentStore} and the kept databases' keeper ({@code exec.Keeper}) (the caller hashes the value's DEFINITION, so an
  * edited definition is another entry and never a stale one), with what holding needs and they must not grow:
  *
  * <ul>
@@ -22,14 +22,14 @@ import java.util.function.Supplier;
  *       the store is bounded by its holders, not by a size or an age.</li>
  *   <li><b>A build outside the lock</b>: a value that takes seconds to build (a model's compile) holds up no one --
  *       neither another key's hold nor a use of a value held already. Two holders racing on one new key may both build;
- *       the first to finish is kept and the other's value dropped (HandleStore.getOrOpenSlowly's rule, with no futures,
+ *       the first to finish is kept and the other's value dropped (the rule of the handle store that was, with no futures,
  *       so it stays TeaVM's).</li>
  *   <li><b>One user at a time per entry</b>: {@link #with} runs under the entry's own lock, for values not safe to use
  *       from two threads at once (a compiled model's typing caches are plain maps). A use begun before its handle is
  *       released finishes on the value it began with.</li>
  * </ul>
  *
- * <p>GENERIC on purpose, as {@link HandleStore} is: the value's type stays with its owner, never in this package. An
+ * <p>GENERIC on purpose, as {@code exec.Keeper}'s kinds are: the value's type stays with its owner, never in this package. An
  * instance is its owner's -- a host that holds models makes one; a host that holds nothing (the server) makes none.
  */
 public final class HeldStore<T> {

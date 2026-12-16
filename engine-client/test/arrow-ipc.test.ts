@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
-import { arrowIpcStream } from '../src/arrow-ipc.ts';
+import { arrowIpcEnd, arrowIpcStream } from '../src/arrow-ipc.ts';
 import { DuckDbEngine, type ArrowishConnection } from '../src/duckdb.ts';
 import { startNodeDuckDb } from '../src/node-require.ts';
 import { inRun } from '../src/run-frame.ts';
@@ -42,5 +42,40 @@ describe('rows a page makes, as Arrow', () => {
     assert.throws(() => arrowIpcStream(1, { n: { integers: () => 2 ** 31 } }), /row 0: 2147483648 is not a 32-bit whole number/);
     assert.throws(() => arrowIpcStream(2, { n: { integers: (i) => i + 0.5 } }), /row 0: 0.5 is not a 32-bit whole number/);
     assert.throws(() => arrowIpcStream(1, { t: { text: ['a'], pick: () => 1 } }), /row 0: no value 1 of 1/);
+  });
+});
+
+// lite's query/run answer in Arrow ends with its status after Arrow's own end marker (the serving path's step 7)
+describe("the status lite's Arrow answer ends with", () => {
+  const stream = arrowIpcStream(3, { n: { integers: (i) => i } });
+  const ended = (status: string): Uint8Array => {
+    const text = new TextEncoder().encode(status);
+    const body = new Uint8Array(stream.length + text.length);
+    body.set(stream);
+    body.set(text, stream.length);
+    return body;
+  };
+
+  it('a whole answer: its row count', () => {
+    assert.deepEqual(arrowIpcEnd(ended('{"end":"whole","rows":3}')), { end: 'whole', rows: 3 });
+  });
+
+  it('a failed answer: its rows so far and its error', () => {
+    assert.deepEqual(arrowIpcEnd(ended('{"end":"failed","rows":2,"error":{"kind":"data","message":"m"}}')),
+      { end: 'failed', rows: 2, error: { kind: 'data', message: 'm' } });
+  });
+
+  it('none: a stream with nothing after its end marker, one cut short, bytes after a marker in its rows', () => {
+    assert.equal(arrowIpcEnd(stream), undefined);
+    assert.equal(arrowIpcEnd(stream.subarray(0, stream.length - 8)), undefined);
+    assert.equal(arrowIpcEnd(stream.subarray(0, 10)), undefined);
+    assert.equal(arrowIpcEnd(new Uint8Array([1, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 7, 0, 3])), undefined);
+  });
+
+  it('a status in another shape is refused by name', () => {
+    for (const status of ['{"end":"whole"}', '{"end":"partly","rows":1}', '{"end":"whole","rows":1,"error":{}}',
+      '{"end":"failed","rows":1}', '{"end":"whole","rows":-1}', '{"end":"whole","rows":1,"id":"x"}']) {
+      assert.throws(() => arrowIpcEnd(ended(status)), /not the status lite's Arrow answer ends with/, status);
+    }
   });
 });

@@ -17,8 +17,6 @@ import com.legend.testplan.PlanningOptions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -541,16 +539,14 @@ class GeneratedTestDataProgramTest {
         // a fresh, seeded session per judge (isolated BOTH runs each judge's plan alone; the orchestrator's (b'), 2026-11-17)
         // the seed's text rendered before the run (the runtime wall: a run renders nothing)
         List<String> seed = CsvSeed.sqls(CSV, "t::DB", ctx, backend.dialect());
-        com.legend.exec.Sessions.Opener seeded = () -> {
-            Connection c = backend.open(style);   // the style's database (the audit's J22, 2026-11-17)
-            try (Statement s = c.createStatement()) {
-                for (String sql : seed) {
-                    s.execute(sql);
-                }
-                s.execute("INSERT INTO PERSON (ID, NAME, MANAGERID) VALUES (6, '', 1)");
-            }
-            return com.legend.testbackend.RecordingConnection.wrap(c, sent);
-        };
+        // the style's database (the audit's J22, 2026-11-17), seeded, every statement of the run on it recorded
+        com.legend.exec.Sessions.Opener seeded = com.legend.testbackend.TestSessions.recordingOpener(
+                () -> backend.openSession(style), s -> {
+                    for (String sql : seed) {
+                        s.execute(sql);
+                    }
+                    s.execute("INSERT INTO PERSON (ID, NAME, MANAGERID) VALUES (6, '', 1)");
+                }, sent);
         com.legend.testexecutionplan.AssertListener listener = new com.legend.testexecutionplan.AssertListener() {
             @Override
             public void verdict(String assertName, boolean pass, @com.legend.base.Nullable String detail) {

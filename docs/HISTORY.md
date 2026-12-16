@@ -377,7 +377,6 @@ entry; the rest of each (logs, censuses, step records) is in git history like ev
 - `docs/PRELUDE_MODULE_HOMEWORK_2026_09_08.md` — Landed homework; its prelude tenets T1-T5 are language-neutral. Its lasting content is in docs/WORLD_MAP.md §8b.
 - `docs/PURE_LIBRARY_SPIKE_2026_10_27.md` — Spike concluded and converted; its result and two typer findings belong in the timeseries design. Its lasting content is in docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md §5.8.
 - `docs/PYTHON_ASKS_DATACUBE_2026_10_15.md` — Twin-removal log done (PR #42 and after); the one-rulebook rule is DataCube architecture. Its lasting content is in docs/DATACUBE_ONE_APP_DESIGN_2026_10_11.md §16.
-- `docs/SERVER_PROGRAM_2026_09_26.md` — Paused since 2026-09-29; its rulings are warehouse architecture invariants. Its lasting content is in docs/architecture/README.md §5 (the server rulings).
 - `docs/SQLITE_BACKEND.md` — Measured SQLite behavior (no types, CAST never fails, non-stock driver, json_each) is dialect-port input; pre-build scaffolding is stale. Its lasting content is in docs/backends/sqlite.md (moved and trimmed; section numbers kept).
 - `docs/SQLTEXT_ROW_VERDICT_CHARTER.md` — 46 KB charter and log; its one-sentence rule still governs SQL-text asserts. Its lasting content is in docs/architecture/testing.md §6.
 - `docs/STAMP_DISCIPLINE_PROGRAM.md` — 128KB program log; one invariant and one representation rule are language-neutral. Its lasting content is in docs/architecture/backend.md §3.

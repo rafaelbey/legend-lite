@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,13 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) {
             connection.close();
         }
@@ -32,7 +31,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
     // ==================== Previously Passing Tests ====================
 
     @Test
-    void testTypeOf() throws SQLException {
+    void testTypeOf() {
         // real pure's type(1) is the Integer type (engine-lite's DuckDB
         // 'INTEGER' was a dialect leak)
         var result = executeRelation("|1->type()");
@@ -40,111 +39,111 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
     }
 
     @Test
-    void testRem() throws SQLException {
+    void testRem() {
         var result = executeRelation("|10->rem(3)");
         assertEquals(1L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testToRadians() throws SQLException {
+    void testToRadians() {
         var result = executeRelation("|180->toRadians()");
         double value = ((Number) result.rows().get(0).get(0)).doubleValue();
         assertEquals(Math.PI, value, 0.0001);
     }
 
     @Test
-    void testToDegrees() throws SQLException {
+    void testToDegrees() {
         var result = executeRelation("|3.14159265359->toDegrees()");
         double value = ((Number) result.rows().get(0).get(0)).doubleValue();
         assertEquals(180.0, value, 0.1);
     }
 
     @Test
-    void testSign() throws SQLException {
+    void testSign() {
         var result = executeRelation("|-5->sign()");
         assertEquals(-1L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testReverseString() throws SQLException {
+    void testReverseString() {
         var result = executeRelation("|'hello'->reverseString()");
         assertEquals("olleh", result.rows().get(0).get(0));
     }
 
     @Test
-    void testContains() throws SQLException {
+    void testContains() {
         var result = executeRelation("|['hello', 'world']->contains('world')");
         assertEquals(true, result.rows().get(0).get(0));
     }
 
     @Test
-    void testStartsWith() throws SQLException {
+    void testStartsWith() {
         var result = executeRelation("|'hello'->startsWith('hel')");
         assertEquals(true, result.rows().get(0).get(0));
     }
 
     @Test
-    void testEndsWith() throws SQLException {
+    void testEndsWith() {
         var result = executeRelation("|'hello'->endsWith('lo')");
         assertEquals(true, result.rows().get(0).get(0));
     }
 
     @Test
-    void testLevenshteinDistance() throws SQLException {
+    void testLevenshteinDistance() {
         var result = executeRelation("|'hello'->levenshteinDistance('hallo')");
         assertEquals(1L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testBitAnd() throws SQLException {
+    void testBitAnd() {
         var result = executeRelation("|12->bitAnd(10)");
         assertEquals(8L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testBitOr() throws SQLException {
+    void testBitOr() {
         var result = executeRelation("|12->bitOr(10)");
         assertEquals(14L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testBitXor() throws SQLException {
+    void testBitXor() {
         var result = executeRelation("|12->bitXor(10)");
         assertEquals(6L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testBitShiftLeft() throws SQLException {
+    void testBitShiftLeft() {
         var result = executeRelation("|1->bitShiftLeft(4)");
         assertEquals(16L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testBitShiftRight() throws SQLException {
+    void testBitShiftRight() {
         var result = executeRelation("|16->bitShiftRight(2)");
         assertEquals(4L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testMonthNumber() throws SQLException {
+    void testMonthNumber() {
         var result = executeRelation("|%2024-06-15->monthNumber()");
         assertEquals(6L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testDayNumber() throws SQLException {
+    void testDayNumber() {
         var result = executeRelation("|%2024-06-15->dayOfMonth()");
         assertEquals(15L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testYear() throws SQLException {
+    void testYear() {
         var result = executeRelation("|%2024-06-15->year()");
         assertEquals(2024L, ((Number) result.rows().get(0).get(0)).longValue());
     }
 
     @Test
-    void testHash() throws SQLException {
+    void testHash() {
         var result = executeRelation("|'test'->hashCode()");
         assertNotNull(result.rows().get(0).get(0));
     }
@@ -153,28 +152,28 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |0->sinh()")
-    void testPctSinh0() throws SQLException {
+    void testPctSinh0() {
         var result = executeRelation("|0->meta::pure::functions::math::sinh()");
         assertEquals(0.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |3->sinh()")
-    void testPctSinh3() throws SQLException {
+    void testPctSinh3() {
         var result = executeRelation("|3->meta::pure::functions::math::sinh()");
         assertEquals(Math.sinh(3), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |sinh(-3.14)")
-    void testPctSinhNeg() throws SQLException {
+    void testPctSinhNeg() {
         var result = executeRelation("|meta::pure::functions::math::sinh(-3.14)");
         assertEquals(Math.sinh(-3.14), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |sinh eval(0)")
-    void testPctSinhEval() throws SQLException {
+    void testPctSinhEval() {
         var result = executeRelation("|meta::pure::functions::math::sinh_Number_1__Float_1_->meta::pure::functions::lang::eval(0)");
         assertEquals(0.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
@@ -183,28 +182,28 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |0->cosh()")
-    void testPctCosh0() throws SQLException {
+    void testPctCosh0() {
         var result = executeRelation("|0->meta::pure::functions::math::cosh()");
         assertEquals(1.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |2->cosh()")
-    void testPctCosh2() throws SQLException {
+    void testPctCosh2() {
         var result = executeRelation("|2->meta::pure::functions::math::cosh()");
         assertEquals(Math.cosh(2), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |cosh(-3.14)")
-    void testPctCoshNeg() throws SQLException {
+    void testPctCoshNeg() {
         var result = executeRelation("|meta::pure::functions::math::cosh(-3.14)");
         assertEquals(Math.cosh(-3.14), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |cosh eval(0)")
-    void testPctCoshEval() throws SQLException {
+    void testPctCoshEval() {
         var result = executeRelation("|meta::pure::functions::math::cosh_Number_1__Float_1_->meta::pure::functions::lang::eval(0)");
         assertEquals(1.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
@@ -213,28 +212,28 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |0->tanh()")
-    void testPctTanh0() throws SQLException {
+    void testPctTanh0() {
         var result = executeRelation("|0->meta::pure::functions::math::tanh()");
         assertEquals(0.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |3->tanh()")
-    void testPctTanh3() throws SQLException {
+    void testPctTanh3() {
         var result = executeRelation("|3->meta::pure::functions::math::tanh()");
         assertEquals(Math.tanh(3), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |tanh(-3.14)")
-    void testPctTanhNeg() throws SQLException {
+    void testPctTanhNeg() {
         var result = executeRelation("|meta::pure::functions::math::tanh(-3.14)");
         assertEquals(Math.tanh(-3.14), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |tanh eval(0)")
-    void testPctTanhEval() throws SQLException {
+    void testPctTanhEval() {
         var result = executeRelation("|meta::pure::functions::math::tanh_Number_1__Float_1_->meta::pure::functions::lang::eval(0)");
         assertEquals(0.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
@@ -243,7 +242,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |1->cot()")
-    void testPctCot1() throws SQLException {
+    void testPctCot1() {
         var result = executeRelation("|1->meta::pure::functions::math::cot()");
         assertEquals(1.0 / Math.tan(1.0), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
@@ -252,14 +251,14 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |0->cbrt()")
-    void testPctCbrt0() throws SQLException {
+    void testPctCbrt0() {
         var result = executeRelation("|0->meta::pure::functions::math::cbrt()");
         assertEquals(0.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |cbrt eval(27)")
-    void testPctCbrtEval27() throws SQLException {
+    void testPctCbrtEval27() {
         var result = executeRelation("|meta::pure::functions::math::cbrt_Number_1__Float_1_->meta::pure::functions::lang::eval(27)");
         assertEquals(3.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
@@ -268,14 +267,14 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: ltrim")
-    void testPctLtrim() throws SQLException {
+    void testPctLtrim() {
         var result = executeRelation("|' A Simple Text To Trim    '->meta::pure::functions::string::ltrim()");
         assertEquals("A Simple Text To Trim    ", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: rtrim")
-    void testPctRtrim() throws SQLException {
+    void testPctRtrim() {
         var result = executeRelation("|' A Simple Text To Trim    '->meta::pure::functions::string::rtrim()");
         assertEquals(" A Simple Text To Trim", result.rows().get(0).get(0));
     }
@@ -284,14 +283,14 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |'hello'->matches('hello')")
-    void testPctMatchesExact() throws SQLException {
+    void testPctMatchesExact() {
         var result = executeRelation("|'hello'->meta::pure::functions::string::matches('hello')");
         assertEquals(true, result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'abc'->matches('[a-z][a-z][a-z][a-z]')")
-    void testPctMatchesCharClass() throws SQLException {
+    void testPctMatchesCharClass() {
         var result = executeRelation("|'abc'->meta::pure::functions::string::matches('[a-z][a-z][a-z][a-z]')");
         assertEquals(false, result.rows().get(0).get(0));
     }
@@ -300,28 +299,28 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |''->toUpperFirstCharacter()")
-    void testPctToUpperFirstEmpty() throws SQLException {
+    void testPctToUpperFirstEmpty() {
         var result = executeRelation("|''->meta::pure::functions::string::toUpperFirstCharacter()");
         assertEquals("", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'1isOne'->toUpperFirstCharacter()")
-    void testPctToUpperFirstDigit() throws SQLException {
+    void testPctToUpperFirstDigit() {
         var result = executeRelation("|'1isOne'->meta::pure::functions::string::toUpperFirstCharacter()");
         assertEquals("1isOne", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'xOxOxOx'->toUpperFirstCharacter()")
-    void testPctToUpperFirstLower() throws SQLException {
+    void testPctToUpperFirstLower() {
         var result = executeRelation("|'xOxOxOx'->meta::pure::functions::string::toUpperFirstCharacter()");
         assertEquals("XOxOxOx", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'XoXoXoX'->toUpperFirstCharacter()")
-    void testPctToUpperFirstUpper() throws SQLException {
+    void testPctToUpperFirstUpper() {
         var result = executeRelation("|'XoXoXoX'->meta::pure::functions::string::toUpperFirstCharacter()");
         assertEquals("XoXoXoX", result.rows().get(0).get(0));
     }
@@ -330,28 +329,28 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |''->toLowerFirstCharacter()")
-    void testPctToLowerFirstEmpty() throws SQLException {
+    void testPctToLowerFirstEmpty() {
         var result = executeRelation("|''->meta::pure::functions::string::toLowerFirstCharacter()");
         assertEquals("", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'1isOne'->toLowerFirstCharacter()")
-    void testPctToLowerFirstDigit() throws SQLException {
+    void testPctToLowerFirstDigit() {
         var result = executeRelation("|'1isOne'->meta::pure::functions::string::toLowerFirstCharacter()");
         assertEquals("1isOne", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'xOxOxOx'->toLowerFirstCharacter()")
-    void testPctToLowerFirstLower() throws SQLException {
+    void testPctToLowerFirstLower() {
         var result = executeRelation("|'xOxOxOx'->meta::pure::functions::string::toLowerFirstCharacter()");
         assertEquals("xOxOxOx", result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |'XoXoXoX'->toLowerFirstCharacter()")
-    void testPctToLowerFirstUpper() throws SQLException {
+    void testPctToLowerFirstUpper() {
         var result = executeRelation("|'XoXoXoX'->meta::pure::functions::string::toLowerFirstCharacter()");
         assertEquals("xoXoXoX", result.rows().get(0).get(0));
     }
@@ -360,14 +359,14 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |'John Smith'->jaroWinklerSimilarity('John Smith')")
-    void testPctJaroWinklerSame() throws SQLException {
+    void testPctJaroWinklerSame() {
         var result = executeRelation("|'John Smith'->meta::pure::functions::string::jaroWinklerSimilarity('John Smith')");
         assertEquals(1.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
     @DisplayName("PCT: |'John Smith'->jaroWinklerSimilarity('Jane Smith')")
-    void testPctJaroWinklerDiff() throws SQLException {
+    void testPctJaroWinklerDiff() {
         var result = executeRelation("|'John Smith'->meta::pure::functions::string::jaroWinklerSimilarity('Jane Smith')");
         double value = ((Number) result.rows().get(0).get(0)).doubleValue();
         assertTrue(value > 0.5 && value < 1.0, "Similarity should be between 0.5 and 1.0, got: " + value);
@@ -377,7 +376,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |'a'->hashCode()")
-    void testPctHashCode() throws SQLException {
+    void testPctHashCode() {
         var result = executeRelation("|'a'->meta::pure::functions::hash::hashCode()");
         assertNotNull(result.rows().get(0).get(0));
     }
@@ -386,7 +385,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |%2015-04-15T17:09:21.398+0000->hasDay()")
-    void testPctHasDay() throws SQLException {
+    void testPctHasDay() {
         var result = executeRelation("|%2015-04-15T17:09:21.398+0000->meta::pure::functions::date::hasDay()");
         assertEquals(true, result.rows().get(0).get(0));
     }
@@ -395,7 +394,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |%2015-04-15T17:09:21.398+0000->hasSecond()")
-    void testPctHasSecond() throws SQLException {
+    void testPctHasSecond() {
         var result = executeRelation("|%2015-04-15T17:09:21.398+0000->meta::pure::functions::date::hasSecond()");
         assertEquals(true, result.rows().get(0).get(0));
     }
@@ -404,7 +403,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |%2015-04-15T17:09:21.398+0000->hasSubsecond()")
-    void testPctHasSubsecond() throws SQLException {
+    void testPctHasSubsecond() {
         var result = executeRelation("|%2015-04-15T17:09:21.398+0000->meta::pure::functions::date::hasSubsecond()");
         assertEquals(true, result.rows().get(0).get(0));
     }
@@ -413,7 +412,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |%2015-04-15T17:09:21.398+0000->hasSubsecondWithAtLeastPrecision(1)")
-    void testPctHasSubsecondWithAtLeastPrecision() throws SQLException {
+    void testPctHasSubsecondWithAtLeastPrecision() {
         var result = executeRelation("|%2015-04-15T17:09:21.398+0000->meta::pure::functions::date::hasSubsecondWithAtLeastPrecision(1)");
         assertEquals(true, result.rows().get(0).get(0));
     }
@@ -422,7 +421,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |[]->removeDuplicates()")
-    void testPctRemoveDuplicatesEmpty() throws SQLException {
+    void testPctRemoveDuplicatesEmpty() {
         var result = executeRelation("|[]->meta::pure::functions::collection::removeDuplicates()");
         // Empty list should return empty
         assertNotNull(result);
@@ -430,14 +429,14 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |[1, 2, 1, 3, 1, 3, 3, 2]->removeDuplicates()")
-    void testPctRemoveDuplicatesIntegers() throws SQLException {
+    void testPctRemoveDuplicatesIntegers() {
         var result = executeRelation("|[1, 2, 1, 3, 1, 3, 3, 2]->meta::pure::functions::collection::removeDuplicates()");
         assertNotNull(result.rows().get(0).get(0));
     }
 
     @Test
     @DisplayName("PCT: |[1, 2, 1, 3, 1, 3, 3, 2]->removeDuplicates(eq)")
-    void testPctRemoveDuplicatesWithEq() throws SQLException {
+    void testPctRemoveDuplicatesWithEq() {
         var result = executeRelation("|[1, 2, 1, 3, 1, 3, 3, 2]->meta::pure::functions::collection::removeDuplicates(meta::pure::functions::boolean::eq_Any_1__Any_1__Boolean_1_)");
         assertNotNull(result.rows().get(0).get(0));
     }
@@ -446,7 +445,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: |[1, 2, '1', '3', 1, 3, '3', 2]->removeDuplicatesBy(toString)")
-    void testPctRemoveDuplicatesBy() throws SQLException {
+    void testPctRemoveDuplicatesBy() {
         var result = executeRelation("|[1, 2, '1', '3', 1, 3, '3', 2]->meta::pure::functions::collection::removeDuplicatesBy(x: meta::pure::metamodel::type::Any[1]|$x->meta::pure::functions::string::toString())");
         assertNotNull(result.rows().get(0).get(0));
     }
@@ -454,55 +453,55 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
     // ==================== Shorthand tests (simple) ====================
 
     @Test
-    void testSinhSimple() throws SQLException {
+    void testSinhSimple() {
         var result = executeRelation("|1.0->sinh()");
         assertEquals(Math.sinh(1.0), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
-    void testCoshSimple() throws SQLException {
+    void testCoshSimple() {
         var result = executeRelation("|1.0->cosh()");
         assertEquals(Math.cosh(1.0), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
-    void testTanhSimple() throws SQLException {
+    void testTanhSimple() {
         var result = executeRelation("|1.0->tanh()");
         assertEquals(Math.tanh(1.0), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
-    void testCotSimple() throws SQLException {
+    void testCotSimple() {
         var result = executeRelation("|1.0->cot()");
         assertEquals(1.0 / Math.tan(1.0), ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
-    void testCbrtSimple() throws SQLException {
+    void testCbrtSimple() {
         var result = executeRelation("|27.0->cbrt()");
         assertEquals(3.0, ((Number) result.rows().get(0).get(0)).doubleValue(), 0.0001);
     }
 
     @Test
-    void testLeftSimple() throws SQLException {
+    void testLeftSimple() {
         var result = executeRelation("|'hello'->left(3)");
         assertEquals("hel", result.rows().get(0).get(0));
     }
 
     @Test
-    void testRightSimple() throws SQLException {
+    void testRightSimple() {
         var result = executeRelation("|'hello'->right(3)");
         assertEquals("llo", result.rows().get(0).get(0));
     }
 
     @Test
-    void testSplitSimple() throws SQLException {
+    void testSplitSimple() {
         var result = executeRelation("|'a,b,c'->split(',')");
         assertNotNull(result.rows().get(0).get(0));
     }
 
     @Test
-    void testRemoveDuplicatesSimple() throws SQLException {
+    void testRemoveDuplicatesSimple() {
         var result = executeRelation("|[1, 2, 2, 3, 3, 3]->removeDuplicates()");
         assertNotNull(result.rows().get(0).get(0));
     }
@@ -513,7 +512,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testGroupByCastAfterAgg")
-    void testPctRelationGroupByCastAfterAgg() throws SQLException {
+    void testPctRelationGroupByCastAfterAgg() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp\n" +
@@ -545,7 +544,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testGroupByCastBeforeAgg")
-    void testPctRelationGroupByCastBeforeAgg() throws SQLException {
+    void testPctRelationGroupByCastBeforeAgg() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp\n" +
@@ -577,7 +576,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPCastAggWithPartitionWindow")
-    void testPctRelationOLAPCastAggWithPartitionWindow() throws SQLException {
+    void testPctRelationOLAPCastAggWithPartitionWindow() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp, name\n" +
@@ -613,7 +612,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPAggCastWithPartitionWindow")
-    void testPctRelationOLAPAggCastWithPartitionWindow() throws SQLException {
+    void testPctRelationOLAPAggCastWithPartitionWindow() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp, name\n" +
@@ -642,7 +641,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPCastExtractAggWithPartitionWindow")
-    void testPctRelationOLAPCastExtractAggWithPartitionWindow() throws SQLException {
+    void testPctRelationOLAPCastExtractAggWithPartitionWindow() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp, name\n" +
@@ -671,7 +670,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT: testOLAPCastExtractCastAggWithPartitionWindow")
-    void testPctRelationOLAPCastExtractCastAggWithPartitionWindow() throws SQLException {
+    void testPctRelationOLAPCastExtractCastAggWithPartitionWindow() {
         var result = executeRelation(
             "|#TDS\n" +
             "id, grp, name\n" +
@@ -699,7 +698,7 @@ public class ScalarFunctionIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("PCT Relation: select then write")
-    void testPctRelationSelectWrite() throws SQLException {
+    void testPctRelationSelectWrite() {
         var result = executeRelation(
             "|#TDS\n" +
             "val,str,other\n" +

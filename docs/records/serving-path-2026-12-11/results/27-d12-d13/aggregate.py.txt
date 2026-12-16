@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""The report's four tables, aggregated over the suites' raw probe files (see analyze.py for the per-suite tables)."""
+import collections
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from analyze import load, pct, fmt, table, kind_class  # noqa: E402
+
+MAIN = ["core", "compat"]            # the suites that build kept databases (timing runs, no forced GC)
+HEAP = ["heap-core", "heap-compat"]  # the same suites again, a GC before and after each build
+RUNS = ["core", "compat", "pct_relation", "stress2", "corpus_duckdb2", "corpus_h2_2"]
+SEEDS = ["stress2", "corpus_duckdb2", "corpus_h2_2", "compat"]
+SEEDS_HEAP = ["heap-stress"]
+
+
+def d(xs, unit="", p99=False):
+    if not xs:
+        return ["0", "-", "-"] + (["-"] if p99 else []) + ["-"]
+    out = [str(len(xs)), fmt(pct(xs, 50), unit), fmt(pct(xs, 95), unit)]
+    if p99:
+        out.append(fmt(pct(xs, 99), unit))
+    return out + [fmt(max(xs), unit)]
+
+
+def engine(k):
+    c = kind_class(k)
+    return c
+
+
+def main():
+    jm = load(MAIN)
+    builds = []
+    for j in jm:
+        seen = set()
+        for b in sorted(j["builds"], key=lambda x: x["n"]):
+            e = engine(b["kind"])
+            b["first"] = e not in seen
+            seen.add(e)
+            b["jvm"] = j["target"]
+            builds.append(b)
+
+    print("## 1. Build cost of every kept database the suites built\n")
+    rows = []
+    for e in ["DuckDB", "H2", "SQLite"]:
+        for which, sel in [("all", lambda b: True), ("first kept build of its engine in a JVM", lambda b: b["first"]),
+                           ("later builds", lambda b: not b["first"])]:
+            xs = [b for b in builds if engine(b["kind"]) == e and sel(b)]
+            if not xs:
+                continue
+            rows.append([e, which] + d([(b["open_ns"] + b["load_ns"]) / 1e6 for b in xs], " ms")
+                        + d([b["load_ns"] / 1e6 for b in xs], " ms")[1:]
+                        + d([b["rows"] for b in xs])[1:] + [fmt(max(b["tables"] for b in xs)),
+                                                            sum(1 for b in xs if b["tables"] == 0)])
+    print(table(["kind", "builds", "n", "build p50", "build p95", "build max", "loads p50", "loads p95",
+                 "loads max", "rows p50", "rows p95", "rows max", "tables max", "built empty (0 tables)"], rows))
+    print()
+
+    jh = load(HEAP)
+    hb = [b for j in jh for b in j["builds"]]
+    rows = []
+    for e in ["DuckDB", "H2", "SQLite"]:
+        xs = [b for b in builds if engine(b["kind"]) == e]
+        mem = [b["mem"] / 1024 for b in xs if b["mem"] >= 0]
+        hx = [b["heap"] / 1024 for b in hb if engine(b["kind"]) == e and b["heap"] != -1]
+        rows.append([e] + d(mem, " KiB") + d(hx, " KiB"))
+    print("### Memory once built\n")
+    print(table(["kind", "duckdb_memory() n", "p50", "p95", "max", "heap delta (GC before and after) n", "p50",
+                 "p95", "max"], rows))
+    print()
+
+    print("## 3. How many kept databases each JVM made\n")
+    rows = []
+    for j in jm:
+        b = j["builds"]
+        if not b:
+            continue
+        per = collections.Counter(engine(x["kind"]) for x in b)
+        acq = collections.Counter((a["store"], a["key"]) for a in j["acq"])
+        never = sum(1 for k in {(x["store"], x["key"]) for x in b} if acq.get(k, 0) <= 1)
+        rows.append([j["label"], j["target"], len(b), ", ".join(f"{k} {v}" for k, v in sorted(per.items())),
+                     len({(x["kind"], x["shape"]) for x in b}), max(x["live"] for x in b), len(j["acq"]), never,
+                     fmt((j["end"] or {}).get("ms", 0) / 1000.0, " s")])
+    tot = sum(r[2] for r in rows)
+    print(table(["suite", "JVM", "kept databases built", "by kind", "distinct contents", "peak open at once",
+                 "acquisitions", "used by one acquisition only", "JVM life"], rows))
+    print(f"\nTotal kept databases built over these JVMs: {tot}; none was closed before its JVM ended.\n")
+
+    js = load(SEEDS)
+    rows = []
+    for j in js:
+        if not j["seed"]:
+            continue
+        for e in sorted({engine(x["kind"]) for x in j["seed"]}):
+            xs = [x for x in j["seed"] if engine(x["kind"]) == e]
+            rows.append([j["label"], j["target"], e, len(xs), len({x["id"] for x in xs})]
+                        + d([x["ns"] / 1e6 for x in xs], " ms")[1:] + [fmt(max(x["rows"] for x in xs)),
+                                                                     fmt(max(x["tables"] for x in xs))]
+                        + ([fmt(max(x["mem"] for x in xs) / 1024, " KiB")] if e == "DuckDB" else ["-"]))
+    print("### The harnesses' own seeded databases (not the keeper; the same declared data a kept database is built from)\n")
+    print(table(["suite", "JVM", "kind", "seed runs", "distinct databases seeded", "seed p50", "seed p95",
+                 "seed max", "rows max", "tables max", "duckdb_memory max"], rows))
+    print()
+
+    print("## 4. How long a request holds a kept database\n")
+    rows = []
+    hd = collections.defaultdict(list)
+    for j in jm:
+        for h in j["hold"]:
+            if h["count"] == 1 and h["store"] != "?":
+                hd[(j["label"], engine(h["kind"]))].append(h)
+    for k, hs in sorted(hd.items()):
+        rows.append(list(k) + d([h["hold_ns"] / 1e6 for h in hs], " ms", True)
+                    + [sum(1 for h in hs if h["contended"]),
+                       fmt(pct([h["wait_ns"] / 1e6 for h in hs if h["contended"]], 50), " ms"),
+                       fmt(max(h["wait_ns"] / 1e6 for h in hs), " ms")])
+    print("### The lock on a kept database, from the request's view taken to its close\n")
+    print(table(["suite", "kind", "holds", "p50", "p95", "p99", "max", "holds that waited", "wait p50 (waited)",
+                 "wait max"], rows))
+    print()
+
+    jr = load(RUNS)
+    rows = []
+    rd = collections.defaultdict(list)
+    for j in jr:
+        for r in j["run"]:
+            if r["depth"] != 0 or not r["ok"]:
+                continue
+            e = engine(r["kinds"])
+            if e not in ("DuckDB", "H2"):
+                continue
+            kept = "a kept database" if (r["acq"] or 0) > 0 else "no kept database"
+            rd[(j["label"], e, kept, r["entry"])].append(r["ns"] / 1e6)
+    for k, xs in sorted(rd.items()):
+        rows.append(list(k) + d(xs, " ms", True))
+    print("### Every run that finished, start to end (outermost entry), per suite and kind\n")
+    print(table(["suite", "kind", "took", "entry", "n", "p50", "p95", "p99", "max"], rows))
+    print()
+    rows = []
+    rd = collections.defaultdict(list)
+    for j in jr:
+        for r in j["run"]:
+            if r["depth"] != 0 or r["ok"]:
+                continue
+            e = engine(r["kinds"])
+            if e not in ("DuckDB", "H2"):
+                continue
+            kept = "a kept database" if (r["acq"] or 0) > 0 else "no kept database"
+            rd[(j["label"], e, kept)].append(r["ns"] / 1e6)
+    for k, xs in sorted(rd.items()):
+        rows.append(list(k) + d(xs, " ms", True))
+    print("### Runs that failed or were stopped (tests that expect it, deadlines among them)\n")
+    print(table(["suite", "kind", "took", "n", "p50", "p95", "p99", "max"], rows))
+    print()
+
+
+if __name__ == "__main__":
+    main()

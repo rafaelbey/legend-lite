@@ -1,13 +1,12 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +30,7 @@ class InheritanceIntegrationTest {
     @DisplayName("End-to-End Inheritance Tests")
     class EndToEndTests {
 
-        private Connection connection;
+        private Sessions.Session connection;
 
         /**
          * Complete Pure model with inheritance hierarchy:
@@ -129,10 +128,10 @@ class InheritanceIntegrationTest {
 
         @BeforeEach
         void setUp() throws Exception {
-            connection = LaneFloor.backend().open();
+            connection = LaneFloor.backend().openSession();
 
             // Create table with all columns (including inherited)
-            try (Statement stmt = connection.createStatement()) {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                             CREATE TABLE T_EMPLOYEE (
                                 ID VARCHAR(50) PRIMARY KEY,
@@ -154,12 +153,12 @@ class InheritanceIntegrationTest {
 
         @AfterEach
         void tearDown() throws Exception {
-            if (connection != null && !connection.isClosed()) {
+            if (connection != null && !Sessions.closed(connection)) {
                 connection.close();
             }
         }
 
-        private Lean.Result executeQuery(String pureQuery) throws SQLException {
+        private Lean.Result executeQuery(String pureQuery) {
             return Lean.run(
                     INHERITANCE_MODEL,
                     pureQuery,

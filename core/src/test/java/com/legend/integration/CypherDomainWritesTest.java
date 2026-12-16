@@ -3,6 +3,8 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -13,9 +15,6 @@ import com.legend.testcases.CypherGraph;
 import com.legend.testcases.SqlParity;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +42,7 @@ class CypherDomainWritesTest {
         // had been inserted alone, its other columns merged after)
         CypherGraph.Inferred one = CypherGraph.infer(new CypherAnswers.Graph(List.of(node(0, "N", "a")), List.of()),
                 CypherGraph.Realization.DOMAIN);
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             SqlParity.seed(backend, c, one.tables());
             SqlParity.Table t = one.tables().get(0);
             String nameColumn = t.columns().stream().map(SqlParity.Column::name)
@@ -57,7 +56,7 @@ class CypherDomainWritesTest {
         // graph by name, before it writes (deleting A's would have deleted B's too)
         CypherGraph.Inferred two = CypherGraph.infer(new CypherAnswers.Graph(List.of(node(0, "A", "a"), node(1, "B",
                 "b")), List.of()), CypherGraph.Realization.DOMAIN);
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             SqlParity.seed(backend, c, two.tables());
             SqlParity.Table b = two.tables().stream().filter(x -> x.rows().stream().anyMatch(r -> r.contains(1L)
                     || r.contains(1))).findFirst().orElseThrow();
@@ -70,22 +69,22 @@ class CypherDomainWritesTest {
         }
     }
 
-    private static void cypher(TestBackend backend, CypherGraph.Inferred inferred, Connection c, String statement)
+    private static void cypher(TestBackend backend, CypherGraph.Inferred inferred, Sessions.Session c, String statement)
             throws Exception {
         Lean.run(CypherGraph.model(inferred, backend.connectionBody()), "#Cypher{USE "
                 + CypherGraph.DATASPACE + " " + statement + "}#", CypherGraph.RUNTIME, c);
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }
 
-    private static long count(Connection c, String table) throws Exception {
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
+    private static long count(Sessions.Session c, String table) throws Exception {
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read("SELECT COUNT(*) FROM " + table)) {
             rs.next();
-            return rs.getLong(1);
+            return rs.integer(1);
         }
     }
 

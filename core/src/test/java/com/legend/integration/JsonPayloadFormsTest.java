@@ -8,6 +8,7 @@ import com.legend.Execution;
 import com.legend.exec.PlanSessions;
 import com.legend.exec.ProductRun;
 import com.legend.exec.SessionSource;
+import com.legend.exec.Sessions;
 import com.legend.json.Json;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testing.Collector;
@@ -20,12 +21,10 @@ import com.legend.sql.dialect.RenderedStatement;
 import com.legend.sql.dialect.SqlDialect;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
-import com.legend.testbackend.TestSessions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,13 +78,13 @@ public class JsonPayloadFormsTest {
     @ParameterizedTest
     @MethodSource("inProcess")
     void aPayloadReadsBackOnEachInProcessDatabase(DatabaseType db) throws Exception {
-        try (Connection c = TestBackends.of(db).open()) {
+        try (Sessions.Session c = TestBackends.of(db).openSession()) {
             assertReadsBack(db, c);
         }
     }
 
     /** Every check on {@code db}, over the session {@code c}. */
-    public static void assertReadsBack(DatabaseType db, Connection c) throws Exception {
+    public static void assertReadsBack(DatabaseType db, Sessions.Session c) throws Exception {
         String model = TestBackends.of(db).withStorelessRuntime("");
         // each element, as the JSON value it is, in the payload's order
         List<List<Object>> raw = run(c, model, source(JSON) + "->from(" + StorelessRuntime.RUNTIME + ")");
@@ -132,7 +131,7 @@ public class JsonPayloadFormsTest {
     @MethodSource("inProcess")
     void aPayloadsRefusalIsToldUnderItsPlannedLabel(DatabaseType db) throws Exception {
         String model = TestBackends.of(db).withStorelessRuntime("");
-        try (Connection c = TestBackends.of(db).open()) {
+        try (Sessions.Session c = TestBackends.of(db).openSession()) {
             String bad = "[{\"t\":nope}]";
             if (!TestBackends.of(db).dialect().deliver(SqlDialect.DataPayload.alone(new SqlSource.SourceUrl(
                     "data:application/json," + bad, "t0", List.of(new OutputCol("data", SqlType.Scalar.JSON, true,
@@ -180,7 +179,7 @@ public class JsonPayloadFormsTest {
      * own order decides it; a {@code take} the first records in that order, below the root too (a filter, a union's
      * arm, a grouping above it); a bare {@code sourceUrl} relation too.
      */
-    static void assertModelOrder(DatabaseType db, Connection c) throws Exception {
+    static void assertModelOrder(DatabaseType db, Sessions.Session c) throws Exception {
         String model = jsonModel(db);
         com.legend.executionplan.ExecutionPlan plan = Compiler.query(Compiler.compileModel(model),
                 "|m::P.all()->project(~[id, t])").executionPlan("m::RT");
@@ -224,10 +223,10 @@ public class JsonPayloadFormsTest {
         assertEquals(expected, bare, db + ": a bare relation in order");
     }
 
-    private static List<List<Object>> runOn(Connection c, String model, String query) throws Exception {
+    private static List<List<Object>> runOn(Sessions.Session c, String model, String query) throws Exception {
         Collector collector = new Collector();
         Execution.run(Compiler.query(Compiler.compileModel(model), query), "m::RT",
-                SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+                SessionSource.given(c), PlanSessions.of(c),
                 ProductRun.Establish.DECLARED_SETUP, new Output.Rows(collector));
         return collector.collected().rows();
     }
@@ -237,7 +236,7 @@ public class JsonPayloadFormsTest {
      * writes for a {@code data:} source of records ({@link SqlDialect#deliver}) with its payload bound as the plan binds
      * it, or its rows inline -- the place the payload's order.
      */
-    static void assertFrameReadsBack(DatabaseType db, Connection c) throws Exception {
+    static void assertFrameReadsBack(DatabaseType db, Sessions.Session c) throws Exception {
         SqlDialect dialect = TestBackends.of(db).dialect();
         String records = "[{\"t\":\"it's\"},{\"t\":\"a\\nb\"},{\"t\":\"c\"}]";
         List<OutputCol> outputs = List.of(new OutputCol("data", SqlType.Scalar.JSON, true, OutputCol.Origin.DERIVED),
@@ -248,16 +247,18 @@ public class JsonPayloadFormsTest {
         SqlSource read = dialect.deliver(SqlDialect.DataPayload.alone(url, cut));
         RenderedStatement statement = dialect.renderStatement(SqlSelect.starOf(read));
         Map<Long, Object> byPlace = new TreeMap<>();
-        try (java.sql.PreparedStatement p = c.prepareStatement(statement.sql())) {
-            int i = 1;
-            for (RenderedStatement.Bind b : statement.binds()) {
-                assertTrue(b.binding() instanceof RenderedStatement.Binding.Payload, db + ": " + b);
-                p.setString(i++, ((RenderedStatement.Binding.Payload) b.binding()).json());
-            }
-            try (java.sql.ResultSet rs = p.executeQuery()) {
-                while (rs.next()) {
-                    byPlace.put(rs.getLong(SqlSource.SourceUrl.PLACE), value(Json.parse(rs.getString("data"))));
-                }
+        Object[] payloads = new Object[statement.binds().size()];
+        for (int i = 0; i < payloads.length; i++) {
+            RenderedStatement.Bind b = statement.binds().get(i);
+            assertTrue(b.binding() instanceof RenderedStatement.Binding.Payload, db + ": " + b);
+            payloads[i] = ((RenderedStatement.Binding.Payload) b.binding()).json();
+        }
+        // the star's columns in the source's declared order (data, then its place): each read by the kind named, the
+        // record its JSON text, each payload bound as its text
+        try (com.legend.testbackend.Fixture.Read rs = com.legend.testbackend.Fixture.on(c, db).readBoundAs(
+                statement.sql(), List.of("String", "Integer"), payloads)) {
+            while (rs.next()) {
+                byPlace.put(rs.integer(2), value(Json.parse(rs.text(1))));
             }
         }
         Map<Long, Object> expected = new TreeMap<>();
@@ -286,10 +287,10 @@ public class JsonPayloadFormsTest {
         };
     }
 
-    private static List<List<Object>> run(Connection c, String model, String query) throws Exception {
+    private static List<List<Object>> run(Sessions.Session c, String model, String query) throws Exception {
         Collector collector = new Collector();
         Execution.run(Compiler.query(Compiler.compileModel(model), query), StorelessRuntime.RUNTIME,
-                SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+                SessionSource.given(c), PlanSessions.of(c),
                 ProductRun.Establish.DECLARED_SETUP, new Output.Rows(collector));
         return collector.collected().rows();
     }

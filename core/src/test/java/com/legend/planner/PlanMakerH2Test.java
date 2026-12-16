@@ -3,6 +3,7 @@
 
 package com.legend.planner;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testcases.PlanCases;
@@ -96,7 +97,7 @@ class PlanMakerH2Test {
                         "0.000001"))) {
             ExecutionPlan plan = plan(H2, "{" + c.parameter() + "|#>{s::DB.T}#->filter(r|$r.ID == 1)"
                     + "->extend(~s: r|$n->toString())->select(~[s])}", PlanCases.Written.JSON);
-            try (java.sql.Connection conn = com.legend.testbackend.TestBackends.of(H2).open()) {
+            try (Sessions.Session conn = com.legend.testbackend.TestBackends.of(H2).openSession()) {
                 String json = PlanCases.write(plan, conn, java.util.Map.of("n", c.value()), PlanCases.Written.JSON::writer);
                 assertTrue(json.contains("\"" + c.text() + "\""), c + ": " + json);
             }

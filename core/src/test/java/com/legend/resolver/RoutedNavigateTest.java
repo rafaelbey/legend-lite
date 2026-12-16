@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -85,12 +83,12 @@ class RoutedNavigateTest {
             Runtime u::RT2 { mappings: [u::M2]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T1 (ID INTEGER, NAME VARCHAR, FIRM_ID INTEGER)");
             st.execute("CREATE TABLE T2 (ID INTEGER, NAME VARCHAR, FID INTEGER, KIND VARCHAR)");
             st.execute("CREATE TABLE FIRM (ID INTEGER, NAME VARCHAR)");
@@ -101,7 +99,7 @@ class RoutedNavigateTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -109,17 +107,17 @@ class RoutedNavigateTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -129,7 +127,7 @@ class RoutedNavigateTest {
 
     @Test
     @DisplayName("two routes of one shape into a plain root: one keyed join to the root arm, the other pin dead")
-    void sameShapeRoutesShareOneKey() throws SQLException {
+    void sameShapeRoutesShareOneKey() {
         String sql = sqlOf("u::Firm.all()->project([f|$f.id, f|$f.employees.name], ['firm', 'person'])"
                 + "->from(u::M, u::RT)");
         // D (T2, firm 1) and C (T2, firm 2) are behind the dead p2 pin
@@ -142,7 +140,7 @@ class RoutedNavigateTest {
 
     @Test
     @DisplayName("the exists path resolves the same routed target (no class-level fallback)")
-    void existsThroughRoutes() throws SQLException {
+    void existsThroughRoutes() {
         String sql = sqlOf("u::Firm.all()->filter(f | $f.employees->exists(e | $e.name == 'A'))"
                 + "->project([f|$f.id], ['firm'])->from(u::M, u::RT)");
         assertEquals(List.of("1"), exec(sql + " ORDER BY 1"), sql);
@@ -154,7 +152,7 @@ class RoutedNavigateTest {
 
     @Test
     @DisplayName("two routes of different shapes: their own keys, the dead pin's key a typed NULL")
-    void differentShapesKeepTheirOwnKeys() throws SQLException {
+    void differentShapesKeepTheirOwnKeys() {
         String sql = sqlOf("u::Firm.all()->project([f|$f.id, f|$f.employees.name], ['firm', 'person'])"
                 + "->from(u::M2, u::RT2)");
         assertEquals(List.of("1|A", "2|B"), exec(sql + " ORDER BY 1, 2"), sql);

@@ -51,12 +51,68 @@ public interface TestBackend {
         return true;
     }
 
-    /** {@link #open()} as a session the runner owns: closing it closes the connection (D68, 2026-10-30: the test
-     *  runners hold sessions, not connections); a connection the driver refuses is a {@code DataError} (a backend
-     *  that opens no JDBC session refuses by its own name, as before). */
+    /** {@link #open()} as a session its holder owns: closing it closes the connection (D68, 2026-10-30: the test
+     *  runners hold sessions, not connections; the tests' contract, T, 2026-12-15: every test does, and sends its own
+     *  statements on it by {@link Fixture}); a connection the driver refuses is a {@code DataError} (a backend
+     *  that opens no JDBC session refuses by its own name, as before). A backend that holds one session for the suite
+     *  ({@link #held}) gives a view of it. */
     default com.legend.exec.Sessions.Session openSession() {
         try {
-            return TestSessions.owning(open());
+            return sessionOver(open());
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@code opened}, a connection this backend just gave, as the session a test holds: the suite's one held
+     *  session ({@link #held}: a cloud's, which every open answers) is the one platform session over it, viewed, so
+     *  its state is the suite's and closing the view closes nothing (CloudBackend's one view, 2026-11-05: a new
+     *  session per test sent the session statements again, a round trip a test); any other is owned by its holder.
+     *  Every form of open goes through here (2026-12-15, PR #314: until then only {@link #openSession()} did, and a
+     *  styled or workspace open on a cloud made a new session per call). */
+    private com.legend.exec.Sessions.Session sessionOver(Connection opened) throws SQLException {
+        Connection held = held();
+        if (held != null && held == opened) {
+            return TestSessions.opened(com.legend.exec.Sessions.view(TestSessions.over(held)), type());
+        }
+        return TestSessions.opened(TestSessions.owning(opened), type());
+    }
+
+    /** {@link #openSession()}, its database reading a load's file from {@code folder}
+     *  ({@code Sessions.FileFolder}): the session carries it, as a backend that fences its database registers it. */
+    default com.legend.exec.Sessions.Session openSession(com.legend.exec.Sessions.FileFolder folder) {
+        try {
+            Connection opened = open();
+            TestSessions.readsFilesFrom(opened, folder);
+            return sessionOver(opened);
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@link #open(com.legend.model.ConnectionData)} as a session its holder owns ({@link #openSession()}). */
+    default com.legend.exec.Sessions.Session openSession(com.legend.model.ConnectionData style) {
+        try {
+            return sessionOver(open(style));
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@link #openWorkspace()} as a session its holder owns ({@link #openSession()}). */
+    default com.legend.exec.Sessions.Session openWorkspaceSession() {
+        try {
+            return sessionOver(openWorkspace());
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@link #openWorkspace(com.legend.model.ConnectionData)} as a session its holder owns
+     *  ({@link #openSession()}). */
+    default com.legend.exec.Sessions.Session openWorkspaceSession(com.legend.model.ConnectionData style) {
+        try {
+            return sessionOver(openWorkspace(style));
         } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
@@ -65,10 +121,61 @@ public interface TestBackend {
     /** Whether it runs in-process (the platform opens its own private instances of it), or is a server. */
     boolean inProcess();
 
+    /** What the tests' helpers do on a session of this backend that has NO JDBC connection beneath it (a database the
+     *  product reads through a library of its own: DuckDB's, the serving path's phase 6, 2026-12-15), or null for a
+     *  backend whose every session is JDBC's ({@link TestSessions} then works on the driver's connection). */
+    default @com.legend.base.Nullable OwnSessions ownSessions() {
+        return null;
+    }
+
+    /** {@link TestSessions}' acts on a session with no JDBC connection beneath it: its backend's to do. */
+    interface OwnSessions {
+        /** Whether {@code session} is one of these (a backend may open JDBC sessions too). */
+        boolean isOne(com.legend.exec.Sessions.Session session);
+
+        /** A session of its own over {@code session}'s database connection that appends each statement the product
+         *  sends on it to {@code into}; closing it closes the connection where {@code owning}. */
+        com.legend.exec.Sessions.Session recording(com.legend.exec.Sessions.Session session,
+                java.util.List<String> into, boolean owning);
+
+        /** A session of its own over {@code session}'s database connection that counts into {@code fetched} every
+         *  row the product is handed on it; closing it closes nothing. */
+        com.legend.exec.Sessions.Session countingRows(com.legend.exec.Sessions.Session session,
+                java.util.concurrent.atomic.AtomicInteger fetched);
+
+        void begin(com.legend.exec.Sessions.Session session);
+
+        void rollback(com.legend.exec.Sessions.Session session);
+
+        void commit(com.legend.exec.Sessions.Session session);
+
+        boolean transactionOpen(com.legend.exec.Sessions.Session session);
+
+        /** The statement a fixture sends to read {@code sql}'s answer as text, given the type the database reports
+         *  for each of its columns: {@code sql} itself, or, where a column is a list or a struct (which a text slot
+         *  does not read on a session of the database's own library), one that has the database write each column's
+         *  text itself. */
+        String asTexts(String sql, java.util.List<String> reported);
+
+        /** The rows {@code sql} answers on the connection beneath {@code session}, every cell the text the database
+         *  writes it as (a null a null): a referee's read, sent as a referee sends on a driver's connection and no
+         *  step of a run (a referee answers while the body's run is open, and a run starts no run). A statement the
+         *  database refuses is a {@code DataError}. */
+        java.util.List<java.util.List<String>> refereeTexts(com.legend.exec.Sessions.Session session, String sql);
+    }
+
     /** The statements a test runs on a fresh session of this backend so the suite's answers are deterministic
      *  (the platform's: its clock in UTC); none for a backend whose session takes the launcher's one zone (track T,
      *  T-d, 2026-10-29: the decision is the backend's, never a test's). */
     default java.util.List<String> sessionSetUp() {
+        return java.util.List.of();
+    }
+
+    /** The statements a test runs after loading a table ({@code storedTable}, as its dialect stores the name) and
+     *  before querying it: none where the database plans as well from a table just loaded; Postgres's gathers its
+     *  planner statistics, which its auto-analyze otherwise gathers on its own clock (heavy failures D1, 2026-12-10,
+     *  docs/records/heavy-failures-2026-12-10/D1-root-cause.md: the decision is the backend's, never a test's). */
+    default java.util.List<String> afterLoad(String storedTable) {
         return java.util.List.of();
     }
 
@@ -126,6 +233,13 @@ public interface TestBackend {
      *  J22, 2026-11-17). A backend whose database is the same under every style opens its one. */
     default Connection openWorkspace(com.legend.model.ConnectionData style) throws SQLException {
         return openWorkspace();
+    }
+
+    /** The session statements that fence this backend's database to reading files from {@code folder} alone, as a
+     *  server that names its import folder fences it (the warehouse's lockdown; A2b's DataLoadsTest); null where this
+     *  database has no such fence. */
+    default java.util.@com.legend.base.Nullable List<String> fenceTo(java.nio.file.Path folder) {
+        return null;
     }
 
     /** A second reader of {@code session}'s data, a connection of its own (the referee reads our side's rows while

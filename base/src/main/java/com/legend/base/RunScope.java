@@ -12,7 +12,9 @@ package com.legend.base;
  *   <li><b>Planning touches no database.</b> While a body is planned ({@link #plans}), no run starts and no session
  *   opens ({@link #opening}: the session owner's doors), and no statement is sent (rule 3).</li>
  *   <li><b>Every statement is a run's.</b> A session's statements -- a send, a load, a metadata read, a session's
- *   check -- are taken inside a plan's run alone ({@link #statement}: the session's one door to them).</li>
+ *   check -- are taken inside a plan's run alone ({@link #statement}: the session's one door to them). A run's stop
+ *   sends none: its cancel, called from a thread that is not the run's, only signals the driver ({@link RunControl};
+ *   the serving path's D21, ruled 2026-12-13).</li>
  *   <li><b>A run starts no run.</b> A run started inside a run is refused ({@link #enter}): every statement a run
  *   sends is a step of its plan (a caller's message and a split rung's statement are planned sides and verdicts of
  *   the program, P1.2, 2026-11-07). No exception: the engine-text appeal's runs inside a body's run were deleted on
@@ -52,9 +54,18 @@ public final class RunScope implements AutoCloseable {
         @Nullable String name;
     }
 
-    /** A thread's running execution: its id, as its door minted it; null where none runs. */
+    /** A thread's running execution: its id, as its door minted it; null where none runs. Its control, as its
+     *  caller handed it ({@link RunControl}; the serving path's step 3, 2026-12-12); null where the caller handed none
+     *  (a run nobody stops: {@link #control} makes it one the first time a statement asks, and nobody holds it). */
     private static final class Execution {
         java.util.@Nullable UUID id;
+        @Nullable RunControl control;
+        /** Whether {@link #control} is the one the run's caller handed; false for none, and for the one
+         *  {@link RunScope#control()} made, which nobody holds and so stops no wait ({@link RunScope#waitControl}). */
+        boolean handed;
+        /** The control of the request this thread serves, inside its run and outside it ({@link #serving}); null where
+         *  none is set. A run's entry and end leave it as it is. */
+        @Nullable RunControl serving;
     }
 
     /**
@@ -66,6 +77,21 @@ public final class RunScope implements AutoCloseable {
         java.util.Objects.requireNonNull(execution, "execution: the run's door mints it");
         RunScope scope = enter();
         EXECUTION.get().id = execution;
+        return scope;
+    }
+
+    /**
+     * {@link #enter(java.util.UUID)}, the run told to stop by {@code control} (the serving path's step 3: its caller
+     * holds the control, and another thread of the caller's may stop the run through it): the session's statements read
+     * it on the run's thread ({@link #control}), each statement watched while it is open, the mark read between rows.
+     */
+    public static RunScope enter(java.util.UUID execution, RunControl control) {
+        java.util.Objects.requireNonNull(execution, "execution: the run's door mints it");
+        java.util.Objects.requireNonNull(control, "control: the run's caller hands it");
+        RunScope scope = enter();
+        EXECUTION.get().id = execution;
+        EXECUTION.get().control = control;
+        EXECUTION.get().handed = true;
         return scope;
     }
 
@@ -86,6 +112,8 @@ public final class RunScope implements AutoCloseable {
         }
         DEPTH.get()[0]++;
         EXECUTION.get().id = null;
+        EXECUTION.get().control = null;
+        EXECUTION.get().handed = false;
         return SCOPE;
     }
 
@@ -93,6 +121,58 @@ public final class RunScope implements AutoCloseable {
     public void close() {
         DEPTH.get()[0]--;
         EXECUTION.get().id = null;
+        EXECUTION.get().control = null;
+        EXECUTION.get().handed = false;
+    }
+
+    /** The control of the run on this thread ({@link #enter(java.util.UUID, RunControl)}): what a session's statement
+     *  is watched by while it is open, and what its rows are checked against. Refused by name outside a run (rule 3: a
+     *  statement is a run's). */
+    public static RunControl control() {
+        if (DEPTH.get()[0] == 0) {
+            throw new Refused("the wall: a run's control read outside a plan's run <- " + callers(12));
+        }
+        Execution running = EXECUTION.get();
+        RunControl control = running.control;
+        if (control == null) {
+            // a run its caller handed no control: one nobody holds, so nothing stops it
+            control = new RunControl();
+            running.control = control;
+        }
+        return control;
+    }
+
+    /**
+     * {@code control} the control of what this thread does until the returned scope closes, outside a plan's run as well
+     * as inside it: a run's databases are opened before its run enters (the answer's session; a project's database made,
+     * its loads in a run of their own), and a wait for one ({@code exec.Wait}) is stopped with the run (the serving
+     * path's D27, the round 9 audit of PR #276, must-fix 1, 2026-12-13). It admits no statement and sends nothing: a
+     * statement is still a run's ({@link #control}). The scope restores the control it found when it closes.
+     */
+    public static Serving serving(RunControl control) {
+        java.util.Objects.requireNonNull(control, "control: the request's");
+        Execution e = EXECUTION.get();
+        @Nullable RunControl was = e.serving;
+        e.serving = control;
+        return () -> e.serving = was;
+    }
+
+    /** What {@link #serving} hands back. */
+    public interface Serving extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /** The control a wait for a database on this thread reads: the control its caller handed the run running here, else
+     *  the one {@link #serving} set, else null (a wait nothing stops but the database it waits for). Never the control
+     *  {@link #control} made for a run handed none: nobody holds that one, so it would stop nothing, where the
+     *  request's ({@link #serving}) does (the audit of PR #305, should-fix 3, 2026-12-15). */
+    public static @Nullable RunControl waitControl() {
+        Execution e = EXECUTION.get();
+        if (DEPTH.get()[0] > 0 && e.handed) {
+            return e.control;
+        }
+        return e.serving;
     }
 
     /** The id of the execution running on this thread: what EVERY stamp its statements read binds (one id per plan

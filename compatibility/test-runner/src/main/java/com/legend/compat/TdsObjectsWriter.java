@@ -40,7 +40,7 @@ public final class TdsObjectsWriter implements ResultSink {
     }
 
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
         this.columns = List.copyOf(columns);
         if (shape == ExecutionPlan.TdsResult.Shape.VALUE) {
             if (columns.size() != 1) {

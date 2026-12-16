@@ -10,11 +10,6 @@ import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,10 +55,10 @@ public final class SqlStressOnPostgres {
                 + "'; port: " + pgPort + "; name: 'postgres'; };\n auth: Test;");
         var duckCtx = Compiler.compileModel(duckModel);
         var pgCtx = Compiler.compileModel(pgModel);
-        try (Connection seed = DriverManager.getConnection(PG_URL)) {
+        try (com.legend.exec.Sessions.Session seed = TestBackends.postgresAt(PG_URL)) {
             PostgresSeed.seed(seed, tables);
         }
-        try (Connection duck = platform.open()) {
+        try (com.legend.exec.Sessions.Session duck = platform.openSession()) {
             SqlParity.seed(platform, duck, tables);
             System.out.println("id\tchars\tpostgres\tpg_ms\tduck_plan_ms\tduck_sql\t" + platform.name()
                     + "\tduck_ms\tpg_plan_ms\tpg_sql\tpostgres_lane\tpgl_ms\tdetail");
@@ -78,15 +73,15 @@ public final class SqlStressOnPostgres {
         System.exit(0);
     }
 
-    private static String measure(String id, String sql, Set<String> names, Connection duck, String duckModel,
+    private static String measure(String id, String sql, Set<String> names, com.legend.exec.Sessions.Session duck, String duckModel,
             com.legend.compiler.element.ModelContext duckCtx, String pgModel, com.legend.compiler.element.ModelContext pgCtx)
             throws Exception {
         SqlParity.Case c = new SqlParity.Case("stress", id, sql, null);
         String island = "#SQL{" + SqlParity.rewrite(sql, names) + "}#";
         long t0 = System.nanoTime();
         SqlParity.Answer answer;
-        try (Connection pg = answering()) {
-            answer = answer(pg, sql);
+        try (com.legend.exec.Sessions.Session pg = answering()) {
+            answer = PostgresReferee.on(pg).answer(sql);
         }
         long pgMs = (System.nanoTime() - t0) / 1_000_000;
         String pgSays = answer instanceof SqlParity.Rows r ? r.grid().rows().size() + " rows"
@@ -124,7 +119,7 @@ public final class SqlStressOnPostgres {
                 line.append("\tSQL_TOO_BIG\t-");
                 continue;
             }
-            Connection connection = lane.equals("duck") ? duck : answering();
+            com.legend.exec.Sessions.Session connection = lane.equals("duck") ? duck : answering();
             String model = lane.equals("duck") ? duckModel : pgModel;
             AtomicReference<SqlParity.Outcome> out = new AtomicReference<>();
             long t1 = System.nanoTime();
@@ -162,21 +157,13 @@ public final class SqlStressOnPostgres {
         return !t.isAlive();
     }
 
-    private static Connection answering() throws SQLException {
-        Connection c = DriverManager.getConnection(PG_URL);
-        try (Statement s = c.createStatement()) {
+    /** A session on the answering Postgres, its statements bounded by the timeout. */
+    private static com.legend.exec.Sessions.Session answering() {
+        com.legend.exec.Sessions.Session c = TestBackends.postgresAt(PG_URL);
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c)) {
             s.execute("SET statement_timeout = '" + TIMEOUT_MS / 1000 + "s'");
         }
         return c;
-    }
-
-    private static SqlParity.Answer answer(Connection pg, String sql) {
-        try (Statement s = pg.createStatement(); ResultSet rs = s.executeQuery(sql)) {
-            return new SqlParity.Rows(SqlParity.grid(rs));
-        } catch (SQLException e) {
-            String message = e.getMessage() == null ? "" : e.getMessage().split("\n")[0];
-            return new SqlParity.Rejected(e.getSQLState() == null ? "" : e.getSQLState(), message);
-        }
     }
 
     private static String oneLine(String s) {

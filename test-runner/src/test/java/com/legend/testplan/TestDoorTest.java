@@ -17,10 +17,11 @@ import com.legend.error.NotImplementedException;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
 import com.legend.testcases.PlanRoundTrip;
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -88,7 +89,7 @@ class TestDoorTest {
         assertEquals(List.of("Load", "Effect", "Load", "TdsResult"),
                 steps.stream().map(n -> n.getClass().getSimpleName()).toList());
         assertEquals(steps.get(0), steps.get(2), "the same sources, the same seeds");
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(List.of("Acme")), run(plan, c));
         }
     }
@@ -170,18 +171,18 @@ class TestDoorTest {
 
     /** {@code plan} run as the test door's plans run, through the program runner (its seed steps are the program
      *  runner's alone), the answer's rows collected; these programs hold no verdict. */
-    private static List<List<Object>> run(ExecutionPlan plan, Connection c) throws Exception {
+    private static List<List<Object>> run(ExecutionPlan plan, Sessions.Session c) throws Exception {
         List<List<Object>> rows = new java.util.ArrayList<>();
         List<ExecutionPlan.Node> nodes = plan.root() instanceof ExecutionPlan.Sequence s ? s.steps()
                 : List.of(plan.root());
         List<com.legend.exec.ProgramRunner.Step> steps = new java.util.ArrayList<>();
         nodes.forEach(n -> steps.add(new com.legend.exec.ProgramRunner.Node(n, null)));
         com.legend.exec.ProgramRunner.run(new com.legend.exec.ProgramRunner.Program(plan.parameters(), steps), Map.of(),
-                PlanSessions.of(TestSessions.over(c)), com.legend.executionplan.DataStores.none(), (id, open) -> {
+                PlanSessions.of(c), com.legend.executionplan.DataStores.none(), (id, open) -> {
                     throw new AssertionError("no verdict in these programs");
                 }, new com.legend.exec.ProgramRunner.ProgramSink() {
                     @Override
-                    public void columns(List<ExecutionPlan.Column> columns) {
+                    public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) {
                     }
 
                     @Override
@@ -198,10 +199,10 @@ class TestDoorTest {
         return rows;
     }
 
-    private static long count(Connection c, String table) throws Exception {
-        try (var st = c.createStatement(); var rs = st.executeQuery("SELECT count(*) FROM " + table)) {
+    private static long count(Sessions.Session c, String table) throws Exception {
+        try (var st = Fixture.on(c); var rs = st.read("SELECT count(*) FROM " + table)) {
             rs.next();
-            return rs.getLong(1);
+            return rs.integer(1);
         }
     }
 
@@ -226,7 +227,7 @@ class TestDoorTest {
         ExecutionPlan.Effect second = assertInstanceOf(ExecutionPlan.Effect.class, seq.steps().get(1));
         assertEquals(List.of("Insert into m3d_a values (2)"), second.script().statements());
         assertInstanceOf(ExecutionPlan.Constant.class, seq.steps().get(2));
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(List.of("done")), run(plan, c));
             assertEquals(2, count(c, "m3d_a"));
         }
@@ -246,7 +247,7 @@ class TestDoorTest {
         ExecutionPlan names = storeless(namesBody);
         List<ExecutionPlan.Node> nameSteps = assertInstanceOf(ExecutionPlan.Sequence.class, names.root()).steps();
         assertInstanceOf(ExecutionPlan.Keyed.class, nameSteps.get(nameSteps.size() - 1), nameSteps.toString());
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // the test road's own answer to each body, as its program runs it
             assertEquals(com.legend.testing.Program.last(StorelessRuntime.with("", Databases.PLATFORM), valuesBody,
                     StorelessRuntime.RUNTIME, c).rows(), run(values, c));
@@ -266,7 +267,7 @@ class TestDoorTest {
         // no value, as the walk answers it (M5's audit B2): a [0..1] column and no row
         assertEquals(List.of(), answer.cells());
         assertEquals(new ExecutionPlan.Multiplicity(0, 1), answer.columns().get(0).multiplicity());
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             run(plan, c);
             assertEquals(0, count(c, "m3d_b"));
         }
@@ -347,7 +348,7 @@ class TestDoorTest {
                 steps.stream().map(n -> n.getClass().getSimpleName()).toList());
         assertNull(((ExecutionPlan.Check) steps.get(1)).sql().stamp(),
                 "no later statement reads the run's comment: it binds no stamp (the M3 audit's B7a)");
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(List.of("Acme")), run(plan, c));
         }
     }
@@ -365,7 +366,7 @@ class TestDoorTest {
         assertEquals(Set.of("#stamp0"), answer.sql().slots().stream().map(ExecutionPlan.Slot::parameter)
                 .collect(java.util.stream.Collectors.toSet()), "the reader binds the let's run's stamp");
         assertEquals(null, answer.sql().stamp(), "the stamp is the let's run's, not the reader's");
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             List<List<Object>> rows = run(plan, c);
             assertEquals(1, rows.size());
             // the run's id itself: legend-engine's comment around it is the edge's (TRACE_TEXT, D1.4 2026-11-15)
@@ -388,7 +389,7 @@ class TestDoorTest {
         assertEquals(sql.indexOf("frame_r AS MATERIALIZED ("), sql.lastIndexOf("frame_r AS MATERIALIZED ("),
                 "defined once: " + sql);
         assertEquals(2, sql.split("FROM frame_r AS ", -1).length - 1, "read twice: " + sql);
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(List.of("Acme"), List.of("Acme")), run(plan, c));
         }
         TypedQuery once = Compiler.query(Compiler.compileModel(DUCK), "{| let r = " + RUN + ";\n"
@@ -404,7 +405,7 @@ class TestDoorTest {
         ExecutionPlan plan = productPlan(Compiler.query(Compiler.compileModel(DUCK), "|'x'"), "x::RT", Set.of());
         List<ExecutionPlan.Node> steps = assertInstanceOf(ExecutionPlan.Sequence.class, plan.root()).steps();
         assertEquals(List.of("Load", "Constant"), steps.stream().map(n -> n.getClass().getSimpleName()).toList());
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             assertEquals(List.of(List.of("x")), run(plan, c));
         }
     }
@@ -453,7 +454,7 @@ class TestDoorTest {
         assertEquals("#stamp1", second.stamp());
         assertEquals(Set.of("#stamp1"), second.slots().stream().map(ExecutionPlan.Slot::parameter)
                 .collect(java.util.stream.Collectors.toSet()), "the second statement reads its own run's comment");
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // the run's id itself (D1.4, 2026-11-15: legend-engine's comment around it is the edge's)
             assertTrue(String.valueOf(run(plan, c).get(0).get(0)).matches("[0-9a-f-]{36}"));
         }

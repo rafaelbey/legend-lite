@@ -1,9 +1,10 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -26,13 +27,13 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) connection.close();
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) connection.close();
     }
 
     // ==================== Helpers ====================
@@ -52,12 +53,12 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
                 """.formatted(mappingName, dbName);
     }
 
-    private Lean.Result exec(String model, String query) throws SQLException {
+    private Lean.Result exec(String model, String query) {
         return Lean.run(model, query, "test::RT", connection);
     }
 
-    private void sql(String... statements) throws SQLException {
-        try (Statement s = connection.createStatement()) {
+    private void sql(String... statements) {
+        try (Fixture s = Fixture.on(connection)) {
             for (String stmt : statements) s.execute(stmt);
         }
     }
@@ -89,7 +90,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("concat() concatenates multiple columns and literals")
-        void testConcat() throws SQLException {
+        void testConcat() {
             sql("CREATE TABLE NAMES (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50))",
                 "INSERT INTO NAMES VALUES (1, 'John', 'Doe'), (2, 'Jane', 'Smith')");
             String model = withRuntime("""
@@ -113,7 +114,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toLower() lowercases a column")
-        void testToLower() throws SQLException {
+        void testToLower() {
             sql("CREATE TABLE T1 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T1 VALUES (1, 'ALICE'), (2, 'BOB')");
             String model = withRuntime("""
@@ -136,7 +137,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("toUpper() uppercases a column")
-        void testToUpper() throws SQLException {
+        void testToUpper() {
             sql("CREATE TABLE T2 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T2 VALUES (1, 'alice'), (2, 'bob')");
             String model = withRuntime("""
@@ -159,7 +160,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("trim() removes whitespace")
-        void testTrim() throws SQLException {
+        void testTrim() {
             sql("CREATE TABLE T3 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T3 VALUES (1, '  hello  '), (2, ' world ')");
             String model = withRuntime("""
@@ -182,7 +183,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("substring() extracts a substring (Pure 0-based)")
-        void testSubstring() throws SQLException {
+        void testSubstring() {
             sql("CREATE TABLE CODES (ID INT, CODE VARCHAR(10))",
                 "INSERT INTO CODES VALUES (1, 'US-CA-01'), (2, 'UK-LN-02')");
             String model = withRuntime("""
@@ -205,7 +206,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("replace() substitutes text")
-        void testReplace() throws SQLException {
+        void testReplace() {
             sql("CREATE TABLE T4 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T4 VALUES (1, 'foo-bar'), (2, 'foo-baz')");
             String model = withRuntime("""
@@ -228,7 +229,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("length() returns string length")
-        void testLength() throws SQLException {
+        void testLength() {
             sql("CREATE TABLE T5 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T5 VALUES (1, 'hi'), (2, 'hello')");
             String model = withRuntime("""
@@ -252,7 +253,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("repeatString() repeats a string N times")
-        void testRepeatString() throws SQLException {
+        void testRepeatString() {
             sql("CREATE TABLE T6 (ID INT, NAME VARCHAR(10))",
                 "INSERT INTO T6 VALUES (1, 'ab'), (2, 'x')");
             String model = withRuntime("""
@@ -275,7 +276,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("md5() hashes a string")
-        void testMd5() throws SQLException {
+        void testMd5() {
             sql("CREATE TABLE T7 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T7 VALUES (1, 'hello')");
             String model = withRuntime("""
@@ -298,7 +299,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sha256() hashes a string with SHA-256")
-        void testSha256() throws SQLException {
+        void testSha256() {
             sql("CREATE TABLE T8 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T8 VALUES (1, 'hello')");
             String model = withRuntime("""
@@ -328,7 +329,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("isNull() returns true when column IS NULL")
-        void testIsNull() throws SQLException {
+        void testIsNull() {
             sql("CREATE TABLE TN1 (ID INT, VAL VARCHAR(50))",
                 "INSERT INTO TN1 VALUES (1, 'present'), (2, NULL)");
             String model = withRuntime("""
@@ -352,7 +353,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("isNotNull() returns true when column IS NOT NULL")
-        void testIsNotNull() throws SQLException {
+        void testIsNotNull() {
             sql("CREATE TABLE TN2 (ID INT, VAL VARCHAR(50))",
                 "INSERT INTO TN2 VALUES (1, 'present'), (2, NULL)");
             String model = withRuntime("""
@@ -383,7 +384,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sqlTrue() returns constant true")
-        void testSqlTrue() throws SQLException {
+        void testSqlTrue() {
             sql("CREATE TABLE TB1 (ID INT)",
                 "INSERT INTO TB1 VALUES (1), (2)");
             String model = withRuntime("""
@@ -406,7 +407,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sqlFalse() returns constant false")
-        void testSqlFalse() throws SQLException {
+        void testSqlFalse() {
             sql("CREATE TABLE TB2 (ID INT)",
                 "INSERT INTO TB2 VALUES (1), (2)");
             String model = withRuntime("""
@@ -436,7 +437,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("plus() adds two columns")
-        void testPlus() throws SQLException {
+        void testPlus() {
             sql("CREATE TABLE TA1 (ID INT, A INT, B INT)",
                 "INSERT INTO TA1 VALUES (1, 10, 20), (2, 30, 40)");
             String model = withRuntime("""
@@ -460,7 +461,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sub() subtracts two columns")
-        void testSub() throws SQLException {
+        void testSub() {
             sql("CREATE TABLE TA2 (ID INT, A INT, B INT)",
                 "INSERT INTO TA2 VALUES (1, 50, 20), (2, 100, 30)");
             String model = withRuntime("""
@@ -484,7 +485,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("divideRound() divides and rounds to scale")
-        void testDivideRound() throws SQLException {
+        void testDivideRound() {
             sql("CREATE TABLE TA3 (ID INT, A INT, B INT)",
                 "INSERT INTO TA3 VALUES (1, 10, 3), (2, 22, 7)");
             String model = withRuntime("""
@@ -519,7 +520,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("notEqualAnsi() compares with <>")
-        void testNotEqualAnsi() throws SQLException {
+        void testNotEqualAnsi() {
             sql("CREATE TABLE TC1 (ID INT, A VARCHAR(10), B VARCHAR(10))",
                 "INSERT INTO TC1 VALUES (1, 'x', 'x'), (2, 'x', 'y')");
             String model = withRuntime("""
@@ -543,7 +544,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("isDistinct() uses IS DISTINCT FROM")
-        void testIsDistinct() throws SQLException {
+        void testIsDistinct() {
             sql("CREATE TABLE TC2 (ID INT, A VARCHAR(10), B VARCHAR(10))",
                 "INSERT INTO TC2 VALUES (1, 'x', 'x'), (2, 'x', NULL), (3, NULL, NULL)");
             String model = withRuntime("""
@@ -577,7 +578,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if(equal(...)) maps codes to labels")
-        void testIfEqual() throws SQLException {
+        void testIfEqual() {
             sql("CREATE TABLE STATUS (ID INT, CODE VARCHAR(10))",
                 "INSERT INTO STATUS VALUES (1, 'A'), (2, 'I')");
             String model = withRuntime("""
@@ -608,7 +609,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("group() passes through value (parenthesization)")
-        void testGroup() throws SQLException {
+        void testGroup() {
             sql("CREATE TABLE TM1 (ID INT, VAL INT)",
                 "INSERT INTO TM1 VALUES (1, 42), (2, 99)");
             String model = withRuntime("""
@@ -632,7 +633,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("currentUserId() returns a non-null string")
-        void testCurrentUserId() throws SQLException {
+        void testCurrentUserId() {
             sql("CREATE TABLE TM2 (ID INT)",
                 "INSERT INTO TM2 VALUES (1)");
             String model = withRuntime("""
@@ -662,7 +663,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Nested: toLower(concat(FIRST, LAST))")
-        void testNestedToLowerConcat() throws SQLException {
+        void testNestedToLowerConcat() {
             sql("CREATE TABLE NAMES (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50))",
                 "INSERT INTO NAMES VALUES (1, 'John', 'DOE')");
             String model = withRuntime("""
@@ -684,7 +685,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Multiple dyna properties on same class")
-        void testMultipleDynaProperties() throws SQLException {
+        void testMultipleDynaProperties() {
             sql("CREATE TABLE EMPS (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), SALARY INT, BONUS INT)",
                 "INSERT INTO EMPS VALUES (1, 'Alice', 'Wonder', 100, 20), (2, 'Bob', 'Builder', 200, 30)");
             String model = withRuntime("""
@@ -713,7 +714,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("DynaFunction property used in Pure filter")
-        void testDynaPropertyFilteredOn() throws SQLException {
+        void testDynaPropertyFilteredOn() {
             sql("CREATE TABLE ITEMS (ID INT, NAME VARCHAR(50), PRICE INT, QTY INT)",
                 "INSERT INTO ITEMS VALUES (1, 'Widget', 10, 5), (2, 'Gadget', 20, 3), (3, 'Doohickey', 5, 100)");
             String model = withRuntime("""
@@ -742,7 +743,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Arithmetic composition: sub(plus(A, B), C)")
-        void testArithmeticComposition() throws SQLException {
+        void testArithmeticComposition() {
             sql("CREATE TABLE CALC (ID INT, A INT, B INT, C INT)",
                 "INSERT INTO CALC VALUES (1, 10, 20, 5), (2, 100, 50, 25)");
             String model = withRuntime("""
@@ -766,7 +767,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if + string composition: if(equal(CODE,'A'), toLower(NAME), toUpper(NAME))")
-        void testIfWithStringFunctions() throws SQLException {
+        void testIfWithStringFunctions() {
             sql("CREATE TABLE MIX (ID INT, CODE VARCHAR(5), NAME VARCHAR(50))",
                 "INSERT INTO MIX VALUES (1, 'A', 'Hello'), (2, 'B', 'World')");
             String model = withRuntime("""
@@ -790,7 +791,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("DynaFunction with join chain: concat with joined column")
-        void testDynaFunctionWithJoinChain() throws SQLException {
+        void testDynaFunctionWithJoinChain() {
             sql("CREATE TABLE DEPT (ID INT, DEPT_NAME VARCHAR(50))",
                 "INSERT INTO DEPT VALUES (1, 'Engineering'), (2, 'Sales')",
                 "CREATE TABLE EMP (ID INT, NAME VARCHAR(50), DEPT_ID INT)",
@@ -822,7 +823,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("substring() over a joined column: its [0..1] operand is trusted to one, and an absent join stays absent")
-        void testSubstringThroughJoin() throws SQLException {
+        void testSubstringThroughJoin() {
             // a column reached through a join reads [0..1], and pure's substring is strict String[1]: the dyna lane
             // wraps every non-collection operand in the 'position' toOne idiom, as the generic dyna path does (the
             // stress corpus's combination cells, 2026-10-29; the PR #87 review's finding 8). A mapping's substring is
@@ -859,7 +860,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("DynaFunction property + sort + limit")
-        void testDynaPropertyWithSortAndLimit() throws SQLException {
+        void testDynaPropertyWithSortAndLimit() {
             sql("CREATE TABLE WORDS (ID INT, WORD VARCHAR(50))",
                 "INSERT INTO WORDS VALUES (1, 'banana'), (2, 'apple'), (3, 'cherry')");
             String model = withRuntime("""
@@ -883,7 +884,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("Mixed: dyna column + plain column on same mapping")
-        void testMixedDynaAndPlainColumns() throws SQLException {
+        void testMixedDynaAndPlainColumns() {
             sql("CREATE TABLE PEOPLE (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), AGE INT)",
                 "INSERT INTO PEOPLE VALUES (1, 'John', 'Doe', 30), (2, 'Jane', 'Smith', 25)");
             String model = withRuntime("""

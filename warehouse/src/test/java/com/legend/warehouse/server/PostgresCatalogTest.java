@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.warehouse.server.duck.Database;
-import com.legend.warehouse.server.duck.DuckLibrary;
+import com.legend.duckdb.DuckLibrary;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -81,7 +81,7 @@ class PostgresCatalogTest {
         Path dir = Files.createTempDirectory("pg-no-ext");
         var e = assertThrows(java.io.IOException.class,
                 () -> new Catalogs(dir, List.of("main"), Map.of("sales",
-                        new Catalogs.Attach(Attachment.POSTGRES, "host=nowhere password=secret")), dir));
+                        new Catalogs.Attach(Attachment.POSTGRES, "host=nowhere password=secret")), dir, null));
         assertTrue(e.getMessage().contains(Attachment.POSTGRES.extensionFile), e.getMessage());
         assertFalse(e.getMessage().contains("secret"), "the DSN is never echoed: " + e.getMessage());
     }

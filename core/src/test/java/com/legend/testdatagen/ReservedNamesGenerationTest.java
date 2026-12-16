@@ -6,17 +6,16 @@ package com.legend.testdatagen;
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.protocol.spec.LambdaFunction;
 import com.legend.setup.CsvSeed;
 import com.legend.sql.dialect.SqlDialect;
+import com.legend.testbackend.Fixture;
 import com.legend.testcases.ReservedNames;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,8 +64,8 @@ class ReservedNamesGenerationTest {
     void generates(DatabaseType type) throws Exception {
         SqlDialect dialect = Databases.dialect(type);
         ModelContext ctx = Compiler.compileModel(MODEL);
-        try (Connection c = com.legend.testbackend.TestBackends.of(type).open()) {
-            try (Statement s = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(type).openSession()) {
+            try (Fixture s = Fixture.on(c)) {
                 for (String sql : CsvSeed.sqls(ReservedNames.CSV, "s::DB", ctx, dialect)) {
                     s.execute(sql);
                 }
@@ -85,18 +84,18 @@ class ReservedNamesGenerationTest {
     }
 
     /** {@code planned}'s text, its one statement run on {@code c}, and each fetch text run there too. */
-    private static String text(Connection c, SqlDialect dialect, TestDataPlanner.Planned planned) throws SQLException {
+    private static String text(Sessions.Session c, SqlDialect dialect, TestDataPlanner.Planned planned) {
         assertFalse(planned.fetches().isEmpty());
         for (com.legend.sql.SqlQuery fetch : planned.fetches()) {
-            try (Statement s = c.createStatement(); java.sql.ResultSet r = s.executeQuery(dialect.render(fetch))) {
+            try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(fetch))) {
                 while (r.next()) {
-                    r.getObject(1);
+                    r.value(1);
                 }
             }
         }
-        try (Statement s = c.createStatement(); java.sql.ResultSet r = s.executeQuery(dialect.render(planned.csv()))) {
+        try (Fixture s = Fixture.on(c); Fixture.Read r = s.read(dialect.render(planned.csv()))) {
             r.next();
-            return r.getString(1);
+            return r.text(1);
         }
     }
 

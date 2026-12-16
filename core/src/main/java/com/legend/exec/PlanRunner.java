@@ -48,11 +48,12 @@ public final class PlanRunner {
     // collector, step 9's S11, 2026-11-30, the user's ruling "Option A for Collector - yes": exec streams every answer
     // to the writer its caller hands it; holding a whole answer is the test runner's (testexec.Collector, testexec.Rows))
 
-    /** {@link #stream(ExecutionPlan, Map, PlanSessions.Source, com.legend.result.ResultSink, int, java.util.UUID)} in
-     *  batches of {@link com.legend.result.Batcher#DEFAULT_CAPACITY} rows. */
+    /** {@link #stream(ExecutionPlan, Map, PlanSessions.Source, com.legend.result.ResultSink, int, java.util.UUID,
+     *  com.legend.base.RunControl)} in batches of {@link com.legend.result.Batcher#DEFAULT_CAPACITY} rows, a run nobody
+     *  stops. */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, java.util.UUID execution) throws IOException {
-        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution);
+        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution, new com.legend.base.RunControl());
     }
 
     /**
@@ -63,14 +64,100 @@ public final class PlanRunner {
      * then hands it on (no answer leaves for a change rolled back). {@code execution}: the id of this execution, which
      * its DOOR minted (exec makes no value of its own; the user's ruling of 2026-11-12, "Do the exec id as part of C"):
      * what the statements' stamps bind and the sink is told before the columns.
+     *
+     * <p>The run is under {@code control} (the serving path's step 3, 2026-12-12): its statements watched by it while
+     * they are open, its rows checked against it, so another thread of the caller's can stop the run. A run that was
+     * stopped ends in its stop ({@link com.legend.base.RunControl.Stopped}, its reason), whatever failure the stop made
+     * it meet: a driver's cancel (the sender's {@link com.legend.error.DataError}), a write to a connection closed, the
+     * next statement refused. Why a run stopped comes from its control, never from the failure. A run nobody stops is
+     * given a control its caller keeps no reference to.
      */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
-            ResultSink sink, int capacity, java.util.UUID execution) throws IOException {
+            ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)
+            throws IOException {
         // the runtime wall (the deep audit, 2026-11-05): while the plan runs, nothing on this thread plans
-        try (var run = com.legend.base.RunScope.enter(execution)) {
+        try (var run = com.legend.base.RunScope.enter(execution, control)) {
+            bound(plan, control);
             streamRun(plan, values, sessions, sink, capacity);
         } catch (com.legend.error.DataError e) {
+            com.legend.base.RunControl.Stopped stopped = control.stoppedBy(e);
+            if (stopped != null) {
+                throw stopped;
+            }
             throw declared(plan, e);
+        } catch (IOException e) {
+            // a write to a connection the transport closed (the deadline's cut, a client gone): the stop's, where it was
+            com.legend.base.RunControl.Stopped stopped = control.stoppedBy(e);
+            if (stopped != null) {
+                throw stopped;
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * {@code control} bounded by the query timeouts of the connections {@code plan} reaches (the serving path's
+     * follow-up, ruled by the user 2026-12-13: "1 - B yes"; register row {@code connection-query-timeout-bounds-the-run}):
+     * the least positive one, from the run's start, where any connection declares one (the control keeps the earliest
+     * bound it is given); a timeout of 0 bounds nothing, as
+     * a driver's query timeout of 0 does, and a negative one is refused by the connection's name, as legend-engine's
+     * driver refuses it when the statement is made. Every statement's target, and every load's, is read: a plan's
+     * statements may reach more than one connection. Called where a run begins, before its sessions are opened, and
+     * again where its plan is streamed; a second call with the same plan changes nothing.
+     */
+    static void bound(ExecutionPlan plan, com.legend.base.RunControl control) {
+        bound(java.util.List.of(plan.root()), control);
+    }
+
+    /** {@link #bound(ExecutionPlan, com.legend.base.RunControl)} over {@code roots}, the nodes of a program's steps
+     *  ({@link ProgramRunner#run}). */
+    static void bound(java.util.List<ExecutionPlan.Node> roots, com.legend.base.RunControl control) {
+        java.util.ArrayList<ExecutionPlan.Target> targets = new java.util.ArrayList<>();
+        for (ExecutionPlan.Node root : roots) {
+            targets(root, targets);
+        }
+        for (int i = 0; i < targets.size(); i++) {
+            ExecutionPlan.Target t = targets.get(i);
+            for (ExecutionPlan.Load load : t.loads()) {
+                targets.add(load.target());
+            }
+            if (!(t.database() instanceof ExecutionPlan.Database.Declared d)) {
+                continue;
+            }
+            @com.legend.base.Nullable Long seconds = d.connection().queryTimeOutInSeconds();
+            if (seconds == null || seconds == 0) {
+                continue;
+            }
+            if (seconds < 0 || seconds > Integer.MAX_VALUE) {
+                // an Integer upstream (legend-engine's protocol); a plan's JSON is read as a whole number
+                throw new com.legend.error.DataError("the connection " + d.connection().qualifiedName()
+                        + " declares queryTimeOutInSeconds " + seconds + ": a query timeout is 0 (none) to "
+                        + Integer.MAX_VALUE);
+            }
+            // the control keeps the earliest bound it is given: the least timeout is the run's
+            control.bound(java.time.Duration.ofSeconds(seconds));
+        }
+    }
+
+    /** The targets of {@code node}'s statements, in {@code out}: its loads' are read by {@link #bound}. */
+    private static void targets(ExecutionPlan.Node node, java.util.List<ExecutionPlan.Target> out) {
+        switch (node) {
+            case ExecutionPlan.Sequence s -> {
+                for (ExecutionPlan.Node step : s.steps()) {
+                    targets(step, out);
+                }
+            }
+            case ExecutionPlan.TdsResult r -> out.add(r.sql().target());
+            case ExecutionPlan.Keyed k -> {
+                out.add(k.keys().target());
+                out.add(k.body().target());
+            }
+            case ExecutionPlan.Update u -> out.add(u.sql().target());
+            case ExecutionPlan.Check c -> out.add(c.sql().target());
+            case ExecutionPlan.Effect e -> out.add(e.sql().target());
+            case ExecutionPlan.Load l -> out.add(l.target());
+            case ExecutionPlan.Constant c -> {
+            }
         }
     }
 
@@ -101,20 +188,19 @@ public final class PlanRunner {
             case ExecutionPlan.TdsResult tds -> {
                 if (reported(tds)) {
                     // a relation of no declared column: the columns its result reports, read from the real run
-                    Streamed[] streamed = {null};
+                    KeyedStream streamed = new KeyedStream(sink);
                     send(tds.sql(), checked, sessions, (st, statement, bound) ->
-                            st.reportedRows(statement, tds.sql().slots(), bound,
-                                    columns -> streamed[0] = new Streamed(columns, sink, capacity),
-                                    cells -> streamed[0].row(cells)));
-                    Objects.requireNonNull(streamed[0], "the session handed no reported columns").end();
+                            st.reportedBatches(statement, tds.sql().slots(), bound, streamed::columns, capacity,
+                                    streamed));
+                    streamed.end();
                     return;
                 }
-                Streamed streamed = new Streamed(tds.columns(), sink, capacity);
+                Streamed streamed = new Streamed(tds.columns(), sink);
                 send(tds.sql(), checked, sessions, (st, statement, bound) ->
-                        st.rows(statement, tds.sql().slots(), bound, tds.columns(), streamed::row));
+                        st.batches(statement, tds.sql().slots(), bound, tds.columns(), capacity, streamed));
                 streamed.end();
             }
-            case ExecutionPlan.Keyed keyed -> keyed(keyed, checked, sessions, new KeyedStream(sink, capacity));
+            case ExecutionPlan.Keyed keyed -> keyed(keyed, checked, sessions, capacity, new KeyedStream(sink));
             case ExecutionPlan.Sequence sequence -> {
                 // a plan of several steps: exec's one walker (step 9's S8, 2026-11-30), after the product door's own
                 // rules for one
@@ -123,9 +209,9 @@ public final class PlanRunner {
             }
             case ExecutionPlan.Constant constant -> {
                 // a value the program wrote: answered with nothing sent, no session opened
-                Streamed streamed = new Streamed(constant.columns(), sink, capacity);
-                for (List<Object> row : constantRows(constant)) {
-                    streamed.row(row);
+                Streamed streamed = new Streamed(constant.columns(), sink);
+                for (com.legend.result.Batch batch : constantBatches(constant)) {
+                    streamed.batch(batch);
                 }
                 streamed.end();
             }
@@ -153,10 +239,10 @@ public final class PlanRunner {
     }
 
     /** The program's held answer streamed to {@code sink}, once its steps have run (and its changes committed). */
-    static void streamHeld(Held held, ResultSink sink, int capacity) throws IOException {
-        Streamed streamed = new Streamed(held.columns, sink, capacity);
-        for (List<Object> row : held.rows) {
-            streamed.row(row);
+    static void streamHeld(Held held, ResultSink sink) throws IOException {
+        Streamed streamed = new Streamed(held.columns, sink);
+        for (com.legend.result.Batch batch : held.batches) {
+            streamed.batch(batch);
         }
         streamed.end();
     }
@@ -169,8 +255,8 @@ public final class PlanRunner {
             }
 
             @Override
-            public void row(List<Object> cells) {
-                held.rows.add(cells);
+            public void batch(com.legend.result.Batch batch) {
+                held.batches.add(batch);
             }
 
             @Override
@@ -279,77 +365,73 @@ public final class PlanRunner {
                 com.legend.executionplan.DataStores.none(), answered -> { });
     }
 
-    /** A typed answer on its way to a sink: the columns once the statement has answered (its first row, or its
-     *  end), so a statement the database refuses has written nothing to the sink. */
-    private static final class Streamed {
+    /** A typed answer on its way to a sink: the batches are the session's own, handed on as it filled them, the
+     *  columns before the first of them or the end ({@link Batcher}, the sink's one caller: a statement the database
+     *  refuses has written nothing to the sink). */
+    private static final class Streamed implements Statements.Batches {
         private final Batcher batcher;
-        private boolean started;
 
-        Streamed(List<ExecutionPlan.Column> columns, ResultSink sink, int capacity) {
-            this.batcher = new Batcher(columns, sink, capacity);
+        Streamed(List<ExecutionPlan.Column> columns, ResultSink sink) {
+            this.batcher = new Batcher(columns, sink);
         }
 
-        void row(List<Object> cells) throws IOException {
-            if (!started) {
-                started = true;
-                batcher.start();
-            }
-            batcher.row(cells);
+        @Override
+        public void batch(com.legend.result.Batch batch) throws IOException {
+            batcher.batch(batch);
         }
 
         void end() throws IOException {
-            if (!started) {
-                started = true;
-                batcher.start();
-            }
             batcher.end();
         }
     }
 
-    /** A keyed plan's typed rows, streamed: its answered columns (the per-key ones named by the keys) once the keys
-     *  are read, then the body's rows. */
+    /** A typed answer whose columns are known once its statement has answered, streamed: a keyed plan's (the per-key
+     *  ones named by the keys, once the keys are read) and a reported relation's (the columns its result reports),
+     *  then its batches. */
     private static final class KeyedStream implements KeyedSink {
         private final ResultSink sink;
-        private final int capacity;
         private @Nullable Streamed streamed;
 
-        KeyedStream(ResultSink sink, int capacity) {
+        KeyedStream(ResultSink sink) {
             this.sink = sink;
-            this.capacity = capacity;
         }
 
         @Override
         public void columns(List<ExecutionPlan.Column> columns) {
-            streamed = new Streamed(columns, sink, capacity);
+            streamed = new Streamed(columns, sink);
         }
 
         @Override
-        public void row(List<Object> cells) throws IOException {
-            Objects.requireNonNull(streamed, "a keyed row before its columns").row(cells);
+        public void batch(com.legend.result.Batch batch) throws IOException {
+            Objects.requireNonNull(streamed, "a result's batch before its columns").batch(batch);
         }
 
         @Override
         public void end() throws IOException {
-            Objects.requireNonNull(streamed, "a keyed end before its columns").end();
+            Objects.requireNonNull(streamed, "a result's end before its columns").end();
         }
     }
 
     // (collected(Held): a read step's held rows collected whole for the walker's callback -- gone with the collector,
     // step 9's S11, 2026-11-30: the walker streams them to the callback's writer, streamHeld, as it streams the answer)
 
-    /** A plan of several steps' answer, held until its changes have committed: its typed rows. */
+    /** A plan of several steps' answer, held until its changes have committed: its typed rows, as the batches its
+     *  session filled. */
     static final class Held {
+        /** The rows a batch of the answer holds at most. */
+        final int capacity;
         List<ExecutionPlan.Column> columns = List.of();
-        final List<List<Object>> rows = new ArrayList<>();
+        final List<com.legend.result.Batch> batches = new ArrayList<>();
+
+        Held(int capacity) {
+            this.capacity = capacity;
+        }
     }
 
-    // ---- a keyed plan (a dynamic pivot's probe plan, 2026-10-20; docs/PLAN_PATH_PROGRAM_2026_10_17.md §9) ----------
-
-    /** Where a keyed plan's answer goes, once its keys are known: its columns, then each row's cells. */
-    interface KeyedSink {
+    /** Where a keyed plan's answer goes: its columns once the keys are read, then what a session hands of its body's
+     *  rows ({@link Statements.Batches}), then the end. */
+    interface KeyedSink extends Statements.Batches {
         void columns(List<ExecutionPlan.Column> columns) throws IOException;
-
-        void row(List<Object> cells) throws IOException;
 
         void end() throws IOException;
     }
@@ -451,7 +533,10 @@ public final class PlanRunner {
         } catch (DataError failed) {
             PlannedSql abort = script.plannedAbort();
             if (abort != null) {
-                sendStatement(abort, st);
+                // what undoes the script's own work: sent whether or not the run was stopped
+                try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                    sendStatement(abort, st);
+                }
             }
             throw failed;
         }
@@ -501,7 +586,7 @@ public final class PlanRunner {
             // one transaction, its own or the caller's (a program's, a catalog turn's), joined -- a refusal leaves none
             // of its rows
             seeding.inTransaction(() -> {
-                deliver(seeds, seeding, stores, answered);
+                deliver(seeds, seeding, stores, answered, session);
                 return null;
             });
         } finally {
@@ -517,7 +602,7 @@ public final class PlanRunner {
     /** {@code seeds}' steps sent in order on {@code seeding}, each step's answer recorded in {@code answered} as it
      *  runs: a statement's, a statements blob's each as written, a file's statements reading its verified copy. */
     private static void deliver(ExecutionPlan.Load seeds, Statements seeding,
-            com.legend.executionplan.DataStores stores, List<Boolean> answered) {
+            com.legend.executionplan.DataStores stores, List<Boolean> answered, Sessions.Session session) {
         for (ExecutionPlan.LoadStep each : seeds.steps()) {
             switch (each) {
                 case ExecutionPlan.LoadStep.Statement s -> {
@@ -556,7 +641,9 @@ public final class PlanRunner {
                         case ExecutionPlan.LoadStep.Delivery.Reads reads -> {
                             // a copy of the runner's own, which the database reads with its own reader, each
                             // statement's ? the copy's path
-                            try (DataLoads.Staged staged = DataLoads.stage(f.ref(), bytes, f.sizeLimitMegabytes())) {
+                            try (DataLoads.Staged staged = DataLoads.stage(f.ref(), bytes, f.sizeLimitMegabytes(),
+                                    // asked only where a file is staged (the landing audit's N1)
+                                    session.fileFolder())) {
                                 try {
                                     for (PlannedSql statement : reads.plannedStatements()) {
                                         StatementOrigin.sent(seeding.mark(), statement.text());
@@ -573,19 +660,24 @@ public final class PlanRunner {
                                     // whatever failed (§3 rule 2, the A checkpoint's tenets audit, 14; the A delta
                                     // audit's note 11, 2026-11-11: until then on a DataError alone): an undo that fails
                                     // is kept beside the load's own failure, never in its place, which is rethrown
-                                    for (PlannedSql statement : reads.plannedAfter()) {
-                                        StatementOrigin.sent(seeding.mark(), statement.text());
-                                        try {
-                                            seeding.execute(statement);
-                                        } catch (com.legend.error.DataError undo) {
-                                            failed.addSuppressed(undo);
+                                    // what undoes the reading's own work: sent whether or not the run was stopped
+                                    try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                                        for (PlannedSql statement : reads.plannedAfter()) {
+                                            StatementOrigin.sent(seeding.mark(), statement.text());
+                                            try {
+                                                seeding.execute(statement);
+                                            } catch (com.legend.error.DataError undo) {
+                                                failed.addSuppressed(undo);
+                                            }
                                         }
                                     }
                                     throw failed;
                                 }
-                                for (PlannedSql statement : reads.plannedAfter()) {
-                                    StatementOrigin.sent(seeding.mark(), statement.text());
-                                    seeding.execute(statement);
+                                try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                                    for (PlannedSql statement : reads.plannedAfter()) {
+                                        StatementOrigin.sent(seeding.mark(), statement.text());
+                                        seeding.execute(statement);
+                                    }
                                 }
                             }
                         }
@@ -614,7 +706,12 @@ public final class PlanRunner {
     /** A constant answer's rows into {@code held}. */
     static void constant(ExecutionPlan.Constant c, Held held) {
         held.columns = c.columns();
-        held.rows.addAll(constantRows(c));
+        held.batches.addAll(constantBatches(c));
+    }
+
+    /** A constant answer's rows as the one batch they are; no batch where it has none. */
+    private static List<com.legend.result.Batch> constantBatches(ExecutionPlan.Constant c) {
+        return com.legend.result.Batch.of(c.columns(), constantRows(c), Batcher.DEFAULT_CAPACITY);
     }
 
     /** A constant answer's TEXT cells read back by its column's declared type: a String the text, a Boolean
@@ -655,13 +752,14 @@ public final class PlanRunner {
             Held held) throws IOException {
         PlannedSql statement = t.sql().planned();
         StatementOrigin.sent(st.mark(), statement.text());
+        KeyedSink into = heldSink(held);
         if (reported(t)) {
-            st.reportedRows(statement, t.sql().slots(), valuesOf(t.sql(), values), columns -> held.columns = columns,
-                    held.rows::add);
+            st.reportedBatches(statement, t.sql().slots(), valuesOf(t.sql(), values), into::columns,
+                    held.capacity, into);
             return;
         }
-        held.columns = t.columns();
-        st.rows(statement, t.sql().slots(), valuesOf(t.sql(), values), t.columns(), held.rows::add);
+        into.columns(t.columns());
+        st.batches(statement, t.sql().slots(), valuesOf(t.sql(), values), t.columns(), held.capacity, into);
     }
 
     /** A relation of no declared column: the columns its result reports (a raw grid's, the seam program's S3c). */
@@ -739,12 +837,12 @@ public final class PlanRunner {
      * and every name is the database's.
      */
     private static void keyed(ExecutionPlan.Keyed keyed, Map<String, PlanParameters.Checked> checked,
-            PlanSessions.Source sessions, KeyedSink sink) throws IOException {
+            PlanSessions.Source sessions, int capacity, KeyedSink sink) throws IOException {
         nullTypes(keyed.keys());
         nullTypes(keyed.body());
         try (Sessions.Session session = sessions.open(keyed.keys().target())) {
             Statements st = opened(session, keyed.keys().target(), sessions.mark());
-            st.inSnapshot(keyed.snapshot(), () -> keyedOn(keyed, checked, st, sink));
+            st.inSnapshot(keyed.snapshot(), () -> keyedOn(keyed, checked, st, capacity, sink));
         }
     }
 
@@ -754,7 +852,7 @@ public final class PlanRunner {
      * read as typed rows, the body written for those keys and its rows handed to {@code sink}.
      */
     static void keyedOn(ExecutionPlan.Keyed keyed, Map<String, PlanParameters.Checked> checked,
-            Statements st, KeyedSink sink) throws IOException {
+            Statements st, int capacity, KeyedSink sink) throws IOException {
         int perKey = (int) keyed.outputs().stream().filter(o -> o instanceof ExecutionPlan.Keyed.PerKey).count();
         // each statement's cells read by the names it writes them under (a session reading by name, MongoDB's, needs
         // them; JDBC reads by place): the probe's keyFields, a fixed output's field, a per-key output's
@@ -787,7 +885,11 @@ public final class PlanRunner {
             for (int i = 0; i < probe.slots().size(); i++) {
                 probeValues.add(value(checked, probe, probe.slots().get(i), i + 1));
             }
-            st.rows(probe.planned(), probe.slots(), probeValues, keyColumns, keys::add);
+            st.batches(probe.planned(), probe.slots(), probeValues, keyColumns, Batcher.DEFAULT_CAPACITY, batch -> {
+                for (int r = 0; r < batch.size(); r++) {
+                    keys.add(batch.row(r));
+                }
+            });
         }
         int fixed = keyed.outputs().size() - perKey;
         int columns = fixed + keys.size() * perKey;
@@ -831,13 +933,9 @@ public final class PlanRunner {
         Expanded body = expand(keyed.body(), keys, checked);
         sink.columns(inOrder);
         StatementOrigin.sent(st.mark(), body.statement().text());
-        st.rows(body.statement(), body.slots(), body.values(), read, cells -> {
-            List<Object> placed = new ArrayList<>(Collections.nCopies(columns, null));
-            for (int i = 0; i < columns; i++) {
-                placed.set(place[i], cells.get(i));
-            }
-            sink.row(placed);
-        });
+        // each batch's columns placed, its buffers as the session filled them (no cell copied)
+        st.batches(body.statement(), body.slots(), body.values(), read, capacity,
+                batch -> sink.batch(batch.placed(inOrder, place)));
         sink.end();
     }
 
@@ -986,7 +1084,8 @@ public final class PlanRunner {
     static Statements opened(Sessions.Session session, ExecutionPlan.Target target, StatementOrigin mark) {
         Statements st = Statements.marked(session.statements(), mark);
         st.check(target);
-        if (!target.session().isEmpty()) {
+        // none sent on a connection that ran them as it was opened (a pooled one: the serving path's step 6, pooling)
+        if (!target.session().isEmpty() && !session.state().openedWith(target.session())) {
             boolean memo = st.ownsTransaction() || session.state().inOwnTransaction();
             if (!memo || session.state().needsSessionStatements(target.session())) {
                 for (PlannedSql s : target.plannedSession()) {

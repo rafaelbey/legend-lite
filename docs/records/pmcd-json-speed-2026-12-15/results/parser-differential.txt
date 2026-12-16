@@ -1,0 +1,4 @@
+$ java -cp d/out DiffJson .                      # the repository's JSON files, from its root
+files 118, cases 314493, diffs 0
+$ java -cp d/out DiffJson <a directory holding only the PMCD, all.pmcd.json>
+files 1, cases 300219, diffs 0

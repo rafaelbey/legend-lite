@@ -1,14 +1,13 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 
 import org.junit.jupiter.api.*;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class JsonMappingIntegrationTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     // =========================================================================
     // DATABASE DEFINITIONS
@@ -126,13 +125,13 @@ class JsonMappingIntegrationTest {
             """;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -146,8 +145,8 @@ class JsonMappingIntegrationTest {
     class ScalarColumnsTests {
 
         @BeforeEach
-        void setupScalarTables() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupScalarTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE T_ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -174,7 +173,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Order with scalar properties projects correctly")
-        void testOrderScalarProjection() throws SQLException {
+        void testOrderScalarProjection() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -210,7 +209,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("OrderItem with scalar properties projects correctly")
-        void testOrderItemScalarProjection() throws SQLException {
+        void testOrderItemScalarProjection() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -254,8 +253,8 @@ class JsonMappingIntegrationTest {
     class OrderJsonItemsScalarTests {
 
         @BeforeEach
-        void setupTables() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE T_ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -280,7 +279,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Order with JSON-extracted properties")
-        void testOrderJsonProperties() throws SQLException {
+        void testOrderJsonProperties() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -325,7 +324,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Mixed: Order ID scalar + name from JSON")
-        void testMixedOrderProperties() throws SQLException {
+        void testMixedOrderProperties() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -364,8 +363,8 @@ class JsonMappingIntegrationTest {
     class OrderScalarItemsJsonTests {
 
         @BeforeEach
-        void setupTables() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE T_ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -390,7 +389,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("OrderItem with JSON-extracted properties")
-        void testOrderItemJsonProperties() throws SQLException {
+        void testOrderItemJsonProperties() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -435,7 +434,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on scalar column, project JSON properties")
-        void testFilterScalarProjectJson() throws SQLException {
+        void testFilterScalarProjectJson() {
             // Note: Filter on JSON-extracted properties requires additional work
             // For now, filter on scalar columns works correctly
             String pureModel = """
@@ -478,8 +477,8 @@ class JsonMappingIntegrationTest {
     class BothJsonTests {
 
         @BeforeEach
-        void setupTables() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE T_ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -504,7 +503,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Both Order and OrderItem with JSON-extracted properties")
-        void testBothJsonProperties() throws SQLException {
+        void testBothJsonProperties() {
             String pureModel = """
                     ###Pure
                     import model::*;
@@ -564,8 +563,8 @@ class JsonMappingIntegrationTest {
     class AssociationWithJsonTests {
 
         @BeforeEach
-        void setupTables() throws SQLException {
-            try (Statement stmt = connection.createStatement()) {
+        void setupTables() {
+            try (Fixture stmt = Fixture.on(connection)) {
                 stmt.execute("""
                         CREATE TABLE T_ORDERS (
                             ID INTEGER PRIMARY KEY,
@@ -595,7 +594,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Project through association: model::Order.all()->project([o | $o.items.productName])")
-        void testProjectThroughAssociation() throws SQLException {
+        void testProjectThroughAssociation() {
             String pureModel = """
 ###Pure
                     import model::*;
@@ -677,7 +676,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on scalar association property, project JSON property")
-        void testFilterOnAssociationScalarProjectJson() throws SQLException {
+        void testFilterOnAssociationScalarProjectJson() {
             // Note: Filter on JSON-extracted properties in filters requires additional work
             // This test demonstrates filtering on scalar association property while
             // projecting JSON
@@ -756,7 +755,7 @@ class JsonMappingIntegrationTest {
 
         @Test
         @DisplayName("Mixed: Filter scalar id, project JSON through association")
-        void testMixedScalarFilterAssociationJsonProjection() throws SQLException {
+        void testMixedScalarFilterAssociationJsonProjection() {
             // Note: Filter on JSON-extracted properties requires additional work
             // This test demonstrates filtering on scalar, projecting JSON via association
             String pureModel = """

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Runs the measured suites one after another, each JVM writing its probe lines under raw/<label>.
+# Usage: run_suites.sh <label>=<target>[,<target>...] ...   (a label starting "run:" uses bazel run)
+set -u
+WT=/home/user/legend-lite/.claude/worktrees/d12measure
+OB=<scratch>/d12ob
+D=<scratch>/d12d13
+RAW=$D/raw
+mkdir -p "$RAW" "$D/logs"
+cd "$WT"
+for spec in "$@"; do
+  label=${spec%%=*}
+  targets=${spec#*=}
+  extra_env=()
+  if [[ "$label" == heap-* ]]; then extra_env=(--test_env=D12_HEAP=1); fi
+  start=$(date +%s)
+  echo "=== $label: $targets (start $(date -u +%H:%M:%S))" | tee -a "$D/logs/progress.txt"
+  if [[ "$targets" == run:* ]]; then
+    args=${targets#run:}
+    # e.g. run://spec:corpus_one -- duckdb
+    tgt=${args%% *}; rest=${args#* }
+    heapenv=""
+    if [[ "$label" == heap-* ]]; then heapenv="D12_HEAP=1"; fi
+    env D12_OUT="$RAW/$label" D12_LABEL="$label" $heapenv \
+      bazel --output_base=$OB run --lockfile_mode=error --jobs=2 "$tgt" $rest > "$D/logs/$label.log" 2>&1
+    rc=$?
+  else
+    IFS=',' read -r -a tl <<< "$targets"
+    bazel --output_base=$OB test --lockfile_mode=error --jobs=2 --local_test_jobs=1 --nocache_test_results \
+      --sandbox_writable_path="$RAW" --test_env=D12_OUT="$RAW/$label" --test_env=D12_LABEL="$label" \
+      "${extra_env[@]}" --test_output=summary "${tl[@]}" > "$D/logs/$label.log" 2>&1
+    rc=$?
+  fi
+  echo "=== $label: exit $rc, $(( $(date +%s) - start )) s" | tee -a "$D/logs/progress.txt"
+done
+echo "=== ALL DONE $(date -u +%H:%M:%S)" | tee -a "$D/logs/progress.txt"

@@ -3,6 +3,7 @@
 
 package com.legend.lowering;
 
+import com.legend.sql.Conditions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
@@ -78,8 +79,7 @@ final class GraphAggDecorrelate {
         if (refsOutside(red, inner)) {
             return null;
         }
-        List<SqlExpr> conjuncts = new ArrayList<>();
-        flattenAnd(s.where(), conjuncts);
+        List<SqlExpr> conjuncts = Conditions.conjuncts(s.where());
         List<SqlExpr> innerPreds = new ArrayList<>();
         List<SqlExpr> outerKeys = new ArrayList<>();
         List<SqlExpr.Column> innerKeys = new ArrayList<>();
@@ -134,7 +134,7 @@ final class GraphAggDecorrelate {
         ps.add(new SqlSelect.Projection(red, "aggCol", ao));
         SqlSelect grouped = new SqlSelect(ps, false, s.from(),
                 innerPreds.isEmpty() ? null
-                        : Fold.mergeAnd(innerPreds.toArray(SqlExpr[]::new)),
+                        : Conditions.allOf(innerPreds.toArray(SqlExpr[]::new)),
                 gb, null, null, List.of(), null, null, List.of());
         String ga = aliasMint.get();
         List<OutputCol> gouts = grouped.outputs();
@@ -145,7 +145,7 @@ final class GraphAggDecorrelate {
         }
         fr[0] = fr[0].withFrom(new SqlSource.Join(fr[0].from(),
                 new SqlSource.Subselect(grouped, ga, null),
-                SqlSource.Join.Kind.LEFT, Fold.mergeAnd(eqs)));
+                SqlSource.Join.Kind.LEFT, Conditions.allOf(eqs)));
         SqlExpr read = derivedRead(ga, gouts, "aggCol");
         // COUNT over an unmatched parent is ZERO, not NULL (the join-back
         // pad) — the measured COUNT-zero contract of the grouped cell;
@@ -176,22 +176,6 @@ final class GraphAggDecorrelate {
                                 + name + "'"));
         return SqlExpr.Column.of(table, name, oc.type(), oc.nullable(),
                 OutputCol.Origin.DERIVED);
-    }
-
-    private static void flattenAnd(@com.legend.base.Nullable SqlExpr e,
-            List<SqlExpr> out) {
-        if (e == null) {
-            return;
-        }
-        if (e instanceof SqlExpr.Group g) {
-            flattenAnd(g.inner(), out);
-            return;
-        }
-        if (e instanceof SqlExpr.Call c && c.fn() == SqlFn.AND) {
-            c.args().forEach(x -> flattenAnd(x, out));
-            return;
-        }
-        out.add(e);
     }
 
     /** Any reference this scope does not bind: an alias outside

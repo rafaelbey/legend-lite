@@ -4,13 +4,13 @@
 package com.legend.integration;
 
 import com.legend.edge.PrintTail;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +61,7 @@ class PrintTailParityTest {
         // 8, 2026-11-30: lite's trim strips what Pure's does; until then such a text was skipped under trim here)
         List<String> texts = List.of("#TDS\n   id,name\n   1,A\n   2,B\n#", "id,name\n1,A\n2,B\n", "  1,A  ", "x",
                 "\t 1,A \r\n", "\n\n", " \t ");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             for (String text : texts) {
                 for (var e : steps.entrySet()) {
                     String query = "|'" + text.replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r") + "'"

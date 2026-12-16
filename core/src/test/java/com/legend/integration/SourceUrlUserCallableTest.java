@@ -1,11 +1,11 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,7 +41,7 @@ class SourceUrlUserCallableTest {
 
     @Test
     void userCallable_dataUri_extendsAndProjects() throws Exception {
-        try (Connection c = LaneFloor.backend().open()) {
+        try (Sessions.Session c = LaneFloor.backend().openSession()) {
             String q = "sourceUrl('data:application/json,[{\"a\":1,\"b\":\"x\"},{\"a\":2,\"b\":\"y\"}]')"
                     + "->extend(~[a:r|cast(get($r.data, 'a'), @meta::pure::metamodel::type::Integer)])"
                     + "->select(~[a])"
@@ -92,7 +92,7 @@ class SourceUrlUserCallableTest {
         assertEquals(List.of(digest, digest), sql.slots().stream().map(slot ->
                 ((com.legend.executionplan.ExecutionPlan.Binding.Payload) slot.binding()).digest()).toList());
         assertEquals(1, sql.content().size(), "one text for two equal sources: " + sql.content().keySet());
-        try (Connection c = LaneFloor.backend().open()) {
+        try (Sessions.Session c = LaneFloor.backend().openSession()) {
             Lean.Result r = Lean.run(MIN_MODEL, q, "test::RT", c);
             assertEquals(4, r.rows().size(), "both arms read the payload: " + r.rows());
         }

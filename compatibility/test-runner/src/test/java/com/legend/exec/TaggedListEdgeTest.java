@@ -7,7 +7,6 @@ import com.legend.testing.EdgeProgram;
 import com.legend.testing.Program;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,7 +21,7 @@ class TaggedListEdgeTest {
 
     @Test
     void aRawGridsTextIsRefusedByNameOnTheEdge() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Exception grid = assertThrows(Exception.class, () -> com.legend.testing.EdgeProgram.last(StorelessRuntime.with(
                     TaggedListTest.MODEL, Databases.PLATFORM), TaggedListProgramTest.CONN_LET + "$rs->toString();}",
                     StorelessRuntime.RUNTIME, c, com.legend.testing.EdgeProgram.upstream()));

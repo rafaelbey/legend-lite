@@ -126,8 +126,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **One measured consequence on Postgres:** `[3.14, 6.28, 9.42]->stdDevSample()` is `3.1399999999999997` in lite and
   `3.14` in legend-engine. Postgres's own `stddev_samp` over doubles is one unit in the last place low; over
   legend-engine's NUMERIC literals it is exact (register S421, ruled 2026-11-26: recorded, not rewritten). That is
-  Postgres built for x86-64; built for arm64 it answers `3.14` in lite too (measured on macOS; arm64 Linux is not
-  measured).
+  Postgres built for x86-64; built for arm64 it answers `3.14` in lite too (measured on macOS, and on arm64 Linux
+  since 2026-12-08, at lite's door and at legend-pure's; legend-engine's door does not run on Postgres on any platform).
 - **To get legend-engine's DuckDB answer:** write Decimal literals, `1.1D + 0.6D`, or use `toDecimal()`.
 - **When:** since 2026-11-25 (the user's ruling, "yes delete the float decimal thing"; the compatibility doors no longer
   write legend-engine's bare DECIMAL literal).
@@ -892,3 +892,12 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   without an alias (legend-engine keys a Decimal `rate(Decimal 1.50)`).
 - **What to do:** give the property an alias (`'syn': synonyms(%2023-10-15T00:00:00)`) when a client reads the key by
   name; an alias is the key on every door.
+
+### 41. A connection's `queryTimeOutInSeconds` bounds the whole run (the serving path, 2026-12-13; ruled by the user, register `connection-query-timeout-bounds-the-run`)
+- **You declare** `queryTimeOutInSeconds` on a relational connection.
+- **legend-engine** hands it to the driver for each statement, counted from the moment that statement is sent.
+- **lite bounds the whole run** that reaches the connection, from the run's start, and stops it at the timeout or
+  at the server's deadline, whichever comes first: a 504 of kind `deadline` on lite's own API, a 500 with the
+  stop's words at legend-engine's door. Where no connection declares one, lite makes up no default (Pure's is
+  3600): the server's deadline bounds the run (register `query-timeout-default-and-outside-a-server`).
+- **What to do:** size the timeout for the whole run, not for one statement.

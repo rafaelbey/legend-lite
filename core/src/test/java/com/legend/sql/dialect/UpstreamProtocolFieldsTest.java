@@ -260,7 +260,7 @@ class UpstreamProtocolFieldsTest {
                                         new com.legend.executionplan.ExecutionPlan.Multiplicity(1, 1), null, null, null));
                         com.legend.result.Batch.Builder batch = com.legend.result.Batch.builder(column, 1);
                         batch.add(List.of(answer));
-                        rows.sink().columns(column);
+                        rows.sink().columns(column, com.legend.result.Batch.carried(column.size()));
                         rows.sink().batch(batch.build());
                         rows.sink().end();
                     }

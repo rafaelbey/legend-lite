@@ -586,7 +586,7 @@ public final class Psql {
                 st.setQueryTimeout(timeoutSeconds);
                 if (st.execute(sql)) {
                     try (ResultSet rs = st.getResultSet()) {
-                        return new SqlParity.Rows(SqlParity.grid(rs));
+                        return new SqlParity.Rows(grid(rs));
                     }
                 }
                 return new SqlParity.Rows(new SqlParity.Grid(List.of(), List.of()));
@@ -622,5 +622,31 @@ public final class Psql {
             String message = e.getMessage() == null ? "" : e.getMessage().split("\n")[0];
             return new SqlParity.Rejected(e.getSQLState() == null ? "" : e.getSQLState(), message);
         }
+    }
+
+    /** A JDBC result, as upstream's {@code DirectPostgresRunner} reads one: labels, and {@code getObject} cells; a
+     *  Postgres date or timestamp as its java.time value, as legend-lite's executor reads one (2026-10-17, the
+     *  regression suite: through java.sql.Date and Timestamp a BC year lost its era, and 'infinity' was a date in the
+     *  year 292278994). */
+    public static SqlParity.Grid grid(ResultSet rs) throws SQLException {
+        java.sql.ResultSetMetaData meta = rs.getMetaData();
+        List<String> columns = new ArrayList<>();
+        for (int i = 1; i <= meta.getColumnCount(); i++) {
+            columns.add(meta.getColumnLabel(i));
+        }
+        List<List<Object>> rows = new ArrayList<>();
+        while (rs.next()) {
+            List<Object> row = new ArrayList<>();
+            for (int i = 1; i <= columns.size(); i++) {
+                // pgjdbc's type names: a timestamptz has no LocalDateTime, and another driver's names are its own
+                row.add(SqlParity.cell(switch (meta.getColumnTypeName(i)) {
+                    case "date" -> rs.getObject(i, java.time.LocalDate.class);
+                    case "timestamp" -> rs.getObject(i, java.time.LocalDateTime.class);
+                    default -> rs.getObject(i);
+                }));
+            }
+            rows.add(row);
+        }
+        return new SqlParity.Grid(columns, rows);
     }
 }

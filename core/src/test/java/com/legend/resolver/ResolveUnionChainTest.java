@@ -3,17 +3,15 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.parser.SpecParser;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,12 +67,12 @@ class ResolveUnionChainTest {
             Runtime u::RT { mappings: [u::M]; }
             """).formatted(UNION_FQN, UNION_FQN, UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             for (String t : List.of("aT1", "aT2", "bT1", "bT2", "cT1", "cT2")) {
                 st.execute("CREATE TABLE " + t + " (pk INTEGER, fk INTEGER)");
             }
@@ -93,7 +91,7 @@ class ResolveUnionChainTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -101,17 +99,17 @@ class ResolveUnionChainTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -121,7 +119,7 @@ class ResolveUnionChainTest {
 
     @Test
     @DisplayName("chained union filters: member-paired routes, trap row excluded")
-    void chainedUnionFilters() throws SQLException {
+    void chainedUnionFilters() {
         String sql = sqlOf("u::A.all()->filter(a|$a.b.pk == 11)"
                 + "->filter(a|$a.b.c.pk == 111)"
                 + "->project([a|$a.pk], ['a_pk'])->from(u::M, u::RT)");

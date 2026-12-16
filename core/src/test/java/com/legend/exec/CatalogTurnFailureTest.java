@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,8 +37,7 @@ class CatalogTurnFailureTest {
 
     @Test
     void duckDbsAbortedTurnIsRolledBackSoTheRunsNextStatementRuns() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.DuckDB).open()) {
-            Sessions.Session session = TestSessions.over(c);
+        try (Sessions.Session session = TestBackends.of(DatabaseType.DuckDB).openSession()) {
             try (var run = com.legend.base.RunScope.enter()) {
                 Sessions.beginTurn(session);
                 try {
@@ -70,8 +68,7 @@ class CatalogTurnFailureTest {
     @ParameterizedTest
     @EnumSource(value = DatabaseType.class, names = {"DuckDB", "H2", "SQLite"})
     void aWriteInsideTheTurnLeavesTheRegistrationInPlace(DatabaseType type) throws Exception {
-        try (Connection c = TestBackends.of(type).open()) {
-            Sessions.Session session = TestSessions.over(c);
+        try (Sessions.Session session = TestBackends.of(type).openSession()) {
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
                     com.legend.planner.ConnectionPlans.type(type), null), List.of(), List.of(), null,
                     com.legend.testbackend.TestBackends.settings(type), null);
@@ -89,13 +86,15 @@ class CatalogTurnFailureTest {
                     // a staged table's CREATE ... AS, a store write: the session writes
                     session.state().markWriting();
                     PlanRunner.seed(registration, session, st, com.legend.executionplan.DataStores.none(), ran -> { });
-                    assertEquals(1, count(c), type + ": registered once");
-                    // the turn's transaction rolled back, as after a statement that aborted it (JdbcStatements)
-                    c.rollback();
+                    assertEquals(1, count(st, "REG_T"), type + ": registered once");
+                    // the turn's transaction rolled back, as after a statement that aborted it (the session's
+                    // statements roll it back), and the turn's next transaction open
+                    TestSessions.rollback(session);
+                    TestSessions.begin(session);
                     session.state().rolledBack();
-                    assertEquals(0, count(c), type + ": the rollback took the row back");
+                    assertEquals(0, count(st, "REG_T"), type + ": the rollback took the row back");
                     PlanRunner.seed(registration, session, st, com.legend.executionplan.DataStores.none(), ran -> { });
-                    assertEquals(1, count(c), type + ": registered again after a rollback");
+                    assertEquals(1, count(st, "REG_T"), type + ": registered again after a rollback");
                 } finally {
                     Sessions.endTurn(session);
                 }
@@ -111,18 +110,20 @@ class CatalogTurnFailureTest {
                 ExecutionPlan.Load.canonical(cadence, steps)).hex(), cadence, steps, target, java.util.Map.of());
     }
 
-    private static int count(Connection c) throws java.sql.SQLException {
-        try (java.sql.Statement plain = c.createStatement();
-             java.sql.ResultSet rs = plain.executeQuery("SELECT COUNT(*) FROM REG_T")) {
-            rs.next();
-            return rs.getInt(1);
-        }
+    /** {@code table}'s row count, read by {@code st}: a statement of the test's own run, on the session's own
+     *  statements (the JDBC connection beneath until the serving path's phase 6, 2026-12-15: DuckDB's sessions have
+     *  none). */
+    private static int count(Statements st, String table) throws java.io.IOException {
+        long[] n = {-1};
+        st.batches(com.legend.testbackend.Unplanned.sql("SELECT COUNT(*) FROM " + table), List.of(), List.of(),
+                List.of(new ExecutionPlan.Column("n", "Integer", new ExecutionPlan.Multiplicity(1, 1), "BIGINT", null,
+                        null)), 16, batch -> n[0] = (Long) java.util.Objects.requireNonNull(batch.get(0, 0)));
+        return Math.toIntExact(n[0]);
     }
 
     @Test
     void h2KeepsTheTurnsWorkAfterAFailedStatement() throws Exception {
-        try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
-            Sessions.Session session = TestSessions.over(c);
+        try (Sessions.Session session = TestBackends.of(DatabaseType.H2).openSession()) {
             try (var run = com.legend.base.RunScope.enter()) {
                 Sessions.beginTurn(session);
                 try {
@@ -133,11 +134,7 @@ class CatalogTurnFailureTest {
                     assertThrows(com.legend.error.DataError.class, () -> st.execute(com.legend.testbackend.Unplanned.sql("SELECT * FROM NO_SUCH_TABLE")));
                     assertTrue(session.state().registered(new Key("registration")),
                             "H2 rolls back the failed statement alone: the turn's registration stands");
-                    try (java.sql.Statement plain = c.createStatement();
-                         java.sql.ResultSet rs = plain.executeQuery("SELECT COUNT(*) FROM TURN_T")) {
-                        rs.next();
-                        assertEquals(1, rs.getInt(1));
-                    }
+                    assertEquals(1, count(st, "TURN_T"));
                 } finally {
                     Sessions.endTurn(session);
                 }

@@ -65,6 +65,13 @@ def junit_test(
     # open the referee (testbackend/EngineH2Referee; the user, 2026-11-05)
     inputs.append("@h2_engine//jar:file")
     flags.append("-Dlegend.referee.h2.rlocation=$(rlocationpath @h2_engine//jar:file)")
+    # DuckDB's C library, by path: the product's DuckDB sessions read DuckDB through it (the serving path's step 8,
+    # 2026-12-14; JUnitMain resolves the path to the file the product is told), its downcalls allowed (by the
+    # --enable-native-access above: one flag with the Rust library's since the Rust port's merge of main at 5947f98e7b,
+    # 2026-12-16; a JVM given the flag twice is the same JVM). A test's own JDBC connection to DuckDB is DuckDB's driver
+    # with its jar's copy of the library: another engine
+    inputs.append("//duckdb:library")
+    flags.append("-Dlegend.duckdb.library.rlocation=$(rlocationpath //duckdb:library)")
     if upstream:
         # each tree by the runfiles path of its root's pom.xml; Upstream resolves it through the runfiles
         # library and takes its directory (Bazel workplan P1-04)

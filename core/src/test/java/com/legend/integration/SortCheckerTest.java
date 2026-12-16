@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,13 +26,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SortCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
@@ -45,7 +44,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort single column ascending")
-        void testSortSingleAsc() throws SQLException {
+        void testSortSingleAsc() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -63,7 +62,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort string column ascending")
-        void testSortStringAsc() throws SQLException {
+        void testSortStringAsc() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -87,7 +86,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort single column descending")
-        void testSortSingleDesc() throws SQLException {
+        void testSortSingleDesc() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -111,7 +110,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort by two columns ascending (PCT pattern)")
-        void testSortTwoColumnsAsc() throws SQLException {
+        void testSortTwoColumnsAsc() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -135,7 +134,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort descending id, ascending name (PCT pattern)")
-        void testSortDescAsc() throws SQLException {
+        void testSortDescAsc() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -167,7 +166,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort class by property ascending (default)")
-        void testClassSortAsc() throws SQLException {
+        void testClassSortAsc() {
             var result = executeRelation(
                     "model::Person.all()->sortBy({p|$p.age})->project(~[name:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -179,7 +178,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort class by property descending (compare lambda)")
-        void testClassSortDesc() throws SQLException {
+        void testClassSortDesc() {
             var result = executeRelation(
                     "model::Person.all()->sort({p|$p.age}, {x,y|$y->compare($x)})->project(~[name:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -191,7 +190,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sortBy class shorthand")
-        void testClassSortBy() throws SQLException {
+        void testClassSortBy() {
             var result = executeRelation(
                     "model::Person.all()->sortBy({p|$p.firstName})->project(~[name:p|$p.firstName, age:p|$p.age])");
             assertNotNull(result);
@@ -203,7 +202,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort by to-one association property")
-        void testClassSortByAssociation() throws SQLException {
+        void testClassSortByAssociation() {
             // sort by primaryAddress.city (to-one): Chicago(Jane), Detroit(Bob), New York(John)
             var result = executeRelation("""
                     model::Person.all()->sortBy({p|$p.primaryAddress.city})
@@ -223,7 +222,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter then sort (class-based — key lambda)")
-        void testFilterThenSort() throws SQLException {
+        void testFilterThenSort() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 25)
@@ -238,7 +237,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort then filter (on TDS)")
-        void testSortThenFilter() throws SQLException {
+        void testSortThenFilter() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -256,7 +255,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project then sort by projected column")
-        void testProjectThenSort() throws SQLException {
+        void testProjectThenSort() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -270,7 +269,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project then sort descending")
-        void testProjectThenSortDesc() throws SQLException {
+        void testProjectThenSortDesc() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -284,7 +283,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→project→sort (full pipeline)")
-        void testFilterProjectSort() throws SQLException {
+        void testFilterProjectSort() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 25)
@@ -299,7 +298,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→sort→filter (sort then narrow)")
-        void testProjectSortFilter() throws SQLException {
+        void testProjectSortFilter() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[name:p|$p.firstName, age:p|$p.age])
@@ -314,7 +313,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort→project (class-based — key lambda desc)")
-        void testSortThenProject() throws SQLException {
+        void testSortThenProject() {
             var result = executeRelation("""
                     model::Person.all()
                       ->sort({p|$p.age}, {x,y|$y->compare($x)})
@@ -328,7 +327,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("filter→sort→filter (double filter with sort)")
-        void testFilterSortFilter() throws SQLException {
+        void testFilterSortFilter() {
             var result = executeRelation("""
                     model::Person.all()
                       ->filter(p|$p.age > 25)
@@ -344,7 +343,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("project→sort multi-column")
-        void testProjectThenSortMultiColumn() throws SQLException {
+        void testProjectThenSortMultiColumn() {
             var result = executeRelation("""
                     model::Person.all()
                       ->project(~[ln:p|$p.lastName, fn:p|$p.firstName, age:p|$p.age])
@@ -360,7 +359,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("TDS sort→filter→sort (re-sort)")
-        void testSortFilterSort() throws SQLException {
+        void testSortFilterSort() {
             var result = executeRelation("""
                     |#TDS
                     id, name
@@ -390,7 +389,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort single row (no-op)")
-        void testSortSingleRow() throws SQLException {
+        void testSortSingleRow() {
             var result = executeRelation("""
                     |#TDS
                     val
@@ -403,7 +402,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort already sorted data")
-        void testSortAlreadySorted() throws SQLException {
+        void testSortAlreadySorted() {
             var result = executeRelation("""
                     |#TDS
                     id
@@ -420,7 +419,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort with all duplicate values")
-        void testSortDuplicates() throws SQLException {
+        void testSortDuplicates() {
             var result = executeRelation("""
                     |#TDS
                     val, name
@@ -456,7 +455,7 @@ public class SortCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sort with legacy string column name syntax works (TDS backward compat)")
-        void testSortStringColumnRejects() throws SQLException {
+        void testSortStringColumnRejects() {
             // Legacy sort('col') syntax is supported via String[*] overload
             var result = executeRelation("""
                             |#TDS

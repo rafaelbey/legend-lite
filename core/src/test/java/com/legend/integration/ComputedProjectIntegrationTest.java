@@ -1,12 +1,13 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,8 +85,8 @@ public class ComputedProjectIntegrationTest {
 
     @Test
     void testSimpleProjectList_pctExpression() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }
@@ -149,8 +150,8 @@ public class ComputedProjectIntegrationTest {
      */
     @Test
     void testFilterPostProject() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }
@@ -214,8 +215,8 @@ public class ComputedProjectIntegrationTest {
      */
     @Test
     void testGroupByCastBeforeAgg() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }
@@ -267,8 +268,8 @@ public class ComputedProjectIntegrationTest {
      */
     @Test
     void testGroupByCastAfterAgg() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }
@@ -337,8 +338,8 @@ public class ComputedProjectIntegrationTest {
      */
     @Test
     void testOLAPAggCastWithPartitionWindow() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }
@@ -411,8 +412,8 @@ public class ComputedProjectIntegrationTest {
      */
     @Test
     void testSimpleRelationProject_computedColumn() throws Exception {
-        try (Connection connection = LaneFloor.backend().open()) {
-            try (var stmt = connection.createStatement()) {
+        try (Sessions.Session connection = LaneFloor.backend().openSession()) {
+            try (var stmt = Fixture.on(connection)) {
                 for (String sql : LaneFloor.backend().sessionSetUp()) {
                     stmt.execute(sql);
                 }

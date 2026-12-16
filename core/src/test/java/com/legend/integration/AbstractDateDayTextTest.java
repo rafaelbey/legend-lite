@@ -3,13 +3,13 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackend;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,7 +30,7 @@ class AbstractDateDayTextTest {
     void anAbstractDateHoldingADayPrintsItsDay() throws Exception {
         TestBackend backend = LaneFloor.backend();
         String model = backend.withStorelessRuntime("");
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             assertEquals(List.of("2000-10-25", "2026-01-07"), column(Lean.run(model, "|#TDS\n  i:Integer, d:Date\n"
                     + "  1, 2000-10-25\n  2, 2026-01-07\n#->sort(~i->ascending())->extend(~t: r|$r.d->toOne()"
                     + "->toString())->select(~t)", StorelessRuntime.RUNTIME, c)), backend.name());

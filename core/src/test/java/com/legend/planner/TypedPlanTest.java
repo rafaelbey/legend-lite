@@ -6,6 +6,7 @@ import com.legend.Compiler;
 
 import com.legend.exec.PlanRunner;
 import com.legend.exec.PlanSessions;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
 import com.legend.model.ConnectionDefinition.DatabaseType;
@@ -15,7 +16,6 @@ import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,8 +53,8 @@ class TypedPlanTest {
         ExecutionPlan plan = plan(type, query);
         // the plan reads back from its JSON as it was made (format 12: the typed result's shape)
         assertEquals(PlanJson.write(plan), PlanJson.write(PlanJson.read(PlanJson.write(plan))));
-        try (Connection c = TestBackends.of(type).open()) {
-            return com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c), target(plan)), java.util.UUID.randomUUID());
+        try (Sessions.Session c = TestBackends.of(type).openSession()) {
+            return com.legend.testing.PlanRows.of(plan, Map.of(), PlanSessions.acquired(c, target(plan)), java.util.UUID.randomUUID());
         }
     }
 
@@ -139,10 +139,10 @@ class TypedPlanTest {
         DatabaseType type = TestBackends.platform().type();
         ExecutionPlan plan = plan(type, "|#>{s::DB.T}#->select(~[ID, NAME])->sort(~ID->ascending())");
         List<String> events = new ArrayList<>();
-        try (Connection c = TestBackends.of(type).open()) {
-            PlanRunner.stream(plan, Map.of(), PlanSessions.acquired(com.legend.testbackend.TestSessions.over(c), target(plan)), new ResultSink() {
+        try (Sessions.Session c = TestBackends.of(type).openSession()) {
+            PlanRunner.stream(plan, Map.of(), PlanSessions.acquired(c, target(plan)), new ResultSink() {
                 @Override
-                public void columns(List<ExecutionPlan.Column> columns) {
+                public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
                     events.add("columns " + columns.stream().map(ExecutionPlan.Column::name).toList());
                 }
 
@@ -155,7 +155,7 @@ class TypedPlanTest {
                 public void end() {
                     events.add("end");
                 }
-            }, 2, java.util.UUID.randomUUID());
+            }, 2, java.util.UUID.randomUUID(), new com.legend.base.RunControl());
         }
         assertEquals(List.of("columns [ID, NAME]", "batch 2 1", "batch 1 3", "end"), events);
     }

@@ -4,8 +4,9 @@
 2026-10-10. Landed: Phases 0 to 2, the CI landing L1 (2026-10-07), Phase 3 (L2, 2026-10-09), Phase 3b (L3) and L7
 "resolve once" (both 2026-10-10). Never started: Phases 4 to 6 (L4 to L6; Phase 6's homework was measured on
 2026-10-11, nothing of it coded), the bump (Phase 7, L8), the typer's order (L9) and Phase 8. The work now is the Rust
-port (`docs/IN_FLIGHT.md`, "Now"). What stays true here: the program's goal and north star (§1), the way of working
-and landing (§4), the exact checks (§5) and the traps (§6).
+port (`docs/rust-port/ROADMAP.md`; `docs/IN_FLIGHT.md`, where it was announced, retired 2026-12-09). What stays true
+here: the program's goal and north star (§1), the way of working and landing (§4), the exact checks (§5) and the
+traps (§6).
 
 Written 2026-10-07, corrected the same day after a cold read (`COLD_READ_2026_10_07.md`, git history:
 docs/HISTORY.md). Read this first, then the plan (`docs/REBUILD_PROGRAM_2026_10_06.md`). The plan says what and why;
@@ -76,11 +77,8 @@ generated file, never a signature we typed ourselves.
   is what our Pure.java declares.
 
 **While coding**
-- Core edits: the `docs/IN_FLIGHT.md` announcement lands on main first, listing every core file the change touches
-  (standing authorization to push IN_FLIGHT updates to main). No worktree sits on main: make one for the edit,
-  `git -C runs/build-rebuild worktree add --detach runs/inflight origin/main` (inside a worktree's ignored `runs/`),
-  edit and commit there with `[skip ci]`, `git -C runs/build-rebuild/runs/inflight push origin HEAD:refs/heads/main`,
-  then remove the worktree.
+- Core edits: a draft pull request, opened early, says who is working on which files (AGENTS.md, the dev loop; the
+  `docs/IN_FLIGHT.md` announcement pushed to main, and its standing authorization, retired 2026-12-09).
 - Never hand-edit a generated file; regenerate it with its narrow writer: `bazel run //core:update_generated` (DynaFn.java,
   Pure.java, CoreImports.java, engine-handlers.tsv, native-claims.tsv, prelude.pure), or the phase's own writer. The
   root `bazel run //:update_generated` also rewrites the ratchets, the ladder and other measurements (`BUILD.bazel`):
@@ -89,8 +87,11 @@ generated file, never a signature we typed ourselves.
 - No local paths (home or temp directories) or binaries in anything committed. Temp files go in the worktree's
   `runs/`, never `/tmp`. Use `git -C <dir>` / `env -C <dir>`, never `cd <dir> &&`.
 - Run only the targets the change touches during the work. At most two heavy Bazel jobs on the machine at once
-  (`docs/IN_FLIGHT.md`, `gates/BUILD.bazel`'s header): check other sessions first (`ps` for Bazel servers and test
+  (`gates/BUILD.bazel`'s header): check other sessions first (`ps` for Bazel servers and test
   JVMs); do not stack worktrees or agents that run Bazel.
+
+> **Superseded (2026-12-10):** a change lands through a pull request merged on the user's word (AGENTS.md, "Landing a
+> change"); `diagnostics.yml` and `gate.yml`'s schedule no longer exist. The text below is the program's history.
 
 **Landing (no PRs, since 2026-10-06)**
 
@@ -98,12 +99,10 @@ Since 2026-10-26 `AGENTS.md`'s "Pushing to main" governs every landing: no push 
 that session, and a landing of more than one change goes through a PR. The steps below are the build rebuild's own.
 1. An audit by an independent agent (`auditor`; `auditor-max` when the user asks for maximum effort).
 2. Fix what it finds; rerun the checks the fixes touch.
-3. Write what moved and why, with the numbers, in the commit message; a moved pin, roster or ratchet also gets its
-   line in `docs/GATES.md`'s "Recent changes" (since the 2026-11 cleanup; `docs/GATES.md`, "Recording a moved pin,
-   roster or ratchet").
+3. Write the change's gates entry, a new file `docs/gates/log/<date>-<slug>.md` (what moved and why, with the numbers).
 4. Anything the change cites must be on main (the program's documents are, since 2026-10-07). A docs-only commit to main
    carries `[skip ci]` when it holds any file that is not `.md` (CI skips only Markdown and `progress*.txt`).
-5. Push IN_FLIGHT's entry to main if it is not there yet (above).
+5. (Retired 2026-12-09: IN_FLIGHT's entry; kept so the numbering holds.)
 6. Rebase onto the latest `origin/main`, then the local gate once: `bazel test --lockfile_mode=error //gates:local`. The
    commit message says "local gate: //gates:local green" (AGENTS.md, "Pushing to main", rule 1).
 7. The tip commit message ends with `[skip ci]`: it stops main from running CI a second time when the commit lands
@@ -131,7 +130,7 @@ that session, and a landing of more than one change goes through a PR. The steps
 | Generated files current | `bazel test //:generated` | every diff test passes |
 | PCT (heavy, 4 GB each) | `bazel test //pct:pct_duckdb //pct:pct_h2 //pct:pct_postgres //pct:pct_channel_b` (add `--local_test_jobs=2` when the machine is shared) | identical to before the change (17 targets) |
 | **The six corpus passes** | `bazel build //spec:judge_host_duckdb //spec:judge_database_duckdb //spec:judge_host_h2 //spec:judge_database_h2 //spec:judge_host_warehouse //spec:judge_database_warehouse` | every result file identical to a baseline built BEFORE the change (below) |
-| **The reference lane** (manual, about 8 GB) | `bazel build //spec:reference_lane_report`, then `diff bazel-bin/spec/reference-lane/core_relational.txt spec/src/test/resources/reference-lane/core_relational.txt`; re-bless a deliberate move with `bazel run //spec:update_reference_lane`; `bazel test //spec:reference_lane` checks every disagreement class has a reason in `reasons.tsv` | AGREE not down, no new disagreement class without a reason; every moved line explained in the commit message, with its line in `docs/GATES.md`'s "Recent changes" |
+| **The reference lane** (manual, about 8 GB) | `bazel build //spec:reference_lane_report`, then `diff bazel-bin/spec/reference-lane/core_relational.txt spec/src/test/resources/reference-lane/core_relational.txt`; re-bless a deliberate move with `bazel run //spec:update_reference_lane`; `bazel test //spec:reference_lane` checks every disagreement class has a reason in `reasons.tsv` | AGREE not down, no new disagreement class without a reason; every moved line explained in the GATES entry |
 
 **The corpus passes, done right.** `//gates:local`'s corpus checks only compare committed results; they do not rerun
 the corpus. A compiler change must rerun the six passes and compare them with a baseline:
@@ -191,4 +190,4 @@ execution root lacks the upstream trees ("legend-engine checkout not present").
 
 1. This file. 2. The plan: sections 0 (what the whole program is for) to 2 (the user's decisions). 3.
 `docs/PARKED_WORK_LEDGER.md` (PARK-5 to PARK-14). 4. The brief of the next phase (removed with the other briefs:
-`docs/HISTORY.md`). 5. `docs/IN_FLIGHT.md` on main, to see who else is working.
+`docs/HISTORY.md`). 5. The open pull requests and `claude/...` branches, to see who else is working.

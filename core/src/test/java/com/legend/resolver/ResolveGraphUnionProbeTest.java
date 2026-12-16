@@ -3,6 +3,8 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -11,9 +13,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -85,12 +84,12 @@ class ResolveGraphUnionProbeTest {
             Runtime g::RT { mappings: [g::M]; connections: [ g::DB: [ c0: g::DBDuckDB ] ]; }
             """).formatted(UNION_FQN, UNION_FQN, UNION_FQN);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE F1 (ID INTEGER, LEGAL VARCHAR(200))");
             st.execute("CREATE TABLE F2 (ID INTEGER, LEGAL VARCHAR(200))");
             st.execute("CREATE TABLE P1 (ID INTEGER, NAME VARCHAR(200), FID INTEGER, AID INTEGER)");
@@ -107,7 +106,7 @@ class ResolveGraphUnionProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -270,8 +269,8 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("union member routes to a NAMED SET of a multi-set non-union class")
-    void namedSetRoute() throws SQLException {
-        try (Statement st = conn.createStatement()) {
+    void namedSetRoute() {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE NOT1 (oid INTEGER)");
             st.execute("CREATE TABLE NOT2 (oid INTEGER, pfk INTEGER)");
             st.execute("CREATE TABLE NPT1 (pid INTEGER, pname VARCHAR(200))");
@@ -321,8 +320,8 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("MILESTONED graph child: tree-arg date filters version rows")
-    void temporalGraphChild() throws SQLException {
-        try (Statement st = conn.createStatement()) {
+    void temporalGraphChild() {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE TOT (oid INTEGER, pfk INTEGER)");
             st.execute("CREATE TABLE TPT (pid INTEGER, pname VARCHAR(200),"
                     + " from_z DATE, thru_z DATE)");
@@ -348,8 +347,8 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("FULL route matrix: a child reached via multiple routes serializes ONCE")
-    void fullMatrixNoDuplicates() throws SQLException {
-        try (Statement st = conn.createStatement()) {
+    void fullMatrixNoDuplicates() {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE OT1 (oid INTEGER, pfk INTEGER)");
             st.execute("CREATE TABLE OT2 (oid INTEGER, pfk INTEGER)");
             st.execute("CREATE TABLE PT1 (pid INTEGER, pname VARCHAR(200))");
@@ -378,8 +377,8 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("graph tree with an EMBEDDED child (corpus embedded family shape)")
-    void graphEmbeddedChild() throws SQLException {
-        try (Statement st = conn.createStatement()) {
+    void graphEmbeddedChild() {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE PT (ID INTEGER, FN VARCHAR(200), FL VARCHAR(200))");
             st.execute("INSERT INTO PT VALUES (1, 'Peter', 'Firm X')");
         }
@@ -396,8 +395,8 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("DIAGONAL union routes: member pairing yields NULL, never a cross-member match")
-    void diagonalUnionPairing() throws SQLException {
-        try (Statement st = conn.createStatement()) {
+    void diagonalUnionPairing() {
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T1 (tradeId INTEGER, productId VARCHAR(200))");
             st.execute("CREATE TABLE T2 (tradeId INTEGER, productId VARCHAR(200))");
             st.execute("CREATE TABLE PR1 (productId VARCHAR(200), NAME VARCHAR(200))");
@@ -426,7 +425,7 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("graph tree from a UNION ROOT into a single-set child")
-    void graphUnionRootOnly() throws SQLException {
+    void graphUnionRootOnly() {
         String query = "g::Firm.all()"
                 + "->graphFetch(#{g::Firm{legalName, employees{lastName}}}#)"
                 + "->serialize(#{g::Firm{legalName, employees{lastName}}}#)"
@@ -439,7 +438,7 @@ class ResolveGraphUnionProbeTest {
 
     @Test
     @DisplayName("graph tree with a union-mapped to-many child")
-    void graphOverUnionChild() throws SQLException {
+    void graphOverUnionChild() {
         String query = "g::Firm.all()"
                 + "->graphFetch(#{g::Firm{legalName, employees{lastName,"
                 + " address{name}}}}#)"

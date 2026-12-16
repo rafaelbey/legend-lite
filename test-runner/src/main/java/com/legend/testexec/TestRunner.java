@@ -355,12 +355,12 @@ public final class TestRunner {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+        public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
             if (answer != null) {
                 ResultSink asked = early != null ? early : answer.writerFor(planned.answerShape(), execution);
                 ResultSink sink = holdingTheWalksContract(asked, columns);
                 opened = sink;
-                sink.columns(columns);
+                sink.columns(columns, units);
             }
         }
 

@@ -10,7 +10,6 @@ import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,9 +34,9 @@ class CatalogProductTest {
     }
 
     private static long count(ExecutionPlan plan) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Collector collector = new Collector();
-            ProductRun.run(plan, SessionSource.given(TestSessions.over(c)), PlanSessions.of(TestSessions.over(c)),
+            ProductRun.run(plan, SessionSource.given(c), PlanSessions.of(c),
                     ProductRun.Establish.DECLARED_SETUP, new com.legend.result.Output.Rows(collector), 1024, java.util.UUID.randomUUID());
             List<List<Object>> rows = collector.collected().rows();
             assertEquals(1, rows.size(), String.valueOf(rows));

@@ -301,4 +301,58 @@ class DatabaseSettingsH2Test {
         assertEquals("an H2 database setting a plan's target declares is one of [DEFAULT_NULL_ORDERING, MODE]:"
                 + " Setting[name=IGNORECASE, value=TRUE]", refused.getMessage());
     }
+
+    /**
+     * AN H2 ANSWER IS READ AS A CURSOR on every in-memory database the platform opens (the serving path's step 4:
+     * {@code H2Connector.CURSOR}, H2's {@code LAZY_QUERY_EXECUTION}). Through {@code PlanRunner}, the first rows reach
+     * the sink before a division by zero at row 5,000 arrives typed, and the session runs the next statement. Were the
+     * answer built whole, as H2 does by default, no row would reach the sink before the failure.
+     */
+    @Test
+    void anH2AnswerIsReadAsACursor_aLateRaiseArrivingTypedAfterItsFirstRows() throws Exception {
+        ExecutionPlan.Target target = h2Target();
+        String model = """
+                ###Relational
+                Database s::DB ( Table LATE ( ID BIGINT PRIMARY KEY, D BIGINT NOT NULL ) )
+                ###Connection
+                RelationalDatabaseConnection s::Conn { store: s::DB; %s }
+                ###Runtime
+                Runtime s::RT { mappings: [ ]; connections: [ s::DB: [ c1: s::Conn ] ]; }
+                """.formatted(TestBackends.of(DatabaseType.H2).connectionBody());
+        ExecutionPlan plan = com.legend.Compiler.query(com.legend.Compiler.compileModel(model),
+                "|#>{s::DB.LATE}#->extend(~r: x|$x.ID / $x.D)->select(~r)").executionPlan("s::RT");
+        int[] reached = {0};
+        com.legend.result.ResultSink counting = new com.legend.result.ResultSink() {
+            @Override
+            public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) {
+            }
+
+            @Override
+            public void batch(com.legend.result.Batch batch) {
+                reached[0] += batch.size();
+            }
+
+            @Override
+            public void end() {
+            }
+        };
+        try (Connection made = H2Connector.INSTANCE.openPrivate(target.settings())) {
+            try (Statement st = made.createStatement()) {
+                // 10,000 generated rows, which no model's data says; row 5,000's divisor zero
+                st.execute("CREATE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL) AS SELECT X,"
+                        + " CASE WHEN X = 5000 THEN 0 ELSE 1 END FROM SYSTEM_RANGE(1, 10000)");
+            }
+            com.legend.error.DataError raised = assertThrows(com.legend.error.DataError.class, () ->
+                    PlanRunner.stream(plan, java.util.Map.of(),
+                            PlanSessions.of(com.legend.testbackend.TestSessions.over(made)), counting,
+                            java.util.UUID.randomUUID()));
+            assertEquals(com.legend.error.ErrorKind.DIVIDE_BY_ZERO, raised.kind(), raised.getMessage());
+            assertTrue(reached[0] > 0 && reached[0] < 5_000,
+                    "the rows before the raise reached the sink, read a part at a time: " + reached[0]);
+            try (Statement st = made.createStatement(); ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM LATE")) {
+                assertTrue(rs.next());
+                assertEquals(10_000, rs.getLong(1), "the session runs the next statement");
+            }
+        }
+    }
 }

@@ -6,12 +6,12 @@ package com.legend.compiler;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -32,14 +32,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LeniencyD6Test {
 
-    private static String reject(Connection c, String model, String q) {
+    private static String reject(Sessions.Session c, String model, String q) {
         Exception e = assertThrows(Exception.class,
                 () -> Lean.run(StorelessRuntime.with(model, Databases.PLATFORM), q, StorelessRuntime.RUNTIME, c));
         assertNotNull(e.getMessage());
         return e.getMessage().split("\n")[0];
     }
 
-    private static void expect(Connection c, String model, String q,
+    private static void expect(Sessions.Session c, String model, String q,
             String fragment) {
         String msg = reject(c, model, q);
         assertTrue(msg.contains(fragment),
@@ -48,7 +48,7 @@ class LeniencyD6Test {
 
     @Test
     void frontendLeniencyBatchRejects() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             // inheritance cycle: previously ACCEPTED, StackOverflow at demand
             expect(c, "Class m::A extends m::B {}\nClass m::B extends m::A {}",
                     "{|1}", "Inheritance cycle: m::A -> m::B -> m::A");
@@ -119,7 +119,7 @@ class LeniencyD6Test {
      * a VALID model with the same shapes still compiles and runs. */
     @Test
     void validNeighborsStillCompile() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             Lean.run(StorelessRuntime.with("""
                     Class m::B { y: Integer[1]; }
                     Class m::A extends m::B { x: String[0..1]; }

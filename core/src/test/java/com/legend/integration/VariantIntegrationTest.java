@@ -1,5 +1,7 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
@@ -8,9 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class VariantIntegrationTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     private static final String EVENT_DATABASE = """
             ###Relational
@@ -71,20 +70,20 @@ class VariantIntegrationTest {
     }
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
 
-    private void setupDatabase() throws SQLException {
-        try (Statement stmt = connection.createStatement()) {
+    private void setupDatabase() {
+        try (Fixture stmt = Fixture.on(connection)) {
             stmt.execute("""
                     CREATE TABLE T_EVENTS (
                         ID INTEGER PRIMARY KEY,
@@ -119,7 +118,7 @@ class VariantIntegrationTest {
         }
     }
 
-    private Lean.Result executeRelation(String pureQuery) throws SQLException {
+    private Lean.Result executeRelation(String pureQuery) {
         return Lean.run(getCompletePureModel(), pureQuery, "test::TestRuntime", connection);
     }
 
@@ -130,7 +129,7 @@ class VariantIntegrationTest {
 
     @Test
     @DisplayName("get('key', @String) extracts top-level key from JSON column as text")
-    void testGetTopLevelKey() throws SQLException {
+    void testGetTopLevelKey() {
         // Note: get('key') returns JSON, get('key', @String) returns text
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
@@ -146,7 +145,7 @@ class VariantIntegrationTest {
 
     @Test
     @DisplayName("Chained get() with final type extracts nested value as text")
-    void testChainedGet() throws SQLException {
+    void testChainedGet() {
         // Chained get: get('user') returns JSON, get('name', @String) extracts text
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
@@ -177,7 +176,7 @@ class VariantIntegrationTest {
 
     @Test
     @DisplayName("map() transforms JSON array elements")
-    void testMapOnJsonArray() throws SQLException {
+    void testMapOnJsonArray() {
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
                     ->extend(~prices: _ | $_.PAYLOAD->get('items')->toMany(@Variant)->map(i | $i->get('price')))
@@ -202,7 +201,7 @@ class VariantIntegrationTest {
 
     @Test
     @DisplayName("fold() aggregates JSON array elements")
-    void testFoldOnJsonArray() throws SQLException {
+    void testFoldOnJsonArray() {
         // Test fold by summing prices: fold({a, v | $a + $v}, 0)
         // Use get('price', @Integer) for typed extraction
         String pureQuery = """
@@ -255,7 +254,7 @@ class VariantIntegrationTest {
 
     @Test
     @DisplayName("Combined Example: map prices * qty, then fold to sum")
-    void testMapAndFoldCombined() throws SQLException {
+    void testMapAndFoldCombined() {
         // The Combined Example from research: calculate order total from items
         // Use get('field', @Integer) for typed extraction
         String pureQuery = """
@@ -313,7 +312,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("Embedded class mapping: $event.payload.price generates typed JSON extraction")
-    void testEmbeddedClassMapping() throws SQLException {
+    void testEmbeddedClassMapping() {
         // Full model with embedded class mapping
         String pureModel = """
                 ###Pure
@@ -422,7 +421,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("get('key', @Type) extracts and casts JSON values to specific types")
-    void testExplicitCastFunction() throws SQLException {
+    void testExplicitCastFunction() {
         // With new syntax: get('field', @Type) does both extraction and casting
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
@@ -454,7 +453,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("cast(@Type) works with map/fold operations")
-    void testCastWithMapAndFold() throws SQLException {
+    void testCastWithMapAndFold() {
         // Use get('field', @Integer) for typed extraction within map
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
@@ -497,7 +496,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("get('key', @Type) works with flatten/lateral join for price*qty")
-    void testCastWithFlatten() throws SQLException {
+    void testCastWithFlatten() {
         // Flatten items array and calculate price * qty with typed get()
         // New syntax: get('field', @Type) returns typed scalar
         String pureQuery = """
@@ -548,7 +547,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("lateral flatten, extract a scalar, pivot on it")
-    void testPivotOnJsonArrayValues() throws SQLException {
+    void testPivotOnJsonArrayValues() {
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
                     ->filter(x | $x.EVENT_TYPE == 'purchase')
@@ -581,7 +580,7 @@ class VariantIntegrationTest {
      */
     @Test
     @DisplayName("to(@String) on a JSON array element is its unquoted text")
-    void testToStringOnArrayElements() throws SQLException {
+    void testToStringOnArrayElements() {
         String elems = "$x.PAYLOAD->get('items')->toMany(@meta::pure::metamodel::variant::Variant)"
                 + "->map(i | $i->get('sku'))->map(s | $s->to(@String)->toOne())";
         String pureQuery = "#>{store::EventDatabase.T_EVENTS}#"
@@ -602,7 +601,7 @@ class VariantIntegrationTest {
     /** Grouping on a value extracted from a flattened JSON array. */
     @Test
     @DisplayName("lateral flatten, extract a scalar, group by it")
-    void testGroupByJsonArrayValues() throws SQLException {
+    void testGroupByJsonArrayValues() {
         String pureQuery = """
                 #>{store::EventDatabase.T_EVENTS}#
                     ->lateral(x | $x.PAYLOAD->get('items')->toMany(@meta::pure::metamodel::variant::Variant)->flatten(~item))

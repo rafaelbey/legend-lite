@@ -1,11 +1,12 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -32,16 +33,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class RelationalMappingIntegrationTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) conn.close();
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) conn.close();
     }
 
     // ==================== Helpers ====================
@@ -62,13 +63,13 @@ class RelationalMappingIntegrationTest {
     }
 
     /** Execute Pure query and return result. */
-    private Lean.Result exec(String model, String query) throws SQLException {
+    private Lean.Result exec(String model, String query) {
         return Lean.run(model, query, "test::RT", conn);
     }
 
     /** Execute SQL directly on the connection. */
-    private void sql(String... statements) throws SQLException {
-        try (Statement s = conn.createStatement()) {
+    private void sql(String... statements) {
+        try (Fixture s = Fixture.on(conn)) {
             for (String stmt : statements) s.execute(stmt);
         }
     }
@@ -119,7 +120,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("String column mapping")
-        void testStringColumn() throws SQLException {
+        void testStringColumn() {
             sql("CREATE TABLE T1 (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO T1 VALUES (1, 'Alice'), (2, 'Bob')");
             String m = singleTableModel("P", "T1", "store::DB", "model::M",
@@ -133,7 +134,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Integer column mapping")
-        void testIntegerColumn() throws SQLException {
+        void testIntegerColumn() {
             sql("CREATE TABLE T1 (ID INT, AGE INT)",
                 "INSERT INTO T1 VALUES (1, 25), (2, 30)");
             String m = singleTableModel("P", "T1", "store::DB", "model::M",
@@ -147,7 +148,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Float column mapping")
-        void testFloatColumn() throws SQLException {
+        void testFloatColumn() {
             sql("CREATE TABLE T1 (ID INT, PRICE DOUBLE)",
                 "INSERT INTO T1 VALUES (1, 9.99), (2, 19.99)");
             String m = singleTableModel("P", "T1", "store::DB", "model::M",
@@ -160,7 +161,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Boolean column mapping")
-        void testBooleanColumn() throws SQLException {
+        void testBooleanColumn() {
             sql("CREATE TABLE T1 (ID INT, ACTIVE BOOLEAN)",
                 "INSERT INTO T1 VALUES (1, true), (2, false)");
             String m = singleTableModel("P", "T1", "store::DB", "model::M",
@@ -173,7 +174,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("A String property over an INT column holds the text (Pure's meaning, lite's edition)")
-        void testStringPropertyOverIntegerColumn() throws SQLException {
+        void testStringPropertyOverIntegerColumn() {
             // the honest-verdicts build's part 2, M1 (2026-12-05; the user's ruling of that day: each edition answers as
             // its upstream does): lite's edition casts the column to the declared String -- its JSON prints "11", never
             // a bare 11 (until then the cell root's wire cast was stripped in every edition, legend-engine's integer)
@@ -195,7 +196,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("A String property read through a join from an INT column holds the text (lite's edition)")
-        void testStringPropertyThroughAJoinOverIntegerColumn() throws SQLException {
+        void testStringPropertyThroughAJoinOverIntegerColumn() {
             // the honest-verdicts build's confirming audit, S4 (2026-12-05; RULINGS item 17): a join's read is
             // typeAsDeclared(read), its String target, which lite's edition takes as the cast to the text
             sql("CREATE TABLE PERSON (ID INT, FID INT)", "CREATE TABLE FIRM (ID INT, NUM INT)",
@@ -233,7 +234,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("A String property read through a join from a BIT column holds the Boolean's text (lite's edition)")
-        void testStringPropertyThroughAJoinOverBitColumn() throws SQLException {
+        void testStringPropertyThroughAJoinOverBitColumn() {
             // the fold's audit, 2026-12-06: the join's read is the String target's own function too, so a Boolean's text
             // is the product's spelling of it, as a plain column's (CastChecker.declaredText)
             sql("CREATE TABLE PERSON (ID INT, FID INT)", "CREATE TABLE FIRM (ID INT, V BOOLEAN)",
@@ -252,7 +253,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("A String property over a BIT column holds the Boolean's text (lite's edition)")
-        void testStringPropertyOverBitColumn() throws SQLException {
+        void testStringPropertyOverBitColumn() {
             // the honest-verdicts build's audit, S1 (2026-12-05; the user's ruling 1: "declared String, so it holds the
             // text, by a cast in the SQL"): a Boolean's cast to a String can never succeed, so its text is the product's
             // own spelling of a Boolean (CastChecker.declaredText) -- never the cast's raise
@@ -283,7 +284,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Date column mapping")
-        void testDateColumn() throws SQLException {
+        void testDateColumn() {
             sql("CREATE TABLE T1 (ID INT, DOB DATE)",
                 "INSERT INTO T1 VALUES (1, '1990-01-15'), (2, '1985-06-20')");
             String m = singleTableModel("P", "T1", "store::DB", "model::M",
@@ -297,7 +298,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Multiple columns from same table")
-        void testMultipleColumns() throws SQLException {
+        void testMultipleColumns() {
             sql("CREATE TABLE EMP (ID INT, NAME VARCHAR(100), DEPT VARCHAR(50), SAL INT)",
                 "INSERT INTO EMP VALUES (1, 'Alice', 'Eng', 100000), (2, 'Bob', 'Sales', 80000)");
             String m = singleTableModel("Emp", "EMP", "store::DB", "model::M",
@@ -311,7 +312,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Column name different from property name")
-        void testColumnNameDifferentFromProperty() throws SQLException {
+        void testColumnNameDifferentFromProperty() {
             sql("CREATE TABLE T1 (ID INT, LEGAL_NAME VARCHAR(200))",
                 "INSERT INTO T1 VALUES (1, 'Acme Corp'), (2, 'Beta Inc')");
             String m = singleTableModel("Firm", "T1", "store::DB", "model::M",
@@ -325,7 +326,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Table with many column types")
-        void testManyColumnTypes() throws SQLException {
+        void testManyColumnTypes() {
             sql("CREATE TABLE MIXED (ID INT, S VARCHAR(100), I BIGINT, F DOUBLE, B BOOLEAN, D DATE)",
                 "INSERT INTO MIXED VALUES (1, 'hello', 42, 3.14, true, '2024-01-01')");
             String m = singleTableModel("R", "MIXED", "store::DB", "model::M",
@@ -349,7 +350,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Empty table returns zero rows")
-        void testEmptyTable() throws SQLException {
+        void testEmptyTable() {
             sql("CREATE TABLE EMPTY_T (ID INT, NAME VARCHAR(100))");
             String m = singleTableModel("P", "EMPTY_T", "store::DB", "model::M",
                     "Class model::P { name: String[1]; }",
@@ -361,7 +362,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Large result set (1000 rows)")
-        void testLargeResultSet() throws SQLException {
+        void testLargeResultSet() {
             sql("CREATE TABLE BIG (ID INT, VAL INT)");
             StringBuilder insert = new StringBuilder("INSERT INTO BIG VALUES ");
             for (int i = 0; i < 1000; i++) {
@@ -379,7 +380,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Two classes mapped to different tables")
-        void testTwoClassesTwoTables() throws SQLException {
+        void testTwoClassesTwoTables() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL VARCHAR(200))",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice')",
@@ -423,7 +424,7 @@ class RelationalMappingIntegrationTest {
         private String empModel;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE EMP (ID INT, NAME VARCHAR(100), DEPT VARCHAR(50), SAL INT, ACTIVE BOOLEAN)",
                 "INSERT INTO EMP VALUES (1, 'Alice', 'Engineering', 100000, true)",
                 "INSERT INTO EMP VALUES (2, 'Bob', 'Sales', 80000, true)",
@@ -437,14 +438,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter: equality (==)")
-        void testEquality() throws SQLException {
+        void testEquality() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.dept == 'Engineering'})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Charlie")));
         }
 
         @Test @DisplayName("Filter: inequality (!=)")
-        void testInequality() throws SQLException {
+        void testInequality() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.dept != 'Engineering'})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount());
             assertFalse(colStr(r, 0).contains("Alice"));
@@ -452,93 +453,93 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter: greater than (>)")
-        void testGreaterThan() throws SQLException {
+        void testGreaterThan() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.sal > 85000})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Charlie")));
         }
 
         @Test @DisplayName("Filter: greater or equal (>=)")
-        void testGreaterOrEqual() throws SQLException {
+        void testGreaterOrEqual() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.sal >= 90000})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
         }
 
         @Test @DisplayName("Filter: less than (<)")
-        void testLessThan() throws SQLException {
+        void testLessThan() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.sal < 85000})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Bob", "Diana")));
         }
 
         @Test @DisplayName("Filter: less or equal (<=)")
-        void testLessOrEqual() throws SQLException {
+        void testLessOrEqual() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.sal <= 80000})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
         }
 
         @Test @DisplayName("Filter: boolean AND (&&)")
-        void testBooleanAnd() throws SQLException {
+        void testBooleanAnd() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.dept == 'Engineering' && ($e.sal > 95000)})->project(~[name:e|$e.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("Filter: boolean OR (||)")
-        void testBooleanOr() throws SQLException {
+        void testBooleanOr() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.dept == 'Marketing' || $e.dept == 'Sales'})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("Filter: boolean NOT (!)")
-        void testBooleanNot() throws SQLException {
+        void testBooleanNot() {
             var r = exec(empModel, "model::Emp.all()->filter({e|!($e.dept == 'Engineering')})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("Filter: boolean column directly")
-        void testBooleanColumnFilter() throws SQLException {
+        void testBooleanColumnFilter() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.active == true})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Bob", "Diana")));
         }
 
         @Test @DisplayName("Filter: string contains")
-        void testStringContains() throws SQLException {
+        void testStringContains() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.name->contains('li')})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Charlie")));
         }
 
         @Test @DisplayName("Filter: string startsWith")
-        void testStringStartsWith() throws SQLException {
+        void testStringStartsWith() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.name->startsWith('A')})->project(~[name:e|$e.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("Filter: string endsWith")
-        void testStringEndsWith() throws SQLException {
+        void testStringEndsWith() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.name->endsWith('e')})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Charlie", "Eve")));
         }
 
         @Test @DisplayName("Filter: complex compound predicate")
-        void testComplexCompound() throws SQLException {
+        void testComplexCompound() {
             var r = exec(empModel, "model::Emp.all()->filter({e|($e.dept == 'Engineering' && ($e.sal > 95000)) || ($e.dept == 'Sales' && $e.active == true)})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Bob")));
         }
 
         @Test @DisplayName("Filter returns zero rows")
-        void testFilterNoMatch() throws SQLException {
+        void testFilterNoMatch() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.sal > 999999})->project(~[name:e|$e.name])");
             assertEquals(0, r.rowCount());
         }
 
         @Test @DisplayName("Filter: chained filters")
-        void testChainedFilters() throws SQLException {
+        void testChainedFilters() {
             var r = exec(empModel, "model::Emp.all()->filter({e|$e.dept == 'Engineering'})->filter({e|$e.sal > 95000})->project(~[name:e|$e.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
@@ -552,7 +553,7 @@ class RelationalMappingIntegrationTest {
     class Projections {
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE PROJ (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), SAL INT)",
                 "INSERT INTO PROJ VALUES (1, 'Alice', 'Smith', 100000), (2, 'Bob', 'Jones', 80000)");
         }
@@ -565,35 +566,35 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Project single column")
-        void testSingleColumn() throws SQLException {
+        void testSingleColumn() {
             var r = exec(projModel(), "model::P.all()->project(~[first:x|$x.first])");
             assertEquals(2, r.rowCount());
             assertEquals(1, r.columnCount());
         }
 
         @Test @DisplayName("Project multiple columns")
-        void testMultipleColumns() throws SQLException {
+        void testMultipleColumns() {
             var r = exec(projModel(), "model::P.all()->project(~[first:x|$x.first, last:x|$x.last, sal:x|$x.sal])");
             assertEquals(2, r.rowCount());
             assertEquals(3, r.columnCount());
         }
 
         @Test @DisplayName("Project with filter")
-        void testProjectWithFilter() throws SQLException {
+        void testProjectWithFilter() {
             var r = exec(projModel(), "model::P.all()->filter({x|$x.sal > 90000})->project(~[first:x|$x.first])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("Project preserves column names from tilde syntax")
-        void testColumnNames() throws SQLException {
+        void testColumnNames() {
             var r = exec(projModel(), "model::P.all()->project(~[firstName:x|$x.first, lastName:x|$x.last])");
             assertEquals("firstName", r.columns().get(0).name());
             assertEquals("lastName", r.columns().get(1).name());
         }
 
         @Test @DisplayName("Legacy project syntax with lambda list")
-        void testLegacyProjectSyntax() throws SQLException {
+        void testLegacyProjectSyntax() {
             var r = exec(projModel(), "model::P.all()->project([{x|$x.first}, {x|$x.last}], ['first_name', 'last_name'])");
             assertEquals(2, r.rowCount());
             assertEquals("first_name", r.columns().get(0).name());
@@ -609,7 +610,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE NUMS (ID INT, VAL INT, NAME VARCHAR(50))",
                 "INSERT INTO NUMS VALUES (1, 30, 'C'), (2, 10, 'A'), (3, 50, 'E'), (4, 20, 'B'), (5, 40, 'D')");
             model = singleTableModel("N", "NUMS", "store::DB", "model::M",
@@ -619,40 +620,40 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("sortBy ascending")
-        void testSortByAsc() throws SQLException {
+        void testSortByAsc() {
             var r = exec(model, "model::N.all()->sortBy({x|$x.val})->project(~[val:x|$x.val])");
             var vals = colInt(r, 0);
             assertEquals(List.of(10, 20, 30, 40, 50), vals);
         }
 
         @Test @DisplayName("sortByReversed descending")
-        void testSortByDesc() throws SQLException {
+        void testSortByDesc() {
             var r = exec(model, "model::N.all()->sortByReversed({x|$x.val})->project(~[val:x|$x.val])");
             var vals = colInt(r, 0);
             assertEquals(List.of(50, 40, 30, 20, 10), vals);
         }
 
         @Test @DisplayName("limit(3)")
-        void testLimit() throws SQLException {
+        void testLimit() {
             var r = exec(model, "model::N.all()->sortBy({x|$x.val})->limit(3)->project(~[val:x|$x.val])");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("limit(0) returns empty")
-        void testLimitZero() throws SQLException {
+        void testLimitZero() {
             var r = exec(model, "model::N.all()->limit(0)->project(~[val:x|$x.val])");
             assertEquals(0, r.rowCount());
         }
 
         @Test @DisplayName("sort + filter + limit combo")
-        void testSortFilterLimit() throws SQLException {
+        void testSortFilterLimit() {
             var r = exec(model, "model::N.all()->filter({x|$x.val > 15})->sortBy({x|$x.val})->limit(2)->project(~[val:x|$x.val])");
             assertEquals(2, r.rowCount());
             assertEquals(List.of(20, 30), colInt(r, 0));
         }
 
         @Test @DisplayName("Relation sort + slice")
-        void testRelationSortSlice() throws SQLException {
+        void testRelationSortSlice() {
             var r = exec(model,
                     "model::N.all()->project([{x|$x.val}], ['val'])->sort('val', SortDirection.ASC)->slice(1, 3)");
             assertEquals(2, r.rowCount());
@@ -669,7 +670,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE SALES (ID INT, REGION VARCHAR(20), PRODUCT VARCHAR(20), AMOUNT INT, QTY INT)",
                 "INSERT INTO SALES VALUES (1, 'East', 'Widget', 100, 5)",
                 "INSERT INTO SALES VALUES (2, 'East', 'Gadget', 200, 3)",
@@ -683,7 +684,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy single column with sum")
-        void testGroupBySum() throws SQLException {
+        void testGroupBySum() {
             var r = exec(model,
                     "model::S.all()->project(~[region:x|$x.region, amount:x|$x.amount])->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->sum()})], ['region', 'totalAmount'])");
             assertEquals(2, r.rowCount());
@@ -694,7 +695,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy with count")
-        void testGroupByCount() throws SQLException {
+        void testGroupByCount() {
             var r = exec(model,
                     "model::S.all()->project(~[region:x|$x.region, amount:x|$x.amount])->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->count()})], ['region', 'cnt'])");
             assertEquals(2, r.rowCount());
@@ -705,14 +706,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy with average")
-        void testGroupByAvg() throws SQLException {
+        void testGroupByAvg() {
             var r = exec(model,
                     "model::S.all()->project(~[region:x|$x.region, amount:x|$x.amount])->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->average()})], ['region', 'avgAmt'])");
             assertEquals(2, r.rowCount());
         }
 
         @Test @DisplayName("GroupBy with min and max")
-        void testGroupByMinMax() throws SQLException {
+        void testGroupByMinMax() {
             var r = exec(model,
                     "model::S.all()->project(~[region:x|$x.region, amount:x|$x.amount])->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->min()})], ['region', 'minAmt'])");
             Map<String, Integer> results = new HashMap<>();
@@ -722,14 +723,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy multiple columns")
-        void testGroupByMultipleColumns() throws SQLException {
+        void testGroupByMultipleColumns() {
             var r = exec(model,
                     "model::S.all()->project(~[region:x|$x.region, product:x|$x.product, amount:x|$x.amount])->groupBy([{r|$r.region}, {r|$r.product}], [agg({r|$r.amount}, {y|$y->sum()})], ['region', 'product', 'total'])");
             assertEquals(4, r.rowCount()); // East-Widget, East-Gadget, West-Widget, West-Gadget
         }
 
         @Test @DisplayName("GroupBy directly on class source (arity-4, no intermediate project)")
-        void testGroupByClassSource() throws SQLException {
+        void testGroupByClassSource() {
             var r = exec(model,
                     "model::S.all()->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->sum()})], ['region', 'totalAmount'])");
             assertEquals(2, r.rowCount());
@@ -740,7 +741,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy with count aggregation")
-        void testClassSourceGroupByCount() throws SQLException {
+        void testClassSourceGroupByCount() {
             var r = exec(model,
                     "model::S.all()->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->count()})], ['region', 'cnt'])");
             assertEquals(2, r.rowCount());
@@ -751,7 +752,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy with average aggregation")
-        void testClassSourceGroupByAvg() throws SQLException {
+        void testClassSourceGroupByAvg() {
             var r = exec(model,
                     "model::S.all()->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->average()})], ['region', 'avgAmt'])");
             assertEquals(2, r.rowCount());
@@ -762,7 +763,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy with min/max aggregation")
-        void testClassSourceGroupByMinMax() throws SQLException {
+        void testClassSourceGroupByMinMax() {
             var r = exec(model,
                     "model::S.all()->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->min()}), agg({r|$r.amount}, {y|$y->max()})], ['region', 'minAmt', 'maxAmt'])");
             assertEquals(2, r.rowCount());
@@ -774,14 +775,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy with multiple key columns")
-        void testClassSourceGroupByMultiKey() throws SQLException {
+        void testClassSourceGroupByMultiKey() {
             var r = exec(model,
                     "model::S.all()->groupBy([{r|$r.region}, {r|$r.product}], [agg({r|$r.amount}, {y|$y->sum()})], ['region', 'product', 'total'])");
             assertEquals(4, r.rowCount());
         }
 
         @Test @DisplayName("Class-source groupBy with DynaFunc-mapped key column")
-        void testClassSourceGroupByDynaFuncKey() throws SQLException {
+        void testClassSourceGroupByDynaFuncKey() {
             sql("CREATE TABLE PEOPLE (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), SALARY INT)",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice', 'Smith', 100), (2, 'Bob', 'Smith', 200), (3, 'Carol', 'Jones', 300)");
             String m = withRuntime("""
@@ -816,7 +817,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy keyed on DynaFunc-computed property")
-        void testClassSourceGroupByDynaFuncComputedKey() throws SQLException {
+        void testClassSourceGroupByDynaFuncComputedKey() {
             sql("CREATE TABLE ITEMS (ID INT, CATEGORY VARCHAR(50), PRICE INT)",
                 "INSERT INTO ITEMS VALUES (1, 'ELECTRONICS', 100), (2, 'electronics', 200), (3, 'TOOLS', 50)");
             String m = withRuntime("""
@@ -850,7 +851,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Class-source groupBy with join-chain key column")
-        void testClassSourceGroupByJoinKey() throws SQLException {
+        void testClassSourceGroupByJoinKey() {
             sql("CREATE TABLE ORDERS (ID INT, CUST_ID INT, AMOUNT INT)",
                 "CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO CUSTOMERS VALUES (1, 'Alice'), (2, 'Bob')",
@@ -888,7 +889,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Distinct on relation")
-        void testDistinct() throws SQLException {
+        void testDistinct() {
             sql("CREATE TABLE DUPS (ID INT, VAL VARCHAR(20))",
                 "INSERT INTO DUPS VALUES (1, 'A'), (2, 'B'), (3, 'A'), (4, 'C'), (5, 'B')");
             String m = withRuntime("""
@@ -918,7 +919,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(200))",
                 "CREATE TABLE T_ADDRESS (ID INT PRIMARY KEY, PERSON_ID INT, STREET VARCHAR(200), CITY VARCHAR(100))",
@@ -958,28 +959,28 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Project through to-one association (firm.legalName)")
-        void testToOneProjection() throws SQLException {
+        void testToOneProjection() {
             var r = exec(model, "model::Person.all()->project(~[name:p|$p.name, firm:p|$p.firm.legalName])");
             assertEquals(3, r.rowCount());
             // Alice and Bob → Acme Corp, Charlie → Beta Inc
         }
 
         @Test @DisplayName("Filter on to-one association")
-        void testFilterToOne() throws SQLException {
+        void testFilterToOne() {
             var r = exec(model, "model::Person.all()->filter({p|$p.firm.legalName == 'Acme Corp'})->project(~[name:p|$p.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Bob")));
         }
 
         @Test @DisplayName("Filter on to-many association uses EXISTS (no row explosion)")
-        void testFilterToManyExists() throws SQLException {
+        void testFilterToManyExists() {
             var r = exec(model, "model::Person.all()->filter({p|$p.addresses.city == 'New York'})->project(~[name:p|$p.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("To-many: implicit filter crossing duplicates parent (one row per matching child)")
-        void testNoRowExplosion() throws SQLException {
+        void testNoRowExplosion() {
             // Alice has 2 matching addresses (New York, Boston) → appears twice.
             // Engine row semantics (corpus testInNegated golden): one row per matching
             // child; explicit exists() keeps the semi-join.
@@ -989,20 +990,20 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Project through to-many (LEFT JOIN)")
-        void testToManyProjection() throws SQLException {
+        void testToManyProjection() {
             var r = exec(model, "model::Person.all()->project(~[name:p|$p.name, street:p|$p.addresses.street])");
             // Alice has 2 addresses → 2 rows, Bob has 1, Charlie has 0
             assertTrue(r.rowCount() >= 3, "Should have at least 3 rows from LEFT JOIN");
         }
 
         @Test @DisplayName("Filter local, project through association")
-        void testFilterLocalProjectAssoc() throws SQLException {
+        void testFilterLocalProjectAssoc() {
             var r = exec(model, "model::Person.all()->filter({p|$p.name == 'Alice'})->project(~[name:p|$p.name, street:p|$p.addresses.street])");
             assertEquals(2, r.rowCount()); // Alice has 2 addresses
         }
 
         @Test @DisplayName("Person with no addresses still appears (LEFT JOIN)")
-        void testPersonNoAddressLeftJoin() throws SQLException {
+        void testPersonNoAddressLeftJoin() {
             var r = exec(model, "model::Person.all()->project(~[name:p|$p.name, street:p|$p.addresses.street])");
             // Charlie has no addresses → should still appear with NULL street
             boolean charlieFound = false;
@@ -1023,7 +1024,7 @@ class RelationalMappingIntegrationTest {
     class EnumerationMappings {
 
         @Test @DisplayName("Query with string enum column")
-        void testStringEnumQuery() throws SQLException {
+        void testStringEnumQuery() {
             sql("CREATE TABLE TASKS (ID INT, NAME VARCHAR(100), STATUS VARCHAR(20))",
                 "INSERT INTO TASKS VALUES (1, 'Fix bug', 'PENDING'), (2, 'Write docs', 'DONE'), (3, 'Deploy', 'PENDING')");
             String m = withRuntime("""
@@ -1048,7 +1049,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Enum with enumeration mapping transformer (CASE WHEN)")
-        void testEnumMappingTransformer() throws SQLException {
+        void testEnumMappingTransformer() {
             sql("CREATE TABLE ORDERS (ID INT, STATUS_CODE VARCHAR(5))",
                 "INSERT INTO ORDERS VALUES (1, 'A'), (2, 'I'), (3, 'A'), (4, 'C')");
             String m = withRuntime("""
@@ -1077,7 +1078,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Enum mapping with integer source values")
-        void testEnumMappingInteger() throws SQLException {
+        void testEnumMappingInteger() {
             sql("CREATE TABLE FLAGS (ID INT, LEVEL INT)",
                 "INSERT INTO FLAGS VALUES (1, 1), (2, 2), (3, 1), (4, 3)");
             String m = withRuntime("""
@@ -1102,7 +1103,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Enum mapping with array source values")
-        void testEnumMappingArray() throws SQLException {
+        void testEnumMappingArray() {
             sql("CREATE TABLE ITEMS (ID INT, CATEGORY VARCHAR(20))",
                 "INSERT INTO ITEMS VALUES (1, 'A'), (2, 'ACT'), (3, 'ACTIVE'), (4, 'I')");
             String m = withRuntime("""
@@ -1136,7 +1137,7 @@ class RelationalMappingIntegrationTest {
     class M2MMappings {
 
         @Test @DisplayName("Simple M2M: project from source to target")
-        void testSimpleM2M() throws SQLException {
+        void testSimpleM2M() {
             sql("CREATE TABLE RAW_PERSON (ID INT, FIRST_NAME VARCHAR(50), LAST_NAME VARCHAR(50))",
                 "INSERT INTO RAW_PERSON VALUES (1, 'John', 'Doe'), (2, 'Jane', 'Smith')");
             String m = withRuntime("""
@@ -1162,7 +1163,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("M2M with property selection")
-        void testM2MPropertySelection() throws SQLException {
+        void testM2MPropertySelection() {
             sql("CREATE TABLE SRC (ID INT, A VARCHAR(50), B VARCHAR(50), C INT)",
                 "INSERT INTO SRC VALUES (1, 'hello', 'world', 42)");
             String m = withRuntime("""
@@ -1196,7 +1197,7 @@ class RelationalMappingIntegrationTest {
     class RelationApi {
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_DATA (ID INT, NAME VARCHAR(50), VAL INT)",
                 "INSERT INTO T_DATA VALUES (1, 'A', 10), (2, 'B', 20), (3, 'C', 30)");
         }
@@ -1218,38 +1219,38 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Direct table access: #>{DB.TABLE}#")
-        void testDirectTableAccess() throws SQLException {
+        void testDirectTableAccess() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->from(test::RT)");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("Relation select columns")
-        void testRelationSelect() throws SQLException {
+        void testRelationSelect() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->select(~[NAME, VAL])->from(test::RT)");
             assertEquals(3, r.rowCount());
             assertEquals(2, r.columnCount());
         }
 
         @Test @DisplayName("Relation filter")
-        void testRelationFilter() throws SQLException {
+        void testRelationFilter() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->filter(x|$x.VAL > 15)->from(test::RT)");
             assertEquals(2, r.rowCount());
         }
 
         @Test @DisplayName("Relation sort")
-        void testRelationSort() throws SQLException {
+        void testRelationSort() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->select(~VAL)->sort(~VAL->descending())->from(test::RT)");
             assertEquals(List.of(30, 20, 10), colInt(r, 0));
         }
 
         @Test @DisplayName("Relation extend (computed column)")
-        void testRelationExtend() throws SQLException {
+        void testRelationExtend() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->extend(~doubled:x|$x.VAL->toOne() * 2)->select(~[VAL, doubled])->from(test::RT)");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("Relation rename")
-        void testRelationRename() throws SQLException {
+        void testRelationRename() {
             var r = exec(relModel(), "#>{store::DB.T_DATA}#->rename(~NAME, ~label)->select(~label)->from(test::RT)");
             assertEquals(3, r.rowCount());
             assertEquals("label", r.columns().get(0).name());
@@ -1263,7 +1264,7 @@ class RelationalMappingIntegrationTest {
     class TraverseTests {
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -1296,7 +1297,7 @@ class RelationalMappingIntegrationTest {
         // --- Basic traverse ---
 
         @Test @DisplayName("Single-hop traverse: Person → Dept")
-        void testSingleHopTraverse() throws SQLException {
+        void testSingleHopTraverse() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1308,7 +1309,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Multi-hop traverse: Person → Dept → Org")
-        void testMultiHopTraverse() throws SQLException {
+        void testMultiHopTraverse() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->select(~[NAME, orgName])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1320,7 +1321,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Multi-column ColSpecArray from same traversal")
-        void testMultiColumnTraverse() throws SQLException {
+        void testMultiColumnTraverse() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~[deptName: __r|$__r.n1.NAME, deptId: __r|$__r.n1.ID])->select(~[NAME, deptName, deptId])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1336,7 +1337,7 @@ class RelationalMappingIntegrationTest {
         // --- LEFT JOIN NULL (no matching FK) ---
 
         @Test @DisplayName("LEFT JOIN: unmatched FK produces NULL")
-        void testTraverseLeftJoinNull() throws SQLException {
+        void testTraverseLeftJoinNull() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1347,7 +1348,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Multi-hop LEFT JOIN: NULL propagates through chain")
-        void testMultiHopLeftJoinNull() throws SQLException {
+        void testMultiHopLeftJoinNull() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->select(~[NAME, orgName])->from(test::RT)");
             var names = colStr(r, 0);
@@ -1358,7 +1359,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + filter ---
 
         @Test @DisplayName("Filter on traversed column")
-        void testTraverseThenFilter() throws SQLException {
+        void testTraverseThenFilter() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->filter(x|$x.deptName == 'Engineering')->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(1, r.rowCount());
@@ -1367,7 +1368,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on multi-hop traversed column")
-        void testMultiHopTraverseThenFilter() throws SQLException {
+        void testMultiHopTraverseThenFilter() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->filter(x|$x.orgName == 'Globex')->select(~[NAME])->from(test::RT)");
             assertEquals(1, r.rowCount());
@@ -1375,7 +1376,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on source column after traverse")
-        void testTraverseFilterOnSourceColumn() throws SQLException {
+        void testTraverseFilterOnSourceColumn() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->filter(x|$x.NAME == 'Alice')->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(1, r.rowCount());
@@ -1385,7 +1386,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + sort ---
 
         @Test @DisplayName("Sort by traversed column")
-        void testTraverseThenSort() throws SQLException {
+        void testTraverseThenSort() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->sort(~deptName->ascending())->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1402,7 +1403,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + filter + sort ---
 
         @Test @DisplayName("Traverse + filter + sort combined")
-        void testTraverseFilterSort() throws SQLException {
+        void testTraverseFilterSort() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->filter(x|$x.orgName == 'Acme Corp')->sort(~NAME->ascending())->select(~[NAME, orgName])->from(test::RT)");
             assertEquals(2, r.rowCount());
@@ -1412,7 +1413,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + limit/take ---
 
         @Test @DisplayName("Traverse + sort + limit")
-        void testTraverseSortLimit() throws SQLException {
+        void testTraverseSortLimit() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->sort(~NAME->ascending())->limit(2)->select(~[NAME, deptName])->from(test::RT)");
             assertEquals(2, r.rowCount());
@@ -1422,7 +1423,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + groupBy ---
 
         @Test @DisplayName("GroupBy on traversed column with count")
-        void testTraverseGroupBy() throws SQLException {
+        void testTraverseGroupBy() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->groupBy(~orgName, ~cnt:x|$x.NAME:y|$y->count())->sort(~orgName->ascending())->from(test::RT)");
             // PURE-lane sort (colspec API, the null-largest stamp):
@@ -1442,7 +1443,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + select (project only traversed columns) ---
 
         @Test @DisplayName("Select only traversed columns")
-        void testTraverseSelectOnlyTraversedCols() throws SQLException {
+        void testTraverseSelectOnlyTraversedCols() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~[deptName: __r|$__r.n1.NAME, deptOrgId: __r|$__r.n1.ORG_ID])->select(~[deptName, deptOrgId])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1454,7 +1455,7 @@ class RelationalMappingIntegrationTest {
         // --- Multiple independent traversals ---
 
         @Test @DisplayName("Two independent traverse extends on same source")
-        void testTwoIndependentTraversals() throws SQLException {
+        void testTwoIndependentTraversals() {
             // First extend: Person → Dept (deptName)
             // Second extend: Person → Dept → Org (orgName)
             var r = exec(traverseModel(),
@@ -1475,7 +1476,7 @@ class RelationalMappingIntegrationTest {
         // --- Traverse + extend (computed column on traversed data) ---
 
         @Test @DisplayName("Extend computed column using traversed column")
-        void testTraverseThenExtendComputed() throws SQLException {
+        void testTraverseThenExtendComputed() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptId: __r|$__r.n1.ID)->extend(~deptIdDoubled:x|$x.deptId * 2)->select(~[NAME, deptId, deptIdDoubled])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1488,7 +1489,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Scalar extend THEN traverse (inlined column preserved)")
-        void testScalarExtendThenTraverse() throws SQLException {
+        void testScalarExtendThenTraverse() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->extend(~idDoubled:x|$x.ID * 2)->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->select(~[NAME, idDoubled, deptName])->from(test::RT)");
             assertEquals(4, r.rowCount());
@@ -1503,7 +1504,7 @@ class RelationalMappingIntegrationTest {
         // --- Compound (non-equi) join conditions ---
 
         @Test @DisplayName("Compound condition: equi-join AND filter in ON clause")
-        void testTraverseCompoundCondition() throws SQLException {
+        void testTraverseCompoundCondition() {
             // Join person→dept WHERE dept ID matches AND dept is in org > 1 (Globex only)
             // Alice(dept=1,org=1)→NULL, Bob(dept=2,org=1)→NULL, Charlie(dept=3,org=2)→Research
             var r = exec(traverseModel(),
@@ -1517,7 +1518,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Non-equi join: range condition")
-        void testTraverseNonEquiJoin() throws SQLException {
+        void testTraverseNonEquiJoin() {
             // Join person→dept WHERE person.ID >= dept.ID (1-to-many: row expansion)
             // Alice(1): dept 1 only; Bob(2): dept 1,2; Charlie(3): dept 1,2,3; Dave(4): dept 1,2,3
             var r = exec(traverseModel(),
@@ -1532,7 +1533,7 @@ class RelationalMappingIntegrationTest {
         // --- Interleaved operations between traversals ---
 
         @Test @DisplayName("Traverse → filter → traverse (filter between two traversals)")
-        void testTraverseFilterTraverse() throws SQLException {
+        void testTraverseFilterTraverse() {
             // First: add deptName via traverse
             // Then: filter to Engineering only
             // Then: add orgName via second traverse chain
@@ -1549,7 +1550,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Traverse → sort → traverse (sort between two traversals)")
-        void testTraverseSortTraverse() throws SQLException {
+        void testTraverseSortTraverse() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#" +
                 "->navigate(~x1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.x1.NAME)" +
@@ -1566,7 +1567,7 @@ class RelationalMappingIntegrationTest {
         // --- GroupBy aggregating traversed columns ---
 
         @Test @DisplayName("GroupBy source col, aggregate traversed col (sum)")
-        void testGroupBySourceAggregateTraversed() throws SQLException {
+        void testGroupBySourceAggregateTraversed() {
             // Bring in deptId via traverse, then sum it grouped by name
             // Each person has one dept, so sum = their dept ID
             var r = exec(traverseModel(),
@@ -1580,7 +1581,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy traversed col, aggregate source col (sum of person IDs per org)")
-        void testGroupByTraversedAggregateSource() throws SQLException {
+        void testGroupByTraversedAggregateSource() {
             var r = exec(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->groupBy(~orgName, ~totalId:x|$x.ID:y|$y->sum())->sort(~orgName->ascending())->from(test::RT)");
             // Acme Corp: Alice(1)+Bob(2)=3, Globex: Charlie(3)=3, NULL: Dave(4)=4
@@ -1599,7 +1600,7 @@ class RelationalMappingIntegrationTest {
     class TraverseSqlStructure {
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -1636,7 +1637,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Single-hop: flat LEFT JOIN, exactly 1 SELECT")
-        void testSingleHopFlatSql() throws SQLException {
+        void testSingleHopFlatSql() {
             // No select() — raw traverse output, no outer subquery
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)->from(test::RT)");
@@ -1646,7 +1647,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Multi-hop: flat LEFT JOINs, exactly 1 SELECT")
-        void testMultiHopFlatSql() throws SQLException {
+        void testMultiHopFlatSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->navigate(~n2: #>{store::DB.T_ORG}#, {prev,hop|$prev.n1.ORG_ID == $hop.ID})->extend(~orgName: __r|$__r.n2.NAME)->from(test::RT)");
             assertEquals(1, count(sql, "SELECT"), "Flat: exactly 1 SELECT: " + sql);
@@ -1654,7 +1655,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Two independent traversals: flat JOINs, exactly 1 SELECT")
-        void testTwoIndependentTraversalsFlatSql() throws SQLException {
+        void testTwoIndependentTraversalsFlatSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#" +
                 "->navigate(~x1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.x1.NAME)" +
@@ -1665,7 +1666,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter before traverse: wraps filter, traverse is flat on wrapped source")
-        void testFilterBeforeTraverseSql() throws SQLException {
+        void testFilterBeforeTraverseSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#->filter(x|$x.ID > 1)" +
                 "->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.n1.NAME)" +
@@ -1678,7 +1679,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Traverse → filter → traverse: filter breaks chain, second traverse wraps")
-        void testTraverseFilterTraverseSql() throws SQLException {
+        void testTraverseFilterTraverseSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#" +
                 "->navigate(~x1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.x1.NAME)" +
@@ -1692,7 +1693,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Traverse → sort → traverse: sort breaks chain, second traverse wraps")
-        void testTraverseSortTraverseSql() throws SQLException {
+        void testTraverseSortTraverseSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#" +
                 "->navigate(~x1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptName: __r|$__r.x1.NAME)" +
@@ -1705,7 +1706,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Traverse then scalar extend: flat, exactly 1 SELECT")
-        void testTraverseThenScalarExtendFlatSql() throws SQLException {
+        void testTraverseThenScalarExtendFlatSql() {
             String sql = planSql(traverseModel(),
                 "#>{store::DB.T_PERSON}#->navigate(~n1: #>{store::DB.T_DEPT}#, {prev,hop|$prev.DEPT_ID == $hop.ID})->extend(~deptId: __r|$__r.n1.ID)->extend(~deptIdDoubled:x|$x.deptId * 2)->from(test::RT)");
             assertEquals(1, count(sql, "SELECT"), "Flat: exactly 1 SELECT: " + sql);
@@ -1721,7 +1722,7 @@ class RelationalMappingIntegrationTest {
     class MultiTableDatabases {
 
         @Test @DisplayName("Three tables with joins")
-        void testThreeTablesWithJoins() throws SQLException {
+        void testThreeTablesWithJoins() {
             sql("CREATE TABLE DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50))",
                 "CREATE TABLE EMP (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE PROJ (ID INT PRIMARY KEY, NAME VARCHAR(100), EMP_ID INT)",
@@ -1769,7 +1770,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Same database, different queries on different tables")
-        void testDifferentQueriesSameDb() throws SQLException {
+        void testDifferentQueriesSameDb() {
             sql("CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE PRODUCTS (ID INT, TITLE VARCHAR(100), PRICE INT)",
                 "INSERT INTO CUSTOMERS VALUES (1, 'Alice'), (2, 'Bob')",
@@ -1808,7 +1809,7 @@ class RelationalMappingIntegrationTest {
     class EdgeCases {
 
         @Test @DisplayName("NULL values in columns")
-        void testNullValues() throws SQLException {
+        void testNullValues() {
             sql("CREATE TABLE NULLS (ID INT, NAME VARCHAR(100), AGE INT)",
                 "INSERT INTO NULLS VALUES (1, 'Alice', 25), (2, NULL, 30), (3, 'Charlie', NULL)");
             String m = singleTableModel("P", "NULLS", "store::DB", "model::M",
@@ -1820,7 +1821,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Special characters in string data")
-        void testSpecialChars() throws SQLException {
+        void testSpecialChars() {
             sql("CREATE TABLE SPECIAL (ID INT, NAME VARCHAR(200))",
                 "INSERT INTO SPECIAL VALUES (1, 'O''Brien'), (2, 'She said \"hello\"')");
             String m = singleTableModel("P", "SPECIAL", "store::DB", "model::M",
@@ -1832,7 +1833,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Unicode data")
-        void testUnicodeData() throws SQLException {
+        void testUnicodeData() {
             sql("CREATE TABLE UNICODE (ID INT, NAME VARCHAR(200))",
                 "INSERT INTO UNICODE VALUES (1, '日本語'), (2, 'Ñoño'), (3, 'Ünïcödé')");
             String m = singleTableModel("P", "UNICODE", "store::DB", "model::M",
@@ -1845,7 +1846,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Very long string data")
-        void testLongString() throws SQLException {
+        void testLongString() {
             String longStr = "A".repeat(10000);
             sql("CREATE TABLE LONG_STR (ID INT, DATA VARCHAR)",
                 "INSERT INTO LONG_STR VALUES (1, '" + longStr + "')");
@@ -1859,7 +1860,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Negative numbers")
-        void testNegativeNumbers() throws SQLException {
+        void testNegativeNumbers() {
             sql("CREATE TABLE NEGS (ID INT, VAL INT)",
                 "INSERT INTO NEGS VALUES (1, -100), (2, -50), (3, 0), (4, 50)");
             String m = singleTableModel("N", "NEGS", "store::DB", "model::M",
@@ -1871,7 +1872,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Query all with no projection (getAll only)")
-        void testGetAllNoProjection() throws SQLException {
+        void testGetAllNoProjection() {
             sql("CREATE TABLE SIMPLE (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO SIMPLE VALUES (1, 'test')");
             String m = singleTableModel("S", "SIMPLE", "store::DB", "model::M",
@@ -1892,7 +1893,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE STR (ID INT, S VARCHAR(100))",
                 "INSERT INTO STR VALUES (1, 'Hello World'), (2, 'foo bar'), (3, 'UPPERCASE'), (4, '  trimme  ')");
             model = singleTableModel("R", "STR", "store::DB", "model::M",
@@ -1902,31 +1903,31 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("toUpper")
-        void testToUpper() throws SQLException {
+        void testToUpper() {
             var r = exec(model, "model::R.all()->filter({x|$x.s == 'foo bar'})->project(~[u:x|$x.s->toUpper()])");
             assertEquals("FOO BAR", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("toLower")
-        void testToLower() throws SQLException {
+        void testToLower() {
             var r = exec(model, "model::R.all()->filter({x|$x.s == 'UPPERCASE'})->project(~[l:x|$x.s->toLower()])");
             assertEquals("uppercase", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("length")
-        void testLength() throws SQLException {
+        void testLength() {
             var r = exec(model, "model::R.all()->filter({x|$x.s == 'Hello World'})->project(~[len:x|$x.s->length()])");
             assertEquals(11, ((Number) r.rows().get(0).get(0)).intValue());
         }
 
         @Test @DisplayName("trim")
-        void testTrim() throws SQLException {
+        void testTrim() {
             var r = exec(model, "model::R.all()->filter({x|$x.s->contains('trimme')})->project(~[t:x|$x.s->trim()])");
             assertEquals("trimme", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("substring")
-        void testSubstring() throws SQLException {
+        void testSubstring() {
             var r = exec(model, "model::R.all()->filter({x|$x.s == 'Hello World'})->project(~[sub:x|$x.s->substring(0, 5)])");
             assertEquals("Hello", r.rows().get(0).get(0).toString());
         }
@@ -1941,7 +1942,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE NUMS (ID INT, A INT, B DOUBLE)",
                 "INSERT INTO NUMS VALUES (1, 10, 3.7), (2, -5, 2.3), (3, 100, 9.5)");
             model = singleTableModel("N", "NUMS", "store::DB", "model::M",
@@ -1951,19 +1952,19 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("abs()")
-        void testAbs() throws SQLException {
+        void testAbs() {
             var r = exec(model, "model::N.all()->filter({x|$x.a == -5})->project(~[v:x|$x.a->abs()])");
             assertEquals(5, ((Number) r.rows().get(0).get(0)).intValue());
         }
 
         @Test @DisplayName("Arithmetic: addition")
-        void testAddition() throws SQLException {
+        void testAddition() {
             var r = exec(model, "model::N.all()->filter({x|$x.a == 10})->project(~[v:x|$x.a + 5])");
             assertEquals(15, ((Number) r.rows().get(0).get(0)).intValue());
         }
 
         @Test @DisplayName("Arithmetic: multiplication")
-        void testMultiplication() throws SQLException {
+        void testMultiplication() {
             var r = exec(model, "model::N.all()->filter({x|$x.a == 10})->project(~[v:x|$x.a * 3])");
             assertEquals(30, ((Number) r.rows().get(0).get(0)).intValue());
         }
@@ -1978,7 +1979,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE ITEMS (ID INT, NAME VARCHAR(50), CATEGORY VARCHAR(20), PRICE INT, QTY INT)",
                 "INSERT INTO ITEMS VALUES (1, 'Widget A', 'Tools', 100, 5)",
                 "INSERT INTO ITEMS VALUES (2, 'Widget B', 'Tools', 200, 3)",
@@ -1992,14 +1993,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("filter → project → sort → limit")
-        void testFilterProjectSortLimit() throws SQLException {
+        void testFilterProjectSortLimit() {
             var r = exec(model, "model::I.all()->filter({i|$i.category == 'Tools'})->sortByReversed({i|$i.price})->limit(2)->project(~[name:i|$i.name, price:i|$i.price])");
             assertEquals(2, r.rowCount());
             // Top 2 most expensive tools: Widget B (200), Widget C (150)
         }
 
         @Test @DisplayName("project → groupBy → sort")
-        void testProjectGroupBySort() throws SQLException {
+        void testProjectGroupBySort() {
             var r = exec(model,
                     "model::I.all()->project(~[category:i|$i.category, price:i|$i.price])->groupBy([{r|$r.category}], [agg({r|$r.price}, {y|$y->sum()})], ['category', 'totalPrice'])->sort('totalPrice', SortDirection.DESC)");
             assertEquals(2, r.rowCount());
@@ -2008,7 +2009,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Multiple filters then project")
-        void testMultipleFilters() throws SQLException {
+        void testMultipleFilters() {
             var r = exec(model,
                     "model::I.all()->filter({i|$i.category == 'Tools'})->filter({i|$i.price >= 150})->project(~[name:i|$i.name])");
             assertEquals(2, r.rowCount());
@@ -2135,7 +2136,7 @@ class RelationalMappingIntegrationTest {
         // --- Correctness: data still correct with lazy joins ---
 
         @Test @DisplayName("Data correct: lazy join still returns right values")
-        void testDataCorrectnessWithLazyJoin() throws SQLException {
+        void testDataCorrectnessWithLazyJoin() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -2155,7 +2156,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Data correct: filter on chain property + project local")
-        void testDataFilterOnChainProjectLocal() throws SQLException {
+        void testDataFilterOnChainProjectLocal() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -2201,7 +2202,7 @@ class RelationalMappingIntegrationTest {
     @DisplayName("GAP: Features Not Yet Supported")
     class GapFeatures {
 
-        private void setupBasicTables() throws SQLException {
+        private void setupBasicTables() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT, MANAGER_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100))",
@@ -2214,7 +2215,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Multi-hop join: Person → Dept → Org")
-        void testMultiHopJoin() throws SQLException {
+        void testMultiHopJoin() {
             setupBasicTables();
             String m = withRuntime("""
 ###Pure
@@ -2256,7 +2257,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Join chain property mapping: Person.orgName via @Person_Dept > @Dept_Org | T_ORG.NAME")
-        void testJoinChainPropertyMapping() throws SQLException {
+        void testJoinChainPropertyMapping() {
             setupBasicTables();
             String m = withRuntime("""
                     ###Pure
@@ -2290,7 +2291,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Join chain property mapping with filter")
-        void testJoinChainPropertyMappingFilter() throws SQLException {
+        void testJoinChainPropertyMappingFilter() {
             setupBasicTables();
             String m = withRuntime("""
                     ###Pure
@@ -2325,7 +2326,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Self-join: Person → manager via {target}")
-        void testSelfJoin() throws SQLException {
+        void testSelfJoin() {
             sql("CREATE TABLE EMPLOYEES (ID INT, NAME VARCHAR(100), MANAGER_ID INT)",
                 "INSERT INTO EMPLOYEES VALUES (1, 'Alice', null), (2, 'Bob', 1), (3, 'Charlie', 1)");
 
@@ -2366,7 +2367,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Mapping-level ~filter adds WHERE clause to all queries")
-        void testMappingFilter() throws SQLException {
+        void testMappingFilter() {
             sql("CREATE TABLE PEOPLE (ID INT, NAME VARCHAR(100), ACTIVE INT)",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice', 1), (2, 'Bob', 0), (3, 'Charlie', 1)");
 
@@ -2409,7 +2410,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Mapping-level ~distinct adds DISTINCT to generated SQL")
-        void testMappingDistinct() throws SQLException {
+        void testMappingDistinct() {
             sql("CREATE TABLE TAGS (ID INT, TAG VARCHAR(100))",
                 "INSERT INTO TAGS VALUES (1, 'java'), (2, 'sql'), (3, 'java'), (4, 'sql'), (5, 'rust')");
 
@@ -2454,7 +2455,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Multiple set implementations with root marker resolve via root")
-        void testSetIdsAndRoot() throws SQLException {
+        void testSetIdsAndRoot() {
             sql("CREATE TABLE T_EMPLOYEE (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE T_CONTRACTOR (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO T_EMPLOYEE VALUES (1, 'Alice'), (2, 'Bob')",
@@ -2504,7 +2505,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Mapping include pulls class mappings from included mapping")
-        void testMappingInclude() throws SQLException {
+        void testMappingInclude() {
             sql("CREATE TABLE PEOPLE (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice'), (2, 'Bob')");
 
@@ -2547,7 +2548,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Multi-column join condition (T1.A = T2.A and T1.B = T2.B)")
-        void testMultiColumnJoin() throws SQLException {
+        void testMultiColumnJoin() {
             sql("CREATE TABLE ORDERS (REGION VARCHAR(10), PRODUCT_ID INT, QTY INT)",
                 "INSERT INTO ORDERS VALUES ('US', 1, 10), ('US', 2, 5), ('EU', 1, 20)",
                 "CREATE TABLE PRICES (REGION VARCHAR(10), PRODUCT_ID INT, PRICE DECIMAL(10,2))",
@@ -2590,7 +2591,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Function-based join condition (concat in join)")
-        void testFunctionInJoin() throws SQLException {
+        void testFunctionInJoin() {
             sql("CREATE TABLE CODES (ID INT, PREFIX VARCHAR(10), CODE VARCHAR(20))",
                 "INSERT INTO CODES VALUES (1, 'A', '001'), (2, 'B', '002')",
                 "CREATE TABLE LABELS (FULL_CODE VARCHAR(30), LABEL VARCHAR(50))",
@@ -2633,7 +2634,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View as data source in mapping — simple column refs")
-        void testViewAsDataSource() throws SQLException {
+        void testViewAsDataSource() {
             sql("CREATE TABLE EMPLOYEES (ID INT, NAME VARCHAR, DEPT_ID INT)",
                 "INSERT INTO EMPLOYEES VALUES (1, 'Alice', 10), (2, 'Bob', 20)");
 
@@ -2673,7 +2674,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View with all features — simple column, join column, DynaFunction column")
-        void testViewAllFeatures() throws SQLException {
+        void testViewAllFeatures() {
             sql("CREATE TABLE EMPLOYEES (ID INT, FIRST VARCHAR, LAST VARCHAR, DEPT_ID INT)",
                 "CREATE TABLE DEPARTMENTS (ID INT, NAME VARCHAR)",
                 "INSERT INTO DEPARTMENTS VALUES (10, 'Engineering'), (20, 'Sales')",
@@ -2723,7 +2724,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View join pruning — unused join column produces 0 JOINs")
-        void testViewJoinPruning() throws SQLException {
+        void testViewJoinPruning() {
             String model = withRuntime("""
                 ###Pure
                 import store::*;
@@ -2780,7 +2781,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View end-to-end: filter + join + groupBy + distinct + DynaFunction")
-        void testViewEndToEnd() throws SQLException {
+        void testViewEndToEnd() {
             sql("CREATE TABLE SALES (ID INT, PRODUCT VARCHAR, AMOUNT INT, REGION VARCHAR, REP_ID INT)",
                 "CREATE TABLE REPS (ID INT, NAME VARCHAR)",
                 "INSERT INTO REPS VALUES (1, 'Alice'), (2, 'Bob')",
@@ -2851,7 +2852,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View with ~filter, ~distinct, join chain, and DynaFunction")
-        void testViewWithFilterDistinctJoinDyna() throws SQLException {
+        void testViewWithFilterDistinctJoinDyna() {
             sql("CREATE TABLE ORDERS (ID INT, PRODUCT VARCHAR, AMOUNT INT, STATUS VARCHAR, CUST_ID INT)",
                 "CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR)",
                 "INSERT INTO CUSTOMERS VALUES (1, 'Alice'), (2, 'Bob')",
@@ -2922,7 +2923,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View with multi-hop and independent join chains")
-        void testViewMultiJoinChains() throws SQLException {
+        void testViewMultiJoinChains() {
             sql("CREATE TABLE PERSONS (ID INT, NAME VARCHAR, DEPT_ID INT, OFFICE_ID INT)",
                 "CREATE TABLE DEPTS (ID INT, NAME VARCHAR, ORG_ID INT)",
                 "CREATE TABLE ORGS (ID INT, NAME VARCHAR)",
@@ -2993,7 +2994,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View DynaFunction referencing two independent join chains")
-        void testViewDynaWithTwoJoinChains() throws SQLException {
+        void testViewDynaWithTwoJoinChains() {
             sql("CREATE TABLE ORDERS (ID INT, CUST_ID INT, VENDOR_ID INT)",
                 "CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR)",
                 "CREATE TABLE VENDORS (ID INT, NAME VARCHAR)",
@@ -3042,7 +3043,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("View with ~groupBy — aggregate through view macro")
-        void testViewWithGroupBy() throws SQLException {
+        void testViewWithGroupBy() {
             sql("CREATE TABLE SALES (ID INT, REGION VARCHAR, AMOUNT INT)",
                 "INSERT INTO SALES VALUES (1, 'East', 100), (2, 'East', 200), " +
                         "(3, 'West', 150), (4, 'West', 50)");
@@ -3091,7 +3092,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Schema-qualified table in mapping")
-        void testSchemaTable() throws SQLException {
+        void testSchemaTable() {
             sql("CREATE SCHEMA IF NOT EXISTS hr",
                 "CREATE TABLE hr.EMPLOYEES (ID INT, NAME VARCHAR, DEPT VARCHAR)",
                 "INSERT INTO hr.EMPLOYEES VALUES (1, 'Alice', 'Eng'), (2, 'Bob', 'Sales')");
@@ -3139,7 +3140,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Database include merges tables and joins from included DB")
-        void testDatabaseInclude() throws SQLException {
+        void testDatabaseInclude() {
             sql("CREATE TABLE BASE_PERSON (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE EXT_ADDRESS (ID INT, PERSON_ID INT, CITY VARCHAR(100))",
                 "INSERT INTO BASE_PERSON VALUES (1, 'Alice'), (2, 'Bob')",
@@ -3194,7 +3195,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: concat() in relational property mapping")
-        void testDynaFunctionConcat() throws SQLException {
+        void testDynaFunctionConcat() {
             sql("CREATE TABLE NAMES (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50))",
                 "INSERT INTO NAMES VALUES (1, 'John', 'Doe'), (2, 'Jane', 'Smith')");
             String model = withRuntime("""
@@ -3219,7 +3220,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: substring() in relational property mapping")
-        void testDynaFunctionSubstring() throws SQLException {
+        void testDynaFunctionSubstring() {
             sql("CREATE TABLE CODES (ID INT, CODE VARCHAR(10))",
                 "INSERT INTO CODES VALUES (1, 'US-CA-01'), (2, 'UK-LN-02')");
             String model = withRuntime("""
@@ -3244,7 +3245,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: if(equal(...)) in relational property mapping")
-        void testDynaFunctionIfEqual() throws SQLException {
+        void testDynaFunctionIfEqual() {
             sql("CREATE TABLE STATUS (ID INT, CODE VARCHAR(10))",
                 "INSERT INTO STATUS VALUES (1, 'A'), (2, 'I')");
             String model = withRuntime("""
@@ -3269,7 +3270,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: plus() arithmetic in relational property mapping")
-        void testDynaFunctionPlus() throws SQLException {
+        void testDynaFunctionPlus() {
             sql("CREATE TABLE NUMS (ID INT, A INT, B INT)",
                 "INSERT INTO NUMS VALUES (1, 10, 20), (2, 30, 40)");
             String model = withRuntime("""
@@ -3291,7 +3292,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: toLower() in relational property mapping")
-        void testDynaFunctionToLower() throws SQLException {
+        void testDynaFunctionToLower() {
             sql("CREATE TABLE T1 (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO T1 VALUES (1, 'ALICE'), (2, 'BOB')");
             String model = withRuntime("""
@@ -3316,7 +3317,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction: nested toLower(concat(...))")
-        void testDynaFunctionNested() throws SQLException {
+        void testDynaFunctionNested() {
             sql("CREATE TABLE NAMES (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50))",
                 "INSERT INTO NAMES VALUES (1, 'John', 'DOE')");
             String model = withRuntime("""
@@ -3341,7 +3342,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Explicit association mapping wires join for navigation")
-        void testExplicitAssociationMapping() throws SQLException {
+        void testExplicitAssociationMapping() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100))",
                 "INSERT INTO T_FIRM VALUES (1, 'ACME'), (2, 'Globex')",
@@ -3406,7 +3407,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE PRODUCTS (ID INT, NAME VARCHAR(100), CATEGORY VARCHAR(50), PRICE DOUBLE, STOCK INT, ACTIVE BOOLEAN, CREATED DATE)",
                 "INSERT INTO PRODUCTS VALUES (1, 'Widget A', 'Tools', 9.99, 100, true, '2024-01-15')",
                 "INSERT INTO PRODUCTS VALUES (2, 'Widget B', 'Tools', 19.99, 0, false, '2024-02-20')",
@@ -3423,66 +3424,66 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter: deeply nested boolean logic")
-        void testDeepNestedBoolean() throws SQLException {
+        void testDeepNestedBoolean() {
             // (category == 'Tools' AND price > 10) OR (category == 'Electronics' AND stock > 20)
             var r = exec(model, "model::P.all()->filter({p|($p.category == 'Tools' && ($p.price > 10.0)) || ($p.category == 'Electronics' && ($p.stock > 20))})->project(~[name:p|$p.name])");
             assertEquals(4, r.rowCount()); // Widget B, Widget C, Gadget X, Gadget Y
         }
 
         @Test @DisplayName("Filter: triple AND")
-        void testTripleAnd() throws SQLException {
+        void testTripleAnd() {
             var r = exec(model, "model::P.all()->filter({p|$p.category == 'Tools' && $p.active == true && ($p.stock > 50)})->project(~[name:p|$p.name])");
             assertEquals(2, r.rowCount()); // Widget A (100), Widget C (200)
         }
 
         @Test @DisplayName("Filter: triple OR")
-        void testTripleOr() throws SQLException {
+        void testTripleOr() {
             var r = exec(model, "model::P.all()->filter({p|$p.category == 'Tools' || $p.category == 'Electronics' || $p.category == 'Misc'})->project(~[name:p|$p.name])");
             assertEquals(8, r.rowCount()); // all products
         }
 
         @Test @DisplayName("Filter: NOT with compound")
-        void testNotCompound() throws SQLException {
+        void testNotCompound() {
             var r = exec(model, "model::P.all()->filter({p|!($p.category == 'Tools' || $p.category == 'Misc')})->project(~[name:p|$p.name])");
             assertEquals(3, r.rowCount()); // Electronics only
         }
 
         @Test @DisplayName("Filter: price range (between equivalent)")
-        void testPriceRange() throws SQLException {
+        void testPriceRange() {
             var r = exec(model, "model::P.all()->filter({p|($p.price >= 10.0) && ($p.price <= 50.0)})->project(~[name:p|$p.name])");
             assertEquals(3, r.rowCount()); // Widget B (19.99), Widget C (14.99), Gadget X (49.99)
         }
 
         @Test @DisplayName("Filter: stock == 0 (out of stock)")
-        void testZeroStock() throws SQLException {
+        void testZeroStock() {
             var r = exec(model, "model::P.all()->filter({p|$p.stock == 0})->project(~[name:p|$p.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Widget B", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("Filter: active false products")
-        void testInactiveProducts() throws SQLException {
+        void testInactiveProducts() {
             var r = exec(model, "model::P.all()->filter({p|$p.active == false})->project(~[name:p|$p.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Widget B", "Doohickey")));
         }
 
         @Test @DisplayName("Filter then filter then filter (3 chained)")
-        void testTripleChainedFilter() throws SQLException {
+        void testTripleChainedFilter() {
             var r = exec(model, "model::P.all()->filter({p|$p.active == true})->filter({p|$p.category == 'Electronics'})->filter({p|$p.price < 100.0})->project(~[name:p|$p.name])");
             assertEquals(2, r.rowCount()); // Gadget X (49.99), Gadget Y (99.99) — both < 100
             assertTrue(colStr(r, 0).containsAll(List.of("Gadget X", "Gadget Y")));
         }
 
         @Test @DisplayName("Filter: string length comparison")
-        void testStringLengthFilter() throws SQLException {
+        void testStringLengthFilter() {
             var r = exec(model, "model::P.all()->filter({p|$p.name->length() > 8})->project(~[name:p|$p.name])");
             assertTrue(r.rowCount() > 0);
             for (var row : r.rows()) assertTrue(row.get(0).toString().length() > 8);
         }
 
         @Test @DisplayName("Filter: contains with toLower (case-insensitive search)")
-        void testCaseInsensitiveSearch() throws SQLException {
+        void testCaseInsensitiveSearch() {
             var r = exec(model, "model::P.all()->filter({p|$p.name->toLower()->contains('widget')})->project(~[name:p|$p.name])");
             assertEquals(3, r.rowCount());
         }
@@ -3497,7 +3498,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE ORDERS (ID INT, CUSTOMER VARCHAR(50), PRODUCT VARCHAR(50), QTY INT, UNIT_PRICE DOUBLE, ORDER_DATE DATE)",
                 "INSERT INTO ORDERS VALUES (1, 'Alice', 'Widget', 5, 10.0, '2024-01-15')",
                 "INSERT INTO ORDERS VALUES (2, 'Alice', 'Gadget', 2, 25.0, '2024-01-20')",
@@ -3514,7 +3515,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy: total quantity per customer")
-        void testTotalQtyPerCustomer() throws SQLException {
+        void testTotalQtyPerCustomer() {
             var r = exec(model,
                     "model::O.all()->project(~[customer:o|$o.customer, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->sum()})], ['customer', 'totalQty'])");
             Map<String, Integer> results = new HashMap<>();
@@ -3525,7 +3526,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy: count orders per product")
-        void testCountOrdersPerProduct() throws SQLException {
+        void testCountOrdersPerProduct() {
             var r = exec(model,
                     "model::O.all()->project(~[product:o|$o.product, qty:o|$o.qty])->groupBy([{r|$r.product}], [agg({r|$r.qty}, {y|$y->count()})], ['product', 'orderCount'])");
             Map<String, Integer> results = new HashMap<>();
@@ -3536,14 +3537,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy: average qty per customer")
-        void testAvgQtyPerCustomer() throws SQLException {
+        void testAvgQtyPerCustomer() {
             var r = exec(model,
                     "model::O.all()->project(~[customer:o|$o.customer, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->average()})], ['customer', 'avgQty'])");
             assertEquals(3, r.rowCount());
         }
 
         @Test @DisplayName("GroupBy: max qty in single order per customer")
-        void testMaxQtyPerCustomer() throws SQLException {
+        void testMaxQtyPerCustomer() {
             var r = exec(model,
                     "model::O.all()->project(~[customer:o|$o.customer, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->max()})], ['customer', 'maxQty'])");
             Map<String, Integer> results = new HashMap<>();
@@ -3554,7 +3555,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy: min qty per product")
-        void testMinQtyPerProduct() throws SQLException {
+        void testMinQtyPerProduct() {
             var r = exec(model,
                     "model::O.all()->project(~[product:o|$o.product, qty:o|$o.qty])->groupBy([{r|$r.product}], [agg({r|$r.qty}, {y|$y->min()})], ['product', 'minQty'])");
             Map<String, Integer> results = new HashMap<>();
@@ -3565,14 +3566,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy: customer+product (two-key groupBy)")
-        void testTwoKeyGroupBy() throws SQLException {
+        void testTwoKeyGroupBy() {
             var r = exec(model,
                     "model::O.all()->project(~[customer:o|$o.customer, product:o|$o.product, qty:o|$o.qty])->groupBy([{r|$r.customer}, {r|$r.product}], [agg({r|$r.qty}, {y|$y->sum()})], ['customer', 'product', 'totalQty'])");
             assertTrue(r.rowCount() >= 5); // Alice-Widget, Alice-Gadget, Bob-Widget, Bob-Gizmo, Charlie-Gadget, Charlie-Gizmo
         }
 
         @Test @DisplayName("GroupBy + sort: top customers by total quantity")
-        void testGroupBySortTopCustomers() throws SQLException {
+        void testGroupBySortTopCustomers() {
             var r = exec(model,
                     "model::O.all()->project(~[customer:o|$o.customer, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->sum()})], ['customer', 'totalQty'])->sort('totalQty', SortDirection.DESC)");
             assertEquals(3, r.rowCount());
@@ -3581,7 +3582,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter → project → groupBy (filtered aggregation)")
-        void testFilteredAggregation() throws SQLException {
+        void testFilteredAggregation() {
             var r = exec(model,
                     "model::O.all()->filter({o|$o.product == 'Widget'})->project(~[customer:o|$o.customer, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->sum()})], ['customer', 'widgetQty'])");
             Map<String, Integer> results = new HashMap<>();
@@ -3592,7 +3593,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Distinct on multi-column projection")
-        void testDistinctMultiColumn() throws SQLException {
+        void testDistinctMultiColumn() {
             var r = exec(model, "model::O.all()->project(~[customer:o|$o.customer, product:o|$o.product])->distinct()");
             assertTrue(r.rowCount() >= 5); // unique customer-product pairs
         }
@@ -3605,7 +3606,7 @@ class RelationalMappingIntegrationTest {
     class AdvancedJoins {
 
         @Test @DisplayName("To-one: filter on association, project local")
-        void testFilterAssocProjectLocal() throws SQLException {
+        void testFilterAssocProjectLocal() {
             sql("CREATE TABLE EMPLOYEES (ID INT, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE DEPTS (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO DEPTS VALUES (1, 'Engineering'), (2, 'Sales'), (3, 'Marketing')",
@@ -3640,7 +3641,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("To-one: project both local and association properties")
-        void testProjectLocalAndAssoc() throws SQLException {
+        void testProjectLocalAndAssoc() {
             sql("CREATE TABLE STUDENTS (ID INT, NAME VARCHAR(100), SCHOOL_ID INT)",
                 "CREATE TABLE SCHOOLS (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO SCHOOLS VALUES (1, 'MIT'), (2, 'Stanford')",
@@ -3678,7 +3679,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("To-many: count addresses per person")
-        void testCountToMany() throws SQLException {
+        void testCountToMany() {
             sql("CREATE TABLE PEOPLE (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE ADDRS (ID INT, PERSON_ID INT, CITY VARCHAR(100))",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice'), (2, 'Bob'), (3, 'Charlie')",
@@ -3714,7 +3715,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("To-many filter: persons with address in specific city")
-        void testToManyFilterSpecificCity() throws SQLException {
+        void testToManyFilterSpecificCity() {
             sql("CREATE TABLE PEOPLE (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE ADDRS (ID INT, PERSON_ID INT, CITY VARCHAR(100))",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice'), (2, 'Bob'), (3, 'Charlie')",
@@ -3749,7 +3750,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Two different associations from same class")
-        void testTwoAssociationsFromSameClass() throws SQLException {
+        void testTwoAssociationsFromSameClass() {
             sql("CREATE TABLE ORDERS (ID INT, CUSTOMER_ID INT, PRODUCT_ID INT, QTY INT)",
                 "CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE PRODUCTS (ID INT, NAME VARCHAR(100))",
@@ -3791,7 +3792,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on to-one + project through to-many")
-        void testFilterToOneProjectToMany() throws SQLException {
+        void testFilterToOneProjectToMany() {
             sql("CREATE TABLE AUTHORS (ID INT, NAME VARCHAR(100), COUNTRY VARCHAR(50))",
                 "CREATE TABLE BOOKS (ID INT, TITLE VARCHAR(200), AUTHOR_ID INT)",
                 "INSERT INTO AUTHORS VALUES (1, 'Tolkien', 'UK'), (2, 'Asimov', 'USA'), (3, 'Clarke', 'UK')",
@@ -3836,7 +3837,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE INVENTORY (ID INT, ITEM VARCHAR(100), QTY INT, UNIT_COST DOUBLE, MARKUP DOUBLE)",
                 "INSERT INTO INVENTORY VALUES (1, 'Widget', 100, 5.0, 1.5)",
                 "INSERT INTO INVENTORY VALUES (2, 'Gadget', 50, 10.0, 2.0)",
@@ -3848,7 +3849,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Computed: multiplication in projection")
-        void testMultiplication() throws SQLException {
+        void testMultiplication() {
             var r = exec(model, "model::I.all()->project(~[item:i|$i.item, totalCost:i|$i.qty * $i.unitCost])");
             assertEquals(3, r.rowCount());
             Map<String, Double> costs = new HashMap<>();
@@ -3859,25 +3860,25 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Computed: addition in projection")
-        void testAddition() throws SQLException {
+        void testAddition() {
             var r = exec(model, "model::I.all()->filter({i|$i.item == 'Widget'})->project(~[extra:i|$i.qty + 50])");
             assertEquals(150, ((Number) r.rows().get(0).get(0)).intValue());
         }
 
         @Test @DisplayName("Computed: subtraction in projection")
-        void testSubtraction() throws SQLException {
+        void testSubtraction() {
             var r = exec(model, "model::I.all()->filter({i|$i.item == 'Widget'})->project(~[remaining:i|$i.qty - 10])");
             assertEquals(90, ((Number) r.rows().get(0).get(0)).intValue());
         }
 
         @Test @DisplayName("Computed: string concatenation in projection")
-        void testStringConcat() throws SQLException {
+        void testStringConcat() {
             var r = exec(model, "model::I.all()->filter({i|$i.item == 'Widget'})->project(~[label:i|'Item: ' + $i.item])");
             assertEquals("Item: Widget", r.rows().get(0).get(0).toString());
         }
 
         @Test @DisplayName("Computed: conditional expression (if)")
-        void testConditionalIf() throws SQLException {
+        void testConditionalIf() {
             var r = exec(model, "model::I.all()->project(~[item:i|$i.item, status:i|if($i.qty > 30, |'In Stock', |'Low Stock')])");
             assertEquals(3, r.rowCount());
             Map<String, String> statuses = new HashMap<>();
@@ -3897,7 +3898,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE EVENTS (ID INT, NAME VARCHAR(100), EVENT_DATE DATE)",
                 "INSERT INTO EVENTS VALUES (1, 'New Year', '2024-01-01')",
                 "INSERT INTO EVENTS VALUES (2, 'Valentine', '2024-02-14')",
@@ -3911,25 +3912,25 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter: date comparison (after)")
-        void testDateAfter() throws SQLException {
+        void testDateAfter() {
             var r = exec(model, "model::E.all()->filter({e|$e.eventDate > %2024-06-01})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount()); // Summer, Halloween, Christmas
         }
 
         @Test @DisplayName("Filter: date comparison (before)")
-        void testDateBefore() throws SQLException {
+        void testDateBefore() {
             var r = exec(model, "model::E.all()->filter({e|$e.eventDate < %2024-03-01})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount()); // New Year, Valentine
         }
 
         @Test @DisplayName("Filter: date range")
-        void testDateRange() throws SQLException {
+        void testDateRange() {
             var r = exec(model, "model::E.all()->filter({e|($e.eventDate >= %2024-02-01) && ($e.eventDate <= %2024-07-01)})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount()); // Valentine, Summer
         }
 
         @Test @DisplayName("Sort by date ascending")
-        void testSortByDate() throws SQLException {
+        void testSortByDate() {
             var r = exec(model, "model::E.all()->sortBy({e|$e.eventDate})->project(~[name:e|$e.name])");
             assertEquals("New Year", r.rows().get(0).get(0).toString());
             assertEquals("Christmas", r.rows().get(r.rowCount() - 1).get(0).toString());
@@ -3943,7 +3944,7 @@ class RelationalMappingIntegrationTest {
     class RealWorldScenarios {
 
         @Test @DisplayName("E-commerce: top 3 products by revenue")
-        void testTopProductsByRevenue() throws SQLException {
+        void testTopProductsByRevenue() {
             sql("CREATE TABLE LINE_ITEMS (ID INT, PRODUCT VARCHAR(50), QTY INT, PRICE DOUBLE)",
                 "INSERT INTO LINE_ITEMS VALUES (1, 'Laptop', 2, 999.99)",
                 "INSERT INTO LINE_ITEMS VALUES (2, 'Mouse', 10, 29.99)",
@@ -3963,7 +3964,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("HR: employees with their departments, filtered by salary")
-        void testHrEmployeesWithDepts() throws SQLException {
+        void testHrEmployeesWithDepts() {
             sql("CREATE TABLE HR_EMP (ID INT, NAME VARCHAR(100), SAL INT, DEPT_ID INT)",
                 "CREATE TABLE HR_DEPT (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO HR_DEPT VALUES (1, 'Engineering'), (2, 'Marketing'), (3, 'Sales')",
@@ -3998,7 +3999,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Inventory: low stock items with supplier info")
-        void testInventoryLowStock() throws SQLException {
+        void testInventoryLowStock() {
             sql("CREATE TABLE INV_ITEMS (ID INT, NAME VARCHAR(100), STOCK INT, SUPPLIER_ID INT)",
                 "CREATE TABLE SUPPLIERS (ID INT, NAME VARCHAR(100), COUNTRY VARCHAR(50))",
                 "INSERT INTO SUPPLIERS VALUES (1, 'Acme Supply', 'USA'), (2, 'Global Parts', 'Germany')",
@@ -4033,7 +4034,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Analytics: category breakdown with multiple aggregations")
-        void testCategoryBreakdown() throws SQLException {
+        void testCategoryBreakdown() {
             sql("CREATE TABLE SALES_DATA (ID INT, CATEGORY VARCHAR(50), AMOUNT DOUBLE, UNITS INT)",
                 "INSERT INTO SALES_DATA VALUES (1, 'Electronics', 500, 2)",
                 "INSERT INTO SALES_DATA VALUES (2, 'Electronics', 300, 1)",
@@ -4067,7 +4068,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE C_EMP (ID INT, NAME VARCHAR(100), SAL INT, DEPT_ID INT, ACTIVE BOOLEAN)",
                 "CREATE TABLE C_DEPT (ID INT, NAME VARCHAR(50), BUDGET INT)",
                 "CREATE TABLE C_ADDR (ID INT, EMP_ID INT, CITY VARCHAR(100), STATE VARCHAR(50))",
@@ -4113,7 +4114,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on local AND to-one association together")
-        void testFilterLocalAndToOne() throws SQLException {
+        void testFilterLocalAndToOne() {
             // sal > 100000 AND dept == 'Engineering' → Alice(120k) and Frank(105k)
             var r = exec(model, "model::Emp.all()->filter({e|$e.sal > 100000 && $e.dept.name == 'Engineering'})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
@@ -4121,7 +4122,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on local OR to-one association")
-        void testFilterLocalOrToOne() throws SQLException {
+        void testFilterLocalOrToOne() {
             // sal > 110000 OR dept == 'Marketing'
             var r = exec(model, "model::Emp.all()->filter({e|$e.sal > 110000 || $e.dept.name == 'Marketing'})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
@@ -4129,7 +4130,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on to-one + filter on to-many in same query")
-        void testFilterToOneAndToMany() throws SQLException {
+        void testFilterToOneAndToMany() {
             // dept == 'Engineering' AND has address in 'NYC'
             var r = exec(model, "model::Emp.all()->filter({e|$e.dept.name == 'Engineering' && $e.addrs.city == 'NYC'})->project(~[name:e|$e.name])");
             assertEquals(1, r.rowCount());
@@ -4137,28 +4138,28 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Chained filter: local then association")
-        void testChainedFilterLocalThenAssoc() throws SQLException {
+        void testChainedFilterLocalThenAssoc() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.active == true})->filter({e|$e.dept.name == 'Engineering'})->project(~[name:e|$e.name])");
             assertEquals(2, r.rowCount());
             assertTrue(colStr(r, 0).containsAll(List.of("Alice", "Bob")));
         }
 
         @Test @DisplayName("Filter on association property, project both local + association")
-        void testFilterAssocProjectBoth() throws SQLException {
+        void testFilterAssocProjectBoth() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.dept.name == 'Engineering'})->project(~[name:e|$e.name, sal:e|$e.sal, dept:e|$e.dept.name])");
             assertEquals(3, r.rowCount()); // Alice, Bob, Frank
             for (var row : r.rows()) assertEquals("Engineering", row.get(2).toString());
         }
 
         @Test @DisplayName("Boolean filter + association filter + sort + limit")
-        void testBoolFilterAssocSortLimit() throws SQLException {
+        void testBoolFilterAssocSortLimit() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.active == true && $e.dept.name != 'Marketing'})->sortByReversed({e|$e.sal})->limit(2)->project(~[name:e|$e.name, sal:e|$e.sal])");
             assertEquals(2, r.rowCount());
             // Top 2 active non-Marketing by salary: Alice (120k), Eve (95k) -- Bob (90k) is 3rd
         }
 
         @Test @DisplayName("Same association in filter AND projection")
-        void testSameAssocFilterAndProject() throws SQLException {
+        void testSameAssocFilterAndProject() {
             // Filter by addr.city == 'NYC', project addr.state
             var r = exec(model, "model::Emp.all()->filter({e|$e.addrs.city == 'NYC'})->project(~[name:e|$e.name, city:e|$e.addrs.city, state:e|$e.addrs.state])");
             // Alice has 2 addresses (NYC, LA) — filter narrows to person but projection shows all
@@ -4166,7 +4167,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on to-one budget, project to-many addresses")
-        void testFilterToOneProjectToMany() throws SQLException {
+        void testFilterToOneProjectToMany() {
             // dept.budget > 400000 → only Engineering; then project addresses (to-many)
             var r = exec(model, "model::Emp.all()->filter({e|$e.dept.budget > 400000})->project(~[name:e|$e.name, city:e|$e.addrs.city])");
             // Engineering employees: Alice (2 addrs), Bob (1 addr), Frank (0 addrs)
@@ -4174,7 +4175,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("String function on association column in filter")
-        void testStringFuncOnAssocFilter() throws SQLException {
+        void testStringFuncOnAssocFilter() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.dept.name->startsWith('Eng')})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount()); // Alice, Bob, Frank
         }
@@ -4189,7 +4190,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE SALE (ID INT, AMOUNT INT, REP_ID INT)",
                 "CREATE TABLE REP (ID INT, NAME VARCHAR(100), REGION VARCHAR(50))",
                 "INSERT INTO REP VALUES (1, 'Alice', 'East'), (2, 'Bob', 'East'), (3, 'Charlie', 'West')",
@@ -4221,7 +4222,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy on joined column (total sales per rep)")
-        void testGroupByJoinedColumn() throws SQLException {
+        void testGroupByJoinedColumn() {
             var r = exec(model,
                     "model::Sale.all()->project(~[rep:s|$s.rep.name, amount:s|$s.amount])->groupBy([{r|$r.rep}], [agg({r|$r.amount}, {y|$y->sum()})], ['rep', 'total'])");
             Map<String, Integer> results = new HashMap<>();
@@ -4232,7 +4233,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy on 2nd-level joined column (total sales per region)")
-        void testGroupByRegion() throws SQLException {
+        void testGroupByRegion() {
             var r = exec(model,
                     "model::Sale.all()->project(~[region:s|$s.rep.region, amount:s|$s.amount])->groupBy([{r|$r.region}], [agg({r|$r.amount}, {y|$y->sum()})], ['region', 'total'])");
             Map<String, Integer> results = new HashMap<>();
@@ -4242,7 +4243,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter on joined column + aggregate")
-        void testFilterJoinedThenAggregate() throws SQLException {
+        void testFilterJoinedThenAggregate() {
             // Only East region sales, then total per rep
             var r = exec(model,
                     "model::Sale.all()->filter({s|$s.rep.region == 'East'})->project(~[rep:s|$s.rep.name, amount:s|$s.amount])->groupBy([{r|$r.rep}], [agg({r|$r.amount}, {y|$y->sum()})], ['rep', 'total'])");
@@ -4250,7 +4251,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Count per joined column")
-        void testCountPerJoinedColumn() throws SQLException {
+        void testCountPerJoinedColumn() {
             var r = exec(model,
                     "model::Sale.all()->project(~[rep:s|$s.rep.name, amount:s|$s.amount])->groupBy([{r|$r.rep}], [agg({r|$r.amount}, {y|$y->count()})], ['rep', 'cnt'])");
             Map<String, Integer> results = new HashMap<>();
@@ -4261,7 +4262,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Aggregate + sort + slice (top rep by total sales)")
-        void testAggSortSlice() throws SQLException {
+        void testAggSortSlice() {
             var r = exec(model,
                     "model::Sale.all()->project(~[rep:s|$s.rep.name, amount:s|$s.amount])->groupBy([{r|$r.rep}], [agg({r|$r.amount}, {y|$y->sum()})], ['rep', 'total'])->sort('total', SortDirection.DESC)->slice(0, 1)");
             assertEquals(1, r.rowCount());
@@ -4278,7 +4279,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE MJ_ORDER (ID INT, CUSTOMER_ID INT, PRODUCT_ID INT, QTY INT, PRICE DOUBLE)",
                 "CREATE TABLE MJ_CUSTOMER (ID INT, NAME VARCHAR(100), TIER VARCHAR(20))",
                 "CREATE TABLE MJ_PRODUCT (ID INT, NAME VARCHAR(100), CATEGORY VARCHAR(50))",
@@ -4319,27 +4320,27 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Project from 3 tables simultaneously")
-        void testProjectThreeTables() throws SQLException {
+        void testProjectThreeTables() {
             var r = exec(model, "model::Order.all()->project(~[customer:o|$o.customer.name, product:o|$o.product.name, qty:o|$o.qty])");
             assertEquals(6, r.rowCount());
         }
 
         @Test @DisplayName("Filter on one join, project through another")
-        void testFilterOneJoinProjectAnother() throws SQLException {
+        void testFilterOneJoinProjectAnother() {
             // Gold customers only, show their product names
             var r = exec(model, "model::Order.all()->filter({o|$o.customer.tier == 'Gold'})->project(~[customer:o|$o.customer.name, product:o|$o.product.name, qty:o|$o.qty])");
             assertEquals(4, r.rowCount()); // Alice(2 orders) + Charlie(2 orders)
         }
 
         @Test @DisplayName("Filter on both joins simultaneously")
-        void testFilterBothJoins() throws SQLException {
+        void testFilterBothJoins() {
             // Gold customers buying Hardware products
             var r = exec(model, "model::Order.all()->filter({o|$o.customer.tier == 'Gold' && $o.product.category == 'Hardware'})->project(~[customer:o|$o.customer.name, product:o|$o.product.name])");
             assertEquals(2, r.rowCount()); // Alice-Widget, Charlie-Widget
         }
 
         @Test @DisplayName("GroupBy on one join, filter on another")
-        void testGroupByOneJoinFilterAnother() throws SQLException {
+        void testGroupByOneJoinFilterAnother() {
             // Only Hardware products, groupBy customer
             var r = exec(model,
                     "model::Order.all()->filter({o|$o.product.category == 'Hardware'})->project(~[customer:o|$o.customer.name, qty:o|$o.qty])->groupBy([{r|$r.customer}], [agg({r|$r.qty}, {y|$y->sum()})], ['customer', 'totalQty'])");
@@ -4351,7 +4352,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("GroupBy joined column from two different tables")
-        void testGroupByTwoDifferentJoins() throws SQLException {
+        void testGroupByTwoDifferentJoins() {
             // GroupBy customer tier AND product category
             var r = exec(model,
                     "model::Order.all()->project(~[tier:o|$o.customer.tier, category:o|$o.product.category, qty:o|$o.qty])->groupBy([{r|$r.tier}, {r|$r.category}], [agg({r|$r.qty}, {y|$y->sum()})], ['tier', 'category', 'totalQty'])");
@@ -4360,14 +4361,14 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Computed projection using columns from two joins")
-        void testComputedFromTwoJoins() throws SQLException {
+        void testComputedFromTwoJoins() {
             var r = exec(model, "model::Order.all()->project(~[label:o|$o.customer.name + ' bought ' + $o.product.name, qty:o|$o.qty])");
             assertEquals(6, r.rowCount());
             assertTrue(colStr(r, 0).stream().anyMatch(s -> s.contains("Alice") && s.contains("Widget")));
         }
 
         @Test @DisplayName("Sort by joined column, limit")
-        void testSortByJoinedLimit() throws SQLException {
+        void testSortByJoinedLimit() {
             var r = exec(model, "model::Order.all()->sortByReversed({o|$o.qty})->limit(3)->project(~[customer:o|$o.customer.name, product:o|$o.product.name, qty:o|$o.qty])");
             assertEquals(3, r.rowCount());
             // Top 3 by qty: Charlie-Widget(10), Alice-Widget(5), Charlie-Service(4)
@@ -4381,7 +4382,7 @@ class RelationalMappingIntegrationTest {
     class EnumJoinComposition {
 
         @Test @DisplayName("Enum mapping + join navigation + filter")
-        void testEnumJoinFilter() throws SQLException {
+        void testEnumJoinFilter() {
             sql("CREATE TABLE EJ_TICKET (ID INT, TITLE VARCHAR(200), PRIORITY_CODE VARCHAR(5), ASSIGNEE_ID INT)",
                 "CREATE TABLE EJ_USER (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO EJ_USER VALUES (1, 'Alice'), (2, 'Bob')",
@@ -4421,7 +4422,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Enum + join + groupBy")
-        void testEnumJoinGroupBy() throws SQLException {
+        void testEnumJoinGroupBy() {
             sql("CREATE TABLE EJ2_ORDER (ID INT, STATUS VARCHAR(5), CUSTOMER_ID INT, AMOUNT INT)",
                 "CREATE TABLE EJ2_CUST (ID INT, NAME VARCHAR(100))",
                 "INSERT INTO EJ2_CUST VALUES (1, 'Alice'), (2, 'Bob')",
@@ -4469,7 +4470,7 @@ class RelationalMappingIntegrationTest {
     class M2MRelationalComposition {
 
         @Test @DisplayName("M2M with relational source that has join")
-        void testM2MWithJoinSource() throws SQLException {
+        void testM2MWithJoinSource() {
             sql("CREATE TABLE M2M_EMP (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50), DEPT_ID INT)",
                 "CREATE TABLE M2M_DEPT (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO M2M_DEPT VALUES (1, 'Engineering'), (2, 'Sales')",
@@ -4506,7 +4507,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("M2M + filter + sort")
-        void testM2MFilterSort() throws SQLException {
+        void testM2MFilterSort() {
             sql("CREATE TABLE M2M_RAW (ID INT, A VARCHAR(50), B VARCHAR(50), SCORE INT)",
                 "INSERT INTO M2M_RAW VALUES (1, 'Alpha', 'One', 80), (2, 'Beta', 'Two', 95), (3, 'Gamma', 'Three', 70)");
             String m = withRuntime("""
@@ -4542,7 +4543,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE LD_COMPANY (ID INT, NAME VARCHAR(100), COUNTRY VARCHAR(50))",
                 "CREATE TABLE LD_DEPT (ID INT, NAME VARCHAR(50), COMPANY_ID INT)",
                 "CREATE TABLE LD_EMP (ID INT, NAME VARCHAR(100), SAL INT, DEPT_ID INT)",
@@ -4599,7 +4600,7 @@ class RelationalMappingIntegrationTest {
 
         @Test // was @Disabled — testing 2-hop chain
         @DisplayName("Employee with department and company (2 joins)")
-        void testEmpDeptCompany() throws SQLException {
+        void testEmpDeptCompany() {
             var r = exec(model, "model::Emp.all()->project(~[name:e|$e.name, dept:e|$e.dept.name, company:e|$e.dept.company.name])");
             assertEquals(4, r.rowCount());
             Map<String, String> empCompany = new HashMap<>();
@@ -4610,20 +4611,20 @@ class RelationalMappingIntegrationTest {
 
         @Test // was @Disabled — 2-hop filter fixed with multi-hop EXISTS
         @DisplayName("Filter on company country, project employee name")
-        void testFilterCompanyProjectEmp() throws SQLException {
+        void testFilterCompanyProjectEmp() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.dept.company.country == 'USA'})->project(~[name:e|$e.name])");
             assertEquals(3, r.rowCount()); // Alice, Bob, Diana (all in Acme USA)
         }
 
         @Test @DisplayName("Employee with to-many skills (LEFT JOIN)")
-        void testEmpSkills() throws SQLException {
+        void testEmpSkills() {
             var r = exec(model, "model::Emp.all()->project(~[name:e|$e.name, skill:e|$e.skills.name])");
             // Alice: 2 skills, Bob: 1, Charlie: 1, Diana: 1 = 5 rows
             assertEquals(5, r.rowCount());
         }
 
         @Test @DisplayName("Filter emp by skill, project dept")
-        void testFilterSkillProjectDept() throws SQLException {
+        void testFilterSkillProjectDept() {
             // Employees who know Java
             var r = exec(model, "model::Emp.all()->filter({e|$e.skills.name == 'Java'})->project(~[name:e|$e.name, dept:e|$e.dept.name])");
             assertEquals(2, r.rowCount()); // Alice and Diana
@@ -4631,7 +4632,7 @@ class RelationalMappingIntegrationTest {
 
         @Test // was @Disabled — 2-hop chain works now
         @DisplayName("Total salary per company")
-        void testTotalSalPerCompany() throws SQLException {
+        void testTotalSalPerCompany() {
             var r = exec(model,
                     "model::Emp.all()->project(~[company:e|$e.dept.company.name, sal:e|$e.sal])->groupBy([{r|$r.company}], [agg({r|$r.sal}, {y|$y->sum()})], ['company', 'totalSal'])");
             Map<String, Integer> results = new HashMap<>();
@@ -4641,14 +4642,14 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Filter by skill + sort by salary + limit (top Java devs)")
-        void testFilterSkillSortSalLimit() throws SQLException {
+        void testFilterSkillSortSalLimit() {
             var r = exec(model, "model::Emp.all()->filter({e|$e.skills.name == 'Java'})->sortByReversed({e|$e.sal})->limit(1)->project(~[name:e|$e.name, sal:e|$e.sal])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", r.rows().get(0).get(0).toString()); // 120k
         }
 
         @Test @DisplayName("Project dept and its projects (to-many)")
-        void testDeptProjects() throws SQLException {
+        void testDeptProjects() {
             var r = exec(model, "model::Dept.all()->project(~[dept:d|$d.name, project:d|$d.projects.name, budget:d|$d.projects.budget])");
             assertEquals(3, r.rowCount()); // One project per dept
         }
@@ -4661,7 +4662,7 @@ class RelationalMappingIntegrationTest {
     class Statelessness {
 
         @Test @DisplayName("Multiple queries on same model produce correct independent results")
-        void testMultipleQueries() throws SQLException {
+        void testMultipleQueries() {
             sql("CREATE TABLE ST (ID INT, NAME VARCHAR(50), VAL INT)",
                 "INSERT INTO ST VALUES (1, 'A', 10), (2, 'B', 20), (3, 'C', 30)");
             String m = singleTableModel("S", "ST", "store::DB", "model::M",
@@ -4680,7 +4681,7 @@ class RelationalMappingIntegrationTest {
         }
 
         @Test @DisplayName("Data mutations between queries are reflected")
-        void testDataMutations() throws SQLException {
+        void testDataMutations() {
             sql("CREATE TABLE MUT (ID INT, NAME VARCHAR(50))",
                 "INSERT INTO MUT VALUES (1, 'first')");
             // the class is model::Mut, not model::M: that is the mapping's name, and a class and a mapping share one
@@ -4713,7 +4714,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_NAME VARCHAR(200), FIRM_REVENUE INT)",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice', 'Acme Corp', 1000000), (2, 'Bob', 'Beta Inc', 500000), (3, 'Charlie', 'Acme Corp', 1000000)");
             model = withRuntime("""
@@ -4746,7 +4747,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Project single embedded property")
-        void testEmbeddedSingleProperty() throws SQLException {
+        void testEmbeddedSingleProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -4757,7 +4758,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Project multiple embedded properties")
-        void testEmbeddedMultiProperty() throws SQLException {
+        void testEmbeddedMultiProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName, rev:p|$p.firm.revenue])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -4773,7 +4774,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on embedded property")
-        void testEmbeddedFilter() throws SQLException {
+        void testEmbeddedFilter() {
             var query = "model::Person.all()->filter({p|$p.firm.legalName == 'Acme Corp'})->project(~[name:p|$p.name])";
             var r = exec(model, query);
             assertEquals(2, r.rowCount());
@@ -4791,7 +4792,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Embedded + flat column coexistence")
-        void testEmbeddedWithFlatColumn() throws SQLException {
+        void testEmbeddedWithFlatColumn() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName])->sort(~name->ascending())";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -4809,7 +4810,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Embedded property on same table + association join on different table")
-        void testEmbeddedAndAssociationTogether() throws SQLException {
+        void testEmbeddedAndAssociationTogether() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_NAME VARCHAR(200), ADDR_ID INT)",
                 "CREATE TABLE T_ADDRESS (ID INT PRIMARY KEY, STREET VARCHAR(200), CITY VARCHAR(100))",
                 "INSERT INTO T_ADDRESS VALUES (1, '123 Main St', 'New York'), (2, '456 Oak Ave', 'Boston')",
@@ -4867,7 +4868,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("SQL: embedded = no JOIN, association = LEFT JOIN")
-        void testEmbeddedAndAssociationSql() throws SQLException {
+        void testEmbeddedAndAssociationSql() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_NAME VARCHAR(200), ADDR_ID INT)",
                 "CREATE TABLE T_ADDRESS (ID INT, STREET VARCHAR(200), CITY VARCHAR(100))");
             var model = withRuntime("""
@@ -4917,7 +4918,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("An embedded property of an association's target: the join, then the target's own column")
-        void testEmbeddedOnAssociationTarget() throws SQLException {
+        void testEmbeddedOnAssociationTarget() {
             // (2026-10-17: the resolver took the embedded `geo` after the `address` hop for a second association
             // and named it unmapped; a stored zoned value of the #Cypher{...}# island on a node a hop reaches)
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), ADDR_ID INT)",
@@ -4982,7 +4983,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_NAME VARCHAR(200), FIRM_REVENUE INT)",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice', 'Acme Corp', 1000000), (2, 'Bob', 'Beta Inc', 500000), (3, 'Charlie', 'Acme Corp', 1000000)");
             model = withRuntime("""
@@ -5017,7 +5018,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Project single inline property")
-        void testInlineSingleProperty() throws SQLException {
+        void testInlineSingleProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -5028,7 +5029,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Project multiple inline properties")
-        void testInlineMultiProperty() throws SQLException {
+        void testInlineMultiProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName, rev:p|$p.firm.revenue])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -5041,7 +5042,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on inline property")
-        void testInlineFilter() throws SQLException {
+        void testInlineFilter() {
             var query = "model::Person.all()->filter({p|$p.firm.legalName == 'Acme Corp'})->project(~[name:p|$p.name])";
             var r = exec(model, query);
             assertEquals(2, r.rowCount());
@@ -5068,7 +5069,7 @@ class RelationalMappingIntegrationTest {
         private String model;
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_NAME VARCHAR(200), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(200), REVENUE INT)",
                 "INSERT INTO T_FIRM VALUES (1, 'Acme Corp', 1000000), (2, 'Beta Inc', 500000)",
@@ -5111,7 +5112,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Embedded property from parent table (no JOIN needed)")
-        void testOtherwiseEmbeddedProperty() throws SQLException {
+        void testOtherwiseEmbeddedProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -5123,7 +5124,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Fallback property via join (JOIN required)")
-        void testOtherwiseFallbackProperty() throws SQLException {
+        void testOtherwiseFallbackProperty() {
             var query = "model::Person.all()->project(~[name:p|$p.name, rev:p|$p.firm.revenue])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -5138,7 +5139,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Mixed: embedded from parent + fallback from join")
-        void testOtherwiseMixed() throws SQLException {
+        void testOtherwiseMixed() {
             var query = "model::Person.all()->project(~[name:p|$p.name, firmName:p|$p.firm.legalName, rev:p|$p.firm.revenue])";
             var r = exec(model, query);
             assertEquals(3, r.rowCount());
@@ -5155,7 +5156,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on embedded property (no JOIN needed)")
-        void testOtherwiseFilterOnEmbedded() throws SQLException {
+        void testOtherwiseFilterOnEmbedded() {
             var query = "model::Person.all()->filter({p|$p.firm.legalName == 'Acme Corp'})->project(~[name:p|$p.name])";
             var r = exec(model, query);
             assertEquals(2, r.rowCount());
@@ -5224,7 +5225,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("3-hop join: Emp → Dept → Company → Country")
-        void testThreeHopJoin() throws SQLException {
+        void testThreeHopJoin() {
             sql("CREATE TABLE T_EMP (ID INT PRIMARY KEY, NAME VARCHAR(100), DEPT_ID INT)",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), COMPANY_ID INT)",
                 "CREATE TABLE T_COMPANY (ID INT PRIMARY KEY, NAME VARCHAR(100), COUNTRY_ID INT)",
@@ -5288,7 +5289,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("GroupBy on 3rd-hop table column")
-        void testMultiHopAggregation() throws SQLException {
+        void testMultiHopAggregation() {
             sql("CREATE TABLE T_EMP2 (ID INT, NAME VARCHAR(100), DEPT_ID INT, SALARY INT)",
                 "CREATE TABLE T_DEPT2 (ID INT, NAME VARCHAR(50), COMPANY_ID INT)",
                 "CREATE TABLE T_COMPANY2 (ID INT, NAME VARCHAR(100), COUNTRY VARCHAR(50))",
@@ -5332,7 +5333,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("DynaFunction mapped property filtered on")
-        void testDynaFunctionWithFilter() throws SQLException {
+        void testDynaFunctionWithFilter() {
             sql("CREATE TABLE PEOPLE (ID INT, FIRST VARCHAR(50), LAST VARCHAR(50))",
                 "INSERT INTO PEOPLE VALUES (1, 'Alice', 'Smith'), (2, 'Bob', 'Jones'), (3, 'Carol', 'Smith')");
             String model = withRuntime("""
@@ -5359,7 +5360,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Association mapping + multi-hop join chain")
-        void testAssocMappingWithJoins() throws SQLException {
+        void testAssocMappingWithJoins() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100), COUNTRY_ID INT)",
                 "CREATE TABLE T_COUNTRY (ID INT, NAME VARCHAR(100))",
@@ -5413,7 +5414,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Filter on association → join-chain property")
-        void testAssocJoinChainFilter() throws SQLException {
+        void testAssocJoinChainFilter() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100), COUNTRY_ID INT)",
                 "CREATE TABLE T_COUNTRY (ID INT, NAME VARCHAR(100))",
@@ -5462,7 +5463,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Sort on association → join-chain property")
-        void testAssocJoinChainSort() throws SQLException {
+        void testAssocJoinChainSort() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100), COUNTRY_ID INT)",
                 "CREATE TABLE T_COUNTRY (ID INT, NAME VARCHAR(100))",
@@ -5513,7 +5514,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Mapping ~groupBy produces GROUP BY with aggregate in SQL")
-        void testMappingGroupBy() throws SQLException {
+        void testMappingGroupBy() {
             sql("CREATE TABLE TRADE (TRADE_ID INT, ACC_NUM INT, GSN VARCHAR(20), PRODUCT_ID INT, QTY INT)",
                 "INSERT INTO TRADE VALUES (1, 7900002, 'YU2EF5', 1, 3), (2, 7900002, 'YU2EF5', 1, 5), (3, 7900003, 'EA4GNY', 2, 100), (4, 7900003, 'EA4GNY', 2, 200)");
             String model = withRuntime("""
@@ -5550,7 +5551,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Self-join + filter + sort composition")
-        void testSelfJoinFilter() throws SQLException {
+        void testSelfJoinFilter() {
             sql("CREATE TABLE EMPLOYEES (ID INT, NAME VARCHAR(100), MANAGER_ID INT)",
                 "INSERT INTO EMPLOYEES VALUES (1, 'Alice', null), (2, 'Bob', 1), (3, 'Charlie', 1), (4, 'Diana', 2)");
             String model = withRuntime("""
@@ -5583,7 +5584,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("Complex join condition + groupBy aggregation")
-        void testComplexJoinAggregation() throws SQLException {
+        void testComplexJoinAggregation() {
             sql("CREATE TABLE SALES (REGION VARCHAR(10), PRODUCT_ID INT, QTY INT)",
                 "INSERT INTO SALES VALUES ('US', 1, 10), ('US', 2, 5), ('EU', 1, 20), ('US', 1, 3)",
                 "CREATE TABLE PRODUCTS (REGION VARCHAR(10), PRODUCT_ID INT, NAME VARCHAR(50))",
@@ -5625,7 +5626,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("F1: Computed property from 2 different join paths")
-        void testComputedFromTwoJoins() throws SQLException {
+        void testComputedFromTwoJoins() {
             sql("CREATE TABLE ORDERS (ID INT, CUST_ID INT, PROD_ID INT)",
                 "CREATE TABLE CUSTOMERS (ID INT, NAME VARCHAR(50))",
                 "CREATE TABLE PRODUCTS (ID INT, NAME VARCHAR(50))",
@@ -5672,7 +5673,7 @@ class RelationalMappingIntegrationTest {
     @DisplayName("Bare Class Queries — JSON-wrapped GraphResult")
     class BareClassQueries {
 
-        private String personModel() throws SQLException {
+        private String personModel() {
             sql("CREATE TABLE T1 (ID INT, NAME VARCHAR(100), AGE INT)",
                 "INSERT INTO T1 VALUES (1, 'Alice', 25), (2, 'Bob', 30)");
             return singleTableModel("P", "T1", "store::DB", "model::M",
@@ -5683,7 +5684,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("model::P.all()->filter() returns GraphResult with filtered JSON")
-        void testBareFilter() throws SQLException {
+        void testBareFilter() {
             String m = personModel();
             var result = exec(m, "|model::P.all()->filter(x|$x.age > 20)");
             assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
@@ -5698,7 +5699,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("model::P.all()->sortBy() returns GraphResult with sorted JSON")
-        void testBareSort() throws SQLException {
+        void testBareSort() {
             String m = personModel();
             var result = exec(m, "|model::P.all()->sortBy({p|$p.name})");
             assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
@@ -5713,7 +5714,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("model::P.all()->limit() returns GraphResult with limited JSON")
-        void testBareLimit() throws SQLException {
+        void testBareLimit() {
             String m = personModel();
             var result = exec(m, "|model::P.all()->limit(1)");
             assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
@@ -5726,7 +5727,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("let-block returning bare class — TypedBlock root JSON-wraps")
-        void testBareLetBlock() throws SQLException {
+        void testBareLetBlock() {
             // Compound root: a {@link TypedBlock (retired engine name)}
             // whose last stmt is a class-typed relation. Implicit-serialize
             // elaboration must propagate the last stmt's store onto the block
@@ -5744,7 +5745,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("let-block returning bare class via getAll — TypedBlock root JSON-wraps")
-        void testBareLetBlockGetAll() throws SQLException {
+        void testBareLetBlockGetAll() {
             // Last stmt is a bare {@code TypedGetAll}, simpler shape than the
             // operator-chain case above. Both should JSON-wrap identically.
             String m = personModel();
@@ -5758,7 +5759,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("if(true, ...) constant-fold to then-branch — TypedIf root JSON-wraps")
-        void testBareIfConstantTrue() throws SQLException {
+        void testBareIfConstantTrue() {
             // {@link RelationalIfLowering} constant-folds the literal-true
             // condition and lowers only the then-branch. Then-branch filters
             // age > 20 — both Alice (25) and Bob (30) pass, so JSON contains
@@ -5775,7 +5776,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("if(false, ...) constant-fold to else-branch — TypedIf root JSON-wraps")
-        void testBareIfConstantFalse() throws SQLException {
+        void testBareIfConstantFalse() {
             // Else-branch is bare {@code model::P.all()} — both Alice and Bob.
             String m = personModel();
             var result = exec(m, "|if(false, |model::P.all()->filter(x|$x.age > 99), |model::P.all());");
@@ -5788,7 +5789,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("if(runtime-cond, ...) UNION ALL — TypedIf root JSON-wraps")
-        void testBareIfRuntimeCondition() throws SQLException {
+        void testBareIfRuntimeCondition() {
             // Runtime condition (not a literal Boolean) → {@link RelationalIfLowering}
             // emits {@code thenBr WHERE c UNION ALL elseBr WHERE NOT c}. The
             // condition {@code 1 == 1} evaluates true in SQL, so the then-branch
@@ -5804,7 +5805,7 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("model::P.all()->groupBy() returns GraphResult with aggregated JSON")
-        void testBareGroupBy() throws SQLException {
+        void testBareGroupBy() {
             sql("CREATE TABLE T2 (ID INT, NAME VARCHAR(100), AGE INT)",
                 "INSERT INTO T2 VALUES (1, 'Alice', 25), (2, 'Alice', 30), (3, 'Bob', 20)");
             String m = singleTableModel("Q", "T2", "store::DB2", "model::M2",
@@ -5831,7 +5832,7 @@ class RelationalMappingIntegrationTest {
 
         private static final String TREE = "#{ model::Firm { legalName } }#";
 
-        private String json(String chain) throws SQLException {
+        private String json(String chain) {
             sql("CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(100))",
                 "INSERT INTO T_FIRM VALUES (1, 'Globex'), (2, 'Acme'), (3, 'Initech')");
             String m = singleTableModel("Firm", "T_FIRM", "store::DB", "model::M",
@@ -5845,20 +5846,20 @@ class RelationalMappingIntegrationTest {
 
         @Test
         @DisplayName("first() writes main's JSON")
-        void aChainEndingInFirstWritesMainsJson() throws SQLException {
+        void aChainEndingInFirstWritesMainsJson() {
             assertEquals("[{\"legalName\":\"Acme\"}]", json("model::Firm.all()->sortBy({f|$f.legalName})->first()"));
         }
 
         @Test
         @DisplayName("toOne() writes main's JSON")
-        void aChainEndingInToOneWritesMainsJson() throws SQLException {
+        void aChainEndingInToOneWritesMainsJson() {
             assertEquals("[{\"legalName\":\"Globex\"}]",
                     json("model::Firm.all()->filter(f|$f.legalName == 'Globex')->toOne()"));
         }
 
         @Test
         @DisplayName("the extent writes main's JSON")
-        void theExtentWritesMainsJson() throws SQLException {
+        void theExtentWritesMainsJson() {
             assertEquals("[{\"legalName\":\"Acme\"},{\"legalName\":\"Globex\"},{\"legalName\":\"Initech\"}]",
                     json("model::Firm.all()->sortBy({f|$f.legalName})"));
         }

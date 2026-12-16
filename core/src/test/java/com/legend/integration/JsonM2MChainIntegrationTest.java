@@ -1,12 +1,11 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -35,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class JsonM2MChainIntegrationTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     // ==================== JSON Data ====================
 
@@ -343,12 +342,12 @@ class JsonM2MChainIntegrationTest {
     // ==================== Setup / Teardown ====================
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (conn != null) conn.close();
     }
 
@@ -357,11 +356,11 @@ class JsonM2MChainIntegrationTest {
     /** The directories a {@code file:} source may read (L6: a pointer, admitted by the run): the file-source cases'. */
     private com.legend.exec.SourceAdmission admitted = com.legend.exec.SourceAdmission.none();
 
-    private Lean.Result exec(String model, String runtime, String query) throws SQLException {
+    private Lean.Result exec(String model, String runtime, String query) {
         return Lean.run(model, query, runtime, conn, admitted);
     }
 
-    private String execGraph(String model, String runtime, String query) throws SQLException {
+    private String execGraph(String model, String runtime, String query) {
         var result = exec(model, runtime, query);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
         return result.json();
@@ -374,11 +373,11 @@ class JsonM2MChainIntegrationTest {
     }
 
     // shorthand for chain model
-    private Lean.Result exec(String query) throws SQLException {
+    private Lean.Result exec(String query) {
         return exec(CHAIN_MODEL, "test::ChainRT", query);
     }
 
-    private String execGraph(String query) throws SQLException {
+    private String execGraph(String query) {
         return execGraph(CHAIN_MODEL, "test::ChainRT", query);
     }
 
@@ -390,7 +389,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: all properties")
-        void testProjectAllProps() throws SQLException {
+        void testProjectAllProps() {
             var r = exec("model::StaffMember.all()->project(~[fullName:x|$x.fullName, firstName:x|$x.firstName, lastName:x|$x.lastName, age:x|$x.age, dept:x|$x.dept])");
             assertEquals(4, r.rowCount());
             var names = col(r, 0);
@@ -402,7 +401,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: single computed column")
-        void testProjectSingleComputed() throws SQLException {
+        void testProjectSingleComputed() {
             var r = exec("model::StaffMember.all()->project(~[fullName:x|$x.fullName])");
             assertEquals(4, r.rowCount());
             assertTrue(col(r, 0).contains("Alice Smith"));
@@ -410,7 +409,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: passthrough properties unchanged")
-        void testProjectPassthrough() throws SQLException {
+        void testProjectPassthrough() {
             var r = exec("model::StaffMember.all()->project(~[firstName:x|$x.firstName, dept:x|$x.dept])");
             assertEquals(4, r.rowCount());
             assertTrue(col(r, 0).contains("Alice"));
@@ -419,7 +418,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: StaffMember with all props")
-        void testGraphFetch() throws SQLException {
+        void testGraphFetch() {
             var json = execGraph("""
                     model::StaffMember.all()
                         ->graphFetch(#{ StaffMember { fullName, firstName, lastName, age, dept } }#)
@@ -434,7 +433,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: partial selection (only fullName)")
-        void testGraphFetchPartial() throws SQLException {
+        void testGraphFetchPartial() {
             var json = execGraph("""
                     model::StaffMember.all()
                         ->graphFetch(#{ StaffMember { fullName } }#)
@@ -447,7 +446,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: user filter on string equality")
-        void testProjectFilterStringEq() throws SQLException {
+        void testProjectFilterStringEq() {
             var r = exec("model::StaffMember.all()->filter({x|$x.dept == 'Engineering'})->project(~[fullName:x|$x.fullName])");
             assertEquals(2, r.rowCount());
             var names = col(r, 0);
@@ -457,7 +456,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: user filter on numeric comparison")
-        void testProjectFilterNumeric() throws SQLException {
+        void testProjectFilterNumeric() {
             var r = exec("model::StaffMember.all()->filter({x|$x.age > 40})->project(~[fullName:x|$x.fullName, age:x|$x.age])");
             assertEquals(2, r.rowCount());
             var names = col(r, 0);
@@ -467,7 +466,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: mapping filter excludes inactive")
-        void testProjectMappingFilter() throws SQLException {
+        void testProjectMappingFilter() {
             var r = exec("model::ActiveStaff.all()->project(~[fullName:x|$x.fullName, dept:x|$x.dept])");
             assertEquals(3, r.rowCount(), "Carol is inactive");
             var names = col(r, 0);
@@ -479,7 +478,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: mapping filter + user filter compose")
-        void testProjectMappingAndUserFilter() throws SQLException {
+        void testProjectMappingAndUserFilter() {
             var r = exec("model::ActiveStaff.all()->filter({x|$x.dept == 'Engineering'})->project(~[fullName:x|$x.fullName])");
             assertEquals(1, r.rowCount(), "Only Alice is active + Engineering");
             assertEquals("Alice Smith", col(r, 0).get(0));
@@ -487,7 +486,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: ActiveStaff mapping filter + partial selection")
-        void testGraphFetchMappingFilterPartial() throws SQLException {
+        void testGraphFetchMappingFilterPartial() {
             var json = execGraph("""
                     model::ActiveStaff.all()
                         ->graphFetch(#{ ActiveStaff { fullName } }#)
@@ -501,7 +500,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: with mapping filter")
-        void testGraphFetchMappingFilter() throws SQLException {
+        void testGraphFetchMappingFilter() {
             var json = execGraph("""
                     model::ActiveStaff.all()
                         ->graphFetch(#{ ActiveStaff { fullName, dept } }#)
@@ -513,7 +512,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: numeric computation through M2M")
-        void testProjectNumericComputation() throws SQLException {
+        void testProjectNumericComputation() {
             var r = exec("model::NumericView.all()->project(~[name:x|$x.name, ageInMonths:x|$x.ageInMonths, salaryCents:x|$x.salaryCents])");
             assertEquals(4, r.rowCount());
             // Alice: age=30 → 360 months, salary=95000 → 9500000 cents
@@ -532,7 +531,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: StaffCard (toUpper fullName)")
-        void testProjectTwoHop() throws SQLException {
+        void testProjectTwoHop() {
             var r = exec("model::StaffCard.all()->project(~[displayName:x|$x.displayName, department:x|$x.department])");
             assertEquals(4, r.rowCount());
             var names = col(r, 0);
@@ -544,7 +543,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: StaffCard 2-hop")
-        void testGraphFetchTwoHop() throws SQLException {
+        void testGraphFetchTwoHop() {
             var json = execGraph("""
                     model::StaffCard.all()
                         ->graphFetch(#{ StaffCard { displayName, department } }#)
@@ -556,7 +555,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: StaffBadge — 2-hop with mapping filter at L1")
-        void testProjectTwoHopWithFilterAtL1() throws SQLException {
+        void testProjectTwoHopWithFilterAtL1() {
             var r = exec("model::StaffBadge.all()->project(~[label:x|$x.label])");
             assertEquals(3, r.rowCount(), "Carol excluded by ActiveStaff filter");
             var labels = col(r, 0);
@@ -568,7 +567,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: StaffBadge with filter")
-        void testGraphFetchTwoHopWithFilter() throws SQLException {
+        void testGraphFetchTwoHopWithFilter() {
             var json = execGraph("""
                     model::StaffBadge.all()
                         ->graphFetch(#{ StaffBadge { label } }#)
@@ -580,7 +579,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: 2-hop + user query filter")
-        void testProjectTwoHopWithUserFilter() throws SQLException {
+        void testProjectTwoHopWithUserFilter() {
             var r = exec("model::StaffCard.all()->filter({x|$x.department == 'Engineering'})->project(~[displayName:x|$x.displayName])");
             assertEquals(2, r.rowCount());
             var names = col(r, 0);
@@ -590,7 +589,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: 2-hop + user filter on computed column")
-        void testProjectTwoHopFilterOnComputed() throws SQLException {
+        void testProjectTwoHopFilterOnComputed() {
             var r = exec("model::StaffCard.all()->filter({x|$x.displayName->contains('BOB')})->project(~[displayName:x|$x.displayName, department:x|$x.department])");
             assertEquals(1, r.rowCount());
             assertEquals("BOB JONES", col(r, 0).get(0));
@@ -606,7 +605,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: DirectoryEntry 3-hop chain")
-        void testProjectThreeHop() throws SQLException {
+        void testProjectThreeHop() {
             var r = exec("model::DirectoryEntry.all()->project(~[entry:x|$x.entry])");
             assertEquals(4, r.rowCount());
             var entries = col(r, 0);
@@ -618,7 +617,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: DirectoryEntry 3-hop")
-        void testGraphFetchThreeHop() throws SQLException {
+        void testGraphFetchThreeHop() {
             var json = execGraph("""
                     model::DirectoryEntry.all()
                         ->graphFetch(#{ DirectoryEntry { entry } }#)
@@ -630,7 +629,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: 3-hop + filter on string contains")
-        void testProjectThreeHopWithFilter() throws SQLException {
+        void testProjectThreeHopWithFilter() {
             var r = exec("model::DirectoryEntry.all()->filter({x|$x.entry->contains('Sales')})->project(~[entry:x|$x.entry])");
             assertEquals(1, r.rowCount());
             assertEquals("BOB JONES - Sales", col(r, 0).get(0));
@@ -638,7 +637,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: 3-hop + filter yields no results")
-        void testProjectThreeHopFilterEmpty() throws SQLException {
+        void testProjectThreeHopFilterEmpty() {
             var r = exec("model::DirectoryEntry.all()->filter({x|$x.entry->contains('NonExistent')})->project(~[entry:x|$x.entry])");
             assertEquals(0, r.rowCount());
         }
@@ -652,7 +651,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: Badge 4-hop chain")
-        void testProjectFourHop() throws SQLException {
+        void testProjectFourHop() {
             var r = exec("model::Badge.all()->project(~[text:x|$x.text])");
             assertEquals(4, r.rowCount());
             var texts = col(r, 0);
@@ -664,7 +663,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: Badge 4-hop chain")
-        void testGraphFetchFourHop() throws SQLException {
+        void testGraphFetchFourHop() {
             var json = execGraph("""
                     model::Badge.all()
                         ->graphFetch(#{ Badge { text } }#)
@@ -676,7 +675,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: 4-hop + filter")
-        void testProjectFourHopWithFilter() throws SQLException {
+        void testProjectFourHopWithFilter() {
             var r = exec("model::Badge.all()->filter({x|$x.text->contains('Marketing')})->project(~[text:x|$x.text])");
             assertEquals(1, r.rowCount());
             assertEquals("[DAVE BROWN - Marketing]", col(r, 0).get(0));
@@ -691,7 +690,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("single-element JSON array")
-        void testSingleElement() throws SQLException {
+        void testSingleElement() {
             var r = exec(SINGLE_MODEL, "test::SingleRT",
                     "model::StaffMember.all()->project(~[fullName:x|$x.fullName, age:x|$x.age])");
             assertEquals(1, r.rowCount());
@@ -700,7 +699,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("single-element JSON with graphFetch")
-        void testSingleElementGraphFetch() throws SQLException {
+        void testSingleElementGraphFetch() {
             var json = execGraph(SINGLE_MODEL, "test::SingleRT", """
                     model::StaffMember.all()
                         ->graphFetch(#{ StaffMember { fullName, age } }#)
@@ -712,14 +711,14 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("filter eliminates all rows")
-        void testFilterEliminatesAll() throws SQLException {
+        void testFilterEliminatesAll() {
             var r = exec("model::StaffMember.all()->filter({x|$x.age > 100})->project(~[fullName:x|$x.fullName])");
             assertEquals(0, r.rowCount());
         }
 
         @Test
         @DisplayName("filter keeps exactly one row")
-        void testFilterKeepsOne() throws SQLException {
+        void testFilterKeepsOne() {
             var r = exec("model::StaffMember.all()->filter({x|$x.firstName == 'Alice'})->project(~[fullName:x|$x.fullName])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice Smith", col(r, 0).get(0));
@@ -727,7 +726,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("compound filter with AND")
-        void testCompoundFilter() throws SQLException {
+        void testCompoundFilter() {
             var r = exec("model::StaffMember.all()->filter({x|($x.age > 25) && ($x.dept == 'Engineering')})->project(~[fullName:x|$x.fullName])");
             assertEquals(2, r.rowCount());
             var names = col(r, 0);
@@ -737,7 +736,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("sort through M2M chain")
-        void testSortThroughChain() throws SQLException {
+        void testSortThroughChain() {
             var r = exec("model::StaffMember.all()->sortBy({x|$x.age})->project(~[fullName:x|$x.fullName, age:x|$x.age])");
             assertEquals(4, r.rowCount());
             // Ages: 28, 30, 45, 55
@@ -747,7 +746,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("2-hop + sort")
-        void testTwoHopSort() throws SQLException {
+        void testTwoHopSort() {
             var r = exec("model::StaffCard.all()->sortBy({x|$x.displayName})->project(~[displayName:x|$x.displayName])");
             assertEquals(4, r.rowCount());
             // Alphabetical: ALICE SMITH, BOB JONES, CAROL WHITE, DAVE BROWN
@@ -880,7 +879,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: PersonSummary from first JSON source")
-        void testPersonFromFirstSource() throws SQLException {
+        void testPersonFromFirstSource() {
             var r = exec(MULTI_JSON_MODEL, "test::MultiRT",
                     "model::PersonSummary.all()->project(~[fullName:x|$x.fullName, dept:x|$x.dept])");
             assertEquals(4, r.rowCount());
@@ -889,7 +888,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("project: DeptSummary from second JSON source")
-        void testDeptFromSecondSource() throws SQLException {
+        void testDeptFromSecondSource() {
             var r = exec(MULTI_JSON_MODEL, "test::MultiRT",
                     "model::DeptSummary.all()->project(~[name:x|$x.name, location:x|$x.location, headcount:x|$x.headcount])");
             assertEquals(3, r.rowCount());
@@ -903,7 +902,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: DeptSummary from second JSON source")
-        void testDeptGraphFetch() throws SQLException {
+        void testDeptGraphFetch() {
             var json = execGraph(MULTI_JSON_MODEL, "test::MultiRT", """
                     model::DeptSummary.all()
                         ->graphFetch(#{ DeptSummary { name, location, headcount } }#)
@@ -916,7 +915,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("filter: DeptSummary headcount > 100")
-        void testDeptFilterNumeric() throws SQLException {
+        void testDeptFilterNumeric() {
             var r = exec(MULTI_JSON_MODEL, "test::MultiRT",
                     "model::DeptSummary.all()->filter({x|$x.headcount > 100})->project(~[name:x|$x.name])");
             assertEquals(1, r.rowCount());
@@ -925,7 +924,7 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("both sources in same runtime, each queried independently")
-        void testBothSourcesIndependent() throws SQLException {
+        void testBothSourcesIndependent() {
             var persons = exec(MULTI_JSON_MODEL, "test::MultiRT",
                     "model::PersonSummary.all()->project(~[fullName:x|$x.fullName])");
             var depts = exec(MULTI_JSON_MODEL, "test::MultiRT",
@@ -1080,7 +1079,7 @@ class JsonM2MChainIntegrationTest {
 
         // ---------- shared assertions ----------
 
-        private void assertL1Project(String resourcePath) throws SQLException {
+        private void assertL1Project(String resourcePath) {
             var r = exec(fileModel(resourcePath), "test::FileRT",
                     "model::StaffMember.all()->project(~[fullName:x|$x.fullName, age:x|$x.age, dept:x|$x.dept])");
             assertEquals(4, r.rowCount());
@@ -1091,7 +1090,7 @@ class JsonM2MChainIntegrationTest {
             assertTrue(names.contains("Dave Brown"));
         }
 
-        private void assertL1GraphFetch(String resourcePath) throws SQLException {
+        private void assertL1GraphFetch(String resourcePath) {
             var json = execGraph(fileModel(resourcePath), "test::FileRT", """
                     model::StaffMember.all()
                         ->graphFetch(#{ StaffMember { fullName, age, dept } }#)
@@ -1102,7 +1101,7 @@ class JsonM2MChainIntegrationTest {
             assertTrue(json.contains("Engineering"));
         }
 
-        private void assertL1Filter(String resourcePath) throws SQLException {
+        private void assertL1Filter(String resourcePath) {
             var r = exec(fileModel(resourcePath), "test::FileRT",
                     "model::StaffMember.all()->filter({x|$x.age > 40})->project(~[fullName:x|$x.fullName])");
             assertEquals(2, r.rowCount());
@@ -1111,7 +1110,7 @@ class JsonM2MChainIntegrationTest {
             assertTrue(names.contains("Dave Brown"));
         }
 
-        private void assertL2Chain(String resourcePath) throws SQLException {
+        private void assertL2Chain(String resourcePath) {
             var r = exec(fileModel(resourcePath), "test::FileRT",
                     "model::StaffCard.all()->project(~[displayName:x|$x.displayName, department:x|$x.department])");
             assertEquals(4, r.rowCount());
@@ -1120,7 +1119,7 @@ class JsonM2MChainIntegrationTest {
             assertTrue(names.contains("BOB JONES"));
         }
 
-        private void assertL2Filter(String resourcePath) throws SQLException {
+        private void assertL2Filter(String resourcePath) {
             var r = exec(fileModel(resourcePath), "test::FileRT",
                     "model::StaffCard.all()->filter({x|$x.department == 'Engineering'})->project(~[displayName:x|$x.displayName])");
             assertEquals(2, r.rowCount());
@@ -1146,31 +1145,31 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("NDJSON: L1 project")
-        void testNdjsonProject() throws SQLException {
+        void testNdjsonProject() {
             assertL1Project("test-data/persons-ndjson.txt");
         }
 
         @Test
         @DisplayName("NDJSON: L1 graphFetch")
-        void testNdjsonGraphFetch() throws SQLException {
+        void testNdjsonGraphFetch() {
             assertL1GraphFetch("test-data/persons-ndjson.txt");
         }
 
         @Test
         @DisplayName("NDJSON: L1 filter")
-        void testNdjsonFilter() throws SQLException {
+        void testNdjsonFilter() {
             assertL1Filter("test-data/persons-ndjson.txt");
         }
 
         @Test
         @DisplayName("NDJSON: L2 chain")
-        void testNdjsonTwoHop() throws SQLException {
+        void testNdjsonTwoHop() {
             assertL2Chain("test-data/persons-ndjson.txt");
         }
 
         @Test
         @DisplayName("NDJSON: L2 filter")
-        void testNdjsonTwoHopFilter() throws SQLException {
+        void testNdjsonTwoHopFilter() {
             assertL2Filter("test-data/persons-ndjson.txt");
         }
 
@@ -1178,31 +1177,31 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("JSON Array: L1 project")
-        void testArrayProject() throws SQLException {
+        void testArrayProject() {
             assertL1Project("test-data/persons-array.json");
         }
 
         @Test
         @DisplayName("JSON Array: L1 graphFetch")
-        void testArrayGraphFetch() throws SQLException {
+        void testArrayGraphFetch() {
             assertL1GraphFetch("test-data/persons-array.json");
         }
 
         @Test
         @DisplayName("JSON Array: L1 filter")
-        void testArrayFilter() throws SQLException {
+        void testArrayFilter() {
             assertL1Filter("test-data/persons-array.json");
         }
 
         @Test
         @DisplayName("JSON Array: L2 chain")
-        void testArrayTwoHop() throws SQLException {
+        void testArrayTwoHop() {
             assertL2Chain("test-data/persons-array.json");
         }
 
         @Test
         @DisplayName("JSON Array: L2 filter")
-        void testArrayTwoHopFilter() throws SQLException {
+        void testArrayTwoHopFilter() {
             assertL2Filter("test-data/persons-array.json");
         }
 
@@ -1210,31 +1209,31 @@ class JsonM2MChainIntegrationTest {
 
         @Test
         @DisplayName("Unstructured: L1 project")
-        void testUnstructuredProject() throws SQLException {
+        void testUnstructuredProject() {
             assertL1Project("test-data/persons-unstructured.txt");
         }
 
         @Test
         @DisplayName("Unstructured: L1 graphFetch")
-        void testUnstructuredGraphFetch() throws SQLException {
+        void testUnstructuredGraphFetch() {
             assertL1GraphFetch("test-data/persons-unstructured.txt");
         }
 
         @Test
         @DisplayName("Unstructured: L1 filter")
-        void testUnstructuredFilter() throws SQLException {
+        void testUnstructuredFilter() {
             assertL1Filter("test-data/persons-unstructured.txt");
         }
 
         @Test
         @DisplayName("Unstructured: L2 chain")
-        void testUnstructuredTwoHop() throws SQLException {
+        void testUnstructuredTwoHop() {
             assertL2Chain("test-data/persons-unstructured.txt");
         }
 
         @Test
         @DisplayName("Unstructured: L2 filter")
-        void testUnstructuredTwoHopFilter() throws SQLException {
+        void testUnstructuredTwoHopFilter() {
             assertL2Filter("test-data/persons-unstructured.txt");
         }
     }

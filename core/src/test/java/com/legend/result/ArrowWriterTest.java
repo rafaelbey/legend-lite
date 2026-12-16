@@ -8,6 +8,7 @@ import com.legend.executionplan.ExecutionPlan;
 import com.legend.testing.Runfile;
 import com.legend.values.PureDateLiteral;
 import com.legend.values.PureTimeLiteral;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,12 +41,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("arrow")
 class ArrowWriterTest {
 
-    private static ExecutionPlan.Column col(String name, String type, String slot, ExecutionPlan.Precision p) {
+    static ExecutionPlan.Column col(String name, String type, String slot, ExecutionPlan.Precision p) {
         boolean many = slot != null && slot.startsWith("ARRAY<");
         return new ExecutionPlan.Column(name, type, new ExecutionPlan.Multiplicity(0, many ? null : 1), slot, null, p);
     }
 
-    private static Batch batch(List<ExecutionPlan.Column> columns, List<List<Object>> rows) {
+    static Batch batch(List<ExecutionPlan.Column> columns, List<List<Object>> rows) {
         Batch.Builder b = Batch.builder(columns, Math.max(1, rows.size()));
         for (List<Object> r : rows) {
             b.add(r);
@@ -52,14 +54,20 @@ class ArrowWriterTest {
         return b.build();
     }
 
-    /** Both writers over the same columns and batches; the comparator's verdict. */
-    private static void matches(List<ExecutionPlan.Column> columns, List<Batch> batches) throws Exception {
+    /** Both writers over the same columns and batches of carriers; the comparator's verdict. */
+    static void matches(List<ExecutionPlan.Column> columns, List<Batch> batches) throws Exception {
+        matches(columns, Batch.carried(columns.size()), batches);
+    }
+
+    /** Both writers over the same columns, told with {@code units}, and batches; the comparator's verdict. */
+    static void matches(List<ExecutionPlan.Column> columns, List<Batch.Unit> units, List<Batch> batches)
+            throws Exception {
         ByteArrayOutputStream arrow = new ByteArrayOutputStream();
         StringWriter json = new StringWriter();
         ArrowWriter aw = new ArrowWriter(arrow, Map.of("legend.test", "round trip"));
         JsonRowsWriter jw = new JsonRowsWriter(json, ExecutionPlan.TdsResult.Shape.RELATION);
-        aw.columns(columns);
-        jw.columns(columns);
+        aw.columns(columns, units);
+        jw.columns(columns, units);
         for (Batch b : batches) {
             aw.batch(b);
             jw.batch(b);
@@ -81,6 +89,33 @@ class ArrowWriterTest {
 
     private static List<Object> row(Object... cells) {
         return Arrays.asList(cells);
+    }
+
+    /** A timestamp column held in its database's own unit (the serving path's ruling D20, 2026-12-15): the schema
+     *  names that unit and the counts are written as they stand, so pyarrow reads the instants the JSON rows spell --
+     *  for each of the four units, with a null, an instant before the epoch, and (where the unit reaches it) a year
+     *  a nanosecond count cannot hold. */
+    @Test
+    void aTimestampColumnInItsOwnUnitReadsBackTheSameInstants() throws Exception {
+        List<ExecutionPlan.Column> columns = List.of(col("at", "DateTime", "TIMESTAMP",
+                ExecutionPlan.Precision.INSTANT));
+        for (Batch.Unit unit : Batch.Unit.values()) {
+            Batch.Builder b = Batch.builder(columns, 4);
+            b.asTimestamps(0, unit);
+            assertTrue(b.setTimestamp(0, 1_704_164_645L, 0), "2024-01-02T03:04:05");
+            b.endRow();
+            b.setNull(0);
+            b.endRow();
+            assertTrue(b.setTimestamp(0, -1L, 0), "1969-12-31T23:59:59");
+            b.endRow();
+            if (unit != Batch.Unit.NANOSECOND) {
+                assertTrue(b.setTimestamp(0, 32_503_680_000L, 0), "3000-01-01T00:00:00");
+                b.endRow();
+            }
+            Batch batch = b.build();
+            assertEquals(List.of(unit), batch.units());
+            matches(columns, batch.units(), List.of(batch));
+        }
     }
 
     @Test
@@ -129,21 +164,21 @@ class ArrowWriterTest {
     void aValueTheColumnCannotHoldIsRefusedByName() throws Exception {
         List<ExecutionPlan.Column> decimal = List.of(col("d", "Decimal", "DECIMAL(10,2)", null));
         ArrowWriter w = new ArrowWriter(new ByteArrayOutputStream(), Map.of());
-        w.columns(decimal);
+        w.columns(decimal, Batch.carried(decimal.size()));
         IllegalStateException more = assertThrows(IllegalStateException.class,
                 () -> w.batch(batch(decimal, List.of(row(new BigDecimal("1.234"))))));
         assertTrue(more.getMessage().contains("never rounded"), more.getMessage());
         // a HUGEINT past decimal128(38, 0)'s 38 digits (DuckDB's HUGEINT reaches 39): refused by name, never truncated
         List<ExecutionPlan.Column> huge = List.of(col("h", "Integer", "HUGEINT", null));
         ArrowWriter w4 = new ArrowWriter(new ByteArrayOutputStream(), Map.of());
-        w4.columns(huge);
+        w4.columns(huge, Batch.carried(huge.size()));
         IllegalStateException digits = assertThrows(IllegalStateException.class,
                 () -> w4.batch(batch(huge, List.of(row(new BigInteger("170141183460469231731687303715884105727"))))));
         assertTrue(digits.getMessage().contains("more digits"), digits.getMessage());
 
         List<ExecutionPlan.Column> instant = List.of(col("at", "DateTime", "TIMESTAMP", ExecutionPlan.Precision.INSTANT));
         ArrowWriter w2 = new ArrowWriter(new ByteArrayOutputStream(), Map.of());
-        w2.columns(instant);
+        w2.columns(instant, Batch.carried(instant.size()));
         IllegalStateException day = assertThrows(IllegalStateException.class,
                 () -> w2.batch(batch(instant, List.of(row(PureDateLiteral.parse("2024-01-02"))))));
         assertTrue(day.getMessage().contains("time of day"), day.getMessage());
@@ -153,6 +188,75 @@ class ArrowWriterTest {
         IllegalArgumentException bare = assertThrows(IllegalArgumentException.class,
                 () -> batch(tagged, List.of(row("RED"))));
         assertTrue(bare.getMessage().contains("TaggedCell"), bare.getMessage());
+    }
+
+    /** A Float-typed column over an integer slot: its cell is the integer the database holds (the decode's rule,
+     *  {@code JdbcDecodeDuckDbTest.aTextUnderANumericSlotIsTheTextUnlessThePureTypeIsNumeric}), the batch carries it
+     *  beside its double buffer, and each writer writes it by the SLOT: Arrow an int64 column, the JSON rows the
+     *  integer. Until the serving path's phase 5 (PR #315) the batch refused such a cell by name ("is not its type's
+     *  carrier") on the product's answer path; the carried integer is put to the user with that PR, and this test
+     *  says what it answers (the audit of 2026-12-15, M2: the PR had said the Arrow writer still refused it). */
+    @Test
+    void aFloatOverAnIntegerSlotIsTheIntegerInBothWriters() throws Exception {
+        List<ExecutionPlan.Column> columns = List.of(col("q", "Float", "INTEGER", null),
+                col("f", "Float", "DOUBLE", null));
+        assertEquals(ArrowWriter.Kind.INT64, ArrowWriter.kind(columns.get(0)));
+        assertEquals(ArrowWriter.Kind.FLOAT64, ArrowWriter.kind(columns.get(1)));
+        Batch held = batch(columns, List.of(row(1000000L, 1.5), row(null, 2.5), row(7L, null)));
+        assertEquals(1000000L, held.get(0, 0));
+        matches(columns, List.of(held));
+        StringWriter json = new StringWriter();
+        JsonRowsWriter jw = new JsonRowsWriter(json, ExecutionPlan.TdsResult.Shape.RELATION);
+        jw.columns(columns, Batch.carried(columns.size()));
+        jw.batch(held);
+        jw.end();
+        assertTrue(json.toString().contains("{\"q\":1000000,\"f\":1.5}"), json.toString());
+    }
+
+    /** A text UTF-8 does not hold (a lone surrogate): the cell stays the String it is, beside the column's bytes,
+     *  as the carrier kept it until the batch held a text column's bytes (the audit of the serving path's phase 5,
+     *  2026-12-15: the bytes alone answered a question mark in its place). */
+    @Test
+    void aTextUtf8DoesNotHoldStaysTheStringItIs() {
+        List<ExecutionPlan.Column> columns = List.of(col("s", "String", "VARCHAR", null));
+        Batch.Builder b = Batch.builder(columns, 3);
+        b.asUtf8(0);
+        String lone = "a" + (char) 0xD800 + "b";
+        String accented = "caf" + (char) 0xE9;
+        for (String text : List.of("plain", lone, accented)) {
+            b.setText(0, text);
+            b.endRow();
+        }
+        Batch held = b.build();
+        assertEquals("plain", held.get(0, 0));
+        assertEquals(lone, held.get(1, 0));
+        assertEquals(accented, held.get(2, 0));
+    }
+
+    /** The lowest count a timestamp's unit holds is held as the highest is (the audit of the serving path's phase 5,
+     *  2026-12-15: the lowest partial second was refused though its count fits a long, so DuckDB's infinity was
+     *  answered and its minus infinity refused); a count past either end, and a digit finer than the unit, are not
+     *  held, and the caller hands the carrier. */
+    @Test
+    void theLowestCountATimestampsUnitHoldsIsHeldAsTheHighestIs() {
+        List<ExecutionPlan.Column> columns = List.of(col("at", "DateTime", "TIMESTAMP", ExecutionPlan.Precision.INSTANT));
+        Batch.Builder b = Batch.builder(columns, 4);
+        b.asTimestamps(0, Batch.Unit.MICROSECOND);
+        // the highest count of microseconds a long holds, the lowest but one, and the lowest
+        assertTrue(b.setTimestamp(0, 9223372036854L, 775807000));
+        b.endRow();
+        assertTrue(b.setTimestamp(0, -9223372036855L, 224193000));
+        b.endRow();
+        assertTrue(b.setTimestamp(0, -9223372036855L, 224192000));
+        b.endRow();
+        assertTrue(b.setTimestamp(0, -1L, 999999000));
+        b.endRow();
+        // one past each end, and a nanosecond
+        assertTrue(!b.setTimestamp(0, 9223372036854L, 775808000));
+        assertTrue(!b.setTimestamp(0, -9223372036855L, 224191000));
+        assertTrue(!b.setTimestamp(0, 0L, 1));
+        Batch held = b.build();
+        assertEquals(PureDateLiteral.parse("1969-12-31T23:59:59.999999000"), held.get(3, 0));
     }
 
     @Test
@@ -212,7 +316,7 @@ class ArrowWriterTest {
         List<ExecutionPlan.Column> instant = List.of(col("at", "DateTime", "TIMESTAMP", ExecutionPlan.Precision.INSTANT));
         ArrowWriter w = new ArrowWriter(new ByteArrayOutputStream(), Map.of());
         IllegalStateException ten = assertThrows(IllegalStateException.class, () -> {
-            w.columns(instant);
+            w.columns(instant, Batch.carried(instant.size()));
             w.batch(batch(instant, List.of(row(PureDateLiteral.parse("2024-01-02T03:04:05.1234567891")))));
         });
         assertTrue(ten.getMessage().contains("never truncated"), ten.getMessage());
@@ -239,9 +343,53 @@ class ArrowWriterTest {
         byte[] frame = ZstdFrame.of(content);
         assertEquals(0x28, frame[0] & 0xFF);
         assertEquals(0xB5, frame[1] & 0xFF);
-        // the header: magic (4), descriptor (1), window (1), content size (8); then three blocks of 3-byte headers
-        assertEquals(4 + 1 + 1 + 8 + 3 * 3 + content.length, frame.length);
-        assertEquals(1, frame[frame.length - (content.length - 2 * 131072) - 3] & 1, "the last block is flagged");
+        // the header states no content size, as legend-engine's frame states none (the plan's decision 7, 2026-12-07)
+        assertEquals(0x00, frame[4] & 0xFF, "the frame header descriptor: no content size, no checksum");
+        // the header: magic (4), descriptor (1), window (1); three blocks of 3-byte headers; an empty last block
+        assertEquals(4 + 1 + 1 + 3 * 3 + content.length + 3, frame.length);
+        assertEquals(1, frame[frame.length - 3] & 1, "the last block is flagged");
+        assertEquals(0, (frame[frame.length - 3] & 0xFF) >>> 3, "the last block is empty");
+        assertArrayEquals(content, rawBlocks(frame));
+    }
+
+    @Test
+    @DisplayName("a frame written as its content is (the streamed answer) holds the same content as one written whole")
+    void aStreamedZstdFrameHoldsTheSameContent() throws java.io.IOException {
+        byte[] content = new byte[300_000];
+        for (int i = 0; i < content.length; i++) {
+            content[i] = (byte) (i * 17);
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        ZstdFrame.Writer frame = ZstdFrame.writer(out);
+        for (int at = 0; at < content.length; at += 70_000) {
+            frame.write(content, at, Math.min(70_000, content.length - at));
+        }
+        frame.finish();
+        assertArrayEquals(content, rawBlocks(out.toByteArray()));
+        assertArrayEquals(content, rawBlocks(ZstdFrame.of(content)));
+    }
+
+    /** The content of a zstd frame of raw blocks (RFC 8878 §3.1.1: the magic, the frame header -- its descriptor, a
+     *  window descriptor unless single-segment, a content size of the length the descriptor states -- then blocks of a
+     *  3-byte header each, the last flagged). */
+    private static byte[] rawBlocks(byte[] frame) {
+        int descriptor = frame[4] & 0xFF;
+        boolean single = (descriptor >>> 5 & 1) == 1;
+        int sizeField = new int[] {single ? 1 : 0, 2, 4, 8}[descriptor >>> 6];
+        int at = 4 + 1 + (single ? 0 : 1) + new int[] {0, 1, 2, 4}[descriptor & 3] + sizeField;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        while (true) {
+            int header = (frame[at] & 0xFF) | ((frame[at + 1] & 0xFF) << 8) | ((frame[at + 2] & 0xFF) << 16);
+            assertEquals(0, (header >>> 1) & 3, "a raw block");
+            int size = header >>> 3;
+            out.write(frame, at + 3, size);
+            at += 3 + size;
+            if ((header & 1) == 1) {
+                break;
+            }
+        }
+        assertEquals(frame.length, at, "nothing after the last block");
+        return out.toByteArray();
     }
 
     private static Map<String, Object> structOf(Object x, Object y) {

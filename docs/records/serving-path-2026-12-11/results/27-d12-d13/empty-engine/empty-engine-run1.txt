@@ -1,0 +1,20 @@
+cores=4
+baseline rssKb=144516 threads=22
+duckdb#1 rssKb=163956 dRssKb=19404 threads=25 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#2 rssKb=167772 dRssKb=3816 threads=27 dThreads=2 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#3 rssKb=170560 dRssKb=2788 threads=30 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#4 rssKb=173268 dRssKb=2708 threads=33 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#5 rssKb=176176 dRssKb=2908 threads=36 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#6 rssKb=178872 dRssKb=2696 threads=39 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#7 rssKb=181596 dRssKb=2724 threads=42 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+duckdb#8 rssKb=184396 dRssKb=2800 threads=45 dThreads=3 | mem=0 ; | threads=4 memory_limit=10.6 GiB ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ; 
+after close rssKb=181764 threads=21
+duckdb rows=0 | mem=0 ; | | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=0 bytes memory_limit=10.6 GiB ;  dRssKbFromEmpty=1560
+duckdb rows=10 | mem=98304 ; | tag=IN_MEMORY_TABLE memory_usage_bytes=98304 ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=96.0 KiB memory_limit=10.6 GiB ;  dRssKbFromEmpty=2856
+duckdb rows=1000 | mem=98304 ; | tag=IN_MEMORY_TABLE memory_usage_bytes=98304 ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=96.0 KiB memory_limit=10.6 GiB ;  dRssKbFromEmpty=3208
+duckdb rows=100000 | mem=5603328 ; | tag=IN_MEMORY_TABLE memory_usage_bytes=5603328 ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=5.3 MiB memory_limit=10.6 GiB ;  dRssKbFromEmpty=8860
+duckdb rows=1000000 | mem=56721408 ; | tag=IN_MEMORY_TABLE memory_usage_bytes=56721408 ; | database_name=memory database_size=0 bytes block_size=0 total_blocks=0 used_blocks=0 free_blocks=0 wal_size=0 bytes memory_usage=54.0 MiB memory_limit=10.6 GiB ;  dRssKbFromEmpty=61688
+h2 rows=0 emptyDbHeapDelta=441488 tableHeapDelta=18400 | DISK_SPACE_USED=0 ; | N=0 ; 
+h2 rows=10 emptyDbHeapDelta=20560 tableHeapDelta=22184 | DISK_SPACE_USED=0 ; | N=10 ; 
+h2 rows=1000 emptyDbHeapDelta=20576 tableHeapDelta=301568 | DISK_SPACE_USED=0 ; | N=1000 ; 
+h2 rows=100000 emptyDbHeapDelta=20440 tableHeapDelta=25305760 | DISK_SPACE_USED=0 ; | N=100000 ; 

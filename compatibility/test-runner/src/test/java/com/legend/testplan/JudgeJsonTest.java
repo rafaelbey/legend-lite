@@ -3,6 +3,7 @@
 
 package com.legend.testplan;
 
+import com.legend.exec.Sessions;
 import com.legend.testexecutionplan.JudgeJson;
 
 import com.legend.executionplan.ExecutionPlan;
@@ -45,7 +46,7 @@ class JudgeJsonTest {
         // the shape of legend-engine's two milestoned graph-fetch goldens: literals joined by +, a stray quote at the end
         String body = "|assertJsonStringsEqual('[{\"id\":2},' + ' {\"id\":3}]\"', '[{\"id\":2}, {\"id\":3}]')";
         String model = com.legend.testbackend.StorelessRuntime.with(MODEL, com.legend.database.Databases.PLATFORM);
-        try (java.sql.Connection c = com.legend.testbackend.TestBackends.platform().open()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.platform().openSession()) {
             org.junit.jupiter.api.Assertions.assertTrue(com.legend.testing.EdgeProgram.run(model, body,
                     com.legend.testbackend.StorelessRuntime.RUNTIME, c).passed());
             assertThrows(RuntimeException.class, () -> com.legend.testing.Program.run(model, body,

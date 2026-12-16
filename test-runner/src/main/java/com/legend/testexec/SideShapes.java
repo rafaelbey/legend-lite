@@ -81,11 +81,10 @@ public final class SideShapes {
             }
         }
         try {
-            com.legend.result.Batcher batcher = new com.legend.result.Batcher(columns, answer.writerFor(shape, execution),
-                    com.legend.result.Batcher.DEFAULT_CAPACITY);
-            batcher.start();
-            for (java.util.List<Object> row : rows) {
-                batcher.row(row);
+            com.legend.result.Batcher batcher = new com.legend.result.Batcher(columns, answer.writerFor(shape, execution));
+            for (com.legend.result.Batch batch : com.legend.result.Batch.of(columns, rows,
+                    com.legend.result.Batcher.DEFAULT_CAPACITY)) {
+                batcher.batch(batch);
             }
             batcher.end();
         } catch (java.io.IOException e) {
@@ -138,8 +137,8 @@ public final class SideShapes {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) throws java.io.IOException {
-            sink.columns(columns);
+        public void columns(List<ExecutionPlan.Column> columns, List<com.legend.result.Batch.Unit> units) throws java.io.IOException {
+            sink.columns(columns, units);
         }
 
         @Override

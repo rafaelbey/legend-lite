@@ -2,9 +2,11 @@ package com.legend.integration;
 
 import com.legend.testing.Lean;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.model.ClassDefinition;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterEach;
@@ -12,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -37,14 +38,14 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
     }
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (connection != null && !connection.isClosed()) {
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
             connection.close();
         }
     }
@@ -151,7 +152,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: model::Person.all()->filter({p | $p.lastName == 'Smith'})->project(...)")
-    void testPureFindSmithsQuery() throws SQLException {
+    void testPureFindSmithsQuery() {
         // GIVEN: A Pure query to find all Smiths
         // Note: Pure lambdas use curly braces: {param | body}
         String pureQuery = """
@@ -171,7 +172,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Complex filter with AND")
-    void testPureComplexFilterWithAnd() throws SQLException {
+    void testPureComplexFilterWithAnd() {
         // GIVEN: A Pure query with AND condition
         String pureQuery = """
                 model::Person.all()
@@ -192,7 +193,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter with OR condition")
-    void testPureFilterWithOr() throws SQLException {
+    void testPureFilterWithOr() {
         // GIVEN: A Pure query with OR condition
         String pureQuery = """
                 model::Person.all()
@@ -209,7 +210,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Get all people with all fields")
-    void testPureGetAllWithAllFields() throws SQLException {
+    void testPureGetAllWithAllFields() {
         // GIVEN: A Pure query to get all people
         String pureQuery = """
                 model::Person.all()
@@ -233,7 +234,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure: Filter by integer comparison")
-    void testPureFilterByIntegerComparison() throws SQLException {
+    void testPureFilterByIntegerComparison() {
         // GIVEN: Various integer comparison queries
 
         // age < 30
@@ -259,7 +260,7 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
 
     @Test
     @DisplayName("Pure query with NOT EQUALS operator")
-    void testPureNotEquals() throws SQLException {
+    void testPureNotEquals() {
         // GIVEN: A Pure query with != operator
         String pureQuery = """
                 model::Person.all()
@@ -338,9 +339,9 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Setup test data
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "CREATE TABLE T_ADULT (ID INTEGER, NAME VARCHAR(100), AGE INTEGER)");
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "INSERT INTO T_ADULT VALUES (1, 'Alice', 25), (2, 'Bob', 15), (3, 'Charlie', 30)");
 
         // Execute the function body via Execution.run
@@ -416,9 +417,9 @@ class SQLiteIntegrationTest extends AbstractDatabaseTest {
                 """;
 
         // Setup test data
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "CREATE TABLE T_WORKER (ID INTEGER, DEPT VARCHAR(50), SALARY INTEGER)");
-        connection.createStatement().execute(
+        Fixture.on(connection).execute(
                 "INSERT INTO T_WORKER VALUES (1, 'Engineering', 100000), (2, 'Engineering', 120000), (3, 'Sales', 80000)");
 
         // Execute the function body via Execution.run

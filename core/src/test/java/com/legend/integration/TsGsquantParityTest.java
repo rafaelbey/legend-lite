@@ -5,6 +5,7 @@ package com.legend.integration;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
 import com.legend.sql.dialect.CatalogModel;
@@ -19,8 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -455,40 +454,31 @@ class TsGsquantParityTest {
     }
 
     /** Each table's CSV rows into {@code c} (TsReplayTest's seed), each cell read by its column's name. */
-    private static void seed(TestBackend backend, Connection c, Map<String, String> csv,
+    private static void seed(TestBackend backend, Sessions.Session c, Map<String, String> csv,
             Map<String, List<CatalogModel.Column>> tableColumns, String model) throws Exception {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(model).elements()
                 .stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
         for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
-            try (java.sql.Statement s = c.createStatement()) {
-                s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
-            }
             List<CatalogModel.Column> columns = tableColumns.get(t.name());
             List<String> lines = Arrays.asList(csv.get(t.name()).split("\n"));
             List<String> header = Arrays.asList(lines.get(0).strip().split(","));
-            String marks = String.join(", ", java.util.Collections.nCopies(columns.size(), "?"));
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + backend.dialect().storedName(t.name(),
-                    t.quoted()) + " VALUES (" + marks + ")")) {
-                for (String line : lines.subList(1, lines.size())) {
-                    if (line.isBlank()) {
-                        continue;
-                    }
-                    String[] cells = line.strip().split(",", -1);
-                    for (int i = 0; i < columns.size(); i++) {
-                        String v = cells[header.indexOf(columns.get(i).name())];
-                        switch (columns.get(i).dataType()) {
-                            case "VARCHAR" -> ps.setString(i + 1, v);
-                            case "DOUBLE" -> ps.setDouble(i + 1, Double.parseDouble(v));
-                            case "BIGINT" -> ps.setLong(i + 1, Long.parseLong(v));
-                            case "DATE" -> ps.setObject(i + 1, LocalDate.parse(v));
-                            default -> throw new IllegalStateException("a sample column of type "
-                                    + columns.get(i).dataType());
-                        }
-                    }
-                    ps.addBatch();
+            // a cell is loaded as written, as its column's typed literal (the product's own load)
+            List<List<String>> rows = new ArrayList<>();
+            for (String line : lines.subList(1, lines.size())) {
+                if (line.isBlank()) {
+                    continue;
                 }
-                ps.executeBatch();
+                String[] cells = line.strip().split(",", -1);
+                List<String> row = new ArrayList<>();
+                for (CatalogModel.Column column : columns) {
+                    row.add(cells[header.indexOf(column.name())]);
+                }
+                rows.add(row);
+            }
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
+                s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
+                s.load(t, rows);
             }
         }
     }
@@ -506,7 +496,7 @@ class TsGsquantParityTest {
     record Lite(Map<String, List<Double>> points, String sql) {
     }
 
-    static Lite lite(ModelContext model, Connection c, Case k, String x, String y) throws Exception {
+    static Lite lite(ModelContext model, Sessions.Session c, Case k, String x, String y) throws Exception {
         String query = "|#TS{" + statement(k, x, y) + "}#";
         ExecutionPlan plan = Compiler.query(model, query).executionPlan("local::RT");
         String sql = Compiler.query(model, query).plan("local::RT").sql();
@@ -844,7 +834,7 @@ class TsGsquantParityTest {
         TestBackend platform = TestBackends.platform();
         String model = model(platform, d.columns());
         ModelContext ctx = Compiler.compileModel(model);
-        try (Connection c = platform.open()) {
+        try (Sessions.Session c = platform.openSession()) {
             seed(platform, c, d.csv(), d.columns(), model);
             for (String at : d.ats()) {
                 for (Word w : words) {

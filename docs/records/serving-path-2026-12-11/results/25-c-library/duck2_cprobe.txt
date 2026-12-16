@@ -1,0 +1,57 @@
+== 1. timestamp formats in DuckDB's Arrow export (pinned library) ==
+  ts     format=tsu:       buffers=2 first=1704164645123456
+  ts_ns  format=tsn:       buffers=2 first=1704164645123456789
+  ts_ms  format=tsm:       buffers=2 first=1704164645123
+  ts_s   format=tss:       buffers=2 first=1704164645
+  ts_tz  format=tsu:Etc/UTC buffers=2 first=1704164645123456
+  d      format=tdD        buffers=2 first=19724
+  t      format=ttu        buffers=2 first=11045123456
+  dec4   format=d:4,2,128  buffers=2 first=125
+  dec18  format=d:18,2,128 buffers=2 first=125
+  dec38  format=d:38,2,128 buffers=2 first=125
+  v      format=u          buffers=3
+  h      format=d:38,0     buffers=2 first=123
+  l      format=+l         buffers=2
+== 1b. the other types lite answers or may meet ==
+  iv     format=tin        buffers=2
+  u      format=u          buffers=3
+  b      format=z          buffers=3
+  e      format=C          buffers=2
+  st     format=+s         buffers=1
+  m      format=+m         buffers=2
+  ub     format=L          buffers=2
+  j      format=u          buffers=3
+  ttz    format=ttu        buffers=2 first=11045000000
+  f      format=f          buffers=2
+  ti     format=c          buffers=2
+  big    format=d:38,0     buffers=2 first=170141183460469231731687303715884105727
+  big    format=d:38,0     buffers=2 first=99999999999999999999999999999999999999
+  big    format=d:38,0     buffers=2 first=100000000000000000000000000000000000000
+  big    format=d:38,0     buffers=2 first=-1
+== 2. a streamed read whose query fails late ==
+  is_streaming=true
+  streamed: rows=993280 chunks=485 error_type=32 error=Invalid Input Error: failed late at 1500000
+  materialized: execute: Invalid Input Error: failed late at 1500000
+== 3. duckdb_interrupt from another thread during a streamed read ==
+  interrupted: rows=31559680 chunks=15410 error_type=29 error=INTERRUPT Error: Interrupted!
+  stopped after 301 ms
+  the connection answers again after the interrupt
+== 4. a streamed read of 10000000 rows, four columns, through the Arrow export ==
+  round 0: rows=10000000 chunks=4883 error_type=0 error=null
+  round 0: 812 ms (10000000 rows)
+  round 1: rows=10000000 chunks=4883 error_type=0 error=null
+  round 1: 791 ms (10000000 rows)
+  round 2: rows=10000000 chunks=4883 error_type=0 error=null
+  round 2: 748 ms (10000000 rows)
+  round 3: rows=10000000 chunks=4883 error_type=0 error=null
+  round 3: 720 ms (10000000 rows)
+== 4b. the same, every cell decoded into a Java value (a long, a double, a String, a LocalDateTime) ==
+== 4. a streamed read of 10000000 rows, four columns, through the Arrow export ==
+  round 0: rows=10000000 chunks=4883 error_type=0 error=null
+  round 0: 1230 ms (10000000 rows)
+  round 1: rows=10000000 chunks=4883 error_type=0 error=null
+  round 1: 1176 ms (10000000 rows)
+  round 2: rows=10000000 chunks=4883 error_type=0 error=null
+  round 2: 1093 ms (10000000 rows)
+  round 3: rows=10000000 chunks=4883 error_type=0 error=null
+  round 3: 1080 ms (10000000 rows)

@@ -6,13 +6,14 @@ package com.legend.sql.dialect;
 import com.legend.sql.DialectCapability;
 
 import com.legend.setup.ProjectData;
+import com.legend.error.DataError;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -76,7 +77,7 @@ class HostOperationsTest {
                         com.legend.executionplan.DatabaseType.DuckDB)).root();
         assertEquals(com.legend.executionplan.ExecutionPlan.Load.Cadence.ONCE, load.cadence());
         assertTrue(project.name().matches("__project_[0-9a-f]{16}"), project.name());
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.bare(DatabaseType.DuckDB); Fixture st = Fixture.on(c)) {
             // a person's own table, of the very name the project declares, in the host's own database
             st.execute("CREATE SCHEMA firm");
             st.execute("CREATE TABLE firm.Person (mine VARCHAR)");
@@ -243,15 +244,11 @@ class HostOperationsTest {
     void duckDbsOperationsRunAsTheyRead(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path csv = dir.resolve("people.csv");
         java.nio.file.Files.writeString(csv, "ID,first name\n1,Ada\n2,Grace\n");
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.bare(DatabaseType.DuckDB); Fixture st = Fixture.on(c)) {
             var t = HostOperation.Name.of("people");
             // the file read as a host's planned load reads it: the statement's ? bound to its path
-            try (java.sql.PreparedStatement read = c.prepareStatement(one(new HostOperation.MakeRelation(
-                    HostOperation.Kind.TABLE, t, true, List.of(), new HostOperation.Source.HostFile(
-                            HostOperation.FileFormat.CSV))))) {
-                read.setString(1, csv.toString());
-                read.execute();
-            }
+            st.write(one(new HostOperation.MakeRelation(HostOperation.Kind.TABLE, t, true, List.of(),
+                    new HostOperation.Source.HostFile(HostOperation.FileFormat.CSV))), csv.toString());
             for (HostOperation op : List.of(
                     new HostOperation.MakeRelation(HostOperation.Kind.TABLE, t, true,
                             CatalogModelTest.catalog("ID BIGINT, \"first name\" VARCHAR"),
@@ -314,16 +311,11 @@ class HostOperationsTest {
         java.nio.file.Path file = dir.resolve("t.csv");
         java.nio.file.Files.writeString(file, "id\n1\n2\n");
         String variable = HostOperation.variable("datacube_url_t");
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement();
-                // another connection to the same database, opened before the variable is set (DuckDB JDBC's duplicate
-                // copies the variables it has then -- measured, 1.5.6 -- so a later one would start with it); reached
-                // without its type: no direct dependency here
-                Connection other = (Connection) c.getClass().getMethod("duplicate").invoke(c);
-                Statement os = other.createStatement()) {
-            try (java.sql.PreparedStatement set = c.prepareStatement(one(new HostOperation.SetVariable("datacube_url_t")))) {
-                set.setString(1, file.toString());
-                set.execute();
-            }
+        try (Sessions.Session c = TestBackends.bare(DatabaseType.DuckDB); Fixture st = Fixture.on(c);
+                // another session on the same database, opened before the variable is set (DuckDB JDBC's duplicate
+                // copies the variables it has then -- measured, 1.5.6 -- so a later one would start with it)
+                Sessions.Session other = TestBackends.bareDuckDbAgain(c); Fixture os = Fixture.on(other)) {
+            st.write(one(new HostOperation.SetVariable("datacube_url_t")), file.toString());
             st.execute(one(new HostOperation.MakeRelation(HostOperation.Kind.VIEW, HostOperation.Name.of("t"), true,
                     List.of(), new HostOperation.Source.Remote(new HostOperation.Location.Variable("datacube_url_t"),
                             HostOperation.RemoteFormat.CSV))));
@@ -332,20 +324,12 @@ class HostOperationsTest {
             assertFalse(text.contains(dir.toString()), "the view's text holds the variable's name, never the address: " + text);
             // the other connection holds no variable: the view reads nothing there until the setting is replayed on it
             assertEquals(java.util.Collections.singletonList(null), rows(os, "SELECT getvariable('" + variable + "')"));
-            // (a failed query closes DuckDB JDBC's statement: each read after one on a statement of its own)
-            assertThrows(SQLException.class, () -> rows(os, "SELECT count(*) FROM \"t\""));
-            try (java.sql.PreparedStatement replay = other.prepareStatement(one(new HostOperation.SetVariable("datacube_url_t")))) {
-                replay.setString(1, file.toString());
-                replay.execute();
-            }
-            try (Statement again = other.createStatement()) {
-                assertEquals(List.of("2"), rows(again, "SELECT count(*) FROM \"t\""));
-            }
+            assertThrows(DataError.class, () -> rows(os, "SELECT count(*) FROM \"t\""));
+            os.write(one(new HostOperation.SetVariable("datacube_url_t")), file.toString());
+            assertEquals(List.of("2"), rows(os, "SELECT count(*) FROM \"t\""));
             st.execute(one(new HostOperation.ResetVariable("datacube_url_t")));
-            assertThrows(SQLException.class, () -> rows(st, "SELECT count(*) FROM \"t\""));
-            try (Statement again = other.createStatement()) {
-                assertEquals(List.of("2"), rows(again, "SELECT count(*) FROM \"t\""), "a reset is its own connection's");
-            }
+            assertThrows(DataError.class, () -> rows(st, "SELECT count(*) FROM \"t\""));
+            assertEquals(List.of("2"), rows(os, "SELECT count(*) FROM \"t\""), "a reset is its own connection's");
         }
     }
 
@@ -391,12 +375,10 @@ class HostOperationsTest {
     }
 
     /** Credentials in their order: a key with a quote in it, and SSL off. */
-    private static List<String> rows(Statement st, String sql) throws SQLException {
+    private static List<String> rows(Fixture st, String sql) {
         List<String> out = new ArrayList<>();
-        try (ResultSet rs = st.executeQuery(sql)) {
-            while (rs.next()) {
-                out.add(rs.getString(1));
-            }
+        for (List<String> row : st.texts(sql)) {
+            out.add(row.get(0));
         }
         return out;
     }

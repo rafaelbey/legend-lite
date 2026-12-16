@@ -3,6 +3,7 @@
 
 package com.legend.edge;
 
+import com.legend.exec.Sessions;
 import com.legend.json.Json;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.server.LiteV1Api;
@@ -10,7 +11,6 @@ import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,10 +53,10 @@ class PureMeaningPostgresTest {
         TestBackend postgres = TestBackends.of(DatabaseType.Postgres);
         assertFalse(PureText.ENGINE_FUNCTIONS_READ.contains(DatabaseType.Postgres),
                 "Postgres is not yet checked: the case this covers");
-        try (Connection c = postgres.openWorkspace()) {
+        try (Sessions.Session c = postgres.openWorkspaceSession()) {
             LiteV1Api.Runner onPostgres = (query, runtime, output) -> com.legend.Execution.run(query.withConnectionData(PureText.ENGINE_CONNECTION_DATA), runtime,
-                            com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(c)),
-                            com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(c)),
+                            com.legend.exec.SessionSource.given(c),
+                            com.legend.exec.PlanSessions.of(c),
                             com.legend.exec.ProductRun.Establish.DECLARED_SETUP, java.util.Set.of(), output,
                             com.legend.result.Batcher.DEFAULT_CAPACITY);
             String model = model(postgres);

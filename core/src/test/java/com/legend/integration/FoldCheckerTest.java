@@ -8,7 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,19 +37,19 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
     private static final String AT = "meta::pure::functions::collection::at";
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null) connection.close();
     }
 
     @Test
     @DisplayName("MapReduce strategy survives the inliner's α-renaming (closed-lambda witness)")
-    void testMapReduceFoldThroughLetInlining() throws SQLException {
+    void testMapReduceFoldThroughLetInlining() {
         // The exact testPlusInIterate shape: a LET-bound instance
         // collection folded with a string-building MapReduce body. The
         // let β-reduction α-renames the reducer's params; the strategy's
@@ -71,7 +70,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
     // ======================== Helpers ========================
 
-    private Lean.Result exec(String pureExpr) throws SQLException {
+    private Lean.Result exec(String pureExpr) {
         return Lean.run(getCompletePureModelWithRuntime(), "|" + pureExpr, "test::TestRuntime", connection);
     }
 
@@ -108,42 +107,42 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("integer sum: [1,2,3,4] fold(+, 0) = 10")
-        void testIntegerSumZeroInit() throws SQLException {
+        void testIntegerSumZeroInit() {
             var r = exec("[1, 2, 3, 4]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 0)");
             assertEquals(10L, scalarLong(r));
         }
 
         @Test
         @DisplayName("integer sum with nonzero init: [1,2,3,4] fold(+, 7) = 17")
-        void testIntegerSumWithInit() throws SQLException {
+        void testIntegerSumWithInit() {
             var r = exec("[1, 2, 3, 4]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 7)");
             assertEquals(17L, scalarLong(r));
         }
 
         @Test
         @DisplayName("integer product: [2,3,4] fold(*, 1) = 24")
-        void testIntegerProduct() throws SQLException {
+        void testIntegerProduct() {
             var r = exec("[2, 3, 4]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x * $y}, 1)");
             assertEquals(24L, scalarLong(r));
         }
 
         @Test
         @DisplayName("string concatenation: ['a','b','c','d'] fold(+, '') = 'abcd'")
-        void testStringConcat() throws SQLException {
+        void testStringConcat() {
             var r = exec("['a', 'b', 'c', 'd']->" + FOLD + "({x: String[1], y: String[1]|$y + $x}, '')");
             assertEquals("abcd", scalar(r));
         }
 
         @Test
         @DisplayName("string concat with prefix: ['a','b','c','d'] fold(+, 'z') = 'zabcd'")
-        void testStringConcatWithPrefix() throws SQLException {
+        void testStringConcatWithPrefix() {
             var r = exec("['a', 'b', 'c', 'd']->" + FOLD + "({x: String[1], y: String[1]|$y + $x}, 'z')");
             assertEquals("zabcd", scalar(r));
         }
 
         @Test
         @DisplayName("integer fold with extra constant: [1,2,3,4] fold({x,y|x+y+2}, 7) = 25")
-        void testIntegerWithExtraArithmetic() throws SQLException {
+        void testIntegerWithExtraArithmetic() {
             // 7 → 7+1+2=10 → 10+2+2=14 → 14+3+2=19 → 19+4+2=25
             var r = exec("[1, 2, 3, 4]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y + 2}, 7)");
             assertEquals(25L, scalarLong(r));
@@ -151,14 +150,14 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("float sum: [1.5, 2.5, 3.0] fold(+, 0.0) = 7.0")
-        void testFloatSum() throws SQLException {
+        void testFloatSum() {
             var r = exec("[1.5, 2.5, 3.0]->" + FOLD + "({x: Float[1], y: Float[1]|$x + $y}, 0.0)");
             assertEquals(7.0, scalarDouble(r), 0.001);
         }
 
         @Test
         @DisplayName("integer subtraction chain: [10, 3, 2] fold(-, 100) = 85")
-        void testSubtractionFold() throws SQLException {
+        void testSubtractionFold() {
             // 100 → 100-10=90 → 90-3=87 → 87-2=85
             var r = exec("[10, 3, 2]->" + FOLD + "({x: Integer[1], y: Integer[1]|$y - $x}, 100)");
             assertEquals(85L, scalarLong(r));
@@ -166,14 +165,14 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single element: [42] fold(+, 0) = 42")
-        void testSingleElement() throws SQLException {
+        void testSingleElement() {
             var r = exec("[42]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 0)");
             assertEquals(42L, scalarLong(r));
         }
 
         @Test
         @DisplayName("single element returns init when identity: [5] fold(+, 10) = 15")
-        void testSingleElementWithInit() throws SQLException {
+        void testSingleElementWithInit() {
             var r = exec("[5]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 10)");
             assertEquals(15L, scalarLong(r));
         }
@@ -187,7 +186,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string→int: ['one','two'] fold({val,acc|acc+length(val)}, 1) = 7")
-        void testStringLengthSum() throws SQLException {
+        void testStringLengthSum() {
             var r = exec("['one', 'two']->" + FOLD +
                     "({val: String[1], acc: Integer[1]|$acc + $val->" + LEN + "()}, 1)");
             assertEquals(7L, scalarLong(r));
@@ -195,7 +194,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("string→int with zero init: ['hello','world'] fold({v,a|a+length(v)}, 0) = 10")
-        void testStringLengthSumZeroInit() throws SQLException {
+        void testStringLengthSumZeroInit() {
             var r = exec("['hello', 'world']->" + FOLD +
                     "({v: String[1], a: Integer[1]|$a + $v->" + LEN + "()}, 0)");
             assertEquals(10L, scalarLong(r));
@@ -203,7 +202,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variant→int: toVariant→toMany→fold(acc+to(@Int)→toOne(), 1) = 7")
-        void testFoldFromVariant() throws SQLException {
+        void testFoldFromVariant() {
             var r = exec("[1, 2, 3]->" + TO_VARIANT + "()->" + TO_MANY +
                     "(@Integer)->" + FOLD +
                     "({val: Integer[1], acc: Integer[1]|$acc + $val}, 1)");
@@ -212,7 +211,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variant elements with cast: toVariant→toMany(@Variant)→fold(acc + to(@Int)→toOne(), 1) = 7")
-        void testFoldFromVariantAsPrimitive() throws SQLException {
+        void testFoldFromVariantAsPrimitive() {
             var r = exec("[1, 2, 3]->" + TO_VARIANT + "()->" + TO_MANY +
                     "(@meta::pure::metamodel::variant::Variant)->" + FOLD +
                     "({val: meta::pure::metamodel::variant::Variant[1], acc: Integer[1]|$acc + $val->" +
@@ -222,7 +221,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("struct→string: fold P_Person structs into name list string")
-        void testFoldStructToString() throws SQLException {
+        void testFoldStructToString() {
             var r = exec("[^meta::pure::functions::string::tests::plus::model::P_Person(firstName='Pierre',lastName='Doe'), " +
                     "^meta::pure::functions::string::tests::plus::model::P_Person(firstName='Kevin',lastName='RoeDoe'), " +
                     "^meta::pure::functions::string::tests::plus::model::P_Person(firstName='Andrew',lastName='Some_LName')]" +
@@ -240,7 +239,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("basic add fold: [1,2,3,4] fold(add, [-1,0]) = [-1,0,1,2,3,4]")
-        void testBasicConcatenation() throws SQLException {
+        void testBasicConcatenation() {
             var r = exec("[1, 2, 3, 4]->" + FOLD +
                     "({x: Integer[1], y: Integer[2]|$y->" + ADD + "($x)}, [-1, 0])");
             var arr = scalarList(r);
@@ -255,7 +254,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("empty accumulator: [1,2,3] fold(add, []) = [1,2,3]")
-        void testEmptyAccumulator() throws SQLException {
+        void testEmptyAccumulator() {
             var r = exec("[1, 2, 3]->" + FOLD +
                     "({val: Integer[1], acc: meta::pure::metamodel::type::Nil[0]|$acc->" + ADD + "($val)}, [])");
             var arr = scalarList(r);
@@ -267,7 +266,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("single value source: 1 fold(add, []) = [1]")
-        void testSingleValueSource() throws SQLException {
+        void testSingleValueSource() {
             var r = exec("1->" + FOLD +
                     "({val: Integer[1], acc: meta::pure::metamodel::type::Nil[0]|$acc->" + ADD + "($val)}, [])");
             var arr = scalarList(r);
@@ -277,7 +276,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("empty list + empty identity: []-cast(@Int) fold(add, []-cast(@Any)) = []")
-        void testEmptyListAndEmptyIdentity() throws SQLException {
+        void testEmptyListAndEmptyIdentity() {
             var r = exec("[]->" + CAST + "(@Integer)->" + FOLD +
                     "({val: Integer[1], acc: meta::pure::metamodel::type::Any[0]|$acc->" + ADD +
                     "($val)}, []->" + CAST + "(@meta::pure::metamodel::type::Any))");
@@ -294,7 +293,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("if+size+tail sliding window: [1,2,3,4] fold(if(size<3, add, add→tail), [-1,0]) = [2,3,4]")
-        void testSlidingWindow() throws SQLException {
+        void testSlidingWindow() {
             var r = exec("[1, 2, 3, 4]->" + FOLD +
                     "({x: Integer[1], y: Integer[1..3]|meta::pure::functions::lang::if(" +
                     "$y->meta::pure::functions::collection::size() < 3, " +
@@ -316,7 +315,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("large list: fold sum of 1..100 = 5050")
-        void testLargeListSum() throws SQLException {
+        void testLargeListSum() {
             // Build [1, 2, ..., 100]
             var sb = new StringBuilder("[");
             for (int i = 1; i <= 100; i++) {
@@ -330,21 +329,21 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("negative numbers: [-5, -3, 10] fold(+, 0) = 2")
-        void testNegativeNumbers() throws SQLException {
+        void testNegativeNumbers() {
             var r = exec("[-5, -3, 10]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 0)");
             assertEquals(2L, scalarLong(r));
         }
 
         @Test
         @DisplayName("all zeros: [0, 0, 0] fold(+, 0) = 0")
-        void testAllZeros() throws SQLException {
+        void testAllZeros() {
             var r = exec("[0, 0, 0]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x + $y}, 0)");
             assertEquals(0L, scalarLong(r));
         }
 
         @Test
         @DisplayName("string fold to count words: ['the','quick','brown'] count via length sum = 13")
-        void testWordLengthCount() throws SQLException {
+        void testWordLengthCount() {
             var r = exec("['the', 'quick', 'brown']->" + FOLD +
                     "({w: String[1], acc: Integer[1]|$acc + $w->" + LEN + "()}, 0)");
             assertEquals(13L, scalarLong(r));
@@ -352,7 +351,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lambda param names: custom naming works (elem/accumulator)")
-        void testCustomParamNames() throws SQLException {
+        void testCustomParamNames() {
             var r = exec("[10, 20, 30]->" + FOLD +
                     "({elem: Integer[1], accumulator: Integer[1]|$elem + $accumulator}, 0)");
             assertEquals(60L, scalarLong(r));
@@ -360,7 +359,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fold with multiplication and large init: [2,3] fold(*, 100) = 600")
-        void testMultiplyWithLargeInit() throws SQLException {
+        void testMultiplyWithLargeInit() {
             var r = exec("[2, 3]->" + FOLD + "({x: Integer[1], y: Integer[1]|$x * $y}, 100)");
             assertEquals(600L, scalarLong(r));
         }
@@ -374,7 +373,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fold result in toString: fold(+, 0) → toString()")
-        void testFoldThenToString() throws SQLException {
+        void testFoldThenToString() {
             var r = exec("[1, 2, 3]->" + FOLD +
                     "({x: Integer[1], y: Integer[1]|$x + $y}, 0)" +
                     "->meta::pure::functions::string::toString()");
@@ -383,7 +382,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fold result in comparison: fold(+, 0) > 5 → true")
-        void testFoldThenCompare() throws SQLException {
+        void testFoldThenCompare() {
             var r = exec("[1, 2, 3]->" + FOLD +
                     "({x: Integer[1], y: Integer[1]|$x + $y}, 0) > 5");
             assertEquals(true, scalar(r));
@@ -391,7 +390,7 @@ public class FoldCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("fold result in arithmetic: fold(+, 0) * 2 = 12")
-        void testFoldThenArithmetic() throws SQLException {
+        void testFoldThenArithmetic() {
             var r = exec("[1, 2, 3]->" + FOLD +
                     "({x: Integer[1], y: Integer[1]|$x + $y}, 0) * 2");
             assertEquals(12L, scalarLong(r));

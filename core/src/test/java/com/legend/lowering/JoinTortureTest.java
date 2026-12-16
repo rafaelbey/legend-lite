@@ -2,16 +2,14 @@ package com.legend.lowering;
 
 import com.legend.testbackend.TestBackends;
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.sql.SqlQuery;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,12 +42,12 @@ class JoinTortureTest {
             )
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE T_PERSON (NAME VARCHAR NOT NULL, AGE INTEGER NOT NULL,"
                     + " FIRM VARCHAR)");
             st.execute("INSERT INTO T_PERSON VALUES ('Ann', 25, 'ACME'), ('Bob', 35, 'ACME'),"
@@ -66,7 +64,7 @@ class JoinTortureTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -75,17 +73,17 @@ class JoinTortureTest {
         return TestBackends.platform().dialect().render(q);
     }
 
-    private List<String> exec(String sql) throws SQLException {
+    private List<String> exec(String sql) {
         List<String> rows = new ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
+        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
+            int n = rs.columns().size();
             while (rs.next()) {
                 StringBuilder b = new StringBuilder();
                 for (int i = 1; i <= n; i++) {
                     if (i > 1) {
                         b.append("|");
                     }
-                    b.append(rs.getObject(i));
+                    b.append(rs.value(i));
                 }
                 rows.add(b.toString());
             }
@@ -106,7 +104,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("exists over a collection: Pure semantics incl. exists([]) = false")
-    void existsOverCollection() throws SQLException {
+    void existsOverCollection() {
         String sql = sqlOf(P + "->filter(x|[30, 50]->exists(n|$n < $x.AGE))");
         assertTrue(sql.contains("coalesce(list_bool_or(list_transform([30, 50], n -> n < t0.AGE)), FALSE)"),
                 sql);
@@ -118,7 +116,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("forAll over a collection: Pure semantics incl. forAll([]) = TRUE")
-    void forAllOverCollection() throws SQLException {
+    void forAllOverCollection() {
         String sql = sqlOf(P + "->filter(x|[30, 50]->forAll(n|$n < $x.AGE))");
         assertTrue(sql.contains("list_bool_and"), sql);
         assertEquals(List.of("Dan|55|null"), exec(sql + "\nORDER BY t0.AGE"),
@@ -129,7 +127,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("CORRELATED subquery: nested relation query referencing the outer row")
-    void correlatedNestedRelation() throws SQLException {
+    void correlatedNestedRelation() {
         String sql = sqlOf(P + "->filter(x|"
                 + F + "->filter(f|$f.F_NAME == $x.FIRM)->size() > 0)");
         assertTrue(sql.contains("(SELECT COUNT(*) FROM T_FIRM AS t1 WHERE t1.F_NAME = t0.FIRM) > 0"),
@@ -140,7 +138,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("NOT-correlated (anti-join): negated nested count keeps only the unmatched")
-    void antiJoinViaNegatedCount() throws SQLException {
+    void antiJoinViaNegatedCount() {
         String sql = sqlOf(P + "->filter(x|!("
                 + F + "->filter(f|$f.F_NAME == $x.FIRM)->size() > 0))");
         assertEquals(List.of("Dan|55|null"), exec(sql),
@@ -149,7 +147,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("RELATION exists: true SQL EXISTS, correlated, semi-join semantics")
-    void relationExists() throws SQLException {
+    void relationExists() {
         String sql = sqlOf(P + "->filter(x|"
                 + F + "->exists(f|$f.F_NAME == $x.FIRM))");
         // SELECT 1: the reference engines' lean EXISTS shape (its columns
@@ -162,7 +160,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("RELATION forAll: NOT EXISTS with negated predicate; vacuous truth")
-    void relationForAll() throws SQLException {
+    void relationForAll() {
         // 'every firm's city is not LA' — Ghost is in LA, so this is FALSE for
         // every person when quantified over ALL firms... filter on a per-row
         // correlated subset instead: every firm MATCHING my firm is in NYC.
@@ -181,7 +179,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("RELATION isEmpty/isNotEmpty: NOT EXISTS / EXISTS")
-    void relationEmptiness() throws SQLException {
+    void relationEmptiness() {
         String anti = sqlOf(P + "->filter(x|"
                 + F + "->filter(f|$f.F_NAME == $x.FIRM)->isEmpty())");
         assertTrue(anti.contains("NOT EXISTS"), anti);
@@ -194,7 +192,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("3-hop chain is ONE flat SELECT with two inline joins")
-    void threeHopChainFlat() throws SQLException {
+    void threeHopChainFlat() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->join(" + C + ", JoinKind.INNER, {pf, c | $pf.CITY == $c.C_NAME})");
@@ -210,7 +208,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("4-hop chain with MIXED kinds stays flat; LEFT nulls propagate")
-    void fourHopMixedKinds() throws SQLException {
+    void fourHopMixedKinds() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.LEFT, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->join(" + C + ", JoinKind.LEFT, {pf, c | $pf.CITY == $c.C_NAME})"
@@ -227,7 +225,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("self-join with prefix: same table twice, distinct aliases, pair explosion")
-    void selfJoinPairs() throws SQLException {
+    void selfJoinPairs() {
         String sql = sqlOf(P
                 + "->join(" + P + ", JoinKind.INNER, {a, b | $a.FIRM == $b.FIRM}, 'o_')");
         assertTrue(sql.contains("T_PERSON AS t0") && sql.contains("T_PERSON AS t1"),
@@ -245,7 +243,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("row explosion: ON TRUE cross product, exact cardinality")
-    void crossProductOnTrue() throws SQLException {
+    void crossProductOnTrue() {
         String sql = sqlOf(P + "->join(" + F + ", JoinKind.INNER, {p, f | true})");
         assertEquals(1, count(sql, "SELECT"));
         assertTrue(sql.contains("ON TRUE"), sql);
@@ -254,7 +252,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("DIAMOND: two independently-joined arms re-join on the shared key")
-    void diamondJoin() throws SQLException {
+    void diamondJoin() {
         // Arm 1: person->firm (prefix f_). Arm 2: person->tags (prefix g_, and
         // person cols prefixed too via a second prefix join back onto tags).
         String sql = sqlOf(P
@@ -274,7 +272,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("join AFTER groupBy: the aggregated side wraps, the plain side does not")
-    void joinAfterGroupBy() throws SQLException {
+    void joinAfterGroupBy() {
         String sql = sqlOf(P
                 + "->groupBy(~FIRM, ~headcount : x|$x : y|$y->count())"
                 + "->join(" + F + ", JoinKind.INNER, {g, f | $g.FIRM == $f.F_NAME})");
@@ -286,7 +284,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("join after WINDOW extend: windowed side wraps; window results ride through")
-    void joinAfterWindow() throws SQLException {
+    void joinAfterWindow() {
         String sql = sqlOf(P
                 + "->extend(over(~FIRM, [descending(~AGE)]), ~rnk : {p, w, r | $p->rowNumber($r)})"
                 + "->filter(x|$x.rnk == 1)"
@@ -298,7 +296,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("filter BETWEEN joins breaks the chain exactly once")
-    void filterBetweenJoins() throws SQLException {
+    void filterBetweenJoins() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->filter(x|$x.CITY == 'NYC')"
@@ -310,7 +308,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("FULL join keeps unmatched rows from BOTH sides")
-    void fullJoinBothSides() throws SQLException {
+    void fullJoinBothSides() {
         String sql = sqlOf(P + "->join(" + F + ", JoinKind.FULL, {p, f | $p.FIRM == $f.F_NAME})");
         assertTrue(sql.contains("FULL OUTER JOIN"), sql);
         List<String> rows = exec(sql);
@@ -321,7 +319,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("RIGHT join keeps unmatched right rows")
-    void rightJoin() throws SQLException {
+    void rightJoin() {
         String sql = sqlOf(P + "->join(" + F + ", JoinKind.RIGHT, {p, f | $p.FIRM == $f.F_NAME})");
         assertTrue(sql.contains("RIGHT OUTER JOIN"), sql);
         assertEquals(List.of("null|null|null|Ghost|LA"),
@@ -330,7 +328,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("filter on a PREFIXED column resolves through the rename projections")
-    void filterOnPrefixedColumn() throws SQLException {
+    void filterOnPrefixedColumn() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME}, 'f_')"
                 + "->filter(x|$x.f_CITY == 'NYC')");
@@ -342,7 +340,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("groupBy OVER a join chain: aggregate the joined result, one boundary")
-    void groupByOverJoin() throws SQLException {
+    void groupByOverJoin() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->groupBy(~CITY, ~avgAge : x|$x.AGE : y|$y->average())");
@@ -353,7 +351,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("asOfJoin chained after a regular join executes")
-    void asOfAfterJoin() throws SQLException {
+    void asOfAfterJoin() {
         String sql = sqlOf("#>{test::DB.T_PERSON}#"
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->asOfJoin(" + TAGS + "->join(" + C + ", JoinKind.INNER, {t, c | true}, 'c_'),"
@@ -363,12 +361,12 @@ class JoinTortureTest {
     }
 
     /** Column labels from ResultSet metadata — value-only asserts miss label bugs. */
-    private List<String> labels(String sql) throws SQLException {
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sql)) {
+    private List<String> labels(String sql) {
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(sql)) {
             List<String> out = new ArrayList<>();
-            for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
-                out.add(rs.getMetaData().getColumnLabel(i));
+            for (int i = 1; i <= rs.columns().size(); i++) {
+                out.add(rs.columns().get(i - 1));
             }
             return out;
         }
@@ -378,7 +376,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("audit: rename before an UNPREFIXED join keeps the rename (no hosting)")
-    void renameSurvivesUnprefixedJoin() throws SQLException {
+    void renameSurvivesUnprefixedJoin() {
         String sql = sqlOf(P + "->rename(~NAME, ~PNAME)"
                 + "->join(" + F + ", JoinKind.INNER, {l, r | $l.FIRM == $r.F_NAME})");
         assertTrue(labels(sql).contains("PNAME"),
@@ -387,7 +385,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("audit: select-narrowing before an UNPREFIXED join keeps the narrowing")
-    void narrowingSurvivesUnprefixedJoin() throws SQLException {
+    void narrowingSurvivesUnprefixedJoin() {
         String sql = sqlOf(P + "->select(~[NAME, FIRM])"
                 + "->join(" + F + ", JoinKind.INNER, {l, r | $l.FIRM == $r.F_NAME})");
         assertEquals(List.of("NAME", "FIRM", "F_NAME", "CITY"), labels(sql),
@@ -396,7 +394,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("audit: prefixed join then UNPREFIXED join keeps the prefixed labels")
-    void prefixedLabelsSurviveUnprefixedJoin() throws SQLException {
+    void prefixedLabelsSurviveUnprefixedJoin() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME}, 'f_')"
                 + "->join(" + C + ", JoinKind.INNER, {l, c | $l.f_CITY == $c.C_NAME})");
@@ -406,7 +404,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("audit: unprefixed chain then PREFIXED join — column count equals typed arity")
-    void unprefixedChainThenPrefixedJoin() throws SQLException {
+    void unprefixedChainThenPrefixedJoin() {
         String sql = sqlOf(P
                 + "->join(" + F + ", JoinKind.INNER, {p, f | $p.FIRM == $f.F_NAME})"
                 + "->join(" + C + ", JoinKind.INNER, {l, c | $l.CITY == $c.C_NAME}, 'c_')");
@@ -419,7 +417,7 @@ class JoinTortureTest {
 
     @Test
     @DisplayName("audit: in([]) is FALSE, not NULL — negated filter keeps all rows")
-    void inEmptyListIsFalse() throws SQLException {
+    void inEmptyListIsFalse() {
         String sql = sqlOf(P + "->filter(x | !($x.AGE->in([])))");
         assertEquals(4, exec(sql).size(), "in(x,[]) is false; !false keeps every row: " + sql);
     }

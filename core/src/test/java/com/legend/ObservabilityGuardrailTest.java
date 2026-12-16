@@ -88,6 +88,9 @@ class ObservabilityGuardrailTest {
     // 31 -> 32 (2026-11-30, the audit of step 9's S11, S3: the server's query log says once on the standard error that a
     // write failed and the log stopped, never failing a query -- process-boundary operational output, as the server's
     // invalid-PORT warning is; counted over the system's sources)
+    // 32 held (2026-12-12, the follow-up to #270, PR #273, its audit's should-fix 1): the scan takes every tree of
+    // core/src/main, and the transport's line saying a stop's wait ran out (core/src/main/jetty, process-boundary
+    // operational output, as the two above) counts; 32 measured over the system's sources, 31 before it
     private static final int STDERR_PRINTS = 32;   // 34 -> 30 (2026-11-26, the edition program's step 9, slice 1, by the orchestrator's word: set to the measurement, a ceiling with slack hides the next growth -- the count was 31 before this slice, and one print left core/src/main with CompiledPureHostForms, moved to the edge's test harness)  // E4 census instrument removed at program close (was 33); re-pinned 2026-08-16 F1.2: harness left src/main (was 43)
     // 111: ObjectRefs' extraction-plumbing recognizers (raw-AST harness
     // vocabulary — generateObjectReferences/decodePkMaps idioms match
@@ -145,9 +148,12 @@ class ObservabilityGuardrailTest {
     }
 
     private static java.util.List<Path> mainSources() throws IOException {
-        // core's main sources: src/main/java and the DuckDB-only src/main/duckdb (Bazel workplan P3-27, CT-N10)
-        String root = "core/src/main/java";
-        try (Stream<Path> s = SourceFiles.underWithMoved(root, "core/src/main/duckdb",
+        // core's main sources: every tree of src/main, src/main/java and the DuckDB-only src/main/duckdb (Bazel
+        // workplan P3-27, CT-N10) and the others beside them (2026-12-12, the follow-up to #270, PR #273, its audit's
+        // should-fix 1: the transport's stop line in src/main/jetty was outside the scan, as were src/main/mongodb's
+        // and src/main/postgres's files; counted now, 32 over the system's sources, the ceiling unchanged)
+        String root = "core/src/main";
+        try (Stream<Path> s = SourceFiles.underWithMoved(root,
                 // the test machinery's main sources outside core/src/main are scanned too (2026-11-30, step 9's S0,
                 // the PR #141 audit's finding 9: a file that moves out of core/src/main stays under this guard)
                 "core/src/edge_harness/java").stream()) {

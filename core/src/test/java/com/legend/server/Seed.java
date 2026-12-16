@@ -15,9 +15,10 @@ final class Seed {
     }
 
     static void sql(String model, String sql, String runtimeName) {
-        // the server's session for the runtime, its statements the seam's (D70: no lease, no raw connection)
+        // the server's session for the runtime, its statements the seam's (D70: no lease, no raw connection); a seed
+        // writes, so a database file is taken read-write as the server takes it to write (D27, 2026-12-13)
         try (com.legend.exec.Sessions.Session session =
-                ServerSessions.session(com.legend.Compiler.compileModel(model), runtimeName);
+                ServerSessions.changing(com.legend.Compiler.compileModel(model), runtimeName);
                 var run = com.legend.base.RunScope.enter()) {
             // the harness's seed is a run of its one statement (THE WALL's rule 3, 2026-11-06)
             session.statements().execute(com.legend.testbackend.Unplanned.sql(sql));

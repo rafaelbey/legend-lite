@@ -31,8 +31,10 @@ public interface ResultSink {
     // anything ran: deleted 2026-12-03, the one-edition program's L7, census C35 -- the receivers that need a plan are the
     // compatibility edge's, which no test body's run makes, SystemArchitectureTest.noTestBodyRunMakesLegendEnginesAnswer)
 
-    /** The result's columns, in order, before any batch. */
-    void columns(List<ExecutionPlan.Column> columns) throws IOException;
+    /** The result's columns, in order, before any batch; and beside each, the unit a timestamp in it is held in
+     *  ({@link Batch#units}: the column's own, as its database answers it -- ruling D20 of the serving path,
+     *  2026-12-15). A writer of typed columns names that unit in its schema; every other writer leaves it unread. */
+    void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException;
 
     /** The next rows of the result, in its order; a batch holds at least one row. */
     void batch(Batch batch) throws IOException;

@@ -1,0 +1,6 @@
+threads=1: 660 ms; 590 ms; 4290 ms; 1478 ms;
+threads=2: 455 ms; 460 ms; 2372 ms; 802 ms;
+threads=4: 285 ms; 425 ms; 1307 ms; 437 ms;
+memory_limit=200MB temp=none: the load refused after 685 ms: Out of Memory Error: could not allocate block of size 256.0 KiB (190.7 MiB/190.7 MiB used)
+memory_limit=200MB temp=dir: 12M rows of md5 text made in 2205 ms; 190.5 MiB
+memory_limit=200MB temp=dir: a full sort of it read to the end in 7705 ms

@@ -1,0 +1,9 @@
+repeatable (DROP, CREATE, INSERT), request 1: 200 "rows" : [{"values": [1]}]}}
+repeatable (DROP, CREATE, INSERT), request 2: 200 "rows" : [{"values": [1]}]}}
+repeatable (DROP, CREATE, INSERT), request 3: 200 "rows" : [{"values": [1]}]}}
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 1: 200 "rows" : [{"values": [1]}]}}
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 2: 200 "rows" : [{"values": [1]},{"values": [1]}]}}
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 3: 200 "rows" : [{"values": [1]},{"values": [1]},{"values": [1]}]}}
+fails when run again (CREATE, INSERT), request 1: 200 "rows" : [{"values": [1]}]}}
+fails when run again (CREATE, INSERT), request 2: 500 {"code":-1,"message":"JdbcSQLSyntaxErrorException: Table \"T\" already exists; SQL statement:\nCREATE TABLE T(ID INT) [42101-214]","status":"error","trace":"java.lang.RuntimeException: org.h2.jdbc.JdbcSQLSyntaxErrorException: Table \"T\" already exists; SQL statement:\nCREATE
+fails when run again (CREATE, INSERT), request 3: 200 "rows" : [{"values": [1]}]}}

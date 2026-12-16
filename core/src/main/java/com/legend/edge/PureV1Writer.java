@@ -172,7 +172,7 @@ public final class PureV1Writer implements ResultSink {
         }
 
         @Override
-        public void columns(List<ExecutionPlan.Column> columns) {
+        public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) {
             if (columns.size() != 1) {
                 throw new IllegalStateException("a constant answer is one column; given " + columns.size());
             }
@@ -351,7 +351,7 @@ public final class PureV1Writer implements ResultSink {
     }
 
     @Override
-    public void columns(List<ExecutionPlan.Column> columns) throws IOException {
+    public void columns(List<ExecutionPlan.Column> columns, List<Batch.Unit> units) throws IOException {
         this.columns = List.copyOf(columns);
         if (shape == ExecutionPlan.TdsResult.Shape.OBJECTS) {
             return;

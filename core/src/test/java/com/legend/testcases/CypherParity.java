@@ -302,9 +302,10 @@ public final class CypherParity {
             throw new IllegalStateException("this lane runs no native realization: " + sql);
         }
 
-        /** The rows of one query of the harness's own on this lane's database: a native store's tables read after
-         *  a write ({@link #storeGraph}). */
-        default List<List<Object>> query(String sql) throws Exception {
+        /** The rows of one query of the harness's own on this lane's database, each column read as the kind named
+         *  for it ({@code Integer}, {@code Float}, {@code String} or {@code Boolean}): a native store's tables read
+         *  after a write ({@link #storeGraph}). */
+        default List<List<Object>> query(String sql, String... kinds) throws Exception {
             throw new IllegalStateException("this lane runs no native realization: " + sql);
         }
     }
@@ -808,7 +809,7 @@ public final class CypherParity {
         Map<Long, Map<String, String>> nodeProps = storeProps(lane, "node_props", "node_id");
         Map<Long, Map<String, String>> relProps = storeProps(lane, "rel_props", "rel_id");
         List<CypherAnswers.GraphNode> nodes = new ArrayList<>();
-        for (List<Object> row : lane.query("SELECT id, labels FROM nodes ORDER BY id")) {
+        for (List<Object> row : lane.query("SELECT id, labels FROM nodes ORDER BY id", "Integer", "String")) {
             long id = ((Number) row.get(0)).longValue();
             List<String> labels = new ArrayList<>();
             for (String l : String.valueOf(row.get(1)).split(":")) {
@@ -819,7 +820,8 @@ public final class CypherParity {
             nodes.add(new CypherAnswers.GraphNode(Math.toIntExact(id), labels, nodeProps.getOrDefault(id, Map.of())));
         }
         List<CypherAnswers.GraphRel> rels = new ArrayList<>();
-        for (List<Object> row : lane.query("SELECT id, type, src_id, dst_id FROM rels ORDER BY id")) {
+        for (List<Object> row : lane.query("SELECT id, type, src_id, dst_id FROM rels ORDER BY id", "Integer", "String",
+                "Integer", "Integer")) {
             long id = ((Number) row.get(0)).longValue();
             rels.add(new CypherAnswers.GraphRel(Math.toIntExact(id), Math.toIntExact(((Number) row.get(2)).longValue()),
                     Math.toIntExact(((Number) row.get(3)).longValue()), String.valueOf(row.get(1)),
@@ -833,8 +835,11 @@ public final class CypherParity {
             throws Exception {
         Map<Long, Map<String, String>> out = new LinkedHashMap<>();
         Map<Long, Map<String, Map<String, Object>>> slotted = new LinkedHashMap<>();
-        for (List<Object> row : lane.query("SELECT " + owner + ", key, slot, v_int, v_float, v_str, v_bool, v_date,"
-                + " v_ts, v_time, v_json FROM " + table + " ORDER BY " + owner + ", key")) {
+        // (a date, a date-time, a time and a JSON value are read as the database's own text of them, and parsed here)
+        for (List<Object> row : lane.query("SELECT " + owner + ", key, slot, v_int, v_float, v_str, v_bool,"
+                + " CAST(v_date AS VARCHAR), CAST(v_ts AS VARCHAR), CAST(v_time AS VARCHAR), CAST(v_json AS VARCHAR)"
+                + " FROM " + table + " ORDER BY " + owner + ", key", "Integer", "String", "String", "Integer", "Float",
+                "String", "Boolean", "String", "String", "String", "String")) {
             String slot = String.valueOf(row.get(2));
             if (!slot.isEmpty()) {
                 // (a property of slots: a zoned value's, a duration's; its value spelled once all its slots are read)
@@ -855,7 +860,7 @@ public final class CypherParity {
                             java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS", java.util.Locale.ROOT)) + "')")
                     : row.get(9) != null ? new CypherValues.Opaque("Time('" + localTime(row.get(9)).format(
                             java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSSSSSSSS", java.util.Locale.ROOT)) + "')")
-                    : row.get(10) != null ? dumped(CypherValues.ofCell(row.get(10)))
+                    : row.get(10) != null ? dumped(CypherValues.ofJsonText((String) row.get(10)))
                     : null;
             if (v == null) {
                 throw new IllegalStateException("harness: a property of the native store holds no value it reads"
@@ -983,14 +988,14 @@ public final class CypherParity {
         }
     }
 
-    /** A TIMESTAMP cell as the driver reads it, a local date-time. */
+    /** A TIMESTAMP cell's text as the database writes it ({@code 2020-01-02 03:04:05.5}), a local date-time. */
     private static java.time.LocalDateTime localDateTime(Object cell) {
-        return cell instanceof java.sql.Timestamp ts ? ts.toLocalDateTime() : (java.time.LocalDateTime) cell;
+        return java.time.LocalDateTime.parse(((String) cell).replace(' ', 'T'));
     }
 
-    /** A TIME cell as the driver reads it, a local time. */
+    /** A TIME cell's text as the database writes it ({@code 13:00:00.5}), a local time. */
     private static java.time.LocalTime localTime(Object cell) {
-        return cell instanceof java.sql.Time t ? t.toLocalTime() : (java.time.LocalTime) cell;
+        return java.time.LocalTime.parse((String) cell);
     }
 
     /** The model of a native store's graph as its tables hold it now ({@link #storeGraph}), its views made again

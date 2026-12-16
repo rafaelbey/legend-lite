@@ -6,6 +6,7 @@ package com.legend.catalogpreload;
 import com.legend.Compiler;
 import com.legend.database.Databases;
 import com.legend.diagnostics.Census;
+import com.legend.exec.Sessions;
 import com.legend.exec.StatementOrigin;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testbackend.TestBackends;
@@ -17,7 +18,6 @@ import com.legend.testexecutionplan.TestPlan;
 import com.legend.testexecutionplan.TestPlanJson;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,8 +60,8 @@ class CatalogPreloadTest {
     /** {@code plan} run on a fresh platform session: the statements it sent the catalog to make or register rows. */
     private static long run(TestPlan plan, ExecuteOptions options) throws Exception {
         long before = systemStatements();
-        try (Connection c = TestBackends.platform().open()) {
-            TestExecution.runBody(plan, TestSessions.over(c), null, NoEdgeRun.NONE, options, null);
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            TestExecution.runBody(plan, c, null, NoEdgeRun.NONE, options, null);
         }
         return systemStatements() - before;
     }

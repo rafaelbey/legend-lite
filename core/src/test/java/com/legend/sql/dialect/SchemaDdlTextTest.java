@@ -4,12 +4,11 @@
 package com.legend.sql.dialect;
 
 
+import com.legend.exec.Sessions;
 import com.legend.sql.SqlDdl;
+import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -24,9 +23,9 @@ class SchemaDdlTextTest {
     @Test
     void eachSessionsDialectSpellsItsOwn() throws Exception {
         SqlDdl create = new SqlDdl.CreateSchema("s1", false);
-        for (var db : java.util.List.of(java.util.Map.entry(new H2(), "jdbc:h2:mem:schemaddl"),
-                java.util.Map.entry(new DuckDb(), "jdbc:duckdb:"))) {
-            try (Connection c = DriverManager.getConnection(db.getValue()); Statement st = c.createStatement()) {
+        for (var db : java.util.List.of(java.util.Map.entry(new H2(), com.legend.model.ConnectionDefinition.DatabaseType.H2),
+                java.util.Map.entry(new DuckDb(), com.legend.model.ConnectionDefinition.DatabaseType.DuckDB))) {
+            try (Sessions.Session c = com.legend.testbackend.TestBackends.bare(db.getValue()); Fixture st = Fixture.on(c)) {
                 String sql = db.getKey().render(create);
                 st.execute(sql);
                 st.execute(sql);

@@ -4,12 +4,11 @@
 package com.legend.testcases;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.testing.Lean;
 import com.legend.setup.CsvSeed;
+import com.legend.testbackend.Fixture;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,9 +58,8 @@ public final class ReservedNames {
             """;
 
     /** Seeds {@link #CSV} on {@code c} through the product's seed, and reads each table back by a query. */
-    public static void seedsAndAnswers(String model, com.legend.sql.dialect.SqlDialect dialect, Connection c)
-            throws SQLException {
-        try (Statement s = c.createStatement()) {
+    public static void seedsAndAnswers(String model, com.legend.sql.dialect.SqlDialect dialect, Sessions.Session c) {
+        try (Fixture s = Fixture.on(c)) {
             for (String sql : CsvSeed.sqls(CSV, "s::DB", Compiler.compileModel(model), dialect)) {
                 s.execute(sql);
             }

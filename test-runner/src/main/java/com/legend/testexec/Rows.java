@@ -41,7 +41,9 @@ public record Rows(List<ExecutionPlan.Column> columns, List<List<Object>> rows) 
     public static Rows of(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             java.util.UUID execution) throws IOException {
         Collector collector = new Collector();
-        PlanRunner.stream(plan, values, sessions, collector, com.legend.result.Batcher.DEFAULT_CAPACITY, execution);
+        // a test's run, which nobody stops (the serving path's step 3: the product's one entry, its control none)
+        PlanRunner.stream(plan, values, sessions, collector, com.legend.result.Batcher.DEFAULT_CAPACITY, execution,
+                new com.legend.base.RunControl());
         return of(collector);
     }
 

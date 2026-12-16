@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 
-import java.sql.Connection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +80,7 @@ class RootComparisonTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Boolean> c : cases().entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     assertEquals(List.of(List.of(c.getValue())), r.rows(), backend.type() + ": " + c.getKey() + "\n"
                             + r.text());
@@ -123,7 +122,7 @@ class RootComparisonTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Boolean> c : tables().entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     assertEquals(List.of(List.of(c.getValue())), r.rows(), backend.type() + ": " + c.getKey() + "\n"
                             + r.text());
@@ -145,7 +144,7 @@ class RootComparisonTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Boolean> c : cases.entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     assertEquals(List.of(List.of(c.getValue())), r.rows(), backend.type() + ": " + c.getKey() + "\n"
                             + r.text());
@@ -171,7 +170,7 @@ class RootComparisonTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Object> c : cases.entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     if (!List.of(List.of(c.getValue())).equals(r.rows())) {
                         wrong.add(backend.type() + ": " + c.getKey() + " -> " + r.rows());
@@ -198,7 +197,7 @@ class RootComparisonTest {
         var backend = TestBackends.platform();
         String model = MODEL.formatted(backend.type());
         for (Map.Entry<String, Boolean> c : cases.entrySet()) {
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                 assertEquals(List.of(List.of(c.getValue())), r.rows(), c.getKey() + "\n" + r.text());
             }
@@ -220,7 +219,7 @@ class RootComparisonTest {
         String model = MODEL.formatted(backend.type());
         List<String> wrong = new java.util.ArrayList<>();
         for (Map.Entry<String, Boolean> c : cases.entrySet()) {
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                 if (!List.of(List.of(c.getValue())).equals(r.rows())) {
                     wrong.add(c.getKey() + " -> " + r.rows());
@@ -239,7 +238,7 @@ class RootComparisonTest {
     void anUnsortedTableIsRefusedUnderEquals() throws Exception {
         var backend = TestBackends.platform();
         String model = MODEL.formatted(backend.type());
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             RuntimeException e = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
                     () -> Lean.established(model, "|p::Party.all()->project(~[id: p|$p.id]) == #TDS\n id\n 1\n#",
                             "p::RT", connection));
@@ -288,7 +287,7 @@ class RootComparisonTest {
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
             for (Map.Entry<String, Boolean> c : cases.entrySet()) {
-                try (Connection connection = backend.open()) {
+                try (Sessions.Session connection = backend.openSession()) {
                     Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                     if (!List.of(List.of(c.getValue())).equals(r.rows())) {
                         wrong.add(backend.type() + ": " + c.getKey() + " -> " + r.rows());
@@ -311,7 +310,7 @@ class RootComparisonTest {
         var backend = TestBackends.platform();
         String model = MODEL.formatted(backend.type());
         String names = "p::Party.all()->map(p | $p.name)";
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             RuntimeException e = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
                     () -> Lean.established(model, "|" + names + " == ['Meridian', 'Other']", "p::RT", connection));
             org.junit.jupiter.api.Assertions.assertTrue(String.valueOf(e.getMessage()).contains("== compares two"
@@ -324,7 +323,7 @@ class RootComparisonTest {
         // (against one value an ordered and an order-free comparison agree: not refused, as the assert's rule)
         answered.put("|" + names + " == ['Meridian']", true);
         for (Map.Entry<String, Boolean> c : answered.entrySet()) {
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 Lean.Result r = Lean.established(model, c.getKey(), "p::RT", connection);
                 assertEquals(List.of(List.of(c.getValue())), r.rows(), c.getKey() + "\n" + r.text());
             }
@@ -349,12 +348,12 @@ class RootComparisonTest {
         // sides that read the element and are containers (here a Pair) are ANSWERED where they stand, by their
         // comparable forms (the clean equality, 2026-11-29: until then refused by name, "hasSameElements over values
         // of the row or element")
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             assertEquals(List.of(List.of(true), List.of(false)), Lean.established(model,
                     "|[1, 2]->map(x | hasSameElements([pair($x, 1)], [pair(1, 1)]))", "p::RT", connection).rows());
         }
         for (Map.Entry<String, String> c : refused.entrySet()) {
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 RuntimeException e = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
                         () -> Lean.established(model, c.getKey(), "p::RT", connection), c.getKey());
                 org.junit.jupiter.api.Assertions.assertTrue(String.valueOf(e.getMessage()).contains(c.getValue()),
@@ -367,14 +366,14 @@ class RootComparisonTest {
         org.junit.jupiter.api.Assertions.assertTrue(errors.stream()
                 .anyMatch(e -> e.contains("hasSameElements compares Integer with String")), String.valueOf(errors));
         // two exact numbers are one family: compared by value, in any order
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             assertEquals(List.of(List.of(true)), Lean.established(model, "|hasSameElements([1, 2], [2.0D, 1D])",
                     "p::RT", connection).rows());
         }
         // two lists of plain values that read the element they stand in: the "same values" instruction in any order
         // over the two list values (step 6B, slice 5, 2026-11-28; refused by name until then, this method's fifth
         // case) -- answered where the database compares lists
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             assertEquals(List.of(List.of(true), List.of(false)), Lean.established(model,
                     "|[1, 2]->map(x | hasSameElements([$x, 2], [2, 1]))", "p::RT", connection).rows());
         }
@@ -477,7 +476,7 @@ class RootComparisonTest {
         var backend = TestBackends.platform();
         String model = MODEL.formatted(backend.type());
         for (String q : refused) {
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 wrong.add(q + " -> " + Lean.established(model, q, "p::RT", connection).rows());
             } catch (com.legend.error.ModelException e) {
                 if (!String.valueOf(e.getMessage()).contains("hasSameElements")) {
@@ -545,7 +544,7 @@ class RootComparisonTest {
         List<String> wrong = new java.util.ArrayList<>();
         for (var backend : TestBackends.inProcess()) {
             String model = MODEL.formatted(backend.type());
-            try (Connection connection = backend.open()) {
+            try (Sessions.Session connection = backend.openSession()) {
                 String got = String.valueOf(Lean.established(model, query, "p::RT", connection).rows());
                 // answered: only rightly (never the texts' answer, false for both)
                 if (!got.equals(String.valueOf(List.of(List.of(true), List.of(false))))) {
@@ -584,7 +583,7 @@ class RootComparisonTest {
     /** {@code query}'s rows, or the name of what refused it. */
     private static String outcome(com.legend.testbackend.TestBackend backend, String model, String query)
             throws Exception {
-        try (Connection connection = backend.open()) {
+        try (Sessions.Session connection = backend.openSession()) {
             return String.valueOf(Lean.established(model, query, "p::RT", connection).rows());
         } catch (RuntimeException e) {
             return e.getClass().getSimpleName();

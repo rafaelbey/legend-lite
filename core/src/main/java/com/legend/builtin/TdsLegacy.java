@@ -44,13 +44,18 @@ public enum TdsLegacy {
     OLAP_AVERAGE_RANK("meta::pure::functions::math::olap::averageRank");
 
     private final String fqn;
+    /** The name after the last {@code ::}, kept: {@link #matches} reads it for every call the typer types (cut once
+     *  a call, it was a measured share of a large model's compile in the browser's module, 2026-12-16,
+     *  {@code docs/records/pmcd-json-speed-2026-12-15/}). */
+    private final String bare;
 
     TdsLegacy(String fqn) {
         this.fqn = fqn;
+        this.bare = fqn.substring(fqn.lastIndexOf("::") + 2);
     }
 
     public String bare() {
-        return fqn.substring(fqn.lastIndexOf("::") + 2);
+        return bare;
     }
 
     public String fqn() {

@@ -1,0 +1,9 @@
+repeatable (DROP, CREATE, INSERT), request 1: rows [[1]]
+repeatable (DROP, CREATE, INSERT), request 2: rows [[1]]
+repeatable (DROP, CREATE, INSERT), request 3: rows [[1]]
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 1: rows [[1]]
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 2: rows [[1], [1]]
+not repeatable (CREATE IF NOT EXISTS, INSERT), request 3: rows [[1], [1], [1]]
+fails when run again (CREATE, INSERT), request 1: rows [[1]]
+fails when run again (CREATE, INSERT), request 2: DataError: Table "T" already exists; SQL statement:
+fails when run again (CREATE, INSERT), request 3: rows [[1]]

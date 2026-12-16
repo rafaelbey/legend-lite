@@ -7,13 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testcases.PlanCases;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,7 @@ class ResultLabelsTest {
             for (String query : QUERIES) {
                 ExecutionPlan plan = Compiler.query(ctx, query).executionPlan("s::RT");
                 ExecutionPlan.TdsResult result = assertInstanceOf(ExecutionPlan.TdsResult.class, plan.root());
-                try (Connection c = TestBackends.of(type).open()) {
+                try (Sessions.Session c = TestBackends.of(type).openSession()) {
                     // its load makes the table, its answer runs
                     PlanCases.write(plan, c, Map.of(), PlanCases.Written.JSON::writer);
                     assertEquals(List.of("REGION", "YEAR", "QTY"), stored(c, type),
@@ -89,7 +88,7 @@ class ResultLabelsTest {
             ExecutionPlan plan = Compiler.query(Compiler.compileModel(model(type)),
                     "|#>{s::DB.T}#->pivot(~[year], ~['n' : x | $x.qty : y | $y->plus()])").executionPlan("s::RT");
             ExecutionPlan.Keyed keyed = assertInstanceOf(ExecutionPlan.Keyed.class, plan.root());
-            try (Connection c = TestBackends.of(type).open()) {
+            try (Sessions.Session c = TestBackends.of(type).openSession()) {
                 // the whole plan runs: its keys read, its body written once per key
                 String rows = PlanCases.write(plan, c, Map.of(), PlanCases.Written.JSON::writer);
                 assertEquals(keyed.keyFields(), labels(c, keyed.keys().statement()), type + ": the keys' statement "
@@ -99,28 +98,19 @@ class ResultLabelsTest {
         }
     }
 
-    /** The columns of {@code T} as the database stores them. */
-    private static List<String> stored(Connection c, DatabaseType type) throws Exception {
-        try (ResultSet rs = c.getMetaData().getColumns(null, null, type == DatabaseType.H2 ? "T" : "%", null)) {
-            List<String> out = new ArrayList<>();
-            while (rs.next()) {
-                if (rs.getString("TABLE_NAME").equalsIgnoreCase("T")) {
-                    out.add(rs.getString("COLUMN_NAME"));
-                }
-            }
-            return out;
+    /** The columns of {@code T} as the database stores them: its catalog's own names, in the table's order (read
+     *  from the standard catalog views; the driver's metadata until 2026-12-15). */
+    private static List<String> stored(Sessions.Session c, DatabaseType type) {
+        List<String> out = new ArrayList<>();
+        for (List<String> row : Fixture.on(c, type).texts("SELECT column_name FROM information_schema.columns"
+                + " WHERE upper(table_name) = 'T' ORDER BY ordinal_position")) {
+            out.add(row.get(0));
         }
+        return out;
     }
 
-    /** The labels the database reports for {@code statement}'s columns. */
-    private static List<String> labels(Connection c, String statement) throws Exception {
-        try (PreparedStatement st = c.prepareStatement(statement)) {
-            java.sql.ResultSetMetaData md = st.getMetaData();
-            List<String> out = new ArrayList<>();
-            for (int i = 1; i <= md.getColumnCount(); i++) {
-                out.add(md.getColumnLabel(i));
-            }
-            return out;
-        }
+    /** The labels the database reports for {@code statement}'s columns, described before it runs. */
+    private static List<String> labels(Sessions.Session c, String statement) {
+        return Fixture.on(c).labels(statement);
     }
 }

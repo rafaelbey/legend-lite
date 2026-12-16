@@ -57,13 +57,8 @@ class ErrorShapeGuardrailTest {
             Map.entry("ClassSources.java", 1),
             Map.entry("Compiler.java", 2),
             Map.entry("FunctionCompiler.java", 1),
-            // D5 (reviewed): the generic checked-exception carrier —
-            // getOrOpen tunnels the caller's E through compute's
-            // unchecked boundary; catch(RuntimeException) rethrows
-            // as-is, catch(Exception) wraps in the carrier, unwrapped
-            // and rethrown as E at the method boundary. Both catches
-            // ARE the tunnel, not swallows.
-            Map.entry("HandleStore.java", 2),
+            // (HandleStore.java's 2, the D5 carrier's tunnel: gone 2026-12-13 with the class, PR #276's step 6 -- the
+            // one keeper, exec.Keeper, keeps the in-memory databases it kept, with no carrier and no broad catch)
             // step 3 (reviewed 2026-10-09, docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9; the audit's S5): the runner's
             // shared sessions close a connection whose setup failed, whatever the failure, and rethrow it as it is, a
             // failed close suppressed on it -- a narrowed list would leak the connection on the next kind
@@ -73,6 +68,11 @@ class ErrorShapeGuardrailTest {
             // auto-commit restored, a failed restore suppressed on it) and rethrows it as it is -- the
             // PlanSessions.java shape; a narrowed list would leave a shared session in an open transaction
             Map.entry("JdbcStatements.java", 1),
+            // 0 -> 2 (2026-12-14, the serving path's step 8, PR #276): JdbcStatements' shape, twice, in its twin over
+            // DuckDB's C library -- a script's own transaction (inTransaction) and a keyed plan's snapshot each roll back
+            // whatever the work's failure, a failed rollback suppressed on it, and rethrow it as it is; a narrowed list
+            // would leave a shared session in an open transaction
+            Map.entry("DuckDbStatements.java", 2),
             // 4 = the derived/implicit-child PROBE-AND-FALLBACK set
             // (reviewed): navHeadRelation's assoc probe, hopJoin's
             // assoc-vs-slot probe, inlineDerivedCalls' compilable-callee

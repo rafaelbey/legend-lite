@@ -4,9 +4,9 @@
 package com.legend.sql.dialect;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testcases.PlanCases;
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -64,9 +64,8 @@ class SharedRelationsInPlaceTest {
         // the database as the plan's target declares it (main's #95: a session the platform did not open carries the
         // target's settings, the product's H2 defaults since the audit's J22, MODE=REGULAR and DEFAULT_NULL_ORDERING=LOW,
         // or the run refuses it)
-        try (Connection c = DriverManager.getConnection("jdbc:h2:mem:shared_relations_in_place;MODE=REGULAR;"
-                + "DEFAULT_NULL_ORDERING=LOW")) {
-            try (var st = c.createStatement()) {
+        try (Sessions.Session c = com.legend.testbackend.TestBackends.of(com.legend.model.ConnectionDefinition.DatabaseType.H2).openSession()) {
+            try (var st = Fixture.on(c)) {
                 st.execute("CREATE TABLE T (ID INTEGER PRIMARY KEY, AGE INTEGER)");
                 st.execute("INSERT INTO T VALUES (1, 10), (2, 20), (3, 30)");
             }

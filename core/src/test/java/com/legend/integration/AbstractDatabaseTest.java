@@ -1,14 +1,12 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,7 +19,9 @@ import java.util.List;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 public abstract class AbstractDatabaseTest {
 
-    protected Connection connection;
+    /** This test's session on its backend's database (the tests' contract, T, 2026-12-15: a session, never a JDBC
+     *  connection; the field keeps its name). */
+    protected Sessions.Session connection;
 
     // ==================== Pure Definitions ====================
 
@@ -372,7 +372,7 @@ public abstract class AbstractDatabaseTest {
      * @param pureQuery The Pure query string
      * @return List of PersonResult
      */
-    protected List<PersonResult> executePureQuery(String pureQuery) throws SQLException {
+    protected List<PersonResult> executePureQuery(String pureQuery) {
         Lean.Result result = executeRelation(pureQuery);
         return convertToPersonResults(result);
     }
@@ -413,7 +413,7 @@ public abstract class AbstractDatabaseTest {
      * @param pureQuery The Pure query to execute
      * @return the answer: column metadata and rows
      */
-    protected Lean.Result executeRelation(String pureQuery) throws SQLException {
+    protected Lean.Result executeRelation(String pureQuery) {
         return Lean.run(getCompletePureModelWithRuntime(), pureQuery, "test::TestRuntime", connection);
     }
 
@@ -422,74 +422,41 @@ public abstract class AbstractDatabaseTest {
     /**
      * Creates the test tables and inserts sample data.
      */
-    protected void setupDatabase() throws SQLException {
+    protected void setupDatabase() {
+        Fixture fixture = Fixture.on(connection);
         // Create the T_PERSON table
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute("""
-                    CREATE TABLE T_PERSON (
-                        ID INTEGER PRIMARY KEY,
-                        FIRST_NAME VARCHAR(100) NOT NULL,
-                        LAST_NAME VARCHAR(100) NOT NULL,
-                        AGE_VAL INTEGER NOT NULL,
-                        PRIMARY_ADDR_ID INTEGER
-                    )
-                    """);
-        }
+        fixture.execute("""
+                CREATE TABLE T_PERSON (
+                    ID INTEGER PRIMARY KEY,
+                    FIRST_NAME VARCHAR(100) NOT NULL,
+                    LAST_NAME VARCHAR(100) NOT NULL,
+                    AGE_VAL INTEGER NOT NULL,
+                    PRIMARY_ADDR_ID INTEGER
+                )
+                """);
 
         // Create the T_ADDRESS table
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute("""
-                    CREATE TABLE T_ADDRESS (
-                        ID INTEGER PRIMARY KEY,
-                        PERSON_ID INTEGER NOT NULL,
-                        STREET VARCHAR(200) NOT NULL,
-                        CITY VARCHAR(100) NOT NULL
-                    )
-                    """);
-        }
+        fixture.execute("""
+                CREATE TABLE T_ADDRESS (
+                    ID INTEGER PRIMARY KEY,
+                    PERSON_ID INTEGER NOT NULL,
+                    STREET VARCHAR(200) NOT NULL,
+                    CITY VARCHAR(100) NOT NULL
+                )
+                """);
 
         // Insert person test data (PRIMARY_ADDR_ID links to T_ADDRESS)
         // John→addr 1 (New York), Jane→addr 3 (Chicago), Bob→addr 4 (Detroit)
-        try (PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO T_PERSON (ID, FIRST_NAME, LAST_NAME, AGE_VAL, PRIMARY_ADDR_ID) VALUES (?, ?, ?, ?, ?)")) {
-
-            insertPerson(ps, 1, "John", "Smith", 30, 1);   // New York
-            insertPerson(ps, 2, "Jane", "Smith", 28, 3);   // Chicago
-            insertPerson(ps, 3, "Bob", "Jones", 45, 4);    // Detroit
-        }
+        fixture.execute("INSERT INTO T_PERSON (ID, FIRST_NAME, LAST_NAME, AGE_VAL, PRIMARY_ADDR_ID) VALUES"
+                + " (1, 'John', 'Smith', 30, 1), (2, 'Jane', 'Smith', 28, 3), (3, 'Bob', 'Jones', 45, 4)");
 
         // Insert address test data
         // John has 2 addresses (123 Main St, 456 Oak Ave)
         // Jane has 1 address (789 Main Rd)
         // Bob has 1 address (999 Pine Lane - no 'Main' in it)
-        try (PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO T_ADDRESS (ID, PERSON_ID, STREET, CITY) VALUES (?, ?, ?, ?)")) {
-
-            insertAddress(ps, 1, 1, "123 Main St", "New York");
-            insertAddress(ps, 2, 1, "456 Oak Ave", "Boston");
-            insertAddress(ps, 3, 2, "789 Main Rd", "Chicago");
-            insertAddress(ps, 4, 3, "999 Pine Lane", "Detroit");
-        }
-    }
-
-    private void insertPerson(PreparedStatement ps, int id, String firstName, String lastName, int age,
-                              int primaryAddrId)
-            throws SQLException {
-        ps.setInt(1, id);
-        ps.setString(2, firstName);
-        ps.setString(3, lastName);
-        ps.setInt(4, age);
-        ps.setInt(5, primaryAddrId);
-        ps.executeUpdate();
-    }
-
-    private void insertAddress(PreparedStatement ps, int id, int personId, String street, String city)
-            throws SQLException {
-        ps.setInt(1, id);
-        ps.setInt(2, personId);
-        ps.setString(3, street);
-        ps.setString(4, city);
-        ps.executeUpdate();
+        fixture.execute("INSERT INTO T_ADDRESS (ID, PERSON_ID, STREET, CITY) VALUES"
+                + " (1, 1, '123 Main St', 'New York'), (2, 1, '456 Oak Ave', 'Boston'),"
+                + " (3, 2, '789 Main Rd', 'Chicago'), (4, 3, '999 Pine Lane', 'Detroit')");
     }
 
     /**

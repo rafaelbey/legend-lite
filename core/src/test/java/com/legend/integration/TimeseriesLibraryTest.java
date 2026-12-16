@@ -5,6 +5,7 @@ package com.legend.integration;
 
 import com.legend.Compiler;
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.testbackend.TestBackend;
 import com.legend.testbackend.TestBackends;
@@ -14,7 +15,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -118,46 +118,35 @@ class TimeseriesLibraryTest {
     }
 
     /** {@code c} given the prices: the table as {@code backend}'s dialect writes it, and its rows bound. */
-    private static void seed(TestBackend backend, Connection c) throws java.sql.SQLException {
+    private static void seed(TestBackend backend, Sessions.Session c) {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(STORE).elements().stream()
                 .filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
-        try (java.sql.Statement s = c.createStatement()) {
+        com.legend.model.DatabaseDefinition.TableDefinition cal = tables.get(1);
+        List<List<String>> calRows = new ArrayList<>();
+        for (String symbol : List.of("CCC", "DDD")) {
+            for (int i = 0; i < CAL_DAYS.size(); i++) {
+                // a date-time in its ISO form with a space, as lite's own loader takes one (setup.RowLoad; the user,
+                // 2026-11-06, W10: "Seed canonical text")
+                calRows.add(com.legend.testbackend.Fixture.cells(symbol, CAL_DAYS.get(i),
+                        CAL_DAYS.get(i).atStartOfDay().format(java.time.format.DateTimeFormatter.ofPattern(
+                                "yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)),
+                        calClose(symbol, i), calV2(symbol, i)));
+            }
+        }
+        com.legend.model.DatabaseDefinition.TableDefinition table = tables.get(0);
+        List<List<String>> rows = new ArrayList<>();
+        for (Map.Entry<String, double[]> line : Map.of("AAA", AAA, "BBB", BBB).entrySet()) {
+            for (int i = 0; i < line.getValue().length; i++) {
+                rows.add(com.legend.testbackend.Fixture.cells(line.getKey(), FIRST.plusDays(i), line.getValue()[i]));
+            }
+        }
+        try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
             for (com.legend.model.DatabaseDefinition.TableDefinition t : tables) {
                 s.execute(backend.dialect().render(com.legend.setup.Ddl.createTable(t, null)));
             }
-        }
-        com.legend.model.DatabaseDefinition.TableDefinition cal = tables.get(1);
-        try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO "
-                + backend.dialect().storedName(cal.name(), cal.quoted()) + " VALUES (?, ?, ?, ?, ?)")) {
-            for (String symbol : List.of("CCC", "DDD")) {
-                for (int i = 0; i < CAL_DAYS.size(); i++) {
-                    ps.setString(1, symbol);
-                    ps.setObject(2, CAL_DAYS.get(i));
-                    // a date-time as text the database casts, as lite's own loader gives one (setup.RowLoad), its ISO
-                    // form with a space -- not a driver's LocalDateTime text: SQLite's driver wrote '2023-01-02T00:00',
-                    // whose 'T' sorts after a bound's space (the user, 2026-11-06, W10: "Seed canonical text")
-                    ps.setString(3, CAL_DAYS.get(i).atStartOfDay().format(
-                            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)));
-                    ps.setDouble(4, calClose(symbol, i));
-                    ps.setDouble(5, calV2(symbol, i));
-                    ps.addBatch();
-                }
-            }
-            ps.executeBatch();
-        }
-        com.legend.model.DatabaseDefinition.TableDefinition table = tables.get(0);
-        String target = backend.dialect().storedName(table.name(), table.quoted());
-        try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + target + " VALUES (?, ?, ?)")) {
-            for (Map.Entry<String, double[]> line : Map.of("AAA", AAA, "BBB", BBB).entrySet()) {
-                for (int i = 0; i < line.getValue().length; i++) {
-                    ps.setString(1, line.getKey());
-                    ps.setObject(2, FIRST.plusDays(i));
-                    ps.setDouble(3, line.getValue()[i]);
-                    ps.addBatch();
-                }
-            }
-            ps.executeBatch();
+            s.load(cal, calRows);
+            s.load(table, rows);
         }
     }
 
@@ -171,7 +160,7 @@ class TimeseriesLibraryTest {
             String query) throws Exception {
         ExecutionPlan plan = Compiler.query(model, query).executionPlan("ts::RT");
         String text;
-        try (Connection c = backend.open()) {
+        try (Sessions.Session c = backend.openSession()) {
             seed(backend, c);
             text = PlanCases.write(plan, c, Map.of(), PlanCases.Written.CSV::writer);
         }

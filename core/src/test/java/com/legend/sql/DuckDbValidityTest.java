@@ -1,16 +1,17 @@
 package com.legend.sql;
 
+import com.legend.error.DataError;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.dialect.DuckDb;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DuckDbValidityTest {
 
-    private static Connection conn;
+    private static Sessions.Session conn;
+    private static Fixture db;
     private static final DuckDb duck = new DuckDb();
 
     private static final SqlSource.Table T_PERSON =
@@ -38,34 +40,32 @@ class DuckDbValidityTest {
 
     @BeforeAll
     static void setUp() throws SQLException {
-        conn = DriverManager.getConnection("jdbc:duckdb:");
-        try (Statement st = conn.createStatement()) {
-            st.execute("CREATE TABLE T_PERSON (ID INTEGER, NAME VARCHAR, AGE INTEGER,"
-                    + " FIRM_ID INTEGER, TS TIMESTAMP)");
-            st.execute("CREATE TABLE T_FIRM (ID INTEGER, LEGAL_NAME VARCHAR, TS TIMESTAMP)");
-            st.execute("INSERT INTO T_PERSON VALUES"
-                    + " (1, 'Ann', 25, 10, TIMESTAMP '2024-01-01 10:00:00'),"
-                    + " (2, 'Bob', 35, 10, TIMESTAMP '2024-01-02 10:00:00'),"
-                    + " (3, 'Eve', 45, NULL, TIMESTAMP '2024-01-03 10:00:00')");
-            st.execute("INSERT INTO T_FIRM VALUES"
-                    + " (10, 'ACME', TIMESTAMP '2024-01-01 09:00:00')");
-        }
+        conn = TestBackends.bare(DatabaseType.DuckDB);
+        db = Fixture.on(conn);
+        db.execute("CREATE TABLE T_PERSON (ID INTEGER, NAME VARCHAR, AGE INTEGER,"
+                + " FIRM_ID INTEGER, TS TIMESTAMP)");
+        db.execute("CREATE TABLE T_FIRM (ID INTEGER, LEGAL_NAME VARCHAR, TS TIMESTAMP)");
+        db.execute("INSERT INTO T_PERSON VALUES"
+                + " (1, 'Ann', 25, 10, TIMESTAMP '2024-01-01 10:00:00'),"
+                + " (2, 'Bob', 35, 10, TIMESTAMP '2024-01-02 10:00:00'),"
+                + " (3, 'Eve', 45, NULL, TIMESTAMP '2024-01-03 10:00:00')");
+        db.execute("INSERT INTO T_FIRM VALUES"
+                + " (10, 'ACME', TIMESTAMP '2024-01-01 09:00:00')");
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() throws Exception {
         conn.close();
     }
 
-    /** Execute rendered SQL; return first column of first row (null if no rows). */
-    private Object exec(SqlQuery q) throws SQLException {
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(duck.render(q))) {
-            return rs.next() ? rs.getObject(1) : null;
-        }
+    /** Execute rendered SQL, every row read; return first column of first row (null if no rows) as DuckDB's own
+     *  text ({@code Fixture.texts}: a HUGEINT sum, a list, a timestamp read as it is written). */
+    private String exec(SqlQuery q) {
+        List<List<String>> rows = db.texts(duck.render(q));
+        return rows.isEmpty() ? null : rows.get(0).get(0);
     }
 
-    private Object execExpr(SqlExpr e) throws SQLException {
+    private String execExpr(SqlExpr e) {
         return exec(SqlSelect.starOf(T_PERSON)
                 .withProjections(List.of(new SqlSelect.Projection(e, "v", null)))
                 .withLimit(1L));
@@ -90,14 +90,14 @@ class DuckDbValidityTest {
     @Test
     @DisplayName("semantics: positive mod, float division, banker's-independent rem")
     void pinnedSemantics() throws SQLException {
-        assertEquals(2L, ((Number) execExpr(SqlExpr.Call.of(SqlFn.MOD,
-                new SqlExpr.IntLit(-7), new SqlExpr.IntLit(3)))).longValue(),
+        assertEquals(2L, Long.parseLong(execExpr(SqlExpr.Call.of(SqlFn.MOD,
+                new SqlExpr.IntLit(-7), new SqlExpr.IntLit(3)))),
                 "mod(-7,3) must be POSITIVE 2 (Pure semantics)");
-        assertEquals(-1L, ((Number) execExpr(SqlExpr.Call.of(SqlFn.REM,
-                new SqlExpr.IntLit(-7), new SqlExpr.IntLit(3)))).longValue(),
+        assertEquals(-1L, Long.parseLong(execExpr(SqlExpr.Call.of(SqlFn.REM,
+                new SqlExpr.IntLit(-7), new SqlExpr.IntLit(3)))),
                 "rem(-7,3) keeps sign: -1");
-        assertEquals(3.5, ((Number) execExpr(SqlExpr.Call.of(SqlFn.DIVIDE,
-                new SqlExpr.IntLit(7), new SqlExpr.IntLit(2)))).doubleValue(),
+        assertEquals(3.5, Double.parseDouble(execExpr(SqlExpr.Call.of(SqlFn.DIVIDE,
+                new SqlExpr.IntLit(7), new SqlExpr.IntLit(2)))),
                 "integer/integer must NOT truncate");
     }
 
@@ -150,7 +150,7 @@ class DuckDbValidityTest {
                         .withWhere(SqlExpr.Call.of(SqlFn.EQUAL,
                                 new SqlExpr.Column("t1", "ID"), col("FIRM_ID"))))));
 
-        assertEquals(true, execExpr(SqlExpr.Call.of(SqlFn.IN,
+        assertEquals("true", execExpr(SqlExpr.Call.of(SqlFn.IN,
                 new SqlExpr.IntLit(1), new SqlExpr.IntLit(1), new SqlExpr.IntLit(2))));
 
         assertEquals("adult", execExpr(new SqlExpr.Case(List.of(
@@ -178,13 +178,13 @@ class DuckDbValidityTest {
                 List.of("ID", "NAME"), "tds", List.of());
         exec(SqlSelect.starOf(v));
 
-        assertEquals(3L, ((Number) exec(new SqlSelect(
+        assertEquals(3L, Long.parseLong(exec(new SqlSelect(
                 List.of(new SqlSelect.Projection(SqlAgg.Reducer.of(SqlAgg.Fn.COUNT), null, null)),
                 false,
                 new SqlSource.Subselect(new SqlUnion(List.of(
                         SqlSelect.starOf(T_PERSON), SqlSelect.starOf(T_PERSON)), false, List.of()),
                         "u", null),
-                null, List.of(), null, null, List.of(), null, null, List.of()))).longValue(),
+                null, List.of(), null, null, List.of(), null, null, List.of()))),
                 "UNION dedups 3 rows; UNION ALL would give 6");
 
         exec(SqlSelect.starOf(T_PERSON).withDistinct());
@@ -199,23 +199,21 @@ class DuckDbValidityTest {
     @Test
     @DisplayName("quoted identifiers round-trip: reserved word + spaces")
     void quotedIdentifiers() throws SQLException {
-        try (Statement st = conn.createStatement()) {
-            st.execute("CREATE TABLE \"my table\" (\"order\" INTEGER, \"first name\" VARCHAR)");
-            st.execute("INSERT INTO \"my table\" VALUES (1, 'x')");
-        }
+        db.execute("CREATE TABLE \"my table\" (\"order\" INTEGER, \"first name\" VARCHAR)");
+        db.execute("INSERT INTO \"my table\" VALUES (1, 'x')");
         SqlSelect s = SqlSelect.starOf(new SqlSource.Table("my table", "t0", List.of(), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE))
                 .withProjections(List.of(
                         new SqlSelect.Projection(new SqlExpr.Column("t0", "order"), null, null),
                         new SqlSelect.Projection(new SqlExpr.Column("t0", "first name"), null, null)));
-        assertEquals(1, ((Number) exec(s)).intValue());
+        assertEquals(1, Integer.parseInt(exec(s)));
     }
 
     @Test
     @DisplayName("date/timestamp literals compare correctly")
     void dateLiterals() throws SQLException {
-        assertEquals(true, execExpr(SqlExpr.Call.of(SqlFn.LESS,
+        assertEquals("true", execExpr(SqlExpr.Call.of(SqlFn.LESS,
                 new SqlExpr.DateLit("2024-01-01"), new SqlExpr.DateLit("2024-06-01"))));
-        assertTrue((Boolean) execExpr(SqlExpr.Call.of(SqlFn.EQUAL,
+        assertEquals("true", execExpr(SqlExpr.Call.of(SqlFn.EQUAL,
                 new SqlExpr.TimestampLit("2024-01-01 10:00:00"),
                 new SqlExpr.TimestampLit("2024-01-01 10:00:00"))));
     }
@@ -251,18 +249,15 @@ class DuckDbValidityTest {
         return SqlSelect.starOf(S).withProjections(ps).withOrderBy(List.of(SqlSelect.SortKey.asc(key)));
     }
 
-    /** Every row of {@code sql}, its cells as DuckDB's JDBC reads them as text, joined by '|'. */
-    private static List<String> rows(String sql) throws SQLException {
+    /** Every row of {@code sql}, its cells as DuckDB's own text ({@code Fixture.texts}), joined by '|'. */
+    private static List<String> rows(String sql) {
         List<String> out = new java.util.ArrayList<>();
-        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            int n = rs.getMetaData().getColumnCount();
-            while (rs.next()) {
-                StringBuilder b = new StringBuilder();
-                for (int i = 1; i <= n; i++) {
-                    b.append(i > 1 ? "|" : "").append(rs.getString(i));
-                }
-                out.add(b.toString());
+        for (List<String> row : db.texts(sql)) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < row.size(); i++) {
+                b.append(i > 0 ? "|" : "").append(row.get(i));
             }
+            out.add(b.toString());
         }
         return out;
     }
@@ -333,21 +328,22 @@ class DuckDbValidityTest {
             body.insert(r.counters().get(i) - r.start(), "0");
         }
         String sql = st.sql().substring(0, r.start()) + r.lead() + body + st.sql().substring(r.end());
+        Object[] bound = new Object[st.binds().size()];
+        for (int i = 0; i < bound.length; i++) {
+            com.legend.sql.dialect.RenderedStatement.Binding b = st.binds().get(i).binding();
+            bound[i] = key.get(((com.legend.sql.dialect.RenderedStatement.Binding.Key) b).cell());
+        }
+        // (read typed, by the columns the run reports: DuckDB describes no statement whole before its values are
+        // bound; the cells are whole numbers, printed as their digits)
         List<String> out = new java.util.ArrayList<>();
-        try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < st.binds().size(); i++) {
-                com.legend.sql.dialect.RenderedStatement.Binding b = st.binds().get(i).binding();
-                ps.setObject(i + 1, key.get(((com.legend.sql.dialect.RenderedStatement.Binding.Key) b).cell()));
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                int n = rs.getMetaData().getColumnCount();
-                while (rs.next()) {
-                    StringBuilder b = new StringBuilder();
-                    for (int i = 1; i <= n; i++) {
-                        b.append(i > 1 ? "|" : "").append(rs.getString(i));
-                    }
-                    out.add(b.toString());
+        try (Fixture.Read rs = db.readBound(sql, bound)) {
+            int n = rs.columns().size();
+            while (rs.next()) {
+                StringBuilder b = new StringBuilder();
+                for (int i = 1; i <= n; i++) {
+                    b.append(i > 1 ? "|" : "").append(rs.value(i));
                 }
+                out.add(b.toString());
             }
         }
         return out;
@@ -485,15 +481,15 @@ class DuckDbValidityTest {
         assertEquals(V_ELEMENTS, rows(nestedInK), nestedInK);
 
         // the raised text is the same either way: Pure's toMany of a value that is no array
-        SQLException byColumn = org.junit.jupiter.api.Assertions.assertThrows(SQLException.class,
+        DataError byColumn = org.junit.jupiter.api.Assertions.assertThrows(DataError.class,
                 () -> rows(duck.render(SqlSelect.starOf(BAD).withProjections(List.of(as(elements(storedJ()), "e"))))));
         assertTrue(byColumn.getMessage().contains("Expect variant that contains an 'ARRAY', but got 'OBJECT'"),
                 byColumn.getMessage());
-        SQLException byNavigation = org.junit.jupiter.api.Assertions.assertThrows(SQLException.class,
+        DataError byNavigation = org.junit.jupiter.api.Assertions.assertThrows(DataError.class,
                 () -> rows(duck.render(SqlSelect.starOf(BAD).withProjections(List.of(as(elements(inK()), "e"))))));
         assertTrue(byNavigation.getMessage().contains("Expect variant that contains an 'ARRAY', but got 'UBIGINT'"),
                 byNavigation.getMessage());
-        SQLException byNested = org.junit.jupiter.api.Assertions.assertThrows(SQLException.class,
+        DataError byNested = org.junit.jupiter.api.Assertions.assertThrows(DataError.class,
                 () -> rows(duck.render(SqlSelect.starOf(BAD).withProjections(List.of(as(elements(new SqlExpr.Cast(
                         elements(storedJ()), SqlType.Scalar.JSON, SqlExpr.Reason.USER)), "e"))))));
         assertTrue(byNested.getMessage().contains("Expect variant that contains an 'ARRAY', but got 'OBJECT'"),

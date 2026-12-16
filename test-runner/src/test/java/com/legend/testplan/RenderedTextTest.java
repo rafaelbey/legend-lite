@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.error.AssertFailed;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testing.Program;
 
-import java.sql.Connection;
-import java.sql.Statement;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +37,7 @@ class RenderedTextTest {
             ###Runtime
             Runtime r::RT { mappings: [r::M]; connections: [ r::DB: [ c0: r::C ] ]; }
             """;
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -45,9 +45,9 @@ class RenderedTextTest {
     }
 
     /** A platform session holding PT's two names: this test's and its edge twin's ({@code RenderedTextEdgeTest}). */
-    static Connection seeded() throws Exception {
-        Connection c = TestBackends.platform().open();
-        try (Statement st = c.createStatement()) {
+    static Sessions.Session seeded() throws Exception {
+        Sessions.Session c = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(c)) {
             st.execute("CREATE TABLE PT (NAME VARCHAR)");
             st.execute("INSERT INTO PT VALUES ('ann'), ('bob')");
         }

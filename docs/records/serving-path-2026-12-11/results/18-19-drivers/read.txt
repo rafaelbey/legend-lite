@@ -1,0 +1,50 @@
+== -Xmx512m h2 cancel-read 0
+cancelled at row 100000; the read went on to row 0 of 20000000 and saw: org.h2.jdbc.JdbcSQLNonTransientConnectionException [SQLState 90108, code 90108]: Out of memory.; SQL statement: SELECT x, CAST(x AS VARCHAR) || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' FROM SYSTEM_RANGE(1, 20000000) [90108-252] (5218 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m h2lazy cancel-read 0
+executeQuery returned after 13 ms
+cancel() returned after 2 ms
+cancelled at row 100000; the read went on to row 100000 of 20000000 and saw: org.h2.jdbc.JdbcSQLTimeoutException [SQLState 57014, code 57014]: Statement was canceled or the session timed out [57014-252] (114 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m sqlite cancel-read 0
+executeQuery returned after 2 ms
+cancel() returned after 9 ms
+cancelled at row 100000; the read went on to row 100000 of 20000000 and saw: org.sqlite.SQLiteException [SQLState null, code 9]: [SQLITE_INTERRUPT] Operation terminated by sqlite3_interrupt() (interrupted) (86 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx512m postgres cancel-read 0
+Exception in thread "main" java.lang.OutOfMemoryError: Java heap space
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2626)
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446)
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:371)
+	at org.postgresql.jdbc.PgStatement.executeCachedSql(PgStatement.java:356)
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:332)
+	at org.postgresql.jdbc.PgStatement.executeQuery(PgStatement.java:282)
+	at DriverHomework.cancelRead(DriverHomework.java:143)
+	at DriverHomework.main(DriverHomework.java:30)
+	at java.base/java.lang.invoke.LambdaForm$DMH/0x000000004c06c000.invokeStatic(LambdaForm$DMH)
+	at java.base/java.lang.invoke.LambdaForm$MH/0x000000004c171000.invoke(LambdaForm$MH)
+	at java.base/java.lang.invoke.Invokers$Holder.invokeExact_MT(Invokers$Holder)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(DirectMethodHandleAccessor.java:155)
+== -Xmx512m postgres cancel-read 1000
+executeQuery returned after 1804 ms
+cancel() returned after 3 ms
+cancelled at row 100000; the read went on to row 20000000 of 20000000 and saw: the end of the rows (10760 ms in all)
+the connection afterwards: SELECT 1 answers 1
+== -Xmx96m h2 cursor 0
+h2, fetch size 0, heap 96 MiB: org.h2.jdbc.JdbcSQLNonTransientConnectionException [SQLState 90108, code 90108]: Out of memory.; SQL statement: SELECT x, CAST(x AS VARCHAR) || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' FROM SYSTEM_RANGE(1, 5000000) [90108-252]; rows read 0 of 5000000; executeQuery returned after never; 1390 ms in all; heap in use at most 0 MiB (sampled); 0 chars; the process's peak resident memory 207 MiB
+== -Xmx96m h2 cursor 1000
+h2, fetch size 1000, heap 96 MiB: org.h2.jdbc.JdbcSQLNonTransientConnectionException [SQLState 90108, code 90108]: Out of memory.; SQL statement: SELECT x, CAST(x AS VARCHAR) || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' FROM SYSTEM_RANGE(1, 5000000) [90108-252]; rows read 0 of 5000000; executeQuery returned after never; 1444 ms in all; heap in use at most 0 MiB (sampled); 0 chars; the process's peak resident memory 208 MiB
+== -Xmx96m h2lazy cursor 0
+h2lazy, fetch size 0, heap 96 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 12 ms; 1526 ms in all; heap in use at most 63 MiB (sampled); 233888896 chars; the process's peak resident memory 179 MiB
+== -Xmx96m sqlite cursor 0
+sqlite, fetch size 0, heap 96 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 2 ms; 4011 ms in all; heap in use at most 66 MiB (sampled); 233888896 chars; the process's peak resident memory 184 MiB
+== -Xmx96m postgres cursor 0
+postgres, fetch size 0, heap 96 MiB: OutOfMemoryError: Java heap space; rows read 0 of 5000000; executeQuery returned after never; 1554 ms in all; heap in use at most 0 MiB (sampled); 0 chars; the process's peak resident memory 204 MiB
+== -Xmx96m postgres cursor 1000
+postgres, fetch size 1000, heap 96 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 313 ms; 3179 ms in all; heap in use at most 66 MiB (sampled); 233888896 chars; the process's peak resident memory 168 MiB
+== -Xmx1g postgres cursor 0
+postgres, fetch size 0, heap 1024 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 2955 ms; 3279 ms in all; heap in use at most 780 MiB (sampled); 233888896 chars; the process's peak resident memory 929 MiB
+== -Xmx1g h2 cursor 0
+h2, fetch size 0, heap 1024 MiB: whole; rows read 5000000 of 5000000; executeQuery returned after 2773 ms; 2957 ms in all; heap in use at most 845 MiB (sampled); 233888896 chars; the process's peak resident memory 1002 MiB

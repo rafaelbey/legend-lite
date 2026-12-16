@@ -1,5 +1,6 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
 import com.legend.testbackend.StorelessRuntime;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
@@ -9,8 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.List;
 
 import static com.legend.integration.MetamodelMappingStoreTest.BY_ID;
@@ -30,29 +29,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class MetamodelMappingStoreAssertsTest {
 
-    private Connection connection;
+    private Sessions.Session connection;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = LaneFloor.backend().open();
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         connection.close();
     }
 
-    private Lean.Result run(String query) throws SQLException {
+    private Lean.Result run(String query) {
         return Program.last(StorelessRuntime.with(MODEL, LaneFloor.backend().type()), query, StorelessRuntime.RUNTIME, connection);
     }
 
-    private List<Object> values(String query) throws SQLException {
+    private List<Object> values(String query) {
         return run(query).values();
     }
 
     @Test
     @DisplayName("THE WITNESS testMainTableForB1: two mappings' main tables compared as rows in the database")
-    void witnessMainTableForB1() throws SQLException {
+    void witnessMainTableForB1() {
         String witness = "{| let mainTable = ext::B1Mapping->" + BY_ID
                 + "('b1')->cast(@" + ROOT_SET + ")->map(x|$x->" + MAIN_TABLE + "());"
                 + " let superMappingMainTable = ext::AMapping->" + BY_ID

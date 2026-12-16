@@ -136,12 +136,14 @@ public final class LiteV1Planning {
      * name, kind {@code request} (spec §4; the orchestrator's ruling of 2026-11-17: until then it defaulted to json, G7).
      * Either format answers the run's id beside it, the header {@link #EXECUTION_HEADER}: the id each of the run's
      * statements binds, so the caller finds the run in the database's own log (the one-edition program's L7, census C35,
-     * the user's ruling of 2026-12-03, "Yes on run id": the id a fact of every answer).
+     * the user's ruling of 2026-12-03, "Yes on run id": the id a fact of every answer). The Arrow answer is written to
+     * {@code response} as the run makes it, its id the response's header ({@link LiteV1Api.Response}: the Arrow data
+     * path's P0, 2026-12-07; until then held whole and answered as bytes); the JSON answer is this method's.
      */
-    public static Answer queryRun(String body, Runner runner, Models models) {
-        java.io.ByteArrayOutputStream arrow = new java.io.ByteArrayOutputStream();
+    public static Answer queryRun(String body, Runner runner, Models models, LiteV1Api.Response response) {
         boolean[] asArrow = {false};
         java.util.UUID[] ran = {null};
+        var streamed = new java.util.concurrent.atomic.AtomicReference<ShapedArrow>();
         Answer answered = LiteV1Api.answer(() -> {
             Json.Obj request = LiteV1Api.read(body, "a query/run request", Set.of("params"),
                     "model", "query", "runtime", "format");
@@ -155,10 +157,17 @@ public final class LiteV1Planning {
             return models.with(LiteV1Api.text(request, "model"), ctx -> {
                 com.legend.TypedQuery typed = com.legend.Compiler.query(ctx, query);
                 Answered rows = new Answered();
-                ShapedArrow shaped = asArrow[0] ? new ShapedArrow(arrow) : null;
+                ShapedArrow shaped = asArrow[0] ? new ShapedArrow(response) : null;
+                if (shaped != null) {
+                    streamed.set(shaped);
+                }
                 try {
                     runner.run(typed, runtime, values, new com.legend.result.Output.Rows(shaped != null ? shaped
                             : rows));
+                    if (shaped != null) {
+                        // the run ended, every statement of it: the answer said whole (step 7)
+                        shaped.whole();
+                    }
                 } catch (java.io.IOException e) {
                     throw new java.io.UncheckedIOException(e);
                 }
@@ -168,11 +177,16 @@ public final class LiteV1Planning {
             });
         });
         if (answered.status() != 200) {
+            ShapedArrow shaped = streamed.get();
+            if (shaped != null) {
+                // a run that failed once its answer began: the answer says so at its end, then is cut (step 7)
+                shaped.failed(answered);
+            }
             return answered;
         }
-        Map<String, String> headers = Map.of(EXECUTION_HEADER, ran[0].toString());
-        return asArrow[0] ? Answer.bytes(200, arrow.toByteArray(), ARROW, headers)
-                : new Answer(200, answered.json(), answered.contentType(), null, headers);
+        return asArrow[0] ? Answer.written()
+                : new Answer(200, answered.json(), answered.contentType(), null,
+                        Map.of(EXECUTION_HEADER, ran[0].toString()));
     }
 
     /**
@@ -289,43 +303,123 @@ public final class LiteV1Planning {
     /**
      * {@code query/run}'s ARROW ANSWER (spec §4): one IPC stream of typed columns ({@code result.ArrowWriter}, the plan's
      * facts as each field's metadata), the answer's shape in the stream's metadata ({@code legend.shape}) -- what the JSON
-     * answer says as {@code shape}. A receiver of the run's; it decides nothing.
+     * answer says as {@code shape}. Written to the response as the run makes it (the Arrow data path's P0, 2026-12-07):
+     * the response opened once the run tells the answer, its id the response's header. A receiver of the run's; it
+     * decides nothing.
+     *
+     * <p>EVERY ANSWER ENDS BY SAYING WHETHER IT IS WHOLE (the serving path's step 7, D15; issue #171's proposal): after
+     * Arrow's own end marker, the answer's status, one JSON object in UTF-8 -- {@code {"end":"whole","rows":N}} once
+     * the run has ended, {@code {"end":"failed","rows":N,"error":{kind, message, where?, raise?}}} for a run that failed
+     * once its stream began (the rows written before it; the error lite's refusal) -- and nothing after it. Arrow's
+     * readers stop at the end marker and never read it (measured, {@code HOMEWORK.md} 24), so a client that does not
+     * look for it reads the answer as before; one that does finds it after the last {@code ffffffff00000000} of the
+     * body (UTF-8 has no {@code ff} byte). A failed answer is still cut (no terminal chunk), so a client that reads no
+     * status cannot take it for whole; one that fails while the server still holds its first bytes is answered as its
+     * refusal, as before. The run's id stays the response's header, so a whole answer's bytes are the same from one
+     * run to the next.
      */
     static final class ShapedArrow implements com.legend.result.ResultSink {
         /** The stream's metadata, its shape once the run tells it. */
         private final Map<String, String> told = new java.util.LinkedHashMap<>();
-        private final com.legend.result.ArrowWriter writer;
+        private final LiteV1Api.Response response;
+        /** The response's body and its writer, once the run tells the answer and the response is opened. */
+        private @com.legend.base.Nullable Opened opened;
         /** The run the answer is of, once it is told. */
         private java.util.@com.legend.base.Nullable UUID execution;
+        /** The rows written so far. */
+        private long rows;
+        /** How far the stream went. */
+        private Stage stage = Stage.OPENED;
 
-        ShapedArrow(java.io.OutputStream out) {
-            this.writer = new com.legend.result.ArrowWriter(out, columns -> {
-                if (!told.containsKey("legend.shape")) {
-                    throw new IllegalStateException("the run told its columns before its answer's shape");
-                }
-                return told;
-            });
+        /** The response's body, and the writer of the stream onto it. */
+        private record Opened(java.io.OutputStream body, com.legend.result.ArrowWriter writer) {
+        }
+
+        /** How far the stream went: opened (or not yet), its schema written (an ending can follow it), Arrow's end
+         *  marker written, the status written. */
+        private enum Stage { OPENED, FRAMED, ENDED, SAID }
+
+        ShapedArrow(LiteV1Api.Response response) {
+            this.response = response;
         }
 
         @Override
         public void answers(com.legend.result.Answer answer) {
             execution = answer.execution();
             told.put("legend.shape", answer.shape().name());
+            try {
+                java.io.OutputStream body = response.open(ARROW, Map.of(EXECUTION_HEADER,
+                        answer.execution().toString()));
+                opened = new Opened(body, new com.legend.result.ArrowWriter(body, told));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+
+        private Opened opened() {
+            return java.util.Objects.requireNonNull(opened, "the run told its columns before its answer");
         }
 
         @Override
-        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns) throws java.io.IOException {
-            writer.columns(columns);
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                List<com.legend.result.Batch.Unit> units) throws java.io.IOException {
+            opened().writer().columns(columns, units);
+            stage = Stage.FRAMED;
         }
 
         @Override
         public void batch(com.legend.result.Batch batch) throws java.io.IOException {
-            writer.batch(batch);
+            opened().writer().batch(batch);
+            rows += batch.size();
         }
 
         @Override
         public void end() throws java.io.IOException {
-            writer.end();
+            opened().writer().end();
+            stage = Stage.ENDED;
+        }
+
+        /** The run ended: the answer's status after its end marker, whole. */
+        void whole() throws java.io.IOException {
+            if (stage != Stage.ENDED) {
+                throw new IllegalStateException("the run ended and its answer did not (" + stage + ")");
+            }
+            say("whole", null);
+        }
+
+        /** The run failed, {@code refusal} its error: where the stream began and some of it has gone to the client,
+         *  Arrow's end marker if it has not gone, then the status, failed. Where none of the body has gone (the host
+         *  still holds it, {@link LiteV1Api.Response#sent}), nothing is written: the host answers the refusal whole,
+         *  and an ending written into the held bytes could push them out as a 200. Where the stream cannot be written
+         *  (its client left, or a write failed), nothing: the cut alone says it. */
+        void failed(Answer refusal) {
+            if (stage == Stage.OPENED || stage == Stage.SAID || !response.sent()) {
+                // nothing of the stream was written or none of it has gone (the refusal is answered whole), or the
+                // status went already
+                return;
+            }
+            try {
+                if (stage == Stage.FRAMED) {
+                    opened().writer().end();
+                    stage = Stage.ENDED;
+                }
+                say("failed", Json.parse(refusal.json()));
+            } catch (java.io.IOException e) {
+                // the stream is broken: the answer is cut with nothing more written
+            }
+        }
+
+        private void say(String end, Json.@com.legend.base.Nullable Node error) throws java.io.IOException {
+            Map<String, Object> status = new java.util.LinkedHashMap<>();
+            status.put("end", end);
+            status.put("rows", rows);
+            if (error != null) {
+                status.put("error", error);
+            }
+            java.io.OutputStream body = opened().body();
+            body.write(Json.toCompact(status).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            body.flush();
+            stage = Stage.SAID;
         }
     }
 
@@ -351,7 +445,8 @@ public final class LiteV1Planning {
         }
 
         @Override
-        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> answered) {
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> answered,
+                List<com.legend.result.Batch.Unit> units) {
             columns.addAll(answered);
             answer.put("columns", answered.stream().map(c -> {
                 Map<String, Object> column = new java.util.LinkedHashMap<>();

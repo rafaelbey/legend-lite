@@ -3,16 +3,14 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -106,12 +104,12 @@ class StackShapeWitnessTest {
             Runtime w::RT { mappings: [w::Products]; }
             """.formatted(UNION_OP, UNION_OP, UNION_OP, UNION_OP, UNION_OP, UNION_OP);
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE O1 (ID INTEGER, prodFk INTEGER)");
             st.execute("INSERT INTO O1 VALUES (10, 1), (11, 200)");
             st.execute("CREATE TABLE O2 (ID INTEGER, prodFk INTEGER)");
@@ -130,7 +128,7 @@ class StackShapeWitnessTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
@@ -138,14 +136,14 @@ class StackShapeWitnessTest {
         return ResolvedSql.of(MODEL, query);
     }
 
-    private List<String> rows(String mapping, String prop) throws SQLException {
+    private List<String> rows(String mapping, String prop) {
         String sql = sqlOf("|w::Order.all()->project([o|$o.id, o|$o." + prop + ".name], ['oid', 'name'])"
                 + "->from(w::" + mapping + ", w::RT)");
         List<String> out = new ArrayList<>();
-        try (Statement st = conn.createStatement();
-             ResultSet rs = st.executeQuery(sql + " ORDER BY 1, 2")) {
+        try (Fixture st = Fixture.on(conn);
+             Fixture.Read rs = st.read(sql + " ORDER BY 1, 2")) {
             while (rs.next()) {
-                out.add(rs.getObject(1) + "|" + rs.getObject(2));
+                out.add(rs.value(1) + "|" + rs.value(2));
             }
         }
         return out;
@@ -153,7 +151,7 @@ class StackShapeWitnessTest {
 
     @Test
     @DisplayName("W-a R-key: a NON-modeled target key is per set — every pin honoured")
-    void nonModeledTargetKeyHonoursPins() throws SQLException {
+    void nonModeledTargetKeyHonoursPins() {
         // key2 is not a property of Product: o1 matches P1 by key2 only,
         // o2 matches P2 by key2 only (P1.key2 = 200 and P2.key2 = 200 both
         // exist — a cross-match would double the rows)
@@ -163,7 +161,7 @@ class StackShapeWitnessTest {
 
     @Test
     @DisplayName("W-b R-key + R-target: a MODELED key over three arms, two pinned to one set")
-    void modeledKeyCrossMatchesEveryTargetArm() throws SQLException {
+    void modeledKeyCrossMatchesEveryTargetArm() {
         // id is a property of Product: the target sets {p1, p2} union and
         // `id` is one column — every order matches every product arm by value
         assertEquals(List.of("10|P1-a", "10|P2-a", "11|null", "20|P1-a", "20|P2-a", "21|null",
@@ -172,7 +170,7 @@ class StackShapeWitnessTest {
 
     @Test
     @DisplayName("W-c R-key: an arm without a route makes every key per set")
-    void armWithoutRouteMakesEveryKeyPerSet() throws SQLException {
+    void armWithoutRouteMakesEveryKeyPerSet() {
         // o3 has no product route: avoidModeledProperties — o1's modeled `id`
         // becomes per-set, so o1 matches P1 only (not P2's id 1)
         assertEquals(List.of("10|P1-a", "11|null", "30|null"),
@@ -181,7 +179,7 @@ class StackShapeWitnessTest {
 
     @Test
     @DisplayName("W-d R-target: two pins into a PLAIN class resolve to its root only")
-    void twoPinsIntoPlainClassKeepTheRootOnly() throws SQLException {
+    void twoPinsIntoPlainClassKeepTheRootOnly() {
         // Thing's root is q1; q2's pin is not among the resolved sets → dead
         assertEquals(List.of("10|Q1-a", "11|null", "20|null", "21|null"),
                 rows("PlainTwoPins", "thing"));
@@ -189,7 +187,7 @@ class StackShapeWitnessTest {
 
     @Test
     @DisplayName("W-e R-target: ONE distinct pin to a non-root set is honoured")
-    void oneNonRootPinIsHonoured() throws SQLException {
+    void oneNonRootPinIsHonoured() {
         // every arm pins q2: one distinct id resolves to q2, root or not
         assertEquals(List.of("10|Q2-a", "11|null", "20|Q2-a", "21|null"),
                 rows("PlainOneNonRootPin", "thing"));

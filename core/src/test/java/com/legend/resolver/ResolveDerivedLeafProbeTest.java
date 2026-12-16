@@ -3,6 +3,8 @@
 
 package com.legend.resolver;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.Lean;
 
 import com.legend.testbackend.TestBackends;
@@ -11,9 +13,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -60,12 +59,12 @@ class ResolveDerivedLeafProbeTest {
             Runtime q::RT { mappings: [q::M]; connections: [ q::DB: [ c0: q::DBDuckDB ] ]; }
             """;
 
-    private static Connection conn;
+    private static Sessions.Session conn;
 
     @BeforeAll
-    static void setUp() throws SQLException {
-        conn = TestBackends.platform().open();
-        try (Statement st = conn.createStatement()) {
+    static void setUp() {
+        conn = TestBackends.platform().openSession();
+        try (Fixture st = Fixture.on(conn)) {
             st.execute("CREATE TABLE ProductTable (id INTEGER, name VARCHAR(200),"
                     + " type VARCHAR(200), from_z DATE, thru_z DATE)");
             st.execute("CREATE TABLE ClassificationTable (type VARCHAR(200),"
@@ -80,13 +79,13 @@ class ResolveDerivedLeafProbeTest {
     }
 
     @AfterAll
-    static void tearDown() throws SQLException {
+    static void tearDown() {
         conn.close();
     }
 
     @Test
     @DisplayName("derived leaf with dated nav + generated-date read = child computation")
-    void derivedLeafDatedNav() throws SQLException {
+    void derivedLeafDatedNav() {
         String query = "q::Product.all(%2015-08-20)"
                 + "->graphFetch(#{q::Product{name, classificationTypeStr()}}#)"
                 + "->serialize(#{q::Product{name, classificationTypeStr()}}#)"

@@ -55,10 +55,10 @@ class PlanMakerDuckDbTest {
         var type = ConnectionPlans.type(DUCKDB);
         var file = new ExecutionPlan.Database.Declared(new com.legend.executionplan.Connection("t::File", null, type,
                 new com.legend.executionplan.ConnectionSpecification.LocalFile("/tmp/t.duckdb"),
-                new com.legend.executionplan.AuthenticationSpec.NoAuth()), null);
+                new com.legend.executionplan.AuthenticationSpec.NoAuth(), null), null);
         var memory = new ExecutionPlan.Database.Declared(new com.legend.executionplan.Connection("t::Memory", null, type,
                 new com.legend.executionplan.ConnectionSpecification.InMemory(),
-                new com.legend.executionplan.AuthenticationSpec.NoAuth()), null);
+                new com.legend.executionplan.AuthenticationSpec.NoAuth(), null), null);
         assertEquals(List.of("SET TimeZone='UTC'"), Targets.repeatable(file, dialect).session());
         assertEquals(List.of("SET TimeZone='UTC'", "SET threads TO 1"), Targets.repeatable(memory, dialect).session());
     }

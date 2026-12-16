@@ -99,9 +99,13 @@ node_test(
         # as $(rlocationpath) needs it
         ":lite_server",
         ":legend_server",
+        "//duckdb:library",
     ],
     entry_point = "test/lite.test.ts",
-    env = {"LEGEND_SERVER": "$(rlocationpath :legend_server)"},
+    env = {
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+        "LEGEND_SERVER": "$(rlocationpath :legend_server)",
+    },
 )
 
 # The one suite, one target: the page's module, legend-lite's server and Python's saved queries (the native library's,
@@ -124,6 +128,8 @@ js_library(
     data = [
         ":legend_server",
         "//core:server",
+        # DuckDB's C library, the server's (--duckdb-library, from LEGEND_DUCKDB_LIBRARY: the serving path's step 8f)
+        "//duckdb:library",
     ],
     # engine-client: lite API v1's server conformance reader (2026-11-17, the HOST stream)
     visibility = ["//datacube:__pkg__", "//engine-client:__pkg__"],

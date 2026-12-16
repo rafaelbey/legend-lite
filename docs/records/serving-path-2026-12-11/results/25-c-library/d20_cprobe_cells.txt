@@ -1,0 +1,11 @@
+== 4. a streamed read of 10000000 rows, four columns, through the Arrow export ==
+  round 0: 999 ms (10000000 rows)
+  round 1: 1094 ms (10000000 rows)
+  round 2: 1011 ms (10000000 rows)
+  round 3: 1009 ms (10000000 rows)
+== 4b. the same, every cell decoded into a Java value (a long, a double, a String, a LocalDateTime) ==
+== 4. a streamed read of 10000000 rows, four columns, through the Arrow export ==
+  round 0: 1510 ms (10000000 rows)
+  round 1: 1329 ms (10000000 rows)
+  round 2: 1091 ms (10000000 rows)
+  round 3: 1030 ms (10000000 rows)

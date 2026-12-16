@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import com.legend.error.NotImplementedException;
+import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.AuthenticationSpec;
 import com.legend.model.ConnectionDefinition;
 import com.legend.model.ConnectionDefinition.DatabaseType;
@@ -21,9 +22,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Every database's sessions, as its connector answers them (the dialect program's Phase 5, 2026-10-16, the audit of the
@@ -121,7 +124,8 @@ class ConnectorsTest {
         Function<String, String> server = prefix -> spec instanceof ConnectionSpecification.StaticDatasource s
                 ? "url " + prefix + s.host() + ":" + s.port() + "/" + s.database() : refused;
         return switch (type) {
-            case DuckDB -> fileOrHeld.apply("jdbc:duckdb:");
+            // its file by path: read through its C library, no JDBC URL (the serving path's phase 6, 2026-12-15)
+            case DuckDB -> fileOrHeld.apply("");
             case SQLite -> fileOrHeld.apply("jdbc:sqlite:");
             case H2 -> switch (spec) {
                 case ConnectionSpecification.LocalFile f -> "url jdbc:h2:file:" + f.path();
@@ -240,9 +244,19 @@ class ConnectorsTest {
                 // its private instance is a session of its own database, whose errors carry their raise: no read-back
                 // declared by any target (the plan's since C2, 2026-11-12), so the seam reads nothing back after a
                 // failure (JdbcStatements.held)
-                try (Connection c = Connectors.of(com.legend.planner.ConnectionPlans.type(type)).openPrivate(
-                        com.legend.testbackend.TestBackends.settings(type))) {
-                    assertSame(Connectors.of(com.legend.planner.ConnectionPlans.type(type)), Connectors.of(c));
+                DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(type));
+                if (type == DatabaseType.DuckDB) {
+                    // DuckDB's is read through its C library (the serving path's phase 6, 2026-12-15): a session with no
+                    // JDBC connection, and a JDBC one refused by name
+                    try (Sessions.Session s = connector.privateSession(com.legend.testbackend.TestBackends.settings(type))) {
+                        assertNotNull(DuckDbSessions.duckOf(s));
+                    }
+                    assertThrows(IllegalStateException.class,
+                            () -> connector.openPrivate(com.legend.testbackend.TestBackends.settings(type)));
+                    continue;
+                }
+                try (Connection c = connector.openPrivate(com.legend.testbackend.TestBackends.settings(type))) {
+                    assertSame(connector, Connectors.of(c));
                     assertNull(JdbcStatements.held(c, new SessionState(), new java.sql.SQLException("the statement's")));
                 }
             } else {
@@ -276,31 +290,137 @@ class ConnectorsTest {
         }
     }
 
-    /** The four driver facts each connector answers ({@code DatabaseConnector.decoding}; D72, 2026-10-30, the facts
+    /** The driver facts each connector answers ({@code DatabaseConnector.decoding}; D72, 2026-10-30, the facts
      *  the dialect's four hooks held until then, carried: the D72 audit asked that they be pinned, since nothing had
      *  pinned the hooks). Positional, so a swapped argument shows here. The eleven JDBC connectors; MongoDB's
      *  statements read no JDBC row. */
     @Test
     void eachConnectorAnswersItsDriversDecodeFacts() {
-        DatabaseConnector.Decoding dflt = new DatabaseConnector.Decoding(true, false, false, false, true);
+        DatabaseConnector.Decoding dflt = new DatabaseConnector.Decoding(true, false, false, false, false, true);
         Map<DatabaseType, DatabaseConnector.Decoding> expected = new LinkedHashMap<>();
         // (ClickHouse's no transaction is takesTransactions's, its decoding the default: the correctness audit of PR
         // #81, 2026-11-13, removed the field that repeated it)
-        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.SQLite, DatabaseType.Postgres, DatabaseType.MariaDB,
+        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.Postgres, DatabaseType.MariaDB,
                 DatabaseType.MySQL, DatabaseType.ClickHouse)) {
             expected.put(t, dflt);
         }
+        // SQLite types each cell, not each column: no column of it is read by a typed getter (the audit of the
+        // serving path's phase 5, 2026-12-15)
+        expected.put(DatabaseType.SQLite, new DatabaseConnector.Decoding(true, false, false, false, true, true));
         // no java.time re-fetch (the drivers refuse getObject(int, LocalDateTime.class); a BC date-time is designed)
-        expected.put(DatabaseType.Databricks, new DatabaseConnector.Decoding(false, false, false, false, true));
-        expected.put(DatabaseType.Snowflake, new DatabaseConnector.Decoding(false, false, false, false, false));
+        expected.put(DatabaseType.Databricks, new DatabaseConnector.Decoding(false, false, false, false, false, true));
+        expected.put(DatabaseType.Snowflake, new DatabaseConnector.Decoding(false, false, false, false, false, false));
         // a decimal's trailing zeros dropped by the driver (BIGNUMERIC '3.0' reads 3), padded back to the slot's scale
-        expected.put(DatabaseType.BigQuery, new DatabaseConnector.Decoding(true, true, false, false, true));
+        expected.put(DatabaseType.BigQuery, new DatabaseConnector.Decoding(true, true, false, false, false, true));
         // JSON spells a non-finite double as a bare token
-        expected.put(DatabaseType.DuckDB, new DatabaseConnector.Decoding(true, false, false, true, true));
+        expected.put(DatabaseType.DuckDB, new DatabaseConnector.Decoding(true, false, false, true, false, true));
         // a failed statement's result opens with no columns, its error on the first read
-        expected.put(DatabaseType.Trino, new DatabaseConnector.Decoding(true, false, true, false, true));
+        expected.put(DatabaseType.Trino, new DatabaseConnector.Decoding(true, false, true, false, false, true));
         for (Map.Entry<DatabaseType, DatabaseConnector.Decoding> e : expected.entrySet()) {
             assertEquals(e.getValue(), Connectors.of(com.legend.planner.ConnectionPlans.type(e.getKey())).decoding(), e.getKey().toString());
+        }
+    }
+
+    /** Whether the typed read asks each connector's driver a result column's type name
+     *  ({@code DatabaseConnector.namesResultTypes}): every JDBC connector but PostgreSQL's, whose driver answers one
+     *  by reading the catalog (the audit of the serving path's phase 5, 2026-12-15). */
+    @Test
+    void eachConnectorSaysWhetherItsDriverIsAskedATypesName() {
+        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.SQLite, DatabaseType.Postgres, DatabaseType.MariaDB,
+                DatabaseType.MySQL, DatabaseType.ClickHouse, DatabaseType.Databricks, DatabaseType.Snowflake,
+                DatabaseType.BigQuery, DatabaseType.DuckDB, DatabaseType.Trino)) {
+            assertEquals(t != DatabaseType.Postgres,
+                    Connectors.of(com.legend.planner.ConnectionPlans.type(t)).namesResultTypes(), t.toString());
+        }
+    }
+
+    /** A column's type name is asked of the driver only where it decides how the column is read (a column reported
+     *  BIGINT: whether it is a signed 64-bit integer; a timestamp, of a connector that names units), and never of a
+     *  driver that answers it by a statement of its own to the database (PostgreSQL's: the audit of the serving
+     *  path's phase 5, 2026-12-15, should-fix 1; until then every column of every typed read was asked). The
+     *  questions the read asks are recorded on an H2 result's metadata, any driver's standing for every one. */
+    @Test
+    void aTypesNameIsAskedOnlyWhereItDecides_andNeverOfADriverThatAsksItsDatabase() throws Exception {
+        String sql = "SELECT CAST(7 AS BIGINT) AS N, CAST(3 AS INTEGER) AS I, 'x' AS S,"
+                + " TIMESTAMP '2024-01-02 10:30:00' AS TS";
+        List<ExecutionPlan.Column> cols = List.of(JdbcDecodeCases.col("N", "Integer", "BIGINT"),
+                JdbcDecodeCases.col("I", "Integer", "INTEGER"), JdbcDecodeCases.col("S", "String", "VARCHAR"),
+                JdbcDecodeCases.col("TS", "DateTime", "TIMESTAMP"));
+        DatabaseConnector.Decoding driver = new DatabaseConnector.Decoding(true, false, false, false, false, true);
+        Map<String, List<Integer>> expected = new java.util.LinkedHashMap<>();
+        expected.put("none", List.of(1));                    // no connector: the BIGINT's name; no unit is named
+        expected.put("Postgres", List.of());                 // its driver would ask the catalog
+        expected.put("DuckDB", List.of(1, 4));               // and the timestamp's, whose unit it names
+        Map<String, DatabaseConnector> connectors = new java.util.LinkedHashMap<>();
+        connectors.put("none", null);
+        connectors.put("Postgres", PostgresConnector.INSTANCE);
+        connectors.put("DuckDB", DuckDbConnector.INSTANCE);
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(
+                "jdbc:h2:mem:connectors_names" + com.legend.testbackend.TestBackends.h2UrlSettings())) {
+            for (Map.Entry<String, DatabaseConnector> e : connectors.entrySet()) {
+                List<Integer> named = new java.util.ArrayList<>();
+                List<String> calls = new java.util.ArrayList<>();
+                try (java.sql.Statement st = c.createStatement(); java.sql.ResultSet real = st.executeQuery(sql)) {
+                    java.sql.ResultSetMetaData md = real.getMetaData();
+                    java.sql.ResultSetMetaData asked = (java.sql.ResultSetMetaData) java.lang.reflect.Proxy
+                            .newProxyInstance(ConnectorsTest.class.getClassLoader(),
+                                    new Class<?>[] {java.sql.ResultSetMetaData.class}, (proxy, method, args) -> {
+                                        if (method.getName().equals("getColumnTypeName")) {
+                                            named.add((Integer) args[0]);
+                                        }
+                                        try {
+                                            return method.invoke(md, args);
+                                        } catch (java.lang.reflect.InvocationTargetException x) {
+                                            throw x.getCause();
+                                        }
+                                    });
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(cols, cols, driver, asked, e.getValue());
+                    com.legend.result.Batch.Builder filling = reader.builder(4);
+                    java.sql.ResultSet rs = (java.sql.ResultSet) java.lang.reflect.Proxy.newProxyInstance(
+                            ConnectorsTest.class.getClassLoader(), new Class<?>[] {java.sql.ResultSet.class},
+                            (proxy, method, args) -> {
+                                calls.add(method.getName());
+                                try {
+                                    return method.invoke(real, args);
+                                } catch (java.lang.reflect.InvocationTargetException x) {
+                                    throw x.getCause();
+                                }
+                            });
+                    assertTrue(rs.next());
+                    reader.fill(rs, filling);
+                    com.legend.result.Batch read = filling.build();
+                    assertEquals(7L, read.get(0, 0), e.getKey());
+                    assertEquals(3L, read.get(0, 1), e.getKey());
+                    assertEquals("x", read.get(0, 2), e.getKey());
+                    assertEquals(com.legend.values.PureDateLiteral.parse("2024-01-02T10:30:00.000000000"), read.get(0, 3), e.getKey());
+                }
+                assertEquals(expected.get(e.getKey()), named, e.getKey());
+                // the BIGINT and the INTEGER are read by the typed getter either way
+                assertEquals(2, calls.stream().filter(m -> m.equals("getLong")).count(), e.getKey() + " " + calls);
+            }
+        }
+    }
+
+    /** The rows each connector's driver fetches at a time ({@code DatabaseConnector.fetchRows}), and whether it reads
+     *  them only inside a transaction ({@code fetchesInTransaction}; the serving path's step 4, PR #275, whose audit
+     *  asked that each be pinned, and D10, ruled 2026-12-13): MariaDB's answers read as a cursor, 1,000 rows a fetch,
+     *  in autocommit; PostgreSQL's 1,000 rows a fetch inside a transaction; every other JDBC connector 0, its driver's
+     *  own way, each connector's javadoc saying why. MongoDB's statements read no JDBC row, and its connector is not
+     *  on this test's class path. */
+    @Test
+    void eachConnectorDeclaresTheRowsItsDriverFetchesAtATime() {
+        Map<DatabaseType, String> expected = new LinkedHashMap<>();
+        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.SQLite, DatabaseType.MySQL,
+                DatabaseType.ClickHouse, DatabaseType.Databricks, DatabaseType.Snowflake, DatabaseType.BigQuery,
+                DatabaseType.DuckDB, DatabaseType.Trino)) {
+            expected.put(t, "0");
+        }
+        expected.put(DatabaseType.MariaDB, "1000");
+        expected.put(DatabaseType.Postgres, "1000 in a transaction");
+        for (Map.Entry<DatabaseType, String> e : expected.entrySet()) {
+            DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(e.getKey()));
+            assertEquals(e.getValue(), connector.fetchRows() + (connector.fetchesInTransaction() ? " in a transaction"
+                    : ""), e.getKey().toString());
         }
     }
 

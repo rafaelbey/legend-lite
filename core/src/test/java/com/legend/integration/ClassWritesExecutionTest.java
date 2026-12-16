@@ -3,15 +3,14 @@
 
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import com.legend.testbackend.TestBackend;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,7 +61,7 @@ class ClassWritesExecutionTest {
     @Test
     void whatIsNotDirectIsRefusedByName() throws Exception {
         var backend = LaneFloor.backend();
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER, FIRM_ID INTEGER)");
             Exception filtered = assertThrows(Exception.class, () -> count(backend, c,
                     "|#TDS\nk, name\n1, a\n#->meta::legend::lite::writeInstances(c::Adult, ~k)"));
@@ -104,7 +103,7 @@ class ClassWritesExecutionTest {
     @Test
     void anEmbeddedPropertysSubPropertiesAreItsColumns() throws Exception {
         var backend = LaneFloor.backend();
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE EVENT (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SPAN_FROM INTEGER, SPAN_TO INTEGER)");
             String model = EMBEDDED.formatted(backend.connectionBody());
             assertEquals(1L, java.util.Objects.requireNonNull(Lean.run(
@@ -112,11 +111,11 @@ class ClassWritesExecutionTest {
             assertEquals(1L, java.util.Objects.requireNonNull(Lean.run(
                     model, "|#TDS\nk, a, b\n1, 3, 4\n#->rename(~a, ~'span.start')->rename(~b, ~'span.stop')"
                     + "->meta::legend::lite::mergeInstances(e::Event, ~k)", "e::RT", c)).one());
-            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+            try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read(
                     "SELECT ID, NAME, SPAN_FROM, SPAN_TO FROM EVENT")) {
                 assertTrue(rs.next());
-                assertEquals("1|a|3|4", rs.getInt(1) + "|" + rs.getString(2) + "|" + rs.getInt(3) + "|"
-                        + rs.getInt(4));
+                assertEquals("1|a|3|4", (int) rs.integer(1) + "|" + rs.text(2) + "|" + (int) rs.integer(3) + "|"
+                        + (int) rs.integer(4));
             }
             Exception lacking = assertThrows(Exception.class, () -> Lean.run(model,
                     "|#TDS\nk, a\n1, 3\n#->rename(~a, ~'span.nope')->meta::legend::lite::mergeInstances(e::Event,"
@@ -128,7 +127,7 @@ class ClassWritesExecutionTest {
 
     /** Every check, on {@code backend}'s own workspace. */
     static void writes(TestBackend backend) throws Exception {
-        try (Connection c = backend.openWorkspace()) {
+        try (Sessions.Session c = backend.openWorkspaceSession()) {
             run(c, "CREATE TABLE PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), AGE INTEGER, FIRM_ID INTEGER)");
             run(c, "CREATE TABLE FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(20))");
             String name = backend.name();
@@ -166,24 +165,24 @@ class ClassWritesExecutionTest {
         }
     }
 
-    private static Object count(TestBackend backend, Connection c, String query) {
+    private static Object count(TestBackend backend, Sessions.Session c, String query) {
         Lean.Result r = Lean.run(MODEL.formatted(backend.connectionBody()), query, "c::RT", c);
         return java.util.Objects.requireNonNull(r).one();
     }
 
-    private static void run(Connection c, String sql) throws Exception {
-        try (Statement st = c.createStatement()) {
+    private static void run(Sessions.Session c, String sql) throws Exception {
+        try (Fixture st = Fixture.on(c)) {
             st.execute(sql);
         }
     }
 
-    private static List<String> people(Connection c) throws Exception {
+    private static List<String> people(Sessions.Session c) throws Exception {
         List<String> out = new ArrayList<>();
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+        try (Fixture st = Fixture.on(c); Fixture.Read rs = st.read(
                 "SELECT ID, NAME, AGE, FIRM_ID FROM PERSON ORDER BY ID")) {
             while (rs.next()) {
-                out.add(rs.getInt(1) + "|" + rs.getString(2) + "|" + (rs.getObject(3) == null ? "null" : rs.getInt(3))
-                        + "|" + (rs.getObject(4) == null ? "null" : rs.getInt(4)));
+                out.add((int) rs.integer(1) + "|" + rs.text(2) + "|" + (rs.value(3) == null ? "null" : (int) rs.integer(3))
+                        + "|" + (rs.value(4) == null ? "null" : (int) rs.integer(4)));
             }
         }
         return out;

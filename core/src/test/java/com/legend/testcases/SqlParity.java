@@ -17,16 +17,11 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -174,11 +169,12 @@ public final class SqlParity {
         };
     }
 
-    /** Creates and fills the tables on {@code backend}'s database as the product creates a declared table: each table as
-     *  the schema's {@link #store} declares it, rendered by the backend's dialect ({@code setup.Ddl}), and each value
-     *  bound by its YAML type. On Postgres, the database the answers were snapped on, the lanes seed upstream's own
-     *  fixture instead ({@link PostgresSeed}). */
-    public static void seed(TestBackend backend, Connection c, List<Table> tables) throws SQLException {
+    /** Creates and fills the tables on {@code backend}'s database as the product creates and loads a declared table:
+     *  each table as the schema's {@link #store} declares it, rendered by the backend's dialect ({@code setup.Ddl}),
+     *  and its rows loaded as the product loads model data ({@code setup.RowLoad}: inserts of the dialect's typed
+     *  literals, each cell by the type its column declares). On Postgres, the database the answers were snapped on,
+     *  the lanes seed upstream's own fixture instead ({@link PostgresSeed}). */
+    public static void seed(TestBackend backend, com.legend.exec.Sessions.Session c, List<Table> tables) {
         com.legend.sql.dialect.SqlDialect dialect = backend.dialect();
         Map<String, com.legend.model.DatabaseDefinition.TableDefinition> declared = new LinkedHashMap<>();
         for (var element : com.legend.Compiler.parseModel(store(tables)).elements()) {
@@ -190,64 +186,22 @@ public final class SqlParity {
         }
         for (Table t : tables) {
             var table = java.util.Objects.requireNonNull(declared.get(t.name()), t.name());
-            try (Statement s = c.createStatement()) {
+            try (com.legend.testbackend.Fixture s = com.legend.testbackend.Fixture.on(c, backend.type())) {
                 s.execute(dialect.render(new com.legend.sql.SqlDdl.DropTable(null, table.name(),
                         com.legend.setup.Ddl.quoting(table, null))));
                 s.execute(dialect.render(com.legend.setup.Ddl.createTable(table, null)));
-            }
-            fill(c, dialect.storedName(table.name(), table.quoted()), t, (ps, i, type, json) -> ps.setString(i, json));
-        }
-    }
-
-    /** How a JSON value is bound: its column's declared type ({@code JSON} or {@code JSONB}) and its text. */
-    public interface JsonBinding {
-        void bind(PreparedStatement ps, int i, String type, String json) throws SQLException;
-    }
-
-    /** Fills {@code t}'s rows into {@code target} (the table as the session's SQL spells it), each value bound as
-     *  upstream's {@code SchemaManager} binds it, by its YAML type: a JSON value by {@code json}. */
-    public static void fill(Connection c, String target, Table t, JsonBinding json) throws SQLException {
-        if (t.rows().isEmpty()) {
-            return;
-        }
-        String marks = String.join(", ", java.util.Collections.nCopies(t.columns().size(), "?"));
-        try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + target + " VALUES (" + marks + ")")) {
-            for (List<Object> row : t.rows()) {
-                for (int i = 0; i < row.size(); i++) {
-                    bind(ps, i + 1, row.get(i), t.columns().get(i).type().toUpperCase(Locale.ROOT), json);
+                // each cell the text its value is written as (a number's digits, true or false, a date's or a
+                // date-time's ISO text, a JSON's text), which the load writes as its column's typed literal
+                List<List<String>> rows = new ArrayList<>(t.rows().size());
+                for (List<Object> row : t.rows()) {
+                    List<String> cells = new ArrayList<>(row.size());
+                    for (Object value : row) {
+                        cells.add(value == null ? null : value.toString());
+                    }
+                    rows.add(cells);
                 }
-                ps.addBatch();
+                s.load(com.legend.setup.Ddl.metamodelRows(table, null, rows));
             }
-            ps.executeBatch();
-        }
-    }
-
-    /** One value, bound as SchemaManager binds it. */
-    private static void bind(PreparedStatement ps, int i, @com.legend.base.Nullable Object val, String type,
-            JsonBinding json) throws SQLException {
-        if (val == null) {
-            ps.setNull(i, java.sql.Types.NULL);
-        } else if (val instanceof Integer n) {
-            ps.setInt(i, n);
-        } else if (val instanceof Long n) {
-            ps.setLong(i, n);
-        } else if (val instanceof Double d) {
-            ps.setDouble(i, d);
-        } else if (val instanceof Boolean b) {
-            ps.setBoolean(i, b);
-        } else if (type.contains("DATE") && !type.contains("TIMESTAMP")) {
-            // (the JDK's LocalDate, its proleptic Gregorian calendar: java.sql.Date's is Julian before 1582, so the
-            // year 1 would move)
-            ps.setObject(i, java.time.LocalDate.parse(val.toString()));
-        } else if (type.contains("TIMESTAMP")) {
-            ps.setTimestamp(i, java.sql.Timestamp.valueOf(val.toString()));
-        } else if (type.contains("TIME")) {
-            // a time of day: bound as the JDK's (DuckDB's and pgjdbc's TIME)
-            ps.setObject(i, java.time.LocalTime.parse(val.toString()));
-        } else if (type.contains("JSON")) {
-            json.bind(ps, i, type, val.toString());
-        } else {
-            ps.setString(i, val.toString());
         }
     }
 
@@ -433,32 +387,6 @@ public final class SqlParity {
      *  {@link BigDecimal}, a {@link Double}, a {@link Boolean} or a {@link String} (dates and timestamps in one
      *  spelling, {@code 2020-01-15}, {@code 2023-01-10 09:00:00}, whichever side made them). */
     public record Grid(List<String> columns, List<List<Object>> rows) {
-    }
-
-    /** A JDBC result, as upstream's {@code DirectPostgresRunner} reads one: labels, and {@code getObject} cells; a
-     *  Postgres date or timestamp as its java.time value, as legend-lite's executor reads one (2026-10-17, the
-     *  regression suite: through java.sql.Date and Timestamp a BC year lost its era, and 'infinity' was a date in the
-     *  year 292278994). */
-    public static Grid grid(ResultSet rs) throws SQLException {
-        ResultSetMetaData meta = rs.getMetaData();
-        List<String> columns = new ArrayList<>();
-        for (int i = 1; i <= meta.getColumnCount(); i++) {
-            columns.add(meta.getColumnLabel(i));
-        }
-        List<List<Object>> rows = new ArrayList<>();
-        while (rs.next()) {
-            List<Object> row = new ArrayList<>();
-            for (int i = 1; i <= columns.size(); i++) {
-                // pgjdbc's type names: a timestamptz has no LocalDateTime, and another driver's names are its own
-                row.add(cell(switch (meta.getColumnTypeName(i)) {
-                    case "date" -> rs.getObject(i, java.time.LocalDate.class);
-                    case "timestamp" -> rs.getObject(i, java.time.LocalDateTime.class);
-                    default -> rs.getObject(i);
-                }));
-            }
-            rows.add(row);
-        }
-        return new Grid(columns, rows);
     }
 
     /** A legend-lite result, read as the twin reads lite's JSON rows ({@link Lean}). */
@@ -1146,8 +1074,14 @@ public final class SqlParity {
                         : " (" + o.detail() + ")"));
             }
         }
+        // the cases' keys once: a scan of every case per ledger key was O(cases x ledger) with a regex per call, about 13 s of
+        // each #IQ lane's 100 (the CI clean sheet's profile B, 2026-12-07)
+        Set<String> caseKeys = new HashSet<>();
+        for (Case c : cases) {
+            caseKeys.add(key(c));
+        }
         for (String pinnedKey : ledger.keySet()) {
-            if (cases.stream().noneMatch(c -> key(c).equals(pinnedKey))) {
+            if (!caseKeys.contains(pinnedKey)) {
                 problems.add("GONE: " + pinnedKey + " is in the ledger and not in the corpus");
             }
         }

@@ -6,13 +6,13 @@ package com.legend.lowering;
 import com.legend.testing.Lean;
 
 import com.legend.database.Databases;
+import com.legend.exec.Sessions;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.StorelessRuntime;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -29,7 +29,7 @@ class AggOrderNullPlacementTest {
     @Test
     @DisplayName("DESC NULLS FIRST survives the toString aggregate hoist")
     void descNullsFirstInsideAggregate() throws Exception {
-        try (Connection conn = TestBackends.platform().open()) {
+        try (Sessions.Session conn = TestBackends.platform().openSession()) {
             Lean.Result r = Lean.runAt(StorelessRuntime.with("", Databases.PLATFORM),
                     "{|#TDS\n"
                     + "  p, o, i\n"

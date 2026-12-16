@@ -10,12 +10,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
 import java.io.StringWriter;
-import java.sql.Connection;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,10 +56,10 @@ class WholeResultTest {
             + "->project([p|$p.name], ['name']), m::M, s::RT.runtimeValue, [])";
 
     private static String run(com.legend.result.Output.JsonRows out, StringWriter w) throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             com.legend.Execution.run(MODEL, QUERY, "s::RT",
-                    com.legend.exec.SessionSource.given(TestSessions.over(c)),
-                    com.legend.exec.PlanSessions.of(TestSessions.over(c)), out);
+                    com.legend.exec.SessionSource.given(c),
+                    com.legend.exec.PlanSessions.of(c), out);
         }
         w.flush();
         return w.toString();
@@ -95,11 +95,11 @@ class WholeResultTest {
     @Test
     @DisplayName("CSV cannot hold an object holding a table: refused by name")
     void csvRefusesAWholeResult() throws Exception {
-        try (Connection c = TestBackends.platform().open()) {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
             com.legend.error.NotImplementedException refused = assertThrows(
                     com.legend.error.NotImplementedException.class, () -> com.legend.Execution.run(MODEL, QUERY,
-                            "s::RT", com.legend.exec.SessionSource.given(TestSessions.over(c)),
-                            com.legend.exec.PlanSessions.of(TestSessions.over(c)),
+                            "s::RT", com.legend.exec.SessionSource.given(c),
+                            com.legend.exec.PlanSessions.of(c),
                             new com.legend.result.Output.Csv(new StringWriter())));
             assertEquals("an execute(...)'s whole Result (an object holding a table) has no CSV form: answer its"
                     + " .values or its .activities instead", refused.getMessage());

@@ -10,12 +10,13 @@ import com.legend.sql.SqlDml;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
+import com.legend.testbackend.TestSessions;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
@@ -42,18 +43,18 @@ class TempTableAsTest {
 
     @Test
     void theGeneratorsSessionsHoldAQuerysRowsInATemporaryTable() throws Exception {
-        for (var db : List.<Map.Entry<SqlDialect, String>>of(Map.entry(new H2(), "jdbc:h2:mem:temp_as"),
-                Map.entry(new DuckDb(), "jdbc:duckdb:"),
-                Map.entry(new SQLite(), "jdbc:sqlite::memory:"))) {
+        for (var db : List.<Map.Entry<SqlDialect, DatabaseType>>of(Map.entry(new H2(), DatabaseType.H2),
+                Map.entry(new DuckDb(), DatabaseType.DuckDB),
+                Map.entry(new SQLite(), DatabaseType.SQLite))) {
             SqlDialect d = db.getKey();
             String name = d.getClass().getSimpleName();
-            try (Connection c = DriverManager.getConnection(db.getValue()); Statement st = c.createStatement()) {
+            try (Sessions.Session c = TestBackends.bare(db.getValue()); Fixture st = Fixture.on(c)) {
                 String create = d.render(new SqlDml.CreateTempTableAs("tdg_t", values("a")));
                 assertTrue(create.startsWith("CREATE TEMPORARY TABLE tdg_t AS "), name + ": " + create);
                 st.execute(create);
-                try (ResultSet rs = st.executeQuery("SELECT * FROM tdg_t")) {
+                try (Fixture.Read rs = st.read("SELECT * FROM tdg_t")) {
                     assertTrue(rs.next(), name);
-                    assertEquals("a", rs.getString(1), name);
+                    assertEquals("a", rs.text(1), name);
                     assertFalse(rs.next(), name);
                 }
             }
@@ -83,32 +84,26 @@ class TempTableAsTest {
         for (H2 d : List.of(new H2())) {
             String name = d.getClass().getSimpleName();
             assertTrue(d.dropsStagedTablesWithTheirTransaction(), name);
-            String url = "jdbc:h2:mem:staged_" + name;
-            try (Connection c = DriverManager.getConnection(url); Connection other = DriverManager.getConnection(url);
-                    Statement st = c.createStatement()) {
+            String database = "staged_" + name;
+            try (Sessions.Session c = TestBackends.bareH2(database); Sessions.Session other = TestBackends.bareH2(database);
+                    Fixture st = Fixture.on(c); Fixture o = Fixture.on(other)) {
                 st.execute("CREATE TABLE T (ID INTEGER)");
-                c.setAutoCommit(false);
+                TestSessions.begin(c);
                 st.execute("INSERT INTO T VALUES (1)");
                 String create = d.render(SqlDml.CreateTempTableAs.staged("legend_stage_s", values("a"),
                         List.of("v0")));
                 assertTrue(create.startsWith("CREATE LOCAL TEMPORARY TABLE legend_stage_s ON COMMIT DROP"
                         + " TRANSACTIONAL AS "), name + ": " + create);
                 st.execute(create);
-                try (ResultSet rs = st.executeQuery("SELECT * FROM legend_stage_s")) {
+                try (Fixture.Read rs = st.read("SELECT * FROM legend_stage_s")) {
                     assertTrue(rs.next(), name);
                 }
-                try (Statement o = other.createStatement(); ResultSet rs = o.executeQuery("SELECT count(*) FROM T")) {
-                    assertTrue(rs.next());
-                    assertEquals(0, rs.getInt(1), name + ": the staged table committed the program's write");
-                }
-                assertThrows(java.sql.SQLException.class,
-                        () -> other.createStatement().executeQuery("SELECT * FROM legend_stage_s"), name);
-                c.rollback();
-                try (ResultSet rs = st.executeQuery("SELECT count(*) FROM T")) {
-                    assertTrue(rs.next());
-                    assertEquals(0, rs.getInt(1), name);
-                }
-                assertThrows(java.sql.SQLException.class, () -> st.executeQuery("SELECT * FROM legend_stage_s"),
+                assertEquals(0L, o.value("SELECT count(*) FROM T"),
+                        name + ": the staged table committed the program's write");
+                assertThrows(com.legend.error.DataError.class, () -> o.read("SELECT * FROM legend_stage_s"), name);
+                TestSessions.rollback(c);
+                assertEquals(0L, st.value("SELECT count(*) FROM T"), name);
+                assertThrows(com.legend.error.DataError.class, () -> st.read("SELECT * FROM legend_stage_s"),
                         name + ": the staged table outlived its transaction");
             }
         }

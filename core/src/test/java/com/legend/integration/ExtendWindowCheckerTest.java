@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,13 +27,13 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
     @BeforeEach
-    void setUp() throws SQLException {
-        connection = backend().open();
+    void setUp() {
+        connection = backend().openSession();
         setupDatabase();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
+    void tearDown() {
         if (connection != null)
             connection.close();
     }
@@ -91,7 +90,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum via plus() — partition by grp")
-        void testSum() throws SQLException {
+        void testSum() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~newCol:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -114,7 +113,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("count via size() — partition by grp")
-        void testCount() throws SQLException {
+        void testCount() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~cnt:{p,w,r|$r.id}:y|$y->size())");
             assertEquals(10, r.rowCount());
@@ -133,7 +132,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("max via max() — partition by grp")
-        void testMax() throws SQLException {
+        void testMax() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~mx:{p,w,r|$r.id}:y|$y->max())");
             assertEquals(10, r.rowCount());
@@ -155,7 +154,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("min via min() — partition by grp")
-        void testMin() throws SQLException {
+        void testMin() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~mn:{p,w,r|$r.id}:y|$y->min())");
             assertEquals(10, r.rowCount());
@@ -177,7 +176,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("average via average() — partition by grp")
-        void testAverage() throws SQLException {
+        void testAverage() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~avg:{p,w,r|$r.id}:y|$y->average())");
             assertEquals(10, r.rowCount());
@@ -201,7 +200,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum with partition+sort — from NUMS")
-        void testSumWithPartitionAndSort() throws SQLException {
+        void testSumWithPartitionAndSort() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending()), ~total:{p,w,r|$r.v}:y|$y->plus())");
             assertEquals(5, r.rowCount());
@@ -231,7 +230,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("joinStrings with partition+sort+frame — exact PCT pattern")
-        void testJoinStringsWithFrame() throws SQLException {
+        void testJoinStringsWithFrame() {
             // Exact pattern from
             // DuckDBIntegrationTest.testOLAPAggStringWithPartitionAndOrderASCUnboundedWindow
             var r = executeRelation(TDS10 +
@@ -255,7 +254,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple window agg columns — exact PCT pattern")
-        void testMultipleWindowAggColumns() throws SQLException {
+        void testMultipleWindowAggColumns() {
             // From
             // DuckDBIntegrationTest.testOLAPAggWithPartitionAndOrderUnboundedWindowMultipleColumns
             var r = executeRelation(TDS10 +
@@ -275,7 +274,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("multiple sort columns — exact PCT pattern")
-        void testMultipleSortColumns() throws SQLException {
+        void testMultipleSortColumns() {
             // From
             // DuckDBIntegrationTest.testOLAPWithPartitionAndMultipleOrderWindowMultipleColumnsWithFilter
             var r = executeRelation(
@@ -316,7 +315,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum preserves original columns")
-        void testSumPreservesColumns() throws SQLException {
+        void testSumPreservesColumns() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~total:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(4, r.columns().size());
@@ -339,7 +338,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum entire relation via plus()")
-        void testSumAll() throws SQLException {
+        void testSumAll() {
             var r = executeRelation(TDS10 +
                     "->extend(~[newCol:c|$c.id:y|$y->plus(), other:c|$c.grp:y|$y->plus()])");
             assertEquals(10, r.rowCount());
@@ -351,7 +350,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("average entire relation")
-        void testAvgAll() throws SQLException {
+        void testAvgAll() {
             var r = executeRelation(TDS10 +
                     "->extend(~avg:c|$c.id:y|$y->average())");
             for (var row : r.rows()) {
@@ -361,7 +360,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("count entire relation")
-        void testCountAll() throws SQLException {
+        void testCountAll() {
             var r = executeRelation(TDS10 +
                     "->extend(~cnt:c|$c.id:y|$y->size())");
             for (var row : r.rows()) {
@@ -371,7 +370,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("min entire relation")
-        void testMinAll() throws SQLException {
+        void testMinAll() {
             var r = executeRelation(TDS10 +
                     "->extend(~mn:c|$c.id:y|$y->min())");
             for (var row : r.rows()) {
@@ -381,7 +380,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("max entire relation")
-        void testMaxAll() throws SQLException {
+        void testMaxAll() {
             var r = executeRelation(TDS10 +
                     "->extend(~mx:c|$c.id:y|$y->max())");
             for (var row : r.rows()) {
@@ -391,7 +390,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("preserves original columns")
-        void testPreservesColumns() throws SQLException {
+        void testPreservesColumns() {
             var r = executeRelation(TDS10 +
                     "->extend(~total:c|$c.id:y|$y->plus())");
             assertEquals(4, r.columns().size());
@@ -411,7 +410,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rowNumber — desc sort")
-        void testRowNumber() throws SQLException {
+        void testRowNumber() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             assertEquals(10, r.rowCount());
@@ -424,7 +423,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rowNumber — ascending sort")
-        void testRowNumberAsc() throws SQLException {
+        void testRowNumberAsc() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             assertEquals(10, r.rowCount());
@@ -436,7 +435,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("ntile(2) — split into 2 buckets")
-        void testNtile2() throws SQLException {
+        void testNtile2() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~bucket:{p,w,r|$p->ntile($r,2)})");
             assertEquals(10, r.rowCount());
@@ -448,7 +447,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("ntile(3)")
-        void testNtile3() throws SQLException {
+        void testNtile3() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~bucket:{p,w,r|$p->ntile($r,3)})");
             assertEquals(10, r.rowCount());
@@ -460,7 +459,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rowNumber — single-element partition")
-        void testRowNumberSinglePartition() throws SQLException {
+        void testRowNumberSinglePartition() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             // grp=0 (id=10), grp=4 (id=4), grp=5 (id=9) each have 1 row ⇒ rn=1
@@ -475,7 +474,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rowNumber preserves all columns")
-        void testRowNumberPreservesColumns() throws SQLException {
+        void testRowNumberPreservesColumns() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             assertEquals(4, r.columns().size());
@@ -484,7 +483,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rowNumber on NUMS")
-        void testRowNumberNums() throws SQLException {
+        void testRowNumberNums() {
             var r = executeRelation(NUMS +
                     "->extend(~p->over(~o->ascending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             assertEquals(5, r.rowCount());
@@ -509,7 +508,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("nth value — 2nd row by id desc")
-        void testNth() throws SQLException {
+        void testNth() {
             // Exact pattern from DuckDBIntegrationTest.testNthValueWindowFunction
             var r = executeRelation("""
                     |#TDS
@@ -526,7 +525,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lead — next row's id")
-        void testLead() throws SQLException {
+        void testLead() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~next:{p,w,r|$p->lead($r).id})");
             assertEquals(10, r.rowCount());
@@ -535,7 +534,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lag — previous row's id")
-        void testLag() throws SQLException {
+        void testLag() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~prev:{p,w,r|$p->lag($r).id})");
             assertEquals(10, r.rowCount());
@@ -544,7 +543,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lead returns null for last row in partition")
-        void testLeadLastRow() throws SQLException {
+        void testLeadLastRow() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~next:{p,w,r|$p->lead($r).id})");
             // At least some rows should have null lead (last in partition)
@@ -555,7 +554,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("lag returns null for first row in partition")
-        void testLagFirstRow() throws SQLException {
+        void testLagFirstRow() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~prev:{p,w,r|$p->lag($r).id})");
             boolean foundNull = r.rows().stream()
@@ -565,7 +564,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("first value with window")
-        void testFirst() throws SQLException {
+        void testFirst() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~fst:{p,w,r|$p->first($w,$r).name})");
             assertEquals(10, r.rowCount());
@@ -574,7 +573,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("nth on NUMS dataset")
-        void testNthNums() throws SQLException {
+        void testNthNums() {
             var r = executeRelation(NUMS +
                     "->extend(~p->over(~o->ascending()), ~nth:{p,w,r|$p->nth($w, $r, 1).v})");
             assertEquals(5, r.rowCount());
@@ -601,7 +600,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("standalone over — partition only")
-        void testPartitionOnly() throws SQLException {
+        void testPartitionOnly() {
             // From DuckDBIntegrationTest line 3475
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~total:{p,w,r|$r.id}:y|$y->plus())");
@@ -619,7 +618,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("standalone over — partition + sort")
-        void testPartitionAndSort() throws SQLException {
+        void testPartitionAndSort() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~total:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -635,7 +634,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("standalone over — partition + sort + frame")
-        void testPartitionSortFrame() throws SQLException {
+        void testPartitionSortFrame() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending(), unbounded()->rows(unbounded())), ~total:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -652,7 +651,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chaining over — partition + sort for ranking")
-        void testChainingPartAndSort() throws SQLException {
+        void testChainingPartAndSort() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})");
             assertEquals(10, r.rowCount());
@@ -665,7 +664,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("chaining over — no sort for aggregate")
-        void testChainingPartOnly() throws SQLException {
+        void testChainingPartOnly() {
             // From DuckDBIntegrationTest line 4546
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(), ~newCol:{p,w,r|$r.id}:y|$y->size())");
@@ -679,7 +678,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend in pipeline: filter → window")
-        void testFilterThenWindow() throws SQLException {
+        void testFilterThenWindow() {
             var r = executeRelation(TDS10 +
                     "->filter(x | $x.grp > 2)" +
                     "->extend(over(~grp), ~total:{p,w,r|$r.id}:y|$y->plus())");
@@ -701,7 +700,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend in pipeline: window → filter")
-        void testWindowThenFilter() throws SQLException {
+        void testWindowThenFilter() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})" +
                     "->filter(x | $x.rn == 1)");
@@ -714,7 +713,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("extend in pipeline: window → sort")
-        void testWindowThenSort() throws SQLException {
+        void testWindowThenSort() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})" +
                     "->sort(ascending(~rn))");
@@ -737,7 +736,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("unbounded frame — entire partition")
-        void testUnboundedFrame() throws SQLException {
+        void testUnboundedFrame() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(unbounded())), ~total:{p,w,r|$r.v}:y|$y->plus())");
             assertEquals(5, r.rowCount());
@@ -754,7 +753,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running sum — unbounded to current")
-        void testRunningSumFrame() throws SQLException {
+        void testRunningSumFrame() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~rs:{p,w,r|$r.v}:y|$y->plus())");
             assertEquals(5, r.rowCount());
@@ -784,7 +783,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sliding window — previous 1 to next 1")
-        void testSlidingFrame() throws SQLException {
+        void testSlidingFrame() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), (-1)->rows(1)), ~avg3:{p,w,r|$r.v}:y|$y->average())");
             assertEquals(5, r.rowCount());
@@ -804,7 +803,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("current row only — 0 to 0")
-        void testCurrentRowFrame() throws SQLException {
+        void testCurrentRowFrame() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), 0->rows(0)), ~cur:{p,w,r|$r.v}:y|$y->plus())");
             // sum of just current row = current value
@@ -817,7 +816,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running min — unbounded to current")
-        void testRunningMin() throws SQLException {
+        void testRunningMin() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~runMin:{p,w,r|$r.v}:y|$y->min())");
             // Running min in each partition should be the first value (ascending order)
@@ -833,7 +832,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running max — unbounded to current")
-        void testRunningMax() throws SQLException {
+        void testRunningMax() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~runMax:{p,w,r|$r.v}:y|$y->max())");
             assertEquals(5, r.rowCount());
@@ -851,7 +850,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running count — unbounded to current")
-        void testRunningCount() throws SQLException {
+        void testRunningCount() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~cnt:{p,w,r|$r.v}:y|$y->size())");
             assertEquals(5, r.rowCount());
@@ -865,7 +864,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("unbounded frame with TDS10")
-        void testUnboundedFrameTDS10() throws SQLException {
+        void testUnboundedFrameTDS10() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending(), unbounded()->rows(unbounded())), ~total:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -879,7 +878,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running sum with TDS10")
-        void testRunningSumTDS10() throws SQLException {
+        void testRunningSumTDS10() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending(), unbounded()->rows(0)), ~rs:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -905,7 +904,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rank — partition by grp, order by id desc")
-        void testRank() throws SQLException {
+        void testRank() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rnk:{p,w,r|$p->rank($w,$r)})");
             assertEquals(10, r.rowCount());
@@ -918,7 +917,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("denseRank — partition by grp, order by id desc")
-        void testDenseRank() throws SQLException {
+        void testDenseRank() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~drnk:{p,w,r|$p->denseRank($w,$r)})");
             assertEquals(10, r.rowCount());
@@ -931,7 +930,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("percentRank — partition by grp, order by id desc")
-        void testPercentRank() throws SQLException {
+        void testPercentRank() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~prnk:{p,w,r|$p->percentRank($w,$r)})");
             assertEquals(10, r.rowCount());
@@ -943,7 +942,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("cumulativeDistribution — partition by grp, order by id desc")
-        void testCumeDist() throws SQLException {
+        void testCumeDist() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~cdist:{p,w,r|$p->cumulativeDistribution($w,$r)})");
             assertEquals(10, r.rowCount());
@@ -955,7 +954,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rank on ascending sort")
-        void testRankAsc() throws SQLException {
+        void testRankAsc() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~rnk:{p,w,r|$p->rank($w,$r)})");
             assertEquals(10, r.rowCount());
@@ -967,7 +966,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("denseRank on ascending sort on NUMS")
-        void testDenseRankNums() throws SQLException {
+        void testDenseRankNums() {
             var r = executeRelation(NUMS +
                     "->extend(~p->over(~o->ascending()), ~drnk:{p,w,r|$p->denseRank($w,$r)})");
             assertEquals(5, r.rowCount());
@@ -981,7 +980,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("rank preserves columns")
-        void testRankPreservesColumns() throws SQLException {
+        void testRankPreservesColumns() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rnk:{p,w,r|$p->rank($w,$r)})");
             assertEquals(4, r.columns().size());
@@ -999,7 +998,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("last value with window")
-        void testLast() throws SQLException {
+        void testLast() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~lst:{p,w,r|$p->last($w,$r).name})");
             assertEquals(10, r.rowCount());
@@ -1008,7 +1007,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("last on NUMS dataset")
-        void testLastNums() throws SQLException {
+        void testLastNums() {
             var r = executeRelation(NUMS +
                     "->extend(~p->over(~o->ascending()), ~lst:{p,w,r|$p->last($w,$r).v})");
             assertEquals(5, r.rowCount());
@@ -1023,7 +1022,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("first and last in same extend via array")
-        void testFirstAndLastArray() throws SQLException {
+        void testFirstAndLastArray() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~[fst:{p,w,r|$p->first($w,$r).name}, lst:{p,w,r|$p->last($w,$r).name}])");
             assertEquals(10, r.rowCount());
@@ -1041,7 +1040,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running sum via plus() — order by id ascending")
-        void testRunningSumOrderOnly() throws SQLException {
+        void testRunningSumOrderOnly() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~id->ascending()), ~runSum:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -1056,7 +1055,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running sum via plus() — order by id descending")
-        void testRunningSumOrderDesc() throws SQLException {
+        void testRunningSumOrderDesc() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~id->descending()), ~runSum:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -1071,7 +1070,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running count via size() — order by id ascending")
-        void testRunningCountOrderOnly() throws SQLException {
+        void testRunningCountOrderOnly() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~id->ascending()), ~cnt:{p,w,r|$r.id}:y|$y->size())");
             assertEquals(10, r.rowCount());
@@ -1094,7 +1093,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running sum — partition by grp, sort by id asc")
-        void testRunningSum() throws SQLException {
+        void testRunningSum() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~runSum:{p,w,r|$r.id}:y|$y->plus())");
             assertEquals(10, r.rowCount());
@@ -1110,7 +1109,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running count — partition by grp, sort by id asc")
-        void testRunningCount() throws SQLException {
+        void testRunningCount() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~runCnt:{p,w,r|$r.id}:y|$y->size())");
             assertEquals(10, r.rowCount());
@@ -1126,7 +1125,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running min — partition by grp, sort by id asc")
-        void testRunningMin() throws SQLException {
+        void testRunningMin() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~runMin:{p,w,r|$r.id}:y|$y->min())");
             assertEquals(10, r.rowCount());
@@ -1151,7 +1150,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running max — partition by grp, sort by id asc")
-        void testRunningMax() throws SQLException {
+        void testRunningMax() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~runMax:{p,w,r|$r.id}:y|$y->max())");
             assertEquals(10, r.rowCount());
@@ -1166,7 +1165,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running average — partition by grp, sort by id asc")
-        void testRunningAvg() throws SQLException {
+        void testRunningAvg() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~runAvg:{p,w,r|$r.id}:y|$y->average())");
             assertEquals(10, r.rowCount());
@@ -1182,7 +1181,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("running joinStrings — partition by grp, sort by id asc")
-        void testRunningJoinStrings() throws SQLException {
+        void testRunningJoinStrings() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->ascending()), ~names:{p,w,r|$r.name}:y|$y->joinStrings(''))");
             assertEquals(10, r.rowCount());
@@ -1207,7 +1206,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("over with two partition columns — aggregate")
-        void testTwoPartitionColumnsAgg() throws SQLException {
+        void testTwoPartitionColumnsAgg() {
             var r = executeRelation("""
                     |#TDS
                         id, grp, grp2, name
@@ -1228,7 +1227,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("over with two partition columns + sort — ranking")
-        void testTwoPartitionColumnsRanking() throws SQLException {
+        void testTwoPartitionColumnsRanking() {
             var r = executeRelation(
                     """
                             |#TDS
@@ -1250,7 +1249,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("over with two partition columns + sort — row number")
-        void testTwoPartitionColumnsRowNumber() throws SQLException {
+        void testTwoPartitionColumnsRowNumber() {
             var r = executeRelation("""
                     |#TDS
                         id, grp, grp2
@@ -1287,7 +1286,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum and count together — partition only")
-        void testSumAndCount() throws SQLException {
+        void testSumAndCount() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~[total:{p,w,r|$r.id}:y|$y->plus(), cnt:{p,w,r|$r.id}:y|$y->size()])");
             assertEquals(10, r.rowCount());
@@ -1305,7 +1304,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("min and max together — partition only")
-        void testMinAndMax() throws SQLException {
+        void testMinAndMax() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~[mn:{p,w,r|$r.id}:y|$y->min(), mx:{p,w,r|$r.id}:y|$y->max()])");
             assertEquals(10, r.rowCount());
@@ -1321,7 +1320,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("sum and average together — partition+sort+frame")
-        void testSumAndAvgWithFrame() throws SQLException {
+        void testSumAndAvgWithFrame() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p, ~o->ascending(), unbounded()->rows(unbounded())), " +
                     "~[total:{p,w,r|$r.v}:y|$y->plus(), avg:{p,w,r|$r.v}:y|$y->average()])");
@@ -1344,7 +1343,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("joinStrings and plus together — partition+sort")
-        void testJoinStringsAndPlus() throws SQLException {
+        void testJoinStringsAndPlus() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp, ~id->descending()), ~[names:{p,w,r|$r.name}:y|$y->joinStrings(''), total:{p,w,r|$r.id}:y|$y->plus()])");
             assertEquals(10, r.rowCount());
@@ -1362,7 +1361,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window agg → window ranking")
-        void testAggThenRanking() throws SQLException {
+        void testAggThenRanking() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~total:{p,w,r|$r.id}:y|$y->plus())" +
                     "->extend(~grp->over(~total->descending()), ~rn:{p,w,r|$p->rowNumber($r)})");
@@ -1377,7 +1376,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window ranking → no-window agg")
-        void testRankingThenNoWindowAgg() throws SQLException {
+        void testRankingThenNoWindowAgg() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})" +
                     "->extend(~maxRn:c|$c.rn:y|$y->max())");
@@ -1391,7 +1390,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window agg → scalar extend → filter")
-        void testWindowAggThenScalarThenFilter() throws SQLException {
+        void testWindowAggThenScalarThenFilter() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~partSum:{p,w,r|$r.id}:y|$y->plus())" +
                     "->extend(~pct: x | $x.id * 100 / $x.partSum)" +
@@ -1403,7 +1402,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("two different window aggs in sequence")
-        void testTwoWindowAggs() throws SQLException {
+        void testTwoWindowAggs() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~partSum:{p,w,r|$r.id}:y|$y->plus())" +
                     "->extend(over(~grp), ~partCnt:{p,w,r|$r.id}:y|$y->size())");
@@ -1421,7 +1420,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window ranking → filter → groupBy")
-        void testRankingFilterGroupBy() throws SQLException {
+        void testRankingFilterGroupBy() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->descending()), ~rn:{p,w,r|$p->rowNumber($r)})" +
                     "->filter(x | $x.rn == 1)" +
@@ -1446,7 +1445,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window lead → lag in sequence")
-        void testLeadThenLag() throws SQLException {
+        void testLeadThenLag() {
             var r = executeRelation(TDS10 +
                     "->extend(~grp->over(~id->ascending()), ~next:{p,w,r|$p->lead($r).id})" +
                     "->extend(~grp->over(~id->ascending()), ~prev:{p,w,r|$p->lag($r).id})");
@@ -1456,7 +1455,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window extend → sort → slice")
-        void testWindowSortSlice() throws SQLException {
+        void testWindowSortSlice() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~partSum:{p,w,r|$r.id}:y|$y->plus())" +
                     "->sort(descending(~partSum))" +
@@ -1470,7 +1469,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("window extend → select projection")
-        void testWindowThenSelect() throws SQLException {
+        void testWindowThenSelect() {
             var r = executeRelation(TDS10 +
                     "->extend(over(~grp), ~total:{p,w,r|$r.id}:y|$y->plus())" +
                     "->select(~[grp, total])");
@@ -1490,7 +1489,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mean — alias for average (no-window)")
-        void testMean() throws SQLException {
+        void testMean() {
             var r = executeRelation(NUMS +
                     "->extend(~m:c|$c.v:y|$y->mean())");
             assertEquals(5, r.rowCount());
@@ -1500,7 +1499,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mean — windowed with partition")
-        void testMeanWindowed() throws SQLException {
+        void testMeanWindowed() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p), ~m:{p,w,r|$r.v}:y|$y->mean())");
             assertEquals(5, r.rowCount());
@@ -1517,7 +1516,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("median — no-window")
-        void testMedian() throws SQLException {
+        void testMedian() {
             var r = executeRelation(NUMS +
                     "->extend(~med:c|$c.v:y|$y->median())");
             assertEquals(5, r.rowCount());
@@ -1528,7 +1527,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("median — windowed with partition")
-        void testMedianWindowed() throws SQLException {
+        void testMedianWindowed() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p), ~med:{p,w,r|$r.v}:y|$y->median())");
             assertEquals(5, r.rowCount());
@@ -1545,7 +1544,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("mode — no-window")
-        void testMode() throws SQLException {
+        void testMode() {
             var r = executeRelation("""
                     |#TDS
                         id, val
@@ -1562,7 +1561,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDevSample — no-window")
-        void testStdDevSample() throws SQLException {
+        void testStdDevSample() {
             var r = executeRelation(NUMS +
                     "->extend(~sd:c|$c.v:y|$y->stdDevSample())");
             assertEquals(5, r.rowCount());
@@ -1573,7 +1572,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDevPopulation — no-window")
-        void testStdDevPopulation() throws SQLException {
+        void testStdDevPopulation() {
             var r = executeRelation(NUMS +
                     "->extend(~sd:c|$c.v:y|$y->stdDevPopulation())");
             assertEquals(5, r.rowCount());
@@ -1584,7 +1583,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("varianceSample — no-window")
-        void testVarianceSample() throws SQLException {
+        void testVarianceSample() {
             var r = executeRelation(NUMS +
                     "->extend(~vr:c|$c.v:y|$y->varianceSample())");
             assertEquals(5, r.rowCount());
@@ -1595,7 +1594,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variancePopulation — no-window")
-        void testVariancePopulation() throws SQLException {
+        void testVariancePopulation() {
             var r = executeRelation(NUMS +
                     "->extend(~vr:c|$c.v:y|$y->variancePopulation())");
             assertEquals(5, r.rowCount());
@@ -1606,7 +1605,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("percentile — 50th percentile (no-window)")
-        void testPercentile() throws SQLException {
+        void testPercentile() {
             var r = executeRelation(NUMS +
                     "->extend(~p50:c|$c.v:y|$y->percentile(0.5))");
             assertEquals(5, r.rowCount());
@@ -1617,7 +1616,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("percentile-continuous — continuous 50th percentile (no-window)")
-        void testPercentileContinuous() throws SQLException {
+        void testPercentileContinuous() {
             var r = executeRelation(NUMS +
                     "->extend(~pc:c|$c.v:y|$y->percentile(0.5, true, true))");
             assertEquals(5, r.rowCount());
@@ -1628,7 +1627,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("percentile-discrete — discrete 50th percentile (no-window)")
-        void testPercentileDiscrete() throws SQLException {
+        void testPercentileDiscrete() {
             var r = executeRelation(NUMS +
                     "->extend(~pd:c|$c.v:y|$y->percentile(0.5, true, false))");
             assertEquals(5, r.rowCount());
@@ -1639,7 +1638,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("stdDevSample — windowed with partition")
-        void testStdDevSampleWindowed() throws SQLException {
+        void testStdDevSampleWindowed() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p), ~sd:{p,w,r|$r.v}:y|$y->stdDevSample())");
             assertEquals(5, r.rowCount());
@@ -1656,7 +1655,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("variancePopulation — windowed with partition")
-        void testVariancePopulationWindowed() throws SQLException {
+        void testVariancePopulationWindowed() {
             var r = executeRelation(NUMS +
                     "->extend(over(~p), ~vr:{p,w,r|$r.v}:y|$y->variancePopulation())");
             assertEquals(5, r.rowCount());
@@ -1678,7 +1677,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("windowed: CASE over the frame's count and its average, each windowed")
-        void windowed() throws SQLException {
+        void windowed() {
             var r = executeRelation(NUMS + "->extend(over(~p, [~o->ascending()], rows(-1, 0)),"
                     + " ~m:{p,w,r|$r.v}:y|if($y->count() < 2, |[], |$y->average()))->sort([~p->ascending(), ~o->ascending()])");
             int m = colIdx(r, "m");
@@ -1689,7 +1688,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a window column's if with an empty arm: none, beside a number (the CASE's NULL, never an empty array)")
-        void emptyArmInAWindowColumn() throws SQLException {
+        void emptyArmInAWindowColumn() {
             var r = executeRelation(NUMS + "->extend(over(~p, [~o->ascending()]),"
                     + " ~g:{p,w,r|if($p->lag($r).v->toOne() == 10, |[], |$r.v->toOne() / $p->lag($r).v->toOne())})"
                     + "->sort([~p->ascending(), ~o->ascending()])");
@@ -1701,7 +1700,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a lag and a rank in a framed window: the partition's, the frame never written for them (SAP IQ and H2 refuse one)")
-        void aLagReadsThePartitionNotTheFrame() throws SQLException {
+        void aLagReadsThePartitionNotTheFrame() {
             String q = NUMS + "->extend(over(~p, [~o->ascending()], rows(0, 0)), ~[x:{p,w,r|$p->lag($r).v}, k:{p,w,r|$p->rowNumber($r)}])"
                     + "->extend(over(~p, [~o->ascending()], rows(0, 0)), ~s:{p,w,r|$r.v}:y|$y->sum())"
                     + "->sort([~p->ascending(), ~o->ascending()])";
@@ -1721,7 +1720,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("grouped: CASE over the group's count and its sum")
-        void grouped() throws SQLException {
+        void grouped() {
             var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|if($y->count() < 3, |[], |$y->sum()))->sort(~p->ascending())");
             int s = colIdx(r, "s");
             assertEquals(java.util.Arrays.asList(60, null), r.rows().stream()
@@ -1730,7 +1729,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         @Test
         @DisplayName("a scalar over several reducers, no condition: a group's range, its most less its least")
-        void groupedRange() throws SQLException {
+        void groupedRange() {
             var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|$y->max()->toOne() - $y->min()->toOne())->sort(~p->ascending())");
             int s = colIdx(r, "s");
             assertEquals(java.util.List.of(20, 100), r.rows().stream().map(row -> ((Number) row.get(s)).intValue()).toList());
