@@ -15,9 +15,9 @@ use crate::statement::{AsText, Bind, Binding, RaiseSite, RenderedStatement, list
 use crate::writer::SqlWriter;
 use lite_sql::{
     BigDecimal, Bound, Column, ColumnKind, ColumnType, DateFmt, DateFmtPart, DatePart, DeclaredKind, Frame,
-    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, NameQuoting, NullOrder, Offset, Origin, OutputCol, Projection,
-    RaiseKind, Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn, SqlQuery,
-    SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
+    GridReportPart, JoinKind, JsonArrayAggKey, Lambda, ListElements, NameQuoting, NullOrder, Offset, Origin, OutputCol,
+    Projection, RaiseKind, Reason, Reducer, Scalar, SortKey, SourceUrl, SqlAgg, SqlDdl, SqlDml, SqlExpr, SqlFn,
+    SqlQuery, SqlSelect, SqlSource, SqlType, StructField, StructLitField, TypeFact, When,
 };
 use std::borrow::Cow;
 
@@ -750,6 +750,71 @@ pub fn subselect_source<D: AnsiSqlRenderer>(
     d.nl(w, depth);
     let a = d.alias_ident(alias);
     w.append(") AS ").append(&a);
+    Ok(())
+}
+
+/// A list LITERAL's elements with their places as a UNION ALL of one-row selects, each the element under the
+/// element's column and its 1-based place, written as a subselect at depth 1 (Java's `literalRowsSource`, main's #179,
+/// merged 2026-12-16 at `5947f98e7b`): each element written as the dialect writes a value, exactly. A list that is no
+/// literal, or the empty one, is refused by name.
+pub fn literal_rows_source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, le: &ListElements) -> Result<(), Refusal> {
+    let SqlExpr::ArrayLit { elements, .. } = le.list.as_ref() else {
+        return Err(Refusal::capability(format!(
+            "a list's places over a list that is no literal reached {}, which writes a literal's places alone here",
+            d.simple_name()
+        )));
+    };
+    if elements.is_empty() {
+        return Err(Refusal::capability(format!(
+            "a list's places over the empty literal reached {}: no rows, no places",
+            d.simple_name()
+        )));
+    }
+    let outs = le.outputs.to_vec();
+    let mut rows = Vec::with_capacity(elements.len());
+    for (r, element) in elements.iter().enumerate() {
+        let projections = vec![
+            Projection {
+                expr: element.clone(),
+                alias: Some(le.element().name.clone()),
+                out: Some(le.element().clone()),
+            },
+            Projection {
+                expr: crate::build::int_lit(r as i64 + 1),
+                alias: Some(le.ordinal().name.clone()),
+                out: Some(le.ordinal().clone()),
+            },
+        ];
+        rows.push(SqlQuery::Select(Box::new(crate::build::select_of(
+            projections,
+            SqlSource::Dual,
+            outs.clone(),
+        )?)));
+    }
+    let union = if rows.len() == 1 {
+        rows.remove(0)
+    } else {
+        SqlQuery::Union(crate::build::union(rows, true, outs)?)
+    };
+    d.subselect_source(w, &union, &le.alias, 1)
+}
+
+/// The standard's `UNNEST(list) WITH ORDINALITY AS alias(element, ordinal)`, its ordinal 1-based (SQL:2003), over
+/// `list` as the dialect writes it (Java's `unnestWithOrdinality`, main's #179, merged 2026-12-16 at `5947f98e7b`).
+pub fn unnest_with_ordinality<D: AnsiSqlRenderer>(
+    d: &D,
+    w: &mut SqlWriter,
+    le: &ListElements,
+    list: crate::writer::Piece<'_>,
+) -> Result<(), Refusal> {
+    w.append("UNNEST(").piece(list)?;
+    let text = format!(
+        ") WITH ORDINALITY AS {}({}, {})",
+        d.alias_ident(&le.alias),
+        d.alias_ident(&le.element().name),
+        d.alias_ident(&le.ordinal().name)
+    );
+    w.append(&text);
     Ok(())
 }
 

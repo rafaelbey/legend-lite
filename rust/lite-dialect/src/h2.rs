@@ -911,6 +911,12 @@ impl AnsiSqlRenderer for H2 {
         "H2"
     }
 
+    /// A list's elements with their places: a literal's rows, each value as written (Java's `listElementsSource`,
+    /// main's #179, merged 2026-12-16 at `5947f98e7b`); a list that is no literal refused by name.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        ansi::literal_rows_source(self, w, le)
+    }
+
     fn product(&self) -> &'static str {
         "H2"
     }

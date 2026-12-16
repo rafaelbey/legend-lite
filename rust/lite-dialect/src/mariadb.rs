@@ -591,6 +591,17 @@ impl MariaDb {
         })
     }
 
+    /// Java's `nestedElement` (main's #179, merged 2026-12-16 at `5947f98e7b`): a nested element read from a
+    /// JSON_TABLE's JSON column, a JSON null as SQL NULL -- MariaDB answers it as the text `null`, which `NULLIF`
+    /// catches; MySQL's JSON_TABLE answers SQL NULL already, the column itself.
+    fn nested_element(&self, column: &str) -> String {
+        if self.mysql {
+            column.to_owned()
+        } else {
+            format!("NULLIF({column}, 'null')")
+        }
+    }
+
     /// Java's `jsonText(Piece, Piece)`: a JSON scalar's SQL value at `path` -- `JSON_VALUE` (MySQL: `JSON_EXTRACT`'s,
     /// unquoted, a JSON null NULL -- compared as JSON with JSON's own null, the document written ONCE: main's
     /// 2026-11-03, where the CASE form wrote it twice and nesting doubled the statement).
@@ -1562,6 +1573,38 @@ impl AnsiSqlRenderer for MariaDb {
 
     fn simple_name(&self) -> &'static str {
         if self.mysql { "MySql" } else { "MariaDb" }
+    }
+
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `(SELECT __e AS element,
+    /// __o AS ordinal FROM JSON_TABLE(xs, '$[*]' COLUMNS (__e <type> PATH '$', __o FOR ORDINALITY)) AS __lt) AS alias`,
+    /// its place 1-based, a nested element read through `nested_element`; a Decimal or HUGEINT element a literal's rows.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let t = &le.element().r#type;
+        if matches!(t, SqlType::Decimal { .. }) || *t == SqlType::Scalar(Scalar::Hugeint) {
+            return ansi::literal_rows_source(self, w, le);
+        }
+        let e = self.param("__e");
+        let o = self.param("__o");
+        let spec = format!(
+            "'$[*]' COLUMNS ({e} {} PATH '$', {o} FOR ORDINALITY)",
+            self.column_type(Some(t))
+        );
+        let read = if nested(Some(t)) {
+            self.nested_element(&e)
+        } else {
+            e.clone()
+        };
+        let head = format!(
+            "(SELECT {read} AS {}, {o} AS {} FROM ",
+            self.alias_ident(&le.element().name),
+            self.alias_ident(&le.ordinal().name)
+        );
+        w.append(&head);
+        let table = self.json_table(self.ex(&le.list, 0), spec, self.alias_ident("__lt"));
+        w.piece(&*table)?;
+        let a = self.alias_ident(&le.alias);
+        w.append(") AS ").append(&a);
+        Ok(())
     }
 
     /// Java's `product()`: the database's name, as an error names it.

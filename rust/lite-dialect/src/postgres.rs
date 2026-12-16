@@ -2506,6 +2506,15 @@ impl AnsiSqlRenderer for Postgres {
         "Postgres"
     }
 
+    /// A list's elements with their places: the standard's `unnest(...) WITH ORDINALITY`, 1-based, its list behind a
+    /// scalar subquery as every unnest here (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`).
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        ansi::unnest_with_ordinality(self, w, le, &|v: &mut SqlWriter| {
+            v.append("(SELECT ").expr(self, &le.list, 0)?.append(")");
+            Ok(())
+        })
+    }
+
     fn product(&self) -> &'static str {
         "Postgres"
     }

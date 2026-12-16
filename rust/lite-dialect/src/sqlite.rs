@@ -1790,6 +1790,21 @@ impl AnsiSqlRenderer for Sqlite {
         "SQLite"
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `(SELECT <element> AS element,
+    /// key + 1 AS ordinal FROM json_each(xs)) AS alias`, its place 1-based.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let head = format!(
+            "(SELECT {} AS {}, key + 1 AS {} FROM json_each(",
+            element_read(list_element(&le.list), ""),
+            self.alias_ident(&le.element().name),
+            self.alias_ident(&le.ordinal().name)
+        );
+        w.append(&head).expr(self, &le.list, 0)?;
+        let a = self.alias_ident(&le.alias);
+        w.append(")) AS ").append(&a);
+        Ok(())
+    }
+
     fn product(&self) -> &'static str {
         "SQLite"
     }

@@ -1081,6 +1081,22 @@ impl AnsiSqlRenderer for ClickHouse {
         "ClickHouse"
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `(SELECT element, ordinal
+    /// FROM (SELECT xs AS __l) ARRAY JOIN __l AS element, arrayEnumerate(__l) AS ordinal) AS alias`, its place 1-based.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let e = self.alias_ident(&le.element().name);
+        let o = self.alias_ident(&le.ordinal().name);
+        let l = self.alias_ident("__l");
+        w.append(&format!("(SELECT {e}, {o} FROM (SELECT "))
+            .piece(&*self.list(&le.list))?;
+        let tail = format!(
+            " AS {l}) ARRAY JOIN {l} AS {e}, arrayEnumerate({l}) AS {o}) AS {}",
+            self.alias_ident(&le.alias)
+        );
+        w.append(&tail);
+        Ok(())
+    }
+
     fn product(&self) -> &'static str {
         "ClickHouse"
     }

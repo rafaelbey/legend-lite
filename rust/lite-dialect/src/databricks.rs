@@ -591,6 +591,27 @@ impl AnsiSqlRenderer for Databricks {
         "Databricks"
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `(SELECT __e AS element,
+    /// __p + 1 AS ordinal FROM (SELECT posexplode(xs) AS (__p, __e))) AS alias`, its place 1-based.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let head = format!(
+            "(SELECT {} AS {}, {} + 1 AS {} FROM (SELECT posexplode(",
+            self.alias_ident("__e"),
+            self.alias_ident(&le.element().name),
+            self.alias_ident("__p"),
+            self.alias_ident(&le.ordinal().name)
+        );
+        w.append(&head).piece(&*self.list(&le.list))?;
+        let tail = format!(
+            ") AS ({}, {}))) AS {}",
+            self.alias_ident("__p"),
+            self.alias_ident("__e"),
+            self.alias_ident(&le.alias)
+        );
+        w.append(&tail);
+        Ok(())
+    }
+
     fn product(&self) -> &'static str {
         "Databricks"
     }

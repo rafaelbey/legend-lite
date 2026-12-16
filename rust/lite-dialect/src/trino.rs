@@ -570,6 +570,27 @@ impl AnsiSqlRenderer for Trino {
         "Trino"
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `UNNEST(xs) WITH ORDINALITY AS
+    /// alias(element, __ord)`, a marker's unnest; an ordinal of another name refused by name.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        if le.ordinal().name != "__ord" {
+            return Err(Refusal::capability(format!(
+                "a list's places named '{}' reached Trino, whose ordinal column is __ord",
+                le.ordinal().name
+            )));
+        }
+        let marker = build::select_of(
+            vec![Projection {
+                expr: build::call(SqlFn::Unnest, vec![(*le.list).clone()]),
+                alias: Some(le.element().name.clone()),
+                out: Some(le.element().clone()),
+            }],
+            SqlSource::Dual,
+            vec![le.element().clone()],
+        )?;
+        self.unnest(&marker, &le.alias, true)(w)
+    }
+
     fn product(&self) -> &'static str {
         "Trino"
     }

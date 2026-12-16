@@ -1199,6 +1199,23 @@ impl AnsiSqlRenderer for Snowflake {
         "Snowflake"
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`): `(SELECT CAST(__f.VALUE AS
+    /// t) AS element, __f."INDEX" + 1 AS ordinal FROM TABLE(FLATTEN(INPUT => xs)) AS __f) AS alias`, each element read
+    /// as its type, its place 1-based.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let f = self.alias_ident("__f");
+        let value = self.typed_text(format!("{f}.VALUE"), Some(&le.element().r#type))?;
+        let head = format!(
+            "(SELECT {value} AS {}, {f}.\"INDEX\" + 1 AS {} FROM TABLE(FLATTEN(INPUT => ",
+            self.alias_ident(&le.element().name),
+            self.alias_ident(&le.ordinal().name)
+        );
+        w.append(&head).expr(self, &le.list, 0)?;
+        let tail = format!(")) AS {f}) AS {}", self.alias_ident(&le.alias));
+        w.append(&tail);
+        Ok(())
+    }
+
     fn product(&self) -> &'static str {
         "Snowflake"
     }

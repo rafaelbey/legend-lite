@@ -486,6 +486,15 @@ impl AnsiSqlRenderer for DuckDb {
         "DuckDb"
     }
 
+    /// A list's elements with their places: the standard's `UNNEST(xs) WITH ORDINALITY`, 1-based (Java's
+    /// `listElementsSource`, main's #179, merged 2026-12-16 at `5947f98e7b`).
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        ansi::unnest_with_ordinality(self, w, le, &|v: &mut SqlWriter| {
+            v.expr(self, &le.list, 0)?;
+            Ok(())
+        })
+    }
+
     fn product(&self) -> &'static str {
         "DuckDB"
     }
