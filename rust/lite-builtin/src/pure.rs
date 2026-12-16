@@ -408,6 +408,10 @@ pub mod lite {
     /// L4: legend-engine's `sqrt`: the database's own answer for a negative number inside a store query, Pure's raise
     /// outside one.
     pub const SQRT_AS_THE_DATABASE: &str = lite!("sqrtAsTheDatabase");
+    /// legend-engine's `log`: the database's own answer at or below 0 inside a store query, Pure's raise outside one
+    /// (the audit of #268, 2026-12-12: legend-engine's SQL is the bare `ln`, census class A; main's `0594371385`,
+    /// replayed at stage E).
+    pub const LOG_AS_THE_DATABASE: &str = lite!("logAsTheDatabase");
     /// L4: legend-engine's `asin`: the database's own answer outside the domain inside a store query.
     pub const ASIN_AS_THE_DATABASE: &str = lite!("asinAsTheDatabase");
     /// L4: legend-engine's `acos`: the database's own answer outside the domain inside a store query.
@@ -577,6 +581,7 @@ pub mod lite {
         ("REM_AS_THE_DATABASE", REM_AS_THE_DATABASE),
         ("QUOTIENT_AS_THE_DATABASE", QUOTIENT_AS_THE_DATABASE),
         ("SQRT_AS_THE_DATABASE", SQRT_AS_THE_DATABASE),
+        ("LOG_AS_THE_DATABASE", LOG_AS_THE_DATABASE),
         ("ASIN_AS_THE_DATABASE", ASIN_AS_THE_DATABASE),
         ("ACOS_AS_THE_DATABASE", ACOS_AS_THE_DATABASE),
         ("BIT_SHIFT_LEFT_AS_THE_DATABASE", BIT_SHIFT_LEFT_AS_THE_DATABASE),
@@ -667,6 +672,7 @@ pub const EDITIONS_FUNCTIONS: &[&str] = &[
     lite::REM_AS_THE_DATABASE,
     lite::QUOTIENT_AS_THE_DATABASE,
     lite::SQRT_AS_THE_DATABASE,
+    lite::LOG_AS_THE_DATABASE,
     lite::ASIN_AS_THE_DATABASE,
     lite::ACOS_AS_THE_DATABASE,
     lite::BIT_SHIFT_LEFT_AS_THE_DATABASE,
@@ -755,6 +761,7 @@ const COMPILER_OWN_EDITIONS: &[&str] = &[
     lite::REM_AS_THE_DATABASE,
     lite::QUOTIENT_AS_THE_DATABASE,
     lite::SQRT_AS_THE_DATABASE,
+    lite::LOG_AS_THE_DATABASE,
     lite::ASIN_AS_THE_DATABASE,
     lite::ACOS_AS_THE_DATABASE,
     lite::BIT_SHIFT_LEFT_AS_THE_DATABASE,
@@ -839,6 +846,7 @@ pub fn compiler_own_ids() -> &'static [(JStr, JStr)] {
             natives::REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
             natives::QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
             natives::SQRT_AS_THE_DATABASE__NUMBER_1,
+            natives::LOG_AS_THE_DATABASE__NUMBER_1,
             natives::ASIN_AS_THE_DATABASE__NUMBER_1,
             natives::ACOS_AS_THE_DATABASE__NUMBER_1,
             natives::BIT_SHIFT_LEFT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
