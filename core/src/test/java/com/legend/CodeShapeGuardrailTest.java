@@ -175,6 +175,11 @@ class CodeShapeGuardrailTest {
             // filled (its row count, built once), the batcher's open batch, the collector's end, and the runner's
             // columns-sent cursor -- each scoped to one result's stream, the Json.awaitingFieldValue shape
             "Batch.size", "Batch.built", "Batcher.builder", "Batcher.started", "Batcher.ended",
+            // the batch in Arrow's layout (2026-12-16, phase 5.1's spike of the serving path, never merged:
+            // docs/records/serving-path-5-1-batch-spike-2026-12-14/PROOF.md): a scalar column's cells held beside it,
+            // made at its first such cell, and a text column's end of bytes -- each scoped to one batch's fill; the
+            // JDBC fill's open batch, scoped to one result's read (the Batcher.builder shape)
+            "Batch.held", "Batch.end", "JdbcFill.batch",
             // (Collector.columns, Collector.ended: the collector moved to the test runner, step 9's S11, 2026-11-30 --
             // their rows are compatibility's system guard's, SystemCodeShapeGuardrailTest)
             "PlanRunner.started", "PlanRunner.streamed",

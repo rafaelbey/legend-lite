@@ -1,0 +1,76 @@
+package com.legend.probe5;
+
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.TestBackends;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Phase 5.1's proof 5: what each driver reports for a timestamp column of each precision it declares. */
+class TimestampUnitProbeTest {
+
+    private static final String V = "2024-01-01 10:30:00.123456789";
+
+    @Test
+    void probe() throws Exception {
+        Map<DatabaseType, List<String>> columns = new java.util.LinkedHashMap<>();
+        columns.put(DatabaseType.DuckDB, List.of("TIMESTAMP", "TIMESTAMP_S", "TIMESTAMP_MS", "TIMESTAMP_NS",
+                "TIMESTAMPTZ", "DATE"));
+        columns.put(DatabaseType.H2, List.of("TIMESTAMP", "TIMESTAMP(0)", "TIMESTAMP(3)", "TIMESTAMP(6)",
+                "TIMESTAMP(9)", "TIMESTAMP WITH TIME ZONE", "DATE"));
+        columns.put(DatabaseType.SQLite, List.of("TIMESTAMP", "DATETIME", "DATE"));
+        columns.put(DatabaseType.Postgres, List.of("TIMESTAMP", "TIMESTAMP(0)", "TIMESTAMP(3)", "TIMESTAMP(6)",
+                "TIMESTAMPTZ", "DATE"));
+        StringBuilder out = new StringBuilder();
+        for (var e : columns.entrySet()) {
+            try (Connection c = TestBackends.of(e.getKey()).open(); Statement s = c.createStatement()) {
+                out.append("== ").append(e.getKey()).append(" (").append(c.getMetaData().getDriverName()).append(' ')
+                        .append(c.getMetaData().getDriverVersion()).append(")\n");
+                StringBuilder ddl = new StringBuilder("CREATE TEMPORARY TABLE p5 (");
+                StringBuilder ins = new StringBuilder("INSERT INTO p5 VALUES (");
+                for (int i = 0; i < e.getValue().size(); i++) {
+                    ddl.append(i == 0 ? "" : ", ").append("c").append(i).append(' ').append(e.getValue().get(i));
+                    String t = e.getValue().get(i);
+                    String lit = t.equals("DATE") ? "'2024-01-01'" : t.contains("TIME ZONE") || t.equals("TIMESTAMPTZ")
+                            ? "'" + V + "+00:00'" : "'" + V + "'";
+                    ins.append(i == 0 ? "" : ", ").append(lit);
+                }
+                s.execute("DROP TABLE IF EXISTS p5");
+                s.execute(ddl.append(')').toString());
+                s.execute(ins.append(')').toString());
+                String extra = switch (e.getKey()) {
+                    case DuckDB -> ", CAST('" + V + "' AS TIMESTAMP_NS) AS x_ns, TIMESTAMP '" + V + "' AS x_lit, c0 + INTERVAL 1 DAY AS x_expr";
+                    case Postgres -> ", TIMESTAMP '" + V + "' AS x_lit, c3 + INTERVAL '1 day' AS x_expr";
+                    case H2 -> ", TIMESTAMP '" + V + "' AS x_lit, DATEADD(DAY, 1, c4) AS x_expr";
+                    default -> ", datetime('2024-01-01 10:30:00') AS x_fn";
+                };
+                try (ResultSet r = s.executeQuery("SELECT *" + extra + " FROM p5")) {
+                    ResultSetMetaData m = r.getMetaData();
+                    r.next();
+                    for (int i = 1; i <= m.getColumnCount(); i++) {
+                        Object o = r.getObject(i);
+                        String ldt;
+                        try {
+                            LocalDateTime t = r.getObject(i, LocalDateTime.class);
+                            ldt = String.valueOf(t);
+                        } catch (Exception x) {
+                            ldt = "refused: " + x.getClass().getSimpleName();
+                        }
+                        out.append(String.format(java.util.Locale.ROOT, "  %-6s declared=%-26s type=%-5d typeName=%-26s precision=%-4d scale=%-3d class=%-28s object=%-34s asLocalDateTime=%s%n",
+                                m.getColumnLabel(i), i <= e.getValue().size() ? e.getValue().get(i - 1) : "(expr)",
+                                m.getColumnType(i), m.getColumnTypeName(i), m.getPrecision(i), m.getScale(i),
+                                m.getColumnClassName(i), o == null ? "null" : o.getClass().getSimpleName() + ":" + o, ldt));
+                    }
+                }
+            } catch (Exception x) {
+                out.append("  failed: ").append(x).append('\n');
+            }
+        }
+        System.out.println("PROBE5-BEGIN\n" + out + "PROBE5-END");
+    }
+}

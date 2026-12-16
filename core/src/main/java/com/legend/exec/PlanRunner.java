@@ -110,8 +110,9 @@ public final class PlanRunner {
                     return;
                 }
                 Streamed streamed = new Streamed(tds.columns(), sink, capacity);
+                // a batch at a time (phase 5.1's spike, proof 4): a JDBC session fills the batch's columns itself
                 send(tds.sql(), checked, sessions, (st, statement, bound) ->
-                        st.rows(statement, tds.sql().slots(), bound, tds.columns(), streamed::row));
+                        st.batches(statement, tds.sql().slots(), bound, tds.columns(), streamed));
                 streamed.end();
             }
             case ExecutionPlan.Keyed keyed -> keyed(keyed, checked, sessions, new KeyedStream(sink, capacity));
@@ -281,12 +282,28 @@ public final class PlanRunner {
 
     /** A typed answer on its way to a sink: the columns once the statement has answered (its first row, or its
      *  end), so a statement the database refuses has written nothing to the sink. */
-    private static final class Streamed {
+    private static final class Streamed implements Statements.Batches {
         private final Batcher batcher;
+        private final int capacity;
         private boolean started;
 
         Streamed(List<ExecutionPlan.Column> columns, ResultSink sink, int capacity) {
             this.batcher = new Batcher(columns, sink, capacity);
+            this.capacity = capacity;
+        }
+
+        @Override
+        public int capacity() {
+            return capacity;
+        }
+
+        @Override
+        public void batch(com.legend.result.Batch batch) throws IOException {
+            if (!started) {
+                started = true;
+                batcher.start();
+            }
+            batcher.batch(batch);
         }
 
         void row(List<Object> cells) throws IOException {

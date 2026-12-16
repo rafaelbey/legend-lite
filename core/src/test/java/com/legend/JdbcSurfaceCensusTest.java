@@ -211,12 +211,19 @@ class JdbcSurfaceCensusTest {
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
                     Act.CHECKS),
-            names("core/src/main/java/com/legend/exec/DatabaseConnector.java",
+            // DECODES added to the contract and DuckDB's connector (2026-12-16, phase 5.1's spike of the serving path,
+            // never merged: docs/records/serving-path-5-1-batch-spike-2026-12-14/PROOF.md, proof 5): a batch's
+            // timestamp column's unit read from the result's metadata by the connector's rule -- JDBC's scale by
+            // default, DuckDB's type name
+            row("core/src/main/java/com/legend/exec/DatabaseConnector.java",
                     "the connector contract: the openers' shapes (a private instance, a named memory) return the"
                     + " driver's Connection (the raise recovery went to the plan with C2, 2026-11-12: the dialect"
-                    + " declares it, the target carries it); each connector opens"),
+                    + " declares it, the target carries it); each connector opens; a timestamp column's unit read"
+                    + " from its result's scale (phase 5.1's spike)",
+                    Act.DECODES),
             row("core/src/main/java/com/legend/exec/DuckDbConnector.java",
-                    "the in-process database's private instance (DriverManager)", Act.OPENS),
+                    "the in-process database's private instance (DriverManager); a timestamp column's unit read from"
+                    + " its type's name (phase 5.1's spike)", Act.OPENS, Act.DECODES),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
                     "the private instance and the named in-memory databases (DriverManager)", Act.OPENS),
             row("core/src/main/java/com/legend/exec/SqliteConnector.java",
@@ -247,6 +254,11 @@ class JdbcSurfaceCensusTest {
             row("core/src/main/java/com/legend/exec/JdbcDecode.java",
                     "a row's cells read from the driver's ResultSet by the plan's columns, one carrier conversion"
                     + " each (the plan path program's step 7, 2026-10-18)",
+                    Act.DECODES),
+            // 2026-12-16, phase 5.1's spike of the serving path, never merged (PROOF.md, proof 4)
+            row("core/src/main/java/com/legend/exec/JdbcFill.java",
+                    "a typed result's rows written into a batch's columns as the driver answers them, a getter a"
+                    + " column where the decode's value is the getter's own, the decode's read otherwise",
                     Act.DECODES),
             row("core/src/main/duckdb/com/legend/exec/DuckDbCells.java",
                     "DuckDB's own JSON cell type recognised beside its driver (C3c, 2026-10-04; DriverCells): the"

@@ -108,6 +108,25 @@ public interface DatabaseConnector {
             boolean nonFiniteJson, boolean bindsJavaTime) {
     }
 
+    /**
+     * The unit of a batch's timestamp column {@code column} of a result whose metadata is {@code m}: the column's own
+     * (D20), from the precision its driver reports (phase 5.1's spike of the serving path, proof 5, measured 2026-12-16
+     * on DuckDB, H2, SQLite and PostgreSQL: docs/records/serving-path-5-1-batch-spike-2026-12-14/RECORD.md). JDBC's
+     * scale, the fractional digits the column declares, is the default: H2 and PostgreSQL report it (0, 3, 6, 9). A
+     * driver that reports it elsewhere, or not at all, says so here. Read once a column, before the first row.
+     */
+    default com.legend.result.Batch.Unit timestampUnit(java.sql.ResultSetMetaData m, int column)
+            throws SQLException {
+        return com.legend.result.Batch.Unit.ofDigits(m.getScale(column));
+    }
+
+    /** Whether every cell of a result's column answers as the JDBC type the result's metadata reports for it, so a
+     *  batch's reader may read the column with that type's own getter (phase 5.1's proof 4). False for a database
+     *  whose cells each carry their own kind (SQLite's storage classes). */
+    default boolean typedCells() {
+        return true;
+    }
+
     /** Whether its sessions are its own and not JDBC's (MongoDB's, docs/MONGODB_PLAN_2026_10_16.md D12, 2026-10-17):
      *  {@link #open} opens one on a declared connection, its credential read by the connector and carried no further,
      *  and nothing reads a JDBC product, an opening or a held raise from it. */

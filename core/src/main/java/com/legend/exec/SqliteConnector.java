@@ -29,6 +29,19 @@ final class SqliteConnector implements DatabaseConnector {
         return "SQLite";
     }
 
+    /** SQLite states no timestamp's precision (its driver reports scale 0 and precision 0, and the cell is text: proof
+     *  5, 2026-12-16): the decode's nine digits, nanoseconds, the unit every answer had before the batch. */
+    @Override
+    public com.legend.result.Batch.Unit timestampUnit(java.sql.ResultSetMetaData m, int column) {
+        return com.legend.result.Batch.Unit.NANO;
+    }
+
+    /** Each SQLite cell carries its own storage class, whatever its column declares: the reader decodes each. */
+    @Override
+    public boolean typedCells() {
+        return false;
+    }
+
     @Override
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
         if (def.specification() instanceof ConnectionSpecification.LocalFile(String path)) {

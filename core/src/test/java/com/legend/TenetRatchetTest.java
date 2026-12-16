@@ -84,7 +84,13 @@ class TenetRatchetTest {
     // (the plan path's phase 5, 2026-10-27) and the ceiling stayed at 21, so main counted 8 under it and growth went unseen (PR #85's
     // tier-1 audit, nit N3). The 9th is PR #85's own: JdbcDecode.Reader's DIRECT read, getObject(i, LocalDateTime.class)
     // on a TIMESTAMP-slot column, the one read that replaces getObject(i) and its re-read (carriage, C1.2)
-    private static final int RESULT_SET_ACCESSOR_SITES = 9;
+    // 9 -> 16 (2026-12-16, phase 5.1's spike of the serving path, never merged:
+    // docs/records/serving-path-5-1-batch-spike-2026-12-14/PROOF.md, proof 4): JdbcFill writes a typed result's cells
+    // into a batch's columns with the getter whose value the decode would make -- getLong, getDouble, getBoolean,
+    // getString, getBigDecimal, getObject as a LocalDate and as a LocalDateTime -- so no row is a list and no scalar
+    // cell a carrier. Carriage still (C1.2): each is the driver's value as it holds it. A cost the record names for
+    // phase 5.2: the decode's row read stays beside it until 5.4 deletes the row reader
+    private static final int RESULT_SET_ACCESSOR_SITES = 16;
 
     private static final List<String> DRIVERS = List.of("org.duckdb", "org.h2.", "org.sqlite", "org.postgresql",
             "org.mariadb", "com.mysql", "com.clickhouse", "io.trino", "net.snowflake", "com.databricks", "com.simba",

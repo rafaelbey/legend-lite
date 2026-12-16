@@ -29,6 +29,22 @@ final class DuckDbConnector implements DatabaseConnector {
         return "DuckDB";
     }
 
+    /** DuckDB states a timestamp's unit in its type's name, and reports scale 0 for every one (proof 5, 2026-12-16):
+     *  TIMESTAMP_S, TIMESTAMP_MS and TIMESTAMP_NS their own; TIMESTAMP and TIMESTAMP WITH TIME ZONE microseconds. */
+    @Override
+    public com.legend.result.Batch.Unit timestampUnit(java.sql.ResultSetMetaData m, int column)
+            throws java.sql.SQLException {
+        String name = m.getColumnTypeName(column);
+        return switch (name) {
+            case "TIMESTAMP_S" -> com.legend.result.Batch.Unit.SECOND;
+            case "TIMESTAMP_MS" -> com.legend.result.Batch.Unit.MILLI;
+            case "TIMESTAMP_NS" -> com.legend.result.Batch.Unit.NANO;
+            case "TIMESTAMP", "TIMESTAMP WITH TIME ZONE" -> com.legend.result.Batch.Unit.MICRO;
+            default -> throw new IllegalStateException("result column " + column + " ('" + m.getColumnLabel(column)
+                    + "') is DuckDB's " + name + ", which states no timestamp's unit");
+        };
+    }
+
     @Override
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
         if (def.specification() instanceof ConnectionSpecification.LocalFile(String path)) {

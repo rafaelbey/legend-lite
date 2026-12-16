@@ -1,0 +1,37 @@
+# Proof 5's probe, run 2026-12-16 on macOS arm64 (bazel test of a temporary target on postgres_arm_test's pattern;
+# the source beside this file). Each driver's report for a timestamp column of each precision it declares,
+# the value '2024-01-01 10:30:00.123456789' inserted.
+== DuckDB (DuckDBJ 1.0)
+ c0 declared=TIMESTAMP type=93 typeName=TIMESTAMP precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456 asLocalDateTime=2024-01-01T10:30:00.123456
+ c1 declared=TIMESTAMP_S type=93 typeName=TIMESTAMP_S precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.0 asLocalDateTime=2024-01-01T10:30
+ c2 declared=TIMESTAMP_MS type=93 typeName=TIMESTAMP_MS precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123 asLocalDateTime=2024-01-01T10:30:00.123
+ c3 declared=TIMESTAMP_NS type=93 typeName=TIMESTAMP_NS precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-01T10:30:00.123456789
+ c4 declared=TIMESTAMPTZ type=2014 typeName=TIMESTAMP WITH TIME ZONE precision=35 scale=0 class=java.time.OffsetDateTime object=OffsetDateTime:2024-01-01T10:30:00.123456Z asLocalDateTime=2024-01-01T10:30:00.123456
+ c5 declared=DATE type=91 typeName=DATE precision=13 scale=0 class=java.time.LocalDate object=LocalDate:2024-01-01 asLocalDateTime=2024-01-01T00:00
+ x_ns declared=(expr) type=93 typeName=TIMESTAMP_NS precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-01T10:30:00.123456789
+ x_lit declared=(expr) type=93 typeName=TIMESTAMP precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456 asLocalDateTime=2024-01-01T10:30:00.123456
+ x_expr declared=(expr) type=93 typeName=TIMESTAMP precision=29 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-02 10:30:00.123456 asLocalDateTime=2024-01-02T10:30:00.123456
+== H2 (H2 JDBC Driver 2.5.252 (2026-09-23))
+ C0 declared=TIMESTAMP type=93 typeName=TIMESTAMP precision=26 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=2024-01-01T10:30:00.123457
+ C1 declared=TIMESTAMP(0) type=93 typeName=TIMESTAMP precision=19 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.0 asLocalDateTime=2024-01-01T10:30
+ C2 declared=TIMESTAMP(3) type=93 typeName=TIMESTAMP precision=23 scale=3 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123 asLocalDateTime=2024-01-01T10:30:00.123
+ C3 declared=TIMESTAMP(6) type=93 typeName=TIMESTAMP precision=26 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=2024-01-01T10:30:00.123457
+ C4 declared=TIMESTAMP(9) type=93 typeName=TIMESTAMP precision=29 scale=9 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-01T10:30:00.123456789
+ C5 declared=TIMESTAMP WITH TIME ZONE type=2014 typeName=TIMESTAMP WITH TIME ZONE precision=32 scale=6 class=java.time.OffsetDateTime object=OffsetDateTime:2024-01-01T10:30:00.123457Z asLocalDateTime=2024-01-01T10:30:00.123457
+ C6 declared=DATE type=91 typeName=DATE precision=10 scale=0 class=java.sql.Date object=Date:2024-01-01 asLocalDateTime=2024-01-01T00:00
+ X_LIT declared=(expr) type=93 typeName=TIMESTAMP precision=29 scale=9 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-01T10:30:00.123456789
+ X_EXPR declared=(expr) type=93 typeName=TIMESTAMP precision=29 scale=9 class=java.sql.Timestamp object=Timestamp:2024-01-02 10:30:00.123456789 asLocalDateTime=2024-01-02T10:30:00.123456789
+== SQLite (SQLite JDBC 3.53.1.0)
+ c0 declared=TIMESTAMP type=93 typeName=TIMESTAMP precision=0 scale=0 class=java.lang.String object=String:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-02T20:47:36.789
+ c1 declared=DATETIME type=91 typeName=DATETIME precision=0 scale=0 class=java.lang.String object=String:2024-01-01 10:30:00.123456789 asLocalDateTime=2024-01-02T20:47:36.789
+ c2 declared=DATE type=91 typeName=DATE precision=0 scale=0 class=java.lang.String object=String:2024-01-01 asLocalDateTime=refused: DateTimeParseException
+ x_fn declared=(expr) type=12 typeName=TEXT precision=0 scale=0 class=java.lang.String object=String:2024-01-01 10:30:00 asLocalDateTime=2024-01-01T10:30
+== Postgres (PostgreSQL JDBC Driver 42.7.13)
+ c0 declared=TIMESTAMP type=93 typeName=timestamp precision=29 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=2024-01-01T10:30:00.123457
+ c1 declared=TIMESTAMP(0) type=93 typeName=timestamp precision=22 scale=0 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.0 asLocalDateTime=2024-01-01T10:30
+ c2 declared=TIMESTAMP(3) type=93 typeName=timestamp precision=26 scale=3 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123 asLocalDateTime=2024-01-01T10:30:00.123
+ c3 declared=TIMESTAMP(6) type=93 typeName=timestamp precision=29 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=2024-01-01T10:30:00.123457
+ c4 declared=TIMESTAMPTZ type=93 typeName=timestamptz precision=35 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=refused: PSQLException
+ c5 declared=DATE type=91 typeName=date precision=13 scale=0 class=java.sql.Date object=Date:2024-01-01 asLocalDateTime=refused: PSQLException
+ x_lit declared=(expr) type=93 typeName=timestamp precision=29 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-01 10:30:00.123457 asLocalDateTime=2024-01-01T10:30:00.123457
+ x_expr declared=(expr) type=93 typeName=timestamp precision=29 scale=6 class=java.sql.Timestamp object=Timestamp:2024-01-02 10:30:00.123457 asLocalDateTime=2024-01-02T10:30:00.123457

@@ -55,6 +55,23 @@ public final class Batcher {
         }
     }
 
+    /** A batch a session filled itself (phase 5.1's spike: a JDBC session writes each cell into its column), handed
+     *  on as it is; refused between rows added one at a time, whose order it would break. */
+    public void batch(Batch batch) throws IOException {
+        if (!started || ended) {
+            throw new IllegalStateException(started ? "a batch after the result's end" : "a batch before the columns");
+        }
+        if (builder.size() > 0) {
+            throw new IllegalStateException("a filled batch after " + builder.size() + " rows added one at a time");
+        }
+        if (!batch.columns().equals(columns)) {
+            throw new IllegalArgumentException("a batch of columns " + batch.columns().stream()
+                    .map(ExecutionPlan.Column::name).toList() + " for a result of " + columns.stream()
+                    .map(ExecutionPlan.Column::name).toList());
+        }
+        sink.batch(batch);
+    }
+
     /** The last rows, if any, then the end. */
     public void end() throws IOException {
         if (!started || ended) {

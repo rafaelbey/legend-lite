@@ -139,6 +139,37 @@ public interface Statements {
         void row(List<Object> cells) throws IOException;
     }
 
+    /**
+     * {@code statement}'s typed rows, a batch at a time (phase 5.1's spike of the serving path, the plan's 5.2 shown on
+     * the typed path: docs/records/serving-path-5-1-batch-spike-2026-12-14/PROOF.md, proof 4): each full batch handed
+     * on as it fills, then the last if it holds a row. A session that reads its rows as cells adds each row to a batch
+     * of a host's units (this default: {@link #rows}); a JDBC session writes each cell into its column as it reads the
+     * row ({@code JdbcStatements}, {@code JdbcFill}).
+     */
+    default void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, Batches batches) throws IOException {
+        com.legend.result.Batch.Builder[] open = {com.legend.result.Batch.builder(columns, batches.capacity())};
+        rows(statement, slots, values, columns, cells -> {
+            open[0].add(cells);
+            if (open[0].full()) {
+                batches.batch(open[0].build());
+                open[0] = com.legend.result.Batch.builder(columns, batches.capacity());
+            }
+        });
+        if (open[0].size() > 0) {
+            batches.batch(open[0].build());
+        }
+    }
+
+    /** Where a query's typed rows go, a batch at a time ({@link #batches}). */
+    interface Batches {
+        /** How many rows a batch holds. */
+        int capacity();
+
+        /** A batch of the query's rows, in order. */
+        void batch(com.legend.result.Batch batch) throws IOException;
+    }
+
     /** The statement origin this session's statements are counted under ({@link StatementOrigin}): the mark the
      *  runner gave them for what it runs now -- explicit, carried by the statements it hands down (until slice 5,
      *  2026-11-09, a thread-scoped mark the senders read). */
@@ -207,6 +238,12 @@ public interface Statements {
         public void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
                 List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
             inner.rows(statement, slots, values, columns, cells);
+        }
+
+        @Override
+        public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+                List<ExecutionPlan.Column> columns, Batches batches) throws IOException {
+            inner.batches(statement, slots, values, columns, batches);
         }
 
         @Override

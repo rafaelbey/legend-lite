@@ -96,25 +96,31 @@ final class JdbcDecode {
         List<Object> row(ResultSet rs) throws SQLException {
             List<Object> out = new ArrayList<>(columns.size());
             for (int i = 0; i < kinds.length; i++) {
-                ExecutionPlan.Column c = columns.get(i);
-                if (kinds[i] == Kind.TAGGED) {
-                    out.add(tagged(rs, i, c, driver));
-                } else if (timestamps[i] == DIRECT) {
-                    Object t = rs.getObject(i + 1, LocalDateTime.class);
-                    if (t == null && !rs.wasNull()) {
-                        throw refused(c, LocalDateTime.class);
-                    }
-                    out.add(decode(t, c, kinds[i], driver));
-                } else {
-                    Object answered = answered(rs, i + 1, kinds[i]);
-                    if (timestamps[i] == UNSEEN && answered != null) {
-                        timestamps[i] = timestampSlot[i] && answered instanceof java.sql.Timestamp
-                                && driver.javaTime() ? DIRECT : AS_ANSWERED;
-                    }
-                    out.add(decode(reread(rs, i + 1, c, answered, driver), c, kinds[i], driver));
-                }
+                out.add(cellAt(rs, i));
             }
             return out;
+        }
+
+        /** Column {@code i}'s cell of the row {@code rs} stands on ({@link #row}'s read of one column: a batch's fill
+         *  reads a column it takes no getter for through it, phase 5.1's proof 4). */
+        @com.legend.base.Nullable Object cellAt(ResultSet rs, int i) throws SQLException {
+            ExecutionPlan.Column c = columns.get(i);
+            if (kinds[i] == Kind.TAGGED) {
+                return tagged(rs, i, c, driver);
+            }
+            if (timestamps[i] == DIRECT) {
+                Object t = rs.getObject(i + 1, LocalDateTime.class);
+                if (t == null && !rs.wasNull()) {
+                    throw refused(c, LocalDateTime.class);
+                }
+                return decode(t, c, kinds[i], driver);
+            }
+            Object answered = answered(rs, i + 1, kinds[i]);
+            if (timestamps[i] == UNSEEN && answered != null) {
+                timestamps[i] = timestampSlot[i] && answered instanceof java.sql.Timestamp
+                        && driver.javaTime() ? DIRECT : AS_ANSWERED;
+            }
+            return decode(reread(rs, i + 1, c, answered, driver), c, kinds[i], driver);
         }
     }
 
@@ -229,7 +235,7 @@ final class JdbcDecode {
         return t;
     }
 
-    private static IllegalStateException refused(ExecutionPlan.Column c, Class<?> as) {
+    static IllegalStateException refused(ExecutionPlan.Column c, Class<?> as) {
         return new IllegalStateException("column '" + c.name() + "': the driver answered the re-read of its cell as "
                 + as.getSimpleName() + " with nothing");
     }

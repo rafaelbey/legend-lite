@@ -215,6 +215,49 @@ class BatchLayoutTest {
     }
 
     @Test
+    void theFillACellAtATimeWritesTheSameBytesAndRefusesAMisuse() {
+        List<ExecutionPlan.Column> columns = List.of(col("id", "Integer", "BIGINT"), col("f", "Float", "DOUBLE"),
+                col("flag", "Boolean", "BOOLEAN"), col("day", "StrictDate", "DATE"), col("ts", "DateTime", "TIMESTAMP"),
+                col("name", "String", "VARCHAR"));
+        List<Batch.Unit> units = Arrays.asList(null, null, null, null, Batch.Unit.MICRO, null);
+        Batch.Builder fill = Batch.builder(columns, units, 2);
+        fill.setLong(0, 1L);
+        fill.setDouble(1, 1.5);
+        fill.setBoolean(2, true);
+        fill.setDay(3, LocalDate.of(1970, 1, 2));
+        fill.setTimestamp(4, LocalDateTime.parse("2024-01-01T10:30:00.000001"));
+        fill.set(5, "a");
+        fill.endRow();
+        for (int i = 0; i < columns.size(); i++) {
+            fill.setNull(i);
+        }
+        fill.endRow();
+        Batch filled = fill.build();
+        Batch added = batch(columns, units, List.of(
+                row(1L, 1.5, true, PureDateLiteral.fromLocalDate(LocalDate.of(1970, 1, 2)),
+                        instant("2024-01-01T10:30:00.000001"), "a"),
+                row(null, null, null, null, null, null)));
+        for (int c = 0; c < columns.size(); c++) {
+            assertArrayEquals(bytes(added.values(c)), bytes(filled.values(c)), "column " + c);
+            assertArrayEquals(bytes(added.validity(c)), bytes(filled.validity(c)), "column " + c);
+        }
+        assertEquals(added.row(0), filled.row(0));
+        // a nanosecond under a microsecond column is held as the database's timestamp, never cut
+        Batch.Builder fine = Batch.builder(List.of(columns.get(4)), List.of(Batch.Unit.MICRO), 1);
+        fine.setTimestamp(0, LocalDateTime.parse("2024-01-01T10:30:00.000000001"));
+        fine.endRow();
+        Batch held = fine.build();
+        assertTrue(held.held(0));
+        assertEquals(instant("2024-01-01T10:30:00.000000001"), held.get(0, 0));
+
+        Batch.Builder misuse = Batch.builder(columns, units, 2);
+        assertThrows(IllegalStateException.class, () -> misuse.setDouble(0, 1.0), "a long column takes no double");
+        misuse.setLong(0, 1L);
+        assertThrows(IllegalStateException.class, () -> misuse.setLong(0, 2L), "a column is set once a row");
+        assertThrows(IllegalStateException.class, misuse::endRow, "a row ends with every column set");
+    }
+
+    @Test
     void aTimestampColumnTakesItsUnitAndNothingElseDoes() {
         ExecutionPlan.Column ts = col("ts", "DateTime", "TIMESTAMP");
         ExecutionPlan.Column id = col("id", "Integer", "BIGINT");

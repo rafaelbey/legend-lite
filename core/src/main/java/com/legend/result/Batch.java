@@ -98,6 +98,15 @@ public final class Batch {
         long nanos() {
             return 1_000_000_000L / perSecond;
         }
+
+        /** The coarsest unit that holds a timestamp of {@code digits} fractional digits exactly: a column's own
+         *  (D20), from the precision its database states for it. */
+        public static Unit ofDigits(int digits) {
+            if (digits < 0 || digits > 9) {
+                throw new IllegalArgumentException("a timestamp of " + digits + " fractional digits: no unit holds it");
+            }
+            return digits == 0 ? SECOND : digits <= 3 ? MILLI : digits <= 6 ? MICRO : NANO;
+        }
     }
 
     /** The layout {@code c} is held in: a tagged column's and a many-valued column's own; else the answer's Arrow
@@ -310,20 +319,118 @@ public final class Batch {
 
         /** Adds one row, its cells in column order. */
         public void add(List<?> cells) {
-            if (built) {
-                throw new IllegalStateException("a built batch takes no more rows");
-            }
             if (cells.size() != vectors.length) {
                 throw new IllegalArgumentException("a row of " + cells.size() + " cells for " + vectors.length
                         + " columns " + columns.stream().map(ExecutionPlan.Column::name).toList());
             }
+            for (int i = 0; i < vectors.length; i++) {
+                set(i, cells.get(i));
+            }
+            endRow();
+        }
+
+        // ---- the fill a cell at a time (phase 5.1's proof 4): a session's reader writes each cell of the row in
+        // progress into its column, each column once, then ends the row -- no list a row, and no carrier for a cell a
+        // scalar column holds ----
+
+        /** The row in progress: column {@code column}'s cell is {@code cell}, a carrier or null. */
+        public void set(int column, @com.legend.base.Nullable Object cell) {
+            begin(column).set(size, cell, columns.get(column));
+        }
+
+        /** The row in progress: column {@code column}'s cell is null. */
+        public void setNull(int column) {
+            begin(column).set(size, null, columns.get(column));
+        }
+
+        /** The row in progress: int64 column {@code column}'s cell is {@code value}. */
+        public void setLong(int column, long value) {
+            if (!(vectors[column] instanceof Longs v)) {
+                throw wrongFill(column, "setLong");
+            }
+            begin(column);
+            v.present(size);
+            v.buffer.putLong(8 * size, value);
+        }
+
+        /** The row in progress: float64 column {@code column}'s cell is {@code value}. */
+        public void setDouble(int column, double value) {
+            if (!(vectors[column] instanceof Doubles v)) {
+                throw wrongFill(column, "setDouble");
+            }
+            begin(column);
+            v.present(size);
+            v.buffer.putDouble(8 * size, value);
+        }
+
+        /** The row in progress: bool column {@code column}'s cell is {@code value}. */
+        public void setBoolean(int column, boolean value) {
+            if (!(vectors[column] instanceof Bits v)) {
+                throw wrongFill(column, "setBoolean");
+            }
+            begin(column);
+            v.present(size);
+            if (value) {
+                v.values[size >>> 3] |= (byte) (1 << (size & 7));
+            }
+        }
+
+        /** The row in progress: date32 column {@code column}'s cell is the day {@code day}. */
+        public void setDay(int column, LocalDate day) {
+            if (!(vectors[column] instanceof Days v)) {
+                throw wrongFill(column, "setDay");
+            }
+            begin(column);
+            v.present(size);
+            if (!v.putDay(size, day.toEpochDay())) {
+                v.hold(size, PureDateLiteral.fromLocalDate(day));
+            }
+        }
+
+        /** The row in progress: timestamp column {@code column}'s cell is the wall clock {@code t} the database
+         *  answered, its count of the column's unit since the epoch; a clock finer than the unit, or past its range,
+         *  held beside the column as the database's timestamp ({@code PureDateLiteral.fromDatabaseTimestamp}). */
+        public void setTimestamp(int column, LocalDateTime t) {
+            if (!(vectors[column] instanceof Timestamps v)) {
+                throw wrongFill(column, "setTimestamp");
+            }
+            begin(column);
+            v.present(size);
+            if (!v.putInstant(size, t.toEpochSecond(ZoneOffset.UTC), t.getNano())) {
+                v.hold(size, PureDateLiteral.fromDatabaseTimestamp(t));
+            }
+        }
+
+        /** Ends the row in progress: every column's cell set once. */
+        public void endRow() {
+            for (int i = 0; i < vectors.length; i++) {
+                if (vectors[i].count != size + 1) {
+                    throw new IllegalStateException("row " + size + " ended with column '" + columns.get(i).name()
+                            + "' unset: every column's cell is set once a row");
+                }
+            }
+            size++;
+        }
+
+        private Vector begin(int column) {
+            if (built) {
+                throw new IllegalStateException("a built batch takes no more rows");
+            }
             if (size == capacity) {
                 throw new IllegalStateException("the batch is full: " + capacity + " rows");
             }
-            for (int i = 0; i < vectors.length; i++) {
-                vectors[i].set(size, cells.get(i), columns.get(i));
+            Vector v = vectors[column];
+            if (v.count != size) {
+                throw new IllegalStateException("column '" + columns.get(column).name() + "' set twice in row " + size);
             }
-            size++;
+            v.count++;
+            return v;
+        }
+
+        private IllegalStateException wrongFill(int column, String fill) {
+            ExecutionPlan.Column c = columns.get(column);
+            return new IllegalStateException(fill + " on column '" + c.name() + "' (" + c.type() + ", slot " + c.slot()
+                    + "), which is held as " + vectors[column].layout());
         }
 
         public int size() {
@@ -348,6 +455,8 @@ public final class Batch {
     /** One column's cells. */
     private abstract static sealed class Vector permits Fixed, Cells, TaggedCells {
         int nulls;
+        /** The cells set so far (the builder's check: each column once a row). */
+        int count;
 
         static Vector of(ExecutionPlan.Column c, @com.legend.base.Nullable Unit unit, int capacity) {
             Layout layout = layoutOf(c);
@@ -431,14 +540,24 @@ public final class Batch {
                 skip(row);
                 return;
             }
-            validity[row >>> 3] |= (byte) (1 << (row & 7));
+            present(row);
             if (!put(row, cell)) {
-                if (held == null) {
-                    held = new Object[validity.length * 8];
-                }
-                held[row] = cell;
-                heldCount++;
+                hold(row, cell);
             }
+        }
+
+        /** Row {@code row} holds a value: its validity bit set. */
+        final void present(int row) {
+            validity[row >>> 3] |= (byte) (1 << (row & 7));
+        }
+
+        /** Row {@code row}'s cell {@code cell} held beside the column, exactly as it came; its bytes stay zero. */
+        final void hold(int row, Object cell) {
+            if (held == null) {
+                held = new Object[validity.length * 8];
+            }
+            held[row] = cell;
+            heldCount++;
         }
 
         /** {@code cell} into row {@code row} of the column where it is the column's exact form; false to hold it. */
@@ -616,15 +735,16 @@ public final class Batch {
 
         @Override
         boolean put(int row, Object cell) {
-            if (cell instanceof PureDateLiteral.StrictDate d) {
-                long day = LocalDate.of(d.year(), d.month(), d.day()).toEpochDay();
-                if (day < Integer.MIN_VALUE || day > Integer.MAX_VALUE) {
-                    return false;
-                }
-                buffer.putInt(4 * row, (int) day);
-                return true;
+            return cell instanceof PureDateLiteral.StrictDate d
+                    && putDay(row, LocalDate.of(d.year(), d.month(), d.day()).toEpochDay());
+        }
+
+        boolean putDay(int row, long day) {
+            if (day < Integer.MIN_VALUE || day > Integer.MAX_VALUE) {
+                return false;
             }
-            return false;
+            buffer.putInt(4 * row, (int) day);
+            return true;
         }
     }
 
@@ -666,11 +786,16 @@ public final class Batch {
                 }
                 nanos = nanos * 10 + digit;
             }
+            return putInstant(row, LocalDateTime.of(s.year(), s.month(), s.day(), s.hour(), s.minute(), s.second())
+                    .toEpochSecond(ZoneOffset.UTC), nanos);
+        }
+
+        /** The instant {@code seconds} and {@code nanos} past them as a count of the unit into row {@code row}; false
+         *  for one finer than the unit or past its range. */
+        boolean putInstant(int row, long seconds, long nanos) {
             if (nanos % unit.nanos() != 0) {
                 return false;
             }
-            long seconds = LocalDateTime.of(s.year(), s.month(), s.day(), s.hour(), s.minute(), s.second())
-                    .toEpochSecond(ZoneOffset.UTC);
             try {
                 buffer.putLong(8 * row, Math.addExact(Math.multiplyExact(seconds, unit.perSecond()),
                         nanos / unit.nanos()));

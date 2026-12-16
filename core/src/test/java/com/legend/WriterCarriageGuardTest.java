@@ -224,8 +224,10 @@ class WriterCarriageGuardTest {
             // beside the column) and the 64- and 128-bit fits (bitLength), its unscaled digits back into the carrier it
             // came as (new BigInteger, new BigDecimal, a long that fits read as one: longValue); an instant as a count of
             // its column's unit since the epoch and back (Math.multiplyExact, addExact: exact, an overflow held beside
-            // the column, never cut; floorDiv, floorMod: the count's own seconds and fraction)
+            // the column, never cut; floorDiv, floorMod: the count's own seconds and fraction; getNano: a driver's
+            // wall clock's fraction, read once to count it in the column's unit, the fill a cell at a time)
             Map.entry("Batch.java", Map.ofEntries(
+                    Map.entry("getNano", 1),
                     Map.entry("scale", 1),
                     Map.entry("bitLength", 3),
                     Map.entry("new BigInteger", 1),
