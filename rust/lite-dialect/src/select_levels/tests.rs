@@ -548,3 +548,319 @@ fn every_operation_a_dialect_writes_as_a_query_is_one_of_main_s_functions() {
         assert!(SqlFn::from_name(name).is_some(), "{name} is no SqlFn");
     }
 }
+
+// ---- main's #289 (merged 2026-12-16 at `5947f98e7b`): SelectLayersTest's five new cases, each built as main's test
+// builds it, its structural asserts held and its DuckDB text main's exactly (main's jars at the stage's snapshot, the
+// dialect helper's arms/slt/slt8.txt); main's executed answers over its small PRICES are not held here (no database in
+// these units: the dialect helper's retired_rows.md)
+
+/// `CASE WHEN t.n > 100 THEN <raise> ELSE otherwise END` (main's `check`): the #TS library's check once a line.
+fn check(table: &str, otherwise: SqlExpr) -> SqlExpr {
+    checked(call(SqlFn::Greater, vec![col(table, "n"), int_lit(100)]), otherwise)
+}
+
+fn checked(condition: SqlExpr, otherwise: SqlExpr) -> SqlExpr {
+    let raise = call(
+        SqlFn::Error,
+        vec![SqlExpr::RaiseText {
+            kind: lite_sql::RaiseKind::DivideByZero,
+            operands: Vec::new(),
+        }],
+    );
+    build::case_reason(
+        vec![lite_sql::When { condition, then: raise }],
+        Some(otherwise),
+        lite_sql::Reason::Raise,
+    )
+}
+
+/// main's `checkedWords`: a running count and mean of CLOSE; the mean's double, under WHERE `where`; the mean again.
+fn checked_words(r#where: SqlExpr) -> SqlSelect {
+    let count = SqlAgg::Reducer(build::reducer(
+        AggFn::Count,
+        vec![col("t0", "CLOSE")],
+        false,
+        Vec::new(),
+    ));
+    let l1 = level(
+        prices(),
+        vec![
+            r#as(col("t0", "SYMBOL"), "SYMBOL"),
+            r#as(col("t0", "DAY"), "DAY"),
+            r#as(col("t0", "CLOSE"), "CLOSE"),
+            r#as(over("t0", count), "n"),
+            r#as(over("t0", avg(col("t0", "CLOSE"))), "a"),
+        ],
+    );
+    let l2 = build::with_where(
+        level(
+            below(l1, "t1"),
+            vec![
+                r#as(col("t1", "SYMBOL"), "SYMBOL"),
+                r#as(col("t1", "DAY"), "DAY"),
+                r#as(col("t1", "CLOSE"), "CLOSE"),
+                r#as(call(SqlFn::Times, vec![col("t1", "a"), int_lit(2)]), "b"),
+            ],
+        ),
+        Some(r#where),
+    )
+    .unwrap();
+    level(
+        below(l2, "t2"),
+        vec![
+            r#as(col("t2", "SYMBOL"), "SYMBOL"),
+            r#as(col("t2", "DAY"), "DAY"),
+            r#as(col("t2", "b"), "b"),
+            r#as(over("t2", avg(col("t2", "CLOSE"))), "c"),
+        ],
+    )
+}
+
+/// main's two levels under the checked tops: SYMBOL, DAY, CLOSE, a running mean `a`; its double `b`.
+fn mean_and_double() -> SqlSelect {
+    let l1 = level(
+        prices(),
+        vec![
+            r#as(col("t0", "SYMBOL"), "SYMBOL"),
+            r#as(col("t0", "DAY"), "DAY"),
+            r#as(col("t0", "CLOSE"), "CLOSE"),
+            r#as(over("t0", avg(col("t0", "CLOSE"))), "a"),
+        ],
+    );
+    level(
+        below(l1, "t1"),
+        vec![
+            r#as(col("t1", "SYMBOL"), "SYMBOL"),
+            r#as(col("t1", "DAY"), "DAY"),
+            r#as(col("t1", "CLOSE"), "CLOSE"),
+            r#as(call(SqlFn::Times, vec![col("t1", "a"), int_lit(2)]), "b"),
+        ],
+    )
+}
+
+/// The check of main's checked tops: each (SYMBOL, DAY)'s count of rows past 100 raises.
+fn checked_count() -> SqlExpr {
+    let count = build::window_call(
+        SqlAgg::Reducer(build::reducer(
+            AggFn::Count,
+            vec![col("t2", "CLOSE")],
+            false,
+            Vec::new(),
+        )),
+        vec![col("t2", "SYMBOL"), col("t2", "DAY")],
+        Vec::new(),
+        None,
+    );
+    checked(call(SqlFn::Greater, vec![count, int_lit(100)]), build::bool_lit(true))
+}
+
+/// The top over `below` as `t2`: its SYMBOL, DAY and b, under QUALIFY `qualify`, ordered by `order`.
+fn checked_top(below_: SqlSelect, qualify: SqlExpr, order: Vec<SortKey>) -> SqlSelect {
+    let top = level(
+        below(below_, "t2"),
+        vec![
+            r#as(col("t2", "SYMBOL"), "SYMBOL"),
+            r#as(col("t2", "DAY"), "DAY"),
+            r#as(col("t2", "b"), "b"),
+        ],
+    );
+    build::with_order_by(build::with_qualify(top, Some(qualify)).unwrap(), order).unwrap()
+}
+
+fn by_day() -> Vec<SortKey> {
+    vec![SortKey {
+        expr: col("t2", "DAY"),
+        ascending: true,
+        null_order: None,
+        output_name: None,
+    }]
+}
+
+/// The `error(...)` DuckDB writes for the checks' raise (its kind's code after the FS byte main's raise message opens
+/// with).
+const RAISE: &str = "error(chr(31) || ('\u{1c}LG#1') || chr(31))";
+
+#[test]
+fn a_where_that_only_checks_is_read_through_and_written_again_as_a_where() {
+    // the plan's step C2: a WHERE each of whose conjuncts is TRUE or a raise keeps every row, so the chain reads
+    // through it -- the two means are one window -- and the check is written again as a WHERE of the level its reads
+    // allow, never a column, once
+    let out = layers(checked_words(check("t1", build::bool_lit(true))));
+    assert!(out.is_new());
+    let ls = levels(out.get());
+    assert_eq!(
+        ls.len(),
+        2,
+        "the count and the mean at the first level, the check over them at the second"
+    );
+    assert!(
+        ls[0].r#where.is_some() && ls[1].r#where.is_none(),
+        "the check a WHERE of the second"
+    );
+    for level in &ls {
+        for p in &level.projections {
+            assert!(
+                !matches!(p.expr, SqlExpr::Case { .. }),
+                "no column is the check: {:?}",
+                p.alias
+            );
+        }
+    }
+    let sql = DuckDb::new().render(out.into_inner()).unwrap();
+    assert_eq!(sql.matches("AVG(").count(), 1, "one window: {sql}");
+    assert_eq!(sql.matches("> 100").count(), 1, "the check once: {sql}");
+    assert_eq!(
+        sql,
+        format!(
+            "SELECT t1.SYMBOL AS SYMBOL, t1.DAY AS DAY, t1.a * 2 AS b, t1.a AS c\nFROM (\n  SELECT t0.SYMBOL AS SYMBOL, \
+             t0.DAY AS DAY, COUNT(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS n, \
+             AVG(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS a\n  FROM PRICES AS t0\n) AS \
+             t1\nWHERE CASE WHEN t1.n > 100 THEN {RAISE} ELSE TRUE END"
+        )
+    );
+}
+
+#[test]
+fn a_qualify_that_only_checks_at_the_top_is_written_where_its_reads_are() {
+    // the outermost word's check: a QUALIFY of the statement's top whose window counts each date's rows -- written
+    // again as a WHERE over that count, computed at the level of the columns it partitions by, never a window over the
+    // whole statement; its ORDER BY kept, by the column it sorts by
+    let out = layers(checked_top(mean_and_double(), checked_count(), by_day()));
+    assert!(out.is_new());
+    let ls = levels(out.get());
+    assert!(ls.iter().all(|l| l.qualify.is_none()), "no QUALIFY");
+    assert!(ls.iter().any(|l| l.r#where.is_some()), "the check a WHERE");
+    assert_eq!(ls[0].order_by.len(), 1, "the ORDER BY kept");
+    let sql = DuckDb::new().render(out.into_inner()).unwrap();
+    assert_eq!(sql.matches("> 100").count(), 1, "the check once: {sql}");
+    let count = sql.find("COUNT(").unwrap();
+    assert!(
+        count > sql.find("FROM (").unwrap() && count < sql.find("> 100").unwrap(),
+        "the count a column of the level below the check: {sql}"
+    );
+    assert_eq!(
+        sql,
+        format!(
+            "SELECT t1.SYMBOL AS SYMBOL, t1.DAY AS DAY, t1.a * 2 AS b\nFROM (\n  SELECT t0.SYMBOL AS SYMBOL, t0.DAY AS \
+             DAY, AVG(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS a, COUNT(t0.CLOSE) OVER \
+             (PARTITION BY t0.SYMBOL, t0.DAY) AS lv_5\n  FROM PRICES AS t0\n) AS t1\nWHERE CASE WHEN t1.lv_5 > 100 THEN \
+             {RAISE} ELSE TRUE END\nORDER BY t1.DAY NULLS LAST"
+        )
+    );
+}
+
+#[test]
+fn a_top_qualifys_filter_stays_above_every_window_its_check_goes_where_its_reads_are() {
+    // the answer's own filter beside the check in the top's QUALIFY: the check written where its reads are, the filter
+    // the top's, a WHERE above every window -- it drops rows the windows below read
+    let kept = call(SqlFn::Greater, vec![col("t2", "b"), int_lit(30)]);
+    let qualify = call(SqlFn::And, vec![checked_count(), kept]);
+    let out = layers(checked_top(mean_and_double(), qualify, by_day()));
+    assert!(out.is_new());
+    assert!(levels(out.get()).iter().all(|l| l.qualify.is_none()), "no QUALIFY");
+    let sql = DuckDb::new().render(out.into_inner()).unwrap();
+    assert_eq!(sql.matches("> 100").count(), 1, "the check once: {sql}");
+    assert!(
+        sql.rfind("> 30").unwrap() > sql.rfind("AVG(").unwrap(),
+        "the filter above the window: {sql}"
+    );
+    assert_eq!(
+        sql,
+        format!(
+            "SELECT t1.SYMBOL AS SYMBOL, t1.DAY AS DAY, t1.a * 2 AS b\nFROM (\n  SELECT t0.SYMBOL AS SYMBOL, t0.DAY AS \
+             DAY, AVG(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS a, COUNT(t0.CLOSE) OVER \
+             (PARTITION BY t0.SYMBOL, t0.DAY) AS lv_5\n  FROM PRICES AS t0\n) AS t1\nWHERE CASE WHEN t1.lv_5 > 100 THEN \
+             {RAISE} ELSE TRUE END AND t1.a * 2 > 30\nORDER BY t1.DAY NULLS LAST"
+        )
+    );
+}
+
+#[test]
+fn a_top_filter_that_is_a_column_is_read_as_the_column() {
+    // a Boolean column read as the answer's filter beside the check (#289's third audit): read as the column the chain
+    // carries up, never its expression written again at the top -- the bottom's t0.FLAG is out of scope there, and a
+    // window's call is no WHERE's
+    let flag_all = build::window_call(
+        SqlAgg::Reducer(build::reducer(
+            AggFn::BoolAnd,
+            vec![col("t0", "FLAG")],
+            false,
+            Vec::new(),
+        )),
+        vec![col("t0", "SYMBOL")],
+        Vec::new(),
+        None,
+    );
+    let l1 = level(
+        prices(),
+        vec![
+            r#as(col("t0", "SYMBOL"), "SYMBOL"),
+            r#as(col("t0", "DAY"), "DAY"),
+            r#as(col("t0", "CLOSE"), "CLOSE"),
+            r#as(col("t0", "FLAG"), "FLAG"),
+            r#as(flag_all, "w"),
+            r#as(over("t0", avg(col("t0", "CLOSE"))), "a"),
+        ],
+    );
+    let l2 = level(
+        below(l1, "t1"),
+        vec![
+            r#as(col("t1", "SYMBOL"), "SYMBOL"),
+            r#as(col("t1", "DAY"), "DAY"),
+            r#as(col("t1", "CLOSE"), "CLOSE"),
+            r#as(col("t1", "FLAG"), "FLAG"),
+            r#as(col("t1", "w"), "w"),
+            r#as(call(SqlFn::Times, vec![col("t1", "a"), int_lit(2)]), "b"),
+        ],
+    );
+    for (flag, carried) in [
+        ("FLAG", "t0.FLAG AS FLAG"),
+        ("w", "BOOL_AND(t0.FLAG) OVER (PARTITION BY t0.SYMBOL) AS w"),
+    ] {
+        let qualify = call(SqlFn::And, vec![checked_count(), col("t2", flag)]);
+        let out = layers(checked_top(l2.clone(), qualify, Vec::new()));
+        assert!(out.is_new());
+        assert!(levels(out.get()).iter().all(|l| l.qualify.is_none()), "no QUALIFY");
+        let sql = DuckDb::new().render(out.into_inner()).unwrap();
+        assert_eq!(sql.matches("> 100").count(), 1, "the check once: {sql}");
+        assert_eq!(
+            sql.matches("BOOL_AND(").count(),
+            usize::from(flag == "w"),
+            "the window: {sql}"
+        );
+        assert_eq!(
+            sql,
+            format!(
+                "SELECT t1.SYMBOL AS SYMBOL, t1.DAY AS DAY, t1.a * 2 AS b\nFROM (\n  SELECT t0.SYMBOL AS SYMBOL, t0.DAY \
+                 AS DAY, {carried}, AVG(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS a, \
+                 COUNT(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL, t0.DAY) AS lv_7\n  FROM PRICES AS t0\n) AS t1\nWHERE \
+                 CASE WHEN t1.lv_7 > 100 THEN {RAISE} ELSE TRUE END AND t1.{flag}"
+            )
+        );
+    }
+}
+
+#[test]
+fn a_where_that_can_drop_a_row_ends_the_chain() {
+    // a check whose ELSE is FALSE or NULL drops a row: a filter, whose rows are its level's own -- the chain stops
+    // there, so the mean above it reads the rows it kept, a window of its own, never the one below
+    for (otherwise, spelled) in [(build::bool_lit(false), "FALSE"), (build::null_lit(), "NULL")] {
+        let out = layers(checked_words(check("t1", otherwise)));
+        let sql = DuckDb::new().render(out.into_inner()).unwrap();
+        assert_eq!(sql.matches("AVG(").count(), 2, "ELSE {spelled}, two windows: {sql}");
+        assert!(
+            sql.find("> 100").unwrap() > sql.rfind("AVG(").unwrap(),
+            "the filter under the mean above it: {sql}"
+        );
+        assert_eq!(
+            sql,
+            format!(
+                "SELECT t1.SYMBOL AS SYMBOL, t1.DAY AS DAY, t1.a * 2 AS b, AVG(t1.CLOSE) OVER (PARTITION BY t1.SYMBOL \
+                 ORDER BY t1.DAY NULLS LAST) AS c\nFROM (\n  SELECT t0.SYMBOL AS SYMBOL, t0.DAY AS DAY, t0.CLOSE AS \
+                 CLOSE, COUNT(t0.CLOSE) OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS n, AVG(t0.CLOSE) \
+                 OVER (PARTITION BY t0.SYMBOL ORDER BY t0.DAY NULLS LAST) AS a\n  FROM PRICES AS t0\n) AS t1\nWHERE \
+                 CASE WHEN t1.n > 100 THEN {RAISE} ELSE {spelled} END"
+            )
+        );
+    }
+}
