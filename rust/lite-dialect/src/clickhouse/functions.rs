@@ -910,6 +910,11 @@ impl ClickHouse {
                 w.function(self, "asin", a)?;
                 Ok(())
             }
+            // main's NULLIF (#250, NullGuards' divisor; merged 2026-12-16 at `5947f98e7b`): the database's own
+            SqlFn::Nullif => {
+                w.function(self, "nullIf", a)?;
+                Ok(())
+            }
             SqlFn::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
             SqlFn::SubstringAsGiven => {
                 w.append("substringUTF8(").list(self, a)?.append(")");

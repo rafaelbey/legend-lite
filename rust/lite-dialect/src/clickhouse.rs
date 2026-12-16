@@ -266,6 +266,7 @@ fn source_class(src: &SqlSource) -> &'static str {
         SqlSource::Join { .. } => "Join",
         SqlSource::Pivot { .. } => "Pivot",
         SqlSource::Values { .. } => "Values",
+        SqlSource::ListElements(_) => "ListElements",
         SqlSource::Dual => "Dual",
         SqlSource::SourceUrl { .. } => "SourceUrl",
         SqlSource::RawSql { .. } => "RawSql",

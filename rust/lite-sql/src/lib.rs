@@ -33,10 +33,10 @@ mod write;
 pub use facts::{decimal_lit_type, float_lit_type, unscaled};
 pub use lite_json::Error;
 pub use mir::{
-    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NULL_CELL_WIRE,
-    NameQuoting, Offset, OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg,
-    SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate,
-    TaggedChannel, TaggedSlot, TypeFact, When, pivot_presented,
+    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, ListElements,
+    NULL_CELL_WIRE, NameQuoting, Offset, OutputCol, PIVOT_SEPARATOR, PivotUsing, Projection, Reducer, SortKey,
+    SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource, SqlType, SqlUnion, SqlWith, StructField,
+    StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact, When, pivot_presented,
 };
 pub use names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FloatLitKind, FrameKind, GridReportPart,

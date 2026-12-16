@@ -174,6 +174,9 @@ pub enum SqlSource {
         outputs: Vec<OutputCol>,
         payload: Option<SourceUrl>,
     },
+    /// A list's elements as rows, each with its place (Java's `SqlSource.ListElements`, main's #179 `d90f3edeab`,
+    /// merged 2026-12-16 at `5947f98e7b`): each dialect writes its own form, one that has none refuses by name.
+    ListElements(ListElements),
     Dual,
     SourceUrl(SourceUrl),
     RawSql {
@@ -230,6 +233,37 @@ impl SourceUrl {
     /// Java's `placed()`: whether this source reads each row's place beside it (`PLACE` among its outputs).
     pub fn placed(&self) -> bool {
         self.outputs.iter().any(|o| o.name == SourceUrl::PLACE)
+    }
+}
+
+/// Java's `SqlSource.ListElements(list, alias, element, ordinal)`: `list`'s elements in order, the element as
+/// `element`, its 1-based place as `ordinal` -- the order the list defines, carried as a column. `outputs` holds the
+/// record's `element` and `ordinal`, in that order: Java's `outputs()` is `List.of(element, ordinal)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListElements {
+    pub list: Box<SqlExpr>,
+    pub alias: String,
+    pub outputs: [OutputCol; 2],
+}
+
+impl ListElements {
+    /// Java's `new ListElements(list, alias, element, ordinal)`.
+    pub fn new(list: SqlExpr, alias: String, element: OutputCol, ordinal: OutputCol) -> ListElements {
+        ListElements {
+            list: Box::new(list),
+            alias,
+            outputs: [element, ordinal],
+        }
+    }
+
+    /// Java's `element()`: the element's column.
+    pub fn element(&self) -> &OutputCol {
+        &self.outputs[0]
+    }
+
+    /// Java's `ordinal()`: the column of the element's 1-based place.
+    pub fn ordinal(&self) -> &OutputCol {
+        &self.outputs[1]
     }
 }
 

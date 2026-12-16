@@ -7,10 +7,10 @@
 //! planParam's `enumMapFn` and a raise text's type, merged 2026-11-30 at `8d6bc27c5`).
 
 use crate::mir::{
-    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, NameQuoting, Offset,
-    OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect, SqlSource,
-    SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot, TypeFact,
-    When,
+    BigDecimal, Bound, Column, Cte, DateFmt, Double, Frame, Hoist, JsonArrayAggKey, Lambda, ListElements, NameQuoting,
+    Offset, OutputCol, PivotUsing, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery, SqlSelect,
+    SqlSource, SqlType, SqlUnion, SqlWith, StructField, StructLitField, TaggedCandidate, TaggedChannel, TaggedSlot,
+    TypeFact, When,
 };
 use crate::names::{
     AggFn, CatalogGrid, ColumnKind, DateFmtPart, DatePart, DeclaredKind, FrameKind, GridReportPart, JoinKind, JsonKind,
@@ -305,6 +305,14 @@ pub fn read_source(o: &Obj) -> Result<SqlSource, Error> {
                 },
             },
         },
+        // main's #179 (`d90f3edeab`, merged 2026-12-16 at `5947f98e7b`): Java's `new ListElements(readExpr(list),
+        // alias, readOutputCol(element), readOutputCol(ordinal))`
+        "listElements" => SqlSource::ListElements(ListElements::new(
+            read_expr(o.obj("list")?)?,
+            alias()?,
+            output_col(o.obj("element")?)?,
+            output_col(o.obj("ordinal")?)?,
+        )),
         "dual" => SqlSource::Dual,
         "sourceUrl" => SqlSource::SourceUrl(SourceUrl {
             url: string(o, "url")?,

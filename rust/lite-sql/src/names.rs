@@ -65,6 +65,9 @@ java_enum! {
         IsNotNull => "IS_NOT_NULL",
         In => "IN",
         Coalesce => "COALESCE",
+        // NULLIF(x, y): x, or NULL where x equals y -- the lean SQL's divisor NULL where it is 0 (main's NullGuards, #250,
+        // 2026-12-12; merged 2026-12-16 at `5947f98e7b`)
+        Nullif => "NULLIF",
         ParseInt => "PARSE_INT",
         // the database's own cast of a text to its 64-bit integer and to its double, no grammar check before it (main's
         // `CAST_INT`, `CAST_FLOAT`, the edition program's step 5, 2026-11-26; merged 2026-11-30 at `8d6bc27c5`)
@@ -634,6 +637,9 @@ java_enum! {
         InsertOutOfBounds => "INSERT_OUT_OF_BOUNDS",
         SqrtOfNegative => "SQRT_OF_NEGATIVE",
         InverseTrigOutOfDomain => "INVERSE_TRIG_OUT_OF_DOMAIN",
+        // log of a value at or below 0, raised as legend-pure's interpreter does (main's #268, `01156627f9`; merged
+        // 2026-12-16 at `5947f98e7b`)
+        LogOutOfDomain => "LOG_OUT_OF_DOMAIN",
         SizeNotMultiplicity => "SIZE_NOT_MULTIPLICITY",
         SliceBoundsInverted => "SLICE_BOUNDS_INVERTED",
         DateComponentInvalid => "DATE_COMPONENT_INVALID",

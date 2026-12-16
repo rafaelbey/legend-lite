@@ -128,6 +128,11 @@ impl SqlRewriter for AliasPrefix {
                 outputs,
                 payload,
             },
+            // main's #179 (merged 2026-12-16 at `5947f98e7b`)
+            SqlSource::ListElements(mut le) => {
+                le.alias = self.p(&le.alias);
+                SqlSource::ListElements(le)
+            }
             SqlSource::Pivot {
                 source,
                 on,

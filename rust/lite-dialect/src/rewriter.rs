@@ -325,6 +325,11 @@ pub fn rewrite_source<R: SqlRewriter + ?Sized>(r: &mut R, s: SqlSource) -> Resul
             alias,
             outputs,
         },
+        // a list's elements: its list rewritten (main's #179, merged 2026-12-16 at `5947f98e7b`)
+        SqlSource::ListElements(mut le) => {
+            le.list = boxed(r, le.list, &mut ch)?;
+            SqlSource::ListElements(le)
+        }
         // the leaves: a table, a CTE reference, a URL, a plan variable, carried text, a catalog grid, Dual
         leaf => leaf,
     };

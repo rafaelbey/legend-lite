@@ -7,7 +7,7 @@
 //! component for component; a subquery's records likewise, a table's stored types as a map's `{name=type}` in their
 //! stored order.
 
-use crate::java::{column_type_text, output_cols_text, sql_type_text, type_fact_text};
+use crate::java::{column_type_text, output_col_text, output_cols_text, sql_type_text, type_fact_text};
 use lite_sql::{
     Bound, Column, DateFmt, Frame, Lambda, Offset, Projection, Reducer, SortKey, SourceUrl, SqlAgg, SqlExpr, SqlQuery,
     SqlSelect, SqlSource,
@@ -576,6 +576,14 @@ pub fn source(s: &SqlSource) -> String {
             strings(columns),
             output_cols_text(outputs),
             payload.as_ref().map_or_else(|| "null".to_owned(), source_url)
+        ),
+        // main's SqlSource.ListElements (#179, merged 2026-12-16 at `5947f98e7b`): its record's toString
+        SqlSource::ListElements(le) => format!(
+            "ListElements[list={}, alias={}, element={}, ordinal={}]",
+            expr(&le.list),
+            le.alias,
+            output_col_text(le.element()),
+            output_col_text(le.ordinal())
         ),
         SqlSource::Dual => "Dual[]".to_owned(),
         SqlSource::SourceUrl(u) => source_url(u),

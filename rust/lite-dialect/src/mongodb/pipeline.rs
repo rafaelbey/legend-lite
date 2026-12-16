@@ -89,7 +89,8 @@ fn base_of(src: &SqlSource) -> Result<Option<String>, Refusal> {
         SqlSource::Table { name, call, .. } => collection_name(name, *call).map(Some),
         SqlSource::Subselect { inner, .. } => base_collection(inner),
         SqlSource::Join { left, .. } => base_of(left),
-        SqlSource::Values { .. } | SqlSource::Dual => Ok(None),
+        // main's #179 (merged 2026-12-16 at `5947f98e7b`): a list's elements have no collection, as a VALUES has none
+        SqlSource::Values { .. } | SqlSource::ListElements(_) | SqlSource::Dual => Ok(None),
         SqlSource::Cte { .. } => Err(Refusal::capability("a CTE reference reached MongoDb: no shape yet")),
         SqlSource::RawSql { .. } => Err(Refusal::capability(
             "a raw statement as a relation reached MongoDb: a user's own pipeline as a source is not run yet",
@@ -473,6 +474,11 @@ fn source(d: &MongoDb, w: &mut SqlWriter, src: &SqlSource, st: &mut Stages, shap
         SqlSource::Values {
             rows, columns, alias, ..
         } => values(d, w, rows, columns, alias, st, shape),
+        // main's #179 (merged 2026-12-16 at `5947f98e7b`)
+        SqlSource::ListElements(_) => Err(Refusal::capability(
+            "a list's elements with their places reached MongoDb: no shape yet (a side a judge or a root comparison \
+             reads, which on MongoDB is a WITH, refused first)",
+        )),
         SqlSource::Dual => {
             st.begin(w).append("{\"$documents\": [{}]}");
             Ok(())

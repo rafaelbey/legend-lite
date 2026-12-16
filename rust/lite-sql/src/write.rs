@@ -250,6 +250,15 @@ pub fn write_source(src: &SqlSource) -> Node {
             }
             o
         }
+        // main's #179 (`d90f3edeab`, merged 2026-12-16 at `5947f98e7b`)
+        SqlSource::ListElements(le) => {
+            let mut o = tagged("listElements");
+            o.insert("list", write_expr(&le.list));
+            o.insert("alias", s(&le.alias));
+            o.insert("element", output_col(le.element()));
+            o.insert("ordinal", output_col(le.ordinal()));
+            o
+        }
         SqlSource::Dual => tagged("dual"),
         SqlSource::SourceUrl(u) => source_url(u),
         SqlSource::RawSql {

@@ -681,6 +681,16 @@ fn every_source_tag_round_trips() {
                 ("outputs", &a(&[&out_col("n")])),
             ],
         ),
+        // main's #179 (`d90f3edeab`, merged 2026-12-16 at `5947f98e7b`): a list's elements with their places
+        t(
+            "listElements",
+            &[
+                ("list", &arr_lit()),
+                ("alias", &s("le")),
+                ("element", &out_col("e")),
+                ("ordinal", &out_col("o")),
+            ],
+        ),
         t("dual", &[]),
         t(
             "sourceUrl",
@@ -1181,8 +1191,9 @@ fn every_name_table_is_javas() {
     // 181 -> 182 (2026-11-10): main's SqlFn.LIST_AT (2026-11-03), merged into the port; 182 -> 184 (2026-11-23):
     // main's BINARY_COLLATE (d8276418e) and DECIMAL_TO_TEXT (a58084cd9), merged at 4dfbb5b76; 184 -> 199 (2026-11-30):
     // main's seventeen new functions, FLOAT_CANON gone and FLOAT_PRINT renamed, merged at 8d6bc27c5; 199 -> 197
-    // (2026-12-02): FLOOR_RAW and FLOAT_SHORTEST_TEXT gone on main (`3a77e88968`), merged at f9d7c7c530
-    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 197);
+    // (2026-12-02): FLOOR_RAW and FLOAT_SHORTEST_TEXT gone on main (`3a77e88968`), merged at f9d7c7c530; 197 -> 198
+    // (2026-12-16): main's NULLIF (#250), merged at 5947f98e7b
+    assert_eq!(names(SqlFn::ALL, SqlFn::as_str, SqlFn::from_name), 198);
     assert_eq!(names(AggFn::ALL, AggFn::as_str, AggFn::from_name), 40);
     assert_eq!(names(Scalar::ALL, Scalar::as_str, Scalar::from_name), 13);
     assert_eq!(names(DateFmtPart::ALL, DateFmtPart::as_str, DateFmtPart::from_name), 15);
@@ -1208,7 +1219,8 @@ fn every_name_table_is_javas() {
         8
     );
     assert_eq!(names(Quantifier::ALL, Quantifier::as_str, Quantifier::from_name), 2);
-    assert_eq!(names(RaiseKind::ALL, RaiseKind::as_str, RaiseKind::from_name), 40);
+    // 40 -> 41 (2026-12-16): main's LOG_OUT_OF_DOMAIN (#268, `01156627f9`), merged at 5947f98e7b
+    assert_eq!(names(RaiseKind::ALL, RaiseKind::as_str, RaiseKind::from_name), 41);
     assert_eq!(
         names(FloatLitKind::ALL, FloatLitKind::as_str, FloatLitKind::from_name),
         2
@@ -1555,9 +1567,10 @@ fn the_trees_new_constants_are_javas() {
 // ---------------------------------------------------------------- main's tree at 8d6bc27c5 (merged 2026-11-30)
 
 /// Main's constants at `8d6bc27c5`, as its own jars print them (helpers/sql/enums/Enums.java, stage B), one table per
-/// line: the constants in declaration order, a set in its `EnumSet`'s order.
+/// line: the constants in declaration order, a set in its `EnumSet`'s order. 2026-12-16: main's NULLIF (#250) and
+/// LOG_OUT_OF_DOMAIN (#268) at `5947f98e7b`, merged then (stage E), in their declaration places.
 const MAIN_SQL_FN: &str = "AND OR NOT EQUAL NOT_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL PLUS MINUS TIMES DIVIDE MOD REM \
-         NEGATE ABS IS_NULL IS_NOT_NULL IN COALESCE PARSE_INT CAST_INT CAST_FLOAT CONCAT LENGTH UPPER LOWER \
+         NEGATE ABS IS_NULL IS_NOT_NULL IN COALESCE NULLIF PARSE_INT CAST_INT CAST_FLOAT CONCAT LENGTH UPPER LOWER \
          GREATEST LEAST CONCAT_JOIN CONCAT_WS LIST_FILTER LIST_TRANSFORM LIST_CONCAT LIST_GET LIST_POSITION \
          LIST_AT LIST_EXISTS LIST_FOR_ALL STRUCT_INSERT UNNEST LIST_FLATTEN JSON_MERGE_PATCH SQRT CBRT EXP LN \
          LOG10 POW PI SIN COS TAN ASIN ACOS ATAN ATAN2 SINH COSH TANH ACOS_IN_DOMAIN ASIN_IN_DOMAIN CEILING \
@@ -1590,7 +1603,7 @@ const MAIN_MAY_SKIP: &str = "AND OR MOD REM COALESCE PARSE_INT CONCAT LENGTH CON
          FLOAT_TO_TEXT FLOAT_FULL_TEXT DATETIME_TO_TEXT DATETIME_CANON_TEXT \
          VARIANT_ELEMENTS VARIANT_GET JSON_TYPE";
 const MAIN_RAISE_KIND: &str = "DIVIDE_BY_ZERO SHIFT_OUT_OF_RANGE DATE_PART_ABSENT INDEX_OUT_OF_BOUNDS INSERT_OUT_OF_BOUNDS \
-         SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY SLICE_BOUNDS_INVERTED \
+         SQRT_OF_NEGATIVE INVERSE_TRIG_OUT_OF_DOMAIN LOG_OUT_OF_DOMAIN SIZE_NOT_MULTIPLICITY SLICE_BOUNDS_INVERTED \
          DATE_COMPONENT_INVALID CAST_IMPOSSIBLE INSTANCE_NOT_OF MATCH_FAILURE RANGE_STEP_ZERO \
          LIST_LENGTHS_DIFFER MAP_KEYS_MISALIGNED MAP_KEY_NULL MAP_KEYS_NOT_UNIQUE TEXT_NOT_INTEGER \
          TEXT_NOT_FLOAT TEXT_NOT_DATE INVERSE_TRIG_NAN PARSED_NAN_NOT_HELD NOT_FINITE_NOT_HELD \

@@ -306,6 +306,16 @@ pub trait AnsiSqlRenderer: Sized {
         ansi::values_source(self, w, rows, columns, alias, outputs)
     }
 
+    /// A list's elements with their places (Java's `listElementsSource`, main's #179, merged 2026-12-16 at
+    /// `5947f98e7b`): each dialect writes its own form, none inherited; one that has none refuses by name.
+    fn list_elements_source(&self, w: &mut SqlWriter, le: &lite_sql::ListElements) -> Result<(), Refusal> {
+        let _ = (w, le);
+        Err(Refusal::capability(format!(
+            "a list's elements with their places reached {}, which writes no form of them",
+            self.simple_name()
+        )))
+    }
+
     /// The name of a VALUES source's column `i` in its alias list (Java's `valuesColumn`): a label.
     fn values_column(&self, columns: &[String], outputs: &[OutputCol], i: usize) -> String {
         let _ = outputs;

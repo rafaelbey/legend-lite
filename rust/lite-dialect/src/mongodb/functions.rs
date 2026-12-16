@@ -75,6 +75,14 @@ pub fn call(
             w.append("}");
             Ok(())
         }
+        // main's NULLIF (#250; merged 2026-12-16 at `5947f98e7b`): {"$cond": [{"$eq": [x, y]}, null, x]}
+        SqlFn::Nullif => {
+            w.append("{\"$cond\": [{\"$eq\": [");
+            w.expr(d, arg(a, 0)?, 0)?.append(", ");
+            w.expr(d, arg(a, 1)?, 0)?.append("]}, null, ");
+            w.expr(d, arg(a, 0)?, 0)?.append("]}");
+            Ok(())
+        }
         SqlFn::IsNumeric => ansi::is_numeric(d, w, arg(a, 0)?, parent_prec),
         SqlFn::SubstringAsGiven => Err(Refusal::capability(
             "the database's own SUBSTRING over the arguments as given reached MongoDb, which has no SUBSTRING of its \

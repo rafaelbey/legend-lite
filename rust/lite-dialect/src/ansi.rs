@@ -675,6 +675,8 @@ pub fn source<D: AnsiSqlRenderer>(d: &D, w: &mut SqlWriter, src: &SqlSource, dep
             Ok(())
         }
         SqlSource::Subselect { inner, alias, .. } => d.subselect_source(w, inner, alias, depth),
+        // a list's elements with their places (main's #179, merged 2026-12-16 at `5947f98e7b`): each dialect's own form
+        SqlSource::ListElements(le) => d.list_elements_source(w, le),
         // a payload's digest (main's Values.payload, b1f4359b8): renderers read no part of it
         SqlSource::Values {
             rows,

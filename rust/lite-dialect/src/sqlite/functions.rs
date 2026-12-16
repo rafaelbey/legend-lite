@@ -164,6 +164,11 @@ impl Sqlite {
                 w.function(self, "asin", a)?;
                 Ok(())
             }
+            // main's NULLIF (#250, NullGuards' divisor; merged 2026-12-16 at `5947f98e7b`): the database's own
+            F::Nullif => {
+                w.function(self, "nullif", a)?;
+                Ok(())
+            }
             F::IsNumeric => ansi::is_numeric(self, w, arg(a, 0)?, parent_prec),
             F::SubstringAsGiven => {
                 w.function(self, "substr", a)?;

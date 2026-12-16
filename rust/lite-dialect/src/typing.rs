@@ -227,6 +227,8 @@ fn call_nullability(f: SqlFn, a: &[SqlExpr], base: TypeFact) -> TypeFact {
         F::Hash | F::Typeof => false,
         F::ListConcat | F::MapConcat | F::ListAppend => false,
         F::Coalesce | F::Greatest | F::Least => all_nullable(a),
+        // NULL where its operand equals the second (main's #250, the lean SQL's divisor, NullGuards)
+        F::Nullif => true,
         F::ListGet | F::ListAt | F::ListPosition | F::PureSplitPart => true,
         F::Unnest => a.is_empty() || elements_may_be_null(&a[0]),
         F::IntDivide | F::Rem | F::Mod => true,
@@ -468,6 +470,8 @@ fn call_kind(f: SqlFn, a: &[SqlExpr]) -> TypeFact {
             _ => TypeFact::Unknown,
         },
         F::Coalesce => uniform(a, TypeFact::Bottom),
+        // main's #250: its first operand's type
+        F::Nullif => first_type(a).cloned().unwrap_or(TypeFact::Unknown),
         F::ListFilter
         | F::ListSort
         | F::ListSortDesc
@@ -1590,6 +1594,8 @@ pub fn source_outputs(s: &SqlSource) -> &[OutputCol] {
     match s {
         SqlSource::Subselect { inner, .. } => query_outputs(inner),
         SqlSource::Dual => &[],
+        // main's #179: `List.of(element, ordinal)`
+        SqlSource::ListElements(le) => &le.outputs,
         SqlSource::Table { outputs, .. }
         | SqlSource::Cte { outputs, .. }
         | SqlSource::Join { outputs, .. }
@@ -1616,6 +1622,7 @@ pub fn source_alias(s: &SqlSource) -> Result<&str, Refusal> {
         | SqlSource::Cte { alias, .. }
         | SqlSource::Pivot { alias, .. }
         | SqlSource::Values { alias, .. }
+        | SqlSource::ListElements(lite_sql::ListElements { alias, .. })
         | SqlSource::SourceUrl(lite_sql::SourceUrl { alias, .. })
         | SqlSource::RawSql { alias, .. }
         | SqlSource::GridReport { alias, .. }
