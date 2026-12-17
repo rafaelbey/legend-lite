@@ -17,6 +17,20 @@ same two guards. The table above is kept as [`rust/BASELINE-cf73e6ef7.tsv`](../.
 measurements of phases 0 to 2 below and in PHASE1.md and PHASE2.md were made against it. PHASE2.md §4 has the move
 ("Browser modules re-frozen, baseline moved").
 
+**The baseline moved with stage E (2026-12-16).** Once `main` was merged at `5947f98e7b` (rulings 53 and 58 to 62,
+stage E), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on pristine `main` at
+`5947f98e7b` (macOS arm64, 2026-12-16): **718 test targets, 713 passed, 5 skipped**, each incompatible with the
+platform (stage D's four and main's new `//core:ts_ewma_forms_clickhouse_test`), **none failed**.
+`//pct:pct_channel_b_lite_postgres_standard`, stage D's failure, passes here: main holds Postgres's `testFloatStdDev`
+ledger rows to x86-64 (`68b7130945`, S421). Against `2a35b99442`, 1 label moved (main's #133 renames
+`//tools/python:lock_matches_requirements` to `//tools/python:lock_matches_pyproject`; the stage's label map has the row)
+and 21 more came (among them `//duckdb:duckdb_test`, `//tools/deps:duckdb_closure_test`,
+`//core:server_pool_postgres_test`, the three `//core:ts_ewma_forms_*` lanes, the two `//core:arrow_scorecard_*` lanes,
+`//python:ruff_test`, `//python:ty_test`, `//tools/python:uv_lock_check` and seven `//tools/ci` and `//tools/guards`
+policy tests); none left. The table of `2a35b99442` is kept as
+[`rust/BASELINE-2a35b99442.tsv`](../../rust/BASELINE-2a35b99442.tsv). PHASE3.md has the stage ("the merge of main at
+5947f98e7b").
+
 **The baseline moved with stage D (2026-12-08).** Once `main` was merged at `2a35b99442` (ruling 53, the weekly
 catch-up merges, stage D), the port is judged against `main` there: `rust/BASELINE.tsv` is now `bazel test //...` on
 pristine `main` at `2a35b99442` (macOS arm64, 2026-12-08): **697 test targets, 692 passed, 4 skipped** (the same four,
