@@ -43,7 +43,7 @@
 # over the whole set: their first 87,564 lines are the re-freeze's, byte for byte, and the supplement's moved nothing.
 # lite-builtin's door agrees on every ask: 87,594 of 87,594. The archived texts cover the supplement's asks. Previous
 # SHA-256 of answers.tsv: 9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085.
-answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end)	3165dcce44242714dbc2c959d76621ddb13f789b04b1c8597c7eaedc73d36d3a
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 87,630 lines; at the end)	57694b8cc771896c8dbc6f6603857f26847ad68940e51eafaabe07389252c18e
 attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	969c541d3933db3e623fae3107bfb918c1acfcd87f7639c44161747b09a3510c
 # THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
 # B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run at the head d2fa16be42 (the model package and the text's door as the merge of main at 8d6bc27c5,
@@ -97,3 +97,17 @@ attribution-2026-12-11-stageJ-front-model.tsv	J3's front's moved lines, by the l
 # place, 1 row added: 2359da5f's import, main [1:32], now the end of the input); 53 lines equal to main's answer
 # (main's Java at 2a35b99442), the other 4 the list's rows (attribution-2026-12-11-stageJ-front-model.tsv).
 # STAGE J (2026-12-11), J3'S FRONT (end)
+# THE MERGE OF MAIN AT 5947f98e7b (stage E). RE-FROZEN 2026-12-20, the owner's ruling 53 (rulings 58-62: main's Java at
+# 5947f98e7b is the spec), stage E, part E3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper):
+# ModelAnswers re-run at the head b4202da4fe (the E3 base: the merge of main at 5947f98e7b, cf6b8993d8, and the E2
+# replays; the tool unchanged), on one jar snapshot of the head (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256),
+# the build's JDK, the Rust parser from //rust/lite-ffi at the same commit, over the front oracle's question set
+# (707931bc, unchanged): two runs (A, and B with --texts) byte-identical, and byte-identical to the E2 names helper's
+# re-ask of main's Java. 11,785 of 87,630 asks moved, every one A -> A (the same keys in the same order;
+# 74,366 answered, 13,264 errors, as before): main's #300 (66f421d677) -- every ConnectionDefinition's canonical
+# text carries its queryTimeOutInSeconds; each moved text, that component taken off, hashes to the committed answer. None
+# unattributed (attribution-2026-12-20-stageE-model.tsv). Rust's door agrees on every ask (the E2 replay f237473f31;
+# //rust/lite-builtin:model_differential_test). Run B's texts archived: /Users/cocobey73/.local/legend-lite/oracle-archive/
+# model-texts-java-2026-12-20-stageE.jsonl.zst (42,152,556 bytes), `zstd -d --long=27`, the SHA-256 of its uncompressed text in
+# model-texts-java-2026-12-20-stageE.sha256 beside it. Previous SHA-256: answers.tsv 3165dcce44242714dbc2c959d76621ddb13f789b04b1c8597c7eaedc73d36d3a.
+attribution-2026-12-20-stageE-model.tsv	the stage E re-freeze's moved keys, by the main commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	30b610778a6c09298ed4fb2b1b761b4beb00c1d35af062e3aa205b0800fd8b71

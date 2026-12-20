@@ -1,0 +1,14 @@
+# THE MERGE OF MAIN AT 5947f98e7b (stage E; the owner's ruling 53, rulings 58-62: main's Java is the spec; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE MODEL ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-20, the refreeze helper of part E3).
+# Every ask that moved, by the main commit that moved it -- MEASURED by the E2 names helper (port-scratch/mergeE/helpers/
+# names: attr/model.attribution.tsv per ask, attr/model-summary.tsv; oracle/README.md): each moved ask's canonical form,
+# every ConnectionDefinition's ',"queryTimeOutInSeconds":<v>' taken off, hashes (SHA-256 of its UTF-16LE units) to the
+# frozen answer; RESIDUE 0. The bytes frozen here are ModelAnswers at the head b4202da4fe (the E3 base: the merge
+# cf6b8993d8 and the E2 replays) on one jar snapshot (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256), over
+# the front oracle's question set (707931bc, unchanged): two runs (A; B with --texts) byte-identical, byte-identical to
+# the names helper's re-ask (oracle/head/model), run B's texts byte-identical to its texts; the same keys in the same
+# order, 0 A/E flips; the moved asks are exactly its rows (tools/freeze_model.py asserts it). 11,785 of 87,630
+# asks (LEGEND_ENGINE 3,647, LEGEND_LITE 4,069, LEGEND_PLATFORM 4,069), every one A -> A, all by main's #300 (66f421d677: a connection's queryTimeOutInSeconds).
+# Columns: cause, its commits, oracle file, keys, what moved, how measured, examples.
+# stage E (2026-12-16): model/answers.tsv.zst re-asked of main's Java at 5947f98e7b (the merged head cf6b8993d8's jars), every moved key by the main commit that moved it, MEASURED: each cause undone on the re-asked form until it hashes (SHA-256, UTF-16LE) to the frozen answer
+#300	66f421d677 (main's #300: ConnectionDefinition's eighth component, queryTimeOutInSeconds, carried as declared; the model's canonical form writes it after "data")	model/answers.tsv.zst	11785 keys	answer	every ConnectionDefinition's ,"queryTimeOutInSeconds":<v> taken off the form == frozen	000b91b9ea305567 LEGEND_ENGINE, 000b91b9ea305567 LEGEND_LITE, 000b91b9ea305567 LEGEND_PLATFORM
