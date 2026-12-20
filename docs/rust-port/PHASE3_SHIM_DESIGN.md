@@ -448,6 +448,10 @@ Each with my recommendation first.
     S465-S478 and S484-S486 added since `f9d7c7c530`; S464 and S479-S483 not in main's register at the pin), all inside
     the S400-S499 block above; main's numbers stay main's, none collides with a port row; stage D wrote no new port
     row (the next new row is still S1131).
+    **Closed 2026-12-16 (stage E, at main's `5947f98e7b`; the owner's answer, "Follow main: slugs"; ruling 63):** main
+    split its register into one file a row (`docs/register/`) and names new rows by slug; the port follows. The port's
+    208 rows are files there, its numbered rows end at S1166, and every new port row is a slug file, as main's are;
+    main's numbers stay main's.
 16. **The browser modules are re-frozen from `main`** (2026-11-11): `wasm/planner/` and `sdlc-server/page/` are built by
     TeaVM from pristine `main` at `c4a39e06d` and frozen, so they write `main`'s plan format (v31) and the tab's Output
     into a table works again; the list of inputs where the frozen module and the Rust parser differ is regenerated.
@@ -944,6 +948,9 @@ Each with my recommendation first.
     **Merged 2026-12-07 to 2026-12-08:** `6656ce87ac`, its replay and re-freeze after it (docs/rust-port/PHASE3.md, "The
     merge of main at `2a35b99442`"); main's #166 and #167, merged after the pin (to `b9bc974688`), and #154 when it
     lands are the first weekly merge's.
+    **Merged 2026-12-16 to 2026-12-20 (the first weekly merge, stage E, pinned at main's `5947f98e7b`, #321; ruling
+    63):** `cf6b8993d8`, its replay and re-freeze after it (docs/rust-port/PHASE3.md, "The merge of main at
+    `5947f98e7b`"); main's #322 and whatever lands after the pin are the next merge's.
 
 54. **Stage D's questions** (2026-12-07; the read-only survey `port-scratch/mainsyncD/FINDINGS.md` at `2a35b99442`,
     its §5; three owner answers, each asked alone, all as recommended, and four calls under the rulings standing):
@@ -1174,6 +1181,53 @@ Each with my recommendation first.
     - **Result:** the full suite at `4686801f6a` against main's baseline at the pin moved 0 targets (new 43, gone 3,
       as before stage J), the stage lead's run and the coordinator's own verify alike. The port's Java now differs
       from main's only by turning crashes into proper errors and in errors' words, each listed.
+
+63. **Stage E: the first weekly merge, main at `5947f98e7b`, and its result** (2026-12-16 to 2026-12-20; the owner's
+    answers on the read-only survey `port-scratch/mainsyncE/FINDINGS.md` and `FINDINGS_TAIL.md`, and the coordinator's
+    calls applying rulings 58 to 62, each marked):
+    - **The owner's answers:** the pin is "Today's main", `5947f98e7b` (#166 to #321 past `2a35b99442`); the register
+      "Follow main: slugs" (ruling 15's closing note); `docs/SERVER_PROGRAM_2026_09_26.md` "Restore main's copy"
+      (G3_dossiers stays deleted).
+    - **Main's Java wins every conflict** (49 paths, the survey's 49). The Java the port deleted stays deleted and
+      main's changes to it are replayed in Rust; the port's kept error-only hunks (S1157-S1166) are re-fitted
+      unchanged on main's code, none dropped (main fixed none of the crashes). Measured by the coordinator: outside
+      tests, the port's added and removed Java lines are the same before the merge and after it, but for the twelve
+      dialect shims, the guard CompileOnlyTest, and two lines of MirJson that pass the port's seam argument into
+      main's new ListElements arms.
+    - **The coordinator's calls on counts** (none new behaviour): the port's own pin IdentityGuardrail NAME_AFFIX_TEST
+      48 -> 49, the one new site main's own NameUniverse line (#319; main's pin is 55); OneSeamScoreboard 316/313/253
+      and OwnCorpus generics 19 carried under ruling 42; five per-file ratchet rows moved by the port's carried test
+      text (rulings 42, 59-61), the files byte-equal to the pre-merge head's; the four PR shard maps edited by hand,
+      not repacked (shards_test is their guard); main's tools/ci label for the deleted `//core:capability_matrix`
+      removed, a clean breaker the survey missed.
+    - **ClickHouse's numbered raises are ruling 60's call (4):** main's Java counts a dialect object's raises across
+      renders, the seam's dialect starts at 1 per call; the SQL means the same. One plan key (ts_ewma_forms_test's
+      `executionPlan@e::RT`) is held out of the freeze as a ruled row, and S1163 carries a dated note naming it; it is
+      the only difference of the counter class among the 145 held or ruled rows.
+    - **The re-freeze:** every moved key attributed by measurement -- PlanJson v62 verified by transform on 65,648 of
+      the 65,958 moved identity and plan keys, the rest by main's commit or the replay; no frozen plan gains
+      queryTimeOutInSeconds; the survey's bounds on names, normalizer and element were predictions, exceeded with
+      every key attributed. `rust/BASELINE.tsv` is main at `5947f98e7b`: 718 targets, 713 passed, 5 skipped, none
+      failed (stage D's one failure, the Postgres channel-B lane, passes by main's `68b7130945`), under main's new
+      label `//tools/python:lock_matches_pyproject`.
+    - **Carried, to measure:** the head's FunctionCompiler refuses a `[2..1]` parameter or return by ModelException
+      before main's raw IllegalArgumentException (S1004, S1139's note; ruling 59's class if main errors too, not run);
+      the first port slug row, `synthesized-body-unresolved-name-names-its-owner`, is pinned by no Java test since J1;
+      Rust has had no twin of SelectLayersTest's aColumnOfTheSourceIsCarriedUpToItsReaders since stage A.
+    - **Result:** the full suite at `d9b96e4e81` against main's baseline at the pin moved 0 targets (baseline 718, now
+      758: new 43, gone 3; 753 passed, 5 skipped, none failed), the coordinator's own verify; the ledger against
+      `5947f98e7b`, 171 ok.
+    - **After this merge (the owner, 2026-12-20):** the port stops deleting and editing main's Java. Duplicate modules
+      instead (`core_rust` beside `core`), `core_rust` an overlay: the Rust crates and the thin Java hand-off files
+      only, depending on `core` for everything not yet ported. Sign-off in order -- parser, compiler, SQL generation,
+      plan, then the server -- each on the same seven-item bar: (1) the same result as Java on every saved and suite
+      input, 0 differences; (2) the same refusals both ways, differences of words or place each listed; (3) main's
+      full suite passing with only that layer swapped to Rust; (4) 0 panics, a fuzz run included; (5) every Java entry
+      point of the layer with a Rust twin or listed out of scope, a guard proving no Java class of the layer is
+      reached on the `core_rust` path; (6) all of it re-run at each weekly merge; (7) Rust called natively beats warm
+      Java on latency, throughput and memory, the same through the Java hand-off reported and not gating, a regression
+      over 10% between merges red. The server stage adds the measures of load: concurrent connections, latency under
+      load, memory per connection, a slow database.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
