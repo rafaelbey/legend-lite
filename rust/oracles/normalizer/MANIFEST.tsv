@@ -60,7 +60,7 @@ attribution-2026-11-15-normalizer-batch.tsv	the batch's re-freezes' attribution:
 #   4e: 42 asks over 14 texts -- item 4 (e) (ruling 34, ruling 29's second policy), superseding 47d13b73f (d) where legend-engine refuses at compile: a ModelJoin's parameter pairing (types 9 / 3, self-association names 9 / 3, cannot pair 9 / 3), a shared parameter name's body property 6 / 2, an XStore line's property 9 / 3 -- each in the engine's words (42 / 14, ENGINE-SOURCED, read and run)
 # RE-FROZEN BY THE NORMALIZER'S SECOND BATCH (end)
 attribution-2026-11-15-normalizer-batch2.tsv	the second batch's re-freezes' attribution: item, text sha, dialect, hash before, hash after (plain text: its own SHA-256)	f9f9314582a1384ab4d25aef294e62b3ceda0633c8502e89f136e90c06418313
-answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,438 lines, the 19 keys added; at the end)	025b57dfcf1c7ddc9a9f9c8a4b5672e9739975300d707fe7548be8cc58f4cdff
+answers.tsv.zst	NormalizerAnswers: text sha TAB dialect TAB hash, 74,383 lines since stage A's supplement (74,364 before); re-frozen 2026-11-17 (the typer slice's stage 1c, item 1; below); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 74,419 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 74,419 lines; at the end); re-frozen 2026-12-11 (stage J, the undo: 74,419 lines, 55,376 moved; at the end); re-frozen 2026-12-11 again (stage J, J3's front: 74,438 lines, the 19 keys added; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 74,438 lines; at the end)	df606354341d05181c0a0892efbf8b0d17539c1df36476e3de9868b74bb77d3f
 # CASES: the slice's targeted model texts for the oracle-blind sites (EF_CENSUS.md §10 item 3, E's), in the front
 # oracle's question form ({"sha","asks","text"}, the sha the SHA-256 of the text's UTF-16 units, asked at every
 # dialect), written by port-scratch/normalizer/tools/make_cases.py: ten cases -- a view-on-view cycle mapped and alone,
@@ -183,3 +183,16 @@ attribution-2026-12-11-stageJ-front-normalizer.tsv	J3's front's added keys, by t
 # set is main's now, key for key (main's Java at 2a35b99442). Their answers equal main's
 # (attribution-2026-12-11-stageJ-front-normalizer.tsv). Lands with lite-front's J3 commit.
 # STAGE J (2026-12-11), J3'S FRONT (end)
+# THE MERGE OF MAIN AT 5947f98e7b (stage E). RE-FROZEN 2026-12-20, the owner's ruling 53 (rulings 58-62: main's Java at
+# 5947f98e7b is the spec), stage E, part E3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper):
+# NormalizerAnswers re-run at the head b4202da4fe (the E3 base: the merge of main at 5947f98e7b, cf6b8993d8, and the E2
+# replays; the tool unchanged), on one jar snapshot of the head (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256),
+# the build's JDK, the Rust parser from //rust/lite-ffi at the same commit, over the front oracle's question set
+# (707931bc) and the cases, both unchanged: two runs (A, B with --texts) byte-identical, byte-identical to the E2 names
+# helper's re-ask of main's Java. 57,650 of 74,438 asks moved, the same keys in the same order, each measured by that
+# helper: #191/#183 45,873; #191/#183+#300 9,268; #300 2,509 (#191/#183 = 833cb8ccd8; 41d0f921fb, 9af3b85190; #300 = 66f421d677; #268 = 0594371385); none unattributed;
+# the keys over the survey's bound named in attribution-2026-12-20-stageE-normalizer.tsv.
+# lite-normalizer answers every ask as the new freeze (the E2 replays; //rust/lite-normalizer:normalizer_differential_test).
+# Run B's forms and tags archived: /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-forms-java-2026-12-20-stageE.jsonl.zst (36,794,360 bytes); /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-tags-java-2026-12-20-stageE.tsv.zst (1,237,951 bytes), `zstd -d --long=27`, the SHA-256s of their uncompressed texts in
+# normalizer-texts-java-2026-12-20-stageE.sha256 beside them. Previous SHA-256s: answers.tsv.zst 025b57dfcf1c7ddc9a9f9c8a4b5672e9739975300d707fe7548be8cc58f4cdff.
+attribution-2026-12-20-stageE-normalizer.tsv	the stage E re-freeze's moved keys, by the main commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	d5af44ba151a7e31f033881c04c648d9c90ce253cba9af5826d942d12cdbd7a7

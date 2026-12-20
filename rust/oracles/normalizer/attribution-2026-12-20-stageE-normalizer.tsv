@@ -1,0 +1,31 @@
+# THE MERGE OF MAIN AT 5947f98e7b (stage E; the owner's ruling 53, rulings 58-62: main's Java is the spec; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NORMALIZER ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-20, the refreeze helper of part E3).
+# Every ask that moved, by the main commit that moved it -- MEASURED by the E2 names helper (port-scratch/mergeE/helpers/
+# names: attr/normalizer.attribution.tsv per ask, attr/normalizer-summary.tsv; oracle/README.md): each cause undone on the re-asked
+# form until it hashes (SHA-256 of its UTF-16LE units) to the frozen answer -- #191/#183 by a shadow build with main's
+# NameResolver hunks reversed (v191; control == the jar's), #300 by taking ',"queryTimeOutInSeconds":<v>' off, #268 by the
+# U line one smaller; RESIDUE 0. The bytes frozen here are NormalizerAnswers at the head b4202da4fe (the E3 base: the merge
+# cf6b8993d8 and the E2 replays) on one jar snapshot (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256), over
+# the front oracle's question set (707931bc) and the cases, both unchanged: two runs (A; B with --texts) byte-identical,
+# byte-identical to the names helper's re-ask (oracle/head/normalizer), run B's forms byte-identical to its forms; the same keys
+# in the same order; the moved asks, by occurrence, exactly its rows (tools/freeze_forms.py asserts it). 57,650 of
+# 74,438 asks moved. #300 is main's 66f421d677 (queryTimeOutInSeconds); #268 is 0594371385 (logAsTheDatabase).
+# THE SURVEY'S BOUND (FINDINGS.md section 2.2: at most 53,930 normalizer keys by #191/#183; fork_front.md: stage J3's
+# THEME row for ec48897213, rule_pos, alone) is exceeded by 1,211 keys: the #191/#183 keys are 45,873 + 9,268 = 55,141.
+# Measured key by key against stage J3's per-key rows (port-scratch/stageJ/j2/refreeze/attr/normalizer.keys.tsv; tools/
+# overbound2.py, runs/overbound/normalizer.byJ.tsv): 53,930 are J's THEME ec48897213 keys; 478 are keys J3's undo moved
+# under its other rows naming the same NameResolver commits (OTHER 029a63c12a,ec48897213 439; 029a63c12a,05f5682e68,
+# ec48897213 18; 029a63c12a,c38aee9fbc,ec48897213 14; 029a63c12a,c38aee9fbc 7); 727 are keys J3's undo moved under rows of
+# other undone commits, moved now by #191/#183 too (OTHER 47d13b73fe 334, 47d13b73fe,f1989ca674 9, 47d13b73fe,e8ac002d05 3;
+# 3c3e8b6f2e 180; 685b28f0c6 129; f5a9ce042e 30; b552326099 24; c1464bdc1f 9; de0d0be354 6; 4307039aa6 3 --
+# attribution-2026-12-11-stageJ-normalizer.tsv); 6 are keys J3's undo never moved, all LEGEND_ENGINE: 00dc41c74559ce19...,
+# 304dcf66c42646f7..., 5a3779168de21f43..., 66c90043df4418ab..., 85e5b8250f91d0dd..., c47cda94a98ce357... -- texts J3's front
+# undo (5138ffd460) added after that count (absent at 5138ffd460^, present at 5138ffd460). Every one of the 1,211 moved by
+# #191/#183 as measured (v191 answers it otherwise; its form, the causes undone, hashes to the frozen answer). The lead's
+# ruling (2026-12-16): measured, attributed keys over the survey's bounds are not a STOP.
+# Columns: cause, its commits, oracle file, keys, what moved, how measured, examples.
+# stage E (2026-12-16): normalizer/answers.tsv.zst re-asked of main's Java at 5947f98e7b (the merged head cf6b8993d8's jars), every moved key by the main commit that moved it, MEASURED: each cause undone on the re-asked form until it hashes (SHA-256, UTF-16LE) to the frozen answer
+#191/#183	833cb8ccd8 (main's #191: every NameResolver rebuild keeps every component, both primary keys as written, unclaimed sections and element spans, a class's own type variables resolved); 41d0f921fb, 9af3b85190 (main's #183: a primitive extension keeps its type variables, their types resolved)	normalizer/answers.tsv.zst	45873 keys	answer	the dumper with main's #191/#183 NameResolver hunks reversed (probe/v191-classes shadowing the head's class, javac'd against the same jars; control probe/head-classes == the jar's) gives this key's answer otherwise; its form taken == frozen	00003c383d4d1419 LEGEND_ENGINE, 00003c383d4d1419 LEGEND_LITE, 00003c383d4d1419 LEGEND_PLATFORM
+#191/#183+#300	833cb8ccd8 (main's #191: every NameResolver rebuild keeps every component, both primary keys as written, unclaimed sections and element spans, a class's own type variables resolved); 41d0f921fb, 9af3b85190 (main's #183: a primitive extension keeps its type variables, their types resolved); 66f421d677 (main's #300: ConnectionDefinition's eighth component, queryTimeOutInSeconds, carried as declared; the model's canonical form writes it after "data")	normalizer/answers.tsv.zst	9268 keys	answer	the dumper with main's #191/#183 NameResolver hunks reversed (probe/v191-classes shadowing the head's class, javac'd against the same jars; control probe/head-classes == the jar's) gives this key's answer otherwise; its form taken; then every ConnectionDefinition's ,"queryTimeOutInSeconds":<v> taken off the form == frozen	000b91b9ea305567 LEGEND_ENGINE, 000b91b9ea305567 LEGEND_LITE, 000b91b9ea305567 LEGEND_PLATFORM
+#300	66f421d677 (main's #300: ConnectionDefinition's eighth component, queryTimeOutInSeconds, carried as declared; the model's canonical form writes it after "data")	normalizer/answers.tsv.zst	2509 keys	answer	every ConnectionDefinition's ,"queryTimeOutInSeconds":<v> taken off the form == frozen	006ded5c16f56443 LEGEND_ENGINE, 006ded5c16f56443 LEGEND_LITE, 006ded5c16f56443 LEGEND_PLATFORM
+# the #191/#183 split, measured: v191a (833cb8ccd8 alone reversed) re-asked the 37 texts that declare a Primitive (no cases); #183's 41d0f921fb/9af3b85190 change only a primitive extension's rebuild, so no other text can move by them, and v191a's boot files equal v191's (the boot rows are #191's alone): over those texts 24 keys move by #191 alone and 19 by both; every other is #191's (833cb8ccd8)
