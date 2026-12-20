@@ -9,7 +9,7 @@ write_source_files(
     name = "update_generated",
     testonly = True,
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe element differential's records moved -- regenerate: bazel run //rust/lite-element:update_generated",
-    files = {"tests/support/oracle_records.rs": "//core:element_records_rs"},
+    files = {"tests/support/oracle_records.rs": "//core_rust:element_records_rs"},
     visibility = ["//:__pkg__"],
 )
 

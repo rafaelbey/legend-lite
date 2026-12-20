@@ -54,7 +54,7 @@ filegroup(
     name = "main_srcs",
     srcs = glob(["src/main/**"], exclude = ["**/*.md"]),
     # the planned-SQL guard reads who reaches the authored door (the C final audit's H1, 2026-11-12)
-    visibility = ["//spec:__pkg__", "//tools/guards:__pkg__"],
+    visibility = ["//core_rust:__pkg__", "//spec:__pkg__", "//tools/guards:__pkg__"],
 )
 
 # the test sources as files: parser-equivalence's own corpus is the Pure snippets they embed (InlineSnippets reads
@@ -110,7 +110,7 @@ legend_java_library(name = "sql", srcs = glob(["src/main/java/com/legend/sql/*.j
 # (//rust/lite-ffi) through java.lang.foreign; each phase of the port moves core's entry points onto it.
 legend_java_library(
     name = "ffi",
-    srcs = glob(["src/main/java/com/legend/ffi/Lite*.java"]),
+    srcs = ["//core_rust:ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
     # the library itself, in the runfiles of every test and binary that reaches core (Lite.locate)
     data = ["//rust/lite-ffi:lite_ffi"],
     # and inside the jar, for a process that runs outside Bazel with nothing naming the library: the self-contained
@@ -126,9 +126,9 @@ legend_java_library(
 # META-INF/services (the SQL layer depends on nothing outside itself), which com.legend.sql.dialect.DuckDb uses.
 legend_java_library(
     name = "rust_dialect",
-    srcs = glob(["src/main/java/com/legend/ffi/RustDialect*.java"]),
-    resources = glob(["src/main/ffi/META-INF/**"]),
-    resource_strip_prefix = "core/src/main/ffi",
+    srcs = ["//core_rust:rust_dialect_ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
+    resources = ["//core_rust:rust_dialect_services"],
+    resource_strip_prefix = "core_rust/src/main/ffi",
     deps = [
         ":error",
         ":execution_plan",
@@ -144,13 +144,10 @@ legend_java_library(
 # protocol records the Java parser builds.
 legend_java_library(
     name = "rust_parser",
-    srcs = glob([
-        "src/main/java/com/legend/ffi/Front*.java",
-        "src/main/java/com/legend/ffi/RustParser*.java",
-    ]),
+    srcs = ["//core_rust:rust_parser_ffi_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
     # com.legend.parser.RustParsers' provider, found by ServiceLoader (the parser depends on no ffi code)
-    resources = glob(["src/main/ffi-parser/META-INF/**"]),
-    resource_strip_prefix = "core/src/main/ffi-parser",
+    resources = ["//core_rust:rust_parser_services"],
+    resource_strip_prefix = "core_rust/src/main/ffi-parser",
     deps = [
         ":error",
         ":ffi",
@@ -185,7 +182,7 @@ legend_java_library(name = "protocol", srcs = glob(["src/main/java/com/legend/pr
 legend_java_library(name = "model", visibility = [":test_machinery"], srcs = glob(["src/main/java/com/legend/model/*.java"]), deps = ["//base", ":protocol"])
 legend_java_library(
     name = "parser",
-    srcs = glob(["src/main/java/com/legend/parser/**/*.java"]),
+    srcs = glob(["src/main/java/com/legend/parser/**/*.java"]) + ["//core_rust:parser_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
     visibility = [":test_machinery", "//datacube:__pkg__"],
     deps = ["//base", ":error", ":protocol", ":spi", ":values"],
 )
@@ -229,7 +226,7 @@ legend_java_library(
 )
 legend_java_library(
     name = "sql_dialect",
-    srcs = glob(["src/main/java/com/legend/sql/dialect/*.java"]),
+    srcs = glob(["src/main/java/com/legend/sql/dialect/*.java"]) + ["//core_rust:sql_dialect_srcs"],  # O2 (the Rust port's stage O, 2026-12-20; temporary, gone at O3): the sources moved to //core_rust
     visibility = [":test_machinery", "//datacube:__pkg__"],
     deps = ["//base", ":sql"],
 )
@@ -737,17 +734,6 @@ legend_java_library(
             # docs/records/lite-api-v1-2026-11-17.md §5, the user's go of 2026-11-17)
             "src/test/java/com/legend/planner/LiteApiConformanceTest.java",
             "src/test/java/com/legend/server/PostgresArmTest.java",
-            # LiteTest is :ffi_test's alone: the Rust library in its runfiles, and native access
-            "src/test/java/com/legend/ffi/LiteTest.java",
-            # LiteRecordTest is :ffi_record_test's alone, for the same reason (the error contract's record, ruling 48)
-            "src/test/java/com/legend/ffi/LiteRecordTest.java",
-            # LiteMissingTest is :ffi_missing_test's alone: its JVM names a library that is not there
-            "src/test/java/com/legend/ffi/LiteMissingTest.java",
-            # FrontReaderRoundTripTest is :front_reader_test's alone: the front oracle's questions in its runfiles
-            "src/test/java/com/legend/frontoracle/FrontReaderRoundTripTest.java",
-            # the codec and its generator are :front_codegen's, below the generated code's own library
-            "src/test/java/com/legend/frontoracle/FrontCodegen.java",
-            "src/test/java/com/legend/frontoracle/RecordCodec.java",
             # the product's SQL dump is :sql_dump's alone (tools/equality-measure); the measurement and its pin are
             # //test-runner's since step 9's S6, 2026-11-30
             "src/test/java/com/legend/equalitymeasure/*.java",
@@ -888,7 +874,6 @@ legend_java_library(
         # (no edge: a product test reaches no edge class -- the edge's tests are core_edge_tests_lib's, Phase 7's build
         # half, 2026-11-17)
         ":core",
-        ":front_codegen",
         # the server's one transport (the serving path's step 2, 2026-12-12): the tests that open a socket build the
         # server through it (server/Served), and TransportLimitsTest reads its limits
         ":jetty_transport",
@@ -975,6 +960,7 @@ legend_java_library(
     srcs = ["src/test/java/com/legend/parser/ToySectionGrammar.java"],
     resources = ["src/test/resources/META-INF/services/com.legend.spi.SectionGrammar"],
     resource_strip_prefix = "core/src/test/resources",
+    visibility = ["//core_rust:__pkg__"],
     deps = [":core"],
 )
 
@@ -1289,76 +1275,6 @@ java_test(
 # ConnectionResolver and the product's own driver set (:drivers), against the Postgres 16 that
 # gate 7P starts (@embedded_postgres, //testing EmbeddedPostgres). Light: one class, and the cases it shares with
 # core's tests (:test_cases).
-_NATIVE_METADATA = "//native:src/main/resources/META-INF/native-image/com.legend/native/reachability-metadata.json"
-
-junit_test(
-    name = "ffi_test",
-    memory_mb = 512,
-    size = "small",
-    srcs = ["src/test/java/com/legend/ffi/LiteTest.java"],
-    data = [
-        _NATIVE_METADATA,
-        "//rust/lite-ffi:lite_ffi",
-    ],
-    # the target's outputs as a list: on Windows the import library comes with the DLL
-    env = {"LEGEND_FFI_LIBRARY": "$(rlocationpaths //rust/lite-ffi:lite_ffi)"},
-    jvm_flags = [
-        "--enable-native-access=ALL-UNNAMED",
-        # libcompiler's downcall declarations, held to Lite's descriptors (docs/rust-port/PHASE1.md §1)
-        "-Dnative.metadata=$(rlocationpath " + _NATIVE_METADATA + ")",
-    ],
-    select = ["--select-class=com.legend.ffi.LiteTest"],
-    deps = [
-        ":ffi",
-        "//json",
-        "//testing",
-        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
-    ],
-    visibility = ["//gates:__pkg__"],
-)
-
-# THE ERROR CONTRACT CARRIES THE RECORD (the owner's ruling 48, 2026-11-30): an error rust/lite-error builds as a catalog
-# kind crosses the library (lite_probe_record) with its code and values, and the shim's decoder
-# (RustParserProvider.recorded) rebuilds the exception main's Java builds.
-junit_test(
-    name = "ffi_record_test",
-    memory_mb = 512,
-    size = "small",
-    srcs = ["src/test/java/com/legend/ffi/LiteRecordTest.java"],
-    data = ["//rust/lite-ffi:lite_ffi"],
-    env = {"LEGEND_FFI_LIBRARY": "$(rlocationpaths //rust/lite-ffi:lite_ffi)"},
-    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
-    select = ["--select-class=com.legend.ffi.LiteRecordTest"],
-    deps = [
-        ":error",
-        ":ffi",
-        ":rust_parser",
-        "//json",
-        "//testing",
-        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
-    ],
-    visibility = ["//gates:__pkg__"],
-)
-
-# A Rust library that is not there is a clear failure at every call (Lite.shared; docs/rust-port/PHASE2.md §3): its own
-# JVM, the library named where none is.
-junit_test(
-    name = "ffi_missing_test",
-    memory_mb = 512,
-    size = "small",
-    srcs = ["src/test/java/com/legend/ffi/LiteMissingTest.java"],
-    jvm_flags = [
-        "--enable-native-access=ALL-UNNAMED",
-        "-Dlegend.lite.library=/no-such-lite-library/liblite_ffi.so",
-    ],
-    select = ["--select-class=com.legend.ffi.LiteMissingTest"],
-    deps = [
-        ":ffi",
-        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
-    ],
-    visibility = ["//gates:__pkg__"],
-)
-
 junit_test(
     name = "postgres_arm_test",
     memory_mb = 768,
@@ -3708,213 +3624,6 @@ legend_java_binary(
 # service suites run by its service test runner, and replayed on its H2 -- are compatibility/test-runner's since step 9,
 # 2026-11-30; the corpus stays the core's tests' classpath resources, read from there)
 
-# The parse-time receipt (phase 2, step 1): the committed question set through the parser's doors, timed -- the Java
-# parser before the switch, the shim after (the Java parser's mode went with it, 2026-11-06, step 6b). A measuring tool
-# for a quiet machine, never a test:
-#   bazel run //core:front_timing -- $PWD/rust/oracles/front/questions.jsonl [PASSES]  (decompressed first)
-legend_java_binary(
-    name = "front_timing",
-    testonly = True,
-    jvm_flags = ["-Duser.timezone=GMT"],
-    main_class = "com.legend.frontoracle.FrontTiming",
-    tags = ["manual"],
-    runtime_deps = [
-        ":core_tests_lib",
-        ":toy_grammar",
-    ],
-)
-
-# The shim end to end (phase 2, step 4): the front oracle's every question asked through the shim's doors (Rust's
-# answers read back into records, the model door's overlays called and spliced in Java), each answer's form hashed and
-# compared, line for line, with the Java parser's answer frozen before it was deleted (rust/oracles/front/, step 6a);
-# --engine does the same for the engine-JSON doors. A manual tool, never a test (the Rust differentials are the gate);
-# it fails on a difference. Since 2026-11-06 (step 6b) it reads the question set and the frozen files from its
-# runfiles; before, it wrote a file to compare with //core:front_answers', the live Java answers, deleted:
-#   bazel run //core:front_shim [-- --engine]
-legend_java_binary(
-    name = "front_shim",
-    testonly = True,
-    data = [
-        "//rust/oracles:front/deliberate-differences.tsv",
-        "//rust/oracles:front_answers",
-        "//rust/oracles:front_engine",
-        "//rust/oracles:front_questions",
-    ],
-    jvm_flags = [
-        "-Duser.timezone=GMT",
-        "-Dfront.questions=$(rlocationpath //rust/oracles:front_questions)",
-        "-Dfront.answers=$(rlocationpath //rust/oracles:front_answers)",
-        "-Dfront.engine=$(rlocationpath //rust/oracles:front_engine)",
-        "-Dfront.deliberate=$(rlocationpath //rust/oracles:front/deliberate-differences.tsv)",
-    ],
-    main_class = "com.legend.frontoracle.FrontAnswers",
-    tags = ["manual"],
-    runtime_deps = [
-        ":core_tests_lib",
-        ":rust_parser",
-        ":toy_grammar",
-    ],
-)
-
-# The shim's reader is lossless (phase 2, step 3): every answer to the front oracle's questions, written in the codec,
-# read back by the generated reader (FrontReader) and written again, is the same text -- the Java parser's answers
-# until 2026-11-06, the Rust library's own since (step 6b), the parser it reads in production.
-junit_test(
-    name = "front_reader_test",
-    memory_mb = 4096,
-    size = "large",
-    srcs = ["src/test/java/com/legend/frontoracle/FrontReaderRoundTripTest.java"],
-    data = ["//rust/oracles:front_questions"],
-    jvm_flags = ["-Dfront.questions=$(rlocationpath //rust/oracles:front_questions)"],
-    select = ["--select-class=com.legend.frontoracle.FrontReaderRoundTripTest"],
-    runtime_deps = [":toy_grammar"],
-    deps = [
-        ":core",
-        ":core_tests_lib",
-        ":front_codegen",
-        ":parser",
-        ":protocol",
-        ":rust_parser",
-        "//json",
-        "//testing",
-        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
-    ],
-    visibility = ["//gates:__pkg__"],
-)
-
-# The protocol records in Rust (phase 2, step 3: FrontCodegen): every record the parser's doors return, by reflection,
-# with the lossless codec's writer -- each component Option exactly where its source says @Nullable, so the records'
-# sources are inputs. //rust/lite-front:update_generated writes it to rust/lite-front/src/records.rs.
-java_run(
-    name = "front_records_rs",
-    testonly = True,
-    srcs = glob([
-        "src/main/java/com/legend/protocol/**/*.java",
-        "src/main/java/com/legend/values/*.java",
-    ]) + [
-        "src/main/java/com/legend/Compiler.java",
-        "src/main/java/com/legend/parser/PmcdParser.java",
-    ],
-    outs = ["front/records.rs"],
-    arguments = [
-        "rust",
-        "{OUT}",
-        "{MAIN}",
-    ],
-    main_class = "com.legend.frontoracle.FrontCodegen",
-    mnemonic = "FrontCodegen",
-    roots = {"src/main/java/com/legend/Compiler.java": "{MAIN}"},
-    visibility = ["//rust/lite-front:__pkg__"],
-    deps = [":front_codegen"],
-)
-
-# The model's records in Rust (2026-11-12, docs/rust-port/PHASE3.md slice 1b: FrontCodegen's model mode): every record of
-# com.legend.model the compiler's model is made of, by reflection, with the lossless codec's writer, each component an
-# Option exactly where its source says @Nullable, so the model's sources are inputs. //rust/lite-model:update_generated
-# writes it to rust/lite-model/src/records.rs.
-java_run(
-    name = "model_records_rs",
-    testonly = True,
-    srcs = glob(["src/main/java/com/legend/model/*.java"]) + [
-        "src/main/java/com/legend/Compiler.java",
-    ],
-    outs = ["front/model_records.rs"],
-    arguments = [
-        "model",
-        "{OUT}",
-        "{MAIN}",
-    ],
-    main_class = "com.legend.frontoracle.FrontCodegen",
-    mnemonic = "FrontCodegen",
-    roots = {"src/main/java/com/legend/Compiler.java": "{MAIN}"},
-    visibility = ["//rust/lite-model:__pkg__"],
-    deps = [":front_codegen"],
-)
-
-# The element differential's records in Rust (2026-11-15, docs/rust-port/PHASE3.md, the element slice, step 5:
-# FrontCodegen's element mode): ElementAnswers' projections (ClassView, ConstraintView, FunctionView) and the
-# compiler.element records they hold (Property and its two records, TypedEnum, TypedParameter,
-# TypedConstraint.EnforcementLevel, the Type and Multiplicity families), by reflection, with the lossless codec's writer,
-# each component an Option exactly where its source says @Nullable, so their sources are inputs (ElementAnswers' in the
-# test tree: {TEST}). The generator finds the classes by name: ElementAnswers is :core_tests_lib's (which depends on
-# :front_codegen) and compiler.element is not among :front_codegen's deps, so this run's classpath brings both.
-# //rust/lite-element:update_generated writes it to rust/lite-element/tests/support/oracle_records.rs.
-java_run(
-    name = "element_records_rs",
-    testonly = True,
-    srcs = glob([
-        "src/main/java/com/legend/compiler/element/*.java",
-        "src/main/java/com/legend/compiler/element/type/*.java",
-    ]) + [
-        "src/main/java/com/legend/Compiler.java",
-        "src/test/java/com/legend/ArchitectureTest.java",
-        "src/test/java/com/legend/frontoracle/ElementAnswers.java",
-    ],
-    outs = ["front/element_records.rs"],
-    arguments = [
-        "element",
-        "{OUT}",
-        "{MAIN}",
-        "{TEST}",
-    ],
-    main_class = "com.legend.frontoracle.FrontCodegen",
-    mnemonic = "FrontCodegen",
-    roots = {
-        "src/main/java/com/legend/Compiler.java": "{MAIN}",
-        "src/test/java/com/legend/ArchitectureTest.java": "{TEST}",
-    },
-    visibility = ["//rust/lite-element:__pkg__"],
-    deps = [
-        ":core_tests_lib",
-        ":front_codegen",
-    ],
-)
-
-# The same records' reader in Java (FrontCodegen's java mode): the Rust parser's answer read back into the protocol
-# records, generated because the product bans reflection. Committed as src/main/java/com/legend/ffi/FrontRecords.java
-# (_GENERATED below).
-java_run(
-    name = "front_records_java",
-    testonly = True,
-    srcs = glob([
-        "src/main/java/com/legend/protocol/**/*.java",
-        "src/main/java/com/legend/values/*.java",
-    ]) + [
-        "src/main/java/com/legend/Compiler.java",
-        "src/main/java/com/legend/parser/PmcdParser.java",
-    ],
-    outs = ["front/FrontRecords.java"],
-    arguments = [
-        "java",
-        "{OUT}",
-        "{MAIN}",
-    ],
-    main_class = "com.legend.frontoracle.FrontCodegen",
-    mnemonic = "FrontCodegen",
-    roots = {"src/main/java/com/legend/Compiler.java": "{MAIN}"},
-    deps = [":front_codegen"],
-)
-
-# The codec and its generator, alone: on the records and the parser, never on the code they generate (rust_parser's
-# FrontRecords), so a record that changed shape regenerates a reader that no longer compiles instead of being stuck
-# behind it.
-legend_java_library(
-    name = "front_codegen",
-    # test code, as core_tests_lib it came from (reflection is the generator's tool)
-    nullaway = False,
-    testonly = True,
-    srcs = [
-        "src/test/java/com/legend/frontoracle/FrontCodegen.java",
-        "src/test/java/com/legend/frontoracle/RecordCodec.java",
-    ],
-    deps = [
-        # the model's records (2026-11-12, the model mode: //core:model_records_rs)
-        ":model",
-        ":parser",
-        ":protocol",
-    ],
-)
-
 # COMPILE-ONLY LATENCY (the compiler plan's W1.0b under D25): what a user feels per query, no database; the stress
 # corpus's service tests or a NAME-TAB-QUERY set against a model. A measuring tool for a quiet machine, never a test:
 #   bazel run //core:compile_latency -- --corpus stress [--passes 2] [--out DIR]
@@ -4258,17 +3967,6 @@ java_run(
     ],
 )
 
-# The shim's reader, generated from the records (//core:front_records_java, FrontCodegen; docs/rust-port/PHASE2.md §3):
-# testonly, as its generator is test code (reflection is the generator's tool, banned in the product). Its diff test
-# is in //:generated; `bazel run //:update_generated` rewrites it.
-write_source_files(
-    name = "update_front_records",
-    testonly = True,
-    diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe protocol records moved -- regenerate the shim's reader: bazel run //core:update_front_records",
-    files = {"src/main/java/com/legend/ffi/FrontRecords.java": ":front_records_java"},
-    visibility = ["//:__pkg__"],
-)
-
 write_source_files(
     name = "update_ladder",
     testonly = True,
@@ -4309,6 +4007,12 @@ legend_java_library(
         "//spec:gen_dynafn",
         "//spec:gen_imports",
         "//spec:gen_natives",
+      # O2 (temporary, gone at O3): the sources moved to //core_rust
+        "//core_rust:ffi_srcs",
+        "//core_rust:parser_srcs",
+        "//core_rust:rust_dialect_ffi_srcs",
+        "//core_rust:rust_parser_ffi_srcs",
+        "//core_rust:sql_dialect_srcs",
     ],
     # core's sources import the four modules below core (null annotations, the JSON codec, the Arrow IPC
     # framer -- track A, 2026-10-29: the result package's ArrowWriter -- and DuckDB's binding, the serving path's
@@ -4342,8 +4046,8 @@ legend_java_library(
 # com.legend.ffi.RustParserProvider, which core_next's own classes answer (2026-11-06)
 legend_java_library(
     name = "core_next_rust_parser",
-    resource_strip_prefix = "core/src/main/ffi-parser",
-    resources = glob(["src/main/ffi-parser/META-INF/**"]),
+    resource_strip_prefix = "core_rust/src/main/ffi-parser",
+    resources = ["//core_rust:rust_parser_services"],
 )
 
 # THE LAYERS OF //core (execution plan rule 0.12; Bazel workplan P2-12): a query of each library's direct deps, made
@@ -4359,7 +4063,6 @@ core_layer_queries(not_layers = {
     # 2026-11-30 -- test-runner/ and compatibility/)
     "mongodb_planted": "a test class planted for ArchitectureTest's MongoDB choke rule, not product code",
     "drivers": "the JDBC drivers a running core is given (//tools/deps:drivers_closure holds them)",
-    "front_codegen": "the front oracle's codec and the generator of the records' Rust and the shim's reader: test code (the Rust port's phase 2, 2026-11-05)",
     "duckdb_cells": "the drivers' DuckDB cell types, beside the layers",
     "lean_sql_baseline_lib": "the product-SQL size baseline's and the cast census's measuring library (E3, E-4), a test's, not product code",
     "mongodb_connector": "MongoDB's connector, beside the drivers (docs/MONGODB_PLAN_2026_10_16.md D12)",

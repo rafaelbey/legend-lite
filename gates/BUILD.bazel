@@ -65,11 +65,6 @@ test_suite(
         # the edge's tests that run a test body, and compatibility/test-runner's (step 9's audit, finding 2, 2026-11-30:
         # out of //core:core_tests, so that suite is the product's alone)
         "//core:edge_tests",
-        # a missing Rust library is a clear failure at every call, not a class-initialiser error
-        "//core:ffi_missing_test",
-        "//core:ffi_test",
-        # the shim's reader: every Java answer read back by the generated reader is the records written
-        "//core:front_reader_test",
         # the least and greatest instance, ordered by its declared fields, on the embedded Postgres 16 (2026-12-07)
         "//core:instance_extreme_postgres_test",
         "//core:iq_parity_postgres_test",
@@ -135,9 +130,25 @@ test_suite(
         "//core:ts_island_test",
         # a window's column read through a list operation, on the embedded Postgres 16 (the H11 record's P1)
         "//core:window_read_through_a_list_postgres_test",
-        # the Rust port's overlay (stage O, 2026-12-20): a class of the overlay with the name of one of main's is the
-        # one the JVM loads when --//core_rust:swap names the overlay, and main's when it does not
+        # the Rust port's overlay (stage O, step O2, 2026-12-20; //core's until then): a missing Rust library is a clear
+        # failure at every call, not a class-initialiser error
+        "//core_rust:ffi_missing_test",
+        # the error contract's record crosses the library (ruling 48; in no lane until 2026-12-20)
+        "//core_rust:ffi_record_test",
+        "//core_rust:ffi_test",
+        # the shim's reader: every answer read back by the generated reader is the records written
+        "//core_rust:front_reader_test",
+        # every class of a swapped layer is loaded from the overlay's jar, and no class of a layer that is not
+        "//core_rust:overlay_wins_test",
+        # the port's own tests, core's package targets' until step O2: the error contract (register S1157-S1166), the
+        # normalizer's batches, MirJson's seam form
+        "//core_rust:port_tests",
+        # a class of the overlay with the name of one of main's is the one the JVM loads when --//core_rust:swap names
+        # the overlay, and main's when it does not (step O1)
         "//core_rust:shadow_wins_test",
+        # the typed oracle's editions line (ruling 55; //compatibility/test-runner's two test targets' until step O2)
+        "//core_rust:typed_editions_line_test",
+        "//core_rust:typed_editions_line_test_as_legend_engine",
         "//json:tests",
         # the adversarial markets fixture's files held to their generator (generate.py --check; its test is
         # //core:ts_adversarial_test)

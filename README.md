@@ -215,7 +215,7 @@ bazel test //gates:core                           # one CI lane (core, checks, c
 bazel test //...                                  # every test, and every generated file checked against its generator
 bazel run //:update_generated                     # regenerate every generated file from the pinned upstream release
 bazel run //tools/bump -- 4.146.0                 # move upstream to another release (docs/GATES.md)
-bazel test //rust/... //core:ffi_test             # the Rust crates and the JVM's shim over them
+bazel test //rust/... //core_rust:ffi_test        # the Rust crates and the JVM's shim over them
 ```
 
 `//gates:local` holds the light lanes (`core`, `checks`, the warehouse's JVM tests, `datacube`, `ui`, `sdlc`). The

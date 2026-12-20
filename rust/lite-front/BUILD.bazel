@@ -8,7 +8,7 @@ write_source_files(
     name = "update_generated",
     testonly = True,
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe protocol records moved -- regenerate: bazel run //rust/lite-front:update_generated",
-    files = {"src/records.rs": "//core:front_records_rs"},
+    files = {"src/records.rs": "//core_rust:front_records_rs"},
     visibility = ["//:__pkg__"],
 )
 

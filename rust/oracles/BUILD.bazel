@@ -35,6 +35,7 @@ exports_files(
     ],
     visibility = [
         "//core:__pkg__",
+        "//core_rust:__pkg__",
         "//rust:__subpackages__",
     ],
 )
@@ -443,6 +444,7 @@ zstd_decompress(
     out = "front/questions.jsonl",
     visibility = [
         "//core:__pkg__",
+        "//core_rust:__pkg__",
         "//rust:__subpackages__",
     ],
 )
@@ -466,6 +468,7 @@ zstd_decompress(
     # and //core:front_shim, the switched doors end to end against them (2026-11-06, step 6b)
     visibility = [
         "//core:__pkg__",
+        "//core_rust:__pkg__",
         "//rust:__subpackages__",
     ],
 )
@@ -477,6 +480,7 @@ zstd_decompress(
     out = "front/engine.tsv",
     visibility = [
         "//core:__pkg__",
+        "//core_rust:__pkg__",
         "//rust:__subpackages__",
     ],
 )

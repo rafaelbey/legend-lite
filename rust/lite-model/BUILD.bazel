@@ -9,7 +9,7 @@ write_source_files(
     name = "update_generated",
     testonly = True,
     diff_test_failure_message = "{{DEFAULT_MESSAGE}}\nThe model's records moved -- regenerate: bazel run //rust/lite-model:update_generated",
-    files = {"src/records.rs": "//core:model_records_rs"},
+    files = {"src/records.rs": "//core_rust:model_records_rs"},
     visibility = ["//:__pkg__"],
 )
 

@@ -39,7 +39,10 @@ shared_library_file(
         "@platforms//os:macos": "jar/liblite_ffi.dylib",
         "@platforms//os:windows": "jar/lite_ffi.dll",
     }),
-    visibility = ["//core:__pkg__"],
+    visibility = [
+        "//core:__pkg__",
+        "//core_rust:__pkg__",
+    ],
 )
 
 rust_test(

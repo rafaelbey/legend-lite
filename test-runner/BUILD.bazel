@@ -23,6 +23,7 @@ _USERS = [
     "//compatibility/test-harness:__pkg__",
     "//compatibility/test-runner:__pkg__",
     "//core:__pkg__",
+    "//core_rust:__pkg__",
     # the setup-SQL build's replay measurement (//pct:setup_replay, 2026-12-05) reaches the test planner's ForeignSql
     "//pct:__pkg__",
 ]
@@ -193,30 +194,6 @@ legend_java_library(
     ],
     # + compatibility/test-runner's tests (step 9's S7, 2026-11-30: EngineProjectAudienceTest runs a body through it)
     visibility = ["//compatibility/test-runner:__pkg__", "//core:__pkg__"],
-)
-
-# THE TYPED ORACLE'S FACTS LINE (the Rust port's merge of main at f9d7c7c530, stage C, 2026-12-02; the owner's ruling
-# 52): the K line of the core's frontoracle.TypedAnswers -- a query's ProgramFacts, the test runner's since step 9 --
-# written here, so the typed oracle's facts stay frozen and compared while no core test reaches the test runner. The
-# run's entry (testplan.TypedFactsLine answers|schema) hands TypedAnswers the facts writer, ProgramFacts::of, and its
-# record's class: the dependency points from the test runner to the core's tests' library, where the build graph sees
-# it (the coordinator's direction, 2026-12-02: TypedAnswers asked this class by name until then). The oracle's runs
-# are tools, not targets: a classpath that holds this jar and the libraries it stands on.
-legend_java_library(
-    name = "typed_facts_line",
-    nullaway = False,
-    testonly = True,
-    srcs = ["src/test/java/com/legend/testplan/TypedFactsLine.java"],
-    deps = [
-        "//core:compiler",
-        # TypedAnswers (the run) -- the core's tests' library, visible to the test machinery (//core:test_machinery)
-        "//core:core_tests_lib",
-        # the typed query a door's admit takes and gives (TypedFactsLine.answers: the editions' run hands the admits in;
-        # the owner's ruling 55, 2026-12-09)
-        "//core:planner",
-        ":testplan",
-    ],
-    visibility = ["//compatibility/test-runner:__pkg__"],
 )
 
 # THE TEST PLANNER'S PROBE (step 9's S11, 2026-11-30): a measurement of the planner's reading of one test body, deciding
@@ -470,7 +447,6 @@ core_layer_queries(not_layers = {
     "runner_guards_lib": "the test runner's guards' library, not product code",
     "shadow_binding": "a test-lane ServiceLoader resource (the decision probe's binding)",
     "body_probe": "the test planner's measurement probe, a test's, not product code (step 9's S11, 2026-11-30)",
-    "typed_facts_line": "the typed oracle's K line, a test's, not product code (the Rust port, ruling 52, 2026-12-02)",
 })
 
 guards_package()
