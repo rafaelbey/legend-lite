@@ -820,9 +820,12 @@ None of these reaches the oracles but the first, whose oracle answers main gives
   `IdentityHashMap` iterates -- identity-hash order, the JVM's implementation's, not a rule; Rust binds the first met
   in a pre-order walk. The arms oracle holds no tie. The product oracle at 8d6bc27c5 holds six, all SQLite
   (`suite-8d6bc27c5.jsonl` lines 162549, 162552, 163115, 163118, 163121, 163122 -- since its re-freeze at f9d7c7c530,
-  2026-12-07, lines 160949, 160952, 161515, 161518, 161521, 161522 --: `__cse2` and `__cse3` bound to two equal-size
-  nodes in either order; that re-freeze's answer is Rust's for the first and main's other one for the five others, and
-  the same program run from another directory answered four of the six otherwise). Measured 2026-11-30 on main's jars at
+  2026-12-07, lines 160949, 160952, 161515, 161518, 161521, 161522, and since stage E's at 5947f98e7b, 2026-12-20, its
+  JDK crash line 119037 moved to `crashes.jsonl`, lines 160948, 160951, 161514, 161517, 161520, 161521 --: `__cse2`
+  and `__cse3` bound to two equal-size nodes in either order; that re-freeze's answer is Rust's for the first and
+  main's other one for the five others, and the same program run from another directory answered four of the six
+  otherwise; stage E's is Rust's for three and main's other one for three, a third run answering two of them the
+  other way, `oracles/mir/deliberate-differences.tsv`). Measured 2026-11-30 on main's jars at
   8d6bc27c5: a fresh JVM in the default identity-hash mode answers line 162549 as the oracle (six JVMs),
   `-XX:hashCode=2`, `3` or `4` the other way; within one JVM the answer moves with the identity-hash stream (40 asks of
   each line, a fresh dialect over a fresh read of the MIR each time and objects hashed between asks: the oracle's answer

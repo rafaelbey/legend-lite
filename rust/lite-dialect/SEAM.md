@@ -682,5 +682,8 @@ answer cannot hold one, as JSON writes it `\u0000`).
 - ClickHouse's numbered raises (main's `raises`, `substring(toString(rand(n)), 1, 0)`): Java's counter is never started
   over, so a render on a Java object that rendered before numbers its raises on from there; the seam's dialect, made per
   call, starts at 1 (a fresh-name counter that outlives a render, `docs/rust-port/TRIAGE.md` item 6). A number only
-  keeps the raises of one statement apart, so the SQL means the same.
+  keeps the raises of one statement apart, so the SQL means the same. Register row S1163 (fresh names per render, the
+  FFI seam's shape; ruling 60's call (4)), with SQLite's binds and Snowflake's fresh names above: since 2026-12-20 (the
+  merge of main at 5947f98e7b, stage E) one frozen identity key differs by it, `ts_ewma_forms_test`'s
+  `executionPlan@e::RT`, held out of the identity and plan oracles as a RULED row (its dated note there).
 - The renders' own differences from Java, none of which the golden dump reaches, are `PARITY.md`'s.

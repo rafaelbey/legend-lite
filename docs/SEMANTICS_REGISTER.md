@@ -158,7 +158,7 @@ port's next new row is still S1131. **2026-12-08 (stage D, the merge of main at 
 the pin), all inside the S400-S499 block; main's numbers stay main's, none collides with a port row; stage D wrote no
 new port row, and the port's next new row is still S1131. **2026-12-09 (the typer slice's stage 1d):** S1131 is its row
 (ruling 56's residue at legend-engine's edition); the port's next new row is S1132. **2026-12-10 (ruling 57):**
-S1132 is StaticFold's kept `indexOf` and `substring` defects; the port's next new row is S1133. **2026-12-12 (stage J, the undo; the owner's rulings 59 and 60):** S1133 to S1166 are its rows (the bugs kept as main has them, S1133 to S1141; the differences from legend-engine its undo left unrecorded, S1142 to S1156; the error-only differences it kept, S1157 to S1166); the port's next new row is S1167.
+S1132 is StaticFold's kept `indexOf` and `substring` defects; the port's next new row is S1133. **2026-12-12 (stage J, the undo; the owner's rulings 59 and 60):** S1133 to S1166 are its rows (the bugs kept as main has them, S1133 to S1141; the differences from legend-engine its undo left unrecorded, S1142 to S1156; the error-only differences it kept, S1157 to S1166); the port's next new row is S1167. **2026-12-20 (stage E, the merge of main at `5947f98e7b`):** no S1167 was taken: numbered port rows end at S1166 ("The Rust port's rows", above), and the port's first slug row is `synthesized-body-unresolved-name-names-its-owner` (ModelNormalizer's kept error-only hunk).
 
 **Renumbered 2026-11-23, before main's merge at `4dfbb5b76` into the Rust port's branch (the owner's ruling 46,
 `docs/rust-port/PHASE3_SHIM_DESIGN.md` §10; stage A).** The port's rows S300 to S399 are S1300 to S1399 now, the same
