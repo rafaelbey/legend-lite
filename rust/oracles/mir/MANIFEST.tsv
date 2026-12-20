@@ -448,7 +448,7 @@ attribution-2026-12-16-stageE.tsv	the stage E re-freeze's moved rows by the E2 r
 # - SIZES: the mir files 39 MB compressed; suite-5947f98e7b.jsonl.zst 9.94 MB (1.04 GB plain, 151 lines over 1 MB: setup
 #   RowLoad#written dml.render on DuckDB 67 and Postgres 45, data-laden query.renderStatement on DuckDB 20 and Postgres
 #   19) and suite-8d6bc27c5.jsonl.zst 12.27 MB, over the 10 MB rule as it was at stages B and D, every other file under
-#   it. Two keys held by two files (a t4 arm's and a suite-5947f98e7b line) answer the same; no key of the oracles has
+#   it. One key held by two files (a t4 arm's line and a suite-5947f98e7b line) answers the same; no key of the oracles has
 #   two answers and no file holds a key twice (checked over every file).
 stagee-inputs-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's settings list); the inputs helper's arms (ArmsInputsE.java: ListElements, NULLIF, LOG_OUT_OF_DOMAIN, a HUGEINT list); ops passed, query.render, query.renderStatement	10c50d3a0fec3faca40c51f928429d48ab0c651d47a6a879e5e05ab322721de0
 stagee-dialect-codec-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme codec (ListElements, NULLIF, LOG_OUT_OF_DOMAIN on every dialect); ops passed, query.render, query.renderStatement	337e51c33705d5e7ec181b4f0013a806f155918c03df7b8fbb11c8548c4f999f

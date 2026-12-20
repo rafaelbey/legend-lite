@@ -43,11 +43,12 @@ rust_test(
 # 2026-12-08 with main's SqlDialect.raw, #153 85546560c6, the owner's ruling 54: every line of theirs a raw statement's;
 # every file re-frozen from main's Java at 2a35b99442, 2026-12-08, the styles' lines re-keyed to the product, H2's
 # upstream ones to legend-engine's settings, their twins dropped; and stage D's arms and main's own suite's dump at
-# 2a35b99442: :staged_arms, :suite_2a35b99442 and its _settings) of each dialect Rust answers -- DuckDb 152,424, H2
-# 140,911, Postgres 58,152, SQLite 44,983 and the six of the deliberate list (mir/deliberate-differences.tsv, register
-# S1113), Snowflake 43,069, ClickHouse 43,016, BigQuery 25,857, Databricks 25,847, MariaDb 25,787, MySql 25,781, Trino
-# 25,774, MongoDb 23,365 (the counts of 2026-12-08; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with
-# main's B9) -- rendered by a fresh Rust dialect (H2 with the line's settings list where it names one) and held to
+# 2a35b99442: :staged_arms, :suite_2a35b99442 and its _settings; every file re-frozen from main's Java at 5947f98e7b,
+# 2026-12-20, its JDK crashes in :crashes; and stage E's arms and main's own suite's dump at 5947f98e7b: :stagee_arms,
+# :suite_5947f98e7b and its _settings) of each dialect Rust answers -- DuckDb 166,901, H2 150,287, Postgres 64,506,
+# SQLite 49,140 and the six of the deliberate list (mir/deliberate-differences.tsv, register S1113), Snowflake 46,857,
+# ClickHouse 46,802, BigQuery 29,554, Databricks 29,538, MariaDb 29,480, MySql 29,473, Trino 29,465, MongoDb 27,032 (the
+# counts of 2026-12-20; the scan order's :suite_scan and :suite_8d6bc27c5_scan went with main's B9) -- rendered by a fresh Rust dialect (H2 with the line's settings list where it names one) and held to
 # Java's answer, at
 # least each dialect's floor (tests/<dialect>-floor.txt) identical; every type fact of every statement of the oracles
 # recomputed and held to Java's;
