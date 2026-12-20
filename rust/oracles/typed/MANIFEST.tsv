@@ -517,3 +517,16 @@ attribution-2026-12-11-stageJ-front-typed.tsv	J3's front's added keys, by the un
 # d522668efe59f2f0103f2fc843884b768f8bcacaab0d298225e769eaca0788a0.
 # THE MERGE OF MAIN AT 5947f98e7b (stage E) (end)
 attribution-2026-12-20-stageE-typed.tsv	the stage E re-freeze's moved lines, by the commit of main that moved them, and the schema's change: cause, commits, oracle file, lines (texts), what moved, how measured, examples (plain text: its own SHA-256)	d170c35b2959d76f0a934672519ebf8011154adac8434b1bf92466e7e487ab6a
+# THE STAGE E RE-KEY OF THE QUERY PAIRS (begin)
+# THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE E (2026-12-20, the merge of main at 5947f98e7b, part E3;
+# the probe helper). RE-ASKED over the identity oracle's hits as re-frozen at stage E (rust/oracles/identity/hits.tsv
+# 12e7b40d16a37729..., the probe helper's freeze, 2026-12-16) on the head b4202da4fe's jar snapshot (the typed
+# helper's jars-ET, TypedEditionsLine answers --queries-only): two runs (A, B --texts) byte-identical; queries.tsv:
+# 33,484 lines (the cases' 233 with them), every one the committed's, each line as committed and in the same order,
+# none dropped, none added; queries.editions.tsv: 66,968 lines, two (ENGINE, PURE) per queries line in its order,
+# every one as committed -- THE RE-KEY IS A NO-OP (measured). Between the two identities (526f845c... -> 12e7b40d...)
+# 2,466 (t: query, t: model) Q pairs went and 2,616 came (the #TS, LetSharingTest and DatesTypedByTheirColumnsTest
+# models, PCT channel B's renames, the doors' and uses' renames leave the pairs), none of them one of these query
+# pairs (port-scratch/mergeE/helpers/probe/rekey/p_gone.tsv, p_new.tsv, rekey.json; tools/rekey_e.sh, rekey_cmp_e.py).
+# No line of this oracle changes; its SHA-256s stand.
+# THE STAGE E RE-KEY OF THE QUERY PAIRS (end)

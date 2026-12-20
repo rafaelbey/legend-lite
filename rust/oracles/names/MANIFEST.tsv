@@ -414,3 +414,15 @@ attribution-2026-12-11-stageJ-front-names.tsv	J3's front's added keys, by the un
 # `zstd -d --long=27`, the SHA-256s of their uncompressed texts in names-texts-java-2026-12-20-stageE.sha256 beside them.
 # Previous SHA-256s: models.tsv 28e991306039334e412f15a12baf5dc2c6192d46f5ad2bb61956934433d6c96f, queries.tsv a0d162d9327d24367d1c3bba98f0dc58ea793d6fd1472aa57c3490c2bb48ac8c, calls.tsv d0ae91402cf24eef59c9ff15f18d3c57bfb469fabf8635f00650d107c334f947.
 attribution-2026-12-20-stageE-names.tsv	the stage E re-freeze's moved and added keys, by the main commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	42717c56cfb4fcf2762bf1788a785e16e2f6f940ad93a4138f96d8f653d0098f
+# THE STAGE E RE-KEY OF THE QUERY PAIRS (begin)
+# THE QUERY PAIRS RE-KEYED TO THE IDENTITY RE-FROZEN AT STAGE E (2026-12-20, the merge of main at 5947f98e7b, part E3;
+# the probe helper). RE-ASKED over the identity oracle's hits as re-frozen at stage E (rust/oracles/identity/hits.tsv
+# 12e7b40d16a37729..., the probe helper's freeze, 2026-12-16) on the head b4202da4fe's jar snapshot (the refreeze
+# helper's jars-b4202da4fe, NameAnswers from the same commit): two runs (A, B --texts) byte-identical; models, stores,
+# calls and duplicates the committed files' line for line; queries.tsv: 33,251 pairs, every one the committed's, each
+# line as committed and in the same order: none dropped, none added -- THE RE-KEY IS A NO-OP (measured). Between the
+# two identities (526f845c... -> 12e7b40d...) 2,466 (t: query, t: model) Q pairs went and 2,616 came (the #TS,
+# LetSharingTest and DatesTypedByTheirColumnsTest models, PCT channel B's renames, the doors' and uses' renames leave
+# the pairs), none of them one of these query pairs (port-scratch/mergeE/helpers/probe/rekey/p_gone.tsv, p_new.tsv,
+# rekey.json; tools/rekey_e.sh, rekey_cmp_e.py). No line of this oracle changes; its SHA-256s stand.
+# THE STAGE E RE-KEY OF THE QUERY PAIRS (end)
