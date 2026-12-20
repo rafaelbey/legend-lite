@@ -23,7 +23,15 @@
 # directory answered lines 160952 and 161518 the other way, each one of the two named here, so the stream moves run to
 # run and the list keeps all six. The differential holds each listed statement to Rust's answer and either of main's
 # two, never counts it identical, and fails on a listed statement the oracles do not hold, so SQLite's floor stays its
-# distinct statements less these six; the rows unchanged.
+# distinct statements less these six; the rows unchanged. 2026-12-20 (the merge of main at 5947f98e7b, stage E, part E3;
+# re-frozen from main's Java at 5947f98e7b): main's frozen answer is Rust's for THREE of the six -- 160952, 161515 and
+# 161522 as they were numbered -- and the other one for 160949, 161518 and 161521 (each one of the two named here: the
+# stage E inputs helper's two runs, byte-identical; this re-freeze's run of the committed ReAnswer.java answered 161518
+# Rust's way and 161522 the other, each one of the two again, so the stream still moves run to run: the rows are the
+# inputs helper's run; port-scratch/mergeE/helpers/{inputs,mir}/runs/*s1113*.txt); four of the six moved (160949, 161518 and 161521 to the other answer, 161522 to Rust's), attributed to
+# this tie and no commit. suite-8d6bc27c5's JDK crash at its line 119037 (H2's TIME_BUCKET of no argument, main's #212)
+# moved to mir/crashes.jsonl.zst, so the six are its lines 160948, 160951, 161514, 161517, 161520 and 161521 now. The
+# differential and SQLite's floor carry them as before; the rows unchanged.
 # dialect	op	config	mir	register row	Rust's answer	main's two answers
 SQLite	query.renderStatement	null	f9b37508cf15e940	S1113	0436b39d40a9e643	8114c1c2e70f5813,0436b39d40a9e643
 SQLite	query.renderStatement	null	a887fa06e4dcc582	S1113	592de16a6cc51791	592de16a6cc51791,4bff34ea7f5a3c01

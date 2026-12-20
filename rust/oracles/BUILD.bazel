@@ -198,7 +198,8 @@ zstd_decompress(
 # files the differential compares by the stage B lead's rule -- compared with nothing, each answered by every Rust
 # dialect without a panic (//rust/lite-dialect:dialect_crash_test) -- and read back by the MIR's round trip. Since
 # 2026-12-07 (stage C, part C3) main's at f9d7c7c530, H2's regexp_replace short of its arguments among them; since
-# 2026-12-08 (stage D, part D3) main's at 2a35b99442, the upstream style's lines re-keyed (ruling 54).
+# 2026-12-08 (stage D, part D3) main's at 2a35b99442, the upstream style's lines re-keyed (ruling 54); since 2026-12-20
+# (stage E, part E3) main's at 5947f98e7b, with main's suite's, its arms' and H2's TIME_BUCKET of no argument among them.
 zstd_decompress(
     name = "crashes",
     testonly = True,
@@ -371,6 +372,54 @@ filegroup(
     name = "staged_mir_arms",
     testonly = True,
     srcs = [":staged_dialect_%s_arms" % theme for theme in _STAGED_ARMS if theme not in _STAGED_NO_MIR],
+    visibility = ["//rust:__subpackages__"],
+)
+
+# The merge of main at 5947f98e7b (stage E, part E3, 2026-12-20; mir/MANIFEST.tsv): main's own suite at 5947f98e7b,
+# every call it made to a dialect that no frozen file holds (a probe of main's checkout, one run of its `bazel test
+# //...`), answered by main's Java (mir/ReAnswer.java) -- the product's dialects (its six JDK crashes, a one-argument
+# NULLIF on MongoDb, in :crashes), and H2 with legend-engine's settings -- for every dialect's differential and the
+# MIR's round trip.
+[zstd_decompress(
+    name = "suite_5947f98e7b" + part.replace("-", "_"),
+    testonly = True,
+    src = "mir/suite-5947f98e7b%s.jsonl.zst" % part,
+    out = "mir/suite-5947f98e7b%s.jsonl" % part,
+    visibility = ["//rust:__subpackages__"],
+) for part in [
+    "",
+    "-settings",
+]]
+
+# The arms of stage E's replay (the merge of main at 5947f98e7b, 2026-12-20; mir/MANIFEST.tsv): inputs main's
+# constructors make that no dumped input reaches -- the inputs helper's (mir/ArmsInputsE.java: SqlSource.ListElements as
+# main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list) and the
+# dialect helper's, one file per theme (mir/ArmsE.java: codec, listel, t4 to t7 -- the codec's new nodes on every
+# dialect, ListElements under joins, laterals and set operations, #197's HUGEINT digits, #212's H2 time bucket and
+# maxBy/minBy, #249's RootNumericTypes, #289's SelectLayers; t5's eight JDK crashes in :crashes), each answered by
+# main's dialects: for every dialect's differential and the MIR's round trip, as :stagee_arms (no facts line).
+_STAGEE_ARMS = [
+    "inputs",
+    "dialect-codec",
+    "dialect-listel",
+    "dialect-t4",
+    "dialect-t5",
+    "dialect-t6",
+    "dialect-t7",
+]
+
+[zstd_decompress(
+    name = "stagee_%s_arms" % theme.replace("-", "_"),
+    testonly = True,
+    src = "mir/stagee-%s-arms.jsonl.zst" % theme,
+    out = "mir/stagee-%s-arms.jsonl" % theme,
+    visibility = ["//rust:__subpackages__"],
+) for theme in _STAGEE_ARMS]
+
+filegroup(
+    name = "stagee_arms",
+    testonly = True,
+    srcs = [":stagee_%s_arms" % theme.replace("-", "_") for theme in _STAGEE_ARMS],
     visibility = ["//rust:__subpackages__"],
 )
 

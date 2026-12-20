@@ -1,0 +1,189 @@
+# THE MERGE OF MAIN AT 5947f98e7b (stage E, the owner's rulings 58-62; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10),
+# THE MIR (DIALECT) ORACLES' RE-FREEZE, ATTRIBUTED (part E3; made 2026-12-20, on the stage E inputs helper's answers of
+# 2026-12-16). main's Java at 5947f98e7b is the spec (rulings 58-62): its jar snapshot (a throwaway checkout of main, the
+# merged head cf6b8993d8's MirJson.java in place, port-scratch/mergeE/e0/mainprobe-mirjson-E.diff; JDK 25.0.4+7-LTS) read
+# every frozen line of the 63 files of b4202da4fe (E3BASE; unchanged since cf6b8993d8) with mir/ReAnswer.java and answered
+# it on a fresh dialect of main's class (null: the product's; {"settings":[...]}: main's new H2(List<Setting>)); no
+# re-key (ruling 54's styles are gone since stage D). The inputs helper's two runs and this re-freeze's run of the
+# committed ReAnswer.java (and of both arms makers) are byte-identical on every file but two lines of suite-8d6bc27c5,
+# S1113's tie (161518 and 161522 as numbered before, each answered the other way, each one of main's two): the rows are
+# the inputs helper's run. 652,090 frozen lines: 107 constructed (written again,
+# unchanged), 651,983 answered (0 unread, 0 re-written, 0 listed, no in-file duplicate), 2,072 of them moved; one moved
+# answer is a JDK crash (H2's TIME_BUCKET of no argument, suite-8d6bc27c5's line 119037), moved to mir/crashes.jsonl.zst
+# by stage B's rule (the lead's call, 2026-12-16). Dropped: no input (0 unread, 0 listed, 0 duplicate); left out of the
+# new suite files, never committed (counted): 126 inputs holding a local path, 2,315 calls of the seam's other ops
+# (catalogType, bareNameReaches, catalogColumnsQuery, script, physicalName, typingWireName, storedName, host.*, ...: no
+# differential reads them, stage D's precedent), 3 tagged calls (main's MirJson refuses a tagged value; main's dialects
+# refuse all three, answerable through the seam's form now), 365 inputs main's MirJson cannot write, 3,218 host
+# operations and 50 calls of the tests' own dialects.
+# Every moved answer is attributed to the E2 replay's commit that moved it, MEASURED: the dialect differential of the
+# port's stage E history at cf6b8993d8 (the merge of main with E1's fits) and at each commit of cf6b8993d8..b4202da4fe
+# (c4d6c0ddcb, 63e8892861, 730255370f, dbb24abbe7, 638b763be5, 00982eb284, af7e7ffbd4, 728bac370c, 77d4230af5 and
+# b4202da4fe), run over each moved row twice -- main's line and the frozen line, the same key -- compare() patched (never
+# committed) so that an input the tree's codec cannot read, a configuration the seam refuses, or a panic, is a mismatch,
+# every floor zero (port-scratch/mergeE/helpers/mir/tools/{mk_mini.py,run_at.sh,patch_diff.py,attr_all.sh,status.py}).
+# A row's cause is the commit at which it first answers main's line, the commit before it answering the frozen one:
+# dbb24abbe7 1,749 (#197's HUGEINT digits 1,460, #247's ClickHouse recursion 289), 638b763be5 287 (#212's H2 time bucket
+# 269 and maxBy/minBy 18), 00982eb284 32 (#249's RootNumericTypes); S1113's 4 answer through the deliberate list at every
+# commit (no commit). Main's theme is the inputs helper's, read off each row's own answers
+# (port-scratch/mergeE/helpers/inputs/frozen-5947f98e7b/MOVED-ATTRIBUTION.txt, moved-attribution.tsv: 2,068 main's
+# themes, S1113's 4; 0 unthemed; main at 2a35b99442 answers 4 of the 2,072 otherwise, all S1113) and agrees with the
+# measured commit on every row. 0 unattributed.
+# RECONCILE (the E2 dialect helper's red differential at E3BASE over the committed oracles: MariaDb 157, MySql 162,
+# ClickHouse 289, Postgres 684, H2 670, Databricks 1, Trino 1 distinct statements, 1,964): the 2,072 moved lines are
+# 1,964 distinct statements (the differential's key: dialect, op, configuration, MirJson) -- each dialect's count equal
+# to its red count -- plus 104 lines repeating a moved key of another file (Postgres 97: mir-dump repeating
+# dialects-dump; H2 7: mir-dump repeating h2-dump; the differential reads a key once) plus S1113's 4 SQLite lines, which
+# the deliberate list holds (port-scratch/mergeE/helpers/mir/attr/reconcile.tsv, line by line). The 114 H2 lines whose
+# refusal became java.lang.IllegalStateException are each a moved row of main's #212 (5c273dfaba), checked one by one.
+# ADDED rows name the E2 theme the arms were made for (their commit; not measured line by line: every added line is
+# Rust's answer at b4202da4fe, the differential's).
+# Columns: file, dialect, rows, cause (main's commit or theme), the replay's commit on the port's stage E history ("-"
+# for a line no commit moved or main's suite's line).
+mir/crashes.jsonl.zst	H2	1	ADDED: suite-8d6bc27c5's line 119037 moved here (above: main's #212 answers it with a JDK crash)	-
+mir/crashes.jsonl.zst	MongoDb	8	ADDED: ArmsE.java's theme t5, its JDK crashes (java.lang crash classes of main's at 5947f98e7b)	-
+mir/crashes.jsonl.zst	MongoDb	6	ADDED: main's own suite at 5947f98e7b, its JDK crashes (a one-argument NULLIF on MongoDb, MaySkipCensusTest's: java.lang.IndexOutOfBoundsException; main's #250 NULLIF)	-
+mir/dialect-arms.jsonl.zst	ClickHouse	1	MOVED: ClickHouse's recursive CTE written with its depth setting (main's #247, 9bc590fa3d)	dbb24abbe7
+mir/dialect-arms.jsonl.zst	Databricks	1	MOVED: RootNumericTypes casts no stored column a subselect's label passes through (main's #249, 3107662257)	00982eb284
+mir/dialect-arms.jsonl.zst	MariaDb	7	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/dialect-arms.jsonl.zst	MySql	11	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/dialect-arms.jsonl.zst	Trino	1	MOVED: RootNumericTypes casts no stored column a subselect's label passes through (main's #249, 3107662257)	00982eb284
+mir/dialects-dump.jsonl.zst	Postgres	158	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/dialects-dump.jsonl.zst	Postgres	19	MOVED: RootNumericTypes casts no stored column a subselect's label passes through (main's #249, 3107662257)	00982eb284
+mir/h2-dump.jsonl.zst	H2	2	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/h2-dump.jsonl.zst	H2	6	MOVED: H2 writes maxBy/minBy as ARRAY_GET(ARRAY_AGG(.. ORDER BY ..) FILTER (..), 1) (main's #212, 5c273dfaba)	638b763be5
+mir/h2-dump.jsonl.zst	H2	4	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/mir-dump.jsonl.zst	H2	6	MOVED: H2 writes maxBy/minBy as ARRAY_GET(ARRAY_AGG(.. ORDER BY ..) FILTER (..), 1) (main's #212, 5c273dfaba)	638b763be5
+mir/mir-dump.jsonl.zst	H2	1	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/mir-dump.jsonl.zst	Postgres	97	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stage-ansi-arms.jsonl.zst	Postgres	2	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stage-selects-arms.jsonl.zst	Postgres	14	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stage-temporal-arms.jsonl.zst	H2	14	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/stage-temporal-arms.jsonl.zst	H2	4	MOVED: H2's time bucket refuses a unit below a second, as Pure does (main's #212, 3e5a699e91)	638b763be5
+mir/stage-temporal-arms.jsonl.zst	H2	4	MOVED: H2's time bucket refuses a unit it cannot spell (main's #212, 5c273dfaba)	638b763be5
+mir/stage-temporal-arms.jsonl.zst	H2	2	MOVED: H2's time bucket takes an integer literal quantity only (main's #212, 973c6188e3)	638b763be5
+mir/stageb-dialecta-doubles-arms.jsonl.zst	H2	144	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stageb-dialecta-doubles-arms.jsonl.zst	MariaDb	144	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stageb-dialecta-doubles-arms.jsonl.zst	MySql	144	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stageb-dialecta-doubles-arms.jsonl.zst	Postgres	164	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/staged-dialect-sf-arms.jsonl.zst	ClickHouse	288	MOVED: ClickHouse's recursive CTE written with its depth setting (main's #247, 9bc590fa3d)	dbb24abbe7
+mir/staged-dialect-sf-arms.jsonl.zst	Postgres	18	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/stagee-dialect-codec-arms.jsonl.zst	BigQuery	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	ClickHouse	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	Databricks	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	DuckDb	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	H2	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	MariaDb	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	MongoDb	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	MySql	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	Postgres	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	SQLite	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	Snowflake	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-codec-arms.jsonl.zst	Trino	702	ADDED: ArmsE.java's theme codec: ListElements, NULLIF and LOG_OUT_OF_DOMAIN on every dialect (main's #179, #250, #268)	c4d6c0ddcb+63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	BigQuery	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	ClickHouse	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	Databricks	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	DuckDb	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	H2	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	MariaDb	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	MongoDb	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	MySql	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	Postgres	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	SQLite	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	Snowflake	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-listel-arms.jsonl.zst	Trino	336	ADDED: ArmsE.java's theme listel: ListElements under joins, zips, EXISTS/IN, laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT (main's #179)	63e8892861
+mir/stagee-dialect-t4-arms.jsonl.zst	BigQuery	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	ClickHouse	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	Databricks	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	DuckDb	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	H2	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	MariaDb	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	MongoDb	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	MySql	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	Postgres	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	SQLite	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	Snowflake	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t4-arms.jsonl.zst	Trino	471	ADDED: ArmsE.java's theme t4: HUGEINT's digits, BigQuery's NULLs below the root, the recursions (main's #197, #187, #247)	dbb24abbe7
+mir/stagee-dialect-t5-arms.jsonl.zst	BigQuery	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	ClickHouse	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	Databricks	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	DuckDb	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	H2	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	MariaDb	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	MongoDb	553	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	MySql	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	Postgres	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	SQLite	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	Snowflake	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t5-arms.jsonl.zst	Trino	561	ADDED: ArmsE.java's theme t5: H2's time bucket and maxBy/minBy (main's #212; its 8 JDK crashes in mir/crashes.jsonl.zst)	638b763be5
+mir/stagee-dialect-t6-arms.jsonl.zst	BigQuery	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	ClickHouse	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	Databricks	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	DuckDb	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	H2	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	MariaDb	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	MongoDb	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	MySql	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	Postgres	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	SQLite	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	Snowflake	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t6-arms.jsonl.zst	Trino	915	ADDED: ArmsE.java's theme t6: RootNumericTypes's look-through (main's #249)	00982eb284
+mir/stagee-dialect-t7-arms.jsonl.zst	BigQuery	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	ClickHouse	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	Databricks	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	DuckDb	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	H2	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	MariaDb	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	MongoDb	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	MySql	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	Postgres	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	SQLite	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	Snowflake	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-dialect-t7-arms.jsonl.zst	Trino	372	ADDED: ArmsE.java's theme t7: SelectLayers reading through a check (main's #289)	af7e7ffbd4
+mir/stagee-inputs-arms.jsonl.zst	BigQuery	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	ClickHouse	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	Databricks	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	DuckDb	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	H2	594	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	MariaDb	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	MongoDb	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	MySql	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	Postgres	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	SQLite	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	Snowflake	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/stagee-inputs-arms.jsonl.zst	Trino	297	ADDED: ArmsInputsE.java (the inputs helper's): SqlSource.ListElements as main's lowering makes it and as its record allows, NULLIF, the LOG_OUT_OF_DOMAIN raise, a HUGEINT list (main's #179, #250, #268, #197)	c4d6c0ddcb+63e8892861
+mir/suite-2a35b99442-settings.jsonl.zst	H2	3	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/suite-2a35b99442-settings.jsonl.zst	H2	2	MOVED: H2 writes maxBy/minBy as ARRAY_GET(ARRAY_AGG(.. ORDER BY ..) FILTER (..), 1) (main's #212, 5c273dfaba)	638b763be5
+mir/suite-2a35b99442-settings.jsonl.zst	H2	1	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-2a35b99442.jsonl.zst	H2	1	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-2a35b99442.jsonl.zst	Postgres	77	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-5947f98e7b-settings.jsonl.zst	H2	1686	ADDED: main's own suite at 5947f98e7b, H2 with legend-engine's settings	-
+mir/suite-5947f98e7b.jsonl.zst	BigQuery	44	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	ClickHouse	132	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	Databricks	37	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	DuckDb	10823	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	H2	3740	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	MariaDb	39	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	MongoDb	21	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	MySql	38	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	Postgres	2700	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	SQLite	503	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	Snowflake	134	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-5947f98e7b.jsonl.zst	Trino	37	ADDED: main's own suite at 5947f98e7b, the product's dialects: every call main's whole suite made to a dialect that no frozen line holds (its 6 JDK crashes in mir/crashes.jsonl.zst)	-
+mir/suite-8d6bc27c5-upstream.jsonl.zst	H2	11	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/suite-8d6bc27c5-upstream.jsonl.zst	H2	2	MOVED: H2 writes maxBy/minBy as ARRAY_GET(ARRAY_AGG(.. ORDER BY ..) FILTER (..), 1) (main's #212, 5c273dfaba)	638b763be5
+mir/suite-8d6bc27c5-upstream.jsonl.zst	H2	72	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-8d6bc27c5.jsonl.zst	H2	1	MOVED and to mir/crashes.jsonl.zst: H2's time bucket reads its first argument, a TIME_BUCKET of no argument now main's java.lang.IndexOutOfBoundsException as on every other dialect, a JDK crash (main's #212, 5c273dfaba; stage B's rule)	638b763be5
+mir/suite-8d6bc27c5.jsonl.zst	H2	111	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/suite-8d6bc27c5.jsonl.zst	H2	114	MOVED: H2's time bucket reads its unit as the other dialects do, an input whose first argument is no date part now main's java.lang.IllegalStateException as on every other dialect (main's #212, 5c273dfaba)	638b763be5
+mir/suite-8d6bc27c5.jsonl.zst	H2	9	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-8d6bc27c5.jsonl.zst	MariaDb	6	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-8d6bc27c5.jsonl.zst	MySql	7	MOVED: HUGEINT spelled DECIMAL(39,0), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-8d6bc27c5.jsonl.zst	Postgres	216	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-8d6bc27c5.jsonl.zst	Postgres	11	MOVED: RootNumericTypes casts no stored column a subselect's label passes through (main's #249, 3107662257)	00982eb284
+mir/suite-8d6bc27c5.jsonl.zst	SQLite	4	MOVED, no commit: S1113's tie (CommonSubexpressions binds by the JVM's identity-hash stream; main's other answer of the two deliberate-differences.tsv names, held by that list)	-
+mir/suite-dump.jsonl.zst	H2	3	MOVED: H2 writes a time bucket, refused before ('a time bucket reached H2, which has no time_bucket()'; main's #212, 5c273dfaba)	638b763be5
+mir/suite-dump.jsonl.zst	H2	2	MOVED: H2 writes maxBy/minBy as ARRAY_GET(ARRAY_AGG(.. ORDER BY ..) FILTER (..), 1) (main's #212, 5c273dfaba)	638b763be5
+mir/suite-dump.jsonl.zst	Postgres	5	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-f9d7c7c530-upstream.jsonl.zst	H2	157	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7
+mir/suite-f9d7c7c530.jsonl.zst	H2	1	MOVED: HUGEINT spelled NUMERIC(39), its 39 digits (main's #197, b7fe748e46)	dbb24abbe7

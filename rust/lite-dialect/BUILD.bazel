@@ -95,6 +95,10 @@ rust_test(
         "//rust/oracles:suite_2a35b99442",
         "//rust/oracles:suite_2a35b99442_settings",
         "//rust/oracles:staged_arms",
+        # the merge of main at 5947f98e7b (stage E, part E3, 2026-12-20): main's own suite's calls and the stage E arms
+        "//rust/oracles:suite_5947f98e7b",
+        "//rust/oracles:suite_5947f98e7b_settings",
+        "//rust/oracles:stagee_arms",
     ],
     edition = "2024",
     env = {
@@ -133,6 +137,9 @@ rust_test(
             "$(rootpath //rust/oracles:suite_2a35b99442)",
             "$(rootpath //rust/oracles:suite_2a35b99442_settings)",
             "$(rootpaths //rust/oracles:staged_arms)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b)",
+            "$(rootpath //rust/oracles:suite_5947f98e7b_settings)",
+            "$(rootpaths //rust/oracles:stagee_arms)",
         ]),
     },
     visibility = ["//gates:__pkg__"],

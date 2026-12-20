@@ -26,6 +26,15 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
+ * STAGE E (the merge of main at 5947f98e7b, part E3, 2026-12-20: the stage E inputs helper's ReAnswerE.java of
+ * 2026-12-16, committed here as the re-freeze's program, its logic the helper's byte for byte; the helper's text): the port
+ * head's rust/oracles/mir/ReAnswer.java at cf6b8993d8 (stage D's ReAnswerD, committed at D3) run on main at 5947f98e7b
+ * (the inputs helper's MAINE JARS SNAPSHOT: main's jars, the merged head's MirJson.java: jars/head.txt). Its one change:
+ * NO RE-KEY. Every frozen configuration at cf6b8993d8 is null (the product's class, made without arguments) or an H2
+ * settings list ({@code new H2(List<Setting>)}); a {@code {"style":...}} configuration (none is left, ruling 54) is
+ * LISTED like any configuration main has no class of, and the parallel .rekeyed.keys output is gone. Stage D's text
+ * follows, unchanged.
+ *
  * STAGE D (the merge of main at 2a35b99442, the owner's ruling 54; part D3, 2026-12-08): the stage D inputs helper's
  * ReAnswerD.java (2026-12-08), the port head's ReAnswer.java at 6656ce87ac (stage C's) adapted to main at 2a35b99442,
  * committed here as the re-freeze's program (its logic the helper's, byte for byte). Its changes, by the stage's
@@ -124,7 +133,6 @@ public final class ReAnswer {
         long started = System.nanoTime();
         try (BufferedReader r = Files.newBufferedReader(in, StandardCharsets.UTF_8);
              BufferedWriter w = Files.newBufferedWriter(Path.of(out + ".jsonl"), StandardCharsets.UTF_8);
-             BufferedWriter rekeyed = Files.newBufferedWriter(Path.of(out + ".rekeyed.keys"), StandardCharsets.UTF_8);
              BufferedWriter unreadable = Files.newBufferedWriter(Path.of(out + ".unreadable.jsonl"), StandardCharsets.UTF_8);
              BufferedWriter listed = Files.newBufferedWriter(Path.of(out + ".listed.jsonl"), StandardCharsets.UTF_8);
              BufferedWriter moved = Files.newBufferedWriter(Path.of(out + ".moved.jsonl"), StandardCharsets.UTF_8)) {
@@ -247,10 +255,6 @@ public final class ReAnswer {
                 w.write("{\"dialect\":" + quote(dialect) + ",\"config\":" + newConfig + ",\"fresh\":true,\"op\":"
                         + quote(op) + ",\"kind\":" + quote(kind) + ",\"mir\":" + text + ",\"answer\":" + answer + "}\n");
                 outLine++;
-                if (rekeyKind != null) {
-                    rekeyed.write("{\"at\":" + n + ",\"out\":" + outLine + ",\"dialect\":" + quote(dialect) + ",\"op\":"
-                            + quote(op) + ",\"config\":" + config + ",\"rekeyed\":" + newConfig + "}\n");
-                }
             }
         }
         StringBuilder s = new StringBuilder();
@@ -305,12 +309,7 @@ public final class ReAnswer {
 
     /** COMMON's re-key: upstream H2 -> legend-engine's settings, upstream other -> null, harness -> null. */
     static String rekey(String dialect, String config) {
-        if (config.equals(UPSTREAM)) {
-            return dialect.equals("H2") ? ENGINE_SETTINGS : "null";
-        }
-        if (config.equals(HARNESS)) {
-            return "null";
-        }
+        // STAGE E: no re-key (a style configuration is listed by listedWhy before this is asked)
         return config;
     }
 
@@ -346,7 +345,7 @@ public final class ReAnswer {
             }
             return null;
         }
-        if (!config.equals("null") && !config.equals(UPSTREAM) && !config.equals(HARNESS)) {
+        if (!config.equals("null")) {
             return "a configuration main's dialects have no form of (" + config + ")";
         }
         if (dialectClass(dialect) == null) {

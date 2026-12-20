@@ -116,6 +116,17 @@ with their four files. New: the D2 replay's arms (`//rust/oracles:staged_arms`, 
 25,847, MariaDb 25,787, MySql 25,781, Trino 25,774, MongoDb 23,365 (fewer than stage C's but H2's: the raw statements
 deleted and the style statements merged into their product twins).
 
+**Since `main`'s merge at `5947f98e7b` (stage E, rulings 58-62, re-frozen 2026-12-20).** The 63 frozen files are
+`main`'s Java's answers at `5947f98e7b` (`oracles/mir/ReAnswer.java`, stage D's program without its re-key). 2,072
+answers moved, each a hunk of the E2 replay measured commit by commit (`oracles/mir/attribution-2026-12-16-stageE.tsv`:
+HUGEINT's 39 digits and ClickHouse's recursion depth, dbb24abbe7; H2's time bucket and maxBy/minBy, 638b763be5;
+RootNumericTypes's look-through, 00982eb284; S1113's 4); H2's `TIME_BUCKET` of no argument, now main's JDK crash, went
+to `crashes.jsonl`. New: the E2 replay's arms (`//rust/oracles:stagee_arms`: `oracles/mir/ArmsInputsE.java`,
+`ArmsE.java`) and `main`'s own suite's calls at `5947f98e7b` (`:suite_5947f98e7b`, `_settings`). Every dialect renders
+all of its distinct inputs as `main`'s Java does, SQLite's six listed aside: DuckDb 166,901, H2 150,287, Postgres
+64,506, SQLite 49,140, Snowflake 46,857, ClickHouse 46,802, BigQuery 29,554, Databricks 29,538, MariaDb 29,480, MySql
+29,473, Trino 29,465, MongoDb 27,032.
+
 # DuckDB
 
 ## The numbers
@@ -2179,6 +2190,14 @@ as the deliberate list names them (6 met of 6); main's own suite at `2a35b99442`
 `-settings`, H2 with legend-engine's settings, 7,453) 0 mismatches; the typing pass 136,060 distinct statements,
 8,797,843 facts; the crash pass over the re-keyed `crashes.jsonl` (7,082) no panic on any dialect; the MIR round trip
 142,141 distinct texts read back.
+
+**2026-12-20 (E3; the mir helper's runs, port-scratch/mergeE/helpers/mir/runs).** Over the oracles re-frozen from
+`main`'s Java at `5947f98e7b` every dialect renders all of its distinct statements as main's Java does (the floors of
+"Since `main`'s merge at `5947f98e7b`" near this file's head, DuckDb 166,901 to MongoDb 27,032), SQLite's 49,146 less
+S1113's six, which answer as the deliberate list names them (6 met of 6); main's own suite at `5947f98e7b`
+(`suite-5947f98e7b`, 18,248 lines, and `-settings`, 1,686) and stage E's arms (44,137 lines) 0 mismatches; the typing
+pass 148,908 distinct statements, 11,434,475 facts; the crash pass over `crashes.jsonl` (7,097) no panic on any
+dialect; the MIR round trip 154,995 distinct texts read back.
 
 Register rows S181 and S367, which this file cites above, were amended on main within the stage, neither so that an
 answer here moves: S181 by edition (2026-12-05, #153, `dfa07c8a5a`: legend-engine's door sends an `executeInDb`'s text

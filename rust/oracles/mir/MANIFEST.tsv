@@ -3,14 +3,14 @@
 # docs/rust-port/PHASE0.md §4, deduplicated by (dialect, op, MirJson): 28,951 entries, every one answered on a fresh
 # dialect of its class, 138 of them a refusal. Version 1: a statement's binds and regions are Java's record toString
 # (ambiguous where a string holds ", "), its SQL exact; the seam's statement JSON replaces them at the DuckDB switch.
-mir-dump.jsonl.zst	{"dialect","fresh","op","kind","mir","answer"} per line; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	0ec37f6039627847bc5d875550d62edebb9f52258131d7d571f2166177de1784
+mir-dump.jsonl.zst	{"dialect","fresh","op","kind","mir","answer"} per line; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	a28544b6d3689fb75d2b0e1f8f0219d212544eb17d70814adb556a6910121cae
 # Made 2026-11-03 on worktree-rust-port-phase0 (core as of aa9f05f62) by rust/tools/h2-dump-probe.patch over `bazel test //...`
 # (every test and build action, the corpus lanes' judge passes included): the H2 family (H2, H2Modern, EngineStyleH2,
 # EngineStyleDB2, EngineStyleComposite), deduplicated by (dialect, config, op, MirJson) across every JVM: 24,001
 # entries, no key with two answers. mir-dump.jsonl's line format plus `config` (an engine-text dialect's
 # {"quoteIdentifiers","timeZone"}; null otherwise) and the engine-text entry points. 4 inputs are absent: queries
 # holding SqlExpr.Tagged, which MirJson refuses by design (docs/rust-port/PHASE1.md §4 step 4).
-h2-dump.jsonl.zst	{"dialect","config","fresh","op","kind","mir","answer"} per line (since stage B, 2026-12-01: config null, the H2 family's engine-text dialects and ops dropped); ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	b40bdc8dfdb9cb3d670fe1011059d7d8e963d0e82450bca3a3966f6a126cbe92
+h2-dump.jsonl.zst	{"dialect","config","fresh","op","kind","mir","answer"} per line (since stage B, 2026-12-01: config null, the H2 family's engine-text dialects and ops dropped); ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	47cc97eceb9499cdab6770a9b29b63c332007e0cb6c8190b9b81141a86df6fea
 # Made 2026-11-03 by a probe on //spec:corpus_h2's judge passes (the h2-dump probe plus a TaggedProbe, never committed):
 # the one engine-text query of the whole suite holding a SqlExpr.Tagged (sqlstring::testGreatestLeast, seen 4 times on
 # the H2 and DuckDB lanes), written with each Tagged replaced by its comparable -- the form the engine-text shim sends
@@ -23,7 +23,7 @@ h2-dump.jsonl.zst	{"dialect","config","fresh","op","kind","mir","answer"} per li
 # MongoDb 8 -- deduplicated by (dialect, op, MirJson) across every JVM: 13,918 entries, no key with two answers, every one
 # answered by a fresh dialect made without arguments (config null). The cloud dialects, MariaDB/MySQL and MongoDB run on
 # no lane, so their oracle is thin; their Java unit tests remain their gate through the shims.
-dialects-dump.jsonl.zst	h2-dump.jsonl's line format; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	2666d280583deae375d5c5c392aee4177faba6b31407d71145284ddb0f283dc4
+dialects-dump.jsonl.zst	h2-dump.jsonl's line format; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement	4f6c4b0aad1c91004dafdfe98c3c3b26da438dc983f97b0bf8334db69722f1ea
 # Made 2026-11-03 on worktree-rust-port-phase0 (core as of 9649a5270, JDK 25.0.4+7) by rust/oracles/mir/SqliteArms.java
 # on core's built jars (its command in its header): 371 inputs the two dumps hold none of -- the 43 SqlFn arms no lane
 # reaches on SQLite, the regular expressions' find path, the maps, the casts' matrix, the root's delivered values (a root
@@ -41,7 +41,7 @@ sqlite-arms.jsonl.zst	h2-dump.jsonl's line format; ops query.render, query.rende
 # refusal. MirJson refuses 2 inputs by design (a Tagged, a TaggedList); 6 answers, a ClassCastException naming the JVM's
 # class loader, are no line. What they reach, measured by rust/tools/dialect-arms-coverage.py: docs/rust-port/PHASE1.md
 # step 6a.
-dialect-arms.jsonl.zst	h2-dump.jsonl's line format; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement, fromEngineText (its mir the input string)	894b25af3e66c28e7ad88f4e97107f5fd2f8adba1f7bbc7c7a96c83b16ada7bb
+dialect-arms.jsonl.zst	h2-dump.jsonl's line format; ops query.render, query.renderStatement, ddl.render, dml.render, dml.renderStatement, fromEngineText (its mir the input string)	92074ff4a25d143f49e9cce02df0a19d6e1bac8a3b9df230938c3c6e5aa4ccc6
 # Re-frozen 2026-11-10 on worktree-rust-port-phase0 (core at main's c4a39e06d, JDK 25.0.4+7) by
 # rust/oracles/mir/ReAnswer.java on main's built jars (its command in its header; the port's MirJson with its DDL and
 # DML codec in place) at main's merge into the port: each frozen file's every input kept byte for byte and answered
@@ -97,12 +97,12 @@ stage-t2-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme t2 
 stage-t3-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme t3 (a CSV file's load); ops csvLoad, dml.render, dml.renderStatement	5e2651c42b018deab98586da25ea4469a27b09f8b08e7629fb4408480176a9b1
 stage-t5-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme t5 (tables and sessions); ops ddl.render, dml.render, dml.renderStatement, query.render, query.renderStatement	d1b9a73170cf4bc5f02e9f3eb7c49be6af23706954ac88896ccb17e616750731
 stage-labels-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme labels (the result labels); ops dml.render, dml.renderStatement, query.render, query.renderStatement	7f68809597dd632fdf9da237159a416fffce4dd09a933bc9e896feafe030cea8
-stage-selects-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme selects (the select passes); ops query.render, query.renderStatement, sharedRelationsInPlace	672d1ccf044c37c208747b953d0d02622eb474eca968575a4b46c6d314077aea
+stage-selects-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme selects (the select passes); ops query.render, query.renderStatement, sharedRelationsInPlace	d052be3c631d37c3a6324f5f031510a0dfce176c4561733fed13cfc8c919529d
 stage-carrier-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme carrier (the as-of carriers); ops query.render, query.renderStatement	91c96f257414d85f1ecb78b10c34301e51ba67a3397cae82a0655af9797bfb74
 stage-frames-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme frames (the computed and long frames); ops query.render, query.renderStatement	3daf1eb085bc660561d74909d114122d5018a14b1a6a51db9656c6887fb90998
-stage-ansi-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme ansi (the base renderer's conditions); ops dml.render, query.render, query.renderStatement	9cfd21ce27076cb2a86447d766e06e4e632894d4f40f806676a02854eb877dfc
+stage-ansi-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme ansi (the base renderer's conditions); ops dml.render, query.render, query.renderStatement	4917da98482ddbe7d1c64e21bebd9748abc4ec892713d2368a84ab0861017aab
 stage-clickhouse-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme clickhouse (ClickHouse's own); ops query.render, query.renderStatement	a9f3aa84d1a769ca3c0976b07c2aaa525d0490a18821aa8eb1eba02eb71af733
-stage-temporal-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme temporal (the date-times); ops query.render, query.renderStatement	bdb5585722a6f8fe86f0e957923a6ac5e90e4fffbd438f7085f1ced380cc6867
+stage-temporal-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme temporal (the date-times); ops query.render, query.renderStatement	1a48217260c163c7afe2f9f2c30cc9f0e4197400ed7241d34be23c8b981701b5
 stage-owns-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme owns (each other dialect's own); ops dml.render, dml.renderStatement, query.render, query.renderStatement	2617e43d9ad11bc195ba6bc3697899e87cc3babb9ea0198d48329226869ea782
 # - THE SUITE'S DUMP: every call the port's whole suite made at the seam (lite-ffi's dialect export, from the JVM's
 #   Lite.dialect) at the lead's 45d3d6f59, one run of `bazel test //...` with a probe that wrote each call's spec, op and
@@ -116,7 +116,7 @@ stage-owns-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the theme o
 #   byte-identical, 0 moved, every MirJson text written back as read. Left out: 178 inputs holding a local path of the
 #   run's sandbox, the seam's 6,679 other ops (no differential reads them; identical to Rust's recorded answers) and 3,182
 #   host operations (no reader on main's classes: host_ops.rs's tests and the Java lanes hold them).
-suite-dump.jsonl.zst	h2-dump.jsonl's line format; ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	9372aa860bbb65ea395660f96f20b6792852ab47362737a96a7f59584ac7165d
+suite-dump.jsonl.zst	h2-dump.jsonl's line format; ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	f450a41680fbdcb93c38cb0b4e04d6db60fe570cb94a3fddefdc70e08c87e4b6
 # suite-scan.jsonl.zst DELETED 2026-12-07 (stage C, part C3, below): its 4,369 lines the corpus lanes' scan order's, no Java of main's at f9d7c7c530 answers them
 # suite-enginetext.jsonl.zst DELETED 2026-12-01 (stage B, part B3, below): its 2,137 lines fromEngineText, no Java of main's answers them
 # RE-FROZEN 2026-12-01 at the merge of main at 8d6bc27c5 (stage B, the owner's ruling 46 pinned by ruling 48, part B3;
@@ -180,7 +180,7 @@ attribution-2026-11-30-stageB.tsv	the stage B re-freeze's moved rows, by the rep
 #   without a panic (//rust/lite-dialect:dialect_crash_test); dialect-arms' 12 (each still answered by Rust as Java answers it, 2026-12-01), then the suite's dump's 6,994.
 # - THE DELIBERATE LIST (deliberate-differences.tsv): S1113's six statements, each with Rust's answer and the two main
 #   gives (its header).
-stageb-dialecta-doubles-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectA's theme doubles (S20: a Float literal by its fact); ops query.render, query.renderStatement	c55bae29af912b6808f330ff367ef50130f9bb2e5610d494326ed38b7415dd21
+stageb-dialecta-doubles-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectA's theme doubles (S20: a Float literal by its fact); ops query.render, query.renderStatement	a51d4146b3e5ce306e2110b8bc253fc87f190405fefd3ed6937a82e21c299b42
 stageb-dialecta-fns-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectA's theme fns (main's new functions, the parse guards); ops query.render, query.renderStatement	7f0da8f980a830ae85d1a30e3becb6b6f75252cab1d72ee5caa675d825e2b82f
 stageb-dialecta-texts-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectA's theme texts (the Float and date-time texts, the cells' texts); ops query.render, query.renderStatement	dc4c0e3dd0112bf801784f98cc6552cd8c33e475b7746c2ba1c19278e5449ef9
 stageb-dialectb-exists-arms.jsonl.zst	h2-dump.jsonl's line format (config null); dialectB's theme exists (ClickHouse's uncorrelatable EXISTS); ops query.render, query.renderStatement	0b852d821d767d1bd294eb95abedacc10317d218f3289bbf17012e628076b7b8
@@ -200,13 +200,13 @@ stageb-tagged-tagged-arms.jsonl.zst	h2-dump.jsonl's line format (config null); t
 stageb-tagged-upstream-arms.jsonl.zst	h2-dump.jsonl's line format (H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]} since stage D, 2026-12-08: the style's lines re-keyed, every other dialect's line dropped as a twin); the tagged helper's theme upstream (the same on the edge's dialects); ops passed, query.render, query.renderStatement	165e827b0dd5406b3401395856011253993c85d35dbbb763c321c9ddac708a7a
 stageb-tagged-raise-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the tagged helper's theme raise (a raise's text through the passes that walk it); ops passed, query.render, query.renderStatement	51e495859eef444e8e95d97579bedfc0d220b1a1d39b38cf62c9b1b905a7fcce
 stageb-sql-constructed.jsonl.zst	{"dialect":"(constructed)","op","kind","at",["input",]"mir","answer":null} per line (MirOracle.java's); ops query.render (the MIR's reader)	8a5e84f4c2927c0a0d87e823e3bd0b582b52b42ae137e1d84375e47980f35d84
-suite-8d6bc27c5.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	eb0af183844a87161b7977d7b87d290d73f9495017aaa66bb4ad6e3e88c59e93
-suite-8d6bc27c5-upstream.jsonl.zst	h2-dump.jsonl's line format, config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the style's lines re-keyed since stage D, 2026-12-08, their twins dropped; ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement	78666a75935d3b153acb553244a871132a8c52a7d3e11c0bc8a5146d07602682
+suite-8d6bc27c5.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	be4711458e32869c25e9d96c2854d0babf8a0a9148f4238e4be5952bc2441a81
+suite-8d6bc27c5-upstream.jsonl.zst	h2-dump.jsonl's line format, config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the style's lines re-keyed since stage D, 2026-12-08, their twins dropped; ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement	c691cbe384a8f5b49997a073fdb6a409311580e6efc0cda5c845f6b697078e43
 # suite-8d6bc27c5-scan.jsonl.zst DELETED 2026-12-07 (stage C, part C3, below): its 3,830 lines the corpus lanes' scan order's, no Java of main's at f9d7c7c530 answers them
 # suite-8d6bc27c5-raw.jsonl.zst DELETED 2026-12-08 (stage D, D2, below): its 4,076 lines every one a raw statement (op raw), which main deleted with SqlDialect.raw (#153 85546560c6)
 suite-8d6bc27c5-tagged.jsonl.zst	h2-dump.jsonl's line format (config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the style's lines re-keyed since stage D, 2026-12-08, their twins dropped), the MirJson in the dialect seam's form; ops query.render, query.renderStatement, sharedRelationsInPlace	fab0c1559e2414e9120e778caf71d1913f22ab7c15c598396a836d9a6a6e5341
-crashes.jsonl.zst	h2-dump.jsonl's line format (config null; since stage D, 2026-12-08, also H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}: stage C's {"style":"upstream"} lines re-keyed, their twins dropped), every answer a JDK crash; ops query.render, query.renderStatement	a3c7c73b3a5587efca04c25d5d7a5356b8cbc04d031ae414bbe7b452875c2cd6
-deliberate-differences.tsv	the dialect differential's deliberate list: dialect, op, config, the MirJson's FNV-1a 64, register row, Rust's answer's and main's two answers' FNV-1a 64 (plain text: its own SHA-256)	aeaf579d371d0a884d0355dcb67cca4be7bae6c0f8c9e15782e15f2f9d2650e8
+crashes.jsonl.zst	h2-dump.jsonl's line format (config null; since stage D, 2026-12-08, also H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}: stage C's {"style":"upstream"} lines re-keyed, their twins dropped; since stage E, 2026-12-20, also main's suite's, its arms' and H2's TIME_BUCKET of no argument at 5947f98e7b), every answer a JDK crash; ops query.render, query.renderStatement	3df119e4fe599cf9eb9989310bb976b15ee1b8088160b154ae73b58abe9a1eed
+deliberate-differences.tsv	the dialect differential's deliberate list: dialect, op, config, the MirJson's FNV-1a 64, register row, Rust's answer's and main's two answers' FNV-1a 64 (plain text: its own SHA-256)	412b1a04480fffb30312972cf1901e46a4d81d00f05702a9dd42774ef2227164
 # RE-FROZEN 2026-12-07 at the merge of main at f9d7c7c530 (stage C, the owner's ruling 51, questions ruled by 52, part
 # C3; docs/rust-port/PHASE3_SHIM_DESIGN.md section 10), on main's built jars at f9d7c7c530 (the stage C inputs helper's
 # jar snapshot: a throwaway checkout of main, the head's MirJson.java in place -- main's own unchanged since 8d6bc27c5
@@ -288,8 +288,8 @@ stagec-dialect-decimal-arms.jsonl.zst	h2-dump.jsonl's line format (config null o
 stagec-dialect-scan-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the styles' lines re-keyed since stage D, 2026-12-08, their twins dropped); the dialect helper's theme scan (no scan order: main's B9); ops query.render, query.renderStatement	4d5355386bc095b9f79f3f644b9ce13c210d28368982507312fbbfdd9d8f5ac5
 stagec-dialect-facts-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the styles' lines re-keyed since stage D, 2026-12-08, their twins dropped); the dialect helper's theme facts (the facts a style may move); ops facts (input {})	431c770929d6a6ff54473f130b5e16391b91d9cb0de3fa9bfcd4a94d2b25475b
 # stagec-dialect-raw-arms.jsonl.zst DELETED 2026-12-08 (stage D, D2, below): its 77,758 lines every one a raw statement (op raw), which main deleted with SqlDialect.raw (#153 85546560c6)
-suite-f9d7c7c530.jsonl.zst	h2-dump.jsonl's line format (config null); ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	a1f19b312223ca4f359f395fde0302772ca293e262e4df6aea1a64b5cd782940
-suite-f9d7c7c530-upstream.jsonl.zst	h2-dump.jsonl's line format, config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the style's lines re-keyed since stage D, 2026-12-08, their twins dropped; ops deliver, query.render, query.renderStatement	a7daa3de09e8a9720dc6509c3b77cf0fc66a540d3c458ee65a6a1c86d561501f
+suite-f9d7c7c530.jsonl.zst	h2-dump.jsonl's line format (config null); ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	68930ce82b470a0d8cb2e389ca1199074a0b52c22b45f261fb6119b9ab27db46
+suite-f9d7c7c530-upstream.jsonl.zst	h2-dump.jsonl's line format, config null or H2's {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]}; the style's lines re-keyed since stage D, 2026-12-08, their twins dropped; ops deliver, query.render, query.renderStatement	b2c74007ab2fc6cd530df768bd3cc8b1fa0aaf12dce73e235a0092b5ef2dd57e
 suite-f9d7c7c530-harness.jsonl.zst	h2-dump.jsonl's line format, config null (since stage D, 2026-12-08: the harness style's lines re-keyed to the product, their twins dropped); ops csvLoad, ddl.render, deliver, dml.render, dml.renderStatement, query.render, query.renderStatement	a2854ee23b5f3dfb0ff8e92e70344ae5aa4be559fb1874e75e43b2924f718497
 # suite-f9d7c7c530-raw.jsonl.zst DELETED 2026-12-08 (stage D, D2, below): its 949 lines every one a raw statement (op raw), which main deleted with SqlDialect.raw (#153 85546560c6)
 # STAGE D (the merge of main at 2a35b99442, the owner's ruling 54; the dialect helper's theme 9, 2026-12-08): every line
@@ -383,7 +383,79 @@ staged-dialect-codec-arms.jsonl.zst	h2-dump.jsonl's line format (config null or 
 staged-dialect-duckdb-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's settings lists); the dialect helper's theme duckdb (DuckDB's ORDER BY keys and variant elements, main's DuckDbValidityTest's trees, on every dialect); ops passed, query.render, query.renderStatement	112fc8fc66857c11e30a1e051bbbb6c82b25d14056415734e1723a00e69b525b
 staged-dialect-h2-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's settings lists); the dialect helper's theme h2 (H2's settings as its connection's data, JSON_ARRAYAGG's keys by sortKey, the ordered aggregates on every dialect); ops passed, query.render, query.renderStatement	b11f36d913b7e8e6a8fab01fbfd1a5c8372ac45c3f49c1a5383562b573f1d871
 staged-dialect-pg-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme pg (MIN/MAX of an instance, a windowed MIN/MAX of a jsonb value, a LIST slot's empty collection); ops passed, query.render, query.renderStatement	76e686f13b47ef69d0211ae65c92f49bddc553683f7dc4d84be9fea1ffe4b50c
-staged-dialect-sf-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme sf (Snowflake's CTEs, star exclusion, a bare name's label, stored names in each spelling, on every dialect); ops dml.render, passed, query.render, query.renderStatement	c76f1f1505593df82150be0e9de2c50e92fc14ce97865943e6eeb24faac5aef7
+staged-dialect-sf-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme sf (Snowflake's CTEs, star exclusion, a bare name's label, stored names in each spelling, on every dialect); ops dml.render, passed, query.render, query.renderStatement	6889fa35263606d95b7e0a60f81ff5bf4ba8916c5566906363ae20a6f589e9a6
 staged-dialect-facts-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's settings lists); the dialect helper's theme h2's facts lines (the facts of each H2 settings list and of every product class); ops facts (input {})	ce365d5f96720829dd75a6457f8696a224aa4ca1ae5a29ecc9d61fae73ffbe3b
-suite-2a35b99442.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, query.render, query.renderStatement, sharedRelationsInPlace	9bef210c10062130472007c46c128a5715879f725698eb7af2fced145cb78253
-suite-2a35b99442-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]} (H2); ops ddl.render, deliver, dml.render, query.renderStatement	31fe4c3957c420f7c243f2afce98ff8c5b425751de9b2ba1e94a37fd1d0af443
+suite-2a35b99442.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, query.render, query.renderStatement, sharedRelationsInPlace	8205993f1550c16af6f27d8cff3f827a8316fdfd8f32c87f44c5445066a57c14
+suite-2a35b99442-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]} (H2); ops ddl.render, deliver, dml.render, query.renderStatement	d1d49864298e055fdce21ba88bfe6f8b1637df9154d8feffde09694691697331
+# THE MERGE OF MAIN AT 5947f98e7b (stage E). RE-FROZEN 2026-12-20 (the owner's rulings 58-62, part E3;
+# docs/rust-port/PHASE3_SHIM_DESIGN.md section 10) on main's built jars at 5947f98e7b (the stage E inputs helper's jar
+# snapshot: a throwaway checkout of main, the merged head cf6b8993d8's MirJson.java in place -- main's with the port's
+# seam argument threaded into its ListElements arms, port-scratch/mergeE/e0/mainprobe-mirjson-E.diff --, its library
+# targets built and their runtime jars snapshot, //core:execution_plan first; JDK 25.0.4+7-LTS), by
+# rust/oracles/mir/ReAnswer.java (the inputs helper's ReAnswerE.java of 2026-12-16, committed: stage D's program without
+# its re-key, ruling 54's styles being gone; its command in its header), one JVM per file, each file whole: every frozen
+# line of the 63 files above (as of b4202da4fe, unchanged since cf6b8993d8) read by main's MirJson, written again
+# (checked a fixed point; 0 re-written, 0 unread, 0 listed) and answered on a fresh dialect of main's class (null:
+# com.legend.sql.dialect.<D>; {"settings":[[name, value], ...]}: main's new H2(List<Setting>)). The inputs helper's two
+# runs and this re-freeze's run of the committed file are byte-identical on every file but two lines of suite-8d6bc27c5,
+# S1113's tie (161518 and 161522 as numbered before: answered the other way, each one of main's two; the identity-hash
+# stream moves run to run, deliberate-differences.tsv): the rows are the inputs helper's run. Moved: 2,072 answers, each
+# attributed to the E2 replay's commit and main's commit or theme, measured commit by commit on cf6b8993d8..b4202da4fe
+# (attribution-2026-12-16-stageE.tsv: 0 unattributed) -- HUGEINT's 39 digits, NUMERIC(39) on Postgres and H2 and
+# DECIMAL(39,0) on MariaDB and MySQL (1,460; main's #197, b7fe748e46), ClickHouse's recursive CTE with its depth setting
+# (289; #247, 9bc590fa3d; both dbb24abbe7), H2's time bucket written, its unit read as the other dialects read it and
+# its refusals (269), H2's maxBy/minBy (18; #212, 5c273dfaba, 3e5a699e91, 973c6188e3; 638b763be5), RootNumericTypes's
+# look-through (32; #249, 3107662257; 00982eb284), and S1113's 4 (no commit: main's other answer of the two;
+# deliberate-differences.tsv's dated note). 104 of the moved lines repeat a moved key of another file, so the
+# differential's red count at E3BASE was 1,964 distinct statements (the attribution's header reconciles them line by
+# line). One moved answer is a JDK crash -- H2's TIME_BUCKET of no argument (suite-8d6bc27c5's line 119037;
+# java.lang.IndexOutOfBoundsException, as on every other dialect) -- moved to crashes.jsonl.zst by stage B's rule; the
+# 114 H2 lines that moved to java.lang.IllegalStateException (the same arity sweep, every other dialect's frozen answer
+# already) stay, a refusal the differential compares. Lines: crashes 7,082 -> 7,097 (that line, main's suite's six and
+# ArmsE.java's eight: below); suite-8d6bc27c5 293,303 -> 293,302 (479 moved); the other 61 files' lines as they were
+# (moved: stageb-dialecta-doubles-arms 596, staged-dialect-sf-arms 306, dialects-dump 177, suite-f9d7c7c530-upstream
+# 157, mir-dump 104, suite-8d6bc27c5-upstream 85, suite-2a35b99442 78, stage-temporal-arms 24, dialect-arms 21,
+# stage-selects-arms 14, h2-dump 12, suite-dump 10, suite-2a35b99442-settings 6, stage-ansi-arms 2, suite-f9d7c7c530 1;
+# the other 46 files byte for byte as they were). Before the re-freeze each file is git show
+# b4202da4fe:rust/oracles/mir/<file>.
+attribution-2026-12-16-stageE.tsv	the stage E re-freeze's moved rows by the E2 replay's commit that moved them and main's commit or theme, the JDK crashes moved to crashes.jsonl.zst and the added lines: file, dialect, rows, cause, the replay's commit (plain text: its own SHA-256)	534a2f3988e39198786181bb31c23ee8232c4c5eee497352f038ac91b41d5882
+# THE MERGE OF MAIN AT 5947f98e7b (stage E), ITS NEW FILES (the owner's rulings 58-62;
+# docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; part E3). Made 2026-12-16 on main's built jars at 5947f98e7b (as
+# above), every line answered on a fresh dialect of main's class (null, or H2 with its settings list), a statement's
+# answer {"sql","binds","regions","sites"}; committed 2026-12-20:
+# - THE ARMS OF THE REPLAY: inputs main's constructors make that no dumped input reaches, each written as MirJson, read
+#   back and answered by each of main's twelve product dialects (and H2 with legend-engine's settings where named) --
+#   stagee-inputs-arms (ArmsInputsE.java, the inputs helper's arms/ArmsE.java, its class renamed: SqlSource.ListElements
+#   as main's lowering makes it, SideOrdinal.defined over each list kind, and as its record allows; NULLIF; the
+#   LOG_OUT_OF_DOMAIN raise; a HUGEINT list; 3,861 lines, 297 per dialect and H2's settings) and one file per theme of
+#   the E2 dialect helper's ArmsE.java (committed verbatim): codec (ListElements, NULLIF and LOG_OUT_OF_DOMAIN in the
+#   shapes main's lowering writes, on every dialect; 8,424), listel (a list's places under joins, zips, EXISTS,
+#   laterals, CTEs, unions, windows, groups, DISTINCT and LIMIT; 4,032), t4 (#197's HUGEINT, #187's BigQuery NULLs below
+#   the root, #247's recursion; 5,652), t5 (#212's H2 time bucket and maxBy/minBy; 6,724), t6 (#249's RootNumericTypes;
+#   10,980), t7 (#289's SelectLayers; 4,464): 40,276 lines. Each maker run again from its committed copy, byte-identical
+#   to the helpers' runs. t5's 8 JDK crashes (MongoDb) are in crashes.jsonl.zst; no facts line.
+# - MAIN'S OWN SUITE: every call main's whole suite at 5947f98e7b made to a dialect (a probe of a pristine checkout of
+#   main over one run of its `bazel test //...`, 713 passed and 5 skipped, as without the probe;
+#   port-scratch/mergeE/helpers/inputs), deduplicated by (dialect, configuration, op, input), less the inputs the frozen
+#   files above hold, answered by ReAnswer.java: suite-5947f98e7b (the product's dialects; 18,254 lines, its 6 JDK
+#   crashes -- a one-argument NULLIF on MongoDb, MaySkipCensusTest's -- moved to crashes.jsonl.zst: 18,248) and
+#   -settings (H2 with legend-engine's settings, {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]};
+#   1,686). Left out: 126 inputs holding a local path, 2,315 calls of the seam's other ops (names, catalogs, wire names,
+#   scripts, host calls), 3,218 host operations and 50 calls of the tests' own dialects (no codec), 365 inputs main's
+#   MirJson cannot write and 3 tagged calls (each refused by main's dialects). The suites at 8d6bc27c5, f9d7c7c530 and
+#   2a35b99442 are kept (re-frozen above): they hold inputs main's suite at 5947f98e7b no longer reaches, and the
+#   differential reads all four. Two runs byte-identical, the inputs helper's and this re-freeze's.
+# - SIZES: the mir files 39 MB compressed; suite-5947f98e7b.jsonl.zst 9.94 MB (1.04 GB plain, 151 lines over 1 MB: setup
+#   RowLoad#written dml.render on DuckDB 67 and Postgres 45, data-laden query.renderStatement on DuckDB 20 and Postgres
+#   19) and suite-8d6bc27c5.jsonl.zst 12.27 MB, over the 10 MB rule as it was at stages B and D, every other file under
+#   it. Two keys held by two files (a t4 arm's and a suite-5947f98e7b line) answer the same; no key of the oracles has
+#   two answers and no file holds a key twice (checked over every file).
+stagee-inputs-arms.jsonl.zst	h2-dump.jsonl's line format (config null or H2's settings list); the inputs helper's arms (ArmsInputsE.java: ListElements, NULLIF, LOG_OUT_OF_DOMAIN, a HUGEINT list); ops passed, query.render, query.renderStatement	10c50d3a0fec3faca40c51f928429d48ab0c651d47a6a879e5e05ab322721de0
+stagee-dialect-codec-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme codec (ListElements, NULLIF, LOG_OUT_OF_DOMAIN on every dialect); ops passed, query.render, query.renderStatement	337e51c33705d5e7ec181b4f0013a806f155918c03df7b8fbb11c8548c4f999f
+stagee-dialect-listel-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme listel (a list's places in joins, laterals, CTEs, set operations, windows); ops passed, query.render, query.renderStatement	d9568dbd11ded1c41f6dafe4e609296517197c2607cd610714702d9c6d5bb291
+stagee-dialect-t4-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme t4 (HUGEINT's digits, BigQuery's NULLs below the root, the recursions); ops passed, query.render, query.renderStatement	a1ee471c715b20f2bbcbf187ac4f6efd359030b89dcfc55df71aa786b1773717
+stagee-dialect-t5-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme t5 (H2's time bucket and maxBy/minBy, on every dialect; its JDK crashes in crashes.jsonl.zst); ops passed, query.render, query.renderStatement	9a2f0ec53896828c5ef729cb71643dfacc980eada488137fffeb65d8ff4d4bca
+stagee-dialect-t6-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme t6 (RootNumericTypes's look-through, on every dialect); ops passed, query.render, query.renderStatement	e052b067dac6f8355aa65a483f89aa5742fec29e047f26e3a318d27bb158416c
+stagee-dialect-t7-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme t7 (SelectLayers reading through a check, on every dialect); ops passed, query.render, query.renderStatement	14066db3a337e5f284b72976868b0746054871506a6c1ad73280fa8a17bb6b98
+suite-5947f98e7b.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	4b074fa0f21b23b686cd666fb54c97d5c131647ab9cc3ed5f97c2efb38866a15
+suite-5947f98e7b-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]} (H2); ops query.renderStatement	56bdee9734468f4f027ca54e148cfeb15103f405e0370241d85bf3729a3a493b
