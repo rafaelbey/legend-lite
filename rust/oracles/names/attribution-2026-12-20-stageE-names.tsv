@@ -1,0 +1,38 @@
+# THE MERGE OF MAIN AT 5947f98e7b (stage E; the owner's ruling 53, rulings 58-62: main's Java is the spec; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE NAMES ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-20, the refreeze helper of part E3).
+# Every key of the five files that moved, by the main commit that moved it -- MEASURED by the names helper of part E2
+# (port-scratch/mergeE/helpers/names: oracle/README.md, attr/names.attribution.tsv per key, attr/names-summary.tsv):
+# each cause undone on the re-asked form until it hashes to the frozen answer; RESIDUE 0. The bytes frozen here are
+# NameAnswers at the head b4202da4fe (the E3 base: the merge cf6b8993d8 and the E2 replays) on one jar snapshot
+# (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256), over the front oracle's question set (707931bc,
+# unchanged) and the committed queries.tsv's pairs (33,251, unchanged: the identity's stage E re-key is the probe
+# helper's, after this): two runs byte-identical on all five files (A with --live: 33,251 universes the same; B with
+# --texts), byte-identical to the names helper's re-ask (oracle/head/names), run B's texts byte-identical to its texts,
+# so its per-key measurement holds for these bytes (tools/freeze_names.py asserts the moved keys equal its rows).
+# THE SURVEY'S BOUND (FINDINGS.md section 2.2: at most 54,683 model keys by #191/#183; fork_front.md: stage J3's THEME
+# row for ec48897213 alone) is exceeded by 485 keys: the #191/#183 models keys are 45,892 + 9,276 = 55,168. Measured key
+# by key against stage J3's per-key rows (port-scratch/stageJ/j2/refreeze/attr/names.models.keys.tsv; tools/
+# overbound2.py, runs/overbound/names-models.byJ.tsv): 54,683 are J's THEME ec48897213 keys; 479 are keys J3's undo
+# moved under its other rows naming the same NameResolver commits (OTHER 029a63c12a,ec48897213 440; 029a63c12a,
+# 05f5682e68,ec48897213 18; 029a63c12a,c38aee9fbc,ec48897213 14; 029a63c12a,c38aee9fbc 7 -- attribution-2026-12-11-
+# stageJ-names.tsv), which the survey's bound left out; 6 are keys J3's undo never moved, all LEGEND_ENGINE:
+# 00dc41c74559ce19..., 304dcf66c42646f7..., 5a3779168de21f43..., 66c90043df4418ab..., 85e5b8250f91d0dd...,
+# c47cda94a98ce357... -- texts J3's front undo (5138ffd460) added after that count (attribution-2026-12-11-stageJ-front-
+# names.tsv, ADDED; absent at 5138ffd460^, present at 5138ffd460). Every one of the 485 moved by #191/#183 as measured
+# (v191 answers it otherwise; its form, the causes undone, hashes to the frozen answer). queries: 8,083, the bound
+# exactly (all J's THEME keys). The lead's ruling (2026-12-16): measured, attributed keys over
+# the survey's bounds are not a STOP. #300 is main's 66f421d677 (queryTimeOutInSeconds).
+# Columns: cause, its commits, oracle file, keys, what moved, how measured, examples.
+# stage E (2026-12-16): the names oracle (rust/oracles/names: models, queries, calls, stores, duplicates) re-asked of main's Java at 5947f98e7b, by file; each file's rows as measured (see each block's header)
+# stage E (2026-12-16): names/models.tsv.zst re-asked of main's Java at 5947f98e7b (the merged head cf6b8993d8's jars), every moved key by the main commit that moved it, MEASURED: each cause undone on the re-asked form until it hashes (SHA-256, UTF-16LE) to the frozen answer
+#191/#183	833cb8ccd8 (main's #191: every NameResolver rebuild keeps every component, both primary keys as written, unclaimed sections and element spans, a class's own type variables resolved); 41d0f921fb, 9af3b85190 (main's #183: a primitive extension keeps its type variables, their types resolved)	names/models.tsv.zst	45892 keys	answer	the dumper with main's #191/#183 NameResolver hunks reversed (probe/v191-classes shadowing the head's class, javac'd against the same jars; control probe/head-classes == the jar's) gives this key's answer otherwise; its form taken == frozen	00003c383d4d1419 LEGEND_ENGINE, 00003c383d4d1419 LEGEND_LITE, 00003c383d4d1419 LEGEND_PLATFORM
+#191/#183+#300	833cb8ccd8 (main's #191: every NameResolver rebuild keeps every component, both primary keys as written, unclaimed sections and element spans, a class's own type variables resolved); 41d0f921fb, 9af3b85190 (main's #183: a primitive extension keeps its type variables, their types resolved); 66f421d677 (main's #300: ConnectionDefinition's eighth component, queryTimeOutInSeconds, carried as declared; the model's canonical form writes it after "data")	names/models.tsv.zst	9276 keys	answer	the dumper with main's #191/#183 NameResolver hunks reversed (probe/v191-classes shadowing the head's class, javac'd against the same jars; control probe/head-classes == the jar's) gives this key's answer otherwise; its form taken; then every ConnectionDefinition's ,"queryTimeOutInSeconds":<v> taken off the form == frozen	000b91b9ea305567 LEGEND_ENGINE, 000b91b9ea305567 LEGEND_LITE, 000b91b9ea305567 LEGEND_PLATFORM
+#300	66f421d677 (main's #300: ConnectionDefinition's eighth component, queryTimeOutInSeconds, carried as declared; the model's canonical form writes it after "data")	names/models.tsv.zst	2509 keys	answer	every ConnectionDefinition's ,"queryTimeOutInSeconds":<v> taken off the form == frozen	006ded5c16f56443 LEGEND_ENGINE, 006ded5c16f56443 LEGEND_LITE, 006ded5c16f56443 LEGEND_PLATFORM
+# the #191/#183 split, measured: v191a (833cb8ccd8 alone reversed) re-asked the 37 texts that declare a Primitive (no cases); #183's 41d0f921fb/9af3b85190 change only a primitive extension's rebuild, so no other text can move by them, and v191a's boot files equal v191's (the boot rows are #191's alone): of the #191/#183 keys above, over those texts 24 move by #191 alone and 19 by both; every other is #191's (833cb8ccd8)
+# stage E (2026-12-16): names/queries.tsv.zst re-asked of main's Java at 5947f98e7b (the merged head cf6b8993d8's jars), every moved key by the main commit that moved it, MEASURED: each cause undone on the re-asked form until it hashes (SHA-256, UTF-16LE) to the frozen answer
+#191/#183	833cb8ccd8 (main's #191: every NameResolver rebuild keeps every component, both primary keys as written, unclaimed sections and element spans, a class's own type variables resolved); 41d0f921fb, 9af3b85190 (main's #183: a primitive extension keeps its type variables, their types resolved)	names/queries.tsv.zst	8083 keys	answer	the dumper with main's #191/#183 NameResolver hunks reversed (probe/v191-classes shadowing the head's class, javac'd against the same jars; control probe/head-classes == the jar's) gives this key's answer otherwise; its form taken == frozen	a52f08649cd94699 003a9f3f5c69a401, 26128871b938302c 00a11cdad0276810, 8c67bd8b68844e3e 00a11cdad0276810
+# the #191/#183 split: 6 of these pairs have a Primitive-declaring text (model or query), not split (v191a asked no query pair: its 37 texts hold no pair whole), both commits named on them; the other 8,077 cannot move by #183 (its commits change only a primitive extension's rebuild): #191's (833cb8ccd8)
+# stage E (2026-12-16): names/calls.tsv.zst re-asked of main's Java at 5947f98e7b: 15,254 -> 15,264 lines; no frozen line moved; 10 lines added, every one a call shape of logAsTheDatabase (measured: diff of the files)
+#268	0594371385 (main's #268: logAsTheDatabase, a catalog native declared after sqrtAsTheDatabase)	names/calls.tsv.zst	10 keys (new)	call shape added	the re-asked file is the frozen one with these 10 lines inserted after line 4600, nothing else	platform logAsTheDatabase 0..8, infixRun logAsTheDatabase 2
+-	-	names/stores.tsv.zst	0 keys	-	BYTE-IDENTICAL (74,366 lines)	-
+-	-	names/duplicates.tsv.zst	0 keys	-	BYTE-IDENTICAL (74,366 lines)	-
