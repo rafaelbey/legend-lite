@@ -31,4 +31,12 @@
 # them since this re-freeze), held by the list, every row that moved a hunk of the replay or main's
 # (mir/attribution-2026-12-08-stageD.tsv). A fall (a loosened pin, the stage's row): the deleted raw statements and the
 # style statements merged into their product twins, none of them a mismatch.
-44983
+# 44983 -> 49140 (2026-12-20): the oracles re-frozen from main's Java at 5947f98e7b (stage E, part E3, the merge of
+# main into the port; rulings 58-62), each frozen line answered again (2,072 moved: main's #197, #247, #212 and
+# #249, and S1113's tie), main's JDK crashes moved to mir/crashes.jsonl.zst, and stage E's arms and main's own suite
+# at 5947f98e7b (mir/stagee-*-arms.jsonl.zst, mir/suite-5947f98e7b*.jsonl.zst) added; measured: all of them but the
+# six of mir/deliberate-differences.tsv (register S1113: main gives them two ways; the frozen answers Rust's for three
+# of them, suite-8d6bc27c5's lines 160951, 161514 and 161521 now, since this re-freeze), held by the list,
+# every row that moved a hunk of the E2 replay or main's (mir/attribution-2026-12-16-stageE.tsv). A rise: the new
+# files' statements.
+49140
