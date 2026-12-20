@@ -1,0 +1,81 @@
+# THE MERGE OF MAIN AT 5947f98e7b (stage E; the owner's ruling 53, rulings 58-62: main's Java is the spec; docs/rust-port/
+# PHASE3_SHIM_DESIGN.md section 10), THE BUILTIN ORACLE'S RE-FREEZE, ATTRIBUTED (2026-12-20, the refreeze helper of part E3).
+# Every line of builtin-tables.tsv and platform-tables.tsv that moved, by the commit of main that moved it -- MEASURED:
+# BuiltinAnswers at the head b4202da4fe (the E3 base: the merge cf6b8993d8 and the E2 replays; core's com.legend.builtin
+# and com.legend.platform as main has them) on one jar snapshot (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256),
+# two runs byte-identical and byte-identical to the E2 names helper's re-dump of main's Java (port-scratch/mergeE/helpers/
+# names/oracle/head/builtin); its tables_attrE.py (re-run here over the committed files and this run; per-line rows equal
+# its attr/*-tables.attribution.tsv) takes the ordinal off the catalog-ordered sections and accounts for every other line
+# by main's #268 (0594371385: logAsTheDatabase declared right after sqrtAsTheDatabase): RESIDUE 0 on both.
+# builtin-tables.tsv 11,269 -> 11,279 lines (905 old lines not kept, 915 new); platform-tables.tsv
+# 5,646 -> 5,651 (3,053 and 3,058); 0 unattributed. The measurement, as printed:
+# builtin-tables.tsv:
+#   lines old 11269 new 11279; moved old-only 905 new-only 915
+#        1  comparisons.name: names logAsTheDatabase (NEW)
+#        1  comparisons.of: names logAsTheDatabase (NEW)
+#        1  nativefn.byName: names logAsTheDatabase (NEW)
+#        1  nativefn.of: names logAsTheDatabase (NEW)
+#        1  pure.at: names logAsTheDatabase (NEW)
+#        1  pure.byId: names logAsTheDatabase (NEW)
+#        1  pure.compilerOwn: + logAsTheDatabase, nothing else
+#        1  pure.compilerOwnIds: names logAsTheDatabase (NEW)
+#        1  pure.group: names logAsTheDatabase (NEW)
+#        1  pure.lite: names logAsTheDatabase (NEW)
+#        1  pure.liteInternalNatives: + logAsTheDatabase, nothing else
+#        1  pure.native: names logAsTheDatabase (NEW)
+#      903  renumbered (NEW): pure.native
+#      903  renumbered (OLD): pure.native
+#   RESIDUE 0
+# platform-tables.tsv:
+#   lines old 5646 new 5651; moved old-only 3053 new-only 3058
+#        1  platform.catalogTable.row: names logAsTheDatabase (NEW)
+#        2  platform.catalogTable.size: one larger
+#        1  platform.coreFn.lookup: names logAsTheDatabase (NEW)
+#        1  platform.declarations.at: names logAsTheDatabase (NEW)
+#        1  platform.declarations.id: names logAsTheDatabase (NEW)
+#        1  platform.declarations.size: one larger
+#        1  platform.table.row: names logAsTheDatabase (NEW)
+#        1  platform.table.size: one larger
+#      903  renumbered (NEW): platform.catalogTable.row
+#     1073  renumbered (NEW): platform.declarations.id
+#     1073  renumbered (NEW): platform.table.row
+#      903  renumbered (OLD): platform.catalogTable.row
+#     1073  renumbered (OLD): platform.declarations.id
+#     1073  renumbered (OLD): platform.table.row
+#   RESIDUE 0
+# Columns: cause, its commit, oracle file, side (OLD frozen / NEW main's), section, lines, examples.
+# stage E (2026-12-16): builtin/builtin-tables.tsv re-asked of main's Java at 5947f98e7b (BuiltinAnswers on the merged head cf6b8993d8's jars), every moved line by cause, MEASURED by tools/tables_attrE.py (ordinals of the catalog-ordered sections taken off; RESIDUE 0)
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.native	903	pure.native	123	ASIN_AS_THE_DATABASE__NUMBER_1	meta::legend::lite::asinAsTheDatabase_Numbe | pure.native	124	ACOS_AS_THE_DATABASE__NUMBER_1	meta::legend::lite::acosAsTheDatabase_Numbe
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	OLD	pure.native	903	pure.native	122	ASIN_AS_THE_DATABASE__NUMBER_1	meta::legend::lite::asinAsTheDatabase_Numbe | pure.native	123	ACOS_AS_THE_DATABASE__NUMBER_1	meta::legend::lite::acosAsTheDatabase_Numbe
+0594371385 (#268: logAsTheDatabase) list	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.compilerOwn	1	pure.compilerOwn	meta::legend::lite::acosAsTheDatabase meta::legend::lite::asinAsTheDataba
+0594371385 (#268: logAsTheDatabase) list	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.liteInternalNatives	1	pure.liteInternalNatives	meta::legend::lite::acosAsTheDatabase meta::legend::lite::adjustT
+0594371385 (#268: logAsTheDatabase) list	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	OLD	pure.compilerOwn	1	pure.compilerOwn	meta::legend::lite::acosAsTheDatabase meta::legend::lite::asinAsTheDataba
+0594371385 (#268: logAsTheDatabase) list	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	OLD	pure.liteInternalNatives	1	pure.liteInternalNatives	meta::legend::lite::acosAsTheDatabase meta::legend::lite::adjustT
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	comparisons.name	1	comparisons.name	meta::legend::lite::logAsTheDatabase	meta::legend::lite::logAsTheDatabase
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	comparisons.of	1	comparisons.of	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	false	meta::legend:
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	nativefn.byName	1	nativefn.byName	meta::legend::lite::logAsTheDatabase	false	-	-	false	-
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	nativefn.of	1	nativefn.of	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	-	-	-	-	-	-	-	-	-	-	-	
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.at	1	pure.at	meta::legend::lite::logAsTheDatabase	false	false	meta::legend::lite::logAsTheDatab
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.byId	1	pure.byId	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	LOG_AS_THE_DATABASE__NUM
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.compilerOwnIds	1	pure.compilerOwnIds	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	meta::legend::
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.group	1	pure.group	AT_LEGEND_LITE_LOG_AS_THE_DATABASE	meta::legend::lite::logAsTheDatabase_Number_
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.lite	1	pure.lite	LOG_AS_THE_DATABASE	meta::legend::lite::logAsTheDatabase
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/builtin-tables.tsv	NEW	pure.native	1	pure.native	LOG_AS_THE_DATABASE__NUMBER_1	meta::legend::lite::logAsTheDatabase_Number_1__F
+# stage E (2026-12-16): builtin/platform-tables.tsv re-asked of main's Java at 5947f98e7b (BuiltinAnswers on the merged head cf6b8993d8's jars), every moved line by cause, MEASURED by tools/tables_attrE.py (ordinals of the catalog-ordered sections taken off; RESIDUE 0)
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.declarations.id	1073	platform.declarations.id	123	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	Nati | platform.declarations.id	124	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	Nati
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.table.row	1073	platform.table.row	123	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	false	true | platform.table.row	124	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	false	true
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.declarations.id	1073	platform.declarations.id	122	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	Nati | platform.declarations.id	123	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	Nati
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.table.row	1073	platform.table.row	122	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	false	true | platform.table.row	123	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	false	true
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.catalogTable.row	903	platform.catalogTable.row	123	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	fal | platform.catalogTable.row	124	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	fal
+0594371385 (#268: logAsTheDatabase) renumbered	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.catalogTable.row	903	platform.catalogTable.row	122	meta::legend::lite::asinAsTheDatabase_Number_1__Float_1_	fal | platform.catalogTable.row	123	meta::legend::lite::acosAsTheDatabase_Number_1__Float_1_	fal
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.catalogTable.size	2	platform.catalogTable.size	1026	1026 | platform.catalogTable.size	1026
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.catalogTable.size	2	platform.catalogTable.size	1025	1025 | platform.catalogTable.size	1025
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.catalogTable.row	1	platform.catalogTable.row	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	false	tr
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.coreFn.lookup	1	platform.coreFn.lookup	"meta::legend::lite::logAsTheDatabase"	-	-
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.declarations.at	1	platform.declarations.at	"meta::legend::lite::logAsTheDatabase"	1	meta::legend::lite::logA
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.declarations.id	1	platform.declarations.id	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	NativeFun
+0594371385 (#268: logAsTheDatabase) new	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.table.row	1	platform.table.row	meta::legend::lite::logAsTheDatabase_Number_1__Float_1_	false	true	Unim
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.declarations.size	1	platform.declarations.size	1196	1196
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	NEW	platform.table.size	1	platform.table.size	1196
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.declarations.size	1	platform.declarations.size	1195	1195
+0594371385 (#268: logAsTheDatabase) size	0594371385 (main's #268: logAsTheDatabase declared after sqrtAsTheDatabase)	builtin/platform-tables.tsv	OLD	platform.table.size	1	platform.table.size	1195
