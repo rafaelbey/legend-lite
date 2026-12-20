@@ -9,4 +9,6 @@
 # re-asked of main's Java at f9d7c7c530, unchanged; measured: all 80; it stands.
 # Re-measured 2026-12-08: the merge of main at 2a35b99442 (the owner's ruling 53, stage D, part D3): the oracle
 # re-asked of main's Java at 2a35b99442, unchanged; measured: all 80; it stands.
+# Re-measured 2026-12-20: the merge of main at 5947f98e7b (the owner's ruling 53, stage E, part E3): the oracle
+# re-asked of main's Java at 5947f98e7b, unchanged; measured: all 80; it stands.
 80

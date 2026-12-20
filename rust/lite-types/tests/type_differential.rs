@@ -36,6 +36,7 @@ use lite_types::{
 /// bit leaves the `type.equals` / `type.castNeverFails` vectors; measured by helpers/builtin/tools/types_attr.py on
 /// the merged head's re-asked answers (residue 0). Part D3 freezes them.
 /// Re-measured 2026-12-08 at that re-freeze (rust/oracles/types/MANIFEST.tsv, stage D): 34,773, the floor stands.
+/// Re-measured 2026-12-20 (stage E, the merge of main at 5947f98e7b): re-asked, unchanged: 34,773, it stands.
 const FLOOR: usize = 34_773;
 
 // ---- the oracle's text form, written

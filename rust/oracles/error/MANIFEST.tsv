@@ -30,3 +30,9 @@ catalog.tsv	33 compile kinds: name, ErrorCode.qualified, COMPILING|RUNNING, arit
 # same commit: two runs byte-identical; 37 -> 33 kinds, no kind's line changed; against main's at 2a35b99442 only the
 # six kept kinds differ.
 # STAGE J (2026-12-11), THE UNDO (end)
+# THE MERGE OF MAIN AT 5947f98e7b (stage E). CONFIRMED 2026-12-20, unchanged, the owner's ruling 53 (rulings 58-62: main's
+# Java at 5947f98e7b is the spec), stage E, part E3 (the refreeze helper): ErrorCatalog re-run at the head b4202da4fe
+# (the E3 base: the merge of main at 5947f98e7b, cf6b8993d8, and the E2 replays; core as main has it; the tool unchanged), on one jar snapshot of the head (port-scratch/mergeE/helpers/refreeze/jars-b4202da4fe.sha256), the
+# build's JDK, the Rust parser from //rust/lite-ffi at the same commit: two runs byte-identical, byte-identical to the E2
+# names helper's re-ask (port-scratch/mergeE/helpers/names/oracle/head/catalog) and to the committed catalog.tsv (34
+# lines; SHA-256 bbaf083f438fa126ed1f9c2fdc355d3d9158398741fa5e95260791fbe5e27b16, unchanged). Nothing moved; not rewritten.
