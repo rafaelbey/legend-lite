@@ -2748,16 +2748,29 @@ done, in the order of the design's §3.
      - Every store under the 10 MB rule but `rust/oracles/mir/suite-8d6bc27c5.jsonl.zst`, still 12.27 MB (12,272,050
        bytes; carried below); the new `suite-5947f98e7b.jsonl.zst` 9.94 MB (9,942,917 bytes, `zstd -19`; 1.04 GB plain,
        151 lines over 1 MB), the sizes for the coordinator (its call (b)).
-   - *The identity and plan re-freeze* **STAGE-E-LEAD-FILLS (PLACEHOLDER: the probe helper's re-freeze, `1f8f5cbf1e`,
-     and the names and typed query pairs' re-key, still running when this entry was written).**
+   - *The identity and plan re-freeze* (`1f8f5cbf1e`): the probe smoke first (2026-12-16 18:14, main at `5947f98e7b`
+     with the re-fitted patch: 9 of 11 lanes pass, the 2 guard lanes failing only by the probe's own code), then two
+     runs at the head (EA2, EB2) and one of main (MAINE), the door-parity lanes not probed (stage C's reason). Re-frozen
+     179,477 keys, 65,958 of them moved (counts 5,931, mir 3,396, E 50,960, T 14,803), each main's answer but 7 T keys
+     on S1113's list: PlanJson v62 (#179) VERIFIED by transform on E 50,845 and T 14,803, the other 115 E H2 plans now
+     made (#212); every other move named by main's commit (#166, #183, #197, #212, #249, #250, #260, #268, #278, #285)
+     or an E2 replay; 2 counts keys (#268) and one parsed model inferred. Dropped 116,377, every one main's too (doors
+     91,839, uses 18,779, models 5,703, queries 52, unpaired 4); added 116,857, each answered alike by main; left out
+     PCT-LETS 84, the Postgres lanes' 57, conflicted 26, ANON-ID 2 and the one held key above. No frozen plan gains
+     `queryTimeOutInSeconds` (`66f421d677`; two temporary-path plans carry it, one run's keys). Every store under 10 MB
+     (host 9.17, values 6.67, mir-store 8.34, execution-plans 7.69 MB); archives dated 2026-12-16-stageE. The names and
+     typed query pairs re-keyed to it (`191b76a716`): a no-op, measured -- every pair as committed, two runs byte-equal.
    - *The baseline* (`6836e34491`): rust/BASELINE.tsv is main at `5947f98e7b`, 718 targets, 713 passed, 5 skipped as
      incompatible with the platform (stage D's four and main's new //core:ts_ewma_forms_clickhouse_test), none failed --
      //pct:pct_channel_b_lite_postgres_standard, stage D's failure, passes (main holds Postgres's testFloatStdDev rows
      to x86-64, `68b7130945`, S421); one label moved (call 3) and 21 came, none left; the old table kept as
      rust/BASELINE-2a35b99442.tsv.
-   - *The gate* **STAGE-E-LEAD-FILLS (PLACEHOLDER: the lead's last lanes at the integrated head and the coordinator's
-     verify_at run, with `cmp_baseline.py --map mainsyncE/tail/fork_guards_tail_label_map.tsv` and `ledger_check.sh
-     5947f98e7b`).**
+   - *The gate*: the lead's lanes at the integrated head `47c99a1c51` (2026-12-20, AC): every test of //core,
+     //test-runner, //compatibility/..., //tools/deps, //tools/guards, //gates, the update_generated tests, //rust/...,
+     //tools/ci, //tools/format and //python's four, 251 of 251 passed (the host-incompatible targets not built, as on
+     main), and the corpus, lean-SQL, door-parity, PCT door-parity and adapter lanes and //gates:pct_h2, 30 of 30. The
+     coordinator's verify_at run, `cmp_baseline.py --map mainsyncE/tail/fork_guards_tail_label_map.tsv` and
+     `ledger_check.sh 5947f98e7b` follow this entry.
    - *Noted*: the RETIRED rows of the stage, 12 at E1 (`cf6b8993d8`), 11 at E2 (`b4202da4fe`) and 12 at E3
      (`e35aa545cf`); one edition row main added, listed for G (ruling 55): `edge/EngineEditionRows.java`'s ENGINE row
      pairing `Pure.AT_MATH_LOG` with `AT_LEGEND_LITE_LOG_AS_THE_DATABASE` (`d672be9de8`, #268), the Rust tables not yet
