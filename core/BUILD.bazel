@@ -30,7 +30,7 @@ package(default_visibility = ["//visibility:private"])
 # compatibility rules (compatibility/). Each core target they build on carries this group in its visibility.
 package_group(
     name = "test_machinery",
-    packages = ["//compatibility/test-harness", "//compatibility/test-runner", "//test-runner"],
+    packages = ["//compatibility/test-harness", "//compatibility/test-runner", "//core_rust", "//test-runner"],
 )
 
 # legend-engine's own Arrow answer to execute (4.145.0, recorded with upstream-api/e8-arrow-groupby-sort.json): DataCube's

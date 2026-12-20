@@ -42,7 +42,7 @@ POOL_USERS = {
     # test-runner (step 9's S5, 2026-11-30): the test runner's tests and the test door's helper, moved from //core
     # compatibility/test-runner (step 9's S7, 2026-11-30): its classes' tests, moved from core's edge tests
     # duckdb: the binding's own rules (ArchUnit) and its round trip (JUnit), the serving path's step 8 (8c, PR #276)
-    "maven_test": ["compatibility/test-runner", "core", "duckdb", "json", "parser-equivalence", "pct", "sdlc-server", "spec", "test-runner", "third_party/teavm_classlib", "tools/bump", "tools/deps", "tools/engine-runner", "tools/guards", "tools/junit", "tools/legend", "tools/teavm", "warehouse"],
+    "maven_test": ["compatibility/test-runner", "core", "core_rust", "duckdb", "json", "parser-equivalence", "pct", "sdlc-server", "spec", "test-runner", "third_party/teavm_classlib", "tools/bump", "tools/deps", "tools/engine-runner", "tools/guards", "tools/junit", "tools/legend", "tools/teavm", "warehouse"],
     # compiler plugins (NullAway), never on a classpath
     "maven_tools": ["tools/nullaway"],
     # legend-engine and legend-pure: TEST INPUTS ONLY, for the packages that referee lite against them (AGENTS.md,

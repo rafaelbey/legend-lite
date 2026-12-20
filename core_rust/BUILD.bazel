@@ -1,0 +1,111 @@
+# THE OVERLAY (the Rust port's stage O, 2026-12-20; the owner's decisions of that day): the Rust crates' Java hand-off
+# classes, beside //core and depending on it, holding no copy of main's Java. A hand-off class carries the NAME of the
+# class of main's it stands for (a shadow); a build flag puts the overlay FIRST on the class path of every junit_test
+# and java_run (tools/junit/defs.bzl, tools/java_run/defs.bzl), so the JVM loads the shadow and never main's class of
+# that name:
+#
+#   bazel test //... --//core_rust:swap=//core_rust:parser          the parser alone
+#   bazel test //... --//core_rust:swap=//core_rust:sql             SQL generation alone
+#   bazel test //... --//core_rust:swap=//core_rust:compiler_plan   the compiler through the plan, together
+#   bazel test //... --//core_rust:swap=//core_rust:every_layer     every layer Rust has
+#
+# Unset, the flag names :none, which carries no jar: the build is main's. STEP O1: the hook and an EMPTY overlay --
+# every layer below carries no class yet (they move here in step O2); :probe alone holds a shadow, and
+# :shadow_wins_test holds the mechanism itself.
+load("//tools/guards:defs.bzl", "guards_package")
+load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/java_run:defs.bzl", "java_run")
+load("//tools/junit:defs.bzl", "junit_test")
+load(":defs.bzl", "no_overlay", "swap_name")
+
+package(default_visibility = ["//visibility:private"])
+
+# THE SWAP: which overlay target is first on every JVM test's and every java_run's class path.
+label_flag(
+    name = "swap",
+    build_setting_default = ":none",
+    visibility = ["//visibility:public"],
+)
+
+# no layer swapped; and each layer, empty until step O2
+[no_overlay(
+    name = layer,
+    visibility = ["//visibility:public"],
+) for layer in [
+    "none",
+    "parser",
+    "sql",
+    "compiler_plan",
+    # (never `all`: a rule of that name takes the place of the wildcard //core_rust:all)
+    "every_layer",
+]]
+
+# THE PROBE: does a shadow win? A class with the name of one of main's (com.legend.protocol.SetIds, which
+# com.legend.model.SetId calls), compiled against core as every hand-off class is, answering differently. The swap is a
+# RUNTIME dependency (and :probe a library of runtime_deps alone): a test compiles against main's classes and runs
+# against the shadow.
+legend_java_library(
+    name = "probe_shadow",
+    srcs = ["src/probe/java/com/legend/protocol/SetIds.java"],
+    deps = ["//core:protocol"],
+)
+
+legend_java_library(
+    name = "probe",
+    visibility = ["//visibility:public"],
+    runtime_deps = [":probe_shadow"],
+)
+
+# the flag's value in this build, as a file: what :shadow_wins_test expects is read from it, never from the class path
+swap_name(name = "swap_name")
+
+# what the probe reports: the jar SetIds was loaded from, the jar its caller in core was, and the caller's answer
+legend_java_library(
+    name = "probe_program",
+    srcs = [
+        "src/probe/java/com/legend/corerust/probe/ShadowProbe.java",
+        "src/probe/java/com/legend/corerust/probe/ShadowProbeMain.java",
+    ],
+    deps = [
+        "//core:model",
+        "//core:protocol",
+    ],
+)
+
+# ... in a java_run (a build action's JVM)
+java_run(
+    name = "probe_run",
+    outs = ["probe_run.txt"],
+    arguments = ["{OUT}"],
+    main_class = "com.legend.corerust.probe.ShadowProbeMain",
+    deps = [":probe_program"],
+)
+
+# ... and in a junit_test (a test's JVM), which also reads the java_run's report. Two-way: with the flag unset both
+# must report main's class from core's jar, with --//core_rust:swap=//core_rust:probe the shadow from the overlay's
+# (under a layer's overlay, main's again: no layer holds this class).
+junit_test(
+    name = "shadow_wins_test",
+    size = "small",
+    srcs = ["src/probe/java/com/legend/corerust/probe/ShadowWinsTest.java"],
+    data = [
+        ":probe_run",
+        ":swap_name",
+    ],
+    jvm_flags = [
+        "-Dcore_rust.probe.run=$(rootpath :probe_run)",
+        "-Dcore_rust.probe.swap=$(rootpath :swap_name)",
+    ],
+    memory_mb = 768,
+    select = ["--select-class=com.legend.corerust.probe.ShadowWinsTest"],
+    # main's class named AGAIN, where a test's class path starts: a java_test puts its runtime_deps before its deps
+    # (measured 2026-12-20: with the swap at the head of deps, this line put core's jar first and main's class won), so
+    # the swap is the head of runtime_deps, and this line holds that it stays ahead of a test's own
+    runtime_deps = ["//core:protocol"],
+    deps = [
+        ":probe_program",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+guards_package()

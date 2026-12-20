@@ -186,4 +186,5 @@ def java_run(name, deps, **kwargs):
     """The java_run rule, after checking the package may use every Maven pool `deps` names (tools/deps/pools.bzl),
     when the BUILD file loads, so a manual or incompatible target is checked too."""
     check_pool_use(name, deps)
-    _java_run(name = name, deps = deps, **kwargs)
+    # THE SWAP (//core_rust): first on the class path, the overlay the build flag names; unset, a target with no jar
+    _java_run(name = name, deps = ["//core_rust:swap"] + deps, **kwargs)

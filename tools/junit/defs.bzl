@@ -95,7 +95,9 @@ def junit_test(
         tags = tags + ["resources:memory:%d" % memory_mb],
         data = inputs,
         deps = deps,
-        runtime_deps = runtime_deps + ["//tools/junit"],
+        # THE SWAP (//core_rust): first on the class path (runtime_deps come before deps), the overlay the build flag
+        # names; unset, a target with no jar
+        runtime_deps = ["//core_rust:swap"] + runtime_deps + ["//tools/junit"],
         # a test's own sources take the shared javacopts too: the locale checks (P3-28) hold in test code
         javacopts = LEGEND_JAVACOPTS + kwargs.pop("javacopts", []),
         **kwargs

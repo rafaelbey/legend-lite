@@ -135,6 +135,9 @@ test_suite(
         "//core:ts_island_test",
         # a window's column read through a list operation, on the embedded Postgres 16 (the H11 record's P1)
         "//core:window_read_through_a_list_postgres_test",
+        # the Rust port's overlay (stage O, 2026-12-20): a class of the overlay with the name of one of main's is the
+        # one the JVM loads when --//core_rust:swap names the overlay, and main's when it does not
+        "//core_rust:shadow_wins_test",
         "//json:tests",
         # the adversarial markets fixture's files held to their generator (generate.py --check; its test is
         # //core:ts_adversarial_test)
