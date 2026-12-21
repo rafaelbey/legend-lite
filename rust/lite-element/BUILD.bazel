@@ -49,6 +49,9 @@ rust_test(
 # canonical text held to the Java's (the SHA-256 per ask, frozen: //rust/oracles:element_answers;
 # rust/oracles/element/MANIFEST.tsv) -- buckets equal and mismatch (a panic is a mismatch, counted by its message).
 # Large, and in //gates:core, as the normalizer's and the names differentials (ruling 28).
+# Since stage G (2026-12-21, ruling 64) the frozen answers are MAIN'S Java's, and the asks this crate refuses otherwise
+# are the listed differences (//rust/oracles:element/listed-differences.tsv; tests/support/listed.rs): equal + listed
+# == asks; an unlisted difference, a listed hash Rust does not answer, a stale row or a row never met is red.
 rust_test(
     name = "element_differential_test",
     size = "large",
@@ -56,6 +59,7 @@ rust_test(
     args = ["--ignored"],
     crate_root = "tests/element_differential.rs",
     data = [
+        "//rust/oracles:element/listed-differences.tsv",
         "//rust/oracles:element_answers",
         "//rust/oracles:element_boot",
         "//rust/oracles:element_boot_normalized",
@@ -65,6 +69,7 @@ rust_test(
     edition = "2024",
     env = {
         "LITE_ELEMENT_ANSWERS": "$(rootpath //rust/oracles:element_answers)",
+        "LITE_ELEMENT_LISTED": "$(rootpath //rust/oracles:element/listed-differences.tsv)",
         "LITE_ELEMENT_BOOT": "$(rootpath //rust/oracles:element_boot)",
         "LITE_ELEMENT_BOOT_NORMALIZED": "$(rootpath //rust/oracles:element_boot_normalized)",
         "LITE_ELEMENT_CASES": "$(rootpath //rust/oracles:element_cases)",

@@ -30,6 +30,7 @@ exports_files(
         "error/listed-differences.tsv",
         "model/listed-differences.tsv",
         "normalizer/listed-differences.tsv",
+        "element/listed-differences.tsv",
     ],
     visibility = ["//rust:__subpackages__"],
 )
