@@ -1,1 +1,213 @@
-# NO RECORD YET. `python3 rust/tools/parser-bench/bench.py record` writes this file (docs/rust-port/PARSER_BENCH.md).
+# RECORD -- PARSER BENCH RECORD 2026-12-21 19:15:25; head bf71b4c33a1b4f8dc0afcf68d076ef5cc67d0fbd status-lines 0; machine Darwin 25.6.0 arm64; 12 performance cores; load average (1.38330078125, 2.62939453125, 4.18603515625)
+# N threads = 12 (performance cores). Each number: the median over the run's rounds.
+# class	door	metric	java	rust	rust/java	verdict	through-the-hand-off (not gating)
+small	all	peak_footprint_bytes	1197213664	2998608	0.0025	reported	
+small	all	peak_rss_bytes	1221787648	4554752	0.0037	rust wins	
+small	first	cold_first_call_p50_ns	7740583	25584	0.0033	rust wins	
+small	first	cold_first_call_p95_ns	10256417	48292	0.0047	rust wins	
+small	first	cold_first_call_p99_ns	10875917	54625	0.0050	rust wins	
+small	first	cold_process_p50_ns	36150125	2717583	0.0752	rust wins	
+small	first	cold_process_p95_ns	38702959	2883500	0.0745	reported	
+small	lambda	alloc_bytes_per_call	51947.1	2524.1	0.0486	rust wins	
+small	lambda	allocs_per_call		34.51		reported	
+small	lambda	bytes	77908	77908	1.0000	reported	77908
+small	lambda	calls	4999632	4999632	1.0000	reported	1011024
+small	lambda	calls_per_s_1t	822827.6	835713.2	1.0157	rust wins	
+small	lambda	calls_per_s_Nt	5757156.4	3405328.8	0.5915	RUST LOSES	
+small	lambda	items	816	816	1.0000	reported	816
+small	lambda	mb_per_s_1t	78.56	79.79	1.0157	reported	
+small	lambda	mb_per_s_Nt	549.668	325.126	0.5915	reported	
+small	lambda	mean_ns	1224.5	1218.6	0.9952	reported	9859.8
+small	lambda	p50_ns	1042	584	0.5605	rust wins	8792
+small	lambda	p95_ns	2041	4166	2.0412	RUST LOSES	18542
+small	lambda	p99_ns	3083	7167	2.3247	RUST LOSES	25125
+small	lambda	pass_min_ns	936917	881875	0.9413	reported	7433875
+small	lambda	pass_ns	977333	1010500	1.0339	reported	8055958
+small	lambda	refused	0	0		reported	0
+small	lambda	warmup_s	0.273	1.155	4.2308	reported	0.924
+small	lambda	warmup_stable	1	1	1.0000	reported	1
+small	lex	alloc_bytes_per_call	49459.6	992	0.0201	rust wins	
+small	lex	allocs_per_call		4.65		reported	
+small	lex	bytes	38580	38580	1.0000	reported	38580
+small	lex	calls	5000000	5000000	1.0000	reported	5000000
+small	lex	calls_per_s_1t	1211838.2	4012859.7	3.3114	rust wins	
+small	lex	calls_per_s_Nt	7338442	28830500.7	3.9287	rust wins	
+small	lex	items	400	400	1.0000	reported	400
+small	lex	mb_per_s_1t	116.882	387.04	3.3114	reported	
+small	lex	mb_per_s_Nt	707.793	2780.702	3.9287	reported	
+small	lex	mean_ns	827.4	241.1	0.2914	reported	832.7
+small	lex	p50_ns	750	166	0.2213	rust wins	750
+small	lex	p95_ns	1166	750	0.6432	rust wins	1167
+small	lex	p99_ns	1500	1166	0.7773	rust wins	1542
+small	lex	pass_min_ns	309458	91875	0.2969	reported	312875
+small	lex	pass_ns	323000	103958	0.3219	reported	324625
+small	lex	refused	0	0		reported	0
+small	lex	warmup_s	0.37	1.177	3.1811	reported	0.261
+small	lex	warmup_stable	1	1	1.0000	reported	1
+small	spec	alloc_bytes_per_call	51352.6	2399.3	0.0467	rust wins	
+small	spec	allocs_per_call		29.95		reported	
+small	spec	bytes	37771	37771	1.0000	reported	37771
+small	spec	calls	4999682	4999682	1.0000	reported	970905
+small	spec	calls_per_s_1t	819031.3	919341.2	1.1225	rust wins	
+small	spec	calls_per_s_Nt	5895111.8	4220418.4	0.7159	RUST LOSES	
+small	spec	items	383	383	1.0000	reported	383
+small	spec	mb_per_s_1t	80.772	90.664	1.1225	reported	
+small	spec	mb_per_s_Nt	581.369	416.213	0.7159	reported	
+small	spec	mean_ns	1216.6	1123	0.9231	reported	10093
+small	spec	p50_ns	1042	542	0.5202	rust wins	8875
+small	spec	p95_ns	2000	4000	2.0000	RUST LOSES	19291
+small	spec	p99_ns	2833	7334	2.5888	RUST LOSES	27458
+small	spec	pass_min_ns	435167	376000	0.8640	reported	3368125
+small	spec	pass_ns	454458	432708	0.9521	reported	3833625
+small	spec	refused	0	0		reported	0
+small	spec	warmup_s	0.128	0.92	7.1875	reported	0.889
+small	spec	warmup_stable	1	1	1.0000	reported	1
+medium	all	peak_footprint_bytes	777897640	12697984	0.0163	reported	
+medium	all	peak_rss_bytes	802701312	15319040	0.0191	rust wins	
+medium	first	cold_first_call_p50_ns	22612208	167750	0.0074	rust wins	
+medium	first	cold_first_call_p95_ns	36947292	275792	0.0075	rust wins	
+medium	first	cold_first_call_p99_ns	37945875	314083	0.0083	rust wins	
+medium	first	cold_process_p50_ns	51591542	2905791	0.0563	rust wins	
+medium	first	cold_process_p95_ns	65482125	3093542	0.0472	reported	
+medium	lex	alloc_bytes_per_call	62375.5	33073.7	0.5302	rust wins	
+medium	lex	allocs_per_call		364.16		reported	
+medium	lex	bytes	722739	722739	1.0000	reported	722739
+medium	lex	calls	1007600	598200	0.5937	reported	1053600
+medium	lex	calls_per_s_1t	99348.1	59432.2	0.5982	RUST LOSES	
+medium	lex	calls_per_s_Nt	1110716.3	506689.5	0.4562	RUST LOSES	
+medium	lex	items	200	200	1.0000	reported	200
+medium	lex	mb_per_s_1t	359.014	214.77	0.5982	reported	
+medium	lex	mb_per_s_Nt	4013.792	1831.019	0.4562	reported	
+medium	lex	mean_ns	9875.5	16722.9	1.6934	reported	9545.6
+medium	lex	p50_ns	8791	14167	1.6115	RUST LOSES	8500
+medium	lex	p95_ns	18750	33375	1.7800	RUST LOSES	18458
+medium	lex	p99_ns	22375	42708	1.9087	RUST LOSES	21750
+medium	lex	pass_min_ns	1689917	3046875	1.8030	reported	1765750
+medium	lex	pass_ns	1961541	3340625	1.7031	reported	1889833
+medium	lex	refused	0	0		reported	0
+medium	lex	warmup_s	0.607	1.229	2.0247	reported	0.584
+medium	lex	warmup_stable	1	1	1.0000	reported	1
+medium	pmcd	alloc_bytes_per_call	182206.4	117715.3	0.6461	rust wins	
+medium	pmcd	allocs_per_call		1549.51		reported	
+medium	pmcd	bytes	2168217	2168217	1.0000	reported	2168217
+medium	pmcd	calls	266400	168600	0.6329	reported	63600
+medium	pmcd	calls_per_s_1t	30298.2	16881	0.5572	RUST LOSES	
+medium	pmcd	calls_per_s_Nt	322267.3	100708.9	0.3125	RUST LOSES	
+medium	pmcd	items	600	600	1.0000	reported	600
+medium	pmcd	mb_per_s_1t	109.486	61.005	0.5572	reported	
+medium	pmcd	mb_per_s_Nt	1164.589	363.937	0.3125	reported	
+medium	pmcd	mean_ns	33635.5	59429	1.7669	reported	158762.6
+medium	pmcd	p50_ns	30541	52458	1.7176	RUST LOSES	140333
+medium	pmcd	p95_ns	62250	120625	1.9378	RUST LOSES	303000
+medium	pmcd	p99_ns	84041	151875	1.8072	RUST LOSES	356292
+medium	pmcd	pass_min_ns	18656042	34693792	1.8597	reported	92084417
+medium	pmcd	pass_ns	19888167	35657625	1.7929	reported	93968375
+medium	pmcd	refused	0	0		reported	0
+medium	pmcd	warmup_s	0.723	1.286	1.7787	reported	1.806
+medium	pmcd	warmup_stable	1	1	1.0000	reported	1
+large	all	peak_footprint_bytes	2661059536	469533488	0.1764	reported	
+large	all	peak_rss_bytes	2685009920	471646208	0.1757	rust wins	
+large	first	cold_first_call_p50_ns	42458291	2159834	0.0509	rust wins	
+large	first	cold_first_call_p95_ns	239189750	95119167	0.3977	rust wins	
+large	first	cold_first_call_p99_ns	355310000	172039125	0.4842	rust wins	
+large	first	cold_process_p50_ns	71667209	5444250	0.0760	rust wins	
+large	first	cold_process_p95_ns	288451083	105401500	0.3654	reported	
+large	lex	alloc_bytes_per_call	5014869.8	7716028.5	1.5386	RUST LOSES	
+large	lex	allocs_per_call		40838.07		reported	
+large	lex	bytes	36234637	36234637	1.0000	reported	36234637
+large	lex	calls	18440	14360	0.7787	reported	18520
+large	lex	calls_per_s_1t	607.5	478	0.7868	RUST LOSES	
+large	lex	calls_per_s_Nt	6331.5	4443.7	0.7018	RUST LOSES	
+large	lex	items	40	40	1.0000	reported	40
+large	lex	mb_per_s_1t	550.309	432.723	0.7863	reported	
+large	lex	mb_per_s_Nt	5734.637	4026.261	0.7021	reported	
+large	lex	mean_ns	1629659.7	2085647.2	1.2798	reported	1625864.2
+large	lex	p50_ns	325875	437875	1.3437	RUST LOSES	329291
+large	lex	p95_ns	8703583	10721958	1.2319	RUST LOSES	8493334
+large	lex	p99_ns	23532916	32200166	1.3683	RUST LOSES	23436042
+large	lex	pass_min_ns	63189666	80688459	1.2769	reported	63989917
+large	lex	pass_ns	65085750	83163834	1.2778	reported	64890167
+large	lex	refused	0	0		reported	0
+large	lex	warmup_s	1.11	1.345	1.2117	reported	1.104
+large	lex	warmup_stable	1	1	1.0000	reported	1
+large	pmcd	alloc_bytes_per_call	52672862.5	27579930.2	0.5236	rust wins	
+large	pmcd	allocs_per_call		230083.42		reported	
+large	pmcd	bytes	108703911	108703911	1.0000	reported	108703911
+large	pmcd	calls	4440	2640	0.5946	reported	1080
+large	pmcd	calls_per_s_1t	153.3	92.9	0.6060	RUST LOSES	
+large	pmcd	calls_per_s_Nt	1031.2	783.8	0.7601	RUST LOSES	
+large	pmcd	items	120	120	1.0000	reported	120
+large	pmcd	mb_per_s_1t	136.11	81.021	0.5953	reported	
+large	pmcd	mb_per_s_Nt	949.181	717.453	0.7559	reported	
+large	pmcd	mean_ns	6652481.7	10971127.3	1.6492	reported	25146772.8
+large	pmcd	p50_ns	910416	1764000	1.9376	RUST LOSES	5115709
+large	pmcd	p95_ns	28089583	49181709	1.7509	RUST LOSES	105237125
+large	pmcd	p99_ns	107354916	163671417	1.5246	RUST LOSES	379243208
+large	pmcd	pass_min_ns	782398042	1297369916	1.6582	reported	2991737584
+large	pmcd	pass_ns	796417458	1312868666	1.6485	reported	3009414875
+large	pmcd	refused	0	0		reported	0
+large	pmcd	warmup_s	5.209	7.914	1.5193	reported	18.621
+large	pmcd	warmup_stable	1	1	1.0000	reported	1
+refusal	block	bytes	54	54	1.0000	reported	
+refusal	block	calls	4999998	4999998	1.0000	reported	
+refusal	block	items	3	3	1.0000	reported	
+refusal	block	mean_ns	1868.7	915.6	0.4900	reported	
+refusal	block	p50_ns	1583	834	0.5268	reported	
+refusal	block	p95_ns	2625	1125	0.4286	reported	
+refusal	block	p99_ns	3084	1208	0.3917	reported	
+refusal	block	pass_min_ns	4500	2333	0.5184	reported	
+refusal	block	pass_ns	5417	2792	0.5154	reported	
+refusal	block	refused	4999998	4999998	1.0000	reported	
+refusal	block	warmup_s	0.216	0.263	1.2176	reported	
+refusal	block	warmup_stable	1	1	1.0000	reported	
+refusal	lambda	bytes	162	162	1.0000	reported	
+refusal	lambda	calls	4999995	4999995	1.0000	reported	
+refusal	lambda	items	13	13	1.0000	reported	
+refusal	lambda	mean_ns	1776.2	1351.4	0.7608	reported	
+refusal	lambda	p50_ns	1583	1291	0.8155	reported	
+refusal	lambda	p95_ns	2541	2334	0.9185	reported	
+refusal	lambda	p99_ns	2875	2417	0.8407	reported	
+refusal	lambda	pass_min_ns	19459	15208	0.7815	reported	
+refusal	lambda	pass_ns	22750	17792	0.7821	reported	
+refusal	lambda	refused	4999995	4999995	1.0000	reported	
+refusal	lambda	warmup_s	0.331	0.597	1.8036	reported	
+refusal	lambda	warmup_stable	1	1	1.0000	reported	
+refusal	lex	bytes	165741	165741	1.0000	reported	
+refusal	lex	calls	5000000	4088200	0.8176	reported	
+refusal	lex	items	200	200	1.0000	reported	
+refusal	lex	mean_ns	1942.4	2449.4	1.2610	reported	
+refusal	lex	p50_ns	1250	1208	0.9664	reported	
+refusal	lex	p95_ns	5666	9209	1.6253	reported	
+refusal	lex	p99_ns	9917	19542	1.9706	reported	
+refusal	lex	pass_min_ns	342041	435792	1.2741	reported	
+refusal	lex	pass_ns	381333	493583	1.2944	reported	
+refusal	lex	refused	0	0		reported	
+refusal	lex	warmup_s	1.607	1.137	0.7075	reported	
+refusal	lex	warmup_stable	1	1	1.0000	reported	
+refusal	pmcd	bytes	497007	497007	1.0000	reported	
+refusal	pmcd	calls	997548	1449180	1.4527	reported	
+refusal	pmcd	items	582	582	1.0000	reported	
+refusal	pmcd	mean_ns	6637.2	6906	1.0405	reported	
+refusal	pmcd	p50_ns	4042	3959	0.9795	reported	
+refusal	pmcd	p95_ns	19584	20333	1.0382	reported	
+refusal	pmcd	p99_ns	45459	67541	1.4858	reported	
+refusal	pmcd	pass_min_ns	3501083	3718333	1.0621	reported	
+refusal	pmcd	pass_ns	3749500	4033458	1.0757	reported	
+refusal	pmcd	refused	997548	1449180	1.4527	reported	
+refusal	pmcd	warmup_s	0.259	1.098	4.2394	reported	
+refusal	pmcd	warmup_stable	1	1	1.0000	reported	
+refusal	spec	bytes	108	108	1.0000	reported	
+refusal	spec	calls	2811128	5000000	1.7786	reported	
+refusal	spec	items	8	8	1.0000	reported	
+refusal	spec	mean_ns	1770.4	1190.6	0.6725	reported	
+refusal	spec	p50_ns	1542	1083	0.7023	reported	
+refusal	spec	p95_ns	2541	2000	0.7871	reported	
+refusal	spec	p99_ns	3000	2042	0.6807	reported	
+refusal	spec	pass_min_ns	11709	8250	0.7046	reported	
+refusal	spec	pass_ns	13792	9667	0.7009	reported	
+refusal	spec	refused	2811128	5000000	1.7786	reported	
+refusal	spec	warmup_s	0.026	0.159	6.1154	reported	
+refusal	spec	warmup_stable	1	1	1.0000	reported	
+-	-	calibration_check		476552		reported	
+-	-	calibration_min_ns		8556833		reported	
+-	-	calibration_ns		10749167		reported	
