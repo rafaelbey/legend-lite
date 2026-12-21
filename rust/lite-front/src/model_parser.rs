@@ -88,6 +88,19 @@ pub fn parse(text: &[u16], dialect: Dialect) -> Answer<PmcdParserParsed> {
     parse_with_overlays(text, dialect, &[]).parsed
 }
 
+/// `PmcdParser.parseSections`' own shape beside [`parse`]'s records (no overlay grammar registered): for each section
+/// of the section index, in order, the path of EVERY element it parsed, in element order -- `DocElement.path`, `None`
+/// for the configurations the engine's walkers register as null. The section index lists a path once and the records
+/// are flat, so neither says where one section's elements end; these lists do (their lengths sum to the records'
+/// elements less the section index). For the shim's `PmcdParser.parseSections` (main's public door, which
+/// //parser-equivalence reads sections through).
+pub fn parse_with_section_paths(text: &[u16], dialect: Dialect) -> Answer<(PmcdParserParsed, Vec<Vec<Option<JStr>>>)> {
+    let mut met = Vec::new();
+    let mut paths = Vec::new();
+    let parsed = parse_into_with(text, dialect, &[], &mut met, Some(&mut paths))?;
+    Ok((parsed, paths))
+}
+
 /// The parser that reads `IMPORT_AWARE` sections (their index entry lists their imports).
 const IMPORT_AWARE: &[&str] = &[
     "Pure",
@@ -208,6 +221,17 @@ fn parse_into(
     overlays: &[OverlayGrammar<'_>],
     met: &mut Vec<OverlaySection>,
 ) -> Answer<PmcdParserParsed> {
+    parse_into_with(text, dialect, overlays, met, None)
+}
+
+/// [`parse_into`], writing each section's element paths, undeduplicated, into `section_paths` when it is given.
+fn parse_into_with(
+    text: &[u16],
+    dialect: Dialect,
+    overlays: &[OverlayGrammar<'_>],
+    met: &mut Vec<OverlaySection>,
+    mut section_paths: Option<&mut Vec<Vec<Option<JStr>>>>,
+) -> Answer<PmcdParserParsed> {
     let mut unclaimed = Vec::new();
     let sections = parse_sections(text, dialect, overlays, &mut unclaimed, met)?;
     let mut elements = Vec::new();
@@ -219,6 +243,9 @@ fn parse_into(
             if !paths.contains(&e.path) {
                 paths.push(e.path.clone());
             }
+        }
+        if let Some(all) = section_paths.as_deref_mut() {
+            all.push(s.elements.iter().map(|e| e.path.clone()).collect());
         }
         if s.overlay.is_some() {
             met[overlay_at].element_index = elements.len();
