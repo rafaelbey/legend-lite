@@ -393,8 +393,24 @@ fn registered(
         return Ok(None);
     };
     // this path takes a section the walk has no grammar of its own for (its one caller checks), and the lexer skips
-    // every such section
-    let sk = skipped.expect("the lexer skips a section with no built-in grammar");
+    // every such section but the one of no name (`###` and the line's end): a grammar registered under "" meets a
+    // section the lexer LEXED. Java: `IllegalStateException` if the grammar is not lexable, as here; a lexable one it
+    // parses through (the grammar's own Java, which this crate has not: refused in the same class, said apart).
+    let Some(sk) = skipped else {
+        return Err(JavaError {
+            class: "java.lang.IllegalStateException".to_owned(),
+            message: Some(if grammar.lexable {
+                jcat!(
+                    "section '",
+                    bd.name,
+                    "' was lexed and its registered grammar is lexable: lite-front has no grammar to parse it through"
+                )
+            } else {
+                jcat!("section '", bd.name, "' was lexed but its grammar is not lexable")
+            }),
+            position: None,
+        });
+    };
     if grammar.lexable {
         return Err(JavaError::parse(
             jcat!(
