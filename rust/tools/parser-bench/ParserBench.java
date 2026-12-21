@@ -177,7 +177,8 @@ public final class ParserBench {
             line(g.door, "warmup_stable", (long) w[2]);
             int passes = (int) Math.ceil(measureS * 1e9 / w[4]);
             passes = Math.max(passes, minPasses);
-            passes = Math.max(passes, (minSamples + n - 1) / n);
+            // more, toward minSamples calls, while that keeps the measurement within three times measure_s
+            passes = Math.max(passes, Math.min((minSamples + n - 1) / n, (int) Math.floor(3 * measureS * 1e9 / w[4])));
             passes = Math.min(passes, Math.max(5_000_000 / n, minPasses));
             long[] samples = new long[passes * n];
             long[] passTimes = new long[passes];

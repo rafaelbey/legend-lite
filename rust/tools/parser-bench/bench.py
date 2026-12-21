@@ -9,6 +9,7 @@
   bench.py regress    the 10% regression test: Rust alone, against the committed record (exit 1 when red)
   bench.py selftest   the regression rule held to doctored records: 11% worse is red, 9% worse is green
   bench.py table RAW  the tables again from a run's raw.tsv
+  bench.py probe      the Bazel steps alone (main's jars by cquery, the hand-off's overlay), one second of each view
 
 Environment: BENCH_OUT (the run's directory; default rust/target/parser-bench/<mode>-<time>), BENCH_JARS (a directory
 with cp.txt and head.txt naming the JDK, as stageG/tools/jars.sh writes; default: built here and listed by cquery),
@@ -37,6 +38,7 @@ LENGTH = {
     "record": {"rounds": 3, "measure_s": 10, "seconds": 10, "cold": 40, "warm_cap_s": 60},
     "trial": {"rounds": 1, "measure_s": 3, "seconds": 3, "cold": 10, "warm_cap_s": 20},
     "regress": {"rounds": 3, "measure_s": 3, "seconds": 0, "cold": 0, "warm_cap_s": 20},
+    "probe": {"rounds": 1, "measure_s": 1, "seconds": 0, "cold": 0, "warm_cap_s": 10},
 }
 RSS_PASSES = {"small": 200, "medium": 20, "large": 2}
 # metric -> whether lower is better; these gate (Rust must beat Java). Everything else is reported.
@@ -269,6 +271,13 @@ class Run:
             self.jars()
             self.handoff()
         warm_args = [f"measure_s={self.len['measure_s']}", f"warm_cap_s={self.len['warm_cap_s']}"]
+        if self.mode == "probe":
+            for cmd in (self.java_cmd, self.handoff_cmd, [self.rust]):
+                if cmd:
+                    self.measure(cmd + ["warm", self.file("small")] + warm_args)
+                    self.measure(cmd + ["warm", self.file("medium")] + warm_args)
+            self.raw.close()
+            return os.path.join(self.out, "raw.tsv")
         sides = [("rust", [self.rust])] if regress else self.sides()
         for r in range(self.len["rounds"]):
             self.measure([self.rust, "calibrate"], r)
@@ -430,10 +439,12 @@ def main():
         if not os.path.isfile(RECORD):
             sys.exit(f"no record to hold a fresh run to: {RECORD} is written by `bench.py record`")
         red, checked = regress_check(RECORD, load(raw))
+        if not checked:
+            sys.exit(f"no record to hold a fresh run to: {RECORD} holds no number yet (`bench.py record` writes it)")
         print(f"{checked} numbers held to the record, {len(red)} over 10% worse")
         sys.exit(1 if red or not checked else 0)
     head = open(os.path.join(run.out, "head.txt"), encoding="utf-8").read().splitlines()
-    label = ("RECORD" if mode == "record" else "TRIAL (not a record: short, on a shared machine)") + " -- " + head[0] \
+    label = ("RECORD" if mode == "record" else mode.upper() + " (not a record: short, on a shared machine)") + " -- " + head[0] \
         + "; " + head[1] + "; " + head[2]
     tsv, md, losses = results(raw, label, run.threads)
     for name, text in (("results.tsv", tsv), ("table.md", md)):

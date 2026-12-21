@@ -59,7 +59,11 @@ fn read(path: &str) -> Vec<Item> {
 /// One call of a door; whether it answered (a refusal is `false`). The answer is dropped here, inside the caller's clock.
 fn call(door: &str, item: &Item) -> bool {
     match door {
-        "lex" => black_box(lexer::tokenize(black_box(&item.text))).count() > 0,
+        // the lexer refuses nothing here (a text may hold no token at all: every section raw)
+        "lex" => {
+            black_box(black_box(lexer::tokenize(black_box(&item.text))).count());
+            true
+        }
         "spec" => black_box(doors::spec(black_box(&item.text), item.dialect)).is_ok(),
         "lambda" => black_box(doors::lambda_at(black_box(&item.text), item.dialect)).is_ok(),
         "block" => black_box(doors::block(black_box(&item.text), item.dialect)).is_ok(),
@@ -149,9 +153,12 @@ fn warm(out: &Out, items: &[Item], args: &[String], refusals: bool) {
         out.line(door, "warmup_passes", batches * per_batch + 1);
         out.line(door, "warmup_s", format!("{spent:.3}"));
         out.line(door, "warmup_stable", u8::from(stable));
+        // enough passes for `measure_s` and at least `min_passes`; more, toward `min_samples` calls, while that keeps
+        // the measurement within three times `measure_s` (the large set's passes are seconds long)
+        let within = (3.0 * measure_s * 1e9 / pass_ns).floor() as usize;
         let passes = ((measure_s * 1e9 / pass_ns).ceil() as usize)
             .max(min_passes)
-            .max(min_samples.div_ceil(of.len()))
+            .max(min_samples.div_ceil(of.len()).min(within))
             .min((5_000_000 / of.len()).max(min_passes));
         let mut samples: Vec<u64> = Vec::with_capacity(passes * of.len());
         let mut pass_times: Vec<u64> = Vec::with_capacity(passes);
