@@ -67,7 +67,9 @@ fn call(door: &str, item: &Item) -> bool {
         "spec" => black_box(doors::spec(black_box(&item.text), item.dialect)).is_ok(),
         "lambda" => black_box(doors::lambda_at(black_box(&item.text), item.dialect)).is_ok(),
         "block" => black_box(doors::block(black_box(&item.text), item.dialect)).is_ok(),
-        "pmcd" => black_box(doors::pmcd(black_box(&item.text), item.dialect, &[])).parsed.is_ok(),
+        "pmcd" => black_box(doors::pmcd(black_box(&item.text), item.dialect, &[]))
+            .parsed
+            .is_ok(),
         other => panic!("no door {other}"),
     }
 }
@@ -118,7 +120,12 @@ fn percentile(sorted: &[u64], p: f64) -> u64 {
 fn warm_up(door: &str, items: &[&Item], batch_ms: f64, cap: f64, refusals: bool) -> (usize, f64, bool, usize, f64) {
     let t0 = Instant::now();
     let answered = pass(door, items);
-    assert!(refusals || answered == items.len(), "{door}: {} of {} answered", answered, items.len());
+    assert!(
+        refusals || answered == items.len(),
+        "{door}: {} of {} answered",
+        answered,
+        items.len()
+    );
     let first = t0.elapsed().as_secs_f64();
     let per_batch = ((batch_ms / 1000.0 / first.max(1e-9)).ceil() as usize).max(1);
     let mut times: Vec<f64> = Vec::new();
@@ -131,7 +138,10 @@ fn warm_up(door: &str, items: &[&Item], batch_ms: f64, cap: f64, refusals: bool)
         let n = times.len();
         let stable = n >= 5 && {
             let last = &times[n - 3..];
-            let (lo, hi) = (last.iter().cloned().fold(f64::MAX, f64::min), last.iter().cloned().fold(0.0, f64::max));
+            let (lo, hi) = (
+                last.iter().cloned().fold(f64::MAX, f64::min),
+                last.iter().cloned().fold(0.0, f64::max),
+            );
             (hi - lo) / lo <= 0.02
         };
         let spent = t0.elapsed().as_secs_f64();
@@ -184,7 +194,11 @@ fn warm(out: &Out, items: &[Item], args: &[String], refusals: bool) {
         out.line(door, "p99_ns", percentile(&samples, 0.99));
         out.line(door, "min_ns", samples[0]);
         out.line(door, "max_ns", samples[calls - 1]);
-        out.line(door, "mean_ns", format!("{:.1}", samples.iter().sum::<u64>() as f64 / calls as f64));
+        out.line(
+            door,
+            "mean_ns",
+            format!("{:.1}", samples.iter().sum::<u64>() as f64 / calls as f64),
+        );
         out.line(door, "pass_ns", percentile(&pass_times, 0.50));
         out.line(door, "pass_min_ns", pass_times[0]);
         out.line(door, "timed_calls_per_s", format!("{:.1}", calls as f64 / total));
@@ -245,8 +259,16 @@ fn throughput(out: &Out, items: Vec<Item>, args: &[String]) {
             h.join().expect("a worker");
         }
         let (calls, bytes) = (calls.load(Ordering::Relaxed), bytes.load(Ordering::Relaxed));
-        out.line(door, &format!("calls_per_s_{threads}t"), format!("{:.1}", calls as f64 / elapsed));
-        out.line(door, &format!("mb_per_s_{threads}t"), format!("{:.3}", bytes as f64 / 1e6 / elapsed));
+        out.line(
+            door,
+            &format!("calls_per_s_{threads}t"),
+            format!("{:.1}", calls as f64 / elapsed),
+        );
+        out.line(
+            door,
+            &format!("mb_per_s_{threads}t"),
+            format!("{:.3}", bytes as f64 / 1e6 / elapsed),
+        );
         out.line(door, &format!("counted_calls_{threads}t"), calls);
     }
 }
@@ -270,9 +292,24 @@ fn mem(out: &Out, items: &[Item], counters: Option<Counters>, refusals: bool) {
         let (b0, n0) = counters();
         black_box(pass(door, &of));
         let (b1, n1) = counters();
-        out.line(door, "alloc_bytes_per_call", format!("{:.1}", (b1 - b0) as f64 / of.len() as f64));
-        out.line(door, "allocs_per_call", format!("{:.2}", (n1 - n0) as f64 / of.len() as f64));
-        out.line(door, "alloc_bytes_per_input_byte", format!("{:.3}", (b1 - b0) as f64 / of.iter().map(|i| i.bytes).sum::<usize>() as f64));
+        out.line(
+            door,
+            "alloc_bytes_per_call",
+            format!("{:.1}", (b1 - b0) as f64 / of.len() as f64),
+        );
+        out.line(
+            door,
+            "allocs_per_call",
+            format!("{:.2}", (n1 - n0) as f64 / of.len() as f64),
+        );
+        out.line(
+            door,
+            "alloc_bytes_per_input_byte",
+            format!(
+                "{:.3}",
+                (b1 - b0) as f64 / of.iter().map(|i| i.bytes).sum::<usize>() as f64
+            ),
+        );
     }
 }
 
@@ -287,11 +324,13 @@ fn rss(out: &Out, items: &[Item], args: &[String]) {
 }
 
 /// The yardstick: a scan of UTF-16 units with a branch a unit, small allocations kept and freed, and an ordered map --
-/// the kinds of work a parser does, none of it lite-front's. The median of seven runs.
+/// the kinds of work a parser does, none of it lite-front's, all of it within the processor's caches (a yardstick that
+/// leans on memory bandwidth moves with the machine's other work as a small parse does not). Twenty-one runs of about
+/// 15 ms; the regression test holds the parser's fastest pass to the fastest run.
 fn calibrate(out: &Out) {
     let mut times = Vec::new();
     let mut check = 0u64;
-    for _ in 0..7 {
+    for _ in 0..21 {
         let t0 = Instant::now();
         let mut x = 0x9E37_79B9_7F4A_7C15u64;
         let mut next = || {
@@ -300,34 +339,37 @@ fn calibrate(out: &Out) {
             x ^= x << 17;
             x
         };
-        let units: Vec<u16> = (0..4_000_000).map(|_| (next() % 128) as u16).collect();
+        let units: Vec<u16> = (0..32_768).map(|_| (next() % 128) as u16).collect();
         let (mut words, mut in_word) = (0u64, false);
-        for u in &units {
-            let letter = (*u >= 65 && *u <= 90) || (*u >= 97 && *u <= 122) || *u == 95;
-            if letter && !in_word {
-                words += 1;
+        for _ in 0..60 {
+            for u in black_box(&units) {
+                let letter = (*u >= 65 && *u <= 90) || (*u >= 97 && *u <= 122) || *u == 95;
+                if letter && !in_word {
+                    words += 1;
+                }
+                in_word = letter;
             }
-            in_word = letter;
         }
         let mut kept: Vec<Vec<u16>> = Vec::new();
-        for i in 0..300_000usize {
+        for i in 0..100_000usize {
             let n = 4 + (next() % 60) as usize;
-            kept.push(units[i..i + n].to_vec());
-            if kept.len() > 1000 {
-                let at = (next() % 1000) as usize;
-                kept.swap_remove(at);
+            let at = i % 32_000;
+            kept.push(units[at..at + n].to_vec());
+            if kept.len() > 256 {
+                let gone = (next() % 256) as usize;
+                kept.swap_remove(gone);
             }
         }
         let mut map = std::collections::BTreeMap::new();
-        for _ in 0..300_000 {
-            let k = next() % 100_000;
+        for _ in 0..100_000 {
+            let k = next() % 4_096;
             *map.entry(k).or_insert(0u64) += 1;
         }
         check = black_box(words + kept.len() as u64 + map.len() as u64);
         times.push(t0.elapsed().as_nanos() as u64);
     }
     times.sort_unstable();
-    out.line("-", "calibration_ns", times[3]);
+    out.line("-", "calibration_ns", times[10]);
     out.line("-", "calibration_min_ns", times[0]);
     out.line("-", "calibration_check", check);
 }

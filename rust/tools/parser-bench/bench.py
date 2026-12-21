@@ -8,7 +8,7 @@
   bench.py trial      the same steps at a fraction of the length: proves the harnesses, is never a record
   bench.py regress    the 10% regression test: Rust alone, against the committed record (exit 1 when red)
   bench.py selftest   the regression rule held to doctored records: 11% worse is red, 9% worse is green
-  bench.py table RAW  the tables again from a run's raw.tsv
+  bench.py table RAW [RESULTS.tsv]  the tables again from a run's raw.tsv
   bench.py probe      the Bazel steps alone (main's jars by cquery, the hand-off's overlay), one second of each view
 
 Environment: BENCH_OUT (the run's directory; default rust/target/parser-bench/<mode>-<time>), BENCH_JARS (a directory
@@ -36,7 +36,7 @@ JVM = ["-Xss512m", "-Xmx8g", "-XX:+UseG1GC", "-Duser.timezone=GMT"]
 LENGTH = {
     # rounds of the warm mode (each metric's median over the rounds), seconds measured, seconds of throughput,
     # fresh processes a class for cold, the warm-up's cap
-    "record": {"rounds": 3, "measure_s": 10, "seconds": 10, "cold": 40, "warm_cap_s": 60},
+    "record": {"rounds": 3, "measure_s": 10, "seconds": 10, "cold": 100, "warm_cap_s": 60},
     "trial": {"rounds": 1, "measure_s": 3, "seconds": 3, "cold": 10, "warm_cap_s": 20},
     "regress": {"rounds": 3, "measure_s": 3, "seconds": 0, "cold": 0, "warm_cap_s": 20},
     "probe": {"rounds": 1, "measure_s": 1, "seconds": 0, "cold": 0, "warm_cap_s": 10},
@@ -50,7 +50,7 @@ GATED = {
     "calls_per_s_1t": False, "calls_per_s_Nt": False,
     "alloc_bytes_per_call": True, "peak_rss_bytes": True,
 }
-REPORTED = ("pass_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
+REPORTED = ("pass_ns", "pass_min_ns", "mean_ns", "mb_per_s_1t", "mb_per_s_Nt", "peak_footprint_bytes", "allocs_per_call",
             "cold_process_p95_ns", "warmup_s", "warmup_stable", "calls", "items", "bytes", "refused")
 
 
@@ -192,6 +192,9 @@ class Run:
             lib = [os.path.join(ROOT, "rust/target/release", f) for f in os.listdir(os.path.join(ROOT, "rust/target/release"))
                    if f.startswith("liblite_ffi.") and f.split(".")[-1] in ("dylib", "so")][0]
             classes = os.path.join(self.out, "classes")
+            # the overlay's own jars AHEAD of main's (cquery lists core's before core_rust's): a shadow wins by its place
+            cp = [j for j in cp if os.path.basename(j).startswith("core_rust_")] + \
+                [j for j in cp if not os.path.basename(j).startswith("core_rust_")]
             self.handoff_cmd = [self.java] + JVM + ["-Dlegend.lite.library=" + lib, "-cp",
                                                     classes + ":" + ":".join(cp) + ":" + self.cp, "ParserBench", "handoff"]
             self.note(f"hand-off view: {len(cp)} overlay jars ahead of main's, library {lib} (cargo release)")
@@ -209,9 +212,16 @@ class Run:
         lines = []
         for line in p.stdout.splitlines():
             if line.startswith("#"):
-                if (cmd[0], line) not in self.noted:
-                    self.noted.add((cmd[0], line))
-                    self.note(line)
+                side = "handoff" if "handoff" in cmd else "java"
+                if (side, line) not in self.noted:
+                    self.noted.add((side, line))
+                    self.note(f"{line} [{side}]")
+                # which parser answered is asserted, not assumed: main's own jars for `java`, the overlay's shadow of
+                # PmcdParser for `handoff`
+                if line.startswith("# codesource "):
+                    overlay = line.split()[-1].startswith("core_rust_")
+                    if (side == "java" and overlay) or (side == "handoff" and "PmcdParser" in line and not overlay):
+                        sys.exit(f"the {side} side's class came from the wrong jar: {line}")
             elif line.count("\t") == 4:
                 side, klass, door, metric, value = line.split("\t")
                 if not wrap_time:
@@ -284,8 +294,8 @@ class Run:
             return os.path.join(self.out, "raw.tsv")
         sides = [("rust", [self.rust])] if regress else self.sides()
         for r in range(self.len["rounds"]):
-            self.measure([self.rust, "calibrate"], r)
             for klass in CLASSES:
+                self.measure([self.rust, "calibrate"], f"{r}.{klass}")
                 for side, cmd in sides:
                     log(f"warm {klass} {side} round {r + 1}")
                     self.measure(cmd + ["warm", self.file(klass)] + warm_args, r)
@@ -322,7 +332,7 @@ class Run:
 
 
 def load(raw):
-    """(side, class, door, metric) -> the median over the rounds."""
+    """(side, class, door, metric) -> the median over the rounds; of a `_min_ns` metric, the minimum."""
     seen = {}
     with open(raw, encoding="utf-8") as f:
         for line in f:
@@ -331,7 +341,7 @@ def load(raw):
                 seen.setdefault((side, klass, door, metric), []).append(float(value))
             except ValueError:
                 pass
-    return {k: statistics.median(v) for k, v in seen.items()}
+    return {k: (min(v) if k[3].endswith("_min_ns") else statistics.median(v)) for k, v in seen.items()}
 
 
 def results(raw, label, threads):
@@ -372,8 +382,9 @@ def results(raw, label, threads):
 
 def regress_check(record_path, fresh):
     """The 10% rule. Red when a fresh Rust number is over 10% worse than the record's:
-    time -- each class and door's pass_ns divided by the same run's calibration_ns (the yardstick is measured on the
-    machine the test runs on, so a slower machine moves both); memory -- alloc_bytes_per_call, which is exact."""
+    time -- each class and door's pass_min_ns (its fastest pass) divided by the same run's calibration_min_ns (the
+    yardstick is measured on the machine the test runs on, so a slower machine moves both; minima, because a busy
+    machine only ever adds time); memory -- alloc_bytes_per_call, which is exact."""
     record = {}
     with open(record_path, encoding="utf-8") as f:
         for line in f:
@@ -383,12 +394,13 @@ def regress_check(record_path, fresh):
             if rust:
                 record[(klass, door, metric)] = float(rust)
     red, checked = [], 0
-    calib_then, calib_now = record.get(("-", "-", "calibration_ns")), fresh.get(("rust", "-", "-", "calibration_ns"))
+    calib_then = record.get(("-", "-", "calibration_min_ns"))
+    calib_now = fresh.get(("rust", "-", "-", "calibration_min_ns"))
     for (klass, door, metric), then in sorted(record.items()):
         now = fresh.get(("rust", klass, door, metric))
         if now is None or klass == "refusal":
             continue
-        if metric == "pass_ns" and calib_then and calib_now:
+        if metric == "pass_min_ns" and calib_then and calib_now:
             worse = (now / calib_now) / (then / calib_then)
         elif metric == "alloc_bytes_per_call":
             worse = now / then
@@ -406,8 +418,8 @@ def selftest():
     """11% worse must be red and 9% worse green, for a time and for a memory row, on another machine's speed."""
     import tempfile
     with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
-        f.write("# test\n-\t-\tcalibration_ns\t\t100\t\treported\t\n")
-        f.write("small\tspec\tpass_ns\t900\t500\t0.5\treported\t\n")
+        f.write("# test\n-\t-\tcalibration_min_ns\t\t100\t\treported\t\n")
+        f.write("small\tspec\tpass_min_ns\t900\t500\t0.5\treported\t\n")
         f.write("small\tspec\talloc_bytes_per_call\t9000\t2000\t0.2\trust wins\t\n")
     fails = []
     for name, calib, pass_ns, alloc, want_red in (
@@ -416,7 +428,7 @@ def selftest():
             ("time 11% worse on the slower machine", 200, 1110, 2000, 1),
             ("memory 9% worse", 100, 500, 2180, 0), ("memory 11% worse", 100, 500, 2220, 1),
             ("both 11% worse", 100, 555, 2220, 2)):
-        fresh = {("rust", "-", "-", "calibration_ns"): calib, ("rust", "small", "spec", "pass_ns"): pass_ns,
+        fresh = {("rust", "-", "-", "calibration_min_ns"): calib, ("rust", "small", "spec", "pass_min_ns"): pass_ns,
                  ("rust", "small", "spec", "alloc_bytes_per_call"): alloc}
         red, checked = regress_check(f.name, fresh)
         ok = len(red) == want_red and checked == 2
@@ -433,6 +445,9 @@ def main():
         selftest()
     if mode == "table":
         tsv, md, losses = results(sys.argv[2], "from " + sys.argv[2], performance_cores())
+        if len(sys.argv) > 3:
+            with open(sys.argv[3], "w", encoding="utf-8") as f:
+                f.write(tsv)
         print(md)
         sys.exit(0)
     if mode not in LENGTH:

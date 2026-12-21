@@ -19,7 +19,8 @@ runtime jars by cquery, compiles the Java harness against them with the build's 
 writes the run's directory (`rust/target/parser-bench/record-<time>`: `head.txt`, `raw.tsv`, `results.tsv`,
 `table.md`) and the two record files, which are then committed. `BENCH_BAZEL` and `BENCH_BAZEL_ARGS` name the bazel
 command and its cache flags; `BENCH_JARS` names a jar snapshot instead of a build (a directory with `cp.txt` and a
-`head.txt` whose `JDK` line names the java binary).
+`head.txt` whose `JDK` line names the java binary; the hand-off view is then skipped). The driver stops if the Java
+side's parser classes come from the overlay's jars, or the hand-off side's `PmcdParser` does not.
 
 `bench.py trial` runs the same steps at a fraction of the length; its tables are headed TRIAL and are never a record.
 
@@ -59,7 +60,7 @@ says which.
 | metric | definition |
 |---|---|
 | `p50_ns`, `p95_ns`, `p99_ns` | warm: every call of the measured passes timed alone (10 s and at least 5 passes; more, up to 20,000 calls, while that stays within 30 s); nearest-rank percentiles over all calls of the door |
-| `cold_first_call_p50/p95/p99_ns` | cold: the first call of a fresh process (a fresh JVM), over 40 processes a class, each given one item of the class; the two sides in turn |
+| `cold_first_call_p50/p95/p99_ns` | cold: the first call of a fresh process (a fresh JVM), over 100 processes a class, each given one item of the class; the two sides in turn (a trial's 10 processes make its p95 and p99 the slowest one) |
 | `cold_process_p50_ns` | the same processes from exec to exit, as the driver sees them (JVM start and class loading included) |
 | `calls_per_s_1t`, `calls_per_s_Nt` | throughput: 1 and N threads (N = the machine's performance cores) each walking the door's items from its own start for 10 s after a 2 s lead; calls completed a second |
 | `alloc_bytes_per_call` | bytes allocated over one pass, divided by its calls: Rust under a counting global allocator (`parser_bench_alloc`: every allocation's and reallocation's size), Java by `com.sun.management.ThreadMXBean.getCurrentThreadAllocatedBytes` after the warm-up |
@@ -95,12 +96,14 @@ python3 rust/tools/parser-bench/bench.py selftest     # the rule itself: 11% wor
 
 `regress` measures Rust alone (three rounds, medians) and is red when a number is over 10% worse than the record's:
 
-- **time**: each class and door's `pass_ns` divided by the same run's `calibration_ns`, against the record's same
-  quotient. `calibration_ns` is a fixed workload in the bench binary that calls nothing of lite-front (a scan of
-  UTF-16 units with a branch a unit, small allocations kept and freed, an ordered map). Chosen over "against Java in
-  the same run" because the test then needs no JVM, no jars and no Bazel build, and over absolute times because
-  another machine would turn those red; a slower machine moves the yardstick and the parser together. The whole
-  pass is held, not the percentiles: a p99 of microsecond calls moves more than 10% between two runs of one binary.
+- **time**: each class and door's `pass_min_ns` (its fastest whole pass) divided by `calibration_min_ns` (the
+  fastest of the calibration runs taken beside that class), against the record's same quotient. The calibration is
+  a fixed workload in the bench binary that calls nothing of lite-front (a scan of UTF-16 units with a branch a unit,
+  small allocations kept and freed, an ordered map), sized to stay within the processor's caches. Chosen over
+  "against Java in the same run" because the test then needs no JVM, no jars and no Bazel build, and over absolute
+  times because another machine would turn those red; a slower machine moves the yardstick and the parser together.
+  Minima, because other work on the machine only ever adds time; the whole pass, not the percentiles, because a p99
+  of microsecond calls moves more than 10% between two runs of one binary.
 - **memory**: `alloc_bytes_per_call`, which is exact (the same inputs allocate the same bytes), held directly.
 
 It is a benchmark, so it runs where benchmarks run: by hand or in a benchmark lane on a quiet machine, never in the
