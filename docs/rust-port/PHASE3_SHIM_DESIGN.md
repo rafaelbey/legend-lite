@@ -1228,6 +1228,65 @@ Each with my recommendation first.
       Java on latency, throughput and memory, the same through the Java hand-off reported and not gating, a regression
       over 10% between merges red. The server stage adds the measures of load: concurrent connections, latency under
       load, memory per connection, a slow database.
+64. **Stage O: the overlay -- main's Java is main's again, and the Rust layers swap in by a build flag** (2026-12-20
+    to 2026-12-21; the owner's answers of 2026-12-20, and the coordinator's calls). Ruling 63's last bullet is the
+    plan; this is what it became.
+    - **The owner's answers (2026-12-20).** (1) The order of sign-off changes: SQL generation is signed early, so
+      parser, SQL generation, compiler, plan, then the server; the seven-item bar of ruling 63 holds for each. (2)
+      Item 3 for the compiler and the plan: they swap together, compiler through plan, with no typed bridge between
+      them (ruling 7 stands); the parser swaps alone and SQL generation alone. (3) The port's proper errors stay in
+      Rust, each listed, and the Java form of each fix is kept as a patch for a branch the owner may offer to main;
+      nothing is sent without the owner's word. (4) The swap hook may cost main's build files about ten macro lines
+      and one visibility line; no Java differs; a probe proves the shadow class wins. (5) Item 7 gates on Rust called
+      natively against warm Java.
+    - **The mechanism.** `//core_rust:swap` is a `label_flag`, `:none` by default, with the layers `:parser`, `:sql`,
+      `:compiler_plan` (empty until its crates exist) and `:every_layer`. A layer is a jar of classes with the names
+      of main's; `junit_test` and `java_run` put the flag's target first on the class path (`runtime_deps` come before
+      `deps`), so the JVM loads the overlay's class when the flag names it and main's when it does not.
+      `//core_rust:shadow_wins_test` and `//core_rust:overlay_wins_test` hold that, class by class. The native image,
+      the TeaVM builds, the 43 `java_binary` targets (the server among them) and `//core:planner_on_java_base_test`
+      are not reached by the flag: they run main's Java.
+    - **What moved.** Step O1 `36a4f87384` (the hook, an empty overlay, the probe); step O2 `e137f61f02` (59 hand-off
+      files, shims, doors, tests and generators moved under `core_rust`, byte-identical); the homes `bb790eabaf` (the
+      port's code that lived inside main's files gets files of its own: the seam's writer is generated from main's
+      `MirJson`, the spec generators' Rust modes are the overlay's tools); step O3 `829b9e8865` (main's Java
+      restored). Two shadows exist only because main's bytecode links against main's class shapes: `AnsiSqlRenderer`,
+      which the twelve dialect shadows extend, and `JavaSpecParser`, main's `SpecParser` generated under another name
+      behind the shadow's four token entries.
+    - **What still differs from main (`5947f98e7b`), measured at `829b9e8865`.** No Java file outside `rust/`,
+      `core_rust/` and `docs/`, test sources included. Sixteen other files: (a) the hook and visibility, 13 lines in 6
+      build files (`tools/junit/defs.bzl`, `tools/java_run/defs.bzl`, `core/BUILD.bazel`, `test-runner/BUILD.bazel`,
+      `tools/deps/BUILD.bazel`, `tools/deps/pools.bzl`) -- more visibility lines than the owner's answer (4) counted,
+      shown to the owner as the list; (b) six registries (the lane list in `gates/BUILD.bazel` and the four shard
+      maps, the root `BUILD.bazel`); (c) four workspace files (`MODULE.bazel` and its lock, `.bazelignore`,
+      `.gitignore`). Under `docs/`, 34 Java probe and evidence files stay deleted: the docs cleanup's, not product
+      code (the coordinator's call).
+    - **The coordinator's calls.** The ClickHouse numbered raises stay the listed exception of ruling 60 (4), S1163.
+      Main's tests of a swapped layer's Java internals are excluded from a swapped run by list, each with its reason;
+      the owner accepts or refuses that list at each gate, so item 3 is not met to the letter until then. `ide`
+      belongs to the server stage. The tests of the parser's error fixes carry their own layer and run in every lane;
+      the tests of the compiler's and normalizer's fixes (`compiler_error_tests`, 43 of 44 cases red on main's Java)
+      are manual until the compiler layer exists, so until then those fixes exist only as patches. Differences of an
+      error's place, token or status are listed differences under item 2, kept apart from crash-to-error fixes.
+    - **Result, flag unset.** The coordinator's verify at `829b9e8865`, alone on AC: build and test exit 0; against
+      `rust/BASELINE.tsv` baseline 718, now 768, moved 0, new 50 (all `//rust` and `//core_rust`, all passing), gone
+      0; 763 passed, 5 skipped. The five targets red between O2 and O3 (main's path-walking guards) pass with main's
+      text unedited. The ledger against `5947f98e7b`: 30 test sources differ, all under `core_rust`, all named.
+    - **Result, swapped (the lead's runs at `829b9e8865`, each the full suite).** `:parser` 6 targets, 12 cases;
+      `:sql` 6 targets, 49 cases; `:every_layer` 11 targets, 59 cases: 54 layer-internal, 3 guards that see the
+      overlay, 1 crash-to-error fix (main's test pins the defect), 1 listed (`//wasm:round_trip_test`: 61 of 9,425
+      inputs refused by both, 59 differing in place, 1 in the token, 1 in the status -- the same 61 as the port's list
+      at `c3895400e5`). By exception, 46 of the 59 are `NoSuchMethodError` or `NoSuchFieldError`. No failing case is a
+      mismatch of product output; that no answer differs is inferred from these runs, not measured by a differential.
+    - **The Java patches** (`port-scratch/stageO/java-fixes/`, against `5947f98e7b`): 52, each passing `git apply
+      --check`, not built. Four are not crash-to-error fixes (several parse errors reported where main reports one, in
+      `Compiler` and `PureLspServer`; a stable column order in a refusal; the error kinds); ten have no register row;
+      for two normalizer fixes main's behaviour on the input was not re-read. The other 50 Java files the port had
+      changed are 22 comment-only and 28 seam wiring; the 16 large ones were not re-read line by line.
+    - **Carried to the parser gate.** `SpecParser`'s four token entries are Java under the parser swap (item 5). The
+      overlay's `PmcdParser` lacks `parseSections` and its `SectionGrammarRegistry` the built-ins, so under the parser
+      swap `//parser-equivalence:parser_parity` measures nothing of the Rust parser (items 1 and 3). The three guard
+      cases have no ruling. The oracles are to be re-taken from pristine main.
 
 Question 13 follows from ruling 1: `SystemDatabase` on `main` is `exec`'s and stays there, so `PHASE3_DESIGN.md` §6's item on it falls away, and so does `PHASE3.md`'s
 note that `judge/InstanceIds` stays Java.
