@@ -37,6 +37,8 @@ pub const PHASE2_DOOR_ANSWERS: u64 = 1_530_080;
 /// The nesting depths of the fixed shapes: the lane's, and those the full size adds.
 pub const LANE_DEPTHS: &[usize] = &[200, 5_000, 50_000];
 pub const FULL_DEPTHS: &[usize] = &[300_000, 1_000_000];
+/// The deepest nesting asked on the small stack too ([`Case::nested`]).
+pub const SMALL_STACK_DEPTH: usize = 50_000;
 /// The longest text a mutation makes, in UTF-16 units.
 pub const MAX_UNITS: usize = 4_000_000;
 /// The mutation kinds ([`mutate`]).
@@ -494,7 +496,12 @@ pub fn mutate(corpus: &[Source], t: usize, round: usize, seed: u64) -> (String, 
             let times = *rng.pick(&[16usize, 1_000, 20_000, 200_000]);
             let times = times.min(MAX_UNITS / 4 / opener.len());
             units = splice(&units, at, at, &repeat(&u(opener), times));
-            (format!("flood of {opener:?} x{times} at {at}"), true)
+            // the small stack holds the DROP of a tree some 100,000 deep, not of the 200,000 a flood of `<` or `.` can
+            // chain (docs/rust-port/PARSER_FUZZ.md, "Open"): the deepest flood is asked on the doors' own stack alone
+            (
+                format!("flood of {opener:?} x{times} at {at}"),
+                times <= SMALL_STACK_DEPTH,
+            )
         }
         14 => {
             let (name, literal) = huge(&mut rng);
@@ -913,7 +920,7 @@ pub fn fixed(full: bool) -> Vec<(String, Vec<u16>, bool)> {
             out.push((
                 format!("{name} x{depth}"),
                 u(&around.replace('@', &nest)),
-                depth <= 50_000,
+                depth <= SMALL_STACK_DEPTH,
             ));
         }
     }
