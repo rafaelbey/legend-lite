@@ -71,3 +71,9 @@ attribution-2026-12-08-stageD-types.tsv	the stage D re-freeze's moved lines, by 
 # oracle/head/types) and to the committed type-facts.tsv (34,864 lines; SHA-256 52ed9e4153ecec5ca8f8e1b8ae85eb130fe4e1b5f29847354eeded712695de73, unchanged). Nothing moved; not
 # rewritten. lite-types answers it (34,773 lines over 89 ops, every one Java's answer; the floor 34,773 stands,
 # a dated line in rust/lite-types/tests/type_differential.rs).
+# ORACLES FROM PRISTINE MAIN (stage G, G4). CONFIRMED 2026-12-21, unchanged (the owner's ruling 64; the lower helper of
+# G4, from the lead's run): TypeOracle on MAIN'S JAVA AS IT STANDS IN THE TREE at e4a93cf2cd (no Java outside rust/,
+# core_rust/, docs/ differs from main's pin 5947f98e7b; the build flag //core_rust:swap UNSET; 31 jars by cquery of the
+# runtime closure, port-scratch/stageG/jars-e4a93cf2cd.sha256; one run, port-scratch/stageG/oracle/typesA), the
+# build's JDK: byte-identical to the committed type-facts.tsv (34,864 lines; SHA-256
+# 52ed9e4153ecec5ca8f8e1b8ae85eb130fe4e1b5f29847354eeded712695de73). Nothing moved; not rewritten; no listed differences.

@@ -54,3 +54,10 @@ attribution-2026-12-11-stageJ-platform-tables.tsv	the stage J re-freeze's moved 
 # (attribution-2026-12-11-stageJ-platform-tables.tsv).
 # STAGE J (2026-12-11), THE UNDO, platform-tables.tsv (end)
 attribution-2026-12-20-stageE-builtin.tsv	the stage E re-freeze's moved and added lines, by the commit of main that moved them: cause, its commit, oracle file, side, section, lines, examples (plain text: its own SHA-256)	-	bcf19e2ab9a9162fd1f5d59bf5f9904728006ac9ad695b5475cb2f4ab7960400
+# ORACLES FROM PRISTINE MAIN (stage G, G4). CONFIRMED 2026-12-21, unchanged (the owner's ruling 64; the lower helper of
+# G4, from the lead's run): BuiltinAnswers on MAIN'S JAVA AS IT STANDS IN THE TREE at e4a93cf2cd (no Java outside
+# rust/, core_rust/, docs/ differs from main's pin 5947f98e7b; the build flag //core_rust:swap UNSET; 31 jars by cquery
+# of the runtime closure, port-scratch/stageG/jars-e4a93cf2cd.sha256; one run, port-scratch/stageG/oracle/builtinA),
+# the build's JDK: byte-identical to the committed builtin-tables.tsv (11,279 lines; SHA-256
+# c88b08454a731b28925d015593e9e6aba5bf6324989c1424b5c6d7d19e224526) and platform-tables.tsv (5,651 lines; SHA-256
+# ecb5c8a696510fe65b1fe160f32647c9b026e0176ef4dcac752e8b0e49b81b50). Nothing moved; not rewritten; no listed differences.
