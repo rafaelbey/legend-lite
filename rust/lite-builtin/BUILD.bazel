@@ -47,20 +47,29 @@ rust_test(
 # The model differential (tests/model_differential.rs): every model text of the front oracle (//rust/oracles:front_questions)
 # at every dialect asked, through this crate's door, its canonical text held to Java's door's (the SHA-256 per ask,
 # frozen: //rust/oracles:model_answers, rust/oracles/model/MANIFEST.tsv): all 87,630 identical (87,564 before stage A's
-# supplement, 2026-11-23; 87,594 before stage B's, 2026-12-01), no list of differences. Large: 87,630 parses and
-# conversions, about 25 s optimized.
+# supplement, 2026-11-23; 87,594 before stage B's, 2026-12-01). Since stage G (2026-12-21, ruling 64) the oracle is
+# MAIN'S door over main's parser, and the 495 asks the Rust parser refuses otherwise (the front list's pmcd rows) are
+# the listed differences (//rust/oracles:model/listed-differences.tsv; tests/support/listed.rs): identical + listed ==
+# total, an unlisted difference, a listed hash Rust does not answer, a stale row or a row never met is red. Large:
+# 87,630 parses and conversions, about 25 s optimized.
 rust_test(
     name = "model_differential_test",
     size = "large",
-    srcs = ["tests/model_differential.rs"],
+    srcs = [
+        "tests/model_differential.rs",
+        "tests/support/listed.rs",
+    ],
     args = ["--ignored"],
+    crate_root = "tests/model_differential.rs",
     data = [
         "//rust/oracles:front_questions",
+        "//rust/oracles:model/listed-differences.tsv",
         "//rust/oracles:model_answers",
     ],
     edition = "2024",
     env = {
         "LITE_MODEL_ANSWERS": "$(rootpath //rust/oracles:model_answers)",
+        "LITE_MODEL_LISTED": "$(rootpath //rust/oracles:model/listed-differences.tsv)",
         "LITE_MODEL_QUESTIONS": "$(rootpath //rust/oracles:front_questions)",
     },
     visibility = ["//gates:__pkg__"],

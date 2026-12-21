@@ -7,7 +7,12 @@
 //! lite-model's door), its answer's canonical text (`canonical::form`) hashed and compared with the hash Java's door
 //! gave the same ask (`LITE_MODEL_ANSWERS`, rust/oracles/model/answers.tsv: `ModelAnswers`' output, frozen before the
 //! Java goes -- one line per ask, `dialect TAB hash TAB A|E`, in the questions file's order; rust/oracles/model/
-//! MANIFEST.tsv). Every ask must agree: there is no list of deliberate differences, and a difference is a defect.
+//! MANIFEST.tsv). Since stage G (2026-12-21, the owner's ruling 64) the oracle is MAIN'S Java's door over main's own
+//! parser, and the asks where this door answers otherwise -- the Rust parser's refusals, an error on both sides, the
+//! front oracle's listed pmcd rows -- are THE LISTED DIFFERENCES (`LITE_MODEL_LISTED`, rust/oracles/model/
+//! listed-differences.tsv; tests/support/listed.rs is the contract): every ask is identical or listed with exactly
+//! Rust's hash, both sides of the same kind (A or E); an unlisted difference, a stale row or a row never met is a
+//! defect. identical + listed == total.
 //!
 //! With `LITE_MODEL_MISMATCHES` naming a directory, each mismatch's Rust text is written there as
 //! `<dialect>.<sha>.rust.txt`; Java's is in the archive the MANIFEST names.
@@ -16,9 +21,14 @@ use lite_builtin::canonical::model_form;
 use lite_front::doors::{Dialect, on_parse_stack};
 use lite_front::sha256::sha256_utf16le;
 use lite_front::wire;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+
+#[path = "support/listed.rs"]
+mod listed;
+
+use listed::{Held, Listed};
 
 const SHOWN: usize = 25;
 
@@ -36,6 +46,8 @@ fn every_model_text_answers_as_javas_door() {
 fn differential() {
     let mut java = BufReader::new(File::open(env("LITE_MODEL_ANSWERS")).unwrap()).lines();
     let dump = std::env::var("LITE_MODEL_MISMATCHES").ok();
+    let listed = Listed::read(&env("LITE_MODEL_LISTED"), "answers.tsv");
+    let mut met: HashSet<listed::Key> = HashSet::new();
     let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let (mut asked, mut matched) = (0usize, 0usize);
     let mut differ: Vec<String> = Vec::new();
@@ -75,28 +87,46 @@ fn differential() {
             asked += 1;
             let c = counts.entry(format!("{dialect_name} {}", f[2])).or_default();
             c.0 += 1;
-            if hash == f[1] && kind == f[2] {
-                matched += 1;
-                c.1 += 1;
+            let key = (sha.clone(), dialect_name.clone());
+            // a listed ask too is of one kind on both sides: no list row lets one side answer where the other refuses
+            let held = if kind == f[2] {
+                listed.hold(&key, f[1], &hash)
             } else {
-                differ.push(format!("{dialect_name} {sha} (Java {}, Rust {kind})", f[2]));
-                if let Some(dir) = &dump {
-                    std::fs::write(
-                        format!("{dir}/{dialect_name}.{sha}.rust.txt"),
-                        String::from_utf16_lossy(&form),
-                    )
-                    .unwrap();
+                Err("one side answers where the other refuses".to_owned())
+            };
+            match held {
+                Ok(Held::Identical) => {
+                    matched += 1;
+                    c.1 += 1;
+                }
+                Ok(Held::Listed) => {
+                    met.insert(key);
+                }
+                Err(why) => {
+                    differ.push(format!("{dialect_name} {sha} (Java {}, Rust {kind}): {why}", f[2]));
+                    if let Some(dir) = &dump {
+                        std::fs::write(
+                            format!("{dir}/{dialect_name}.{sha}.rust.txt"),
+                            String::from_utf16_lossy(&form),
+                        )
+                        .unwrap();
+                    }
                 }
             }
         }
     }
+    differ.extend(listed.unmet(&met, |_| true));
     assert!(
         java.next().is_none(),
         "the model oracle holds more lines than the questions' pmcd asks"
     );
     println!(
-        "[model-differential] {asked} asks, {matched} identical to Java's door, {} differ",
-        differ.len()
+        "[model-differential] {asked} asks, {matched} identical to Java's door, {} listed (of {} rows), {} differ; \
+         identical + listed == total: {}",
+        met.len(),
+        listed.len(),
+        differ.len(),
+        matched + met.len() == asked
     );
     for (k, (n, m)) in &counts {
         println!("[model-differential]   {k}: {m} of {n}");
@@ -106,7 +136,7 @@ fn differential() {
     }
     assert!(
         differ.is_empty(),
-        "{} of {asked} model answers differ from Java's door",
+        "{} of {asked} model answers are neither Java's door's nor listed as they answer",
         differ.len()
     );
 }

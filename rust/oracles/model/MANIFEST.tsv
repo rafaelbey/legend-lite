@@ -43,7 +43,7 @@
 # over the whole set: their first 87,564 lines are the re-freeze's, byte for byte, and the supplement's moved nothing.
 # lite-builtin's door agrees on every ask: 87,594 of 87,594. The archived texts cover the supplement's asks. Previous
 # SHA-256 of answers.tsv: 9999133badc4d39e5b51bfa4a7e4f0220351c072b8dce5c2761c8cd02b572085.
-answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 87,630 lines; at the end)	57694b8cc771896c8dbc6f6603857f26847ad68940e51eafaabe07389252c18e
+answers.tsv.zst	ModelAnswers at the merged head 24685004e (stage A, above; b3c01005e before), cut: [dialect, the canonical text's sha, A or E] per pmcd ask, 87,594 lines; re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement: 87,630 lines; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D: 87,630 lines; at the end); re-frozen 2026-12-11 (stage J, J3's front: 87,630 lines, 57 LEGEND_ENGINE lines moved; at the end); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E: 87,630 lines; at the end); re-frozen 2026-12-21 from pristine main, stage G G4 (87,630 lines; at the stage G section)	3133378e45e621fc88e5560855f6ab24f0b81421fd032e4fd49ebcfb1cc93e8a
 attribution-2026-11-23-stageA-model.tsv	the stage A re-freeze's moved asks, by the commit of main that moved them: item, commit, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	969c541d3933db3e623fae3107bfb918c1acfcd87f7639c44161747b09a3510c
 # THE MERGE OF MAIN AT 8d6bc27c5 (stage B). RE-FROZEN 2026-12-01, the owner's ruling 46 as ruling 48 pinned it, stage
 # B, part B3 (docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; the refreeze helper): ModelAnswers re-run at the head d2fa16be42 (the model package and the text's door as the merge of main at 8d6bc27c5,
@@ -111,3 +111,19 @@ attribution-2026-12-11-stageJ-front-model.tsv	J3's front's moved lines, by the l
 # model-texts-java-2026-12-20-stageE.jsonl.zst (42,152,556 bytes), `zstd -d --long=27`, the SHA-256 of its uncompressed text in
 # model-texts-java-2026-12-20-stageE.sha256 beside it. Previous SHA-256: answers.tsv 3165dcce44242714dbc2c959d76621ddb13f789b04b1c8597c7eaedc73d36d3a.
 attribution-2026-12-20-stageE-model.tsv	the stage E re-freeze's moved keys, by the main commit that moved them: cause, its commits, oracle file, keys, what moved, how measured, examples (plain text: its own SHA-256)	30b610778a6c09298ed4fb2b1b761b4beb00c1d35af062e3aa205b0800fd8b71
+# ORACLES FROM PRISTINE MAIN (stage G, G4). RE-FROZEN 2026-12-21 (the owner's ruling 64; docs/rust-port/PHASE3_SHIM_DESIGN.md
+# section 10; the lower helper of G4, from the lead's runs): ModelAnswers on MAIN'S JAVA AS IT STANDS IN THE TREE at
+# e4a93cf2cd (the build flag //core_rust:swap UNSET: MAIN'S OWN PARSER, com.legend.parser.PmcdParser from
+# core_libparser.jar, com.legend.ffi absent, no services directory; 31 jars by cquery, port-scratch/stageG/jars-e4a93cf2cd.sha256), the build's JDK, over
+# the front oracle's question set (707931bc): two runs (A; B with --texts) byte-identical. Until now answers.tsv held
+# the door's answers over the RUST parser (the port's Java). Against it: 495 of 87,630 lines moved, the same
+# asks in the same order, E on both sides at every one (MEASURED; every moved key's port text re-hashed to the old line
+# and main's text to the new): the moved asks are EXACTLY the 495 pmcd rows of the front's list
+# (rust/oracles/front/deliberate-differences.tsv: ruling18 491, PARITY row 9 3, row 73 1) -- the parser's refusals,
+# words or place; crash-to-error 3, listed 492 (main's java.lang.IllegalArgumentException on the three).
+# lite-builtin's door answers as before: listed-differences.tsv names every moved ask with Rust's hash, class and its
+# front-list row, and //rust/lite-builtin:model_differential_test holds it: identical + listed == total; an unlisted
+# difference, a listed hash Rust does not answer, a stale row or a row never met is red. Main's texts archived:
+# /Users/cocobey73/.local/legend-lite/oracle-archive/model-texts-main-2026-12-21-stageG.jsonl.zst (41,938,142 bytes), `zstd -d --long=27`, SHA-256 in
+# model-texts-main-2026-12-21-stageG.sha256; the port's texts are stage E's archive. Previous SHA-256: answers.tsv 57694b8cc771896c8dbc6f6603857f26847ad68940e51eafaabe07389252c18e.
+listed-differences.tsv	stage G G4: every ask where lite-builtin's door answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause (the front list's row); read by the model differential (plain text: its own SHA-256)	34de2c2fc4abadf0a95750dcfd3e2f9f49e99218e55c1c6974e5f7ea01cbf0e2

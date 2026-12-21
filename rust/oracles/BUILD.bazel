@@ -28,6 +28,7 @@ exports_files(
         # its class and cause (each file's header is the contract); the crate's differential reads its list and holds
         # identical + listed == total (names' list is compressed: :names_listed)
         "error/listed-differences.tsv",
+        "model/listed-differences.tsv",
     ],
     visibility = ["//rust:__subpackages__"],
 )
