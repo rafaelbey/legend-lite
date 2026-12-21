@@ -459,3 +459,46 @@ stagee-dialect-t6-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the 
 stagee-dialect-t7-arms.jsonl.zst	h2-dump.jsonl's line format (config null); the dialect helper's theme t7 (SelectLayers reading through a check, on every dialect); ops passed, query.render, query.renderStatement	14066db3a337e5f284b72976868b0746054871506a6c1ad73280fa8a17bb6b98
 suite-5947f98e7b.jsonl.zst	h2-dump.jsonl's line format (config null); ops ddl.render, dml.render, dml.renderStatement, query.render, query.renderStatement, sharedRelationsInPlace	4b074fa0f21b23b686cd666fb54c97d5c131647ab9cc3ed5f97c2efb38866a15
 suite-5947f98e7b-settings.jsonl.zst	h2-dump.jsonl's line format, config {"settings":[["MODE","LEGACY"],["DEFAULT_NULL_ORDERING","HIGH"]]} (H2); ops query.renderStatement	56bdee9734468f4f027ca54e148cfeb15103f405e0370241d85bf3729a3a493b
+# CONFIRMED AGAINST PRISTINE MAIN (stage G, G4; 2026-12-21, the confirm helper; the owner's ruling 64,
+# docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; port-scratch/stageG/helpers/confirm). Every figure here is MEASURED
+# unless it says otherwise. Every committed mir/*.jsonl.zst (72 files, 716,175 lines; each file's SHA-256 checked
+# against its row above) re-answered by rust/oracles/mir/ReAnswer.java as committed (SHA-256 b6afaab3b8e80a60...; copied
+# alone into its own directory, the source launcher, one JVM per file, each file whole; --seam for
+# stageb-tagged-tagged-arms, stageb-tagged-upstream-arms and suite-8d6bc27c5-tagged, as at stages C, D and E) on main's
+# Java AS IT STANDS IN THE TREE at e4a93cf2cd, the build flag //core_rust:swap unset (no Java outside rust/, core_rust/,
+# docs/ differs from main's pin 5947f98e7b: git diff, 0 files): the transitive runtime jars of //core:execution_plan,
+# :sql_dialect, :database, :edge and :lean_sql_baseline_lib (main's test class PassedTrees), listed by cquery in the
+# helper's worktree and copied (51 jars; port-scratch/stageG/helpers/confirm/jars-mir.sha256, its own SHA-256
+# ac6dd2bad2912750...; JDK 25.0.4+7-LTS, the build's), //core:execution_plan's jar first. The frozen inputs' seam form
+# is read by the ONE overlay class the step allows, com.legend.executionplan.SeamMirJson: the generated source of
+# //core_rust:seam_mir_json (SHA-256 33ca5cb630cdb445...; made from main's MirJson.java by SeamMirJsonGen), compiled
+# alone by the build's javac against main's jars into a directory that holds SeamMirJson and its twelve nested tag
+# classes and nothing else; it needs no com.legend.ffi. The plain query form is read by main's own MirJson (at stage E
+# it was the merged head's MirJson overlaid on main's jars; here main's, untouched). FLAG UNSET, MEASURED
+# (jars-mir/head.txt): the code source of com.legend.parser.PmcdParser and SpecParser is core_libparser.jar, of
+# com.legend.lexer.Lexer core_liblexer.jar, of the dialects DuckDb, H2, Postgres and SQLite core_libsql_dialect.jar;
+# com.legend.ffi.Lite, com.legend.parser.RustParsers and com.legend.sql.dialect.RustDialects are ABSENT; no core_rust
+# jar, no -Dlegend.lite.library; the jars' only service files are the two JDBC drivers', main's
+# com.legend.exec.DriverCells and main's com.legend.compiler.spec.edition.EditionRows (unzip -l over every jar). The
+# tree's core_libsql_dialect.jar, core_libsql.jar, core_libparser.jar and core_liblexer.jar are byte-identical (SHA-256)
+# to the jars of stage E's mainE snapshot that answered this store at stage E, and to the stage G lead's snapshot
+# (port-scratch/stageG/jars-e4a93cf2cd).
+# TWO RUNS, A (10:48-10:52) and B (10:52-10:56), under one heavy slot on AC power: byte-identical to each other on every
+# output (the answered file's SHA-256, .moved, .unreadable, .listed, the counts) of all 72 files. 716,175 lines: 612,479
+# answered ok, 103,589 refused (22,129 of them naming a java.lang.* class: crashes.jsonl's 7,097 and 15,032 in 28
+# other files, as committed), 107 constructed lines re-written as they read; 0 unreadable, 0 listed, 0 input
+# re-written, 0 not a fixed point. 71 FILES ARE BYTE-IDENTICAL to the committed files in both runs (the re-answered
+# file's SHA-256 == the row above). suite-8d6bc27c5 (293,302 lines) is byte-identical but for THREE lines in both runs,
+# 160948, 160951 and 161520: three of the six rows of deliberate-differences.tsv (register S1113, SQLite's
+# CommonSubexpressions tie, main's IdentityHashMap order), keyed as the differential keys them (dialect, op,
+# configuration, the FNV-1a of the raw MirJson), each answered with the OTHER of main's two answers that row names
+# (160948 and 161520 Rust's answer, the committed one main's other; 160951 main's other, the committed one Rust's); the
+# rows 161514, 161517 and 161521 answered as committed. That is the list's own class and nothing else: 0 moved keys
+# outside the known lists, 0 keys where one side answers and the other refuses or answers otherwise, 0 error-only moves,
+# 0 crash-to-error moves. deliberate-differences.tsv holds no S1163 row (its six rows are all S1113): S1163's counter
+# class is the plan store's, not this one's, and no line of this store moved for it. NOTHING REWRITTEN: no file, no row,
+# no list (the committed answer of each of the three lines is one of main's two, as at stages D and E; the differential
+# holds a listed statement to Rust's answer and either of main's). The arms files (ArmsA/B/D/E, ArmsInputsE,
+# DialectArms, StageArms, TaggedArms, MergeArms, SqliteArms's outputs) were re-answered through ReAnswer like the dumps,
+# every one byte-identical; no file had to be left out; the makers themselves were not run again (their outputs' answers
+# are what the differential reads, and those are confirmed).

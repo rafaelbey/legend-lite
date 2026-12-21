@@ -3,3 +3,26 @@ jvm_answers.txt	//wasm:jvm_answers	23161ef9e67d45cf4a3bee0ef05f235d0f78ad1aa7d15
 zone_jvm.txt	//wasm:zone_jvm	bd604e9ee506a51c567b2c53c3b20e010d35b6555d4f849c7bf94d4fe91e640f
 conformance_jvm.txt.zst	//rust/oracles/conformance:conformance_jvm	2e9682ec9ee19de79c907fbbe351407587473f88922ce11db2d3dc11a2f35625
 tab-round-trip.jsonl.zst	//parser-equivalence:tab_round_trip	c12ddb3c18e4a48f4070bba6a6657ebcdb5f567538a1d7c6462eb4c6673c1d70
+# RE-ASKED AT PRISTINE MAIN (stage G, G4; 2026-12-21, the confirm helper; port-scratch/stageG/helpers/confirm). These
+# four files are the PHASE-0 RECEIPT of 2026-11-02, taken at 72e6024deb, whose Java was main's own at cf73e6ef7
+# (measured: git diff cf73e6ef7 72e6024deb names one Java file, the port's
+# rust/oracles/java-compat/JavaCompatExtras.java, none under wasm/ or core/); no merge stage re-took them and no test
+# reads the committed copies (the live targets feed //python:bindings_test and //wasm's tests). MEASURED: each producing
+# target built in the tree at e4a93cf2cd and its output compared with the row above; wasm/, parser-equivalence/ and
+# every Java file outside rust/, core_rust/, docs/ equal main's at 5947f98e7b (git diff). The flag //core_rust:swap
+# unset is READ here, not measured on these actions' class paths: its default is //core_rust:none, a target that carries
+# no jar; no bazelrc sets it; none on the command line.
+# zone_jvm.txt: byte-identical (bd604e9ee506a51c...). conformance_jvm.txt (the JDK's class library, no product Java):
+# the 340,658 committed lines all stand unchanged, 50 lines ADDED (340,708; a4e207b9bab164cf...) -- the family
+# string.equals main added to the generator (Text.java, merged with main at 5947f98e7b, cf6b8993d8).
+# tab-round-trip.jsonl (main's tab adapter: parser and emitter): all 9,424 committed sources stand, each line identical
+# (id, text, answers); 1 source ADDED (9,425; 1a88b366f9ad6aea...). jvm_answers.txt (main's planner over wasm/corpus;
+# c4d91ce42c6f27ac... now): the same 69 queries on both sides and EVERY ONE differs in text, because THE PROGRAM'S
+# OUTPUT CHANGED -- main's planner.JvmMain wrote {sql, type} at phase 0 and writes {plan: PlanJson v62}, and an error's
+# kind and message, now: 55 OK on both sides, 13 ERR on both sides (ERR COMPILATION then, the compile error's JSON now),
+# and ONE key OK at phase 0 and ERR now, errTypeMismatch (then: SELECT * FROM TRADES AS t0 WHERE t0.qty = 'notanumber';
+# now main's compile error "== compares Integer with String ..."). That is main against OLDER main: the port's Java was
+# on neither side, so it is not a difference between the port and main; but one side answers where the other refuses,
+# which the step's rule reserves for the owner's side, so it is handed to the stage G lead as found (refresh the
+# receipt, or retire it) and nothing is concluded here. NOTHING REWRITTEN: the rows above and the files are as they
+# were.

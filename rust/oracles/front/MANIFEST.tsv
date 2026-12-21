@@ -175,3 +175,31 @@ attribution-2026-11-30-stageB-front.tsv	the stage B re-freeze's moved keys, by t
 # byte. Nothing moved; no file rewritten; deliberate-differences.tsv unchanged. The floors (rust/lite-front/tests/
 # *-floor.txt) re-measured over the committed files at b4202da4fe (lite-front's three differentials, cargo release):
 # block 80 (80), spec 22,226 (22,222 + 4 listed), lambda 46,999 (46,986 + 13 listed), pmcd 87,630 (87,135 + 495 listed), document 29,210 (29,045 + 165 listed), lambdaJson 901 (901), the lexer 52,261 texts: every floor stands (a dated line in each file).
+# CONFIRMED AGAINST PRISTINE MAIN (stage G, G4; 2026-12-21, the confirm helper; the owner's ruling 64,
+# docs/rust-port/PHASE3_SHIM_DESIGN.md section 10; port-scratch/stageG/helpers/confirm). MEASURED: main's parser FROM
+# THE TREE asked the committed question set (questions.jsonl 707931bc3f218937..., 52,261 texts, unchanged) with stage
+# E's dumpers (stage B's FrontTokens and FrontAnswers, the engine file by --engine --shim, SchemaDump, the toy
+# SectionGrammar registered as the dumper's own service entry; the sources of
+# port-scratch/mergeE/helpers/refreeze/front/src compiled again by the build's javac) on main's Java AS IT STANDS IN THE
+# TREE at e4a93cf2cd, the build flag //core_rust:swap unset (no Java outside rust/, core_rust/, docs/ differs from
+# main's pin 5947f98e7b: git diff, 0 files): the transitive runtime jars of //core:execution_plan, :sql_dialect,
+# :database, :edge and :lean_sql_baseline_lib (main's test class PassedTrees), listed by cquery in the helper's worktree
+# and copied (51 jars; port-scratch/stageG/helpers/confirm/jars-mir.sha256, its own SHA-256 ac6dd2bad2912750...; JDK
+# 25.0.4+7-LTS, the build's) -- the lead's 31-jar snapshot lacks //core:edge, whose EngineSpans the engine file's dumper
+# reads. FLAG UNSET, MEASURED (jars-mir/head.txt): the code source of com.legend.parser.PmcdParser and SpecParser is
+# core_libparser.jar, of com.legend.lexer.Lexer core_liblexer.jar, of the dialects DuckDb, H2, Postgres and SQLite
+# core_libsql_dialect.jar; com.legend.ffi.Lite, com.legend.parser.RustParsers and com.legend.sql.dialect.RustDialects
+# are ABSENT; no core_rust jar, no -Dlegend.lite.library; the jars' only service files are the two JDBC drivers', main's
+# com.legend.exec.DriverCells and main's com.legend.compiler.spec.edition.EditionRows (unzip -l over every jar). The
+# tree's core_libsql_dialect.jar, core_libsql.jar, core_libparser.jar and core_liblexer.jar are byte-identical (SHA-256)
+# to the jars of stage E's mainE snapshot that answered this store at stage E, and to the stage G lead's snapshot
+# (port-scratch/stageG/jars-e4a93cf2cd). TWO RUNS, A and B, byte-identical to each other (the live files too) and to the
+# committed files: tokens.tsv 52,261 lines 365a2a90a905c684...; answers.tsv 156,935 lines eb64f7c0686faaad...;
+# engine.tsv 30,111 lines 8f104586f54b2c1f...; schema.json c5a0e1bec5dcf19d... (SchemaDump twice). The live files'
+# SHA-256s are stage E's own (answers 0760ada6cd054d0a..., engine a5f2635eeb534dcb..., tokens 2d44569821660bb5...).
+# NOTHING MOVED: 0 keys; no file rewritten. deliberate-differences.tsv (677 rows, unchanged) STANDS as the front's
+# listed differences against main's answers: lite-front's three differentials over the committed files at e4a93cf2cd
+# (cargo release, --include-ignored) all pass with 0 unlisted -- block 80 (80 identical), spec 22,226 (22,222 + 4
+# listed), lambda 46,999 (46,986 + 13 listed), pmcd 87,630 (87,135 + 495 listed), document 29,210 (29,045 + 165 listed),
+# lambdaJson 901 (901), the lexer 52,261 texts: 0 differ; 4 + 13 + 495 + 165 = 677 listed, every row met. The floors
+# stand as they are (no file touched).

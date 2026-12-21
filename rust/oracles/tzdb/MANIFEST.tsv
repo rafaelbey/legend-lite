@@ -11,3 +11,12 @@
 tzdb.bin	//rust/oracles/tzdb:tzdb_data	25.0.4+7-LTS, tzdb 2026b	a13971d1077fd9c6753f000d4a04606e51a0a03a56d5774c9e0faa3343bd6eaf
 zone-golden.tsv.zst	//rust/oracles/tzdb:tzdb_data	25.0.4+7-LTS, tzdb 2026b	72bca9911d96a5edf435f88a56f339197f1123797be72d9cd69c7dd8acccbbcd
 engine-text-zones.tsv	EngineTextZones.java over //core:sql_dialect's jars	25.0.4+7-LTS, tzdb 2026b	a12616c5e1b051334873b91fff6321613e547b782772570e2d9f6e471ab7a733
+# CONFIRMED (stage G, G4; 2026-12-21, the confirm helper; port-scratch/stageG/helpers/confirm). Not main's product Java:
+# tzdb.bin and zone-golden.tsv are the JDK's (java.time.zone.ZoneRules, tzdb 2026b). MEASURED all the same:
+# //rust/oracles/tzdb:tzdb_data built in the tree at e4a93cf2cd (the flag unset; JDK 25.0.4+7-LTS) writes tzdb.bin
+# a13971d1077fd9c6... and zone-golden.tsv 72bca9911d96a5ed..., each byte-identical to the row above.
+# engine-text-zones.tsv is NOT RE-ASKABLE: its dumper EngineTextZones.java names com.legend.sql.dialect.EngineStyleH2, a
+# class main's Java no longer has (absent from core/src/main/java/com/legend/sql/dialect in the tree); it stays as the
+# historical record it is. No Rust target reads any of the three files now (grep of rust/**/BUILD.bazel and *.rs: the
+# reader, lite-dialect's src/java_time.rs, went 2026-11-30 with main's engine-text printers; rust/lite-dialect/
+# BUILD.bazel says so). Nothing rewritten.
