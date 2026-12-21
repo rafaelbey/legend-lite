@@ -1117,8 +1117,8 @@ fn differential() {
     let boot = boot_fqns();
     let listed_path = env("LITE_NAMES_LISTED");
     let (m_listed, s_listed) = (
-        Listed::read(&listed_path, "models.tsv"),
-        Listed::read(&listed_path, "stores.tsv"),
+        Listed::read(&listed_path, "models.tsv", &["models.tsv", "stores.tsv"]),
+        Listed::read(&listed_path, "stores.tsv", &["models.tsv", "stores.tsv"]),
     );
     let (mut m_met, mut s_met): (HashSet<listed::Key>, HashSet<listed::Key>) = (HashSet::new(), HashSet::new());
     let mut java = BufReader::new(File::open(env("LITE_NAMES_MODELS")).unwrap()).lines();

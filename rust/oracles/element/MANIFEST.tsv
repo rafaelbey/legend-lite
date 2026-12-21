@@ -246,9 +246,10 @@ attribution-2026-12-20-stageE-element.tsv	the stage E re-freeze's moved keys, by
 # BOTH-ANSWER 0; every moved key's port text re-hashed to the old line and main's text to the new):
 # crash-to-error: 89, crash-to-error (tolerant: main refuses the whole model, the port walls the element): 207, listed: 830. Main's raw exceptions on the crash rows: java.lang.IllegalStateException 189, java.lang.StackOverflowError 56, java.lang.IllegalArgumentException 51.
 # lite-element answers as before (the port's refusals): listed-differences.tsv names every moved key with Rust's hash,
-# its class and cause (1,126 rows; 75 with no register row), and //rust/lite-element:element_differential_test (and the cases' test)
+# its class and cause (1,126 rows; 27 with no register row: the ModelJoin checks of MappingValidation.java; of the 830
+# listed, 132 are deferred -- both sides answer and only a poison entry's message differs), and //rust/lite-element:element_differential_test (and the cases' test)
 # holds it: identical + listed == total; an unlisted difference, a listed hash Rust does not answer, a stale row or a
 # row never met is red. Main's texts archived: /Users/cocobey73/.local/legend-lite/oracle-archive/element-forms-main-2026-12-21-stageG.jsonl.zst (19,734,568 bytes),
 # `zstd -d --long=27`, SHA-256 in element-texts-main-2026-12-21-stageG.sha256; the port's texts are stage E's archive.
 # Previous SHA-256: answers.tsv 0d39de9207129b3f135f539e1ba2ad43c7047c8d2de95c17729f390ef35e48fa.
-listed-differences.tsv	stage G G4: every key where lite-element answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the differential (plain text: its own SHA-256)	126999015a2220bf1cb6dc9a73763e683509d9796856d3572a2bd9fff29c1772
+listed-differences.tsv	stage G G4: every key where lite-element answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the differential (plain text: its own SHA-256)	47235c039b62ad5e12cddfc4625e1c2514449b85b677c4d0b906a831e8e03672

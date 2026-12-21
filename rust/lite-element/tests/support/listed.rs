@@ -32,8 +32,9 @@ pub enum Held {
 }
 
 impl Listed {
-    /// The rows of the store file `file` (the list's first column) in the list at `path`.
-    pub fn read(path: &str, file: &str) -> Listed {
+    /// The rows of the store file `file` (the list's first column) in the list at `path`, whose every row names one of
+    /// the store's listed `files` (a row for any other file would be met by no differential).
+    pub fn read(path: &str, file: &str, files: &[&str]) -> Listed {
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("the listed differences {path}: {e}"));
         let mut rust = HashMap::new();
         for l in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
@@ -41,6 +42,11 @@ impl Listed {
             assert!(
                 f.len() == 7 && f[1].len() == 64 && f[3].len() == 64,
                 "a listed row is file, text sha, dialect, Rust's hash, class, main's exception, cause: {l}"
+            );
+            assert!(
+                files.contains(&f[0]),
+                "a listed row names {}, not one of {files:?}: {l}",
+                f[0]
             );
             if f[0] == file {
                 assert!(

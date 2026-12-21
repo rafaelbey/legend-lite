@@ -208,9 +208,10 @@ attribution-2026-12-20-stageE-normalizer.tsv	the stage E re-freeze's moved keys,
 # BOTH-ANSWER 0; every moved key's port text re-hashed to the old line and main's text to the new):
 # crash-to-error (tolerant: main refuses the whole model, the port walls the element): 257, listed: 836. Main's raw exceptions on the crash rows: java.lang.IllegalStateException 218, java.lang.IllegalArgumentException 24, java.lang.StackOverflowError 6, java.util.NoSuchElementException 6, java.lang.NullPointerException 3.
 # lite-normalizer answers as before (the port's refusals): listed-differences.tsv names every moved key with Rust's hash,
-# its class and cause (1,093 rows; 72 with no register row), and //rust/lite-normalizer:normalizer_differential_test (and the cases' test)
+# its class and cause (1,093 rows; 27 with no register row: the ModelJoin checks of MappingValidation.java; of the 836
+# listed, 132 are deferred -- both sides answer and only a wall's or a poison entry's message differs), and //rust/lite-normalizer:normalizer_differential_test (and the cases' test)
 # holds it: identical + listed == total; an unlisted difference, a listed hash Rust does not answer, a stale row or a
 # row never met is red. Main's texts archived: /Users/cocobey73/.local/legend-lite/oracle-archive/normalizer-forms-main-2026-12-21-stageG.jsonl.zst (36,578,948 bytes),
 # `zstd -d --long=27`, SHA-256 in normalizer-texts-main-2026-12-21-stageG.sha256; the port's texts are stage E's archive.
 # Previous SHA-256: answers.tsv df606354341d05181c0a0892efbf8b0d17539c1df36476e3de9868b74bb77d3f.
-listed-differences.tsv	stage G G4: every key where lite-normalizer answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the differential (plain text: its own SHA-256)	29e9c7606720cf13b9ddfee4209befbcd5eaa49c872cbaa770c246350467e13c
+listed-differences.tsv	stage G G4: every key where lite-normalizer answers otherwise than main's Java, on purpose and only in an error: file, text sha, dialect, Rust's hash, class, main's exception, cause; read by the differential (plain text: its own SHA-256)	0b3350919a565f7a7e4619593793c9c73ed7963461e5bd8ef86785c7d2833b63

@@ -46,7 +46,7 @@ fn every_model_text_answers_as_javas_door() {
 fn differential() {
     let mut java = BufReader::new(File::open(env("LITE_MODEL_ANSWERS")).unwrap()).lines();
     let dump = std::env::var("LITE_MODEL_MISMATCHES").ok();
-    let listed = Listed::read(&env("LITE_MODEL_LISTED"), "answers.tsv");
+    let listed = Listed::read(&env("LITE_MODEL_LISTED"), "answers.tsv", &["answers.tsv"]);
     let mut met: HashSet<listed::Key> = HashSet::new();
     let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let (mut asked, mut matched) = (0usize, 0usize);

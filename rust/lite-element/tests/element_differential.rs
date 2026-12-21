@@ -1119,7 +1119,7 @@ fn listed_differences() -> Listed {
             option_env!("CARGO_MANIFEST_DIR").unwrap_or(".")
         )
     });
-    Listed::read(&path, "answers.tsv")
+    Listed::read(&path, "answers.tsv", &["answers.tsv"])
 }
 
 #[test]

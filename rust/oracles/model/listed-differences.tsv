@@ -12,13 +12,9 @@
 # own line. Both are evidenced by texts: the port's stage E run B and main's stage G run B, each re-hashed to its line
 # on every row (MEASURED, tools/an.py of the lower helper; the MANIFEST's stage G section names the archives).
 # CLASS: `crash-to-error` = main's side is a raw java.* exception (the column after names it); `listed` = both sides
-# are proper refusals whose class, words, place or order differ; `(not used in this store)` = main's tolerant build
-# crashes whole where the port walls the element and answers the rest.
-# CAUSE: the register rows (docs/register) and the port's kept commits, by this MEASURED text match: the port's error
-# sentence found in the added lines of a kept error-fix patch (port-scratch/stageO/java-fixes/<file>.patch; its
-# INDEX.tsv names the kept commits and the register rows S1157-S1166; a sentence of the one error catalog also carries
-# its kind's own row from CompileKind's javadoc, under S1105). `no register row` is said where no row is named;
-# `inferred by file` marks a cause read from the file that holds the sentence, not from a patch's lines.
+# are proper refusals (E on both sides) whose words or place differ.
+# CAUSE: the row of the front oracle's list (rust/oracles/front/deliberate-differences.tsv) that names the same ask at
+# the pmcd door: this store's moved asks are exactly those rows (MEASURED), the Rust parser's refusals.
 # file	text sha	dialect	Rust's hash (its kind E, as main's)	class	main's exception (a listed row: the refusal's class)	cause
 answers.tsv	01d1ae9b865101733d41a0fe4e4bd1b0f4e433c241ee3e200e7df3e99d238840	LEGEND_ENGINE	f545d391c71b16073be8d342ecf9ec23df3de86aa11d00057f7b76feb125fad4	listed	com.legend.parser.ParseException	the front's list, rust/oracles/front/deliberate-differences.tsv, row `ruling18` of this ask (pmcd): ruling 18 (register S1341-S1352); the Rust parser's refusal, main's parser refusing the same text in other words or at another place
 answers.tsv	01d1ae9b865101733d41a0fe4e4bd1b0f4e433c241ee3e200e7df3e99d238840	LEGEND_LITE	f545d391c71b16073be8d342ecf9ec23df3de86aa11d00057f7b76feb125fad4	listed	com.legend.parser.ParseException	the front's list, rust/oracles/front/deliberate-differences.tsv, row `ruling18` of this ask (pmcd): ruling 18 (register S1341-S1352); the Rust parser's refusal, main's parser refusing the same text in other words or at another place
