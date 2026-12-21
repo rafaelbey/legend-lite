@@ -41,8 +41,8 @@
 # ask's own tree, 7,972 a source node outside it, 3,533 synthesized tokens.
 # Timing (a cheap timing mode, never hashed: each phase's wall time per ask in the tags): D-E-F 120 s, G over every body
 # 670 s (strict and tolerant), a query's G 22 s, G-half 232 s, programFacts 27 s, summed over the four JVMs.
-models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 74,630 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end)	efb3b83f81a727c4c812e11219905a662c1c6231d21149dd31c15abdd0f69e38
-queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); RE-KEYED 2026-12-07 to the identity re-frozen at stage C: 33,485 lines (below); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); RE-KEYED 2026-12-08 to the identity re-frozen at stage D: 33,484 lines (below); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 33,484 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end)	d812749490aebeec28b294b77bef22dec5b9608043a74f0d48976c96a79a3968
+models.tsv.zst	TypedAnswers' model asks: sha TAB dialect TAB islands TAB hash, 74,611 lines since stage B's supplement (74,575 since stage A's, 74,556 before); re-frozen 2026-11-17 (the typer slice's stage 1c, ask8b); re-frozen 2026-11-17 (the typer slice's stage 1c, 15c); re-frozen 2026-11-17 (the typer slice's stage 1c, 15d); re-frozen 2026-11-17 (the typer slice's stage 1c, time); re-frozen 2026-11-17 (the typer slice's stage 1c, union); re-frozen 2026-11-17 (the typer slice's stage 1c, groupby); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the typer slice's stage 1c, S1026 by grammar level); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A, and its supplement; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B, and its supplement; at the end); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 74,630 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end); re-taken 2026-12-21 from main's own Java (stage G, G4: oracles from pristine main; at the end)	76514dce563c8f063bc97fb2a68aaef3bd5531c62e5dfe72e7c94ceddb749662
+queries.tsv.zst	TypedAnswers' query asks: query sha TAB model sha TAB island TAB hash, 31,493 lines since the identity's stage A re-freeze (31,530 before); re-frozen 2026-11-17 (the typer slice's stage 1c, s1006); re-frozen 2026-11-23 (the merge of main at 4dfbb5b76, stage A; at the end); re-keyed 2026-11-24 (the identity oracle's stage A pairs; at the end); re-frozen 2026-12-01 (the merge of main at 8d6bc27c5, stage B; at the end); RE-KEYED 2026-11-30 to the identity re-frozen at stage B: 33,241 lines (below); re-frozen 2026-12-02 (the merge of main at f9d7c7c530, stage C; at the end); RE-KEYED 2026-12-07 to the identity re-frozen at stage C: 33,485 lines (below); re-frozen 2026-12-08 (the merge of main at 2a35b99442, stage D; at the end); RE-KEYED 2026-12-08 to the identity re-frozen at stage D: 33,484 lines (below); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 33,484 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end); re-taken 2026-12-21 from main's own Java (stage G, G4: oracles from pristine main; at the end)	5daaa7e39929487bb1f5bfd0f80fa6215f89f17a40955a9850fe017f261da7fe
 # CASES: the typer's own (port-scratch/typer1b/tools/gen_typed_cases.py; JSON per line, the element cases' form with
 # "queries", "site", "note" and, where the owner ruled it, "status"): ruling 36's 74 one-view models (r36.c00-c73, each
 # with the bare view and a select of its column), item6's nine relational spellings (generated from the i6 template with
@@ -379,8 +379,8 @@ attribution-2026-12-08-stageD-rekey-typed.tsv	the query pairs' re-key to the ide
 # checks run A's and run B's editions files byte-identical, and (3) keeps two lines per line of queries.tsv, its key,
 # in its order (a dropped pair drops its two, an added pair adds two), its row re-set beside queries.tsv's
 # (port-scratch/typer1d/tools/install_rekey_e.py: stage D's install_rekey_d.py with the three changes).
-models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 149,260 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end)	15ed5a959676ca83761fe14cb887bb34e84dcbfeb38731898394263abc909180
-queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 2 (the owner's ruling 56)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 66,968 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end)	eb48c95a4d1e16ffd047bd24e0321d2a7238ab05841bf3314bbaca639cca425f
+models.editions.tsv.zst	TypedAnswers' model asks in the ENGINE and PURE editions: sha TAB dialect TAB islands TAB EDITION TAB hash, 149,222 lines (two per line of models.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 3 (ASK 5)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 149,260 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end); re-taken 2026-12-21 from main's own Java (stage G, G4: oracles from pristine main; at the end)	dd061a90284f1211a60c382a2d716f235c78ad1f43de63a7636d6a87908d150f
+queries.editions.tsv.zst	TypedAnswers' query asks in the ENGINE and PURE editions: query sha TAB model sha TAB island TAB EDITION TAB hash, 66,968 lines (two per line of queries.tsv); frozen 2026-12-09 (the typer slice's stage 1d, 1b); re-frozen 2026-12-09 (the typer slice's stage 1d, item 2 (the owner's ruling 56)); re-taken 2026-12-11 (stage J: J1's undo, J3's front), landed 2026-12-16 (stage K): 66,968 lines (below); re-frozen 2026-12-20 (the merge of main at 5947f98e7b, stage E; at the end); re-taken 2026-12-21 from main's own Java (stage G, G4: oracles from pristine main; at the end)	c8d4098e4631a2da71f11aeb0d2757297bf7052f8541b500f00146a8faeb503b
 attribution-2026-12-09-typer-stage1d-editions.tsv	the editions' asks added (the typer slice's stage 1d, 1b): per oracle file and edition, the asks, how many differ from LITE's and how (plain text: its own SHA-256)	143ad299ab79c670e57d309bd7a5ffc7cd743d85e9e65d310867d1e3729b0f80
 # THE TYPER SLICE'S STAGE 1D, ITEM 3 (2026-12-09; ASK 5, ruling 44; register S5; docs/rust-port/PHASE3.md, the typer
 # slice's stage 1d): a qualified property over a receiver not exactly [1] is legend-engine's automap,
@@ -530,3 +530,76 @@ attribution-2026-12-20-stageE-typed.tsv	the stage E re-freeze's moved lines, by 
 # pairs (port-scratch/mergeE/helpers/probe/rekey/p_gone.tsv, p_new.tsv, rekey.json; tools/rekey_e.sh, rekey_cmp_e.py).
 # No line of this oracle changes; its SHA-256s stand.
 # THE STAGE E RE-KEY OF THE QUERY PAIRS (end)
+# ORACLES FROM PRISTINE MAIN (stage G, G4) (begin)
+# ORACLES FROM PRISTINE MAIN (stage G, G4). RE-TAKEN 2026-12-21 (the typed helper; docs/rust-port/PHASE3_SHIM_DESIGN.md
+# section 10, ruling 64): the four answer files are now MAIN'S OWN JAVA'S answers, as main's Java stands in the tree at
+# e4a93cf2cd (0 Java files outside rust/, core_rust/, docs/ differ from main's pin 5947f98e7b: measured), the build flag
+# //core_rust:swap UNSET. Until now (stage E, ce088cc9e0) they were the PORT'S Java's (main's + the kept error-only
+# hunks, the Rust parser under it). WHAT RAN: com.legend.compat.TypedEditionsLine answers (the tree's dumper sources --
+# TypedAnswers, ElementAnswers, ErrorLines, RecordCodec, FrontCodegen, TypedFactsLine, TypedEditionsLine, the port's
+# tools -- compiled by the snapshot JDK's javac against main's jars, as stage E's main side M), 4 JVMs x 10g, over the
+# committed inputs (front questions 707931bc..., element cases a1acde8e..., typed cases 11cf00b5..., the identity hits
+# 526f845c... = the committed pairs). JARS: 41, the transitive runtime jars of //core, //core:edge and
+# //test-runner:testplan by cquery at e4a93cf2cd (never a listing of bazel-bin), no //core_rust target asked, no jar
+# path naming core_rust, no FFI library, no -Dlegend.lite.library; 39 of them byte-equal to stage E's main snapshot
+# (jars-mainET), core_libexecution_plan.jar differing from it only by stage E's MirJson overlay classes (and equal to
+# the stage G lead's snapshot jars-e4a93cf2cd, as all 31 of that snapshot's jars are), core_libide.jar new in the
+# closure. FLAG UNSET, MEASURED on each run's exact class path (head.txt): com.legend.parser.PmcdParser and SpecParser
+# from core_libparser.jar, com.legend.sql.dialect.DuckDb from core_libsql_dialect.jar, com.legend.compiler.NameResolver
+# from core_libcompiler.jar; com.legend.ffi.Lite, com.legend.parser.RustParsers and com.legend.ffi.RustParserProvider
+# ABSENT; one META-INF/services directory, core_libedge.jar's (main's edition rows). JDK Zulu 25.0.4+7 (remotejdk25).
+# TWO RUNS: A, and B with texts: byte-identical on all four files; the key sequences equal the committed ones on all
+# four (no line added, dropped or re-ordered). AGAINST STAGE E'S M (main's Java at 5947f98e7b on the inputs helper's
+# jars): queries.tsv, models.editions.tsv and queries.editions.tsv BYTE-IDENTICAL (and their run B texts' SHA-256 the
+# same); models.tsv identical but ONE line, c4a7f2cc90b2 LEGEND_LITE (this run 98ac146c..., stage E's M e4e145fd...):
+# its form holds main's raw ArrayIndexOutOfBoundsException in t::tdsNamelessCol's body, and this run's TOLERANT build
+# writes its message as null where M wrote 'Index 0 out of bounds for length 0' (the strict build's line and every other
+# line are the same; runs A and B agree) -- CAUSE MEASURED: HotSpot's fast-throw (OmitStackTraceInFastThrow: an implicit
+# exception thrown again from a C2-compiled site carries no message, so it depends on JIT timing): the key's shard
+# re-run as run gives this run's line again (a third time), and re-run with -XX:-OmitStackTraceInFastThrow gives M's
+# e4e145fd... on that key and changes nothing else in models.tsv's shard (in models.editions.tsv's the same key's ENGINE
+# and PURE lines alone, which M, A and B wrote alike). So a line holding main's raw ArrayIndexOutOfBoundsException
+# (model c4a7f2cc90b2 and its two editions; model 3211f664e896's two queries, stage K's recorded variance) is main's
+# crash with a JIT-dependent message, never an answer. The key is a crash-to-error key either way (listed). MOVED
+# (committed -> main's), each key's class read from TEXTS (main's: this run B; the port's: stage E's run B, whose
+# answers equal the committed files byte for byte; every form read re-hashed against its line, 0 mismatches either
+# side): models.tsv 1,633 moved of 74,630 (ERR-ONLY 1,424: listed 1,363 + crash-to-error 61; MAIN-REFUSES 208, all
+# crash-to-error; MAIN-ANSWERS 1); queries.tsv 42 moved of 33,484 (ERR-ONLY 41: listed 21 + crash-to-error 20;
+# MAIN-REFUSES 0; MAIN-ANSWERS 1); models.editions.tsv 3,266 moved of 149,260 (ERR-ONLY 2,848: listed 2,726 +
+# crash-to-error 122; MAIN-REFUSES 416, all crash-to-error; MAIN-ANSWERS 2); queries.editions.tsv 84 moved of 66,968
+# (ERR-ONLY 82: listed 42 + crash-to-error 40; MAIN-REFUSES 0; MAIN-ANSWERS 2). In all 5,025 keys. ERR-ONLY: every
+# differing line on both sides is a refusal. MAIN-REFUSES (models.tsv's 208, measured from the forms): main's TOLERANT
+# build crashes raw (java.lang.IllegalStateException 189, IllegalArgumentException 19) where the port's tolerant build
+# walls the element and goes on (T W, A, then the bodies left: F lines on 99 keys, C lines on 27 of them); the STRICT
+# build refuses on both sides on every one of them (main's the same raw crash and the port's a proper refusal on 139,
+# the same proper ModelException on both sides on 69) -- on no key does either side's STRICT build answer where the
+# other's refuses. MAIN-ANSWERS: only t::tdsLongRow (model 374d4e08bc34: models.tsv 1 line, queries.tsv 1 pair, twice
+# that in the editions), where main TYPES the model and the port refuses: RESORT Q3 (c), ruling 60 -- a RULED case, not
+# error-only, listed under its own class (ruled:tdsLongRow). No BOTH-ANSWER key; no key where main refuses properly and
+# the port answers; no raw java.* on the port's side. NOTHING HELD: runs A and B are identical (no counter class). EVERY
+# MOVED KEY IS LISTED: listed-differences.tsv.zst (5,025 keys and its header; file, key, class, check, each side's error
+# classes, main's first differing line and the port's, the cause), 0 unlisted. Its causes are INFERRED by literal match
+# to the stage O java-fixes patches (the port's kept hunk per file of main's, with its kept commits and register rows
+# S1157-S1166), not by keyed runs: by the port's added literal 2,352 keys, by main's removed or context literal 2,610,
+# by a rule on the words 57, the ruled tdsLongRow 6, unmatched 0; 32 patch files named (the most: NoMatch 1,341,
+# AssociationSynthesis,JoinChainEmission 1,260, AssociationSynthesis 753, ModelIntegrity 390, JoinChainEmission 378,
+# MappingValidation 177, Overloads 93, error/CompileKind 87); 345 keys' patch has no register row (said so on the key).
+# NO RUST CRATE READS THE TYPED STORE YET (there is no typer crate; its readers are //rust/oracles' decompressing
+# targets and the guards' inventory): listed-differences is the record the compiler stage starts from -- the Rust
+# typer's differential will be held to these files (main's answers) with those keys listed as the port's refusals.
+# schema.txt UNMOVED (TypedFactsLine schema on main's jars twice, identical, == the committed file, 397 lines,
+# e3c431e1...); cases.jsonl untouched. No floor (no differential reads the store). Sizes (`zstd -19 --long=27`, the
+# committed settings; the 10 MB rule holds): models.tsv.zst 1,648,295 bytes, queries.tsv.zst 1,493,754,
+# models.editions.tsv.zst 1,976,575, queries.editions.tsv.zst 1,939,618. SHA-256 (uncompressed), new <- previous:
+# models.tsv 76514dce563c8f063bc97fb2a68aaef3bd5531c62e5dfe72e7c94ceddb749662 <-
+# efb3b83f81a727c4c812e11219905a662c1c6231d21149dd31c15abdd0f69e38; queries.tsv
+# 5daaa7e39929487bb1f5bfd0f80fa6215f89f17a40955a9850fe017f261da7fe <-
+# d812749490aebeec28b294b77bef22dec5b9608043a74f0d48976c96a79a3968; models.editions.tsv
+# dd061a90284f1211a60c382a2d716f235c78ad1f43de63a7636d6a87908d150f <-
+# 15ed5a959676ca83761fe14cb887bb34e84dcbfeb38731898394263abc909180; queries.editions.tsv
+# c8d4098e4631a2da71f11aeb0d2757297bf7052f8541b500f00146a8faeb503b <-
+# eb48c95a4d1e16ffd047bd24e0321d2a7238ab05841bf3314bbaca639cca425f. Run B's forms and run A's tags:
+# ~/.local/legend-lite/port-scratch/stageG/helpers/typed/oracle/{A,B} (texts.*.jsonl.zst with their .sha256; the port's
+# side: port-scratch/mergeE/helpers/typed/oracle/B).
+# ORACLES FROM PRISTINE MAIN (stage G, G4) (end)
+listed-differences.tsv.zst	stage G (G4): every key that moved when the store was re-taken from main's own Java -- file, key, class (crash-to-error / listed / ruled:tdsLongRow), check, error classes, main's first differing line and the port's, cause; 5,025 keys and a header (zstd -19 --long=27; SHA-256 of the uncompressed file); the record the compiler stage starts from	5041fa23a4beb9ec71a3254350664805a3cbc8fb59a01f3d91b25b4aac282c33
